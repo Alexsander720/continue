@@ -56,6 +56,24 @@ def test_bad_assets_keep_accent_and_explicit_fallback(tmp_path):
     assert 'rail' not in mod.game_visual(root, 108710)
 
 
+def test_missing_xml_etree_skips_svg_rails_and_keeps_png(tmp_path, monkeypatch):
+    mod = load_visuals()
+    root = fixture(tmp_path, {'accent': '#d8dfe6', 'rail': 'rails/108710.png'})
+    (root / 'rails/999999.svg').write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="768" viewBox="0 0 48 768" preserveAspectRatio="xMidYMid meet"><rect x="0" y="0" width="48" height="768" fill="#ffffff"/></svg>',
+        encoding='utf-8',
+    )
+    styles = json.loads((root / 'game_styles.json').read_text(encoding='utf-8'))
+    styles['999999'] = {'accent': '#abcdef', 'rail': 'rails/999999.svg'}
+    (root / 'game_styles.json').write_text(json.dumps(styles), encoding='utf-8')
+    mod._rail.cache_clear()
+    monkeypatch.setattr(mod, 'ET', None)
+    png_res = mod.game_visual(root, 108710)
+    assert png_res['rail'].startswith('data:image/png;base64,')
+    svg_res = mod.game_visual(root, 999999)
+    assert svg_res == {'accent': '#abcdef', 'fallback': 'legacy'}
+
+
 def test_shared_native_button_and_image_lifecycle():
     result = subprocess.run(['node', str(Path(__file__).with_name('game_rails.cjs'))], capture_output=True, text=True, encoding='utf-8')
     assert result.returncode == 0, result.stdout + result.stderr

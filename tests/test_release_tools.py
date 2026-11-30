@@ -292,6 +292,31 @@ def read(path):
             self.assertNotIn("Traceback", result.stderr)
             self.assertIn("contract", result.stdout)
 
+    def test_gate_allow_missing_stages_runs_static_and_schema_checks_in_ci(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            folder = self.make_game(root)
+            for p in list((folder / "stages").iterdir()):
+                p.unlink()
+            (folder / "stages/.gitignore").write_text("*\n!.gitignore\n", encoding="utf-8")
+            (folder / "proof.md").write_text("# Evidence record\n\nStatus: proven (1 field across 2 stages).\n", encoding="utf-8")
+            (folder / "icons.json").write_text(json.dumps({"count": {"subject": "gem"}}), encoding="utf-8")
+            # Without flag: strict mode still fails when stage files are missing.
+            strict = self.run_gate(root)
+            self.assertEqual(strict.returncode, 1)
+            self.assertIn("missing save stage", strict.stdout)
+            # With --allow-missing-stages: CI passes static + schema checks.
+            ci_run = subprocess.run([sys.executable, str(ROOT / "tools/gate/check_cards.py"), "demo", "--root", str(root), "--allow-missing-stages"],
+                                    capture_output=True, text=True, timeout=15)
+            self.assertEqual(ci_run.returncode, 0, ci_run.stdout + ci_run.stderr)
+            self.assertIn("gitignored stages absent", ci_run.stdout)
+            # Static errors (display literals) and blocked skeletons must still fail in CI mode.
+            (folder / "proof.md").write_text("# Evidence record\n\nStatus: blocked.\n", encoding="utf-8")
+            blocked = subprocess.run([sys.executable, str(ROOT / "tools/gate/check_cards.py"), "demo", "--root", str(root), "--allow-missing-stages"],
+                                     capture_output=True, text=True, timeout=15)
+            self.assertEqual(blocked.returncode, 1)
+            self.assertIn("incomplete or blocked", blocked.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

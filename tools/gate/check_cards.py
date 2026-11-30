@@ -106,7 +106,7 @@ def worker(reader: Path, stage: Path, root: Path) -> int:
     return 0
 
 
-def check_game(root: Path, slug: str, timeout: float) -> tuple[list[str], list[str]]:
+def check_game(root: Path, slug: str, timeout: float, *, allow_missing_stages: bool = False) -> tuple[list[str], list[str]]:
     errors, notes = [], []
     if not SLUG.fullmatch(slug):
         return ["invalid game slug"], []
@@ -130,6 +130,41 @@ def check_game(root: Path, slug: str, timeout: float) -> tuple[list[str], list[s
                 words.update(word.casefold() for word in WORDS.findall(text))
     except (OSError, ValueError, TypeError, KeyError) as error:
         return errors + [f"{slug}: invalid stage/table configuration: {type(error).__name__}"], []
+    if allow_missing_stages and (folder / "stages" / ".gitignore").is_file():
+        resolved_stages = []
+        stage_schema_ok = True
+        for index, stage in enumerate(stages):
+            try:
+                source = (folder / stage["path"]).resolve()
+                source.relative_to(folder.resolve())
+                resolved_stages.append(source)
+            except (OSError, ValueError, TypeError, KeyError) as error:
+                errors.append(f"{slug}: stage {index} {type(error).__name__}: {error}")
+                stage_schema_ok = False
+        if stage_schema_ok and resolved_stages and not any(path.exists() for path in resolved_stages):
+            proof = folder / "proof.md"
+            if not proof.is_file():
+                errors.append(f"{slug}: missing proof.md")
+            else:
+                proof_text = proof.read_text(encoding="utf-8", errors="replace")
+                if "Status: blocked." in proof_text or len(proof_text.strip()) < 40:
+                    errors.append(f"{slug}: proof.md is incomplete or blocked")
+            icons_path = folder / "icons.json"
+            if icons_path.is_file():
+                try:
+                    icons = json.loads(icons_path.read_text(encoding="utf-8"))
+                    if not isinstance(icons, dict) or not icons:
+                        errors.append(f"{slug}: icons.json must be a non-empty object")
+                except (OSError, ValueError) as error:
+                    errors.append(f"{slug}: invalid icons.json: {type(error).__name__}")
+            tables_path = folder / "tables.py"
+            if tables_path.is_file():
+                try:
+                    ast.parse(tables_path.read_text(encoding="utf-8"))
+                except (SyntaxError, OSError) as error:
+                    errors.append(f"{slug}: invalid tables.py: {type(error).__name__}")
+            notes.append(f"{slug}: 0 local stage runs (gitignored stages absent); static and schema checks completed")
+            return errors, notes
     cards = []
     for index, stage in enumerate(stages):
         try:
@@ -205,6 +240,8 @@ def main() -> int:
     parser.add_argument("slugs", nargs="*")
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--timeout", type=float, default=5.0)
+    parser.add_argument("--allow-missing-stages", action="store_true",
+                        help="When stages/.gitignore exists and no local stage files are present (CI), run static and schema checks.")
     args = parser.parse_args()
     if not 0 < args.timeout <= 60:
         parser.error("timeout must be between 0 and 60 seconds")
@@ -212,7 +249,7 @@ def main() -> int:
     slugs = args.slugs or sorted(path.name for path in (root / "games").glob("*") if path.is_dir())
     errors, notes = [], []
     for slug in slugs:
-        game_errors, game_notes = check_game(root, slug, args.timeout)
+        game_errors, game_notes = check_game(root, slug, args.timeout, allow_missing_stages=args.allow_missing_stages)
         errors.extend(game_errors)
         notes.extend(game_notes)
     if not slugs:
