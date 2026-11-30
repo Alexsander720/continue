@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,12 +33,19 @@ def get_package_version(root: Path = ROOT) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", default=None, help="Release version (defaults to plugin/package.json version)")
+    parser.add_argument("--basetemp", default=None, help="Optional pytest --basetemp directory (or CONTINUE_PYTEST_BASETEMP env)")
     args = parser.parse_args()
     version = args.version or get_package_version(ROOT)
     # These are the workflow steps. Unit tests contain synthetic proof stages only.
     run([sys.executable, "tools/scan_private.py"])
     run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"])
-    run([sys.executable, "-m", "pytest", "-q", "tests/pc", "tests/deck"])
+    pytest_cmd = [sys.executable, "-m", "pytest", "-q", "tests/pc", "tests/deck"]
+    basetemp = args.basetemp or os.environ.get("CONTINUE_PYTEST_BASETEMP")
+    if basetemp:
+        pytest_cmd.extend(["--basetemp", basetemp])
+    elif os.name == "nt" and "--basetemp" not in os.environ.get("PYTEST_ADDOPTS", ""):
+        pytest_cmd.extend(["--basetemp", str(Path(tempfile.gettempdir()) / f"pytest-continue-ci-{os.getpid()}")])
+    run(pytest_cmd)
     run(["node", "--check", "plugin/dist/index.js"])
     run(["node", "--check", "pc/bp_public_controls.js"])
     run(["node", "--check", "pc/bp_public_settings.js"])

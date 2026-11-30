@@ -19,7 +19,10 @@ def plugin(tmp_path):
 def test_owner_methods_never_construct_optional_deck_runtime(tmp_path):
     from deck_music_backend import with_music
     module=main_module(tmp_path)
-    module.__file__=str(tmp_path/'owner/main.py')
+    owner_dir=tmp_path/'owner'
+    (owner_dir/'py_modules').mkdir(parents=True)
+    (owner_dir/'py_modules/deck_saves_private.py').write_text('READERS = {}\n',encoding='utf-8')
+    module.__file__=str(owner_dir/'main.py')
     p=with_music(module.Plugin,module.DATA)()
     assert asyncio.run(p.refresh_music(42))=={'ok':False,'standalone':False}
     assert not Path(module.DATA).exists()

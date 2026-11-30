@@ -5,7 +5,7 @@
 логика hubcard.block_from_save / save_facts, что и карточки хаба. Поле считается
 фактом, только если оно прочитано из файла, а не выведено догадкой.
 """
-import base64, glob, json, os, shutil, struct, subprocess, time, zlib
+import base64, glob, json, logging, os, shutil, struct, subprocess, time, zlib
 import threading
 
 from ui_i18n import date_text, t
@@ -39,23 +39,53 @@ def inscryption(data_dir):
 # игр; прежние таблицы по памяти (царства Odyssey вперемешку, «Плато Начала», «Деревня персиковых цветов») удалены.
 
 _CURRENT = threading.local()   # only bind folders for the card this executor thread is reading
+_LAST_REASONS = {}
+_LAST_REASONS_LOCK = threading.Lock()
+_LOG = logging.getLogger("continue.deck_saves")
+
+
+def last_reason(slug):
+    """Return the most recent empty-save diagnostic reason recorded for ``slug`` (or None)."""
+    with _LAST_REASONS_LOCK:
+        return _LAST_REASONS.get(slug)
+
+
+def _record_empty_reason(slug, appid, reason):
+    text = str(reason).strip() if reason else ""
+    with _LAST_REASONS_LOCK:
+        if text:
+            _LAST_REASONS[slug] = text
+        else:
+            _LAST_REASONS.pop(slug, None)
+    if text:
+        _LOG.info("Continue?: %s (%s) empty save: %s", slug, appid, text)
+        try:
+            import decky  # type: ignore
+            if getattr(decky, "logger", None) is not None and decky.logger is not _LOG:
+                decky.logger.info("Continue?: %s (%s) empty save: %s", slug, appid, text)
+        except Exception:
+            pass
 
 
 def _dd(slug, sub=""):
     import reader_sandbox
-    r = reader_sandbox.read_card(slug, getattr(_CURRENT, "appid", None))   # None: публичная сборка без этого разбора
+    appid = getattr(_CURRENT, "appid", None)
+    r = reader_sandbox.read_card(slug, appid)   # None: публичная сборка без этого разбора
     if r is None:
         return None
     if r.get("error"):
         raise RuntimeError(r["error"])
     if not r.get("source_path"):
+        _record_empty_reason(slug, appid, r.get("reason"))
         return None
+    with _LAST_REASONS_LOCK:
+        _LAST_REASONS.pop(slug, None)
     observed = r.get("observed_at")
     prog = dict(r.get("progress") or {})
     if r.get("objective"):
         prog.setdefault("objective_desc", r["objective"])
     return {"save": {"place": r.get("place"), "observed_at": observed, "progress": prog,
-                     "unproven": r.get("unproven") or []},
+                     "unproven": list(r.get("unproven") or [])},
             "facts": r.get("facts") or [], "sub": sub(r) if callable(sub) else sub,
             "detail": t("saved_on", date=_date_ru(observed)) if observed else "", "shot": None, "_r": r}
 
@@ -105,7 +135,11 @@ def uncharted_lot(data_dir):
         result = out.pop("_r")
         # Legacy card transport calls its presentation title "place". The
         # canonical reader proves a chapter, and does not claim a location.
-        out["save"]["place"] = result.get("chapter")
+        chapter = result.get("chapter")
+        out["save"]["place"] = chapter
+        if chapter:
+            unproven = out["save"].get("unproven") or []
+            out["save"]["unproven"] = [u for u in unproven if u != "place"]
     return out
 
 from ddsaves import hollow_knight as _dd_hk  # noqa: E402

@@ -101,7 +101,19 @@ class Plugin:
 
     @classmethod
     def _is_standalone(cls):
-        return os.path.isfile(os.path.join(cls._plugin_dir(), "RELEASE.json"))
+        pdir = cls._plugin_dir()
+        if os.path.isfile(os.path.join(pdir, "RELEASE.json")):
+            return True
+        # Public Git / Decky Store builds lack RELEASE.json and must default to
+        # standalone mode. Owner PC-hub mode activates only when an explicit
+        # owner-only marker is present locally.
+        owner_markers = (
+            os.path.join(pdir, "OWNER_HUB_MODE"),
+            os.path.join(pdir, "py_modules", "deck_saves_private.py"),
+            os.path.join(pdir, "py_modules", "hub_saves.py"),
+            os.path.join(DATA, "hub_cards.json"),
+        )
+        return not any(os.path.isfile(m) for m in owner_markers)
 
     def _media(self):
         manager = getattr(self, "_standalone_media", None)
