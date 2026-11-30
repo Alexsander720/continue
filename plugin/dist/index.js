@@ -433,6 +433,554 @@ const I18N = {
     "clear_cache": "Очистити кеш тла",
     "cache_cleared": "Кеш тла очищено",
     "original_description": "Опис показано мовою Steam без перекладу"
+  },
+  "de": {
+    "library_tabs": "Continue?-Bibliothekstabs",
+    "library_tabs_desc": "Auf diesem Gerät installiert und Vom PC. Öffne die Bibliothek nach der Änderung neu.",
+    "library_tabs_conflict": "TabMaster verwaltet deine Tabs. Deaktiviere es, um Continue?-Tabs zu nutzen.",
+    "library_installed": "Installiert",
+    "months": [
+      "Januar",
+      "Februar",
+      "März",
+      "April",
+      "Mai",
+      "Juni",
+      "Juli",
+      "August",
+      "September",
+      "Oktober",
+      "November",
+      "Dezember"
+    ],
+    "today": "heute",
+    "yesterday": "gestern",
+    "days": [
+      "Tag",
+      "Tagen",
+      "Tagen"
+    ],
+    "weeks": [
+      "Woche",
+      "Wochen",
+      "Wochen"
+    ],
+    "months_ago": [
+      "Monat",
+      "Monaten",
+      "Monaten"
+    ],
+    "years": [
+      "Jahr",
+      "Jahren",
+      "Jahren"
+    ],
+    "ago": "zuvor",
+    "hour_short": "Std.",
+    "bg_auto": "Auto",
+    "bg_trailer": "Trailer",
+    "bg_gameplay": "Mein Gameplay",
+    "bg_image": "Hub-Bild",
+    "bg_steam": "Steam-Artwork",
+    "steam_stats": [
+      "Spielzeit",
+      "Zuletzt gespielt",
+      "Speicherplatz",
+      "Zuletzt gespielt",
+      "Gespielt",
+      "Größe"
+    ],
+    "last_played": "Zuletzt gespielt",
+    "played": "Gespielt",
+    "space": "Größe",
+    "pdb_native": "Nativ Linux",
+    "pdb_platinum": "Platin",
+    "pdb_gold": "Gold",
+    "pdb_silver": "Silber",
+    "pdb_bronze": "Bronze",
+    "pdb_borked": "Funktioniert nicht",
+    "pdb_pending": "Wenige Berichte",
+    "pdb_none": "Keine Berichte",
+    "pdb_reports": " · {0} Berichte",
+    "stream": "Vom PC streamen",
+    "store": "Shop und Reviews",
+    "save_prefix": "Gespeichert am ",
+    "save_word": "spielstand",
+    "story": "Hauptstory",
+    "completionist": "100 %",
+    "not_started": "Noch nicht gestartet",
+    "achievements": "Errungenschaften",
+    "save_frame": "Speicher-Screenshot",
+    "last_achievement": "Letzte Errungenschaft",
+    "pc_tab": "Vom PC",
+    "now": "Läuft gerade: {0}",
+    "background": "Hintergrund: {0}",
+    "game_live": "Live-Hintergrund für dieses Spiel",
+    "no_video": "Für dieses Spiel ist nur ein Bild verfügbar",
+    "version_now": "Aktuelle Version: {0}",
+    "update_to": "Auf {0} aktualisieren",
+    "version_latest": "Neueste Version: {0}",
+    "update_offline": "Prüfung fehlgeschlagen. Offline?",
+    "version_check": "Version {0} · nach Updates suchen",
+    "charging": "Nur beim Laden",
+    "always": "Immer",
+    "off": "Aus",
+    "hub_status": "Aus dem Hub: {0} Spiele",
+    "synced": " · aktualisiert {0} ({1})",
+    "not_synced": " · noch nicht synchronisiert",
+    "reader_status": "\nSave-Reader auf dem Deck: {0} Spiele · HLTB-Cache: {1}",
+    "brightness": "Helligkeitsleiste",
+    "brightness_other": "Das Brightness-Bar-Plugin übernimmt das",
+    "brightness_desc": "Wird bei Helligkeitsänderung angezeigt, auch im Spiel",
+    "home_live": "Startseite: Live-Hintergrund",
+    "home_live_desc": "Video und Logo des ausgewählten Spiels auf der Startseite",
+    "home_music": "Startseite: Spielmusik",
+    "home_music_desc": "Spielt das Thema des gewählten Spiels beim Durchblättern",
+    "installed_first": "Startseite: Installierte zuerst",
+    "live_policy": "Live-Hintergrund (Standard)",
+    "live_policy_desc": "Standard für Spiele ohne eigene Wahl (~0,4 W; im Spiel pausiert)",
+    "pdb_page": "ProtonDB auf Spielseiten",
+    "pdb_page_desc": "Linux-Kompatibilität; auswählen für Berichte",
+    "pdb_tiles": "ProtonDB auf Bibliothekskacheln",
+    "pdb_tiles_desc": "Neben dem Steam-Deck-Symbol in der Bibliothek",
+    "hub_music": "Musik aus dem Hub",
+    "hub_music_desc": "In Continue? gewählte Themen für Game Theme Music nutzen",
+    "startup_movie": "Steam-Startvideo",
+    "startup_movie_desc": "Video beim Start und beim Wechsel in Big Picture",
+    "media_deferred": "Einrichtung wird am Netzteil ohne laufendes Spiel fortgesetzt.",
+    "media_setup_failed": "YouTube-Einrichtung fehlgeschlagen. Steam-Hintergründe bleiben verfügbar.",
+    "standalone_status": "Spiele mit Spielstand: {0} · zwischengespeicherte Hintergründe: {1}",
+    "preset": "Akku-Profil",
+    "preset_light": "Leicht",
+    "preset_balanced": "Ausgewogen",
+    "preset_maximum": "Maximum",
+    "preset_desc": "Leicht: Standbild im Akkubetrieb ohne Startseiten-Video; Maximum: 1080p überall",
+    "bg_source": "Quelle für Live-Hintergrund",
+    "source_for_game": "Quelle für dieses Spiel",
+    "source_steam": "Steam-Shop",
+    "source_youtube": "YouTube (experimentell)",
+    "source_recording": "Meine Spielaufnahmen",
+    "youtube_optin": "YouTube erlauben und yt-dlp laden",
+    "youtube_desc": "Ausdrückliche Zustimmung zum Download von yt-dlp; ohne Node kann YouTube scheitern",
+    "recording_optin": "Steam-Hintergrundaufnahme nutzen",
+    "recording_desc": "Standardmäßig aus; Verarbeitung nur beim Laden und außerhalb von Spielen",
+    "theme_optin": "Titelmusik suchen",
+    "theme_desc": "Standardmäßig aus (Urheberrecht); nutzt yt-dlp",
+    "disk_limit": "Video-Cache-Limit",
+    "clear_cache": "Hintergrund-Cache leeren",
+    "cache_cleared": "Hintergrund-Cache geleert",
+    "original_description": "Beschreibung in der Originalsprache von Steam"
+  },
+  "es": {
+    "library_tabs": "Pestañas de Continue?",
+    "library_tabs_desc": "Instalados en este dispositivo y Desde PC. Vuelve a abrir la biblioteca tras cambiarlo.",
+    "library_tabs_conflict": "TabMaster gestiona tus pestañas. Desactívalo para usar las de Continue?.",
+    "library_installed": "Instalados",
+    "months": [
+      "enero",
+      "febrero",
+      "marzo",
+      "abril",
+      "mayo",
+      "junio",
+      "julio",
+      "agosto",
+      "septiembre",
+      "octubre",
+      "noviembre",
+      "diciembre"
+    ],
+    "today": "hoy",
+    "yesterday": "ayer",
+    "days": [
+      "día",
+      "días",
+      "días"
+    ],
+    "weeks": [
+      "semana",
+      "semanas",
+      "semanas"
+    ],
+    "months_ago": [
+      "mes",
+      "meses",
+      "meses"
+    ],
+    "years": [
+      "año",
+      "años",
+      "años"
+    ],
+    "ago": "atrás",
+    "hour_short": "h",
+    "bg_auto": "Auto",
+    "bg_trailer": "Tráiler",
+    "bg_gameplay": "Mi partida",
+    "bg_image": "Imagen del hub",
+    "bg_steam": "Arte de Steam",
+    "steam_stats": [
+      "Has jugado",
+      "Última vez",
+      "Espacio necesario",
+      "Última vez",
+      "Jugado",
+      "Tamaño"
+    ],
+    "last_played": "Última vez",
+    "played": "Jugado",
+    "space": "Tamaño",
+    "pdb_native": "Linux nativo",
+    "pdb_platinum": "Platino",
+    "pdb_gold": "Oro",
+    "pdb_silver": "Plata",
+    "pdb_bronze": "Bronce",
+    "pdb_borked": "No funciona",
+    "pdb_pending": "Pocos informes",
+    "pdb_none": "Sin informes",
+    "pdb_reports": " · {0} informes",
+    "stream": "Retransmitir desde PC",
+    "store": "Tienda y reseñas",
+    "save_prefix": "Guardado el ",
+    "save_word": "partida",
+    "story": "Historia",
+    "completionist": "Al 100 %",
+    "not_started": "Aún sin empezar",
+    "achievements": "Logros",
+    "save_frame": "captura de guardado",
+    "last_achievement": "Último logro",
+    "pc_tab": "Desde PC",
+    "now": "En pantalla: {0}",
+    "background": "Fondo: {0}",
+    "game_live": "Fondo animado de este juego",
+    "no_video": "Este juego solo tiene imagen; no hay vídeo disponible",
+    "version_now": "Versión actual: {0}",
+    "update_to": "Actualizar a {0}",
+    "version_latest": "Última versión: {0}",
+    "update_offline": "No se pudo comprobar. ¿Sin conexión?",
+    "version_check": "Versión {0} · buscar actualizaciones",
+    "charging": "Solo cargando",
+    "always": "Siempre",
+    "off": "Desactivado",
+    "hub_status": "Desde el hub: {0} juegos",
+    "synced": " · actualizado {0} ({1})",
+    "not_synced": " · sin sincronizar",
+    "reader_status": "\nLectores de guardado en Deck: {0} juegos · Caché HLTB: {1}",
+    "brightness": "Barra de brillo",
+    "brightness_other": "El plugin Brightness Bar gestiona esto",
+    "brightness_desc": "Se muestra al cambiar el brillo, también dentro del juego",
+    "home_live": "Inicio: fondo animado",
+    "home_live_desc": "Muestra el vídeo y el logo del juego seleccionado en Inicio",
+    "home_music": "Inicio: música del juego",
+    "home_music_desc": "Reproduce el tema del juego seleccionado al navegar por la biblioteca",
+    "installed_first": "Inicio: instalados primero",
+    "live_policy": "Fondo animado (predeterminado)",
+    "live_policy_desc": "Por defecto para juegos sin ajuste propio (~0,4 W; pausado al jugar)",
+    "pdb_page": "ProtonDB en páginas de juego",
+    "pdb_page_desc": "Compatibilidad con Linux; pulsa para ver informes",
+    "pdb_tiles": "ProtonDB en portadas",
+    "pdb_tiles_desc": "Junto al icono de Steam Deck en tu biblioteca",
+    "hub_music": "Música del hub",
+    "hub_music_desc": "Usar temas elegidos en Continue? con Game Theme Music",
+    "startup_movie": "Vídeo de inicio de Steam",
+    "startup_movie_desc": "Reproduce un vídeo al arrancar y al entrar en Big Picture",
+    "media_deferred": "La preparación seguirá cargando y sin juegos abiertos.",
+    "media_setup_failed": "Error al preparar YouTube. Los fondos de Steam siguen disponibles.",
+    "standalone_status": "Juegos con guardado: {0} · fondos en caché: {1}",
+    "preset": "Perfil de batería",
+    "preset_light": "Ligero",
+    "preset_balanced": "Equilibrado",
+    "preset_maximum": "Máximo",
+    "preset_desc": "Ligero: imagen fija en batería y sin vídeo en Inicio; Máximo: 1080p en todo",
+    "bg_source": "Fuente del fondo animado",
+    "source_for_game": "Fuente para este juego",
+    "source_steam": "Tienda de Steam",
+    "source_youtube": "YouTube (experimental)",
+    "source_recording": "Mis grabaciones",
+    "youtube_optin": "Permitir YouTube y descargar yt-dlp",
+    "youtube_desc": "Consentimiento explícito para descargar yt-dlp oficial; sin Node YouTube puede fallar",
+    "recording_optin": "Usar Grabación en segundo plano de Steam",
+    "recording_desc": "Desactivado por defecto; solo procesa cargando y fuera de juegos",
+    "theme_optin": "Buscar música del tema",
+    "theme_desc": "Desactivado por defecto por derechos de autor; usa yt-dlp",
+    "disk_limit": "Límite de caché de vídeo",
+    "clear_cache": "Vaciar caché de fondos",
+    "cache_cleared": "Caché de fondos vaciada",
+    "original_description": "Descripción mostrada en el idioma original de Steam"
+  },
+  "pt-br": {
+    "library_tabs": "Abas do Continue?",
+    "library_tabs_desc": "Instalados neste dispositivo e Do PC. Reabra a biblioteca após alterar.",
+    "library_tabs_conflict": "O TabMaster gerencia suas abas. Desative-o para usar as abas do Continue?.",
+    "library_installed": "Instalados",
+    "months": [
+      "janeiro",
+      "fevereiro",
+      "março",
+      "abril",
+      "maio",
+      "junho",
+      "julho",
+      "agosto",
+      "setembro",
+      "outubro",
+      "novembro",
+      "dezembro"
+    ],
+    "today": "hoje",
+    "yesterday": "ontem",
+    "days": [
+      "dia",
+      "dias",
+      "dias"
+    ],
+    "weeks": [
+      "semana",
+      "semanas",
+      "semanas"
+    ],
+    "months_ago": [
+      "mês",
+      "meses",
+      "meses"
+    ],
+    "years": [
+      "ano",
+      "anos",
+      "anos"
+    ],
+    "ago": "atrás",
+    "hour_short": "h",
+    "bg_auto": "Automático",
+    "bg_trailer": "Trailer",
+    "bg_gameplay": "Meu gameplay",
+    "bg_image": "Imagem do hub",
+    "bg_steam": "Arte do Steam",
+    "steam_stats": [
+      "Tempo de jogo",
+      "Última sessão",
+      "Espaço necessário",
+      "Última sessão",
+      "Jogado",
+      "Tamanho"
+    ],
+    "last_played": "Última sessão",
+    "played": "Jogado",
+    "space": "Tamanho",
+    "pdb_native": "Linux nativo",
+    "pdb_platinum": "Platina",
+    "pdb_gold": "Ouro",
+    "pdb_silver": "Prata",
+    "pdb_bronze": "Bronze",
+    "pdb_borked": "Não funciona",
+    "pdb_pending": "Poucos relatos",
+    "pdb_none": "Sem relatos",
+    "pdb_reports": " · {0} relatos",
+    "stream": "Transmitir do PC",
+    "store": "Loja e análises",
+    "save_prefix": "Salvo em ",
+    "save_word": "save",
+    "story": "História",
+    "completionist": "100%",
+    "not_started": "Ainda não iniciado",
+    "achievements": "Conquistas",
+    "save_frame": "captura do save",
+    "last_achievement": "Última conquista",
+    "pc_tab": "Do PC",
+    "now": "Exibindo: {0}",
+    "background": "Fundo: {0}",
+    "game_live": "Fundo animado deste jogo",
+    "no_video": "Este jogo só tem imagem; não há vídeo disponível",
+    "version_now": "Versão atual: {0}",
+    "update_to": "Atualizar para {0}",
+    "version_latest": "Última versão: {0}",
+    "update_offline": "Não foi possível verificar. Sem internet?",
+    "version_check": "Versão {0} · buscar atualizações",
+    "charging": "Só carregando",
+    "always": "Sempre",
+    "off": "Desativado",
+    "hub_status": "Do hub: {0} jogos",
+    "synced": " · atualizado {0} ({1})",
+    "not_synced": " · ainda não sincronizado",
+    "reader_status": "\nLeitores de save no Deck: {0} jogos · Cache HLTB: {1}",
+    "brightness": "Barra de brilho",
+    "brightness_other": "O plugin Brightness Bar já cuida disso",
+    "brightness_desc": "Exibida ao ajustar o brilho, inclusive durante jogos",
+    "home_live": "Início: fundo animado",
+    "home_live_desc": "Exibe vídeo e logotipo do jogo selecionado na tela inicial",
+    "home_music": "Início: música do jogo",
+    "home_music_desc": "Toca o tema do jogo selecionado ao navegar na biblioteca",
+    "installed_first": "Início: instalados primeiro",
+    "live_policy": "Fundo animado (padrão)",
+    "live_policy_desc": "Padrão para jogos sem escolha própria (~0,4 W; pausado ao jogar)",
+    "pdb_page": "ProtonDB nas páginas de jogo",
+    "pdb_page_desc": "Compatibilidade Linux; selecione para ler relatos",
+    "pdb_tiles": "ProtonDB nas capas",
+    "pdb_tiles_desc": "Ao lado do selo do Steam Deck na biblioteca",
+    "hub_music": "Música do hub",
+    "hub_music_desc": "Usar temas escolhidos no Continue? com o Game Theme Music",
+    "startup_movie": "Vídeo de inicialização do Steam",
+    "startup_movie_desc": "Reproduz vídeo ao iniciar e ao entrar no Big Picture",
+    "media_deferred": "A preparação continuará na tomada e sem jogo aberto.",
+    "media_setup_failed": "Falha ao configurar o YouTube. Os fundos do Steam continuam ativos.",
+    "standalone_status": "Jogos com save: {0} · fundos em cache: {1}",
+    "preset": "Perfil de bateria",
+    "preset_light": "Leve",
+    "preset_balanced": "Equilibrado",
+    "preset_maximum": "Máximo",
+    "preset_desc": "Leve: imagem fixa na bateria sem vídeo no Início; Máximo: 1080p em tudo",
+    "bg_source": "Fonte do fundo animado",
+    "source_for_game": "Fonte para este jogo",
+    "source_steam": "Loja Steam",
+    "source_youtube": "YouTube (experimental)",
+    "source_recording": "Minhas gravações",
+    "youtube_optin": "Permitir YouTube e baixar yt-dlp",
+    "youtube_desc": "Consentimento explícito para baixar o yt-dlp oficial; sem Node o YouTube pode falhar",
+    "recording_optin": "Usar Gravação em segundo plano do Steam",
+    "recording_desc": "Desativado por padrão; processa apenas carregando e fora de jogos",
+    "theme_optin": "Buscar música tema",
+    "theme_desc": "Desativado por padrão por direitos autorais; usa yt-dlp",
+    "disk_limit": "Limite do cache de vídeo",
+    "clear_cache": "Limpar cache de fundos",
+    "cache_cleared": "Cache de fundos limpo",
+    "original_description": "Descrição exibida no idioma original do Steam"
+  },
+  "zh-cn": {
+    "library_tabs": "Continue? 库标签页",
+    "library_tabs_desc": "本机已安装与来自电脑标签页。更改后请重新打开游戏库。",
+    "library_tabs_conflict": "当前由 TabMaster 管理标签页。请先禁用它再启用 Continue? 标签页。",
+    "library_installed": "已安装",
+    "months": [
+      "1月",
+      "2月",
+      "3月",
+      "4月",
+      "5月",
+      "6月",
+      "7月",
+      "8月",
+      "9月",
+      "10月",
+      "11月",
+      "12月"
+    ],
+    "today": "今天",
+    "yesterday": "昨天",
+    "days": [
+      "天",
+      "天",
+      "天"
+    ],
+    "weeks": [
+      "周",
+      "周",
+      "周"
+    ],
+    "months_ago": [
+      "个月",
+      "个月",
+      "个月"
+    ],
+    "years": [
+      "年",
+      "年",
+      "年"
+    ],
+    "ago": "前",
+    "hour_short": "小时",
+    "bg_auto": "自动",
+    "bg_trailer": "预告片",
+    "bg_gameplay": "我的录像",
+    "bg_image": "Hub 图片",
+    "bg_steam": "Steam 封面",
+    "steam_stats": [
+      "游玩时间",
+      "最后运行",
+      "所需空间",
+      "最后运行",
+      "已玩",
+      "大小"
+    ],
+    "last_played": "最后运行",
+    "played": "已玩",
+    "space": "大小",
+    "pdb_native": "原生 Linux",
+    "pdb_platinum": "白金",
+    "pdb_gold": "黄金",
+    "pdb_silver": "白银",
+    "pdb_bronze": "青铜",
+    "pdb_borked": "无法运行",
+    "pdb_pending": "报告较少",
+    "pdb_none": "暂无报告",
+    "pdb_reports": " · {0} 份报告",
+    "stream": "从电脑串流",
+    "store": "商店与评测",
+    "save_prefix": "存档于 ",
+    "save_word": "存档",
+    "story": "主线时长",
+    "completionist": "全收集",
+    "not_started": "尚未开始",
+    "achievements": "成就",
+    "save_frame": "存档画面",
+    "last_achievement": "最新成就",
+    "pc_tab": "来自电脑",
+    "now": "当前：{0}",
+    "background": "背景：{0}",
+    "game_live": "此游戏的动态背景",
+    "no_video": "此游戏仅有静图，暂无可用视频",
+    "version_now": "当前版本：{0}",
+    "update_to": "更新至 {0}",
+    "version_latest": "最新版本：{0}",
+    "update_offline": "检查失败，是否处于离线状态？",
+    "version_check": "版本 {0} · 检查更新",
+    "charging": "仅充电时",
+    "always": "始终开启",
+    "off": "关闭",
+    "hub_status": "来自 Hub：{0} 款游戏",
+    "synced": " · 更新于 {0}（{1}）",
+    "not_synced": " · 尚未同步",
+    "reader_status": "\nDeck 存档读取器：{0} 款游戏 · HLTB 缓存：{1}",
+    "brightness": "亮度条",
+    "brightness_other": "当前由 Brightness Bar 插件接管",
+    "brightness_desc": "调节亮度时显示（包含游戏内）",
+    "home_live": "主页：动态游戏背景",
+    "home_live_desc": "在主页背景显示所选游戏的视频与徽标",
+    "home_music": "主页：游戏音乐",
+    "home_music_desc": "浏览游戏库时播放所选游戏的主题曲",
+    "installed_first": "主页：优先显示已安装游戏",
+    "live_policy": "动态背景（默认）",
+    "live_policy_desc": "未单独设置的游戏默认策略（约 0.4 W，游玩时暂停）",
+    "pdb_page": "游戏页显示 ProtonDB",
+    "pdb_page_desc": "Linux 兼容性，选中可查看报告",
+    "pdb_tiles": "库封面显示 ProtonDB",
+    "pdb_tiles_desc": "显示在库中 Steam Deck 徽章旁",
+    "hub_music": "来自 Hub 的音乐",
+    "hub_music_desc": "将 Continue? 选中的主题曲用于 Game Theme Music",
+    "startup_movie": "Steam 启动动画",
+    "startup_movie_desc": "开机及进入大屏幕模式时播放动画",
+    "media_deferred": "将在连接电源且未运行游戏时继续准备。",
+    "media_setup_failed": "YouTube 准备失败，Steam 背景仍可正常使用。",
+    "standalone_status": "已有存档的游戏：{0} · 已缓存背景：{1}",
+    "preset": "续航预设",
+    "preset_light": "轻量",
+    "preset_balanced": "均衡",
+    "preset_maximum": "极致",
+    "preset_desc": "轻量：电池供电用静图且主页无视频；极致：全局 1080p 视频",
+    "bg_source": "动态背景来源",
+    "source_for_game": "此游戏的背景来源",
+    "source_steam": "Steam 商店",
+    "source_youtube": "YouTube（实验性）",
+    "source_recording": "我的游戏录像",
+    "youtube_optin": "允许 YouTube 并下载 yt-dlp",
+    "youtube_desc": "明确授权下载官方 yt-dlp；无 Node 时 YouTube 可能失败",
+    "recording_optin": "使用 Steam 后台录制",
+    "recording_desc": "默认关闭；仅在充电且未运行游戏时处理",
+    "theme_optin": "查找游戏主题曲",
+    "theme_desc": "因版权默认关闭；使用 yt-dlp",
+    "disk_limit": "视频缓存上限",
+    "clear_cache": "清除背景缓存",
+    "cache_cleared": "背景缓存已清除",
+    "original_description": "简介以 Steam 原始语言显示"
   }
 };
 
@@ -466,38 +1014,94 @@ Object.assign(I18N.uk, {
   consent_youtube: "Continue? завантажить yt-dlp і перевірить SHA256. Пошук і завантаження трейлерів YouTube потребують мережі; без JS-рантайму джерело експериментальне. Дозвіл можна відкликати в меню.",
   consent_theme: "Continue? завантажить yt-dlp і перевірить SHA256 для пошуку музичних тем. Музика завантажується лише за вашою згодою; права належать авторам. Цей дозвіл окремий від трейлерів YouTube."
 });
+Object.assign(I18N.de, {
+  hide_launch_notice: "Layout-Hinweis ausblenden", music_provider: "Musikplayer",
+  music_auto: "Automatisch", music_theme: "Game Theme Music", music_continue: "Continue?",
+  report_collect: "Entwicklerbericht erstellen", report_description: "Prüfe zuerst die bereinigten Daten, speichere dann eine ZIP-Datei und hänge sie manuell an ein Issue an.",
+  report_title: "Bericht prüfen", report_privacy: "Die ZIP enthält nur das unten gezeigte JSON: Versionen, Sprache, Einstellungen, Log-Ende, installierte Spiele, Reader-Ergebnisse und Cache-Status. Spielstände und Medien sind ausgeschlossen. Namen, Profilpfade und Steam-IDs sind geschwärzt. Prüfe den Text vor dem Speichern.",
+  report_save: "ZIP speichern", report_saved: "Gespeichert: {0}/{1}", report_failed: "Bericht konnte nicht erstellt oder gespeichert werden: {0}",
+  report_busy: "Bericht wird erstellt…", dialog_cancel: "Abbrechen", dialog_accept: "Erlauben", consent_title: "yt-dlp erlauben?",
+  consent_youtube: "Continue? lädt yt-dlp herunter und prüft dessen SHA256. Suche und Download von YouTube-Trailern nutzen das Netzwerk; ohne JS-Laufzeit ist diese Quelle experimentell. Du kannst die Erlaubnis im Menü widerrufen.",
+  consent_theme: "Continue? lädt yt-dlp herunter und prüft dessen SHA256 zur Suche nach Titelmusik. Musik-Downloads erfordern deine Zustimmung; die Rechte liegen bei den Urhebern. Diese Erlaubnis ist getrennt von YouTube-Trailern."
+});
+Object.assign(I18N.es, {
+  hide_launch_notice: "Ocultar aviso de distribución", music_provider: "Reproductor de música",
+  music_auto: "Automático", music_theme: "Game Theme Music", music_continue: "Continue?",
+  report_collect: "Crear informe para el desarrollador", report_description: "Revisa primero los datos anonimizados, guarda un ZIP y adjúntalo manualmente a un Issue.",
+  report_title: "Revisar el informe", report_privacy: "El ZIP contiene solo el JSON mostrado abajo: versiones, idioma, ajustes, final del registro, juegos instalados, resultados de lectores y estado de la caché. Se excluyen partidas guardadas y archivos multimedia. Nombres, rutas de perfil y Steam ID están ocultos. Revisa el texto antes de guardar.",
+  report_save: "Guardar ZIP", report_saved: "Guardado: {0}/{1}", report_failed: "No se pudo crear ni guardar el informe: {0}",
+  report_busy: "Recopilando informe…", dialog_cancel: "Cancelar", dialog_accept: "Permitir", consent_title: "¿Permitir yt-dlp?",
+  consent_youtube: "Continue? descargará yt-dlp y verificará su SHA256. La búsqueda y descarga de tráileres de YouTube usa la red; esta fuente es experimental sin un entorno JS. Puedes retirar el permiso en el menú.",
+  consent_theme: "Continue? descargará yt-dlp y verificará su SHA256 para buscar temas musicales. Las descargas de música requieren tu consentimiento; los derechos pertenecen a sus autores. Este permiso es independiente de los tráileres de YouTube."
+});
+Object.assign(I18N["pt-br"], {
+  hide_launch_notice: "Ocultar dica de layout", music_provider: "Reprodutor de música",
+  music_auto: "Automático", music_theme: "Game Theme Music", music_continue: "Continue?",
+  report_collect: "Coletar relatório de diagnóstico", report_description: "Revise os dados anonimizados primeiro, depois salve um ZIP e anexe-o manualmente a uma Issue.",
+  report_title: "Revisar relatório", report_privacy: "O ZIP contém apenas o JSON mostrado abaixo: versões, idioma, configurações, fim do log, jogos instalados, resultados dos leitores e status do cache. Saves e mídias são excluídos. Nomes, caminhos de perfil e Steam IDs são ocultados. Revise o texto antes de salvar.",
+  report_save: "Salvar ZIP", report_saved: "Salvo: {0}/{1}", report_failed: "Não foi possível coletar ou salvar o relatório: {0}",
+  report_busy: "Coletando relatório…", dialog_cancel: "Cancelar", dialog_accept: "Permitir", consent_title: "Permitir yt-dlp?",
+  consent_youtube: "Continue? baixará o yt-dlp e verificará seu SHA256. A busca e o download de trailers do YouTube usam a rede; esta fonte é experimental sem um runtime JS. Você pode revogar a permissão no menu.",
+  consent_theme: "Continue? baixará o yt-dlp e verificará seu SHA256 para buscar músicas-tema. Downloads de música exigem seu consentimento; os direitos pertencem aos autores. Esta permissão é separada dos trailers do YouTube."
+});
+Object.assign(I18N["zh-cn"], {
+  hide_launch_notice: "隐藏布局提示", music_provider: "音乐播放器",
+  music_auto: "自动", music_theme: "Game Theme Music", music_continue: "Continue?",
+  report_collect: "收集开发者报告", report_description: "请先查看脱敏数据，然后保存 ZIP 并手动附加到 Issue。",
+  report_title: "查看报告", report_privacy: "ZIP 仅包含下方显示的 JSON：版本、语言、设置、日志尾部、已安装游戏与读取器结果以及缓存状态。不包含存档和媒体文件。名称、配置路径和 Steam ID 均已隐藏。保存前请先核对文本。",
+  report_save: "保存 ZIP", report_saved: "已保存：{0}/{1}", report_failed: "无法收集或保存报告：{0}",
+  report_busy: "正在收集报告…", dialog_cancel: "取消", dialog_accept: "允许", consent_title: "允许下载 yt-dlp？",
+  consent_youtube: "Continue? 将下载 yt-dlp 并校验其 SHA256。YouTube 预告片搜索和下载需要联网；在无 JS 运行时环境下此来源为实验性功能。你可随时在菜单中撤回授权。",
+  consent_theme: "Continue? 将下载 yt-dlp 并校验其 SHA256 以搜索游戏主题曲。音乐下载需要你的同意，版权归原作者所有。此授权与 YouTube 预告片相互独立。"
+});
 let LANGUAGE = "ru";
 function steamLang(value) {
-  const v = String(value || "").trim().toLowerCase();
-  return ({ russian: "ru", ukrainian: "uk", english: "en" })[v]
-    || (/^(ru|uk|en)(?:-|$)/.exec(v)?.[1]) || "en";
+  const v = String(value || "").trim().toLowerCase().replace(/_/g, "-");
+  const map = {
+    russian: "ru", ukrainian: "uk", english: "en",
+    german: "de", deutsch: "de",
+    spanish: "es", latam: "es",
+    brazilian: "pt-br", portuguese: "pt-br", "pt-br": "pt-br",
+    schinese: "zh-cn", tchinese: "zh-cn", "zh-cn": "zh-cn", "zh-hans": "zh-cn"
+  };
+  if (map[v]) return map[v];
+  const prefix = /^(ru|uk|en|de|es|pt|zh)(?:-|$)/.exec(v)?.[1];
+  return ({ ru: "ru", uk: "uk", en: "en", de: "de", es: "es", pt: "pt-br", zh: "zh-cn" })[prefix] || "en";
 }
 function t(key, ...args) {
-  const value = I18N[LANGUAGE][key];
+  const dict = I18N[LANGUAGE] || I18N.en;
+  const value = dict[key];
   if (value === undefined) throw new Error("Unknown interface key: " + key);
   return typeof value === "string" ? value.replace(/\{(\d+)\}/g, (_, i) => String(args[i] ?? "")) : value;
 }
 function plural(n, one, few, many) {
-  if (LANGUAGE === "en") return n === 1 ? one : many;
-  const m10 = n % 10, m100 = n % 100;
-  return m10 === 1 && m100 !== 11 ? one : (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20) ? few : many);
+  if (LANGUAGE === "ru" || LANGUAGE === "uk") {
+    const m10 = n % 10, m100 = n % 100;
+    return m10 === 1 && m100 !== 11 ? one : (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20) ? few : many);
+  }
+  return n === 1 ? one : many;
 }
-const MONTHS = { ru: I18N.ru.months, en: I18N.en.months, uk: I18N.uk.months };
+const MONTHS = Object.fromEntries(Object.entries(I18N).map(([k, v]) => [k, v.months]));
 function dateRu(ts) {
   const d = new Date(ts * 1000), now = new Date();
-  return `${d.getDate()} ${MONTHS[LANGUAGE][d.getMonth()]}${d.getFullYear() !== now.getFullYear() ? " " + d.getFullYear() : ""}`;
+  const months = MONTHS[LANGUAGE] || MONTHS.en;
+  if (LANGUAGE === "zh-cn") return `${d.getFullYear() !== now.getFullYear() ? d.getFullYear() + "年" : ""}${months[d.getMonth()]}${d.getDate()}日`;
+  return `${d.getDate()} ${months[d.getMonth()]}${d.getFullYear() !== now.getFullYear() ? " " + d.getFullYear() : ""}`;
 }
 function ago(ts) {
   const days = Math.floor((Date.now() / 1000 - ts) / 86400);
   if (days <= 0) return t("today");
   if (days === 1) return t("yesterday");
-  const shown = (n, key) => `${n} ${plural(n, ...t(key))} ${t("ago")}`;
+  const shown = (n, key) => LANGUAGE === "zh-cn" ? `${n} ${plural(n, ...t(key))}${t("ago")}`
+    : (LANGUAGE === "de" || LANGUAGE === "es" || LANGUAGE === "pt-br"
+      ? `${t("ago")} ${n} ${plural(n, ...t(key))}`
+      : `${n} ${plural(n, ...t(key))} ${t("ago")}`);
   if (days < 14) return shown(days, "days");
   if (days < 60) return shown(Math.round(days / 7), "weeks");
   if (days < 365) return shown(Math.round(days / 30), "months_ago");
   return shown(Math.round(days / 365), "years");
 }
-const hours = v => (Math.round(v * 10) / 10).toLocaleString({ ru: "ru-RU", en: "en-US", uk: "uk-UA" }[LANGUAGE]);
+const hours = v => (Math.round(v * 10) / 10).toLocaleString({ ru: "ru-RU", en: "en-US", uk: "uk-UA", de: "de-DE", es: "es-ES", "pt-br": "pt-BR", "zh-cn": "zh-CN" }[LANGUAGE] || "en-US");
 // I18N_END
 
 // Initialize in the shared body: the PC bundler drops only the Decky wrapper.
@@ -537,6 +1141,26 @@ const EMPTY_TEXT = {
     no_save: "Створіть перше збереження — Continue? оновиться автоматично.",
     unsupported: "Прогрес збережень цієї гри поки не підтримується.",
     reader_error: "Зараз не вдалося прочитати прогрес. Можна продовжувати грати."
+  },
+  de: {
+    no_save: "Starte das Spiel einmal für einen Spielstand — Continue? aktualisiert sich automatisch.",
+    unsupported: "Spielstandsfortschritt wird für dieses Spiel noch nicht unterstützt.",
+    reader_error: "Fortschritt ist gerade nicht verfügbar. Du kannst einfach weiterspielen."
+  },
+  es: {
+    no_save: "Juega una vez para crear una partida guardada — Continue? se actualiza automáticamente.",
+    unsupported: "El progreso de guardado aún no es compatible con este juego.",
+    reader_error: "El progreso no está disponible ahora mismo. Puedes seguir jugando."
+  },
+  "pt-br": {
+    no_save: "Jogue uma vez para criar um save — o Continue? atualiza automaticamente.",
+    unsupported: "O progresso de save ainda não é suportado neste jogo.",
+    reader_error: "O progresso está indisponível no momento. Você pode continuar jogando."
+  },
+  "zh-cn": {
+    no_save: "先游玩一次以创建存档，Continue? 会自动更新。",
+    unsupported: "暂不支持读取此游戏的存档进度。",
+    reader_error: "暂时无法读取存档进度，不影响正常游玩。"
   }
 };
 function emptyState(card) {
@@ -547,7 +1171,8 @@ function emptyState(card) {
 }
 function emptyMessage(card, language) {
   const state = emptyState(card);
-  const code = String(language || "en").toLowerCase().split(/[-_]/)[0];
+  const norm = String(language || "en").toLowerCase().replace(/_/g, "-");
+  const code = EMPTY_TEXT[norm] ? norm : (({ pt: "pt-br", zh: "zh-cn" })[norm.split("-")[0]] || norm.split("-")[0]);
   return state ? (EMPTY_TEXT[code] || EMPTY_TEXT.en)[state] : "";
 }
 function renderEmptyState(card, language, createElement) {

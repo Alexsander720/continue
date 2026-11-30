@@ -66,7 +66,7 @@ Steam tells you which game you own and when you last played. Continue? adds the 
 ## What is in the public alpha
 
 - A self-contained Decky plugin; no PC helper is required on Deck.
-- EN, UK, and RU interface text. Save labels and chapter names come from the game or save where proven; if a game has no Ukrainian text, that reader falls back to its verified English text.
+- EN, UK, RU, DE, ES, PT-BR, and ZH-CN interface text. Save labels and chapter names come from the game or save where proven; if a game lacks a proven localized string, that reader falls back to its verified English text.
 - Per-game background source: Steam, YouTube, Steam Game Recording, or artwork. YouTube and theme-music downloads require separate, explicit consent.
 - Light, Balanced, and Maximum media presets. Light and Balanced cap video at 720p; Maximum caps it at 1080p. The cache budget is selected separately (1, 2, 4, or 8 GB).
 - A live background on the game page and, when enabled by the selected preset, on Steam Home.
@@ -145,7 +145,7 @@ Alice: Madness Returns is not registered: the available material did not prove a
 
 ## Languages
 
-The plugin interface is translated directly to English, Ukrainian, and Russian. Reader output is more conservative: names must be demonstrated by the save or by localized game files. This means a field can remain in English when the installed game data does not contain a proven Ukrainian string. Uncharted is such a case: the archive marked `uke` contains English, so its Ukrainian reader output intentionally uses verified English chapter text.
+The plugin interface is translated into English, Ukrainian, Russian, German, Spanish, Brazilian Portuguese, and Simplified Chinese (following Steam's language automatically). Reader output is more conservative: names must be demonstrated by the save or by localized game files. This means a field can remain in English when the installed game data does not contain a proven localized string. Uncharted is such a case: the archive marked `uke` contains English, so its Ukrainian reader output intentionally uses verified English chapter text.
 
 <a id="install"></a>
 

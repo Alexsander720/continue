@@ -618,12 +618,22 @@ class Plugin:
             card["ach_icon"] = ach
 
     # ───── язык названий из игр (08.10): ddsaves берёт CONTINUE_LANG (ru|en|uk), нет строки — en, потом ru ─────
-    STEAM_LANGS = {"russian": "ru", "ukrainian": "uk", "english": "en"}
+    STEAM_LANGS = {
+        "russian": "ru", "ukrainian": "uk", "english": "en",
+        "german": "de", "deutsch": "de",
+        "spanish": "es", "latam": "es",
+        "brazilian": "pt-br", "portuguese": "pt-br", "pt-br": "pt-br", "pt_br": "pt-br",
+        "schinese": "zh-cn", "tchinese": "zh-cn", "zh-cn": "zh-cn", "zh_cn": "zh-cn", "zh-hans": "zh-cn",
+    }
 
     async def set_lang(self, steam_lang):
-        """Фронт присылает язык интерфейса Steam («russian», «english», …) или код вида «ru-RU»."""
-        v = str(steam_lang or "").strip().lower()
-        code = self.STEAM_LANGS.get(v) or {"ru": "ru", "uk": "uk", "en": "en"}.get(v[:2]) or "en"
+        """Фронт присылает язык интерфейса Steam («russian», «german», …) или код вида «pt-BR»."""
+        v = str(steam_lang or "").strip().lower().replace("_", "-")
+        code = (
+            self.STEAM_LANGS.get(v)
+            or {"ru": "ru", "uk": "uk", "en": "en", "de": "de", "es": "es", "pt": "pt-br", "zh": "zh-cn"}.get(v[:2])
+            or "en"
+        )
         os.environ["CONTINUE_LANG"] = code
         return code
 

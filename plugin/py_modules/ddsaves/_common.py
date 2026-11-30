@@ -26,7 +26,7 @@ _MSGPACK_MAX_DEPTH = 100
 def lang() -> str:
     """Requested Continue? language; invalid/unset values use the owner's RU default."""
     value = os.environ.get("CONTINUE_LANG", "ru").strip().lower()
-    return value if value in ("ru", "en", "uk") else "ru"
+    return value if value in ("ru", "en", "uk", "de", "es", "pt-br", "zh-cn") else "ru"
 
 
 def select(value):
