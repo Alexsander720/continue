@@ -83,7 +83,8 @@ try {
         Copy-ContinueApplication $SourceRoot $stage
         if (-not $context.Fixture) {
             $entry = Join-Path $stage 'pc\gamehub_bp.py'
-            $check = Invoke-ContinueCaptured $python.Console ('-I -S -c "import ast,pathlib; ast.parse(pathlib.Path(r''' + $entry.Replace("'", "\'") + ''').read_text(encoding=''utf-8''))"')
+            $entryB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($entry))
+            $check = Invoke-ContinueCaptured $python.Console ('-I -S -c "import ast,base64,pathlib; ast.parse(pathlib.Path(base64.b64decode(''' + $entryB64 + ''').decode(''utf-8'')).read_text(encoding=''utf-8''))"')
             if ($check.Code -ne 0) { throw "The package Python service failed syntax validation: $($check.Error)" }
         }
         if ($old) { Stop-ContinueService $old; Stop-ContinueTask $old }
