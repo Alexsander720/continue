@@ -387,7 +387,7 @@ class SandboxTests(unittest.TestCase):
 
     def test_reader_reads_native_save_when_an_optional_mount_is_missing(self):
         native = self.home / NATIVE_SUB
-        native.mkdir()
+        native.mkdir(parents=True, exist_ok=True)
         (native / "native.json").write_text(json.dumps({"day": 43}), encoding="utf-8")
         dirs, files = reader_sandbox.bind_targets([PROBE_APPID], "sandbox_probe")
         with mock.patch.object(reader_sandbox, "bind_targets", return_value=(

@@ -38,25 +38,35 @@ print('packaged-only imports OK')
 
 
 def test_owner_decorator_video_load_failure_and_unload_restore_dom():
+    import socket
     theme = theme_module()
-    value = dict(theme.payload(ROOT, '108710'), recording='http://127.0.0.1:12345/recordings/108710.mp4?key=' + 'a'*64)
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        try:
-            page = browser.new_page()
-            init(page)
-            page.evaluate(theme.script(ROOT, value, 'recording-test'))
-            assert page.locator('video.continue-owner-recording').count() == 1
-            assert page.locator('video.continue-owner-recording').evaluate('(v)=>v.muted&&v.loop&&v.autoplay')
-            # Playback failure leaves the original background and full card intact.
-            page.locator('video.continue-owner-recording').evaluate('(v)=>v.dispatchEvent(new Event("error"))')
-            assert page.locator('video.continue-owner-recording').count() == 0
-            assert page.locator('.gh-title').inner_text() == 'Original title'
-            page.evaluate('window.__continueOwnerTheme.unload()')
-            assert page.evaluate('document.querySelector(".gh-root").outerHTML===beforeHTML')
-            assert page.evaluate('window.__ghPC===ownerBefore&&window.__ghBridge===bridgeBefore')
-        finally:
-            browser.close()
+    # Hold a loopback listener open so Chromium does not get an instant Linux ECONNREFUSED
+    # error event before we inspect the mounted <video> element and dispatch error explicitly.
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.bind(('127.0.0.1', 0))
+    sock.listen(4)
+    port = sock.getsockname()[1]
+    value = dict(theme.payload(ROOT, '108710'), recording=f'http://127.0.0.1:{port}/recordings/108710.mp4?key=' + 'a'*64)
+    try:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            try:
+                page = browser.new_page()
+                init(page)
+                page.evaluate(theme.script(ROOT, value, 'recording-test'))
+                assert page.locator('video.continue-owner-recording').count() == 1
+                assert page.locator('video.continue-owner-recording').evaluate('(v)=>v.muted&&v.loop&&v.autoplay')
+                # Playback failure leaves the original background and full card intact.
+                page.locator('video.continue-owner-recording').evaluate('(v)=>v.dispatchEvent(new Event("error"))')
+                assert page.locator('video.continue-owner-recording').count() == 0
+                assert page.locator('.gh-title').inner_text() == 'Original title'
+                page.evaluate('window.__continueOwnerTheme.unload()')
+                assert page.evaluate('document.querySelector(".gh-root").outerHTML===beforeHTML')
+                assert page.evaluate('window.__ghPC===ownerBefore&&window.__ghBridge===bridgeBefore')
+            finally:
+                browser.close()
+    finally:
+        sock.close()
 
 
 def test_cache_endpoint_range_and_path_containment(tmp_path):

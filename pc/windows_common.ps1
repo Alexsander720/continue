@@ -95,7 +95,7 @@ function Get-ContinueFixtureState {
 function Remove-ContinueOwnedDebugFlag($Manifest) {
     if (-not $Manifest.debug_flag_created -or -not (Test-Path -LiteralPath $Manifest.debug_flag)) { return }
     [void](Assert-ContinueSafePath $Manifest.debug_flag $Manifest.steam)
-    $flag = Get-Item -LiteralPath $Manifest.debug_flag
+    $flag = Get-Item -LiteralPath $Manifest.debug_flag -Force
     if ($flag.PSIsContainer -or $flag.Length -ne 0) { Write-Host 'The Steam debug flag was changed after installation and has been preserved.'; return }
     if ($Manifest.debug_flag_stamp -and $flag.LastWriteTimeUtc.Ticks.ToString() -ne $Manifest.debug_flag_stamp) {
         Write-Host 'The Steam debug flag was replaced after installation and has been preserved.'; return
@@ -109,7 +109,7 @@ function Remove-ContinueInstallFlagStage($Journal) {
     $candidate = Join-Path $Journal.next.steam $Journal.flag_stage
     [void](Assert-ContinueSafePath $candidate $Journal.next.steam)
     if (Test-Path -LiteralPath $candidate -PathType Leaf) {
-        $item = Get-Item -LiteralPath $candidate
+        $item = Get-Item -LiteralPath $candidate -Force
         if ($item.Length -eq 0 -and $item.LastWriteTimeUtc.Ticks.ToString() -eq $Journal.next.debug_flag_stamp) {
             Remove-Item -LiteralPath $candidate -Force
         }
