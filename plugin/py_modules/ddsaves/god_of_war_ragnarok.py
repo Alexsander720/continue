@@ -24,7 +24,7 @@ import struct
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-from ddsaves._common import dur, empty, fact, finish, lang, num, proton_user, read_bytes
+from ddsaves._common import dur, empty, fact, finish, lang, num, proton_user, read_bytes, read_prefix
 
 APPID = 2322010
 MAGIC_VERSION = 0x00660404
@@ -250,9 +250,8 @@ def find(path_or_dir: Optional[Union[str, Path]] = None) -> Optional[Path]:
     for d in dirs:
         for p in d.glob("GOWRSAVE*"):
             try:
-                with p.open("rb") as f:
-                    h = header(f.read(0x1C0))
-            except OSError:
+                h = header(read_prefix(p, 0x1C0))
+            except (OSError, ValueError):
                 continue
             if h and h["place"]:
                 k = (h["save_counter"], p.stat().st_mtime)

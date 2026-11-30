@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 import re
 import struct
-from ddsaves._common import empty, finish, lang, proton_user, select, table, ui, fact
+from ddsaves._common import empty, finish, lang, proton_user, read_prefix, select, table, ui, fact
 
 APPID = 1659420
 
@@ -36,8 +36,7 @@ def find(path_or_dir=None):
 
 def decode(path, names):
     try:
-        with path.open('rb') as stream:
-            raw = stream.read(0xA20)
+        raw = read_prefix(path, 0xA20)
         if len(raw) < 0xA20 or raw[:4] != bytes.fromhex('91ea0000'):
             return None
         text = raw[0x108:0x508].split(b'\0', 1)[0].decode('utf-8')

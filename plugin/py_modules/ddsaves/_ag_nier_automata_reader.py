@@ -24,7 +24,7 @@ import json
 from pathlib import Path
 import re
 import struct
-from ddsaves._common import localize, select, ui
+from ddsaves._common import localize, read_bytes, select, ui
 
 ROOT = Path(__file__).resolve().parents[2]
 DUMPS_DIR = Path(__file__).resolve().parent / "data" / "nier_automata"
@@ -54,7 +54,7 @@ def dump(path: Path | str) -> dict:
             "error": "No SlotData_*.dat found",
         }
 
-    raw = save_file.read_bytes()
+    raw = read_bytes(save_file)
     if len(raw) < 0x38720:
         return {
             "has_save": False,

@@ -16,7 +16,7 @@ if not __package__:
         sys.path.insert(0, str(ROOT.parents[min(2, len(ROOT.parents) - 1)] / "GameHub"))
     else:
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ddsaves._common import localize, select, ui, aes_ecb_decrypt, dotnet_b64_string, dur, empty, fact, finish, newest, num, proton_user
+from ddsaves._common import localize, select, ui, aes_ecb_decrypt, dotnet_b64_string, dur, empty, fact, finish, newest, num, proton_user, read_bytes
 
 APPID = 367520
 SUB = "AppData/LocalLow/Team Cherry/Hollow Knight"
@@ -66,7 +66,7 @@ def read(path_or_dir=None):
     if path is None:
         return empty("Файл сохранения Hollow Knight (user*.dat) не найден")
     try:
-        data = decrypt(path.read_bytes())
+        data = decrypt(read_bytes(path))
         pd = data["playerData"]
         if not isinstance(pd, dict):
             return empty("В сейве нет playerData")

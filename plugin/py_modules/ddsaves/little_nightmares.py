@@ -10,7 +10,7 @@ ROOT=Path(__file__).resolve().parents[2]
 if __package__!='ddsaves':
     _here=Path(__file__).resolve().parent
     sys.path.insert(0,str(ROOT.parents[min(2, len(ROOT.parents) - 1)]/'GameHub' if _here.parent.name=='codex' else _here.parent))
-from ddsaves._common import localize, select, ui, empty,fact,finish,newest,proton_user
+from ddsaves._common import localize, select, ui, empty,fact,finish,newest,proton_user,read_bytes
 if __package__=='ddsaves':
     from ._nightmares_binary import atlas_meta
 else:
@@ -38,12 +38,16 @@ def read(path_or_dir=None):
     T = localize(globals()["T"])
     path=find(path_or_dir)
     if path is None or not path.is_file():return empty('Метаданные Little Nightmares не найдены')
-    try:meta=atlas_meta(path.read_bytes())
+    try:meta=atlas_meta(read_bytes(path))
     except (OSError,ValueError,UnicodeError,IndexError):return finish(empty('Не разобран AtlasMetaState'),path)
-    level=Path(meta.get('CPL',[''])[0]).name
+    cpl=meta.get('CPL')
+    if cpl is None:raw_cpl=''
+    elif isinstance(cpl,list) and cpl and isinstance(cpl[0],str):raw_cpl=cpl[0]
+    else:return finish(empty('Invalid CPL metadata array'),path)
+    level=Path(raw_cpl).name
     row=T['levels'].get(level)
     # Verify both exact package path and level ID against the cooked table.
-    if row and row['asset'].split('.')[0]!=meta['CPL'][0]:row=None
+    if row and row['asset'].split('.')[0]!=raw_cpl:row=None
     chapter=row['localized']['ru']['text'] if row else None
     collected=set(meta.get('C',[]));groups=Counter(T['collectibles'][k]['group'] for k in collected if k in T['collectibles'])
     totals=Counter(v['group'] for v in T['collectibles'].values())

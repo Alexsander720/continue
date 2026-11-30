@@ -15,7 +15,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 if __package__ != "ddsaves":
     sys.path.insert(0, str(HERE.parents[4] / "GameHub" if HERE.parent.name == "codex" else HERE.parent))
-from ddsaves._common import localize, select, ui, empty, fact, finish, newest, proton_user
+from ddsaves._common import localize, select, ui, empty, fact, finish, newest, proton_user, read_bytes
 
 APPID = 990080
 TABLE = HERE.parent / "data/hogwarts_legacy.json" if HERE.parent.name == "codex" else HERE / "data/hogwarts_legacy.json"
@@ -45,7 +45,7 @@ def find(path_or_dir=None):
 
 
 def open_database(path):
-    data = path.read_bytes()
+    data = read_bytes(path)
     offset = data.find(b"SQLite format 3\x00")
     if offset < 0:
         # ПРАВКА Claude 04.10 (повторное подключение Codex её затрёт): сжатые Oodle сейвы владельца распаковывает

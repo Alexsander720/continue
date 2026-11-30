@@ -10,7 +10,7 @@ ROOT=Path(__file__).resolve().parents[2]
 if __package__!='ddsaves':
     _here=Path(__file__).resolve().parent
     sys.path.insert(0,str(ROOT.parents[min(2, len(ROOT.parents) - 1)]/'GameHub' if _here.parent.name=='codex' else _here.parent))
-from ddsaves._common import localize, select, ui, dur,empty,fact,finish,newest,proton_user
+from ddsaves._common import localize, select, ui, dur,empty,fact,finish,newest,proton_user,read_bytes
 if __package__=='ddsaves':from ._nightmares_binary import Cursor,helios
 else:
     sys.path.insert(0,str(Path(__file__).resolve().parent))
@@ -59,7 +59,7 @@ def read(path_or_dir=None):
     path=find(path_or_dir)
     if path is None or not path.is_file():return empty('Прогресс Little Nightmares II не найден')
     try:
-        full=helios(path.read_bytes())
+        full=helios(read_bytes(path))
         records=full['managers']['__Manager_<MetaGameProgression>']['MetaGameProgressionChalkboard']
         prefix='/Persistent/MetaGameProgression/'
         slot=records[prefix+'SaveSlotName'];level=slot['text']
@@ -72,7 +72,7 @@ def read(path_or_dir=None):
     metadata=path.parent/'MetaData.sav'
     collection_data=None;collection_error=None
     if metadata.is_file():
-        try:collection_data=metadata_collections(metadata.read_bytes())
+        try:collection_data=metadata_collections(read_bytes(metadata))
         except (OSError,ValueError,UnicodeError,IndexError,KeyError,TypeError):
             collection_error='Глобальные коллекции MetaData.sav не разобраны'
     else:collection_error='MetaData.sav отсутствует'

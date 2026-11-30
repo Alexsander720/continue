@@ -5,6 +5,7 @@ import struct
 from pathlib import Path
 
 from ddsaves import _nrbf
+from ddsaves._common import read_bytes
 
 SAVE_NAME = "SallyFaceGameSave_0.save"
 PREFS_NAME = "AC_SallyFaceGameSave_0.prefs"
@@ -32,7 +33,7 @@ def decode_save(path):
         raise ValueError("Symlinked save files are not supported")
     if target.stat().st_size > 16 * 1024 * 1024:
         raise ValueError("Save exceeds the supported size bound")
-    return decode_save_bytes(target.read_bytes())
+    return decode_save_bytes(read_bytes(target))
 
 
 def decode_save_bytes(blob):
@@ -145,7 +146,7 @@ def _parse_prefs(path):
         raise ValueError("Symlinked profile files are not supported")
     if path.stat().st_size > 1024 * 1024:
         raise ValueError("Profile exceeds the supported size bound")
-    obj = decode_prefs_bytes(path.read_bytes())
+    obj = decode_prefs_bytes(read_bytes(path))
     linked = variable_map(obj.get("linkedVariables", ""))
     return dict(linked_variables=linked,
                 menu_episode_number=linked.get("32"),

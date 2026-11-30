@@ -19,6 +19,7 @@ Fields (proof in cards/spider_man_2.md):
 from __future__ import annotations
 
 import json
+import struct
 import sys
 from pathlib import Path
 
@@ -27,7 +28,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from _card import Facts, empty, finish  # noqa: E402
 from _sm2_dat1 import crc32, save_systems  # noqa: E402
-from ddsaves._common import localize, select, ui, documents_dirs, proton_user  # noqa: E402
+from ddsaves._common import localize, select, ui, documents_dirs, proton_user, read_bytes  # noqa: E402
 
 APPID = 2651280
 DUMPS = HERE / "data" / "spider_man_2"
@@ -76,8 +77,8 @@ def read(path_or_dir=None):
     if path is None:
         return {**empty("Сохранение Spider-Man 2 не найдено"), "proven": [], "fact_sources": {}}
     try:
-        S = save_systems(path.read_bytes())
-    except (ValueError, KeyError, IndexError, UnicodeError) as e:
+        S = save_systems(read_bytes(path))
+    except (ValueError, KeyError, IndexError, UnicodeError, OSError, struct.error) as e:
         return finish({**empty(f"Spider-Man 2: неизвестный формат сохранения ({type(e).__name__})"),
                        "proven": [], "fact_sources": {}}, path)
     T = tables()

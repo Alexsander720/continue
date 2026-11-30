@@ -14,7 +14,7 @@ if not __package__:
         sys.path.insert(0, str(ROOT.parents[min(2, len(ROOT.parents) - 1)] / "GameHub"))
     else:
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ddsaves._common import localize, select, ui, deck_home, empty, fact, finish, game_dirs, newest, num, proton_user
+from ddsaves._common import localize, select, ui, deck_home, empty, fact, finish, game_dirs, newest, num, proton_user, read_bytes
 
 APPID = 646570
 NATIVE_DIRS = (".config/SlayTheSpire",)
@@ -27,7 +27,7 @@ T = json.loads(TABLE_PATH.read_text(encoding="utf8"))
 
 
 def decode(path):
-    raw = Path(path).read_bytes().strip()
+    raw = read_bytes(Path(path)).strip()
     if not raw.startswith(b"{"):
         raw = base64.b64decode(raw, validate=True)
         raw = bytes(v ^ b"key"[i % 3] for i, v in enumerate(raw))
@@ -108,6 +108,8 @@ def read(path_or_dir=None):
             return empty(str(error))
         progress.update({k: integer(save.get(k)) for k in T["save_fields"] if k != "level_name"})
         progress.update({"character_id": char, "character": T["characters"].get(char, {}).get("name"), "level_name": save.get("level_name"), "source_is_backup": active.name.endswith(".backUp"), "save_raw": save})
+        if progress["level_name"] is not None and not isinstance(progress["level_name"], str):
+            return empty("Invalid level_name type")
         place = T["dungeons"].get(progress["level_name"])
         if place:
             proven.append("place")

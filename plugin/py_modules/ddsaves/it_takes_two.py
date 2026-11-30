@@ -9,7 +9,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 if __package__ != "ddsaves":
     sys.path.insert(0, str(HERE.parents[4] / "GameHub" if HERE.parent.name == "codex" else HERE.parent))
-from ddsaves._common import localize, select, ui, empty, fact, finish, newest, proton_user
+from ddsaves._common import localize, select, ui, empty, fact, finish, newest, proton_user, read_text
 
 APPID = 1426210
 TABLE = HERE.parent / "data/it_takes_two.json" if HERE.parent.name == "codex" else HERE / "data/it_takes_two.json"
@@ -39,11 +39,13 @@ def read(path_or_dir=None):
     if path is None:
         return empty("It Takes Two save not found")
     try:
-        raw = json.loads(path.read_text(encoding="utf-8-sig"))
+        raw = json.loads(read_text(path, encoding="utf-8-sig"))
         if not isinstance(raw, dict):
             raise ValueError("Expected save JSON object")
         data = tables()
         current_key = raw.get("LastSaveChapter")
+        if current_key is not None and not isinstance(current_key, str):
+            raise ValueError("Invalid LastSaveChapter type")
         current = data["by_key"].get(current_key)
         if current is None:
             out = empty("Profile has no recognized saved chapter; EULA/settings do not prove gameplay progress")

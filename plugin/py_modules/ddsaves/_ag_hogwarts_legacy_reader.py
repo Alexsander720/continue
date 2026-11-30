@@ -13,7 +13,7 @@ from pathlib import Path
 import sqlite3
 import struct
 import ooz
-from ddsaves._common import localize, select, ui
+from ddsaves._common import localize, read_bytes, select, ui
 
 ROOT = Path(__file__).resolve().parents[2]
 DUMP_PATH = Path(__file__).resolve().parent / "data" / "hogwarts_legacy" / "strings_ru.json"
@@ -34,7 +34,7 @@ def _load_strings() -> dict:
 
 
 def decompress_gvas_sqlite(sav_path: str | Path) -> bytes:
-    data = Path(sav_path).read_bytes()
+    data = read_bytes(Path(sav_path))
     pos = 0
     found: list[int] = []
     while True:

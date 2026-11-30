@@ -25,7 +25,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from _card import Facts, empty, finish
 from ddsaves import gvas
-from ddsaves._common import localize, select, ui, dur, newest, proton_user
+from ddsaves._common import localize, select, ui, dur, newest, proton_user, read_bytes
 
 APPID = 2129530
 DUMPS = HERE / "data" / "reanimal"
@@ -79,7 +79,7 @@ def read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
 
     meta_file = d / "UserMetaData.sav"
     try:
-        meta = gvas.unwrap(gvas.records(meta_file.read_bytes()))
+        meta = gvas.unwrap(gvas.records(read_bytes(meta_file)))
     except Exception as e:
         return finish({**empty(f"Ошибка чтения UserMetaData.sav ({type(e).__name__})"),
                        "proven": [], "fact_sources": {}}, meta_file)
@@ -104,7 +104,7 @@ def read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
     source_file = meta_file
     if game_file.is_file():
         try:
-            st = gvas.unwrap(gvas.records(game_file.read_bytes())).get("AEverholmIngameGameState") or {}
+            st = gvas.unwrap(gvas.records(read_bytes(game_file))).get("AEverholmIngameGameState") or {}
             play = st.get("TotalPlayTime")
             source_file = newest([game_file, meta_file]) or meta_file
         except Exception:

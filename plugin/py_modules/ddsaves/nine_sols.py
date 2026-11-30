@@ -15,7 +15,7 @@ if not __package__:
         sys.path.insert(0, str(ROOT.parents[min(2, len(ROOT.parents) - 1)] / "GameHub"))
     else:
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ddsaves._common import localize, select, ui, aes_ecb_decrypt, dur, empty, fact, finish, msgpack_unpack, newest, proton_user
+from ddsaves._common import localize, select, ui, aes_ecb_decrypt, dur, empty, fact, finish, msgpack_unpack, newest, proton_user, read_bytes
 
 HERE = Path(__file__).resolve().parent
 TABLE_PATH = HERE / "data/nine_sols.json"
@@ -60,7 +60,7 @@ def find(path_or_dir=None):
 
 def _legacy_json(path):
     T = localize(globals()["T"])
-    cipher = base64.b64decode(Path(path).read_bytes(), validate=True)
+    cipher = base64.b64decode(read_bytes(Path(path)), validate=True)
     if not cipher or len(cipher) % 16:
         raise ValueError("Legacy AES ciphertext has invalid block length")
     key = bytes.fromhex(T["crypto"]["myKey"])
@@ -84,7 +84,7 @@ def unpack(path):
     path = Path(path)
     if path.name in ["flags.txt", "meta.txt"]:
         return _legacy_json(path.parent / "meta.txt"), _legacy_json(path.parent / "flags.txt")
-    top = msgpack_unpack(_decompress_save(path.read_bytes()))
+    top = msgpack_unpack(_decompress_save(read_bytes(path)))
     if not isinstance(top, list) or len(top) != 3 or not isinstance(top[1], str) or not isinstance(top[2], dict):
         raise ValueError("Unsupported Nine Sols save structure")
     meta = json.loads(top[1])
@@ -111,9 +111,13 @@ def read(path_or_dir=None):
     seals = [name for key, name in T["seals"].items() if seal_flags[key].get("acquired") is True]
     play = meta.get("playTime")
     level = meta.get("level")
-    place = T["scenes"].get(meta.get("atSceneGuid"))
+    scene_guid = meta.get("atSceneGuid")
+    if scene_guid is not None and not isinstance(scene_guid, str):
+        return empty("Invalid atSceneGuid type")
+    place = T["scenes"].get(scene_guid)
     jades_on_names = [name for key, name in T.get("jades", {}).items() if isinstance(flags.get(key), dict) and flags[key].get("equipped") is True]
-    last_node = T.get("teleports", {}).get(meta.get("lastTeleportPointPath"))
+    tp_path = meta.get("lastTeleportPointPath")
+    last_node = T.get("teleports", {}).get(tp_path) if isinstance(tp_path, str) else None
     progress = {"seals": seals, "seals_count": len(seals), "seals_total": len(T["seals"]), "seal_flags": seal_flags,
                 "last_sol": None, "level": level, "active_gameplay_seconds": play,
                 "gold": meta.get("gold"), "deaths": meta.get("deathCount"), "meta": meta,
@@ -121,8 +125,8 @@ def read(path_or_dir=None):
                 "ending": None, "new_game_plus": meta.get("secondTimePlay"),
                 "at_scene_guid": meta.get("atSceneGuid"), "last_teleport_guid": meta.get("lastTeleportPointPath"),
                 "game_mode": meta.get("gameMode"),
-                "map_log": {k: v for k, v in flags.items() if k.endswith("GameLevelMapLog")},
-                "seal_collection": {k: v for k, v in flags.items() if k.endswith("ItemDataCollection")}}
+                "map_log": {k: v for k, v in flags.items() if isinstance(k, str) and k.endswith("GameLevelMapLog")},
+                "seal_collection": {k: v for k, v in flags.items() if isinstance(k, str) and k.endswith("ItemDataCollection")}}
     for cls, prefix, field in [("JadeData", "jades", "acquired"), ("SkillNodeData", "skills", "acquired"), ("EncyclopediaItem", "encyclopedia", "acquired"), ("TeleportPointData", "teleports", "unlocked")]:
         progress[prefix + "_count"], progress[prefix + "_records"] = count(flags, cls, field)
         progress[prefix + "_total"] = progress[prefix + "_records"]
@@ -151,7 +155,7 @@ def read(path_or_dir=None):
         facts.append(fact("gem", "Надеты нефриты", ", ".join(jades_on_names)))
     if last_node and last_node != place:
         facts.append(fact("map-pin", "Последний узел", last_node))
-    if progress["deaths"]:
+    if isinstance(progress["deaths"], (int, float)) and not isinstance(progress["deaths"], bool) and progress["deaths"]:
         facts.append(fact("skull", "Смертей", int(progress["deaths"])))
     unproven = [k for k in progress if k not in proven]
     unproven += ["chapter", "objective"]

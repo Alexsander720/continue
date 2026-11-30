@@ -12,6 +12,8 @@ GAMEHUB_DIR = Path(__file__).resolve().parents[1]
 if str(GAMEHUB_DIR) not in sys.path:
     sys.path.insert(0, str(GAMEHUB_DIR))
 
+from ddsaves._common import read_bytes
+
 try:
     from ddsaves.gvas import Reader
 except ImportError:
@@ -102,7 +104,7 @@ def _extract_ucasave_file(uca_path: Path) -> set[str]:
     if not uca_path.is_file() or uca_path.is_symlink():
         return set()
     try:
-        raw = uca_path.read_bytes()
+        raw = read_bytes(uca_path)
         pos = raw.find(b"VHCA")
         if pos == -1:
             return set()
@@ -113,7 +115,7 @@ def _extract_ucasave_file(uca_path: Path) -> set[str]:
     except Exception:
         pass
     try:
-        raw = uca_path.read_bytes()
+        raw = read_bytes(uca_path)
         marker = b"\x0f\x00\x00\x00GlimpsesOfPast\x00"
         pos = raw.find(marker)
         if pos == -1 or pos + len(marker) + 4 > len(raw):
@@ -207,7 +209,7 @@ def dump(path: Path) -> dict:
 def state(path: Path) -> dict:
     """Typed gameplay state of one SH2 slot (None for anything not read unambiguously)."""
     target = path / "SaveGameData_0.sav" if path.is_dir() else path
-    meta, payload = _header(target.read_bytes())
+    meta, payload = _header(read_bytes(target))
     if Reader is None:
         raise RuntimeError("ddsaves.gvas is required")
     INT, FLT, NAME = ["IntProperty"], ["FloatProperty"], ["NameProperty"]

@@ -92,12 +92,36 @@ def empty(reason: str = "") -> Dict[str, Any]:
             "unproven": [], "observed_at": None, "reason": reason}
 
 
+def _linked_path(path) -> bool:
+    p = Path(os.path.abspath(path))
+    return any(
+        part.is_symlink() or (hasattr(part, "is_junction") and part.is_junction())
+        for part in (p, *p.parents)
+    )
+
+
+def read_prefix(path, size: int) -> bytes:
+    p = Path(path)
+    if _linked_path(p) or not p.is_file():
+        raise OSError("linked or nonregular save path")
+    if isinstance(size, bool) or not isinstance(size, int) or not 0 <= size <= MAX_SAVE_BYTES:
+        raise ValueError("save exceeds size bound")
+    if p.stat().st_size > MAX_SAVE_BYTES:
+        raise ValueError("save exceeds size bound")
+    with p.open("rb") as stream:
+        return stream.read(size)
+
+
+def read_text(path, encoding: str = "utf-8", errors: str = "strict") -> str:
+    return read_bytes(path).decode(encoding, errors).replace("\r\n", "\n").replace("\r", "\n")
+
+
 def newest(paths: Iterable[Path]) -> Optional[Path]:
     best: Optional[Path] = None
     best_mtime: Optional[float] = None
     for p in paths:
         try:
-            if p.is_symlink():
+            if _linked_path(p):
                 continue
             st = p.stat()
             if not p.is_file():
@@ -115,7 +139,7 @@ def newest(paths: Iterable[Path]) -> Optional[Path]:
 def read_bytes(path) -> bytes:
     """Прочитать сейв целиком, проверив размер ДО выделения буфера; симлинки запрещены."""
     p = Path(path)
-    if p.is_symlink():
+    if _linked_path(p):
         raise OSError(f"read_bytes: симлинк запрещён: {p}")
     size = p.stat().st_size
     if size > MAX_SAVE_BYTES:
@@ -284,7 +308,10 @@ def finish(out: Dict[str, Any], path: Path) -> Dict[str, Any]:
     out.setdefault("objective", None)
     out.setdefault("chapter", None)
     out.setdefault("unproven", [])
-    out["observed_at"] = path.stat().st_mtime
+    try:
+        out["observed_at"] = path.stat().st_mtime
+    except OSError:
+        out["observed_at"] = None
     out["source_path"] = str(path)
     return out
 

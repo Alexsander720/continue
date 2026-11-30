@@ -187,7 +187,10 @@ except ImportError:
 
 
 def read(appid, data_dir):
-    appid = int(appid)
+    try:
+        appid = int(appid)
+    except (TypeError, ValueError, OverflowError) as e:
+        return {"error": f"{type(e).__name__}: {e}"}
     fn = READERS.get(appid)
     if not fn:
         return None

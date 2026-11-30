@@ -39,7 +39,7 @@
   },
   "367520": {
     "slug": "hollow_knight",
-    "reader_sha256": "ec2eb6e5b52708341b3ad3253790eef0205e985d463b0406f7e8bd14c31c774f",
+    "reader_sha256": "ab8bc3ee6641d94746965089802e9d497f4dc5120cff5d9571c701c4416709bf",
     "facts": [
       {
         "id": "completed",
@@ -97,7 +97,7 @@
   },
   "391540": {
     "slug": "undertale",
-    "reader_sha256": "fb9500e4c96a6bf5e9497335ff9e4561d3eed189fe195758f9dbfef73cfbbaa4",
+    "reader_sha256": "ee88044294f46060b5651dab2a8abdabe2f76b170a50190aa1a8b60a4f9e04a0",
     "facts": [
       {
         "id": "lv",
@@ -140,7 +140,7 @@
   },
   "424840": {
     "slug": "little_nightmares",
-    "reader_sha256": "569b3d267eed067edd86b98538b45004b5eae9fd92343ac4c81bfd96207536ed",
+    "reader_sha256": "2c8aec0dd8132e64eac603f1d4a7f5f8ab3e0afe166ba66b85807814524c167c",
     "facts": [
       {
         "id": "nomes",
@@ -244,7 +244,7 @@
   },
   "646570": {
     "slug": "slay_the_spire",
-    "reader_sha256": "df21e062865a8eb0c7a994c321bd69731f0d40c3f11dc2c4aa6d51bade25420e",
+    "reader_sha256": "dd53ba616ea5d4e1a0a5987e45bff6bf000daa4777c3b4455f80174220c7e5eb",
     "facts": [
       {
         "id": "act_floor",
@@ -287,7 +287,7 @@
   },
   "860510": {
     "slug": "little_nightmares_2",
-    "reader_sha256": "7d95a2552c0697ff6b330a921ce7e08b2b513c862019b23adc721f62c4705549",
+    "reader_sha256": "6d9c4566698fae902377d37e7386fd65e6b1b7399f0e4f4f8f042264b8119928",
     "facts": [
       {
         "id": "save_time",
@@ -300,7 +300,7 @@
   },
   "990080": {
     "slug": "hogwarts_legacy",
-    "reader_sha256": "3847f50f8a5a36a0862282cdabc48fc05e974562865a81328693ba122c8491d7",
+    "reader_sha256": "d6bc73fb7064b821c138df16d37f70940f717edb761317d5b2b050e37992633b",
     "facts": [
       {
         "id": "level",
@@ -338,7 +338,7 @@
   },
   "1092790": {
     "slug": "inscryption",
-    "reader_sha256": "9bccb04eb218f6a37d6ed622541cea7f7f3a0c14db5f2da2a2c2fdeaeb111596",
+    "reader_sha256": "b1e7d1e761c8c851b6802b68767f146a158390486c888b28b3e64a22166be34a",
     "facts": [
       {
         "id": "deck",
@@ -366,7 +366,7 @@
   },
   "1426210": {
     "slug": "it_takes_two",
-    "reader_sha256": "f152a9b5fa3b0d485978f32f9e2ba2f1831bff9614adb923024ec40ac3f63cb1",
+    "reader_sha256": "8809e0596a3a3feb03e10929960e21f27b3437375ae9c0fe0267c7debc7d88ea",
     "facts": [
       {
         "id": "chapter",
@@ -384,7 +384,7 @@
   },
   "1659420": {
     "slug": "uncharted_lot",
-    "reader_sha256": "95c5e54e262ed4328944cb02b929132a0eaab1655daa4f441bed270880bfc001",
+    "reader_sha256": "60cd1114f810eb8a5c84dc531c17106a0e5b4197903452490f584f80ee9899c6",
     "facts": [
       {
         "id": "completion_percent",
@@ -407,7 +407,7 @@
   },
   "1809540": {
     "slug": "nine_sols",
-    "reader_sha256": "fdaed179375ddbb97abde841266424f566e6794011bff8b82d7d05e33f0e66f2",
+    "reader_sha256": "e078678e492dad8a63baf40fccc30a0414da5da092687a071201f13ded0d138b",
     "facts": [
       {
         "id": "seals",
@@ -465,7 +465,7 @@
   },
   "1874000": {
     "slug": "life_is_strange_double_exposure",
-    "reader_sha256": "54d79a8c69ddc5da1fc19812ac2656f656336b8c83b8b1431cfeffbbcf6e827b",
+    "reader_sha256": "a4c345f7d936890451037887a9090f1372e797de283c9bde16c11e766b69d069",
     "facts": [
       {
         "id": "episode",
@@ -483,7 +483,7 @@
   },
   "1903340": {
     "slug": "expedition_33",
-    "reader_sha256": "aa6686e6cf858b15d9510093b28f267433d3714300bd285df0b703770936db8b",
+    "reader_sha256": "2270effb66f5505a4112b85e739356fb77ecbe2793d4e4e612d2042b2c4f8733",
     "facts": [
       {
         "id": "story",
@@ -506,7 +506,7 @@
   },
   "2124490": {
     "slug": "silent_hill_2",
-    "reader_sha256": "2121c724cb0b94e477e3c162537d46f1266f6e32b4710d9fdd842f5120ad3d1d",
+    "reader_sha256": "e7643af2af5cb5a8052d1819cb92082511a86f7b9b638c74a2145b71905149c1",
     "facts": [
       {
         "id": "health",
@@ -579,7 +579,7 @@
   },
   "2129530": {
     "slug": "reanimal",
-    "reader_sha256": "b4aa0d87dcaa76712c8f9224c0315c587cf29653a416c176f58dd80ac61581aa",
+    "reader_sha256": "cb1ab0b05a4eada955568568f6fae43ef50c88c39b2348796671e269ad02b3ec",
     "facts": [
       {
         "id": "chapter_num",
@@ -612,7 +612,7 @@
   },
   "2149010": {
     "slug": "little_nightmares",
-    "reader_sha256": "569b3d267eed067edd86b98538b45004b5eae9fd92343ac4c81bfd96207536ed",
+    "reader_sha256": "2c8aec0dd8132e64eac603f1d4a7f5f8ab3e0afe166ba66b85807814524c167c",
     "facts": [
       {
         "id": "nomes",
@@ -689,7 +689,7 @@
   },
   "2322010": {
     "slug": "god_of_war_ragnarok",
-    "reader_sha256": "71c9c1d6748606671a447ac6c2d0444242d328f02bcf332976d7a089ced3accf",
+    "reader_sha256": "0bc56947c1f4f5d3098ee96948e38ac77c7b799fc10bbb5b9a815e7f0bacebf9",
     "facts": [
       {
         "id": "raven",
@@ -730,7 +730,7 @@
   },
   "2531310": {
     "slug": "the_last_of_us_part_ii",
-    "reader_sha256": "c89b19bac2bbdcb5d94857695293fc436dd77778cfeb6bec56bd98039c80274b",
+    "reader_sha256": "6fde1af85c82fbf80389c845a6f01e627ea2fbd8470ca5c5eb2ccf23e90d95d8",
     "facts": [
       {
         "id": "collected",
@@ -748,7 +748,7 @@
   },
   "2651280": {
     "slug": "spider_man_2",
-    "reader_sha256": "f6366e4ac9ccad096029c3294bab49723aa692628403bf2e3abea6eb7c6e8c0e",
+    "reader_sha256": "36222b861021be1394fc2e7ae93778157743aceb34c47daf87ab2ee76b4f2826",
     "facts": [
       {
         "id": "game_percent",

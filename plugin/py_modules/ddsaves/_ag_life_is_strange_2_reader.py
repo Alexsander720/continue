@@ -28,7 +28,7 @@ from pathlib import Path
 import struct
 from typing import Any, Dict, Optional, Union
 import zlib
-from ddsaves._common import localize, select, ui
+from ddsaves._common import localize, read_bytes, select, ui
 
 ROOT = Path(__file__).resolve().parents[2]
 DUMPS_DIR = Path(__file__).resolve().parent / "data" / "life_is_strange_2"
@@ -133,7 +133,7 @@ def dump(path: Union[Path, str]) -> Dict[str, Any]:
             "error": "No save file found",
         }
 
-    raw = save_file.read_bytes()
+    raw = read_bytes(save_file)
     if not raw.startswith(b"GEVASEND") or len(raw) < 0x50:
         return {
             "has_save": False,

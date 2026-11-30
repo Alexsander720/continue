@@ -16,7 +16,7 @@ ROOT=HERE.parents[1] if IS_CODEX else HERE.parent
 if __package__!='ddsaves':
     GAMEHUB=ROOT.parents[min(2, len(ROOT.parents) - 1)]/'GameHub' if IS_CODEX else HERE.parent
     sys.path.insert(0,str(GAMEHUB))
-from ddsaves._common import localize, select, ui, empty, fact, finish, game_dirs, newest, num, proton_user
+from ddsaves._common import localize, select, ui, empty, fact, finish, game_dirs, newest, num, proton_user, read_text
 
 APPID=1092790
 TABLE_PATH=(HERE.parent/'data' if IS_CODEX else HERE/'data')/'inscryption.json'
@@ -64,7 +64,7 @@ class _FullSerializer:
         value,self.pos=self.decoder.raw_decode(self.text,self.pos);return value
 
 def load(path):
-    reader=_FullSerializer(Path(path).read_text(encoding='utf-8-sig'));data=reader.value();reader.ws()
+    reader=_FullSerializer(read_text(Path(path), encoding='utf-8-sig'));data=reader.value();reader.ws()
     if reader.pos!=len(reader.text):raise ValueError('Trailing save content')
     refs={}
     def register(v):
@@ -261,7 +261,7 @@ def read(path_or_dir=None):
         if not isinstance(data,dict) or str(data.get('$type','')).split('|')[-1]!='SaveFile, Assembly-CSharp':
             return empty('Файл не содержит SaveFile Inscryption')
         return _read_data(data,refs,path)
-    except (ValueError,OSError,IndexError,TypeError,AttributeError,KeyError) as e:
+    except (ValueError,OSError,IndexError,TypeError,AttributeError,KeyError,RecursionError) as e:
         return empty('Не удалось прочитать Inscryption: '+str(e))
 
 if __name__=='__main__':

@@ -10,7 +10,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 if __package__ != "ddsaves":
     sys.path.insert(0, str(HERE.parents[4] / "GameHub" if HERE.parent.name == "codex" else HERE.parent))
-from ddsaves._common import localize, select, ui, documents_dirs, empty, fact, finish, newest, proton_user
+from ddsaves._common import localize, select, ui, documents_dirs, empty, fact, finish, newest, proton_user, read_bytes
 from ddsaves import gvas
 
 APPID = 1874000
@@ -92,7 +92,7 @@ def decode_header(raw):
 
 
 def album(path, expected_name):
-    data = gvas.read(path.read_bytes())
+    data = gvas.read(read_bytes(path))
     if data["class"] != "/Script/Chronos.ChronosPhotoSave":
         raise ValueError("Not a ChronosPhotoSave")
     props = data["props"]
@@ -115,7 +115,7 @@ def read(path_or_dir=None):
     if path is None:
         return empty("LISDE gameplay save header not found; settings/photos alone are not a gameplay slot")
     try:
-        progress = decode_header(path.read_bytes()); data = tables()
+        progress = decode_header(read_bytes(path)); data = tables()
         episode = data["episodes"].get(progress["episode_code"])
         if episode is None:
             out = empty("Unknown saved episode ID; no title or number inferred")
@@ -128,7 +128,7 @@ def read(path_or_dir=None):
         chapter = ui("episode_title", n=episode['number'], title=episode['ru'] or episode['en'])
         match = HEADER_NAME.fullmatch(path.name); backup = match[2] or ""
         main = path.with_name(f"SaveSlot_{match[1]}{backup}.sav")
-        scene_ids = sorted({value.decode() for value in re.findall(rb"Scene_EP\d+_S\d+_[A-Za-z0-9]+", main.read_bytes())}) if main.is_file() else []
+        scene_ids = sorted({value.decode() for value in re.findall(rb"Scene_EP\d+_S\d+_[A-Za-z0-9]+", read_bytes(main))}) if main.is_file() else []
         progress.update(scenes_completed=len(scene_ids) if main.is_file() else None, scene_ids_observed=scene_ids,
                         full_scene_id=full_scene, photos_taken=None)
         try:

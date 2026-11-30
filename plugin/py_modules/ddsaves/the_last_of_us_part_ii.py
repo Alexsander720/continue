@@ -17,7 +17,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from _card import Facts, empty, finish
-from ddsaves._common import documents_dirs, proton_user, read_bytes
+from ddsaves._common import documents_dirs, proton_user, read_bytes, read_text
 
 APPID = 2531310
 DESC_OFFSET = 0x05A4
@@ -92,7 +92,7 @@ def _slot(path: Path) -> Optional[dict]:
     params = path / "params.json"
     data_file = path / "USR-DATA"
     try:
-        document = json.loads(params.read_text(encoding="utf-8"))
+        document = json.loads(read_text(params, encoding="utf-8"))
         raw = read_bytes(data_file)
     except (OSError, UnicodeError, ValueError):
         return None

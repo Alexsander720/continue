@@ -19,7 +19,7 @@ ROOT = HERE.parents[1] if IS_CODEX else HERE.parent
 if __package__ != 'ddsaves':
     GAMEHUB = ROOT.parents[min(2, len(ROOT.parents) - 1)]/'GameHub' if IS_CODEX else HERE.parent
     sys.path.insert(0, str(GAMEHUB))
-from ddsaves._common import localize, select, ui, deck_home, dur, empty, fact, finish, newest, num, proton_user
+from ddsaves._common import localize, select, ui, deck_home, dur, empty, fact, finish, newest, num, proton_user, read_text
 
 APPID = 391540
 NATIVE_DIRS = (".config/UNDERTALE", ".local/share/UNDERTALE")
@@ -66,7 +66,7 @@ def read(path_or_dir=None):
     if path is None:
         return empty('Undertale file0/file9 не найден; INI не заменяет данные сохранения')
     try:
-        lines = path.read_text(encoding='utf-8-sig').splitlines()
+        lines = read_text(path, encoding='utf-8-sig').splitlines()
         if len(lines) != len(T['save_schema']):
             return empty(f'Неизвестный формат Undertale: {len(lines)} строк вместо {len(T["save_schema"])}')
         raw = {field: (lines[i].strip() if i == 0 else float(lines[i].strip()))
