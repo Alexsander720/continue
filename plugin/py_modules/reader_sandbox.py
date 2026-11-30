@@ -6,7 +6,8 @@ Here each read() runs in a short-lived child that sees only:
 - /usr (read-only) for the system Python and openssl,
 - plugin/py_modules (read-only) for the reader code and its tables,
 - the save locations this reader may legitimately use (read-only): Proton prefixes, Steam
-  userdata and the game's install folder for its appid(s), plus libraryfolders.vdf,
+  userdata and the game's install folder for its appid(s), declared native save
+  directories, plus libraryfolders.vdf,
 - an empty tmpfs /tmp, no network, no other home content, no write access to any of the above.
 
 The child prints one JSON card; this module validates its shape and size before it is used.
@@ -21,54 +22,67 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from ddsaves import _common
+from reader_sandbox_runner import MAX_OUTPUT
+from standalone_media import _clean_child_env
 
 PY_MODULES = Path(__file__).resolve().parent
 RUNNER = PY_MODULES / "reader_sandbox_runner.py"
 SLUG = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
 APPID_NAME = re.compile(r"^APPIDS?(?:_[A-Z0-9]+)?$")
-MAX_OUTPUT = 2 * 1024 * 1024
+ICON_NAME = re.compile(r"[a-z][a-z0-9_-]*")
 MAX_STRING = 4096
 MAX_DEPTH = 6
+MAX_FACTS = 64
+MAX_GROUPS = 16
+MAX_PEOPLE = 128
+MAX_NATIVE_DIRS = 16
+MAX_NATIVE_DEPTH = 8
+MAX_NATIVE_PATH = 512
 TIMEOUT = 10.0
-CARD_KEYS = {"place", "chapter", "objective", "progress", "facts", "proven", "unproven",
-             "observed_at", "source_path", "reason", "play_seconds", "fact_sources", "nonmonotonic"}
 
 _state: Dict[str, Any] = {"checked": False, "bwrap": None, "python": None, "reason": None, "fallbacks": 0}
+_state_lock = threading.Lock()
+
+
+def _find_tools() -> Tuple[Optional[str], Optional[str], Optional[str]]:
+    if os.name == "nt":
+        return None, None, "windows: no bubblewrap"
+    bwrap = shutil.which("bwrap") or ("/usr/bin/bwrap" if os.access("/usr/bin/bwrap", os.X_OK) else None)
+    if not bwrap:
+        return None, None, "bwrap not installed"
+    python = next((p for p in ("/usr/bin/python3", shutil.which("python3")) if p and os.access(p, os.X_OK)), None)
+    if not python:
+        return None, None, "no system python3 for the sandbox"
+    return bwrap, python, None
 
 
 def _probe() -> None:
-    if _state["checked"]:
-        return
-    _state["checked"] = True
-    if os.name == "nt":
-        _state["reason"] = "windows: no bubblewrap"
-        return
-    bwrap = shutil.which("bwrap") or ("/usr/bin/bwrap" if os.access("/usr/bin/bwrap", os.X_OK) else None)
-    if not bwrap:
-        _state["reason"] = "bwrap not installed"
-        return
-    python = next((p for p in ("/usr/bin/python3", shutil.which("python3")) if p and os.access(p, os.X_OK)), None)
-    if not python:
-        _state["reason"] = "no system python3 for the sandbox"
-        return
-    _state["bwrap"], _state["python"] = bwrap, python
+    with _state_lock:
+        if not _state["checked"]:
+            bwrap, python, reason = _find_tools()
+            _state.update(checked=True, bwrap=bwrap, python=python, reason=reason)
 
 
 def status() -> Dict[str, Any]:
     _probe()
-    return {"sandboxed": bool(_state["bwrap"]), "bwrap": _state["bwrap"], "python": _state["python"],
-            "reason": _state["reason"], "fallbacks": _state["fallbacks"]}
+    with _state_lock:
+        bwrap = None if _state["fallbacks"] else _state["bwrap"]
+        return {"sandboxed": bool(bwrap), "bwrap": bwrap, "python": _state["python"],
+                "reason": _state["reason"], "fallbacks": _state["fallbacks"]}
 
 
 def disable(reason: str) -> None:
     """Fall back to in-process reads from now on (sandbox start failure)."""
     _probe()
-    _state["bwrap"], _state["reason"] = None, reason
-    _state["fallbacks"] += 1
+    with _state_lock:
+        # Keep the executable path for reads already preparing a sandbox command.
+        _state["reason"] = reason
+        _state["fallbacks"] += 1
 
 
 def _module_file(slug: str) -> Optional[Path]:
@@ -78,20 +92,22 @@ def _module_file(slug: str) -> Optional[Path]:
     return path if path.is_file() else None
 
 
+def _assignments(path: Path):
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+    except (SyntaxError, OSError, ValueError):
+        return
+    yield from (node for node in tree.body if isinstance(node, ast.Assign))
+
+
 def reader_appids(slug: str) -> List[int]:
     """APPID constants declared by the reader and its sibling `_ag_<slug>_reader.py`, parsed without importing."""
+    if not SLUG.fullmatch(slug):
+        return []
     out: List[int] = []
     files = [PY_MODULES / "ddsaves" / name for name in (f"{slug}.py", f"_ag_{slug}_reader.py", f"_{slug}_reader.py")]
     for path in files:
-        if not path.is_file():
-            continue
-        try:
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-        except (SyntaxError, OSError, UnicodeDecodeError):
-            continue
-        for node in tree.body:
-            if not isinstance(node, ast.Assign):
-                continue
+        for node in _assignments(path):
             names = [t.id for t in node.targets if isinstance(t, ast.Name) and APPID_NAME.match(t.id)]
             if not names:
                 continue
@@ -100,6 +116,46 @@ def reader_appids(slug: str) -> List[int]:
                 if isinstance(v, ast.Constant) and isinstance(v.value, int) and not isinstance(v.value, bool) and 0 < v.value < 2 ** 32:
                     out.append(v.value)
     return sorted(set(out))
+
+
+def reader_native_dirs(slug: str) -> List[Path]:
+    """Resolve a reader's literal NATIVE_DIRS inside the Steam user's home."""
+    module = _module_file(slug)
+    if module is None:
+        return []
+    declaration = None
+    for node in _assignments(module):
+        if any(isinstance(target, ast.Name) and target.id == "NATIVE_DIRS" for target in node.targets):
+            declaration = node.value
+    if not isinstance(declaration, (ast.List, ast.Tuple)):
+        return []
+
+    home = _common.deck_home()
+    if not home.is_absolute():
+        return []
+    try:
+        resolved_home = home.resolve(strict=True)
+    except (OSError, RuntimeError):
+        return []
+    dirs = []
+    for value in declaration.elts[:MAX_NATIVE_DIRS]:
+        if not isinstance(value, ast.Constant) or not isinstance(value.value, str):
+            continue
+        relative = value.value
+        if len(relative) > MAX_NATIVE_PATH or re.search(r"[:\\\x00-\x1f\x7f]", relative):
+            continue
+        parts = relative.split("/")
+        if len(parts) > MAX_NATIVE_DEPTH or any(part in ("", ".", "..") for part in parts):
+            continue
+        target = home.joinpath(*parts)
+        try:
+            if any(home.joinpath(*parts[:i]).is_symlink() for i in range(1, len(parts) + 1)):
+                continue
+            if target.is_dir() and target.resolve(strict=True) == resolved_home.joinpath(*parts):
+                dirs.append(target)
+        except (OSError, RuntimeError):
+            continue
+    return dirs
 
 
 def _installdir(appid: int) -> Optional[str]:
@@ -115,9 +171,9 @@ def _installdir(appid: int) -> Optional[str]:
     return None
 
 
-def bind_targets(appids: List[int]) -> Tuple[List[Path], List[Path]]:
-    """Directories and files the sandbox may read for these appids (existing ones only)."""
-    dirs: List[Path] = []
+def bind_targets(appids: List[int], slug: Optional[str] = None) -> Tuple[List[Path], List[Path]]:
+    """Existing Steam paths and any native save directories declared by the reader."""
+    dirs = reader_native_dirs(slug) if slug is not None else []
     files: List[Path] = []
     for appid in appids:
         try:
@@ -142,10 +198,8 @@ def sandbox_argv(argv: List[str], dirs: List[Path], files: List[Path], env: Dict
            "--symlink", "usr/bin", "/bin", "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
            "--ro-bind-try", "/etc/localtime", "/etc/localtime",   # local time for save timestamps
            "--ro-bind", str(PY_MODULES), str(PY_MODULES)]
-    for d in dirs:
-        cmd += ["--ro-bind", str(d), str(d)]
-    for f in files:
-        cmd += ["--ro-bind-try", str(f), str(f)]
+    for target in (*dirs, *files):
+        cmd += ["--ro-bind-try", str(target), str(target)]
     for key, value in env.items():
         cmd += ["--setenv", key, value]
     return cmd + ["--"] + argv
@@ -154,7 +208,7 @@ def sandbox_argv(argv: List[str], dirs: List[Path], files: List[Path], env: Dict
 def sandbox_exec(argv: List[str], dirs: List[Path], files: List[Path], env: Dict[str, str], timeout: float = TIMEOUT) -> subprocess.CompletedProcess:
     """Run argv inside the sandbox; raises OSError/TimeoutExpired like subprocess.run."""
     return subprocess.run(sandbox_argv(argv, dirs, files, env), capture_output=True, timeout=timeout,
-                          stdin=subprocess.DEVNULL)
+                          stdin=subprocess.DEVNULL, env=_clean_child_env())
 
 
 def _clean(value: Any, depth: int = 0) -> Any:
@@ -173,6 +227,82 @@ def _clean(value: Any, depth: int = 0) -> Any:
     return str(value)[:MAX_STRING]
 
 
+def _text_fields(row, keys):
+    return {key: row[key][:MAX_STRING] for key in keys if isinstance(row.get(key), str)}
+
+
+def _number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and abs(value) < 1e18
+
+
+def _icon_path(value, prefix):
+    if not isinstance(value, str) or len(value) > MAX_STRING or not value.startswith(prefix):
+        return False
+    parts = value[len(prefix):].split("/")
+    return all(part not in ("", ".", "..") and re.fullmatch(r"[\w. -]+", part) for part in parts)
+
+
+def _clean_icon(icon):
+    if not isinstance(icon, str):
+        return None
+    if not icon.startswith("img:"):
+        icon = icon[:MAX_STRING]
+        # The plain icon name indexes a JavaScript object in the renderer.
+        return icon if ICON_NAME.fullmatch(icon) and icon != "constructor" else None
+    path, sep, version = icon.partition("?v=")
+    if len(icon) <= MAX_STRING and _icon_path(path, "img:icons/") and (
+            not sep or re.fullmatch(r"[0-9]{1,20}", version)):
+        return icon
+    return None
+
+
+def _clean_person(row):
+    person = _text_fields(row, ("key", "name", "ach_key", "value", "cls"))
+    icon = _clean_icon(row.get("icon"))
+    if icon is not None:
+        person["icon"] = icon
+    icon_rel = row.get("icon_rel")
+    if _icon_path(icon_rel, "ddsaves/data/") and Path(icon_rel).suffix.lower() in (
+            ".png", ".jpg", ".jpeg", ".webp", ".svg"):
+        person["icon_rel"] = icon_rel
+    if isinstance(row.get("alive"), bool):
+        person["alive"] = row["alive"]
+    for key in ("done", "total"):
+        value = row.get(key)
+        if type(value) is int and abs(value) < 2 ** 53:
+            person[key] = value
+    return person
+
+
+def _clean_rows(row, key, limit, clean_row, result):
+    rows = row.get(key)
+    if isinstance(rows, list):
+        result[key] = [cleaned for entry in rows[:limit]
+                       if isinstance(entry, dict) and (cleaned := clean_row(entry))]
+
+
+def _clean_group(row):
+    group = _text_fields(row, ("kind", "label"))
+    if isinstance(row.get("wide"), bool):
+        group["wide"] = row["wide"]
+    _clean_rows(row, "people", MAX_PEOPLE, _clean_person, group)
+    return group
+
+
+def _clean_fact(row):
+    fact = _text_fields(row, ("id", "label", "value", "cls"))
+    icon = _clean_icon(row.get("icon"))
+    if icon is not None:
+        fact["icon"] = icon
+    if _number(row.get("value")):
+        fact["value"] = str(row["value"])
+    _clean_rows(row, "people", MAX_PEOPLE, _clean_person, fact)
+    _clean_rows(row, "groups", MAX_GROUPS, _clean_group, fact)
+    if fact.get("groups") == []:
+        del fact["groups"]  # The renderer takes the group branch even for an empty array.
+    return fact
+
+
 def validate_card(raw: Any) -> Optional[Dict[str, Any]]:
     """Shape-check a card that came from the child; unknown keys are dropped, texts are capped."""
     if not isinstance(raw, dict):
@@ -181,19 +311,16 @@ def validate_card(raw: Any) -> Optional[Dict[str, Any]]:
     for key in ("place", "chapter", "objective", "source_path", "reason"):
         v = raw.get(key)
         card[key] = v[:MAX_STRING] if isinstance(v, str) else None
-    obs = raw.get("observed_at")
-    card["observed_at"] = float(obs) if isinstance(obs, (int, float)) and not isinstance(obs, bool) else None
-    play = raw.get("play_seconds")
-    card["play_seconds"] = float(play) if isinstance(play, (int, float)) and not isinstance(play, bool) else None
+    for key in ("observed_at", "play_seconds"):
+        v = raw.get(key)
+        card[key] = float(v) if _number(v) else None
     progress = raw.get("progress")
     card["progress"] = _clean(progress) if isinstance(progress, dict) else {}
-    facts = []
-    for f in raw.get("facts") or []:
-        if isinstance(f, dict):
-            facts.append({k: str(f.get(k, ""))[:MAX_STRING] for k in ("id", "icon", "label", "value")})
-    card["facts"] = facts[:64]
+    card["facts"] = []
+    _clean_rows(raw, "facts", MAX_FACTS, _clean_fact, card)
     for key in ("proven", "unproven"):
-        card[key] = [str(x)[:128] for x in (raw.get(key) or []) if isinstance(x, str)][:256]
+        values = raw.get(key)
+        card[key] = [x[:128] for x in values[:256] if isinstance(x, str)] if isinstance(values, list) else []
     for key in ("fact_sources", "nonmonotonic"):
         v = raw.get(key)
         if isinstance(v, dict):
@@ -210,18 +337,18 @@ def read_card(slug: str, appid: Optional[int] = None, lang: Optional[str] = None
     """Card dict from the reader `ddsaves.<slug>`, sandboxed when possible. None when the reader is absent."""
     if _module_file(slug) is None:
         return None
-    _probe()
-    if not _state["bwrap"]:
+    sandbox = status()
+    if not sandbox["sandboxed"]:
         return _in_process(slug)
     appids = reader_appids(slug)
     if isinstance(appid, int) and not isinstance(appid, bool) and 0 < appid < 2 ** 32:
         appids = sorted(set(appids) | {appid})
-    dirs, files = bind_targets(appids)
+    dirs, files = bind_targets(appids, slug)
     home = str(_common.deck_home())
     env = {"HOME": home, "CONTINUE_HOME": home, "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8",
            "PYTHONDONTWRITEBYTECODE": "1", "CONTINUE_LANG": lang or os.environ.get("CONTINUE_LANG", "en")}
     try:
-        proc = sandbox_exec([_state["python"], "-I", "-B", str(RUNNER), slug], dirs, files, env)
+        proc = sandbox_exec([sandbox["python"], "-I", "-B", str(RUNNER), slug], dirs, files, env)
     except subprocess.TimeoutExpired:
         return {"error": f"reader timeout after {TIMEOUT:g}s (sandbox)"}
     except OSError as error:
@@ -230,7 +357,7 @@ def read_card(slug: str, appid: Optional[int] = None, lang: Optional[str] = None
     out = proc.stdout[:MAX_OUTPUT + 1]
     if proc.returncode != 0 and not out.strip():
         err = proc.stderr.decode("utf-8", "replace").strip()
-        if err.startswith("bwrap:"):   # the sandbox itself failed (no user namespaces, missing mount) -> fallback
+        if err.startswith("bwrap:"):   # the sandbox itself failed to start -> fallback
             disable(err.splitlines()[0][:200])
             return _in_process(slug)
         return {"error": f"sandbox exit {proc.returncode}: {err[-300:]}"}

@@ -6,6 +6,7 @@
 фактом, только если оно прочитано из файла, а не выведено догадкой.
 """
 import base64, glob, json, os, shutil, struct, subprocess, time, zlib
+import threading
 
 from ui_i18n import date_text, t
 
@@ -37,12 +38,12 @@ def inscryption(data_dir):
 # Та же копия, что в хабе (GameHub/ddsaves → py_modules/ddsaves, копирует deck_sync.py). Названия — только из данных
 # игр; прежние таблицы по памяти (царства Odyssey вперемешку, «Плато Начала», «Деревня персиковых цветов») удалены.
 
-_CURRENT = {"appid": None}   # appid of the card being read; lets the sandbox bind only that game's folders
+_CURRENT = threading.local()   # only bind folders for the card this executor thread is reading
 
 
 def _dd(slug, sub=""):
     import reader_sandbox
-    r = reader_sandbox.read_card(slug, _CURRENT.get("appid"))   # None: публичная сборка без этого разбора
+    r = reader_sandbox.read_card(slug, getattr(_CURRENT, "appid", None))   # None: публичная сборка без этого разбора
     if r is None:
         return None
     if r.get("error"):
@@ -150,11 +151,15 @@ except ImportError:
 
 
 def read(appid, data_dir):
-    fn = READERS.get(int(appid))
+    appid = int(appid)
+    fn = READERS.get(appid)
     if not fn:
         return None
-    _CURRENT["appid"] = int(appid)
+    previous = getattr(_CURRENT, "appid", None)
+    _CURRENT.appid = appid
     try:
         return fn(data_dir)
     except Exception as e:  # битый сейв не должен ронять страницу игры
         return {"error": f"{type(e).__name__}: {e}"}
+    finally:
+        _CURRENT.appid = previous

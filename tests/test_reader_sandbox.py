@@ -3,11 +3,15 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
+import threading
 import types
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 PY_MODULES = ROOT / "plugin" / "py_modules"
@@ -16,16 +20,30 @@ sys.modules.setdefault("decky", types.SimpleNamespace(DECKY_PLUGIN_RUNTIME_DIR=t
 
 import reader_sandbox  # noqa: E402
 
-HAVE_BWRAP = reader_sandbox.status()["sandboxed"]
+def _have_bwrap():
+    status = reader_sandbox.status()
+    if not status["sandboxed"]:
+        return False
+    try:
+        probe = reader_sandbox.sandbox_exec([status["python"], "-I", "-B", "-c", "pass"], [], [], {}, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return probe.returncode == 0
+
+
+HAVE_BWRAP = _have_bwrap()
 PROBE_APPID = 4000000001
 PROBE_SUB = f"steamapps/compatdata/{PROBE_APPID}/pfx/drive_c/users/steamuser/AppData/LocalLow/Probe"
+NATIVE_SUB = ".config/ContinueSandboxTest"
 PROBE_READER = f'''"""Synthetic reader used only by the sandbox tests."""
 import json
-from pathlib import Path
-from ddsaves._common import empty, fact, finish, newest, proton_user
+from ddsaves._common import deck_home, empty, fact, finish, newest, proton_user
 APPID = {PROBE_APPID}
+NATIVE_DIRS = ({NATIVE_SUB!r},)
 def read(path_or_dir=None):
-    path = next((p for d in proton_user(APPID) for p in [newest(Path(d, "AppData/LocalLow/Probe").glob("*.json"))] if p), None)
+    roots = [deck_home() / sub for sub in NATIVE_DIRS]
+    roots += [d / "AppData/LocalLow/Probe" for d in proton_user(APPID)]
+    path = next((p for d in roots for p in [newest(d.glob("*.json"))] if p), None)
     if path is None:
         return empty("no probe save")
     try:
@@ -50,19 +68,287 @@ class StaticTests(unittest.TestCase):
                "observed_at": "nope", "unknown_key": 1}
         card = reader_sandbox.validate_card(raw)
         self.assertEqual(len(card["place"]), reader_sandbox.MAX_STRING)
-        self.assertEqual(card["facts"], [{"id": "day", "icon": "", "label": "", "value": "5"}])
+        self.assertEqual(card["facts"], [{"id": "day", "value": "5"}])
         self.assertEqual(card["proven"], ["day"])
         self.assertIsNone(card["observed_at"])
         self.assertNotIn("unknown_key", card)
         self.assertIsNone(card["progress"]["n"])
         self.assertIsNone(reader_sandbox.validate_card(["not", "a", "dict"]))
 
+    def test_validate_card_preserves_four_shipped_rich_fact_shapes(self):
+        facts = [
+            {"id": "gow_favors", "groups": [{"kind": "fav", "label": "Favors", "people": [
+                {"key": "fav:nornir", "name": "Nornir", "value": "0/10", "done": 0, "total": 10},
+            ]}]},
+            {"id": "sf_panel", "groups": [
+                {"kind": "ach", "label": "Left this episode", "people": [
+                    {"key": "EP1", "name": "The First Day", "ach_key": "EP1"},
+                ]},
+                {"kind": "items", "label": "In pocket", "people": [
+                    {"key": "item:1", "name": "Key", "icon_rel": "ddsaves/data/sally_face_icons/key.png"},
+                ]},
+            ]},
+            {"id": "sh2_panel", "groups": [{"kind": "fav", "label": "Arsenal", "wide": True, "people": [
+                {"key": "Handgun", "name": "Handgun", "value": "4+2", "done": 6,
+                 "icon_rel": "ddsaves/data/silent_hill_2_icons/Handgun.png"},
+            ]}]},
+            {"id": "alive", "icon": "heart", "label": "Alive", "value": "1 / 2", "cls": "survivors",
+             "people": [{"key": "Sam", "name": "Sam", "alive": True, "icon": "img:icons/sam.png", "cls": "lead"},
+                        {"key": "Josh", "name": "Josh", "alive": False}]},
+        ]
+        self.assertEqual(reader_sandbox.validate_card({"facts": facts})["facts"], facts)
+
+    def test_validate_card_accepts_safe_icon_names(self):
+        names = ["heart", "check-circle", "constructor", "toString", "__proto__", "not an icon"]
+        facts = [{"id": str(i), "icon": name} for i, name in enumerate(names)]
+        clean = reader_sandbox.validate_card({"facts": facts})["facts"]
+        self.assertEqual([fact.get("icon") for fact in clean],
+                         ["heart", "check-circle", None, None, None, None])
+
+    def test_validate_card_strips_invalid_rich_fields_and_bounds_lists(self):
+        long = "x" * 10000
+        person = {"key": "item:1", "name": long, "icon": "img:icons/../canary.png",
+                  "icon_rel": "ddsaves/data/../canary.png", "ach_key": [], "value": {},
+                  "cls": False, "alive": "true", "done": True, "total": 10 ** 30, "extra": 1}
+        group = {"kind": "items", "label": long, "wide": 1, "people": ["invalid", person], "extra": 1}
+        raw = {"facts": [{"id": "panel", "label": {}, "value": [], "cls": long, "groups": [group, 3],
+                          "people": "invalid", "extra": 1}]}
+        capped = long[:reader_sandbox.MAX_STRING]
+        self.assertEqual(reader_sandbox.validate_card(raw)["facts"], [
+            {"id": "panel", "cls": capped, "groups": [
+                {"kind": "items", "label": capped, "people": [{"key": "item:1", "name": capped}]},
+            ]},
+        ])
+        oversized = {"people": [person] * 1000, "groups": [{"people": [person] * 1000}] * 100}
+        bounded = reader_sandbox.validate_card({"facts": [oversized]})["facts"][0]
+        self.assertLess(len(bounded["people"]), 1000)
+        self.assertLess(len(bounded["groups"]), 100)
+        self.assertEqual(len(bounded["groups"][0]["people"]), len(bounded["people"]))
+        self.assertEqual(reader_sandbox.validate_card({"facts": 1})["facts"], [])
+        self.assertEqual(reader_sandbox.validate_card({"facts": [
+            {"id": "ordinary", "value": "7", "groups": [None, {}]},
+        ]})["facts"], [{"id": "ordinary", "value": "7"}])
+
+    def test_native_dirs_are_bound_for_the_shipped_readers(self):
+        expected = {
+            "sally_face": [".config/unity3d/Steve Gabry/Sally Face"],
+            "undertale": [".config/UNDERTALE", ".local/share/UNDERTALE"],
+            "slay_the_spire": [".config/SlayTheSpire"],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            with mock.patch.object(reader_sandbox._common, "deck_home", return_value=home), \
+                    mock.patch.object(reader_sandbox._common, "steam_roots", return_value=[]):
+                for slug, names in expected.items():
+                    with self.subTest(slug=slug):
+                        paths = [home / name for name in names]
+                        for path in paths:
+                            path.mkdir(parents=True)
+                        dirs, files = reader_sandbox.bind_targets([], slug)
+                        self.assertEqual(dirs, paths)
+                        self.assertEqual(files, [])
+                        argv = reader_sandbox.sandbox_argv(["test"], dirs, files, {})
+                        for path in paths:
+                            self.assertEqual(argv[argv.index(str(path)) - 1], "--ro-bind-try")
+        self.assertEqual(reader_sandbox.reader_appids("slay_the_spire"), [646570])
+
+    def test_native_dirs_only_allow_bounded_literal_paths_beneath_home(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            home = root / "home"
+            valid = [f".config/game{i}" for i in range(100)]
+            overdeep = ".config/" + "deep/" * 10 + "game"
+            for name in [*valid, overdeep]:
+                (home / name).mkdir(parents=True)
+            modules = root / "modules"
+            (modules / "ddsaves").mkdir(parents=True)
+            reader = modules / "ddsaves/test_native.py"
+            bad = ["/absolute", "../modules", ".config/../.config/game0", "D:relative",
+                   "D:/absolute", r".config\game0", ".config//game0", ".config/./game0",
+                   ".config/game0/", "", ".", 123, ".config/missing", overdeep]
+            with mock.patch.object(reader_sandbox, "PY_MODULES", modules), \
+                    mock.patch.object(reader_sandbox._common, "deck_home", return_value=home):
+                reader.write_text(f"NATIVE_DIRS = {[*bad, valid[0]]!r}\n", encoding="utf-8")
+                self.assertEqual(reader_sandbox.reader_native_dirs("test_native"), [home / valid[0]])
+                reader.write_text('NATIVE_DIRS = [str(".config/game0")]\n', encoding="utf-8")
+                self.assertEqual(reader_sandbox.reader_native_dirs("test_native"), [])
+                reader.write_text(f"NATIVE_DIRS = {valid!r}\n", encoding="utf-8")
+                self.assertEqual(reader_sandbox.reader_native_dirs("test_native"),
+                                 [home / name for name in valid[:reader_sandbox.MAX_NATIVE_DIRS]])
+
+    def test_native_dirs_reject_symlink_leaves_and_parents(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            home = root / "home"
+            (home / ".config/real").mkdir(parents=True)
+            (root / "outside/game").mkdir(parents=True)
+            try:
+                (home / ".config/link").symlink_to(home / ".config/real", target_is_directory=True)
+                (home / "alias").symlink_to(root / "outside", target_is_directory=True)
+            except OSError as error:
+                self.skipTest(f"directory symlinks unavailable: {error}")
+            reader = root / "native.py"
+            reader.write_text('NATIVE_DIRS = [".config/link", "alias/game", ".config/real"]\n', encoding="utf-8")
+            with mock.patch.object(reader_sandbox, "_module_file", return_value=reader), \
+                    mock.patch.object(reader_sandbox._common, "deck_home", return_value=home):
+                self.assertEqual(reader_sandbox.reader_native_dirs("test_native"), [home / ".config/real"])
+
+    def test_read_card_passes_native_targets_to_sandbox(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / ".config/UNDERTALE"
+            target.mkdir(parents=True)
+            finished = mock.Mock(stdout=b"{}", returncode=0)
+            with mock.patch.object(reader_sandbox, "_state", dict(
+                    checked=True, bwrap="bwrap", python="python3", reason=None, fallbacks=0)), \
+                    mock.patch.object(reader_sandbox._common, "deck_home", return_value=Path(directory)), \
+                    mock.patch.object(reader_sandbox._common, "steam_libraries", return_value=[]), \
+                    mock.patch.object(reader_sandbox._common, "steam_roots", return_value=[]), \
+                    mock.patch.object(reader_sandbox, "sandbox_exec", return_value=finished) as execute:
+                self.assertEqual(reader_sandbox.read_card("undertale")["facts"], [])
+            self.assertIn(target, execute.call_args.args[1])
+
+    def test_sandbox_exec_uses_clean_host_env_and_optional_mounts(self):
+        env = {"LD_LIBRARY_PATH": "frozen/lib", "LD_LIBRARY_PATH_ORIG": "host/lib",
+               "LD_PRELOAD": "frozen.so", "_PYI_APPLICATION_HOME_DIR": "frozen",
+               "PYTHONHOME": "frozen", "PYTHONPATH": "frozen", "HOME": "/host-home",
+               "CONTINUE_TEST": "keep"}
+        save = Path("/transient/library/save")
+        with mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(reader_sandbox, "_state", {"checked": True, "bwrap": "bwrap"}), \
+                mock.patch.object(reader_sandbox.subprocess, "run") as run:
+            reader_sandbox.sandbox_exec(["python3"], [save], [], {"HOME": "/reader-home"})
+            os.environ.pop("LD_LIBRARY_PATH_ORIG")
+            reader_sandbox.sandbox_exec(["python3"], [], [], {})
+        args, kwargs = run.call_args_list[0]
+        cmd, = args
+        self.assertEqual(cmd[cmd.index(str(save)) - 1], "--ro-bind-try")
+        self.assertIn("--clearenv", cmd)
+        self.assertEqual(cmd[cmd.index("--setenv") + 1:cmd.index("--setenv") + 3], ["HOME", "/reader-home"])
+        host = kwargs["env"]
+        self.assertEqual(host["LD_LIBRARY_PATH"], "host/lib")
+        self.assertEqual(host["CONTINUE_TEST"], "keep")
+        self.assertFalse((set(env) - {"LD_LIBRARY_PATH", "CONTINUE_TEST", "HOME"}) & host.keys())
+        self.assertNotIn("LD_LIBRARY_PATH", run.call_args.kwargs["env"])
+
+    def test_concurrent_first_reads_wait_for_sandbox_discovery(self):
+        discovery_started = threading.Event()
+        second_started = threading.Event()
+        release_discovery = threading.Event()
+        used_fallback = threading.Event()
+        state = dict(checked=False, bwrap=None, python=None, reason=None, fallbacks=0)
+        host = types.SimpleNamespace(name="posix", access=lambda path, mode: True, X_OK=os.X_OK, environ={})
+
+        def which(program):
+            if program == "bwrap":
+                discovery_started.set()
+                self.assertTrue(release_discovery.wait(timeout=5))
+            return program
+
+        def read_second():
+            second_started.set()
+            return reader_sandbox.read_card("undertale")
+
+        child = subprocess.CompletedProcess([], 0, b'{"place":"sandbox"}', b"")
+        with mock.patch.object(reader_sandbox, "_state", state), \
+                mock.patch.object(reader_sandbox, "os", host), \
+                mock.patch.object(reader_sandbox.shutil, "which", side_effect=which), \
+                mock.patch.object(reader_sandbox, "bind_targets", return_value=([], [])), \
+                mock.patch.object(reader_sandbox._common, "deck_home", return_value=Path(tempfile.gettempdir())), \
+                mock.patch.object(reader_sandbox, "sandbox_exec", return_value=child), \
+                mock.patch.object(reader_sandbox, "_in_process", side_effect=lambda slug: used_fallback.set()), \
+                ThreadPoolExecutor(max_workers=2) as executor:
+            first = executor.submit(reader_sandbox.read_card, "slay_the_spire")
+            try:
+                self.assertTrue(discovery_started.wait(timeout=5))
+                second = executor.submit(read_second)
+                self.assertTrue(second_started.wait(timeout=5))
+                self.assertFalse(used_fallback.wait(timeout=0.2))
+            finally:
+                release_discovery.set()
+            self.assertEqual(first.result(timeout=5)["place"], "sandbox")
+            self.assertEqual(second.result(timeout=5)["place"], "sandbox")
+
+    def test_disabling_sandbox_preserves_the_command_for_a_pending_read(self):
+        state = dict(checked=True, bwrap="bwrap", python="python3", reason=None, fallbacks=0)
+        with mock.patch.object(reader_sandbox, "_state", state):
+            reader_sandbox.disable("fixture")
+            self.assertFalse(reader_sandbox.status()["sandboxed"])
+            self.assertIsNone(reader_sandbox.status()["bwrap"])
+            self.assertEqual(reader_sandbox.sandbox_argv(["test"], [], [], {})[0], "bwrap")
+
+    def test_bwrap_probe_checks_execution(self):
+        status = {"sandboxed": True, "python": "python3"}
+        with mock.patch.object(reader_sandbox, "status", return_value=status), \
+                mock.patch.object(reader_sandbox, "sandbox_exec") as execute:
+            execute.return_value.returncode = 1  # installed but unable to create the namespace
+            self.assertFalse(_have_bwrap())
+            execute.assert_called_once_with(["python3", "-I", "-B", "-c", "pass"], [], [], {}, timeout=5)
+            execute.return_value.returncode = 0
+            self.assertTrue(_have_bwrap())
+            execute.side_effect = subprocess.TimeoutExpired(["bwrap"], 5)
+            self.assertFalse(_have_bwrap())
+
+    def test_runner_limits_utf8_card_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            shutil.copy2(reader_sandbox.RUNNER, root)
+            readers = root / "ddsaves"
+            readers.mkdir()
+            reader = readers / "synthetic.py"
+            command = [sys.executable, "-I", "-B", str(root / reader_sandbox.RUNNER.name), "synthetic"]
+            reader.write_text('def read(path): return {"place": "✓"}\n', encoding="utf-8")
+            result = subprocess.run(command, capture_output=True, check=True, timeout=5)
+            self.assertEqual(json.loads(result.stdout), {"place": "✓"})
+            reader.write_text('def read(path): return {"place": "✓" * 750000}\n', encoding="utf-8")
+            result = subprocess.run(command, capture_output=True, check=True, timeout=5)
+            self.assertEqual(json.loads(result.stdout), {"error": "reader output exceeds the sandbox limit"})
+
+    def test_executor_reads_keep_each_cards_appid(self):
+        import deck_saves
+        sync = threading.Barrier(2)
+
+        def read(data_dir):
+            sync.wait(timeout=5)
+            deck_saves._dd(data_dir)
+
+        with mock.patch.dict(deck_saves.READERS, {391540: read, 646570: read}), \
+                mock.patch.object(reader_sandbox, "read_card", return_value=None) as sandbox_read, \
+                ThreadPoolExecutor(max_workers=2) as executor:
+            undertale = executor.submit(deck_saves.read, 391540, "undertale")
+            slay = executor.submit(deck_saves.read, 646570, "slay_the_spire")
+            self.assertIsNone(undertale.result(timeout=10))
+            self.assertIsNone(slay.result(timeout=10))
+        sandbox_read.assert_has_calls([mock.call("undertale", 391540), mock.call("slay_the_spire", 646570)],
+                                      any_order=True)
+
+    def test_deck_home_prefers_valid_decky_home_and_rejects_unsafe_sudo_user(self):
+        common = reader_sandbox._common
+        deck = Path("/home/deck")
+        decky_home = Path(tempfile.gettempdir()) / "native-steam-user"
+        fallback = Path(tempfile.gettempdir()) / "fallback"
+        sudo_home = Path("/home", "safe-user")
+        env = {"DECKY_USER_HOME": str(decky_home), "SUDO_USER": "safe-user", "HOME": str(fallback)}
+        dirs = {deck, decky_home, sudo_home, Path("/home", "../other"), Path("/home", "bad/user"),
+                Path("/home", r"bad\user"), Path("/home", ".."), Path("/outside")}
+        with mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(Path, "is_dir", autospec=True, side_effect=lambda p: p in dirs), \
+                mock.patch.object(Path, "iterdir", return_value=iter(())):
+            self.assertEqual(common.deck_home(), deck)
+            dirs.remove(deck)
+            self.assertEqual(common.deck_home(), decky_home)
+            dirs.remove(decky_home)
+            self.assertEqual(common.deck_home(), sudo_home)
+            for name in ("../other", "bad/user", r"bad\user", "/outside", ".."):
+                with self.subTest(name=name):
+                    os.environ["SUDO_USER"] = name
+                    self.assertEqual(common.deck_home(), fallback)
+
     def test_unknown_reader_is_none(self):
         self.assertIsNone(reader_sandbox.read_card("no_such_reader", 1))
         self.assertIsNone(reader_sandbox.read_card("../../etc/passwd", 1))
 
 
-@unittest.skipUnless(HAVE_BWRAP, "bubblewrap not available")
+@unittest.skipUnless(HAVE_BWRAP, "bubblewrap user namespaces unavailable")
 class SandboxTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="continue-sandbox-"))
@@ -97,6 +383,18 @@ class SandboxTests(unittest.TestCase):
         self.assertEqual(card["facts"][0]["value"], "42", card)
         self.assertIn("day", card["proven"])
         self.assertTrue(card["source_path"].endswith("probe.json"))
+        self.assertEqual(reader_sandbox.status()["fallbacks"], 0)
+
+    def test_reader_reads_native_save_when_an_optional_mount_is_missing(self):
+        native = self.home / NATIVE_SUB
+        native.mkdir()
+        (native / "native.json").write_text(json.dumps({"day": 43}), encoding="utf-8")
+        dirs, files = reader_sandbox.bind_targets([PROBE_APPID], "sandbox_probe")
+        with mock.patch.object(reader_sandbox, "bind_targets", return_value=(
+                [self.home / "vanished", *dirs], files)):
+            card = reader_sandbox.read_card("sandbox_probe", PROBE_APPID)
+        self.assertEqual(card["facts"][0]["value"], "43", card)
+        self.assertTrue(card["source_path"].endswith("native.json"))
         self.assertEqual(reader_sandbox.status()["fallbacks"], 0)
 
     def test_child_has_no_network_home_or_write_access(self):

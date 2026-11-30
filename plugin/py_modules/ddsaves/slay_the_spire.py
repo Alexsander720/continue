@@ -16,6 +16,9 @@ if not __package__:
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ddsaves._common import localize, select, ui, deck_home, empty, fact, finish, game_dirs, newest, num, proton_user
 
+APPID = 646570
+NATIVE_DIRS = (".config/SlayTheSpire",)
+
 HERE = Path(__file__).resolve().parent
 TABLE_PATH = HERE / "data/slay_the_spire.json"
 if not TABLE_PATH.is_file():
@@ -61,9 +64,9 @@ def find(path_or_dir=None):
     home = deck_home()
     roots = [Path(os.environ.get("USERPROFILE", str(Path.home()))) / "AppData/LocalLow/MegaCrit/SlayTheSpire",
              *game_dirs("SlayTheSpire"),
-             home / ".config/SlayTheSpire",
+             *(home / sub for sub in NATIVE_DIRS),
              home / "Library/Application Support/SlayTheSpire"]
-    roots += [p / "AppData/LocalLow/MegaCrit/SlayTheSpire" for p in proton_user(646570)]
+    roots += [p / "AppData/LocalLow/MegaCrit/SlayTheSpire" for p in proton_user(APPID)]
     found = []
     for root in roots:
         if not root.is_dir():

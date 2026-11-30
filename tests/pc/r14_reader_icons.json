@@ -97,7 +97,7 @@
   },
   "391540": {
     "slug": "undertale",
-    "reader_sha256": "7af960ff045d171e1865275278fc32c6853f0b4b27715e02befbddf9ac7195d7",
+    "reader_sha256": "fb9500e4c96a6bf5e9497335ff9e4561d3eed189fe195758f9dbfef73cfbbaa4",
     "facts": [
       {
         "id": "lv",
@@ -244,7 +244,7 @@
   },
   "646570": {
     "slug": "slay_the_spire",
-    "reader_sha256": "8950d7f7861d4480583d47fafa8fee1b3783c8c4dec3e4ccafbb510e37870192",
+    "reader_sha256": "df21e062865a8eb0c7a994c321bd69731f0d40c3f11dc2c4aa6d51bade25420e",
     "facts": [
       {
         "id": "act_floor",

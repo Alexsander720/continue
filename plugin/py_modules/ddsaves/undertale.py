@@ -22,6 +22,7 @@ if __package__ != 'ddsaves':
 from ddsaves._common import localize, select, ui, deck_home, dur, empty, fact, finish, newest, num, proton_user
 
 APPID = 391540
+NATIVE_DIRS = (".config/UNDERTALE", ".local/share/UNDERTALE")
 TABLE_PATH = (HERE.parent/'data' if IS_CODEX else HERE/'data')/'undertale.json'
 T = json.loads(TABLE_PATH.read_text(encoding='utf-8'))
 # 04.10 (Claude): владелец — «всегда с переводом». Официального RU нет; фанатский русификатор (выгрузка Антигравити
@@ -36,7 +37,7 @@ def default_dirs():
     elif os.environ.get('USERPROFILE'):
         dirs.append(Path(os.environ['USERPROFILE'])/'AppData/Local/UNDERTALE')
     dirs.extend(p/'AppData/Local/UNDERTALE' for p in proton_user(APPID))
-    dirs.extend([deck_home()/'.config/UNDERTALE', deck_home()/'.local/share/UNDERTALE'])
+    dirs.extend(deck_home() / sub for sub in NATIVE_DIRS)
     return dirs
 
 def find(path_or_dir=None):

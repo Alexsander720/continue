@@ -17,6 +17,7 @@ from ddsaves import _sally_face_reader as reader
 from ddsaves._common import deck_home, empty, fact, finish, newest, proton_user
 
 APPID = 541570
+NATIVE_DIRS = (".config/unity3d/Steve Gabry/Sally Face",)
 SUB = Path("AppData/LocalLow/Steve Gabry/Sally Face")
 TABLE = Path(__file__).resolve().parent / "data/sally_face.json"
 UNPROVEN = ["seals", "secrets", "mini_games", "episode_completion_percent"]
@@ -34,7 +35,7 @@ def find(path_or_dir=None):
     dirs = []
     if os.environ.get("USERPROFILE"):
         dirs.append(Path(os.environ["USERPROFILE"]) / SUB)
-    dirs.append(deck_home() / ".config/unity3d/Steve Gabry/Sally Face")   # нативный Linux-билд на Деке
+    dirs.extend(deck_home() / sub for sub in NATIVE_DIRS)
     dirs.extend(user / SUB for user in proton_user(APPID))
     return newest(d / reader.SAVE_NAME for d in dirs)
 

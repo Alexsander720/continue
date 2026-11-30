@@ -293,16 +293,23 @@ def deck_home() -> Path:
     """Домашняя папка Деки: Decky может запускать бэкенд от root (HOME=/root), а сейвы лежат у deck.
 
     Desktop Linux (non-Deck): Decky still runs the backend as root, but the Steam user is not
-    ``deck``. Fall back to the invoking sudo user, then to the single ``/home/*`` account that owns
-    a Steam installation, and only then to ``$HOME``."""
+    ``deck``. Try the home supplied by Decky, the invoking sudo user, the single ``/home/*``
+    account that owns a Steam installation, then ``$HOME``."""
     explicit = os.environ.get("CONTINUE_HOME")
     if explicit:   # set by reader_sandbox for its child, and by tests
         return Path(explicit)
     if Path("/home/deck").is_dir():
         return Path("/home/deck")
+    decky_home = os.environ.get("DECKY_USER_HOME")
+    if decky_home:
+        candidate = Path(decky_home)
+        if candidate.is_absolute() and candidate.is_dir():
+            return candidate
     sudo_user = os.environ.get("SUDO_USER")
-    if sudo_user and sudo_user != "root" and Path("/home", sudo_user).is_dir():
-        return Path("/home", sudo_user)
+    if sudo_user and sudo_user not in (".", "..", "root") and not re.search(r"[/\\:\x00]", sudo_user):
+        candidate = Path("/home", sudo_user)
+        if candidate.is_dir():
+            return candidate
     try:
         owners = [h for h in Path("/home").iterdir()
                   if h.is_dir() and ((h / ".steam/steam/steamapps").is_dir() or (h / ".local/share/Steam/steamapps").is_dir())]

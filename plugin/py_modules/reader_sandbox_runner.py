@@ -5,6 +5,7 @@ import re
 import sys
 
 MAX_MEMORY = 512 * 1024 ** 2
+MAX_OUTPUT = 2 * 1024 ** 2
 
 
 def main() -> int:
@@ -23,10 +24,12 @@ def main() -> int:
         import importlib
         module = importlib.import_module(f"ddsaves.{slug}")
         card = module.read(None)
-        payload = json.dumps(card, ensure_ascii=False, default=str, allow_nan=False)
+        payload = json.dumps(card, ensure_ascii=False, default=str, allow_nan=False).encode("utf-8")
     except Exception as error:  # the reader's failure is reported, never the traceback of the host
-        payload = json.dumps({"error": f"{type(error).__name__}: {error}"[:300]})
-    sys.stdout.buffer.write(payload.encode("utf-8"))
+        payload = json.dumps({"error": f"{type(error).__name__}: {error}"[:300]}).encode("ascii")
+    if len(payload) > MAX_OUTPUT:
+        payload = b'{"error":"reader output exceeds the sandbox limit"}'
+    sys.stdout.buffer.write(payload)
     sys.stdout.flush()
     return 0
 
