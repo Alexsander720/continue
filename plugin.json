@@ -1,0 +1,14 @@
+{
+  "name": "Continue",
+  "author": "Doctor_Nerd",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": [
+      "library",
+      "style"
+    ],
+    "image": "https://raw.githubusercontent.com/Alexsander720/continue/main/docs/img/decky-store-banner.png",
+    "description": "Where you left off — read from your own saves, with live game video backgrounds inside Steam."
+  }
+}
