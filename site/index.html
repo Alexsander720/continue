@@ -39,7 +39,8 @@
   </nav>
 
 <header class="hero" id="top">
-  <div class="hero-bg"><video muted playsinline preload="auto" class="hb on"></video><video muted playsinline preload="auto" class="hb"></video></div>
+  <!-- Still, blurred and dimmed poster of the current demo game: the device screen is the only moving picture. -->
+  <div class="hero-bg" aria-hidden="true"><div class="hb-still" id="heroStill"></div></div>
   <div class="hero-shade"></div>
   <div class="scanlines"></div>
 
@@ -47,9 +48,8 @@
 
   <div class="hero-layout">
   <div class="hero-content">
-    <div class="arcade" id="arcade" role="button" tabindex="0">
+    <div class="arcade" id="arcade" role="button" tabindex="0" data-i18n-aria="nav.demo">
       <span class="ar-word">CONTINUE<span class="ar-q">?</span></span>
-      <span class="ar-count" id="arCount">9</span>
     </div>
     <div class="hero-tag" data-i18n="hero.tag"></div>
     <h1 data-i18n="hero.h1"></h1>
@@ -57,6 +57,7 @@
     <div class="cta">
       <a class="btn btn-play" id="tryDemo" href="#demo"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg><span data-i18n="hero.cta1"></span></a>
       <a class="btn btn-download" id="heroDownload" href="#install"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="hero.download"></span></a>
+      <a class="btn btn-discuss" id="heroDiscuss" href="https://github.com/Alexsander720/continue/discussions" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 9h8M8 12h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span data-i18n="hero.discuss"></span></a>
       <button class="tour-btn" id="tourBtn"><span class="tb-play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span><span data-i18n="hero.tour"></span></button>
     </div>
     <p class="hero-status"><span class="status-dot"></span><span data-i18n="hero.preview"></span><a href="#install" data-i18n="hero.cta2"></a></p>
@@ -70,10 +71,18 @@
     <p data-i18n="demo.p"></p>
   </div>
 
+  <div class="demo-switches">
   <div class="devsw reveal" role="group" data-i18n-aria="demo.device">
     <button data-dev="deck" aria-pressed="true"><svg viewBox="0 0 64 32"><rect x="1" y="5" width="62" height="22" rx="11" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="20" y="9" width="24" height="14" rx="1.5" fill="currentColor" opacity=".45"/></svg><span data-i18n="dev.deck"></span></button>
     <button data-dev="pc" aria-pressed="false"><svg viewBox="0 0 64 32"><rect x="10" y="2" width="44" height="24" rx="2" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M18 30l4-4M46 30l-4-4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span data-i18n="dev.pc"></span></button>
   </div>
+  <!-- Before / After: the same game page without and with Continue?. -->
+  <div class="viewsw" role="group" data-i18n-aria="view.group">
+    <button id="viewStock" data-view="stock" aria-pressed="false"><span data-i18n="view.stock"></span></button>
+    <button id="viewContinue" data-view="continue" aria-pressed="true" class="on"><span class="wm-c">Continue</span><span class="wm-q">?</span></button>
+  </div>
+  </div>
+  <p class="view-note" id="viewNote" aria-live="polite"></p>
 
   <div class="demo-toolbar">
     <div class="demo-selection">
@@ -107,6 +116,16 @@
       <div class="screen" id="screen">
         <div class="s-bg"><video muted playsinline loop class="sv on"></video><video muted playsinline loop class="sv"></video></div>
         <div class="s-shade"></div>
+        <!-- Stock Steam game page (illustration): static header art, logo, Play row, tabs. Shown by the Before toggle. -->
+        <div class="stock-page" id="stockPage" aria-hidden="true">
+          <div class="st-hero"><img class="st-logo" id="stLogo" alt=""></div>
+          <div class="st-tabs"><span class="on" data-i18n="st.t1"></span><span data-i18n="st.t2"></span><span data-i18n="st.t3"></span><span data-i18n="st.t4"></span></div>
+          <div class="st-body">
+            <div class="st-card"><b data-i18n="st.c1"></b><i></i><i class="short"></i></div>
+            <div class="st-card"><b data-i18n="st.c2"></b><i></i><i class="short"></i></div>
+            <div class="st-card"><b data-i18n="st.c3"></b><i></i><i class="short"></i></div>
+          </div>
+        </div>
         <div class="s-status">
           <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5L21 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
           <svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zm0 19a2.5 2.5 0 0 0 2.4-2h-4.8A2.5 2.5 0 0 0 12 22z" fill="currentColor"/></svg>
@@ -178,7 +197,7 @@
   <div class="catalog reveal" id="catalog"></div>
   <div class="catalog-empty" id="catalogEmpty" hidden><h3 data-i18n="cat.empty"></h3><p data-i18n="cat.empty.p"></p></div>
   <div class="cat-more reveal"><span data-i18n="cat.more"></span>
-    <a class="btn btn-ghost" id="catReq" href="#" data-i18n="cat.req"></a>
+    <a class="btn btn-discuss" id="catReq" href="https://github.com/Alexsander720/continue/discussions" target="_blank" rel="noopener" data-i18n="cat.req"></a>
     <a class="btn btn-ghost" id="catAdd" href="#agents" data-i18n="cat.add"></a>
   </div>
 </section>
@@ -307,11 +326,11 @@
     <article class="icard reveal">
       <div class="ic-head"><svg viewBox="0 0 64 32"><rect x="1" y="5" width="62" height="22" rx="11" fill="none" stroke="currentColor" stroke-width="2"/><rect x="20" y="9" width="24" height="14" rx="1.5" fill="currentColor" opacity=".35"/><circle cx="9" cy="12" r="2.2" fill="currentColor"/><circle cx="55" cy="12" r="2.2" fill="currentColor"/></svg><h3 data-i18n="in.deck"></h3><span class="soon" data-i18n="in.soon"></span></div>
       <div class="ic-actions">
-        <a class="btn btn-download" id="downloadDeck" href="https://github.com/Alexsander720/continue/releases/download/v0.1.5/continue-deck-0.1.5.zip"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="in.d.dl"></span></a>
+        <a class="btn btn-download" id="downloadDeck" href="https://github.com/Alexsander720/continue/releases/download/v0.1.6/continue-deck-0.1.6.zip"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="in.d.dl"></span></a>
         <div class="ic-links">
-          <a class="ic-sublink" id="shaDeck" href="https://github.com/Alexsander720/continue/releases/download/v0.1.5/continue-deck-0.1.5.zip.sha256" target="_blank" rel="noopener">SHA-256</a>
+          <a class="ic-sublink" id="shaDeck" href="https://github.com/Alexsander720/continue/releases/download/v0.1.6/continue-deck-0.1.6.zip.sha256" target="_blank" rel="noopener">SHA-256</a>
           <span class="ic-dot">·</span>
-          <a class="ic-sublink" id="relDeck" href="https://github.com/Alexsander720/continue/releases/tag/v0.1.5" target="_blank" rel="noopener" data-i18n="in.release"></a>
+          <a class="ic-sublink" id="relDeck" href="https://github.com/Alexsander720/continue/releases/tag/v0.1.6" target="_blank" rel="noopener" data-i18n="in.release"></a>
         </div>
       </div>
       <ol><li data-i18n="in.d1"></li><li data-i18n="in.d2"></li><li data-i18n="in.d3"></li></ol>
@@ -321,11 +340,11 @@
     <article class="icard reveal">
       <div class="ic-head"><svg viewBox="0 0 64 32"><rect x="12" y="2" width="40" height="24" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M26 26h12l2 5H24z" fill="currentColor"/></svg><h3 data-i18n="in.pc"></h3><span class="soon" data-i18n="in.soon"></span></div>
       <div class="ic-actions">
-        <a class="btn btn-download" id="downloadPc" href="https://github.com/Alexsander720/continue/releases/download/v0.1.5/continue-pc-0.1.5.zip"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="in.p.dl"></span></a>
+        <a class="btn btn-download" id="downloadPc" href="https://github.com/Alexsander720/continue/releases/download/v0.1.6/continue-pc-0.1.6.zip"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="in.p.dl"></span></a>
         <div class="ic-links">
-          <a class="ic-sublink" id="shaPc" href="https://github.com/Alexsander720/continue/releases/download/v0.1.5/continue-pc-0.1.5.zip.sha256" target="_blank" rel="noopener">SHA-256</a>
+          <a class="ic-sublink" id="shaPc" href="https://github.com/Alexsander720/continue/releases/download/v0.1.6/continue-pc-0.1.6.zip.sha256" target="_blank" rel="noopener">SHA-256</a>
           <span class="ic-dot">·</span>
-          <a class="ic-sublink" id="relPc" href="https://github.com/Alexsander720/continue/releases/tag/v0.1.5" target="_blank" rel="noopener" data-i18n="in.release"></a>
+          <a class="ic-sublink" id="relPc" href="https://github.com/Alexsander720/continue/releases/tag/v0.1.6" target="_blank" rel="noopener" data-i18n="in.release"></a>
         </div>
       </div>
       <ol><li data-i18n="in.p1"></li><li data-i18n="in.p2"></li><li data-i18n="in.p3"></li></ol>
@@ -338,7 +357,8 @@
     <div class="up-text"><h3 data-i18n="up.t"></h3><p data-i18n="up.p"></p></div>
     <div class="changelog">
       <div class="kicker"><span data-i18n="cl.kicker"></span> <span class="pill" data-i18n="cl.preview"></span></div>
-      <div class="cl-item cl-latest"><b data-i18n="cl.015v"></b><ul data-i18n="cl.015"></ul></div>
+      <div class="cl-item cl-latest"><b data-i18n="cl.016v"></b><ul data-i18n="cl.016"></ul></div>
+      <div class="cl-item"><b data-i18n="cl.015v"></b><ul data-i18n="cl.015"></ul></div>
       <div class="cl-item"><b data-i18n="cl.014v"></b><ul data-i18n="cl.014"></ul></div>
       <div class="cl-item"><b data-i18n="cl.1v"></b><ul data-i18n="cl.1"></ul></div>
       <div class="cl-item"><b data-i18n="cl.2v"></b><ul data-i18n="cl.2"></ul></div>

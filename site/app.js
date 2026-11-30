@@ -51,6 +51,7 @@ function applyLang() {
   backgroundLabel();
   menuLabel();
   musicLabel();
+  viewNote();
   renderPreset(currentPreset, false);
   renderChips(); renderPower(); renderFaq(); renderCatalog(); fillDonate(); startLocale(); guideLinks();
   renderGame(cur, { soft: true });
@@ -73,27 +74,9 @@ addEventListener("pointerdown", e => { if (!siteNav.contains(e.target)) setMenu(
 const updateNav = () => siteNav.classList.toggle("scrolled", scrollY > 24);
 addEventListener("scroll", updateNav, { passive: true }); updateNav();
 
-/* ── герой: фон из петель + аркадный отсчёт ──── */
-const heroVids = $$(".hero-bg video");
-let heroIdx = 0, heroFlip = 0, heroVisible = true;
-function heroNext() {
-  const animated = GAMES.filter(g => g.bg !== "art");
-  const g = animated[heroIdx++ % animated.length];
-  const nxt = heroVids[heroFlip ^ 1], prev = heroVids[heroFlip];
-  nxt.preload = "auto"; nxt.src = media(g, "loop.mp4"); nxt.poster = media(g, "poster.jpg"); nxt.load();
-  const go = () => { nxt.classList.add("on"); prev.classList.remove("on"); prev.pause(); heroFlip ^= 1; if (!backgroundsPaused && heroVisible) nxt.play().catch(() => {}); };
-  nxt.readyState >= 2 ? go() : nxt.addEventListener("canplay", go, { once: true });
-}
-heroNext();
-setInterval(() => { if (heroVisible && !backgroundsPaused) heroNext(); }, 10500);
-
-const arCount = $("#arCount");
-let count = 9;
-setInterval(() => {
-  if (count > 0) { count--; arCount.className = "ar-count"; void arCount.offsetWidth; arCount.textContent = count; arCount.classList.add("tick"); }
-  else if (count === 0) { count = -1; arCount.className = "ar-count go"; arCount.textContent = T("hero.press"); }
-  else { count = 9; arCount.className = "ar-count"; arCount.textContent = "9"; }
-}, 1000);
+/* ── герой: неподвижный размытый кадр текущей игры; движется только экран устройства ── */
+const heroStill = $("#heroStill");
+function setHeroPoster(g) { heroStill.style.setProperty("--hero-poster", `url("${media(g, "poster.jpg")}")`); }
 const goDemo = () => $("#demo").scrollIntoView({ behavior: "smooth" });
 $("#arcade").onclick = goDemo;
 $("#arcade").onkeydown = e => { if (e.key === "Enter" || e.key === " ") goDemo(); };
@@ -115,6 +98,19 @@ function setDevice(d, anim = true) {
 }
 $$(".devsw button").forEach(b => b.onclick = () => { if (b.dataset.dev !== device) setDevice(b.dataset.dev); });
 
+/* ── До / после: та же страница игры в обычном Steam и с Continue? ── */
+let view = "continue";
+function viewNote() { $("#viewNote").innerHTML = T(view === "stock" ? "view.note.stock" : "view.note.continue"); }
+function setView(v) {
+  view = v === "stock" ? "stock" : "continue";
+  screen.classList.toggle("stock", view === "stock");
+  $$(".viewsw button").forEach(b => { b.classList.toggle("on", b.dataset.view === view); b.setAttribute("aria-pressed", b.dataset.view === view); });
+  svids.forEach(v2 => { if (view === "stock") v2.pause(); else if (v2.classList.contains("on") && !backgroundsPaused) v2.play().catch(() => {}); });
+  viewNote();
+  renderGame(cur, { soft: true });
+}
+$$(".viewsw button").forEach(b => b.onclick = () => { if (b.dataset.view !== view) setView(b.dataset.view); });
+
 const svids = $$(".s-bg video");
 let sFlip = 0, demoVisible = false, bgRequest = 0;
 function setBg(g) {
@@ -128,7 +124,7 @@ function setBg(g) {
   const nxt = svids[sFlip ^ 1], prev = svids[sFlip];
   // невидимое видео браузер сам не грузит — загрузка и play() явно, показ — когда готово
   nxt.preload = "auto"; nxt.src = media(g, "loop.mp4"); nxt.poster = media(g, "poster.jpg"); nxt.load();
-  const go = () => { if (request !== bgRequest) return; nxt.classList.add("on"); prev.classList.remove("on"); sFlip ^= 1; prev.pause(); if (!backgroundsPaused) nxt.play().catch(() => {}); };
+  const go = () => { if (request !== bgRequest) return; nxt.classList.add("on"); prev.classList.remove("on"); sFlip ^= 1; prev.pause(); if (!backgroundsPaused && view !== "stock") nxt.play().catch(() => {}); };
   nxt.readyState >= 2 ? go() : nxt.addEventListener("canplay", go, { once: true });
 }
 
@@ -169,6 +165,9 @@ function renderGame(i, opt = {}) {
   $("#demoGameName").textContent = g.name;
   $("#expandedGameName").textContent = g.name;
   document.documentElement.style.setProperty("--accent", g.accent);
+  setHeroPoster(g);
+  const stLogo = $("#stLogo");
+  if (!stLogo.src.includes(`/${g.id}/`)) { stLogo.src = media(g, "logo.png"); stLogo.alt = g.name; }
   if (!opt.soft && !opt.keepBg) { setBg(g); screen.classList.remove("fade"); void screen.offsetWidth; screen.classList.add("fade"); }
 
   const logo = $("#ghLogo");
@@ -209,11 +208,12 @@ function renderGame(i, opt = {}) {
 
   const h = T("s.h"), cells = st.last ? [[T("s.last"), fmtDate(st.last)]] : [];
   if (st.played >= 0.5) cells.push([T("s.played"), `${fmtNum(st.played)} ${h}`]);
-  if (st.story) cells.push([T("s.story"), `~${fmtNum(st.story)} ${h}`]);
-  if (st.full) cells.push([T("s.full"), `~${fmtNum(st.full)} ${h}`]);
-  $("#sStats").innerHTML = cells.map(([b, s]) => `<div class="s-stat"><b>${b}</b><span>${s}</span></div>`).join("");
-  // в Big Picture кнопка становится «Продолжить», когда известно, где остановился
-  $("#sPlay span").textContent = device === "pc" && tx.title ? { en: "Continue", uk: "Продовжити", ru: "Продолжить" }[lang] : T("s.play");
+  // HowLongToBeat (story / 100%) is a Continue? addition: class hltb hides it on the stock page
+  if (st.story) cells.push([T("s.story"), `~${fmtNum(st.story)} ${h}`, "hltb"]);
+  if (st.full) cells.push([T("s.full"), `~${fmtNum(st.full)} ${h}`, "hltb"]);
+  $("#sStats").innerHTML = cells.map(([b, s, c]) => `<div class="s-stat${c ? " " + c : ""}"><b>${b}</b><span>${s}</span></div>`).join("");
+  // в Big Picture кнопка становится «Продолжить», когда известно, где остановился (в обычном Steam всегда «Играть»)
+  $("#sPlay span").textContent = device === "pc" && tx.title && view !== "stock" ? { en: "Continue", uk: "Продовжити", ru: "Продолжить" }[lang] : T("s.play");
 
   $$(".cover").forEach((c, k) => { c.classList.toggle("on", k === i); c.setAttribute("aria-pressed", k === i); });
   $("#bgCap").textContent = T("demo.bg." + g.bg);
@@ -297,7 +297,6 @@ $("#demoPause").onclick = () => {
 };
 
 new IntersectionObserver(es => es.forEach(e => demoVisible = e.isIntersecting), { threshold: .3 }).observe(dev);
-new IntersectionObserver(es => es.forEach(e => heroVisible = e.isIntersecting)).observe($(".hero"));
 addEventListener("keydown", e => {
   if (!$("#tourModal").hidden || (!demoVisible && !demoDialog.open) || (e.target.closest && e.target.closest("input,textarea"))) return;
   if (e.key === "ArrowRight") { move(1); scrollSelectedCover(); e.preventDefault(); }
@@ -411,7 +410,8 @@ function renderCatalog() {
       <div class="g-body">
         <h3>${c.name}</h3>
         <span class="g-status">${c.status === "proven" ? "✓ " : ""}${T("cat." + c.status)}</span>
-        <ul>${c.f.map(k => `<li class="ft-${k}">${T("ft." + k)}</li>`).join("")}</ul>
+        ${c.author ? `<span class="g-credit">${T("cat.community")} · ${c.author}</span>` : ""}
+        <ul>${c.f.map(k => `<li class="ft-${k}">${T("ft." + k)}</li>`).join("")}${(c.facts || []).map(k => `<li class="ft-fact">${T(k)}</li>`).join("")}</ul>
         ${GAMES.some(g => g.id === c.id) ? `<button class="game-demo" data-demo-game="${c.id}" aria-label="${T("cat.demo")} · ${c.name}">${T("cat.demo")} <span aria-hidden="true">↗</span></button>` : ""}
       </div>
     </article>`).join("");
@@ -426,7 +426,7 @@ function renderCatalog() {
     renderGame(GAMES.findIndex(g => g.id === b.dataset.demoGame)); openDemo(b);
   });
   const repo = DONATE.repo;
-  $("#catReq").href = repo ? repo + "/issues/new?template=game_request.md" : "#";
+  $("#catReq").href = repo ? repo + "/discussions" : "#";
   $("#catAdd").href = repo ? repo + "/blob/main/AGENTS.md" : "#agents";
 }
 $("#catalogSearch").addEventListener("input", e => { catalogQuery = e.target.value; renderCatalog(); });
@@ -451,7 +451,7 @@ function renderPower() {
     </div>`).join("");
 }
 function renderFaq() {
-  $("#qaList").innerHTML = [1, 2, 3, 4, 5, 6].map(i => `<details${i === 1 ? " open" : ""}><summary>${T("q" + i)}</summary><p>${T("a" + i)}</p></details>`).join("");
+  $("#qaList").innerHTML = [1, 2, 3, 4, 5, 6, 7].map(i => `<details${i === 1 ? " open" : ""}><summary>${T("q" + i)}</summary><p>${T("a" + i)}</p></details>`).join("");
 }
 
 /* ── терминал агента ──────────────────────── */

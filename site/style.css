@@ -720,3 +720,89 @@ section{scroll-margin-top:94px}
   .catalog-filters button{padding:9px 10px;font-size:11px;gap:6px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* ── v0.1.6 first-impression pass ─────────────────────────────────────────
+   1 Before/After toggle on the device · 2 phone CTAs above the fold
+   3 one moving picture (still hero background, static arcade) · 4 Discussions CTA */
+
+/* 3 · still, dim hero background; the device screen is the only moving picture */
+.hb-still{position:absolute;inset:-40px;background-size:cover;background-position:center;background-image:var(--hero-poster,none);filter:blur(22px) saturate(.75);opacity:.24;transform:scale(1.05);transition:background-image .8s ease}
+.hero .ar-q,.hero .press-start{animation:none}
+.hero .press-start{opacity:.45}
+.hero .arcade{margin-bottom:22px}
+.hero .ar-word{font-size:clamp(20px,2vw,30px);text-shadow:0 0 14px rgba(233,207,150,.35)}
+
+/* 4 · Discussions CTA */
+.btn-discuss{background:rgba(200,169,106,.12);border:1px solid rgba(200,169,106,.5);color:var(--gold2)}
+.btn-discuss:hover{background:rgba(200,169,106,.22)}
+.btn-discuss svg{fill:none}
+
+/* 1 · Before / After toggle */
+.demo-switches{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;margin:0 auto 10px}
+.hero .demo-switches .devsw{margin:0}
+.viewsw{display:flex;gap:4px;padding:4px;border:1px solid rgba(200,169,106,.45);border-radius:12px;background:rgba(200,169,106,.06)}
+.viewsw button{min-height:44px;padding:8px 16px;border-radius:8px;font:600 14px/1 var(--sans);color:var(--mute);transition:background .2s,color .2s}
+.viewsw button.on{background:rgba(255,255,255,.12);color:#fff}
+.viewsw button[data-view=stock].on{background:#2a475e;color:#fff}
+.viewsw button[data-view=continue] .wm-c{font:400 11px/1 var(--pixel);letter-spacing:.06em}
+.viewsw button[data-view=continue] .wm-q{font:400 11px/1 var(--pixel);color:var(--gold2);margin-left:.1em}
+.view-note{text-align:center;font-size:12.5px;line-height:1.5;color:var(--mute);margin:0 auto 12px;max-width:560px;min-height:1.5em}
+.view-note b{color:#e6ebf0;font-weight:600}
+
+/* Stock Steam game page (illustration) inside the same screen */
+.stock-page{display:none;position:absolute;inset:0;pointer-events:none}
+.screen.stock{background:linear-gradient(180deg,#1b2129 0%,#14181e 100%)}
+.screen.stock .s-bg{bottom:48%}
+.screen.stock .s-bg video{display:none}
+.screen.stock .s-shade,.screen.stock .gh-panel,.screen.stock .gh-factbar{display:none}
+.screen.stock .stock-page{display:block}
+.st-hero{position:absolute;left:0;right:0;top:0;height:52%;background:linear-gradient(0deg,#1b2129 0%,rgba(27,33,41,0) 38%)}
+.st-logo{position:absolute;left:36px;bottom:22px;max-width:300px;max-height:92px;object-fit:contain;object-position:left bottom;filter:drop-shadow(0 3px 10px rgba(0,0,0,.6))}
+.st-tabs{position:absolute;left:36px;right:36px;top:calc(52% + 82px);display:flex;gap:30px;font:600 13px/1 var(--sans);color:#8f98a0;border-bottom:1px solid rgba(255,255,255,.08);padding-bottom:10px}
+.st-tabs .on{color:#fff;box-shadow:0 11px 0 -9px #fff}
+.st-body{position:absolute;left:36px;right:36px;top:calc(52% + 124px);bottom:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.st-card{background:rgba(255,255,255,.04);border-radius:4px;padding:12px;display:flex;flex-direction:column;gap:9px;overflow:hidden}
+.st-card b{font:700 10.5px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:#8f98a0}
+.st-card i{display:block;height:8px;border-radius:2px;background:rgba(255,255,255,.08)}
+.st-card i.short{width:60%}
+.screen.stock .s-playbar{top:calc(52% + 14px);bottom:auto}
+.screen.stock .s-play::after{display:none}
+.screen.stock .s-stat.hltb{display:none}
+.screen.pc.stock .st-logo{left:52px;max-width:400px;max-height:120px}
+.screen.pc.stock .st-tabs{left:52px;right:52px;top:calc(52% + 98px);font-size:16px}
+.screen.pc.stock .st-body{left:52px;right:52px;top:calc(52% + 146px)}
+.screen.pc.stock .s-playbar{top:calc(52% + 16px);bottom:auto}
+.screen.pc.stock .s-play{min-width:220px;background:linear-gradient(90deg,#59bf40,#4fb33a);color:#fff;font:500 18px/1 var(--sans);letter-spacing:0;text-transform:none;box-shadow:none}
+
+/* 2 · phone and tablet: headline, then CTAs, then the device */
+@media(max-width:900px){
+  .hero .cta{grid-row:5}
+  .hero-status{grid-row:6}
+  .hero .demo{grid-row:7}
+  .hero .hero-meta{grid-row:8}
+}
+@media(max-width:540px){
+  .hero-layout{gap:14px;padding-top:14px}
+  .hero .arcade{display:none}
+  .hero .hero-tag{font-size:10.5px;letter-spacing:.12em}
+  .hero h1{font-size:31px}
+  .hero .lead{font-size:14px;line-height:1.55}
+  .hero .cta{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .hero .cta .btn{justify-content:center;white-space:normal;text-align:center;line-height:1.2;height:auto;min-height:48px;padding:8px 10px;font-size:13px;gap:8px}
+  .hero .cta .btn svg{flex:none;width:18px;height:18px}
+  .hero .cta .btn-discuss,.hero .cta .tour-btn{grid-column:1/-1}
+  .hero .cta .tour-btn{justify-content:center;min-height:44px}
+  .demo-switches{gap:8px}
+  .viewsw button{padding:8px 12px;font-size:12px}
+  .view-note{font-size:11.5px}
+}
+
+/* Catalog: community credit and per-game fact names (Graveyard Keeper 2) */
+.g-credit{display:block;font-size:11.5px;color:var(--gold2);margin:4px 0 2px}
+/* 1280-1366 px (Steam Deck desktop browser, small laptops): keep Try the demo + Download on one row */
+@media(max-width:1366px) and (min-width:901px){
+  .hero .cta .btn{font-size:14px;padding:0 16px;gap:8px}
+  .hero .cta .btn svg{width:18px;height:18px}
+}
+/* one blinking thing less: the nav wordmark question mark stays still */
+nav.top .wordmark .wm-q{animation:none}
