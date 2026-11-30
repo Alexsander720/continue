@@ -18,7 +18,8 @@ const settings={standalone:true,theme_music_consent:true,hub_music:true},appid=4
 function useEffect(fn){const cleanup=fn();if(cleanup)cleanups.push(cleanup);}
 function setCard(card){cardUpdates++;cleanups.splice(1).forEach(f=>f());useStandaloneMusic(appid,settings,card.media);}
 async function localizedCall(){return {media:ready?{theme:'42_theme.m4a'}:{}};}
-const cardWithinDeadline=fn=>fn();
+eval(section(bundle,'// BEGIN EMPTY STATE UX','// END EMPTY STATE UX')
+  .replace('const EMPTY_TEXT','var EMPTY_TEXT'));
 async function call(method){
   if(method==='media_job_status')return ready?{done:true,result:{ok:true}}:{done:false};
   if(method==='get_pc_media_status')return {music:{file:ready?'42_theme.m4a':null}};
