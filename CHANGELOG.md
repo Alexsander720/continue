@@ -2,6 +2,25 @@
 
 All notable public changes are recorded here. Continue? follows semantic versioning once the public alpha starts.
 
+## 0.1.6 — 2026-11-30
+
+Steam Deck and Windows Big Picture update. Both ZIPs ship with SHA-256 checksums.
+
+### Added
+
+- **Graveyard Keeper 2** (`4358690`), the first community-contributed reader and the 24th public reader. Its card shows the current day, graveyard quality, church quality, and town happiness on Deck and PC. [PR #5](https://github.com/Alexsander720/continue/pull/5)
+- [GitHub Discussions](https://github.com/Alexsander720/continue/discussions) for game requests and save samples, plus a [15-minute guide to contributing a reader](docs/add-a-game.md).
+
+### Fixed
+
+- Decky 3.3.1 can load the plugin with its bundled Python 3.14 even when the `xml` package is absent. [PR #1](https://github.com/Alexsander720/continue/pull/1)
+- On desktop Linux, the plugin resolves the Steam user's home directory when looking for saves. [PR #2](https://github.com/Alexsander720/continue/pull/2)
+- The game-page overlay follows the actual Steam hero dimensions and uses the full viewport safely in Clean Gameview. [PR #3](https://github.com/Alexsander720/continue/pull/3)
+- Linux save readers run in a bubblewrap sandbox with read-only save mounts when bubblewrap and user namespaces are available. [PR #4](https://github.com/Alexsander720/continue/pull/4)
+- CI handles gitignored save stages explicitly. It runs synthetic reader tests without local saves and checks real stages when they are available.
+
+Thank you to [@Guacam-Ole](https://github.com/Guacam-Ole) for all five PRs, including the compatibility fixes, overlay sizing, Linux sandbox, and the first community reader.
+
 ## 0.1.5 — 2026-11-24
 
 Steam Deck and Windows Big Picture update (`continue-deck-0.1.5.zip` and `continue-pc-0.1.5.zip` with `.sha256`).
