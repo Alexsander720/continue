@@ -20,9 +20,9 @@ Continue? перетворює статичну сторінку гри на **S
 
 <div align="center">
 
-<img src="docs/img/hero-live-steam.webp" alt="Живий запис Steam Big Picture: SILENT HILL 2, Until Dawn, Life is Strange 2 та Hollow Knight із відеофоном у русі та реальним прогресом зі збереження" width="100%">
+<img src="docs/img/hero-live-steam.webp" alt="Живий запис Steam Big Picture: SILENT HILL 2, God of War Ragnarök, Clair Obscur: Expedition 33, Marvel's Spider-Man 2, Hollow Knight та Until Dawn із чистим геймплей-фоном і прогресом зі збереження" width="100%">
 
-<sub>Реальний запис Steam Big Picture (Continue? v0.1.6, живі відеофони + справжні локальні збереження, без монтажних титрів).</sub>
+<sub>Реальний запис Steam Big Picture (Continue? v0.1.6: SILENT HILL 2, God of War Ragnarök, Clair Obscur: Expedition 33, Marvel's Spider-Man 2, Hollow Knight та Until Dawn — живі геймплей-фони + прогрес зі збережень, без монтажних титрів).</sub>
 
 <a href="docs/img/hero-live-steam.mp4"><b>▶ Дивитися живий запис зі Steam (MP4)</b></a> · <a href="docs/img/tour-uk.mp4">Дивитися 40-секундний тур (MP4)</a>
 

@@ -20,9 +20,9 @@ Continue? превращает статичную страницу игры на
 
 <div align="center">
 
-<img src="docs/img/hero-live-steam.webp" alt="Живая запись Steam Big Picture: SILENT HILL 2, Until Dawn, Life is Strange 2 и Hollow Knight с играющим видеофоном и реальным прогрессом из сохранения" width="100%">
+<img src="docs/img/hero-live-steam.webp" alt="Живая запись Steam Big Picture: SILENT HILL 2, God of War Ragnarök, Clair Obscur: Expedition 33, Marvel's Spider-Man 2, Hollow Knight и Until Dawn с чистым геймплей-фоном и прогрессом из сохранения" width="100%">
 
-<sub>Реальная запись Steam Big Picture (Continue? v0.1.6, живые видеофоны + настоящие локальные сейвы, без монтажных титров).</sub>
+<sub>Реальная запись Steam Big Picture (Continue? v0.1.6: SILENT HILL 2, God of War Ragnarök, Clair Obscur: Expedition 33, Marvel's Spider-Man 2, Hollow Knight и Until Dawn — живые геймплей-фоны + прогресс из сейвов, без монтажных титров).</sub>
 
 <a href="docs/img/hero-live-steam.mp4"><b>▶ Смотреть живую запись из Steam (MP4)</b></a> · <a href="docs/img/tour-ru.mp4">Смотреть 40-секундный тур (MP4)</a>
 

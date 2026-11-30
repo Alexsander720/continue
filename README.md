@@ -20,9 +20,9 @@ Continue? turns a static Steam game page on **Steam Deck** (Decky Loader) and **
 
 <div align="center">
 
-<img src="docs/img/hero-live-steam.webp" alt="Live Steam Big Picture capture: SILENT HILL 2, Until Dawn, Life is Strange 2, and Hollow Knight with playing video backgrounds and real save progress" width="100%">
+<img src="docs/img/hero-live-steam.webp" alt="Live Steam Big Picture capture: SILENT HILL 2, God of War Ragnarök, Clair Obscur: Expedition 33, Marvel's Spider-Man 2, Hollow Knight, and Until Dawn with live gameplay backgrounds and save progress" width="100%">
 
-<sub>Real Steam Big Picture capture (Continue? v0.1.6, live video backgrounds + real local saves, no title cards).</sub>
+<sub>Real Steam Big Picture capture (Continue? v0.1.6: SILENT HILL 2, God of War Ragnarök, Clair Obscur: Expedition 33, Marvel's Spider-Man 2, Hollow Knight, and Until Dawn — live gameplay backgrounds + save progress, no title cards).</sub>
 
 <a href="docs/img/hero-live-steam.mp4"><b>▶ Watch live Steam capture (MP4)</b></a> · <a href="docs/img/tour-en.mp4">Watch 40s interface tour (MP4)</a>
 
