@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import hashlib
@@ -281,6 +282,7 @@ def test_abrupt_exit_after_new_manifest_or_task_restores_previous_release(layout
     assert not list(layout['root'].glob('app-backup-*'))
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="WindowsPowerShell bootstrap launcher is Windows-only")
 def test_real_stable_launcher_recovers_missing_app_then_runs_restored_entry(layout):
     (layout['package']/'pc/gamehub_bp.py').write_text(
         "from pathlib import Path\n(Path(__file__).resolve().parents[2]/'fixture-started.txt').write_text('restored')\n",encoding='utf-8')
@@ -570,8 +572,10 @@ def test_assert_runtime_hash_fixtures_with_and_without_filehash(layout):
     result = subprocess.run([PS, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", code],
                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
     assert result.returncode != 0
-    assert "SHA-256" in (result.stdout + result.stderr)
-    assert "will not be used" in (result.stdout + result.stderr)
+    combined = re.sub(r"\x1b\[[0-9;]*m", "", result.stdout + result.stderr)
+    normalized = re.sub(r"\s+", " ", re.sub(r"(?m)^\s*\|\s*", " ", combined))
+    assert "SHA-256" in normalized
+    assert "will not be used" in normalized
 
 
 @pytest.mark.parametrize("entry", ["../escaped.py", "C:/escaped.py", "/escaped.py", "sub/../../escaped.py"])
@@ -656,6 +660,7 @@ def test_owned_debug_flag_edited_after_install_is_preserved(layout):
     assert flag.read_text() == "changed by another tool"
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="cmd.exe batch wrapper is Windows-only")
 def test_lf_setup_cmd_executes_fixture_install_without_elevation(layout):
     def quote(value):
         return '"' + str(value) + '"'
@@ -842,6 +847,7 @@ def test_retained_recovery_does_not_authorize_tampered_paths(layout, tmp_path):
     assert (layout["root"] / "data").exists()
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="NTFS Junction reparse points are Windows-only")
 def test_retained_recovery_rejects_reparse_data_without_touching_target(layout, tmp_path):
     install(layout)
     assert run_script(layout, "uninstall.ps1", "-KeepData", installed=True).returncode == 0
