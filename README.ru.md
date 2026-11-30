@@ -5,26 +5,24 @@
 [English](README.md) · [Українська](README.uk.md) · **Русский**
 
 ![Status](https://img.shields.io/badge/status-public%20alpha-c8a96a)
-![Targets](https://img.shields.io/badge/target-Steam%20Deck-2a475e?logo=steam&logoColor=white)
+![Targets](https://img.shields.io/badge/target-Steam%20Deck%20%2B%20Big%20Picture-2a475e?logo=steam&logoColor=white)
 ![License](https://img.shields.io/badge/code-GPL--3.0-59bf40)
 
-**Вспомни приключение. Продолжи с того места, где остановился.**
+**Живое видео игры прямо на её странице в Steam — и место, где ты остановился, из твоего реального сохранения.**
 
 </div>
 
-> **Публичная альфа · Steam Deck (`continue-deck-0.1.5.zip`) через Decky · Windows / Big Picture (`continue-pc-0.1.5.zip`): альфа проверена на Windows 11 на одном компьютере владельца и в автотестах; на чистой Windows 10/ARM64 и с разными антивирусами не проверялась. См. [инструкцию для ПК](docs/install-pc.ru.md) и [последний релиз](https://github.com/Alexsander720/continue/releases/latest).**
+Continue? превращает статичную страницу игры на **Steam Deck** (Decky Loader) и в **Windows Big Picture** в живой титульный экран: за логотипом крутится твоя запись Steam Game Recording или трейлер, а карточка офлайн читает последнее сохранение и показывает главу, локацию, цель и собранные предметы.
 
-Continue? добавляет на страницу игры в Steam последнюю доказанную главу, место, цель и полезные факты из сохранения. Вернулся через неделю? Вспомни, где остановился, прежде чем нажать «Продолжить». Фоном можно выбрать трейлер Steam, трейлер YouTube с твоего согласия, свою запись Steam Game Recording или статичную иллюстрацию.
+[Установка на Steam Deck](docs/install-deck.ru.md) · [Установка на Windows ПК](docs/install-pc.ru.md) · [Быстрая установка](docs/quick-install.ru.md) · [Последний релиз (`v0.1.6`)](https://github.com/Alexsander720/continue/releases/latest) · [Интерактивное демо на сайте](https://alexsander720.github.io/continue/)
 
-[Установка на Steam Deck](docs/install-deck.ru.md) · [Установка на Windows ПК](docs/install-pc.ru.md) · [Быстрая установка](docs/quick-install.ru.md) · [Последний релиз](https://github.com/Alexsander720/continue/releases/latest) · [Памятка альфа-тестера](docs/alpha-testers.ru.md) · [Запустить витрину](docs/preview.ru.md)
+> **Хочешь добавить свою игру?** Скинь 2–4 сохранения из одного прохождения в [GitHub Discussions](https://github.com/Alexsander720/continue/discussions) или собери читатель сам (вручную или с ИИ) по [гайду за 15 минут](docs/add-a-game.md).
 
 <div align="center">
 
-<img src="docs/img/tour-ru.webp" alt="40 секунд: прогресс из сохранений, названия игр, свой геймплей и Big Picture" width="100%">
+<img src="docs/img/tour-ru.webp" alt="40 секунд: живой геймплей на фоне, прогресс из сохранений и Big Picture" width="100%">
 
 <a href="docs/img/tour-ru.mp4"><b>▶ Смотреть тур в Full HD</b></a>
-
-<sub>Демонстрация интерфейса в официальном корпусе Steam Deck OLED. Здесь выбраны снимки сохранений; подключения к твоему аккаунту Steam нет.</sub>
 
 </div>
 
@@ -43,6 +41,7 @@ Continue? добавляет на страницу игры в Steam после�
 - [Батарея и производительность](#battery)
 - [Проверки для разработчиков](#development)
 - [Что дальше](#roadmap)
+- [Участники проекта](#contributors)
 - [Вопросы](#faq)
 - [Поддержать](#support)
 - [Лицензия и авторство](#license)
@@ -79,18 +78,16 @@ Steam показывает, какая игра у тебя есть и когд
 
 ## Главное
 
-Это выбранные кадры демонстрации интерфейса. На кадре Big Picture показан прототип; приёмка Windows ещё впереди. Тур и скриншоты не доказывают все поля читателей.
-
 <table>
 <tr>
 <td width="33%"><img src="docs/img/hl-facts-ru.jpg" alt="Until Dawn: глава, находки и выжившие персонажи."></td>
-<td width="33%"><img src="docs/img/hl-gameplay-ru.jpg" alt="God of War Ragnarök: запись Steam автора за логотипом."></td>
-<td width="33%"><img src="docs/img/hl-pc-ru.jpg" alt="Крупная раскладка с контекстом рядом с «Продолжить»."></td>
+<td width="33%"><img src="docs/img/hl-gameplay-ru.jpg" alt="God of War Ragnarök: запись Steam за логотипом."></td>
+<td width="33%"><img src="docs/img/hl-pc-ru.jpg" alt="Windows Big Picture: раскладка для ТВ рядом с кнопкой «Продолжить»."></td>
 </tr>
 <tr>
 <td valign="top"><b>Контекст и факты</b><br>Until Dawn: глава, находки и выжившие персонажи.</td>
-<td valign="top"><b>Свой геймплей</b><br>God of War Ragnarök: запись Steam автора за логотипом.</td>
-<td valign="top"><b>Прототип Big Picture</b><br>Пример раскладки для телевизора; пакет ПК ещё не принят на чистой Windows.</td>
+<td valign="top"><b>Свой геймплей</b><br>God of War Ragnarök: запись Steam за логотипом.</td>
+<td valign="top"><b>Windows Big Picture</b><br>Раскладка для ТВ с живым фоном и прогрессом из сейва рядом с кнопкой запуска.</td>
 </tr>
 </table>
 
@@ -105,6 +102,7 @@ Steam показывает, какая игра у тебя есть и когд
 | — | Alan Wake | место, глава; термосы, сундуки, пирамиды из банок, ТВ, радио и знаки |
 | <img src="site/media/1903340/cover.jpg" width="40" alt=""> | Clair Obscur: Expedition 33 | место, глава, цель; уровни группы, сюжет и время сейва |
 | <img src="site/media/2322010/cover.jpg" width="40" alt=""> | God of War Ragnarök† | место, задание; серебро, время игры, сундуки Норн и ряд «Просьбы Девяти миров» (включая Воронов Одина из журнала) |
+| — | Graveyard Keeper 2 | день, качество кладбища, качество церкви и счастье города (читатель от сообщества, `@Guacam-Ole`) |
 | <img src="site/media/367520/cover.jpg" width="40" alt=""> | Hollow Knight | место; завершение, время, гео, маски, гвоздь, заклинания, способности, амулеты, гусеницы и грезящие |
 | <img src="site/media/2420110/cover.jpg" width="40" alt=""> | Horizon Forbidden West | текст задания как место/глава; уровень Элой и время игры |
 | <img src="site/media/1092790/cover.jpg" width="40" alt=""> | Inscryption | колода, жизни, зубы и максимальный урон |
@@ -141,11 +139,11 @@ Alice: Madness Returns не зарегистрирована: имеющиеся
 
 ## Установка, обновление и удаление
 
-**Steam Deck:** скачай `continue-deck-0.1.5.zip` и соответствующий `.sha256` из [последнего релиза](https://github.com/Alexsander720/continue/releases/latest). ZIP распаковывать не нужно. Альфы ещё нет в магазине Decky. Установи ZIP или прямую ссылку на этот файл через **Decky → Настройки → Разработчик → Установить из URL/ZIP**. При распространении релиза контрольная сумма должна лежать рядом с ZIP. Установка, восстановление, обновление и удаление описаны в [инструкции для Steam Deck](docs/install-deck.ru.md).
+**Steam Deck:** скачай `continue-deck-0.1.6.zip` и соответствующий `.sha256` из [последнего релиза](https://github.com/Alexsander720/continue/releases/latest). ZIP распаковывать не нужно. Альфы пока нет в магазине Decky (см. [чеклист готовности к Decky Store](docs/decky-store-checklist.md)). Установи ZIP или прямую ссылку на этот файл через **Decky → Настройки → Разработчик → Установить из URL/ZIP**. При распространении релиза контрольная сумма должна лежать рядом с ZIP. Установка, восстановление, обновление и удаление описаны в [инструкции для Steam Deck](docs/install-deck.ru.md).
 
 В списке плагинов Decky имя — **Continue** (Decky не загружает имя с `?`); внутри интерфейса — **Continue?**.
 
-**Windows / Big Picture:** ПК-пакет выпущен как `continue-pc-0.1.5.zip` (вместе с `.sha256`) в [релизе v0.1.5](https://github.com/Alexsander720/continue/releases/latest). Для Steam Deck выпускается отдельный пакет `continue-deck-0.1.5.zip`. Это публичная альфа: проверен на Windows 11 на одном компьютере владельца и в автотестах, на чистой Windows 10/ARM64 и с разными антивирусами пока не проверялся. Если Python 3.10+ нет, `setup.cmd` сам скачает официальный embeddable Python в профиль пользователя. Нужен Steam с включённым локальным отладочным портом (это делает `setup.cmd` с вашего согласия). Честные ограничения: YouTube с домашнего IP иногда временно отклоняет запросы; SmartScreen или антивирус могут показывать предупреждение для неподписанных скриптов. Подробности, проверка статуса, откат и удаление — в [инструкции для ПК](docs/install-pc.ru.md) и [шпаргалке быстрой установки](docs/quick-install.ru.md).
+**Windows / Big Picture:** ПК-пакет выпущен как `continue-pc-0.1.6.zip` (вместе с `.sha256`) в [последнем релизе](https://github.com/Alexsander720/continue/releases/latest). Для Steam Deck выпускается отдельный пакет `continue-deck-0.1.6.zip`. Нужен Steam с включённым локальным отладочным портом (`127.0.0.1:8080`, это делает `setup.cmd` с твоего согласия). Подробности, проверка статуса, откат и удаление — в [инструкции для ПК](docs/install-pc.ru.md) и [шпаргалке быстрой установки](docs/quick-install.ru.md), честные ограничения альфы — в [разделе вопросов](#faq).
 
 <a id="report"></a>
 
@@ -165,7 +163,7 @@ Alice: Madness Returns не зарегистрирована: имеющиеся
 python tools/preview.py
 ```
 
-Открой <http://127.0.0.1:8811/>. Аккаунт Steam и установленные игры не нужны. В витрине 20 интерактивных снимков; в каталоге публичной альфы 23 читателя.
+Открой <http://127.0.0.1:8811/>. Аккаунт Steam и установленные игры не нужны. В витрине 20 интерактивных снимков; в каталоге публичной альфы 24 читателя.
 
 <a id="evidence"></a>
 
@@ -226,7 +224,17 @@ python tools/preview.py
 
 Дальше — обратная связь от игроков и проверка на чистых Deck LCD и OLED, а также расширенное тестирование ПК-версии на чистых установках Windows 10, ARM64 и с различными антивирусами.
 
-Оставшиеся проверки перечислены в [дорожной карте](docs/ROADMAP.md), выпущенные изменения — в [журнале](CHANGELOG.md). Сроки и совместимость заранее не обещаем.
+Оставшиеся проверки перечислены в [дорожной карте](docs/ROADMAP.md), готовность к Decky Store — в [docs/decky-store-checklist.md](docs/decky-store-checklist.md), выпущенные изменения — в [журнале](CHANGELOG.md). Сроки и совместимость заранее не обещаем.
+
+<a id="contributors"></a>
+
+## Участники проекта
+
+Спасибо всем, кто помогает развивать Continue? кодом, разборами сейвов и фиксами:
+
+- **[@Guacam-Ole](https://github.com/Guacam-Ole)** — первый читатель игры от сообщества (**Graveyard Keeper 2**), фикс совместимости с Decky 3.3.1 / Python 3.14 (`xml.etree`), поиск Steam на десктопном Linux, песочница `bubblewrap` для читателей сохранений и подгонка оверлея под реальный hero на странице игры.
+
+Хочешь добавить игру или скинуть сейвы? Заходи в [GitHub Discussions](https://github.com/Alexsander720/continue/discussions) или открой [гайд «Добавить игру за 15 минут»](docs/add-a-game.md).
 
 <a id="faq"></a>
 
@@ -235,7 +243,7 @@ python tools/preview.py
 <details>
 <summary><b>Можно уже установить Continue?</b></summary>
 
-Да. Для Steam Deck скачай `continue-deck-0.1.5.zip` из [последнего релиза](https://github.com/Alexsander720/continue/releases/latest) и следуй [инструкции для Steam Deck](docs/install-deck.ru.md). Для Windows / Big Picture скачай `continue-pc-0.1.5.zip` из того же [релиза v0.1.4](https://github.com/Alexsander720/continue/releases/latest) и следуй [инструкции для ПК](docs/install-pc.ru.md) или [шпаргалке быстрой установки](docs/quick-install.ru.md). ПК-версия — это альфа: проверена на Windows 11 на одном компьютере владельца и в автотестах; на чистой Windows 10/ARM64 и с разными антивирусами не проверялась. Если Python 3.10+ нет, `setup.cmd` скачает официальный embeddable Python; он же с согласия включает локальный отладочный порт Steam, а SmartScreen может предупреждать о неподписанных скриптах.
+Да. Для Steam Deck скачай `continue-deck-0.1.6.zip` из [последнего релиза](https://github.com/Alexsander720/continue/releases/latest) и следуй [инструкции для Steam Deck](docs/install-deck.ru.md). Для Windows / Big Picture скачай `continue-pc-0.1.6.zip` из того же [последнего релиза](https://github.com/Alexsander720/continue/releases/latest) и следуй [инструкции для ПК](docs/install-pc.ru.md) или [шпаргалке быстрой установки](docs/quick-install.ru.md). Честные ограничения альфы: ПК-версия проверена на Windows 11 на машине автора и в автотестах, но на чистой Windows 10/ARM64 и с разными антивирусами пока не проверялась. Если Python 3.10+ нет, `setup.cmd` скачает официальный embeddable Python в профиль пользователя; он же с согласия включает локальный отладочный порт Steam, SmartScreen может предупреждать о неподписанных скриптах, а YouTube иногда временно ограничивает запросы с домашнего IP.
 
 </details>
 
@@ -247,9 +255,9 @@ python tools/preview.py
 </details>
 
 <details>
-<summary><b>Числа в браузерном демо обновляются из моего Steam?</b></summary>
+<summary><b>Числа в браузерном демо и на скриншотах README живые?</b></summary>
 
-Нет. Все 20 интерактивных примеров — фиксированные снимки. Витрина не подключается к Steam и не читает твои сейвы; установленный плагин читает последнее локальное сохранение.
+Нет. Все 20 интерактивных примеров на сайте и кадры интерфейса в README — выбранные снимки в официальном корпусе Steam Deck OLED. Витрина не подключается к Steam и не читает твои сейвы; установленный плагин читает твои реальные локальные сохранения офлайн.
 
 </details>
 
@@ -277,7 +285,7 @@ python tools/preview.py
 <details>
 <summary><b>Как помочь проекту?</b></summary>
 
-Сообщить об ошибке альфы или витрины, улучшить переводы, описать пути сейвов или подготовить доказательства по нескольким этапам одного прохождения. Перед отправкой файлов прочитай [CONTRIBUTING.md](CONTRIBUTING.md).
+Скинь 2–4 сохранения из одного прохождения в [GitHub Discussions](https://github.com/Alexsander720/continue/discussions), добавь читатель по [docs/add-a-game.md](docs/add-a-game.md), сообщи об ошибке альфы или улучши переводы. Перед отправкой PR прочитай [CONTRIBUTING.md](CONTRIBUTING.md).
 
 </details>
 

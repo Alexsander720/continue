@@ -5,26 +5,24 @@
 **English** · [Українська](README.uk.md) · [Русский](README.ru.md)
 
 ![Status](https://img.shields.io/badge/status-public%20alpha-c8a96a)
-![Targets](https://img.shields.io/badge/target-Steam%20Deck-2a475e?logo=steam&logoColor=white)
+![Targets](https://img.shields.io/badge/target-Steam%20Deck%20%2B%20Big%20Picture-2a475e?logo=steam&logoColor=white)
 ![License](https://img.shields.io/badge/code-GPL--3.0-59bf40)
 
-**Remember the adventure. Pick up where you left off.**
+**Live game video right inside your Steam game page, plus where you left off from your real save.**
 
 </div>
 
-> **Public alpha · Steam Deck (`continue-deck-0.1.5.zip`) through Decky · Windows / Big Picture (`continue-pc-0.1.5.zip`): alpha tested on Windows 11 on the owner's PC and in automated tests; clean Windows 10/ARM64 and diverse antiviruses are untested. See [PC guide](docs/install-pc.md) and [latest release](https://github.com/Alexsander720/continue/releases/latest).**
+Continue? turns a static Steam game page on **Steam Deck** (Decky Loader) and **Windows Big Picture** into a live title screen: your own Steam Game Recording clip or trailer plays behind the logo while the card shows your last proven chapter, location, objective, and collectibles read offline from your local save.
 
-Continue? puts the last proven chapter, location, objective and useful facts from your save on the Steam game page. Come back after a week and see where you stopped before pressing Continue. Choose a Steam trailer, a YouTube trailer with your consent, your own Steam Game Recording clip or a still image as the background.
+[Install on Steam Deck](docs/install-deck.md) · [Install on Windows PC](docs/install-pc.md) · [Quick install](docs/quick-install.md) · [Latest release (`v0.1.6`)](https://github.com/Alexsander720/continue/releases/latest) · [Interactive site demo](https://alexsander720.github.io/continue/)
 
-[Install on Steam Deck](docs/install-deck.md) · [Install on Windows PC](docs/install-pc.md) · [Quick install](docs/quick-install.md) · [Latest release](https://github.com/Alexsander720/continue/releases/latest) · [Alpha tester checklist](docs/alpha-testers.md) · [Try the browser showcase](docs/preview.md)
+> **Want your favorite game added?** Drop 2 to 4 saves from one playthrough in [GitHub Discussions](https://github.com/Alexsander720/continue/discussions), or build a reader yourself (human or AI-assisted) with the [15-minute Add a Game guide](docs/add-a-game.md).
 
 <div align="center">
 
-<img src="docs/img/tour-en.webp" alt="40-second interface tour: saved progress, game names, recorded gameplay and Big Picture" width="100%">
+<img src="docs/img/tour-en.webp" alt="40-second interface tour: live gameplay background, saved progress, and Big Picture" width="100%">
 
 <a href="docs/img/tour-en.mp4"><b>▶ Watch the Full HD tour</b></a>
-
-<sub>Interface preview with the official Steam Deck OLED body. These are curated snapshots, not a connection to your Steam account.</sub>
 
 </div>
 
@@ -43,6 +41,7 @@ Continue? puts the last proven chapter, location, objective and useful facts fro
 - [Battery and performance](#battery)
 - [Development checks](#development)
 - [What is next](#roadmap)
+- [Hall of Contributors](#contributors)
 - [Questions](#faq)
 - [Support](#support)
 - [License and credits](#license)
@@ -79,18 +78,16 @@ The plugin reads saves and never writes them. Its display is based on the last s
 
 ## Highlights
 
-These images are curated interface previews. The Big Picture image shows a prototype; Windows acceptance is still pending. The tour and screenshots do not prove every reader field.
-
 <table>
 <tr>
 <td width="33%"><img src="docs/img/hl-facts-en.jpg" alt="Until Dawn: chapter, collectibles and surviving characters."></td>
 <td width="33%"><img src="docs/img/hl-gameplay-en.jpg" alt="God of War Ragnarök: the author's Steam recording behind the logo."></td>
-<td width="33%"><img src="docs/img/hl-pc-en.jpg" alt="A larger layout with saved context beside Continue."></td>
+<td width="33%"><img src="docs/img/hl-pc-en.jpg" alt="Windows Big Picture TV layout with saved context beside Continue."></td>
 </tr>
 <tr>
 <td valign="top"><b>Saved context and facts</b><br>Until Dawn: chapter, collectibles and surviving characters.</td>
-<td valign="top"><b>Your own gameplay</b><br>God of War Ragnarök: the author's Steam recording behind the logo.</td>
-<td valign="top"><b>Big Picture prototype</b><br>A TV layout preview; the PC package has not passed clean Windows acceptance.</td>
+<td valign="top"><b>Your own gameplay</b><br>God of War Ragnarök: recorded Steam gameplay behind the logo.</td>
+<td valign="top"><b>Windows Big Picture</b><br>TV layout with live background and real save progress beside Play.</td>
 </tr>
 </table>
 
@@ -105,6 +102,7 @@ The fields below come from the committed golden snapshots. Values that are absen
 | — | Alan Wake | place, chapter; coffee thermoses, chests, can pyramids, TV and radio shows, signs |
 | <img src="site/media/1903340/cover.jpg" width="40" alt=""> | Clair Obscur: Expedition 33 | place, chapter, objective; party levels, story progress, save time |
 | <img src="site/media/2322010/cover.jpg" width="40" alt=""> | God of War Ragnarök† | place, objective; hacksilver, play time, Nornir Chests, and Nine Realms favors (including journal Odin's Ravens) |
+| — | Graveyard Keeper 2 | day, graveyard quality, church quality and town happiness (community reader by `@Guacam-Ole`) |
 | <img src="site/media/367520/cover.jpg" width="40" alt=""> | Hollow Knight | place; completion, time, geo, masks, nail, spells, abilities, charms, grubs, dreamers |
 | <img src="site/media/2420110/cover.jpg" width="40" alt=""> | Horizon Forbidden West | quest text as place/chapter; Aloy's level and play time |
 | <img src="site/media/1092790/cover.jpg" width="40" alt=""> | Inscryption | deck, lives, teeth, highest damage |
@@ -141,11 +139,11 @@ The plugin interface is translated directly to English, Ukrainian, and Russian. 
 
 ## Install, update, and remove
 
-**Steam Deck:** download `continue-deck-0.1.5.zip` and its matching `.sha256` from the [latest release](https://github.com/Alexsander720/continue/releases/latest). Do not unpack the ZIP. This alpha is not in the Decky store. Install the ZIP or its direct asset URL through **Decky → Settings → Developer → Install from URL/ZIP**. Keep the checksum next to the ZIP when distributing a release. Installation, recovery, updates and removal are covered in the [Steam Deck guide](docs/install-deck.md).
+**Steam Deck:** download `continue-deck-0.1.6.zip` and its matching `.sha256` from the [latest release](https://github.com/Alexsander720/continue/releases/latest). Do not unpack the ZIP. This alpha is not in the Decky store yet (see the [Decky Store readiness checklist](docs/decky-store-checklist.md)). Install the ZIP or its direct asset URL through **Decky → Settings → Developer → Install from URL/ZIP**. Keep the checksum next to the ZIP when distributing a release. Installation, recovery, updates and removal are covered in the [Steam Deck guide](docs/install-deck.md).
 
 In Decky’s plugin list the name is **Continue** (Decky cannot load a plugin name containing `?`); inside the interface it is **Continue?**.
 
-**Windows / Big Picture:** the package is released as `continue-pc-0.1.5.zip` (with `continue-pc-0.1.5.zip.sha256`) in the [v0.1.5 release](https://github.com/Alexsander720/continue/releases/latest). Steam Deck uses a separate `continue-deck-0.1.5.zip`. This is a public alpha: verified on Windows 11 on the owner's single computer and in automated tests; testing on clean Windows 10, ARM64, and with diverse antivirus suites has not been performed yet. Installation requires Steam with the local debugging port enabled (`127.0.0.1:8080`), which `setup.cmd` configures with your consent. Honest limits: if Python 3.10+ is missing, `setup.cmd` downloads the official embeddable Python into your user profile; Windows SmartScreen or antivirus may show an unsigned-script warning; and YouTube may occasionally and temporarily reject requests from home IP addresses. See the [PC installation guide](docs/install-pc.md) and [quick install cheat sheet](docs/quick-install.md) for setup, status verification, updates, and removal.
+**Windows / Big Picture:** the package is released as `continue-pc-0.1.6.zip` (with `continue-pc-0.1.6.zip.sha256`) in the [latest release](https://github.com/Alexsander720/continue/releases/latest). Steam Deck uses a separate `continue-deck-0.1.6.zip`. Installation requires Steam with the local debugging port enabled (`127.0.0.1:8080`), which `setup.cmd` configures with your consent. See the [PC installation guide](docs/install-pc.md) and [quick install cheat sheet](docs/quick-install.md) for setup, status verification, updates, and removal, and the [FAQ](#faq) for honest alpha caveats.
 
 <a id="report"></a>
 
@@ -165,7 +163,7 @@ The website is a curated demonstration, not a Steam connection:
 python tools/preview.py
 ```
 
-Open <http://127.0.0.1:8811/>. No Steam account or installed game is needed. The 20 interactive examples are fixed snapshots; the supported-reader catalog contains 23 public-alpha games.
+Open <http://127.0.0.1:8811/>. No Steam account or installed game is needed. The 20 interactive examples are fixed snapshots; the supported-reader catalog contains 24 public-alpha games.
 
 <a id="evidence"></a>
 
@@ -228,7 +226,17 @@ Reader changes are reviewed through deterministic JSON golden snapshots. Updatin
 
 Next comes acceptance on clean Deck LCD and OLED devices, as well as broader Windows acceptance across clean Windows 10 setups, ARM64 hardware, and diverse antivirus configurations.
 
-The [roadmap](docs/ROADMAP.md) lists the remaining checks, and the [changelog](CHANGELOG.md) records released changes. Dates and compatibility are not promised.
+The [roadmap](docs/ROADMAP.md) lists the remaining checks, [docs/decky-store-checklist.md](docs/decky-store-checklist.md) tracks Decky Plugin Store readiness, and the [changelog](CHANGELOG.md) records released changes. Dates and compatibility are not promised.
+
+<a id="contributors"></a>
+
+## Hall of Contributors
+
+Continue? is built in the open. Thanks to everyone who has contributed code, save research, and bug fixes:
+
+- **[@Guacam-Ole](https://github.com/Guacam-Ole)** — first community game reader (**Graveyard Keeper 2**), Decky 3.3.1 / Python 3.14 `xml.etree` compatibility fix, desktop Linux Steam home resolution, `bubblewrap` read-only save-reader sandbox, and hero-sized game-page overlay sizing.
+
+Want to add a game or drop saves? Start in [GitHub Discussions](https://github.com/Alexsander720/continue/discussions) or read the [15-minute Add a Game guide](docs/add-a-game.md).
 
 <a id="faq"></a>
 
@@ -237,7 +245,7 @@ The [roadmap](docs/ROADMAP.md) lists the remaining checks, and the [changelog](C
 <details>
 <summary><b>Can I install Continue? now?</b></summary>
 
-Yes. For Steam Deck: download `continue-deck-0.1.5.zip` from the [latest release](https://github.com/Alexsander720/continue/releases/latest) and follow the [Deck guide](docs/install-deck.md). For Windows / Big Picture: download `continue-pc-0.1.5.zip` from the same [v0.1.5 release](https://github.com/Alexsander720/continue/releases/latest) and follow the [PC guide](docs/install-pc.md) or [quick install cheat sheet](docs/quick-install.md). The PC build is an alpha tested on Windows 11 on the owner's single machine and in automated tests; clean Windows 10, ARM64, and diverse antiviruses are untested. if Python 3.10+ is missing, `setup.cmd` downloads the official embeddable Python; it also enables Steam's local debugging port with your consent, and SmartScreen or antivirus may warn about unsigned scripts.
+Yes. For Steam Deck: download `continue-deck-0.1.6.zip` from the [latest release](https://github.com/Alexsander720/continue/releases/latest) and follow the [Deck guide](docs/install-deck.md). For Windows / Big Picture: download `continue-pc-0.1.6.zip` from the same [latest release](https://github.com/Alexsander720/continue/releases/latest) and follow the [PC guide](docs/install-pc.md) or [quick install cheat sheet](docs/quick-install.md). Honest alpha notes: the PC build is verified on Windows 11 on the author's machine and in automated tests, while clean Windows 10, ARM64, and diverse antivirus suites are still untested. If Python 3.10+ is missing, `setup.cmd` downloads the official embeddable Python into your user profile; it also enables Steam's local debugging port with your consent, Windows SmartScreen may warn about unsigned scripts, and YouTube may occasionally rate-limit home IPs.
 
 </details>
 
@@ -249,9 +257,9 @@ Saved chapters and facts require a game-specific reader and evidence. See the [r
 </details>
 
 <details>
-<summary><b>Are the browser demo numbers live?</b></summary>
+<summary><b>Are the browser demo numbers and README screenshots live?</b></summary>
 
-No. The 20 interactive examples are fixed snapshots. The browser showcase does not connect to Steam or read your saves; the installed plugin reads the last local save.
+No. The 20 interactive examples on the site and the README interface previews are curated snapshots using the official Steam Deck OLED frame. The browser showcase does not connect to Steam or read your saves; the installed plugin reads your real local saves offline.
 
 </details>
 
@@ -279,7 +287,7 @@ The plugin depends on Steam’s interface, so client updates need compatibility 
 <details>
 <summary><b>How can I help?</b></summary>
 
-Report alpha or showcase bugs, improve translations, document save locations or prepare evidence from several stages of one playthrough. Read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting files.
+Drop 2 to 4 saves from one playthrough in [GitHub Discussions](https://github.com/Alexsander720/continue/discussions), write a new game reader with [docs/add-a-game.md](docs/add-a-game.md), report alpha bugs, or improve translations. Read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting a pull request.
 
 </details>
 
