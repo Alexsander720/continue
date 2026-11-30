@@ -1497,20 +1497,67 @@ const DECK_H = 534, PLAY_BAR = 80, BAR_GAP = 12;
 // first ~351 CSS-px of the page and puts the Play row *below* it, so scaling to the window height stretched .gh-root over
 // the Activity feed ("Latest update" was covered by the fact bar). Scale to the hero's real height instead; when the hero
 // fills the window (Deck screen, dock) the Play row lies inside it and the old numbers come out unchanged.
+// The panel is spliced in right after the hero (InnerContainer children: [hero, <style>, .gh-root, PlaySection, Activity…]),
+// so the hero is only ever looked for BEFORE the <style>: on the first paint the hero can still be 0 px tall while the
+// Activity feed below is ~1800 px, and latching onto it zoomed the panel ×3. Steam's TopCapsule is preferred; a 0-px
+// hero is still returned so the ResizeObserver can watch it grow (deckGeometry falls back to the window meanwhile).
+const HERO_MIN = 100;
 function heroOf(styleEl) {
   const parent = styleEl?.parentElement;
   if (!parent) return null;
-  return Array.from(parent.children).find(c => c !== styleEl && c.tagName === "DIV" && !c.classList.contains("gh-root") && c.offsetHeight > 100) || null;
+  const top = DFL.appDetailsHeaderClasses?.TopCapsule;
+  const before = [];
+  for (let c = styleEl.previousElementSibling; c; c = c.previousElementSibling)
+    if (c.tagName === "DIV" && !c.classList.contains("gh-root")) before.push(c);   // nearest first
+  return (top && before.find(c => c.classList.contains(top) || c.querySelector?.("." + top))) ||
+    before.find(c => c.offsetHeight > HERO_MIN) || before[0] || null;
 }
+// Clean Gameview (Deck theme) shortens the TopCapsule by the Play bar (854×534: capsule 454, header image still 534) and
+// draws the transparent Play row over the image. Taken literally that clipped .gh-root/.gh-bg 80 px above the bar with a
+// hard seam, so a hero that ends within one Play bar (+24) of the window bottom — or up to two bars when the header image
+// itself still fills the window — counts as the full window with the bar inside. The desktop Big Picture band (351 of
+// 761) is far outside both windows and stays a band.
 function deckGeometry(win, hero) {
-  const W = win.innerWidth;
-  const heroH = hero && hero.offsetHeight > 100 ? hero.offsetHeight : win.innerHeight;
-  const barInside = heroH >= win.innerHeight - 4;
+  const W = win.innerWidth, H = win.innerHeight;
+  const measured = hero && hero.offsetHeight > HERO_MIN ? Math.min(hero.offsetHeight, H) : H;   // never taller than the window
+  const bgCls = DFL.appDetailsHeaderClasses?.HeaderBackgroundImage;
+  const bg = hero && bgCls ? hero.querySelector?.("." + bgCls) : null;
+  const bgFills = !!bg && bg.offsetHeight >= H - 4, gap = H - measured;
+  const heroH = gap <= PLAY_BAR + 24 || (bgFills && gap <= 2 * PLAY_BAR) ? H : measured;
+  const barInside = heroH >= H - 4;
   const bar = (barInside ? PLAY_BAR : 0) + BAR_GAP;
   let s = heroH / DECK_H, rootH = DECK_H;
   if (s < 1) { s = 1; rootH = heroH; }   // short hero band: keep the Deck text size, only shorten .gh-root
-  if (Math.abs(s - 1) < 0.02) return { s: 1, rootH, barBottom: bar, barRight: W - 28 };
-  return { s, rootH: DECK_H, barBottom: bar / s, barRight: W / s - 28 };
+  if (Math.abs(s - 1) < 0.02) return { s: 1, rootH, barBottom: bar, barRight: W - 28, barInside };
+  return { s, rootH: DECK_H, barBottom: bar / s, barRight: W / s - 28, barInside };
+}
+// Re-measure whenever the window, the hero or the set of siblings changes. Steam may mount (or replace) the hero after our
+// first paint, so the ResizeObserver follows whatever heroOf() returns now instead of the element seen at mount; a
+// MutationObserver on the container catches late/replaced heroes, and a few timed retries cover hosts without observers.
+function watchHero(styleEl, win, onChange) {
+  let seen = null, ro = null, mo = null, dead = false;
+  const RO = typeof win.ResizeObserver === "function" ? win.ResizeObserver : null;
+  const MO = typeof win.MutationObserver === "function" ? win.MutationObserver : null;
+  const run = () => {
+    if (dead) return;
+    const hero = heroOf(styleEl);
+    if (hero !== seen) {
+      if (ro && seen) ro.unobserve(seen);
+      if (hero && RO) { ro = ro || new RO(run); ro.observe(hero); }
+      seen = hero;
+    }
+    onChange(deckGeometry(win, hero));
+  };
+  run();
+  win.addEventListener("resize", run);
+  const parent = styleEl.parentElement;
+  if (parent && MO) { mo = new MO(run); mo.observe(parent, { childList: true }); }
+  const timers = [120, 450, 1500].map(t => win.setTimeout(run, t));
+  return () => {
+    dead = true; win.removeEventListener("resize", run);
+    if (ro) ro.disconnect(); if (mo) mo.disconnect();
+    for (const t of timers) win.clearTimeout(t);
+  };
 }
 function DeckPanel({ appid }) {
   const ref = useRef(null);
@@ -1518,16 +1565,8 @@ function DeckPanel({ appid }) {
   useLayoutEffect(() => {
     const el = ref.current, w = el?.ownerDocument?.defaultView;
     if (!w) return;
-    const upd = () => {
-      const n = deckGeometry(w, heroOf(el));
-      setG(p => p && p.s === n.s && p.rootH === n.rootH && p.barBottom === n.barBottom && p.barRight === n.barRight ? p : n);
-    };
-    upd();
-    w.addEventListener("resize", upd);
-    const hero = heroOf(el);
-    const ro = hero && typeof w.ResizeObserver === "function" ? new w.ResizeObserver(upd) : null;
-    if (ro) ro.observe(hero);
-    return () => { w.removeEventListener("resize", upd); if (ro) ro.disconnect(); };
+    return watchHero(el, w, n =>
+      setG(p => p && p.s === n.s && p.rootH === n.rootH && p.barBottom === n.barBottom && p.barRight === n.barRight ? p : n));
   }, []);
   if (g) { FIT.rootH = g.rootH; FIT.barBottom = g.barBottom; FIT.barRight = g.barRight; useHubLook(g.s !== 1); }
   // монитор/ТВ — вид и размеры хаба; свой экран Деки — как было (крупно, с подбором масштаба вверх)
