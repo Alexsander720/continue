@@ -6,7 +6,7 @@ The ``.info`` sidecar gives day, time and the two zone qualities. One typed vari
 from the ``.dat`` by a byte scan: ``happiness``, the town happiness shown with the thumbs-up
 icon in the HUD. Nothing else in the ``.dat`` is interpreted.
 
-Proof (7 stages of one playthrough, see proof.md): ``day`` grows 110 -> 117 and ``saveDateTime``
+Proof (8 stages of one playthrough, see proof.md): ``day`` grows 110 -> 117 and ``saveDateTime``
 with it. ``graveyardQuality`` (28 -> 23) and ``churchQuality`` (36 -> 29) change between stages and
 match the HUD values the player sees; both are state values the game recomputes, so they are
 declared ``nonmonotonic``. ``happiness`` (0 -> 3 -> 0 -> 5 -> 10) is a spendable town resource
@@ -53,10 +53,10 @@ def _dat_variable(dat_path, name: str):
     Returns None when the file is missing, too large, the name is absent or ambiguous.
     """
     try:
-        if not dat_path.is_file() or dat_path.stat().st_size > DAT_MAX_BYTES:
+        if dat_path.is_symlink() or not dat_path.is_file() or dat_path.stat().st_size > DAT_MAX_BYTES:
             return None
         blob = read_bytes(dat_path)
-    except OSError:
+    except (OSError, ValueError):
         return None
     needle = struct.pack("<I", len(name)) + _utf16(name) + b"\x1f\x01\x05\x00\x00\x00" + _utf16("value")
     values = set()
@@ -96,11 +96,7 @@ def find(path_or_dir=None):
         if p.is_dir():
             return newest(p.glob(INFO_GLOB)) or newest(p.rglob(INFO_GLOB))
         return None
-    for folder in _candidate_dirs():
-        found = newest(folder.glob(INFO_GLOB))
-        if found:
-            return found
-    return None
+    return newest(p for folder in _candidate_dirs() for p in folder.glob(INFO_GLOB))
 
 
 def _parse_time(text):

@@ -61,4 +61,4 @@ def test_all_fixture_reader_icons_and_portraits_have_packaged_files(tmp_path, ap
             if path.suffix == '.svg':
                 assert COMMON_FALLBACKS.get((appid, fact['id'])) == path.name
                 assert 'M2 11l4-3' not in path.read_text(encoding='utf-8'), 'checkmark forbidden'
-    assert len(INVENTORY) == 23
+    assert len(INVENTORY) == 24

@@ -98,6 +98,7 @@ life_is_strange_double_exposure = _plain("life_is_strange_double_exposure")
 god_of_war_ragnarok = _plain("god_of_war_ragnarok")
 the_last_of_us_part_ii = _plain("the_last_of_us_part_ii")
 sally_face = _plain("sally_face")
+graveyard_keeper_2 = _plain("graveyard_keeper_2")
 def uncharted_lot(data_dir):
     out = _dd("uncharted_lot")
     if out:
@@ -139,6 +140,7 @@ READERS = {
     2531310: the_last_of_us_part_ii,
     1659420: uncharted_lot,
     541570: sally_face,
+    4358690: graveyard_keeper_2,
 }
 
 

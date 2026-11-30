@@ -235,6 +235,12 @@
     "save_time": "424840/time.png",
     "statues": "424840/statues.png"
   },
+  "4358690": {
+    "church_quality": "4358690/church_quality.png",
+    "day": "4358690/day.png",
+    "graveyard_quality": "4358690/graveyard_quality.png",
+    "happiness": "4358690/happiness.png"
+  },
   "524220": {
     "achievements": "524220/achievements.png",
     "active_character": "524220/character.png",

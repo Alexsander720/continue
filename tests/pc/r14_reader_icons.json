@@ -783,5 +783,33 @@
     ],
     "stages": 28,
     "positive": 27
+  },
+  "4358690": {
+    "slug": "graveyard_keeper_2",
+    "reader_sha256": "c4204c9a46fa3f881f32ed6124c63a3b9b7c9623e195610cd60ec2d0a68b9ee2",
+    "facts": [
+      {
+        "id": "day",
+        "label": "День",
+        "icon": "day"
+      },
+      {
+        "id": "graveyard_quality",
+        "label": "Кладбище",
+        "icon": "graveyard_quality"
+      },
+      {
+        "id": "church_quality",
+        "label": "Церковь",
+        "icon": "church_quality"
+      },
+      {
+        "id": "happiness",
+        "label": "Счастье",
+        "icon": "happiness"
+      }
+    ],
+    "stages": 8,
+    "positive": 8
   }
 }
