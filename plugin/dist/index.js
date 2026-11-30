@@ -521,6 +521,61 @@ function continueMusicAllowed(settings) {
   return provider !== "theme" && (provider !== "auto" || !present);
 }
 
+// BEGIN EMPTY STATE UX — shared by Deck and the generated PC bundle.
+const EMPTY_TEXT = {
+  en: {
+    no_save: "Play once to create a save — Continue? updates automatically.",
+    unsupported: "Save progress is not supported for this game yet.",
+    reader_error: "Save progress is unavailable right now. You can keep playing."
+  },
+  ru: {
+    no_save: "Создайте первое сохранение — Continue? обновится автоматически.",
+    unsupported: "Прогресс сохранений этой игры пока не поддерживается.",
+    reader_error: "Сейчас не удалось прочитать прогресс. Можно продолжать играть."
+  },
+  uk: {
+    no_save: "Створіть перше збереження — Continue? оновиться автоматично.",
+    unsupported: "Прогрес збережень цієї гри поки не підтримується.",
+    reader_error: "Зараз не вдалося прочитати прогрес. Можна продовжувати грати."
+  }
+};
+function emptyState(card) {
+  if (!card || card.progress_state === "ready") return null;
+  // Only an explicit backend state can prove support or absence of a save.
+  if (["no_save", "unsupported", "reader_error"].includes(card.progress_state)) return card.progress_state;
+  return card.deck_error ? "reader_error" : null;
+}
+function emptyMessage(card, language) {
+  const state = emptyState(card);
+  const code = String(language || "en").toLowerCase().split(/[-_]/)[0];
+  return state ? (EMPTY_TEXT[code] || EMPTY_TEXT.en)[state] : "";
+}
+function renderEmptyState(card, language, createElement) {
+  const state = emptyState(card);
+  // Unsupported defaults to a clean game page; the hint lives in settings.
+  if (!state || state === "unsupported" || card.display?.story === false) return null;
+  return createElement("div", { className: "gh-empty", "data-state": state,
+    role: "status", "aria-live": "polite", style: { fontSize: "15px", opacity: .8,
+      lineHeight: 1.4, maxWidth: "90%", marginTop: "10px", pointerEvents: "none" } },
+    emptyMessage(card, language));
+}
+async function cardWithinDeadline(load, appid, name, ms = 2500) {
+  let timer;
+  try {
+    const result = await Promise.race([
+      Promise.resolve().then(load),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("card deadline")), ms); })
+    ]);
+    if (!result || typeof result !== "object" || Array.isArray(result)) throw new Error("invalid card response");
+    return result;
+  } catch {
+    return { appid, name, block: null, facts: [], media: {}, progress_state: "reader_error" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+// END EMPTY STATE UX
+
 function uiDocument() {
   return window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow?.document || document;
 }
@@ -1308,7 +1363,7 @@ function GameHubPanel({ appid }) {
     setCard(null); setHltb(null); setAbout(null);
     (async () => {
       try {
-        const [c, p, s] = await Promise.all([localizedCall("get_card", appid, name), call("get_power"), call("get_settings")]);
+        const [c, p, s] = await Promise.all([cardWithinDeadline(() => localizedCall("get_card", appid, name), appid, name), cardWithinDeadline(() => call("get_power"), appid, name), cardWithinDeadline(() => call("get_settings"), appid, name)]);
         if (!alive) return;
         setCard(c); setPower(p || { ac: false }); setSettings(s || {});
         standaloneIcons = !!c?.standalone;
@@ -1318,16 +1373,31 @@ function GameHubPanel({ appid }) {
         if (alive && s?.standalone && p?.ac && !uiBusy()) {
           refreshMediaLatest(appid, name, null, () => alive).then(async r => {
             if (!alive || !r?.ok || (r.cached && !r.theme)) return;
-            const updated = await localizedCall("get_card", appid, name);
+            const updated = await cardWithinDeadline(() => localizedCall("get_card", appid, name), appid, name);
             if (alive) setCard(updated);
           }).catch(e => log("standalone media", e));
         }
-      } catch (e) { log("get_card", e); }
+      } catch (e) { log("get_card", e); if (alive) setCard({ appid, name, progress_state: "reader_error" }); }
     })();
     localizedCall("get_about", appid).then(x => { if (alive) setAbout(x); }).catch(() => {});
     const stop = activeInterval(async () => { try { const p = await call("get_power"); if (alive) setPower(p); } catch (e) {} }, 60000);
     return () => { alive = false; stop(); };
   }, [appid, language]);
+
+  useEffect(() => {
+    let alive = true, busy = false;
+    let first = true;
+    const stop = activeInterval(async () => {
+      if (first) { first = false; return; }
+      if (busy) return;
+      busy = true;
+      try {
+        const next = await cardWithinDeadline(() => localizedCall("get_card", appid, name), appid, name);
+        if (alive) setCard(next);
+      } finally { busy = false; }
+    }, 15000);
+    return () => { alive = false; stop(); };
+  }, [appid, name, language]);
 
   useEffect(() => {  // режим фона поменяли в меню «…»
     const f = (id, mode) => { if (id === appid) setCard(c => c && ({ ...c, bg_mode: mode })); };
@@ -1340,7 +1410,7 @@ function GameHubPanel({ appid }) {
     const f = async ns => {
       if (!alive || !ns.standalone) return;
       const current = ++generation; setSettings(ns);
-      const card = await localizedCall("get_card", appid, name).catch(() => null);
+      const card = await cardWithinDeadline(() => localizedCall("get_card", appid, name), appid, name).catch(() => null);
       if (alive && current === generation) setCard(card);
     };
     settingsListeners.add(f);
@@ -1356,7 +1426,7 @@ function GameHubPanel({ appid }) {
     let alive = true, generation = 0;
     const f = async (id) => {
       if (!alive || id !== appid) return;
-      const current = ++generation, card = await localizedCall("get_card", appid, name).catch(() => null);
+      const current = ++generation, card = await cardWithinDeadline(() => localizedCall("get_card", appid, name), appid, name).catch(() => null);
       if (alive && current === generation) setCard(card);
     };
     sourceListeners.add(f);
@@ -1412,7 +1482,7 @@ function GameHubPanel({ appid }) {
     return () => clearTimeout(t);
   });
   useGameVisualDocument(appid, rootRef, !!card?.standalone);
-  if (!card) return h("div", { ref: rootRef, className: "gh-root" });
+  if (!card) return h("div", { ref: rootRef, className: "gh-root", "data-appid": String(appid), "data-progress-state": card?.progress_state || "loading" });
 
   const accent = card.visual?.accent || card.accent || "#c8a96a";
   const mins = ov?.minutes_playtime_forever || 0;
@@ -1420,7 +1490,7 @@ function GameHubPanel({ appid }) {
   // и игры без данных хаба: крупной надписи нет, место — под описание игры.
   let block = card.block;
   if (block && !block.title && !(card.facts || []).length) block = null;
-  if (!block) block = { kicker: mins > 0 || card.block ? "" : t("not_started"), title: "", sub: "", detail: "" };
+  if (!block) block = { kicker: "", title: "", sub: "", detail: "" };
   const norm = t => String(t || "").toLowerCase().replace(/[«»"().,:·—-]/g, " ").replace(/\s+/g, " ").trim();
   if (block.sub && block.title && norm(block.title).includes(norm(block.sub))) block = { ...block, sub: "" };   // «Хогвартс (Год 1…)» + «Год 1…»
   const saveDate = SAVE_DATE.test(block.detail || "") ? block.detail : (SAVE_DATE.test(card.block?.detail || "") ? card.block.detail : "");
@@ -1448,7 +1518,7 @@ function GameHubPanel({ appid }) {
       onTimeUpdate: e => limitVideoWindow(e.currentTarget, card.media, videoRel, !!card.standalone) })
     : (mode !== "steam" && card.media?.wall ? h("img", { className: "gh-bg", src: DATA + card.media.wall }) : null);
 
-  return h("div", { ref: rootRef, className: "gh-root" },
+  return h("div", { ref: rootRef, className: "gh-root", "data-appid": String(appid), "data-progress-state": card?.progress_state || "loading" },
     h("style", null, CSS(accent, !!(block.title || facts.length || detail || card.media?.wall || videoRel))),
     card.standalone ? h("style", null, gamePlayCss(card.visual?.accent, appid) + gameCardPaletteCss(card.visual?.palette, appid)) : null,
     bg,
@@ -1461,7 +1531,7 @@ function GameHubPanel({ appid }) {
       block.title ? h("div", { className: "gh-title" }, block.title) : null,
       block.sub ? h("div", { className: "gh-sub" }, block.sub) : null,
       detail ? h("div", { className: "gh-detail" + (block.title ? "" : " gh-lead") }, detail) : null,
-      null /* «Сохранение от …» убрано по решению владельца 06.10 */),
+      renderEmptyState(card, language, h)),
     hasShot ? h("div", { ref: shotRef, className: "gh-shot" },
       h("img", { src: DATA + card.media.shot }),
       h("div", null, h(Icon, { name: "camera" }), t("save_frame"))) : null,

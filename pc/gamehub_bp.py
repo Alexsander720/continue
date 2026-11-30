@@ -304,7 +304,6 @@ def build_bundle(config):
         ('  const detail = block.title ? (lead || "") : lead;', '  const detail = card.display?.description === false ? "" : (block.title ? (lead || "") : lead);'),
         ('    if (audioFor === appid) return;', '    if (audioFor === appid && (audio || musicTimer)) return;'),
         ('        fadeTo(a, 0.5);', '        fadeTo(a, Math.max(0,Math.min(1,settings.music_volume ?? 0.4)));'),
-        ('  if (!block) block = { kicker: mins > 0 || card.block ? "" : t("not_started"), title: "", sub: "", detail: "" };', '  if (!block) block = { kicker: card.display?.story === false || mins > 0 || card.block ? "" : t("not_started"), title: "", sub: "", detail: "" };'),
     ]:
         if body.count(original) != 1:
             raise ValueError('Expected single public panel display insertion')
@@ -404,8 +403,10 @@ class Backend:
                             fact['icon'] = 'backpack'
                 can_continue = bool(isinstance(card,dict) and (card.get('block') or {}).get('title'))
                 preferences = self._pc_display_snapshot
+                progress_state = card.get('progress_state') if isinstance(card, dict) else None
                 card = filter_card(card, preferences)
                 if isinstance(card, dict):
+                    card['progress_state'] = progress_state
                     card['display'] = preferences
                     card['continue_available'] = can_continue
                 return card

@@ -632,11 +632,38 @@ class Plugin:
         import reader_sandbox
         return reader_sandbox.status()
 
+    async def _read_card_save(self, save_id):
+        if save_id not in deck_saves.READERS:
+            return None
+        # At most two outstanding executor jobs. A UI deadline never queues an
+        # unbounded series of threads; a late result is consumed on the next poll.
+        jobs = getattr(self, "_card_save_jobs", None)
+        if jobs is None:
+            jobs = self._card_save_jobs = {}
+        key = (save_id, ui_i18n.lang())
+        for old in list(jobs):
+            if old != key and jobs[old].done():
+                jobs.pop(old)
+        job = jobs.get(key)
+        if job is None:
+            if len(jobs) >= 2:
+                return {"error": "reader_busy"}
+            job = asyncio.get_running_loop().run_in_executor(None, deck_saves.read, save_id, DATA)
+            job.add_done_callback(lambda done: None if done.cancelled() else done.exception())
+            jobs[key] = job
+        try:
+            return await asyncio.wait_for(asyncio.shield(job), 2.0)
+        except Exception:
+            return {"error": "reader_unavailable"}
+        finally:
+            if job.done() and jobs.get(key) is job:
+                jobs.pop(key)
+
     async def get_card(self, appid, name=""):
         appid = int(appid)
         hub = None if self._is_standalone() else (self._hub_index().get("cards") or {}).get(str(appid))
         save_id = int((hub or {}).get("alias_of") or appid)   # копия с ПК — сейв тот же, что у своего ярлыка
-        local = await asyncio.get_running_loop().run_in_executor(None, deck_saves.read, save_id, DATA)
+        local = await self._read_card_save(save_id)
         card = {"appid": appid, "name": name or (hub or {}).get("name"), "block": None, "facts": [],
                 "media": dict((hub or {}).get("media") or {}), "accent": (hub or {}).get("accent"), "source": None}
         settings = await self.get_settings()
@@ -675,6 +702,11 @@ class Plugin:
                 card["block"] = {"kicker": ui_i18n.t("has_save"), "title": "", "sub": "", "detail": local["detail"], "source": "deck"}
         if local and local.get("error"):
             card["deck_error"] = local["error"]
+        # Achievements and media do not establish save-reader success.
+        card["progress_state"] = (
+            "ready" if card["source"] or (local and local.get("save")) else
+            "reader_error" if local and local.get("error") else
+            "no_save" if save_id in deck_saves.READERS else "unsupported")
         self._apply_icons(card, (save_id, appid))
         hltb = getattr(self, "hltb", None)
         card["hltb"] = (hltb.cached(appid) if hltb else None) or (hub or {}).get("hltb")
