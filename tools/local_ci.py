@@ -38,6 +38,7 @@ def main() -> int:
     version = args.version or get_package_version(ROOT)
     # These are the workflow steps. Unit tests contain synthetic proof stages only.
     run([sys.executable, "tools/scan_private.py"])
+    run([sys.executable, "tools/check_links.py"])
     run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"])
     pytest_cmd = [sys.executable, "-m", "pytest", "-q", "tests/pc", "tests/deck"]
     basetemp = args.basetemp or os.environ.get("CONTINUE_PYTEST_BASETEMP")
@@ -47,10 +48,8 @@ def main() -> int:
         pytest_cmd.extend(["--basetemp", str(Path(tempfile.gettempdir()) / f"pytest-continue-ci-{os.getpid()}")])
     run(pytest_cmd)
     run(["node", "--check", "plugin/dist/index.js"])
-    run(["node", "--check", "pc/bp_public_controls.js"])
-    run(["node", "--check", "pc/bp_public_settings.js"])
-    run(["node", "--check", "pc/bp_suffix.js"])
-    run(["node", "--check", "pc/bp_owner_theme.js"])
+    for js_file in sorted((ROOT / "pc").glob("*.js")) + sorted((ROOT / "site").glob("*.js")):
+        run(["node", "--check", js_file.relative_to(ROOT).as_posix()])
     folders = sorted(path for path in (ROOT / "games").glob("*") if path.is_dir())
     for folder in folders:
         run([sys.executable, "-I", "tools/run_game_tests.py", folder.name])

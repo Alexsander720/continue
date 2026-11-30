@@ -1,36 +1,36 @@
-## Problem and result
+## Summary
 
-<!-- What did a player or contributor encounter? What will change for them? -->
+<!-- What changed and why? Link any related Issue or Discussion. -->
 
-## Scope
+## PR Type
 
-- [ ] Website / accessibility / translation
-- [ ] Documentation
-- [ ] Demo snapshot or presentation media
-- [ ] Reader proposal (public runtime kit and gate are not available yet)
+- [ ] Game reader (`games/<slug>/`) — see [docs/add-a-game.md](https://github.com/Alexsander720/continue/blob/main/docs/add-a-game.md)
+- [ ] Bugfix / UI / runtime (`plugin/`, `pc/`, `site/`)
+- [ ] Documentation / translation / tooling
 
-## Validation
+## Game Reader PR Checklist
 
-<!-- Actual checks, sizes/languages/browsers and results; separate untested assumptions. -->
+<!-- Skip this section if your PR does not add or modify a game reader. -->
 
-## Showcase / documentation
+- [ ] Followed [docs/add-a-game.md](https://github.com/Alexsander720/continue/blob/main/docs/add-a-game.md) and scaffolded under `games/<slug>/` (`python tools/new_game.py <slug> --appid <APPID> --name "<Title>"`)
+- [ ] Reader is stdlib-only, strictly read-only, and safe under Linux `bubblewrap` (`NATIVE_DIRS` declared if using native Linux save paths)
+- [ ] Every displayed field is proven across >=2 ordered saves (`proof.md` + `stages.json`); unproven fields stay hidden in `unproven[]`
+- [ ] Real saves stay out of Git (`stages/.gitignore`); local-stage tests use `@unittest.skipUnless`, plus portable synthetic unit tests for CI
+- [ ] Local checks passed:
+  - `python -I tools/run_game_tests.py <slug>`
+  - `python tools/gate/check_cards.py <slug>`
+  - `python tools/gate/check_cards.py --allow-missing-stages <slug>`
+  - `python tools/scan_private.py`
 
-- [ ] EN / UK / RU consistent where affected
-- [ ] Links/media exist in the tracked checkout
-- [ ] Preview features and planned v1 work distinguished
-- [ ] Relevant keyboard, responsive, reduced-motion and missing-media behavior checked
+## Bugfix / UI / Docs PR Checklist
 
-## Save facts / reader proposals
+<!-- Skip this section if your PR is strictly a new game reader under games/. -->
 
-<!-- N/A if no game data changes. Do not claim a missing public gate passed. -->
+- [ ] Ran relevant checks: `python tools/local_ci.py`, `python tools/check_links.py`, and `node --check` on touched `.js` files
+- [ ] EN / UK / RU strings and docs updated together where affected (no invented translations for game titles)
+- [ ] Verified affected target(s): Steam Deck / Windows PC Big Picture / `site/` showcase (note tested setups vs remaining limits below)
+- [ ] No personal paths, Steam IDs, save files, or secrets (`python tools/scan_private.py` -> 0 findings)
 
-- [ ] Every displayed field has independently checked meaning and stage/source provenance
-- [ ] Names/totals from native data; no invented translations, percentages or totals
-- [ ] Author/community and current/furthest/historical values distinguished
-- [ ] Unproven fields hidden; evidence and exclusions documented
-- [ ] Originals read-only; no game launches or Steam restarts during research
-- [ ] No personal saves/IDs, extracted localization or game content in a reader proposal
+## Verification & Remaining Limits
 
-## Remaining limits
-
-<!-- Untested behavior or required future physical controller/clean-device acceptance. -->
+<!-- Paste actual check outputs or screenshots, and clearly note anything not verified (e.g. real Steam Deck or Windows Big Picture hardware). -->

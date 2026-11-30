@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import argparse
 import html.parser
+import os
 import re
 import sys
 import urllib.parse
@@ -13,6 +15,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MARKDOWN_LINK = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 SKIP_SCHEMES = {"http", "https", "mailto", "tel", "data", "javascript"}
+SKIP_DIRS = frozenset({
+    ".git",
+    "cache",
+    "dist",
+    "node_modules",
+    "__pycache__",
+    ".venv",
+    ".pytest_cache",
+})
 
 
 class Links(html.parser.HTMLParser):
@@ -41,13 +52,13 @@ def normalize(raw: str) -> str | None:
     return path or None
 
 
-def destination(source: Path, raw: str) -> Path | None:
+def destination(source: Path, raw: str, root: Path = ROOT) -> Path | None:
     path = normalize(raw)
     if path is None:
         return None
     if path.startswith("/"):
         # Absolute links in the website are rooted at site/, just like preview.py.
-        return ROOT / "site" / path.lstrip("/")
+        return root / "site" / path.lstrip("/")
     return source.parent / path
 
 
@@ -73,26 +84,50 @@ def html_links(path: Path) -> list[tuple[int, str]]:
     return parser.values
 
 
-def main() -> int:
+def iter_source_files(root: Path) -> list[Path]:
+    md_files: list[Path] = []
+    html_files: list[Path] = []
+    for current, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+        base = Path(current)
+        for name in sorted(filenames):
+            lower = name.casefold()
+            if lower.endswith(".md"):
+                md_files.append(base / name)
+            elif lower.endswith(".html"):
+                html_files.append(base / name)
+    return sorted(md_files) + sorted(html_files)
+
+
+def check_links(root: Path = ROOT) -> tuple[list[str], int, int]:
+    root = root.resolve()
     errors: list[str] = []
     checked = 0
-    files = sorted(ROOT.rglob("*.md")) + sorted(ROOT.rglob("*.html"))
+    files = iter_source_files(root)
     for source in files:
-        if ".git" in source.parts or "dist" in source.parts:
-            continue
         links = markdown_links(source) if source.suffix.casefold() == ".md" else html_links(source)
         for line, raw in links:
-            target = destination(source, raw)
+            target = destination(source, raw, root=root)
             if target is None:
                 continue
             checked += 1
             if not target.exists():
-                errors.append(f"{source.relative_to(ROOT)}:{line}: {raw} -> missing {target.relative_to(ROOT) if target.is_relative_to(ROOT) else target}")
+                rel_source = source.relative_to(root).as_posix()
+                rel_target = target.relative_to(root).as_posix() if target.is_relative_to(root) else str(target)
+                errors.append(f"{rel_source}:{line}: {raw} -> missing {rel_target}")
+    return errors, checked, len(files)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=ROOT, help="Repository root to scan")
+    args = parser.parse_args(argv)
+    errors, checked, file_count = check_links(args.root)
     if errors:
         print("BROKEN LOCAL LINKS")
         print("\n".join(errors))
         return 1
-    print(f"OK: {checked} local links across {len(files)} Markdown/HTML files")
+    print(f"OK: {checked} local links across {file_count} Markdown/HTML files")
     return 0
 
 

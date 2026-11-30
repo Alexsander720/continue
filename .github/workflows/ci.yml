@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   test:
     runs-on: ubuntu-24.04
@@ -16,12 +20,68 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: requirements-dev.txt
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Reader and plugin tests, frontend syntax, private scan, proof gate, ZIP readback
+      - name: Install bubblewrap for Linux sandbox tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap
+          probe=(
+            bwrap --unshare-all --die-with-parent --new-session --clearenv
+            --ro-bind /usr /usr --symlink usr/lib /lib --symlink usr/lib64 /lib64
+            --symlink usr/bin /bin --proc /proc --dev /dev --tmpfs /tmp
+            -- /usr/bin/python3 -I -B -c "pass"
+          )
+          if ! "${probe[@]}"; then
+            # Ubuntu 24.04 restricts unprivileged userns via AppArmor; scope allowance to /usr/bin/bwrap.
+            sudo tee /etc/apparmor.d/bwrap >/dev/null <<'EOF'
+          abi <abi/4.0>,
+          include <tunables/global>
+
+          profile bwrap /usr/bin/bwrap flags=(unconfined) {
+            userns,
+          }
+          EOF
+            sudo apparmor_parser -r /etc/apparmor.d/bwrap
+          fi
+          "${probe[@]}"
+      - name: Install Python test dependencies
         run: python -m pip install -r requirements-dev.txt
       - name: Install Chromium for rail proportion regression
         run: python -m playwright install --with-deps chromium
-      - name: Run offline checks
+      - name: Verify Linux bubblewrap sandbox tests run
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -c "import sys; sys.path.insert(0, 'tests'); import test_reader_sandbox as t; assert t.HAVE_BWRAP, 'bubblewrap sandbox probe failed'"
+          python -m unittest tests.test_reader_sandbox.SandboxTests -v
+      - name: Check local Markdown and HTML links
+        run: python tools/check_links.py
+      - name: Check JavaScript syntax (plugin, PC, site)
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          node --check plugin/dist/index.js
+          for f in pc/*.js site/*.js; do
+            node --check "$f"
+          done
+      - name: Verify Deck hero geometry (Node)
+        run: node tests/deck/test_deck_hero_geometry.cjs .
+      - name: Run game contribution tests and proof gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          for dir in games/*/; do
+            [ -d "$dir" ] || continue
+            slug=$(basename "$dir")
+            python -I tools/run_game_tests.py "$slug"
+            python tools/gate/check_cards.py --allow-missing-stages "$slug"
+          done
+      - name: Run offline CI suite (private scan, unittest, PC & Deck pytest, ZIP readback)
         run: python tools/local_ci.py
