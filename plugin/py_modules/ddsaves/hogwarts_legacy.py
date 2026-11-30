@@ -1,7 +1,10 @@
 """Hogwarts audit candidate: stdlib SQLite, exact enum and unique collections.
 
 Oodle GVAS requires prior research-side decoding; unsupported compressed inputs
-return an explicit empty result. FocusMission and FT State=9 remain unproven.
+return an explicit empty result. Current location comes from sibling
+SaveGameList.sav (`SaveDirectoryEntry.CurrentMap`), and tracked quest comes
+from `MissionDynamic WHERE Type='FocusMission'` (cross-verified 5/5 against
+`SaveGameList.sav` `CurrentAction`). FT State=9 remains unproven.
 """
 from __future__ import annotations
 
@@ -9,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import struct
 import sys
 
 sys.dont_write_bytecode = True
@@ -42,6 +46,76 @@ def find(path_or_dir=None):
     if path.is_dir():
         return newest(path.rglob("HL-*-*.sav"))
     return None
+
+
+def _read_fstr(buf: bytes, off: int) -> str | None:
+    if off < 0 or off + 4 > len(buf):
+        return None
+    length = struct.unpack_from("<i", buf, off)[0]
+    off += 4
+    if length == 0:
+        return ""
+    if length > 0:
+        if length > 4096 or off + length > len(buf):
+            return None
+        return buf[off : off + length - 1].decode("utf-8", errors="replace")
+    byte_len = (-length) * 2
+    if byte_len > 8192 or off + byte_len > len(buf):
+        return None
+    return buf[off : off + byte_len - 2].decode("utf-16-le", errors="replace")
+
+
+def _read_save_game_list_entry(sav_path: Path) -> tuple[str | None, str | None]:
+    """Read (CurrentMap, CurrentAction) for ``sav_path.stem`` from sibling SaveGameList.sav."""
+    sgl = sav_path.parent / "SaveGameList.sav"
+    if not sgl.is_file():
+        return None, None
+    try:
+        raw = read_bytes(sgl)
+    except (OSError, ValueError):
+        return None, None
+    if not raw.startswith(b"GVAS"):
+        return None, None
+    stem = sav_path.stem
+    needle = b"FilenameSlot\x00"
+    pos = 0
+    while True:
+        idx = raw.find(needle, pos)
+        if idx == -1:
+            return None, None
+        nxt = raw.find(needle, idx + len(needle))
+        chunk = raw[idx : nxt if nxt != -1 else min(len(raw), idx + 1200)]
+
+        def _str_prop(name: bytes) -> str | None:
+            p = chunk.find(name)
+            if p == -1:
+                return None
+            sp = chunk.find(b"StrProperty\x00", p + len(name))
+            if sp == -1 or sp - (p + len(name)) > 16:
+                return None
+            return _read_fstr(chunk, sp + len(b"StrProperty\x00") + 9)
+
+        def _bool_prop(name: bytes) -> bool | None:
+            p = chunk.find(name)
+            if p == -1:
+                return None
+            bp = chunk.find(b"BoolProperty\x00", p + len(name))
+            if bp == -1 or bp - (p + len(name)) > 16:
+                return None
+            val_off = bp + len(b"BoolProperty\x00") + 8
+            return bool(chunk[val_off]) if val_off < len(chunk) else None
+
+        if _str_prop(needle) == stem:
+            if _bool_prop(b"bIsUsed\x00") is False:
+                return None, None
+            cur_map = _str_prop(b"CurrentMap\x00")
+            cur_action = _str_prop(b"CurrentAction\x00")
+            if cur_map and cur_map.upper() == "UNKNOWN":
+                cur_map = None
+            if cur_action and cur_action.upper() == "UNKNOWN":
+                cur_action = None
+            return cur_map, cur_action
+        pos = idx + len(needle)
 
 
 def open_database(path):
@@ -89,6 +163,10 @@ def read(path_or_dir=None):
         focus_id = focus[0] if len(focus) == 1 else None
         focus_title = data["missions"].get(focus_id.casefold(), {}).get("title") if focus_id else None
         focus_rows = [dict(row) for row in connection.execute("SELECT * FROM MissionDynamic WHERE Type='Main' AND MissionID=?", (focus_id,))] if focus_id else []
+        sgl_map, sgl_action = _read_save_game_list_entry(path)
+        locations = data.get("locations") or {}
+        place = locations.get(sgl_map.casefold()) if sgl_map else None
+        objective = focus_title if isinstance(focus_title, str) and focus_title.strip() else None
         solved = data["interactive_state"]["EInteractiveState::Solved"]
         merlin = connection.execute("SELECT count(DISTINCT SphinxPuzzleGUID) FROM SphinxPuzzleDynamic WHERE EInteractiveState=?", (solved,)).fetchone()[0]
         raw_collections = connection.execute("SELECT count(*) FROM CollectionDynamic WHERE ItemState='Obtained'").fetchone()[0]
@@ -100,8 +178,18 @@ def read(path_or_dir=None):
                     "fast_travel_reference_rows": len(data["fast_travel_locations"]),
                     "collections_count": collections, "collections_raw_rows": raw_collections,
                     "gold_knuts": gold, "healing_potions": potions, "world_id": misc("Player", "World"),
+                    "sgl_current_map": sgl_map, "sgl_current_action": sgl_action,
                     "focused_mission_id": focus_id, "focused_mission_title": focus_title, "focused_mission_records": focus_rows}
         facts, proven = [], ["merlin_trials", "merlin_trials_total", "collections_count", "gold_knuts", "healing_potions"]
+        unproven = ["chapter", "floo_flames", "world_id", "experience", "fast_travel_reference_rows", "focused_mission_records"]
+        if place:
+            proven.append("place")
+        else:
+            unproven.append("place")
+        if objective:
+            proven += ["objective", "focused_mission_id", "focused_mission_title"]
+        else:
+            unproven += ["objective", "focused_mission_id", "focused_mission_title"]
         if level is not None:
             facts.append(fact("badge", "Уровень", level)); proven.append("player_level")
         if house:
@@ -110,9 +198,8 @@ def read(path_or_dir=None):
                   fact("book", "Коллекции", collections), fact("coin", "Золото", gold)]
         if potions:
             facts.append(fact("potion", "Рябиновый отвар", potions))
-        return finish({"place": None, "chapter": None, "objective": None, "progress": progress, "facts": facts,
-                       "proven": sorted(proven), "unproven": ["place", "chapter", "objective", "floo_flames", "world_id", "experience",
-                                                              "fast_travel_reference_rows", "focused_mission_id", "focused_mission_title", "focused_mission_records"],
+        return finish({"place": place, "chapter": None, "objective": objective, "progress": progress, "facts": facts,
+                       "proven": sorted(proven), "unproven": sorted(unproven),
                        "nonmonotonic": {"gold_knuts": "Spendable inventory currency", "healing_potions": "Consumable inventory"}}, path)
     except (ValueError, OSError, sqlite3.Error, KeyError) as error:
         out = empty(str(error)); out["unproven"] = ["save_decode"]

@@ -209,6 +209,7 @@ def _read_data(data,refs,path):
                      'overworld_node':gbc.get('overworldNode'),'card_ids':_list((gbc.get('deck') or {}).get('cardIds'),refs)},
               'part3':_run_summary(data.get('part3Data'),refs)}
     facts=[]  # ПРАВКА Claude 06.10 (владелец): «Режим» не нужен
+    place=None
     proven=['ascension_active']+(['mode_name','saved_scene_is_current'] if ascension else [])
     unproven=['act','place','chapter','objective','last_event','play_seconds','story_events',
               'dialogue_events','current_run','gbc','part3','ascension_challenge_level',
@@ -232,6 +233,20 @@ def _read_data(data,refs,path):
         # The menu's own RunExists requires lives>0; never show a dead run as
         # current playable resources, and never fall back to the story branch.
         if can_continue and not run['completed'] and not run['gaveUp']:
+            tier = run.get('regionTier')
+            order = run.get('regionOrder')
+            if isinstance(tier, int) and not isinstance(tier, bool) and isinstance(order, list) and 0 <= tier < len(order):
+                region_idx = order[tier]
+                if isinstance(region_idx, int) and not isinstance(region_idx, bool):
+                    reg = (T.get('regions') or {}).get(str(region_idx))
+                    if isinstance(reg, dict) and isinstance(reg.get('name'), str) and reg['name']:
+                        place = reg['name']
+                        run['region_name'] = place
+                        for key in ('place', 'ascension_run.regionTier', 'ascension_run.regionOrder'):
+                            if key in unproven:
+                                unproven.remove(key)
+                            if key not in proven:
+                                proven.append(key)
             facts.append(fact('book','Колода',ui("cards", n=run["deck_count"])))
             if isinstance(run['currency'],int):facts.append(fact('coin','Зубы',num(run['currency'])))
             if isinstance(run['playerLives'],int) and isinstance(run['maxPlayerLives'],int):
@@ -250,7 +265,7 @@ def _read_data(data,refs,path):
             unproven.append('ascension_stats.current_run')
     progress['resume_summary']=' · '.join(x for x in (ui('story_completed') if story_completed else None,label if ascension else None) if x) or None
     if progress['resume_summary']:proven.append('resume_summary')
-    return finish({'place':None,'chapter':None,'objective':None,'progress':progress,
+    return finish({'place':place,'chapter':None,'objective':None,'progress':progress,
                    'facts':facts,'proven':proven,'unproven':unproven},path)
 
 def read(path_or_dir=None):

@@ -300,7 +300,7 @@
   },
   "990080": {
     "slug": "hogwarts_legacy",
-    "reader_sha256": "d6bc73fb7064b821c138df16d37f70940f717edb761317d5b2b050e37992633b",
+    "reader_sha256": "b9380212a8d4b5b11a91be80839508cfea140e0e3d593b90e5cf6907c6cc987a",
     "facts": [
       {
         "id": "level",
@@ -338,7 +338,7 @@
   },
   "1092790": {
     "slug": "inscryption",
-    "reader_sha256": "b1e7d1e761c8c851b6802b68767f146a158390486c888b28b3e64a22166be34a",
+    "reader_sha256": "e44fa20e2b152ec25dd85a59557dffc72d20a041f056855ea0975a988b99cee6",
     "facts": [
       {
         "id": "deck",
