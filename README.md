@@ -151,7 +151,7 @@ The plugin interface is translated into English, Ukrainian, Russian, German, Spa
 
 ## Install, update, and remove
 
-**Steam Deck:** download `continue-deck-0.1.7.zip` and its matching `.sha256` from the [latest release](https://github.com/Alexsander720/continue/releases/latest). Do not unpack the ZIP. This alpha is not in the Decky store yet (see the [Decky Store readiness checklist](docs/decky-store-checklist.md)). Install the ZIP or its direct asset URL through **Decky → Settings → Developer → Install from URL/ZIP**. Keep the checksum next to the ZIP when distributing a release. Installation, recovery, updates and removal are covered in the [Steam Deck guide](docs/install-deck.md).
+**Steam Deck:** download `continue-deck-0.1.7.zip` and its matching `.sha256` from the [latest release](https://github.com/Alexsander720/continue/releases/latest). Do not unpack the ZIP. Continue? is distributed directly via GitHub Releases rather than the Decky Store (the store does not accept LLM-assisted code; see [Decky Store notes](docs/decky-store-checklist.md)). Install the ZIP or its direct asset URL through **Decky → Settings → Developer → Install from URL/ZIP**. Keep the checksum next to the ZIP when distributing a release. Installation, recovery, updates and removal are covered in the [Steam Deck guide](docs/install-deck.md).
 
 In Decky’s plugin list the name is **Continue** (Decky cannot load a plugin name containing `?`); inside the interface it is **Continue?**.
 
@@ -238,7 +238,7 @@ Reader changes are reviewed through deterministic JSON golden snapshots. Updatin
 
 Next comes acceptance on clean Deck LCD and OLED devices, as well as broader Windows acceptance across clean Windows 10 setups, ARM64 hardware, and diverse antivirus configurations.
 
-The [roadmap](docs/ROADMAP.md) lists the remaining checks, [docs/decky-store-checklist.md](docs/decky-store-checklist.md) tracks Decky Plugin Store readiness, and the [changelog](CHANGELOG.md) records released changes. Dates and compatibility are not promised.
+The [roadmap](docs/ROADMAP.md) lists the remaining checks, [docs/decky-store-checklist.md](docs/decky-store-checklist.md) covers Decky Store policy status and technical compliance, and the [changelog](CHANGELOG.md) records released changes. Dates and compatibility are not promised.
 
 <a id="contributors"></a>
 

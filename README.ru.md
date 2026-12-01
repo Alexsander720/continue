@@ -151,7 +151,7 @@ Alice: Madness Returns не зарегистрирована: имеющиеся
 
 ## Установка, обновление и удаление
 
-**Steam Deck:** скачай `continue-deck-0.1.7.zip` и соответствующий `.sha256` из [последнего релиза](https://github.com/Alexsander720/continue/releases/latest). ZIP распаковывать не нужно. Альфы пока нет в магазине Decky (см. [чеклист готовности к Decky Store](docs/decky-store-checklist.md)). Установи ZIP или прямую ссылку на этот файл через **Decky → Настройки → Разработчик → Установить из URL/ZIP**. При распространении релиза контрольная сумма должна лежать рядом с ZIP. Установка, восстановление, обновление и удаление описаны в [инструкции для Steam Deck](docs/install-deck.ru.md).
+**Steam Deck:** скачай `continue-deck-0.1.7.zip` и соответствующий `.sha256` из [последнего релиза](https://github.com/Alexsander720/continue/releases/latest). ZIP распаковывать не нужно. Continue? распространяется напрямую через GitHub Releases, а не через магазин Decky (правила магазина не принимают плагины с ИИ-кодом; подробнее в [заметке про Decky Store](docs/decky-store-checklist.md)). Установи ZIP или прямую ссылку на этот файл через **Decky → Настройки → Разработчик → Установить из URL/ZIP**. При распространении релиза контрольная сумма должна лежать рядом с ZIP. Установка, восстановление, обновление и удаление описаны в [инструкции для Steam Deck](docs/install-deck.ru.md).
 
 В списке плагинов Decky имя — **Continue** (Decky не загружает имя с `?`); внутри интерфейса — **Continue?**.
 
@@ -236,7 +236,7 @@ python tools/preview.py
 
 Дальше — обратная связь от игроков и проверка на чистых Deck LCD и OLED, а также расширенное тестирование ПК-версии на чистых установках Windows 10, ARM64 и с различными антивирусами.
 
-Оставшиеся проверки перечислены в [дорожной карте](docs/ROADMAP.md), готовность к Decky Store — в [docs/decky-store-checklist.md](docs/decky-store-checklist.md), выпущенные изменения — в [журнале](CHANGELOG.md). Сроки и совместимость заранее не обещаем.
+Оставшиеся проверки перечислены в [дорожной карте](docs/ROADMAP.md), статус Decky Store и технический чеклист — в [docs/decky-store-checklist.md](docs/decky-store-checklist.md), выпущенные изменения — в [журнале](CHANGELOG.md). Сроки и совместимость заранее не обещаем.
 
 <a id="contributors"></a>
 

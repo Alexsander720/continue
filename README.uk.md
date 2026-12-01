@@ -151,7 +151,7 @@ Alice: Madness Returns не зареєстрована: наявні матер�
 
 ## Встановлення, оновлення та видалення
 
-**Steam Deck:** завантаж `continue-deck-0.1.7.zip` і відповідний `.sha256` із [останнього релізу](https://github.com/Alexsander720/continue/releases/latest). ZIP не потрібно розпаковувати. Альфи ще немає в магазині Decky (див. [чеклист готовності до Decky Store](docs/decky-store-checklist.md)). Встанови ZIP або пряме посилання на цей файл через **Decky → Налаштування → Розробник → Встановити з URL/ZIP**. Під час поширення релізу контрольна сума має бути поруч із ZIP. Встановлення, відновлення, оновлення й видалення описано в [інструкції для Steam Deck](docs/install-deck.uk.md).
+**Steam Deck:** завантаж `continue-deck-0.1.7.zip` і відповідний `.sha256` із [останнього релізу](https://github.com/Alexsander720/continue/releases/latest). ZIP не потрібно розпаковувати. Continue? поширюється напряму через GitHub Releases, а не через магазин Decky (правила магазину не приймають плагіни з ШІ-кодом; подробиці у [нотатці про Decky Store](docs/decky-store-checklist.md)). Встанови ZIP або пряме посилання на цей файл через **Decky → Налаштування → Розробник → Встановити з URL/ZIP**. Під час поширення релізу контрольна сума має бути поруч із ZIP. Встановлення, відновлення, оновлення й видалення описано в [інструкції для Steam Deck](docs/install-deck.uk.md).
 
 У списку плагінів Decky назва — **Continue** (Decky не завантажує назви з `?`); у самому інтерфейсі — **Continue?**.
 
@@ -236,7 +236,7 @@ python tools/preview.py
 
 Далі — зворотний зв'язок від гравців і перевірка на чистих Deck LCD та OLED, а також ширше тестування ПК-версії на чистих інсталяціях Windows 10, ARM64 та з різноманітними антивірусами.
 
-Решту перевірок наведено в [дорожній карті](docs/ROADMAP.md), готовність до Decky Store — у [docs/decky-store-checklist.md](docs/decky-store-checklist.md), випущені зміни — у [журналі](CHANGELOG.md). Строків і сумісності наперед не обіцяємо.
+Решту перевірок наведено в [дорожній карті](docs/ROADMAP.md), статус Decky Store та технічний чеклист — у [docs/decky-store-checklist.md](docs/decky-store-checklist.md), випущені зміни — у [журналі](CHANGELOG.md). Строків і сумісності наперед не обіцяємо.
 
 <a id="contributors"></a>
 
