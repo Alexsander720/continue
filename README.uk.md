@@ -14,7 +14,7 @@
 
 Continue? перетворює статичну сторінку гри на **Steam Deck** (Decky Loader) та у **Windows Big Picture** на живий титульний екран: за логотипом грає твій запис Steam Game Recording або трейлер, а картка офлайн читає останнє збереження й показує розділ, локацію, мету та зібрані предмети.
 
-[Встановлення на Steam Deck](docs/install-deck.uk.md) · [Встановлення на Windows ПК](docs/install-pc.uk.md) · [Швидке встановлення](docs/quick-install.uk.md) · [Останній реліз (`v0.1.6`)](https://github.com/Alexsander720/continue/releases/latest) · [Інтерактивне демо на сайті](https://alexsander720.github.io/continue/)
+[Встановлення на Steam Deck](docs/install-deck.uk.md) · [Встановлення на Windows ПК](docs/install-pc.uk.md) · [Швидке встановлення](docs/quick-install.uk.md) · [Останній реліз (`v0.1.7`)](https://github.com/Alexsander720/continue/releases/latest) · [Інтерактивне демо на сайті](https://alexsander720.github.io/continue/)
 
 > **Хочеш додати свою гру?** Надішли 2–4 збереження з одного проходження в [GitHub Discussions](https://github.com/Alexsander720/continue/discussions) або створи читач сам (вручну чи за допомогою ШІ) за [гайдом за 15 хвилин](docs/add-a-game.md).
 
@@ -22,7 +22,7 @@ Continue? перетворює статичну сторінку гри на **S
 
 <img src="docs/img/hero-live-steam.webp" alt="Живий запис Steam Big Picture: SILENT HILL 2, God of War Ragnarök, Clair Obscur: Expedition 33, Marvel's Spider-Man 2, Hollow Knight та Until Dawn із чистим геймплей-фоном і прогресом зі збереження" width="100%">
 
-<sub>Реальний запис Steam Big Picture (Continue? v0.1.6: SILENT HILL 2, God of War Ragnarök, Clair Obscur: Expedition 33, Marvel's Spider-Man 2, Hollow Knight та Until Dawn — живі геймплей-фони + прогрес зі збережень, без монтажних титрів).</sub>
+<sub>Реальний запис Steam Big Picture (Continue? v0.1.7: SILENT HILL 2, God of War Ragnarök, Clair Obscur: Expedition 33, Marvel's Spider-Man 2, Hollow Knight та Until Dawn — живі геймплей-фони + прогрес зі збережень, без монтажних титрів).</sub>
 
 <a href="docs/img/hero-live-steam.mp4"><b>▶ Дивитися живий запис зі Steam (MP4)</b></a> · <a href="docs/img/tour-uk.mp4">Дивитися 40-секундний тур (MP4)</a>
 
@@ -151,11 +151,11 @@ Alice: Madness Returns не зареєстрована: наявні матер�
 
 ## Встановлення, оновлення та видалення
 
-**Steam Deck:** завантаж `continue-deck-0.1.6.zip` і відповідний `.sha256` із [останнього релізу](https://github.com/Alexsander720/continue/releases/latest). ZIP не потрібно розпаковувати. Альфи ще немає в магазині Decky (див. [чеклист готовності до Decky Store](docs/decky-store-checklist.md)). Встанови ZIP або пряме посилання на цей файл через **Decky → Налаштування → Розробник → Встановити з URL/ZIP**. Під час поширення релізу контрольна сума має бути поруч із ZIP. Встановлення, відновлення, оновлення й видалення описано в [інструкції для Steam Deck](docs/install-deck.uk.md).
+**Steam Deck:** завантаж `continue-deck-0.1.7.zip` і відповідний `.sha256` із [останнього релізу](https://github.com/Alexsander720/continue/releases/latest). ZIP не потрібно розпаковувати. Альфи ще немає в магазині Decky (див. [чеклист готовності до Decky Store](docs/decky-store-checklist.md)). Встанови ZIP або пряме посилання на цей файл через **Decky → Налаштування → Розробник → Встановити з URL/ZIP**. Під час поширення релізу контрольна сума має бути поруч із ZIP. Встановлення, відновлення, оновлення й видалення описано в [інструкції для Steam Deck](docs/install-deck.uk.md).
 
 У списку плагінів Decky назва — **Continue** (Decky не завантажує назви з `?`); у самому інтерфейсі — **Continue?**.
 
-**Windows / Big Picture:** ПК-пакет випущено як `continue-pc-0.1.6.zip` (разом із `.sha256`) в [останньому релізі](https://github.com/Alexsander720/continue/releases/latest). Для Steam Deck випускається окремий пакет `continue-deck-0.1.6.zip`. Потрібен Steam із увімкненим локальним налагоджувальним портом (`127.0.0.1:8080`, це робить `setup.cmd` за твоєю згодою). Подробиці, перевірка статусу, відкат і видалення — в [інструкції для ПК](docs/install-pc.uk.md) та [шпаргалці швидкого встановлення](docs/quick-install.uk.md), чесні обмеження альфи — у [розділі запитань](#faq).
+**Windows / Big Picture:** ПК-пакет випущено як `continue-pc-0.1.7.zip` (разом із `.sha256`) в [останньому релізі](https://github.com/Alexsander720/continue/releases/latest). Для Steam Deck випускається окремий пакет `continue-deck-0.1.7.zip`. Потрібен Steam із увімкненим локальним налагоджувальним портом (`127.0.0.1:8080`, це робить `setup.cmd` за твоєю згодою). Подробиці, перевірка статусу, відкат і видалення — в [інструкції для ПК](docs/install-pc.uk.md) та [шпаргалці швидкого встановлення](docs/quick-install.uk.md), чесні обмеження альфи — у [розділі запитань](#faq).
 
 <a id="report"></a>
 
@@ -255,7 +255,7 @@ python tools/preview.py
 <details>
 <summary><b>Можна вже встановити Continue?</b></summary>
 
-Так. Для Steam Deck завантаж `continue-deck-0.1.6.zip` з [останнього релізу](https://github.com/Alexsander720/continue/releases/latest) і дотримуйся [інструкції для Steam Deck](docs/install-deck.uk.md). Для Windows / Big Picture завантаж `continue-pc-0.1.6.zip` із того самого [останнього релізу](https://github.com/Alexsander720/continue/releases/latest) і скористайся [інструкцією для ПК](docs/install-pc.uk.md) або [шпаргалкою швидкого встановлення](docs/quick-install.uk.md). Чесні обмеження альфи: ПК-версія перевірена на Windows 11 на машині автора та в автотестах, але на чистій Windows 10/ARM64 і з різними антивірусами поки не перевірялася. Якщо Python 3.10+ немає, `setup.cmd` завантажить офіційний embeddable Python у профіль користувача; він же за згодою вмикає локальний налагоджувальний порт Steam, SmartScreen може попереджати про непідписані скрипти, а YouTube іноді тимчасово обмежує запити з домашнього IP.
+Так. Для Steam Deck завантаж `continue-deck-0.1.7.zip` з [останнього релізу](https://github.com/Alexsander720/continue/releases/latest) і дотримуйся [інструкції для Steam Deck](docs/install-deck.uk.md). Для Windows / Big Picture завантаж `continue-pc-0.1.7.zip` із того самого [останнього релізу](https://github.com/Alexsander720/continue/releases/latest) і скористайся [інструкцією для ПК](docs/install-pc.uk.md) або [шпаргалкою швидкого встановлення](docs/quick-install.uk.md). Чесні обмеження альфи: ПК-версія перевірена на Windows 11 на машині автора та в автотестах, але на чистій Windows 10/ARM64 і з різними антивірусами поки не перевірялася. Якщо Python 3.10+ немає, `setup.cmd` завантажить офіційний embeddable Python у профіль користувача; він же за згодою вмикає локальний налагоджувальний порт Steam, SmartScreen може попереджати про непідписані скрипти, а YouTube іноді тимчасово обмежує запити з домашнього IP.
 
 </details>
 

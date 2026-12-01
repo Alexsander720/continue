@@ -14,7 +14,7 @@
 
 Continue? turns a static Steam game page on **Steam Deck** (Decky Loader) and **Windows Big Picture** into a live title screen: your own Steam Game Recording clip or trailer plays behind the logo while the card shows your last proven chapter, location, objective, and collectibles read offline from your local save.
 
-[Install on Steam Deck](docs/install-deck.md) · [Install on Windows PC](docs/install-pc.md) · [Quick install](docs/quick-install.md) · [Latest release (`v0.1.6`)](https://github.com/Alexsander720/continue/releases/latest) · [Interactive site demo](https://alexsander720.github.io/continue/)
+[Install on Steam Deck](docs/install-deck.md) · [Install on Windows PC](docs/install-pc.md) · [Quick install](docs/quick-install.md) · [Latest release (`v0.1.7`)](https://github.com/Alexsander720/continue/releases/latest) · [Interactive site demo](https://alexsander720.github.io/continue/)
 
 > **Want your favorite game added?** Drop 2 to 4 saves from one playthrough in [GitHub Discussions](https://github.com/Alexsander720/continue/discussions), or build a reader yourself (human or AI-assisted) with the [15-minute Add a Game guide](docs/add-a-game.md).
 
@@ -22,7 +22,7 @@ Continue? turns a static Steam game page on **Steam Deck** (Decky Loader) and **
 
 <img src="docs/img/hero-live-steam.webp" alt="Live Steam Big Picture capture: SILENT HILL 2, God of War Ragnarök, Clair Obscur: Expedition 33, Marvel's Spider-Man 2, Hollow Knight, and Until Dawn with live gameplay backgrounds and save progress" width="100%">
 
-<sub>Real Steam Big Picture capture (Continue? v0.1.6: SILENT HILL 2, God of War Ragnarök, Clair Obscur: Expedition 33, Marvel's Spider-Man 2, Hollow Knight, and Until Dawn — live gameplay backgrounds + save progress, no title cards).</sub>
+<sub>Real Steam Big Picture capture (Continue? v0.1.7: SILENT HILL 2, God of War Ragnarök, Clair Obscur: Expedition 33, Marvel's Spider-Man 2, Hollow Knight, and Until Dawn — live gameplay backgrounds + save progress, no title cards).</sub>
 
 <a href="docs/img/hero-live-steam.mp4"><b>▶ Watch live Steam capture (MP4)</b></a> · <a href="docs/img/tour-en.mp4">Watch 40s interface tour (MP4)</a>
 
@@ -151,11 +151,11 @@ The plugin interface is translated into English, Ukrainian, Russian, German, Spa
 
 ## Install, update, and remove
 
-**Steam Deck:** download `continue-deck-0.1.6.zip` and its matching `.sha256` from the [latest release](https://github.com/Alexsander720/continue/releases/latest). Do not unpack the ZIP. This alpha is not in the Decky store yet (see the [Decky Store readiness checklist](docs/decky-store-checklist.md)). Install the ZIP or its direct asset URL through **Decky → Settings → Developer → Install from URL/ZIP**. Keep the checksum next to the ZIP when distributing a release. Installation, recovery, updates and removal are covered in the [Steam Deck guide](docs/install-deck.md).
+**Steam Deck:** download `continue-deck-0.1.7.zip` and its matching `.sha256` from the [latest release](https://github.com/Alexsander720/continue/releases/latest). Do not unpack the ZIP. This alpha is not in the Decky store yet (see the [Decky Store readiness checklist](docs/decky-store-checklist.md)). Install the ZIP or its direct asset URL through **Decky → Settings → Developer → Install from URL/ZIP**. Keep the checksum next to the ZIP when distributing a release. Installation, recovery, updates and removal are covered in the [Steam Deck guide](docs/install-deck.md).
 
 In Decky’s plugin list the name is **Continue** (Decky cannot load a plugin name containing `?`); inside the interface it is **Continue?**.
 
-**Windows / Big Picture:** the package is released as `continue-pc-0.1.6.zip` (with `continue-pc-0.1.6.zip.sha256`) in the [latest release](https://github.com/Alexsander720/continue/releases/latest). Steam Deck uses a separate `continue-deck-0.1.6.zip`. Installation requires Steam with the local debugging port enabled (`127.0.0.1:8080`), which `setup.cmd` configures with your consent. See the [PC installation guide](docs/install-pc.md) and [quick install cheat sheet](docs/quick-install.md) for setup, status verification, updates, and removal, and the [FAQ](#faq) for honest alpha caveats.
+**Windows / Big Picture:** the package is released as `continue-pc-0.1.7.zip` (with `continue-pc-0.1.7.zip.sha256`) in the [latest release](https://github.com/Alexsander720/continue/releases/latest). Steam Deck uses a separate `continue-deck-0.1.7.zip`. Installation requires Steam with the local debugging port enabled (`127.0.0.1:8080`), which `setup.cmd` configures with your consent. See the [PC installation guide](docs/install-pc.md) and [quick install cheat sheet](docs/quick-install.md) for setup, status verification, updates, and removal, and the [FAQ](#faq) for honest alpha caveats.
 
 <a id="report"></a>
 
@@ -257,7 +257,7 @@ Want to add a game or drop saves? Start in [GitHub Discussions](https://github.c
 <details>
 <summary><b>Can I install Continue? now?</b></summary>
 
-Yes. For Steam Deck: download `continue-deck-0.1.6.zip` from the [latest release](https://github.com/Alexsander720/continue/releases/latest) and follow the [Deck guide](docs/install-deck.md). For Windows / Big Picture: download `continue-pc-0.1.6.zip` from the same [latest release](https://github.com/Alexsander720/continue/releases/latest) and follow the [PC guide](docs/install-pc.md) or [quick install cheat sheet](docs/quick-install.md). Honest alpha notes: the PC build is verified on Windows 11 on the author's machine and in automated tests, while clean Windows 10, ARM64, and diverse antivirus suites are still untested. If Python 3.10+ is missing, `setup.cmd` downloads the official embeddable Python into your user profile; it also enables Steam's local debugging port with your consent, Windows SmartScreen may warn about unsigned scripts, and YouTube may occasionally rate-limit home IPs.
+Yes. For Steam Deck: download `continue-deck-0.1.7.zip` from the [latest release](https://github.com/Alexsander720/continue/releases/latest) and follow the [Deck guide](docs/install-deck.md). For Windows / Big Picture: download `continue-pc-0.1.7.zip` from the same [latest release](https://github.com/Alexsander720/continue/releases/latest) and follow the [PC guide](docs/install-pc.md) or [quick install cheat sheet](docs/quick-install.md). Honest alpha notes: the PC build is verified on Windows 11 on the author's machine and in automated tests, while clean Windows 10, ARM64, and diverse antivirus suites are still untested. If Python 3.10+ is missing, `setup.cmd` downloads the official embeddable Python into your user profile; it also enables Steam's local debugging port with your consent, Windows SmartScreen may warn about unsigned scripts, and YouTube may occasionally rate-limit home IPs.
 
 </details>
 

@@ -2,6 +2,34 @@
 
 All notable public changes are recorded here. Continue? follows semantic versioning once the public alpha starts.
 
+## 0.1.7 — 2026-12-01
+
+Steam Deck and Windows Big Picture update. Both ZIPs ship with SHA-256 checksums.
+
+### Added
+
+- Four more interface languages: German, Spanish, Brazilian Portuguese and Simplified Chinese. That makes 7, and the plugin follows your Steam language. A parity test keeps every language complete.
+- **Hogwarts Legacy** shows your current location and the quest you are tracking. The location comes from `SaveGameList.sav` next to the save, the quest from the save's mission table.
+- **Inscryption** shows the current Kaycee's Mod region (The Woodlands, The Wetlands, The Snow Line).
+- `pc/diagnose.ps1`: a read-only Windows diagnostic for bug reports. It checks Python, Steam remote debugging, ports 8080/8793, scheduled tasks and recent logs, and strips user names, paths, Steam IDs, IP and MAC addresses, emails and tokens from the output.
+
+### Changed
+
+- When a supported game has no save yet, the card shows a short hint instead of staying empty. Unsupported games look the same as before. On PC, "Hide story" hides the hint too.
+- A slow save can no longer hold up the game page: the card gives up after 2.5 s on the UI side, and the backend runs at most two save reads at a time with a 2 s budget.
+- New README video: six games recorded live in Steam Big Picture with gameplay backgrounds.
+
+### Fixed
+
+- **Slay the Spire** character and act names were Russian-only. They now come from the game's own localization files in all 7 languages.
+- All 24 save readers were fuzzed with broken and truncated saves; 49 edge cases fixed. Reads are capped at 64 MiB, symlinks and junctions above the save folder are refused, and an invalid AppID no longer raises.
+- `pc/install.ps1` failed on Windows profiles whose path has an apostrophe or non-ASCII characters (for example `O'Connor`).
+
+### For contributors
+
+- `plugin/py_modules/ddsaves/_engines.py`: shared stdlib helpers for bounded reads, INI/JSON/XML without `xml.etree`, read-only SQLite and GVAS/NRBF bridges, with tests.
+- CI runs the bubblewrap sandbox tests live on Ubuntu 24.04 and checks every local link in the docs and site.
+
 ## 0.1.6 — 2026-11-30
 
 Steam Deck and Windows Big Picture update. Both ZIPs ship with SHA-256 checksums.
