@@ -15,6 +15,22 @@
       "street_cred": "Street Cred",
       "finished_quests": "Abgeschlossene Quests",
       "play_seconds": "Spielzeit"
+    },
+    "tekken_8": {
+      "tekken_rank": "Rang",
+      "tekken_power": "Tekken-St?rke",
+      "tekken_rating": "Wavu Glicko-2-Wertung",
+      "tekken_matches": "Letzte Ranglistensiege"
     }
+  },
+  "ui": {
+    "tekken_wavu_title": "TEKKEN 8 (Wavu)",
+    "tekken_wavu_enabled": "TEKKEN 8 Ranglistenkarte (Wavu Wank)",
+    "tekken_wavu_id": "Tekken-ID",
+    "tekken_wavu_privacy": "Optional: fragt ?ffentliches wank.wavu.wiki mit deiner Tekken-ID ab (30 Min. Cache)",
+    "tekken_wavu_refresh": "Ranglistenkarte aktualisieren",
+    "tekken_wavu_source": "Wavu Wank (Ranglisten-Replays)",
+    "tekken_wavu_stale": "Gespeicherte Daten; Aktualisierung nicht verf?gbar",
+    "tekken_wavu_unavailable": "Ranglisten-Replaydaten sind nicht verf?gbar"
   }
 }

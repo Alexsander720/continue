@@ -197,3 +197,16 @@ The status probe reports discovery and recorded startup failures; it is not
 itself a successful sandbox launch. Platform-dependent integration tests and an
 actual card read are needed to check that installation. Windows test results
 do not establish Linux namespace or resource-limit enforcement.
+
+## Optional TEKKEN 8 / Wavu requests
+
+The Wavu integration is disabled by default and requires explicit boolean consent
+and the user's valid Tekken ID before any request. It sends that ID only to
+`https://wank.wavu.wiki`, which also sees the network IP address. Redirects are
+rejected, reads and decompression are bounded, and requests run sequentially with
+a 30-minute cache and failure backoff. No Steam identity or save content is sent.
+Clearing the ID or disabling consent prevents new requests and suppresses the card.
+An already sent request may complete. The local ID and parsed cache are excluded
+from tester report settings; raw responses and player handles are never retained.
+All four packaged icons are original authored silhouettes.
+[Setup, cache removal and limitations](tekken-wavu.md).

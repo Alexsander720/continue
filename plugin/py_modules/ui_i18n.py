@@ -478,6 +478,82 @@ I18N = {
 }
 
 
+# Authored opt-in integration text; parity across all supported languages.
+for _language, _text in {
+    "en": {
+        "tekken_wavu_title": "TEKKEN 8 (Wavu)",
+        "tekken_wavu_enabled": "TEKKEN 8 ranked card (Wavu Wank)",
+        "tekken_wavu_id": "Tekken ID",
+        "tekken_wavu_privacy": "Opt-in: queries public wank.wavu.wiki using your Tekken ID (cached 30 min)",
+        "tekken_wavu_refresh": "Refresh ranked card",
+        "tekken_wavu_source": "Wavu Wank (ranked replays)",
+        "tekken_wavu_stale": "Cached data; refresh unavailable",
+        "tekken_wavu_unavailable": "Ranked replay data is unavailable"
+    },
+    "ru": {
+        "tekken_wavu_title": "TEKKEN 8 (Wavu)",
+        "tekken_wavu_enabled": "??????????? ???????? TEKKEN 8 (Wavu Wank)",
+        "tekken_wavu_id": "Tekken ID",
+        "tekken_wavu_privacy": "?? ????????: ?????? ? ?????????? wank.wavu.wiki ?? ?????? Tekken ID (??? 30 ???)",
+        "tekken_wavu_refresh": "???????? ??????????? ????????",
+        "tekken_wavu_source": "Wavu Wank (??????????? ???????)",
+        "tekken_wavu_stale": "?????? ?? ????; ?????????? ??????????",
+        "tekken_wavu_unavailable": "?????? ??????????? ???????? ??????????"
+    },
+    "uk": {
+        "tekken_wavu_title": "TEKKEN 8 (Wavu)",
+        "tekken_wavu_enabled": "?????????? ?????? TEKKEN 8 (Wavu Wank)",
+        "tekken_wavu_id": "Tekken ID",
+        "tekken_wavu_privacy": "?? ??????: ????? ?? ?????????? wank.wavu.wiki ?? ????? Tekken ID (??? 30 ??)",
+        "tekken_wavu_refresh": "??????? ?????????? ??????",
+        "tekken_wavu_source": "Wavu Wank (?????????? ???????)",
+        "tekken_wavu_stale": "???? ? ????; ????????? ??????????",
+        "tekken_wavu_unavailable": "???? ??????????? ???????? ??????????"
+    },
+    "de": {
+        "tekken_wavu_title": "TEKKEN 8 (Wavu)",
+        "tekken_wavu_enabled": "TEKKEN 8 Ranglistenkarte (Wavu Wank)",
+        "tekken_wavu_id": "Tekken-ID",
+        "tekken_wavu_privacy": "Optional: fragt ?ffentliches wank.wavu.wiki mit deiner Tekken-ID ab (30 Min. Cache)",
+        "tekken_wavu_refresh": "Ranglistenkarte aktualisieren",
+        "tekken_wavu_source": "Wavu Wank (Ranglisten-Replays)",
+        "tekken_wavu_stale": "Gespeicherte Daten; Aktualisierung nicht verf?gbar",
+        "tekken_wavu_unavailable": "Ranglisten-Replaydaten sind nicht verf?gbar"
+    },
+    "es": {
+        "tekken_wavu_title": "TEKKEN 8 (Wavu)",
+        "tekken_wavu_enabled": "Tarjeta clasificatoria de TEKKEN 8 (Wavu Wank)",
+        "tekken_wavu_id": "ID de Tekken",
+        "tekken_wavu_privacy": "Opcional: consulta el sitio p?blico wank.wavu.wiki con tu ID de Tekken (cach? de 30 min)",
+        "tekken_wavu_refresh": "Actualizar tarjeta clasificatoria",
+        "tekken_wavu_source": "Wavu Wank (repeticiones clasificatorias)",
+        "tekken_wavu_stale": "Datos en cach?; actualizaci?n no disponible",
+        "tekken_wavu_unavailable": "Datos de repeticiones clasificatorias no disponibles"
+    },
+    "pt-br": {
+        "tekken_wavu_title": "TEKKEN 8 (Wavu)",
+        "tekken_wavu_enabled": "Cart?o ranqueado de TEKKEN 8 (Wavu Wank)",
+        "tekken_wavu_id": "ID de Tekken",
+        "tekken_wavu_privacy": "Opcional: consulta o site p?blico wank.wavu.wiki com seu ID de Tekken (cache de 30 min)",
+        "tekken_wavu_refresh": "Atualizar cart?o ranqueado",
+        "tekken_wavu_source": "Wavu Wank (replays ranqueados)",
+        "tekken_wavu_stale": "Dados em cache; atualiza??o indispon?vel",
+        "tekken_wavu_unavailable": "Dados de replays ranqueados indispon?veis"
+    },
+    "zh-cn": {
+        "tekken_wavu_title": "TEKKEN 8 (Wavu)",
+        "tekken_wavu_enabled": "TEKKEN 8 ?????Wavu Wank?",
+        "tekken_wavu_id": "Tekken ID",
+        "tekken_wavu_privacy": "????????? Tekken ID ????? wank.wavu.wiki??? 30 ???",
+        "tekken_wavu_refresh": "??????",
+        "tekken_wavu_source": "Wavu Wank??????",
+        "tekken_wavu_stale": "???????????",
+        "tekken_wavu_unavailable": "??????????"
+    }
+}.items():
+    I18N[_language].update(_text)
+
+
 def t(key: str, **values) -> str:
     table = I18N.get(lang(), I18N["ru"])
     return table[key].format(**values)

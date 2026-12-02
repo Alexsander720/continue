@@ -21,6 +21,22 @@
       "street_cred": "Street Cred",
       "finished_quests": "Finished quests",
       "play_seconds": "Play Time"
+    },
+    "tekken_8": {
+      "tekken_rank": "Rank",
+      "tekken_power": "Tekken Power",
+      "tekken_rating": "Wavu Glicko-2 rating",
+      "tekken_matches": "Recent ranked winrate"
     }
+  },
+  "ui": {
+    "tekken_wavu_title": "TEKKEN 8 (Wavu)",
+    "tekken_wavu_enabled": "TEKKEN 8 ranked card (Wavu Wank)",
+    "tekken_wavu_id": "Tekken ID",
+    "tekken_wavu_privacy": "Opt-in: queries public wank.wavu.wiki using your Tekken ID (cached 30 min)",
+    "tekken_wavu_refresh": "Refresh ranked card",
+    "tekken_wavu_source": "Wavu Wank (ranked replays)",
+    "tekken_wavu_stale": "Cached data; refresh unavailable",
+    "tekken_wavu_unavailable": "Ranked replay data is unavailable"
   }
 }

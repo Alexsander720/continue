@@ -423,7 +423,8 @@ class Backend:
               'set_game_source', 'refresh_media', 'set_media_context', 'clear_media_cache', 'install_ytdlp',
               'check_update', 'apply_pc_update', 'pc_update_status', 'preview_tester_report', 'save_tester_report', 'ensure_blank_movie', 'get_protondb', 'get_theme',
               'get_card_fields', 'get_pc_media_status', 'media_job_status', 'update_music_loader',
-              'get_resume_note', 'set_resume_note', 'get_universal_facts', 'collect_save_request_bundle'}
+              'get_resume_note', 'set_resume_note', 'get_universal_facts', 'collect_save_request_bundle',
+              'refresh_tekken_wavu'}
 
     def __init__(self, config):
         self.config = config
@@ -548,6 +549,9 @@ class Backend:
                 settings.setdefault('media_fallback', False)
                 settings.setdefault('sfw_mode', False)
                 settings.setdefault('sfw_hidden_appids', [])
+                # The inherited settings validator and card client own Wavu consent.
+                settings.setdefault('tekken_wavu_enabled', False)
+                settings.setdefault('tekken_id', '')
                 settings['preset'] = 'maximum'  # PC quality/location controls own playback policy.
                 return settings
 
@@ -763,7 +767,7 @@ class Backend:
                 return self.themes.call(method, args)
         # External metadata and background media must not hold the settings
         # ordering lock for their whole network timeout.
-        independent = {'get_about', 'get_hltb', 'get_protondb', 'check_update', 'refresh_media', 'set_media_context', 'get_pc_media_status', 'media_job_status', 'get_resume_note', 'get_universal_facts'}
+        independent = {'refresh_tekken_wavu', 'get_about', 'get_hltb', 'get_protondb', 'check_update', 'refresh_media', 'set_media_context', 'get_pc_media_status', 'media_job_status', 'get_resume_note', 'get_universal_facts'}
         from contextlib import nullcontext
         with nullcontext() if method in independent else self.gate:
             if method in ('get_card','get_card_fields') and hasattr(self,'preferences'):

@@ -140,6 +140,10 @@ def build(root: Path, version: str, candidate: str = "") -> tuple[Path, Path]:
         for name in ("install-pc.md", "install-pc.ru.md", "install-pc.uk.md", "install-linux.md", "add-a-game.md", "community-readers.md", "pc-first-start.md", "pc-first-start.ru.md", "pc-first-start.uk.md"):
             entries[f"Continue/docs/{name}"] = (docs_source / name).read_bytes()
 
+        _helpers.verify_tekken_package(entries, plugin_source, "Continue/plugin/")
+        guide = docs_source / "tekken-wavu.md"
+        if guide.is_file():
+            entries["Continue/docs/tekken-wavu.md"] = guide.read_bytes()
         with zipfile.ZipFile(temporary, "w", zipfile.ZIP_STORED) as zipped:
             for name, data in sorted(entries.items()):
                 _write_entry(zipped, name, data)

@@ -16,19 +16,21 @@ import hubcard
 import standalone_media
 import steam_local_facts
 import ui_i18n
+import tekken_wavu
 from sfw import is_adult_game, valid_appid
 from hltb import HLTB
 from resume_notes import ResumeNotes
 
 DATA = decky.DECKY_PLUGIN_RUNTIME_DIR
 DEFAULTS = {"library_tabs": False, "home_installed_first": True, "home_live": True, "home_music": True, "live_bg": "always", "hub_music": True, "game_bg": {}, "brightness_bar": True,
-            "hide_launch_notice": True, "music_provider": "continue", "sfw_mode": False, "sfw_hidden_appids": []}
+            "hide_launch_notice": True, "music_provider": "continue", "sfw_mode": False, "sfw_hidden_appids": [],
+            "tekken_wavu_enabled": False, "tekken_id": ""}
 STANDALONE_DEFAULTS = {"library_tabs": False, "standalone": True, "preset": "light", "bg_source": "steam", "game_source": {},
                        "disk_limit_gb": 2, "youtube_consent": False, "recording_enabled": False,
                        "theme_music_consent": False, "home_music": False, "hub_music": False,
                        "home_installed_first": False, "hide_launch_notice": False, "music_provider": "auto",
                        "universal_steam_facts": True, "universal_screenshot": True,
-                       "sfw_mode": False, "sfw_hidden_appids": []}
+                       "sfw_mode": False, "sfw_hidden_appids": [], "tekken_wavu_enabled": False, "tekken_id": ""}
 BG_MODES = ("auto", "trailer", "gameplay", "image", "steam")
 BG_SOURCES = ("steam", "youtube", "recording")
 
@@ -141,6 +143,8 @@ class Plugin:
         base = {**DEFAULTS, **STANDALONE_DEFAULTS} if self._is_standalone() else DEFAULTS
         settings = {**base, **saved}
         settings["sfw_mode"] = settings.get("sfw_mode") is True
+        settings["tekken_wavu_enabled"] = settings.get("tekken_wavu_enabled") is True
+        settings["tekken_id"] = tekken_wavu.normalize_polaris_id(settings.get("tekken_id")) or ""
         hidden = settings.get("sfw_hidden_appids")
         settings["sfw_hidden_appids"] = [x for x in hidden[:10000] if valid_appid(x)] if isinstance(hidden, list) else []
         if self._is_standalone():
@@ -186,6 +190,8 @@ class Plugin:
         s = await self.get_settings()
         if not self._valid_setting(key, value, self._is_standalone()):
             return s
+        if key == "tekken_id":
+            value = tekken_wavu.normalize_polaris_id(value) or ""
         s[key] = value
         try:
             self._write_settings(s)
@@ -198,6 +204,11 @@ class Plugin:
     def _valid_setting(key, value, standalone):
         if not isinstance(key, str) or key == "standalone":
             return False
+        if key == "tekken_wavu_enabled":
+            return type(value) is bool
+        if key == "tekken_id":
+            return (isinstance(value, str) and len(value) <= 24
+                    and (not value.strip() or tekken_wavu.normalize_polaris_id(value) is not None))
         booleans = {"library_tabs", "home_installed_first", "home_live", "home_music", "hub_music", "brightness_bar", "pdb_button", "pdb_tiles", "hide_launch_notice", "universal_steam_facts", "universal_screenshot", "sfw_mode"}
         if key == "sfw_hidden_appids":
             return isinstance(value, list) and len(value) <= 10000 and all(valid_appid(x) for x in value)
@@ -700,6 +711,41 @@ class Plugin:
             if job.done() and jobs.get(key) is job:
                 jobs.pop(key)
 
+    async def _tekken_card(self, settings, force=False):
+        if not tekken_wavu.permitted(1778820, settings):
+            return None
+        # One job per plugin, including manual refresh; no queued thread pileup.
+        job = getattr(self, "_tekken_wavu_job", None)
+        identity = settings["tekken_id"]
+        if job is None or job.done():
+            def consent():
+                try:
+                    current = _read_json(self._settings_path())
+                    return (tekken_wavu.permitted(1778820, current)
+                            and tekken_wavu.normalize_polaris_id(current.get("tekken_id")) == identity)
+                except Exception:
+                    return False
+            language = ui_i18n.lang()
+            job = asyncio.get_running_loop().run_in_executor(
+                None, lambda: tekken_wavu.build_tekken_card(
+                    1778820, settings, DATA, language, force=force, consent_check=consent))
+            self._tekken_wavu_job = job
+            self._tekken_wavu_identity = identity
+        try:
+            result = await asyncio.wait_for(asyncio.shield(job), 26 if force else 0.2)
+        except Exception:
+            return None
+        current = await self.get_settings()
+        if (not tekken_wavu.permitted(1778820, current) or current["tekken_id"] != identity
+                or getattr(self, "_tekken_wavu_identity", None) != identity):
+            return None
+        return result
+
+    async def refresh_tekken_wavu(self):
+        """Explicit refresh shares consent checks and a minimum retry interval."""
+        card = await self._tekken_card(await self.get_settings(), force=True)
+        return {"ok": bool(card), "stale": bool(card and card.get("stale"))}
+
     async def get_card(self, appid, name=""):
         appid = int(appid)
         settings = await self.get_settings()
@@ -749,6 +795,10 @@ class Plugin:
                 card["block"] = {"kicker": ui_i18n.t("has_save"), "title": "", "sub": "", "detail": local["detail"], "source": "deck"}
         if local and local.get("error"):
             card["deck_error"] = local["error"]
+        if appid == 1778820 and not card["source"] and not card["block"] and not card["facts"]:
+            ranked = await self._tekken_card(settings)
+            if ranked:
+                card.update(ranked)
         # Achievements and media do not establish save-reader success.
         card["progress_state"] = (
             "ready" if card["source"] or (local and local.get("save")) else

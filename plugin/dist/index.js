@@ -1118,6 +1118,13 @@ function ago(ts) {
   return shown(Math.round(days / 365), "years");
 }
 const hours = v => (Math.round(v * 10) / 10).toLocaleString({ ru: "ru-RU", en: "en-US", uk: "uk-UA", de: "de-DE", es: "es-ES", "pt-br": "pt-BR", "zh-cn": "zh-CN" }[LANGUAGE] || "en-US");
+Object.assign(I18N["en"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "TEKKEN 8 ranked card (Wavu Wank)", "tekken_wavu_id": "Tekken ID", "tekken_wavu_privacy": "Opt-in: queries public wank.wavu.wiki using your Tekken ID (cached 30 min)", "tekken_wavu_refresh": "Refresh ranked card", "tekken_wavu_source": "Wavu Wank (ranked replays)", "tekken_wavu_stale": "Cached data; refresh unavailable", "tekken_wavu_unavailable": "Ranked replay data is unavailable"});
+Object.assign(I18N["ru"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "??????????? ???????? TEKKEN 8 (Wavu Wank)", "tekken_wavu_id": "Tekken ID", "tekken_wavu_privacy": "?? ????????: ?????? ? ?????????? wank.wavu.wiki ?? ?????? Tekken ID (??? 30 ???)", "tekken_wavu_refresh": "???????? ??????????? ????????", "tekken_wavu_source": "Wavu Wank (??????????? ???????)", "tekken_wavu_stale": "?????? ?? ????; ?????????? ??????????", "tekken_wavu_unavailable": "?????? ??????????? ???????? ??????????"});
+Object.assign(I18N["uk"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "?????????? ?????? TEKKEN 8 (Wavu Wank)", "tekken_wavu_id": "Tekken ID", "tekken_wavu_privacy": "?? ??????: ????? ?? ?????????? wank.wavu.wiki ?? ????? Tekken ID (??? 30 ??)", "tekken_wavu_refresh": "??????? ?????????? ??????", "tekken_wavu_source": "Wavu Wank (?????????? ???????)", "tekken_wavu_stale": "???? ? ????; ????????? ??????????", "tekken_wavu_unavailable": "???? ??????????? ???????? ??????????"});
+Object.assign(I18N["de"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "TEKKEN 8 Ranglistenkarte (Wavu Wank)", "tekken_wavu_id": "Tekken-ID", "tekken_wavu_privacy": "Optional: fragt ?ffentliches wank.wavu.wiki mit deiner Tekken-ID ab (30 Min. Cache)", "tekken_wavu_refresh": "Ranglistenkarte aktualisieren", "tekken_wavu_source": "Wavu Wank (Ranglisten-Replays)", "tekken_wavu_stale": "Gespeicherte Daten; Aktualisierung nicht verf?gbar", "tekken_wavu_unavailable": "Ranglisten-Replaydaten sind nicht verf?gbar"});
+Object.assign(I18N["es"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "Tarjeta clasificatoria de TEKKEN 8 (Wavu Wank)", "tekken_wavu_id": "ID de Tekken", "tekken_wavu_privacy": "Opcional: consulta el sitio p?blico wank.wavu.wiki con tu ID de Tekken (cach? de 30 min)", "tekken_wavu_refresh": "Actualizar tarjeta clasificatoria", "tekken_wavu_source": "Wavu Wank (repeticiones clasificatorias)", "tekken_wavu_stale": "Datos en cach?; actualizaci?n no disponible", "tekken_wavu_unavailable": "Datos de repeticiones clasificatorias no disponibles"});
+Object.assign(I18N["pt-br"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "Cart?o ranqueado de TEKKEN 8 (Wavu Wank)", "tekken_wavu_id": "ID de Tekken", "tekken_wavu_privacy": "Opcional: consulta o site p?blico wank.wavu.wiki com seu ID de Tekken (cache de 30 min)", "tekken_wavu_refresh": "Atualizar cart?o ranqueado", "tekken_wavu_source": "Wavu Wank (replays ranqueados)", "tekken_wavu_stale": "Dados em cache; atualiza??o indispon?vel", "tekken_wavu_unavailable": "Dados de replays ranqueados indispon?veis"});
+Object.assign(I18N["zh-cn"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "TEKKEN 8 ?????Wavu Wank?", "tekken_wavu_id": "Tekken ID", "tekken_wavu_privacy": "????????? Tekken ID ????? wank.wavu.wiki??? 30 ???", "tekken_wavu_refresh": "??????", "tekken_wavu_source": "Wavu Wank??????", "tekken_wavu_stale": "???????????", "tekken_wavu_unavailable": "??????????"});
 Object.assign(I18N.en, {sfw_mode:"SFW mode (hide 18+ games)"});
 Object.assign(I18N.ru, {sfw_mode:"SFW-режим (скрывать игры 18+)"});
 Object.assign(I18N.uk, {sfw_mode:"SFW-режим (приховувати ігри 18+)"});
@@ -3347,6 +3354,31 @@ function DeckMusicSection() {
       status?.loader?.version?row(h('div',{style:{fontSize:11,color:'#8b99a6'}},dm('version')+': '+status.loader.version)):null));
 }
 
+// Shared Deck / PC controls. Saving an ID does not grant network consent.
+function TekkenWavuSettings({settings, update, text=t}) {
+  const [draft,setDraft]=useState(settings.tekken_id||"");
+  const [busy,setBusy]=useState(false);
+  const [status,setStatus]=useState("");
+  useEffect(()=>{setDraft(settings.tekken_id||"");setStatus("");},[settings.tekken_id,settings.tekken_wavu_enabled]);
+  const valid=/^[A-Za-z0-9]{12}$/.test(draft.replace(/[- ]/g,""));
+  const saved=valid&&draft.replace(/[- ]/g,"")===(settings.tekken_id||"");
+  const run=async fn=>{setBusy(true);try{await fn();}catch{setStatus(text('tekken_wavu_unavailable'));}finally{setBusy(false);}};
+  return h('div',{className:'gh-tekken-wavu',style:{padding:'12px 0'}},
+    h('h3',null,text('tekken_wavu_title')),
+    h(DFL.ToggleField,{label:text('tekken_wavu_enabled'),checked:settings.tekken_wavu_enabled===true,
+      disabled:busy,onChange:v=>run(()=>update('tekken_wavu_enabled',v))}),
+    h('p',{style:{fontSize:12}},text('tekken_wavu_privacy')),
+    h(DFL.TextField||'input',{label:text('tekken_wavu_id'),'aria-label':text('tekken_wavu_id'),
+      placeholder:'XXXX-XXXX-XXXX',value:draft,maxLength:24,autoComplete:'off',spellCheck:false,
+      disabled:busy,onChange:e=>{setDraft(typeof e==='string'?e:e.target.value);setStatus('');}}),
+    h(DFL.ButtonItem,{disabled:busy||(!valid&&draft.trim()!==''),onClick:()=>run(()=>update('tekken_id',draft.trim()))},t('resume_note_save')),
+    h(DFL.ButtonItem,{disabled:busy||settings.tekken_wavu_enabled!==true||!saved,
+      onClick:()=>run(async()=>{const result=await call('refresh_tekken_wavu');
+        setStatus(text(result?.ok?(result?.stale?'tekken_wavu_stale':'tekken_wavu_source'):'tekken_wavu_unavailable'));
+        if(viewing)sourceListeners.forEach(f=>f(viewing.appid));})},text('tekken_wavu_refresh')),
+    status?h('p',{role:'status'},status):null);
+}
+
 function QamContent() {
   useLanguage();
   const [st, setSt] = useState(null);
@@ -3417,7 +3449,10 @@ function QamContent() {
       accept: async () => { setDialog(null); await change(true); } });
   };
   if (s?.standalone && dialog) return h(ReviewDialog, { ...dialog, busy: reportBusy, cancel: () => setDialog(null) });
-  return h(React.Fragment, null, h(NowPlaying), h(GameBgPicker), h(NoteEditor), h(CollectSaveBundle), h(DFL.PanelSection, null,
+  return h(React.Fragment, null, h(NowPlaying), h(GameBgPicker), h(NoteEditor), h(CollectSaveBundle),
+    s && Number(viewing?.appid)===1778820 ? h(DFL.PanelSection,{title:t('tekken_wavu_title')},
+      h(DFL.PanelSectionRow,null,h(TekkenWavuSettings,{settings:s,update:upd}))) : null,
+    h(DFL.PanelSection, null,
     h(UpdateRow),
     notice ? h(DFL.PanelSectionRow, null, h("div", { role: "status", style: { fontSize: "12px", lineHeight: "1.4" } }, notice)) : null,
     h(DFL.PanelSectionRow, null, h("div", { style: { fontSize: "13px", lineHeight: "1.5", color: "#b8c2cc", whiteSpace: "pre-line" } },

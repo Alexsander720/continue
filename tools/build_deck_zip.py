@@ -20,6 +20,18 @@ def _write_entry(zipped, name, data):
     zipped.writestr(info, data, compress_type=zipfile.ZIP_STORED)
 
 
+def verify_tekken_package(entries, source, prefix):
+    """If this checkout ships Wavu, require its client and complete authored icon set."""
+    if not (source / "py_modules/tekken_wavu.py").is_file():
+        return  # Minimal synthetic fixtures and older source trees.
+    required = ["py_modules/tekken_wavu.py"] + [
+        "assets/game_icons/1778820/tekken_" + name + ".png"
+        for name in ("rank", "power", "rating", "matches")]
+    for name in required:
+        if prefix + name not in entries:
+            raise ValueError("Wavu package missing " + name)
+
+
 def build(root: Path, version: str, candidate: str = "") -> tuple[Path, Path]:
     version = version.removeprefix("v")
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
@@ -65,6 +77,10 @@ def build(root: Path, version: str, candidate: str = "") -> tuple[Path, Path]:
             for name in ("LICENSE", "NOTICE.md"):
                 entries["Continue/" + name] = (root / name).read_bytes()
             entries["Continue/RELEASE.json"] = (json.dumps({"version": version, "channel": "public"}, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+            verify_tekken_package(entries, source, "Continue/")
+            guide = root / "docs/tekken-wavu.md"
+            if guide.is_file():
+                entries["Continue/docs/tekken-wavu.md"] = guide.read_bytes()
             for name, data in sorted(entries.items()):
                 _write_entry(zipped, name, data)
         with zipfile.ZipFile(temporary) as zipped:

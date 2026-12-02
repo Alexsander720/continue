@@ -15,6 +15,22 @@
       "street_cred": "Reputación",
       "finished_quests": "Misiones completadas",
       "play_seconds": "Tiempo de juego"
+    },
+    "tekken_8": {
+      "tekken_rank": "Rango",
+      "tekken_power": "Poder de Tekken",
+      "tekken_rating": "Puntuaci?n Wavu Glicko-2",
+      "tekken_matches": "Victorias clasificatorias recientes"
     }
+  },
+  "ui": {
+    "tekken_wavu_title": "TEKKEN 8 (Wavu)",
+    "tekken_wavu_enabled": "Tarjeta clasificatoria de TEKKEN 8 (Wavu Wank)",
+    "tekken_wavu_id": "ID de Tekken",
+    "tekken_wavu_privacy": "Opcional: consulta el sitio p?blico wank.wavu.wiki con tu ID de Tekken (cach? de 30 min)",
+    "tekken_wavu_refresh": "Actualizar tarjeta clasificatoria",
+    "tekken_wavu_source": "Wavu Wank (repeticiones clasificatorias)",
+    "tekken_wavu_stale": "Datos en cach?; actualizaci?n no disponible",
+    "tekken_wavu_unavailable": "Datos de repeticiones clasificatorias no disponibles"
   }
 }

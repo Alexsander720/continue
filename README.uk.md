@@ -344,3 +344,11 @@ Continue? безкоштовний і таким залишиться. Якщо 
 **Continue? by Doctor_Nerd — https://github.com/Alexsander720/continue**
 
 <div align="center"><sub>Зроблено в Україні, автор — Doctor_Nerd · <a href="https://github.com/Alexsander720">@Alexsander720</a></sub></div>
+
+## Необов'язкова рейтингова картка TEKKEN 8
+
+На Steam Deck і ПК Big Picture доступна картка Wavu Wank: записані ранг,
+сила Tekken, основний персонаж, рейтинг Glicko-2 і частка перемог в останніх
+рейтингових боях. Типово вимкнена. Знайдіть власний Tekken ID в ігровому профілі,
+збережіть його в налаштуваннях та увімкніть інтеграцію. Запити йдуть лише на публічний
+сервер Wavu; кеш зберігається 30 хвилин. [Налаштування та приватність](docs/tekken-wavu.md).

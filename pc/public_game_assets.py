@@ -30,7 +30,7 @@ ALLOWED_APPIDS = frozenset({
     2149010, 860510, 2651280, 2129530, 108710, 524220, 532210, 2420110,
     1903340, 2172010, 2124490, 1689620, 1426210, 990080, 1874000, 2322010,
     2531310, 1659420, 541570, 4358690, 1313140, 504230, 1091500,
-    1850570, 3280350,  # Visual assets only; does not enable gated save readers.
+    1778820, 1850570, 3280350,  # Visual assets only; does not enable gated save readers.
 })
 
 ALLOWED_EXTS = frozenset({".png", ".svg", ".jpg", ".jpeg", ".webp"})

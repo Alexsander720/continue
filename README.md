@@ -346,3 +346,11 @@ Game names, logos, artwork and footage retain their owners' rights; the code lic
 **Continue? by Doctor_Nerd — https://github.com/Alexsander720/continue**
 
 <div align="center"><sub>Made in Ukraine by Doctor_Nerd · <a href="https://github.com/Alexsander720">@Alexsander720</a></sub></div>
+
+## Optional TEKKEN 8 ranked card
+
+Steam Deck and PC Big Picture support an opt-in Wavu Wank card with recorded rank,
+Tekken Power, main character, Glicko-2 rating and recent ranked winrate. It is off
+by default. Enter your own Tekken ID from your in-game player profile and enable
+the integration in settings. Only the public Wavu host is queried; results are
+cached for 30 minutes. [Setup and privacy details](docs/tekken-wavu.md).
