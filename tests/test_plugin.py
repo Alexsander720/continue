@@ -66,6 +66,23 @@ async def exercise_plugin(root, temporary):
         if result is not None and not isinstance(result, dict):
             raise AssertionError(f"deck_saves.read({appid}) returned invalid type")
         json.dumps(result, allow_nan=False)
+    # The explicit community export shares only anonymous metadata, with local
+    # fixture saves and no transport. It is separate from diagnostic reports.
+    (temporary / 'Desktop').mkdir(exist_ok=True)
+    cloud = temporary / 'Steam/userdata/42/123/remote'
+    cloud.mkdir(parents=True)
+    (cloud / 'private-player-slot.sav').write_bytes(b'fixture save')
+    with mock.patch.object(_common, 'steam_libraries', return_value=[temporary / 'Steam']):
+        bundle = await asyncio.wait_for(plugin.collect_save_request_bundle('123'), 5)
+    if not bundle.get('ok') or bundle.get('file_count') != 1:
+        raise AssertionError('Explicit save request did not collect the fixture')
+    if str(temporary) in json.dumps(bundle) or 'private-player' in json.dumps(bundle):
+        raise AssertionError('Save request summary exposed source identity')
+    if not (temporary / 'Desktop' / bundle['archive']).is_file():
+        raise AssertionError('Save request archive was not exported')
+    invalid = await plugin.collect_save_request_bundle('../123')
+    if invalid.get('ok'):
+        raise AssertionError('Save request accepted an invalid AppID')
     await asyncio.wait_for(plugin._unload(), 5)
     print(json.dumps({"methods": len(outputs), "readers": len(deck_saves.READERS), "hub_cards": outputs["get_status"].get("hub_cards", 0)}))
 

@@ -1,53 +1,48 @@
 # Continue? roadmap
 
-The current release is **0.1.4** (with `continue-deck-0.1.4.zip` and `continue-pc-0.1.4-r19.zip`). The registry contains 23 active readers (22 games) and 3 reserved stubs; only the active readers ship, with 30 runtime name tables. The media cache budget is 1 / 2 / 4 / 8 GB on Deck and a shared 2 / 4 / 8 / 16 GB for backgrounds, music and private media tools on PC.
+The current release is **v0.1.7** (2026-12-01): `continue-deck-0.1.7.zip` and `continue-pc-0.1.7.zip`, each with a matching SHA-256 checksum. There are **24 active readers**, including Sally Face (v0.1.5) and the community-contributed Graveyard Keeper 2 (v0.1.6). See the [supported-game table](../README.md#games) for field coverage and platform limits; Hogwarts Legacy remains PC-only because its Oodle decoder is unavailable in Decky Python.
 
-## Available in the 0.1.4 candidate
+## Released in v0.1.7
 
-- Installable Decky ZIP (`continue-deck-0.1.4.zip`), and a Windows Big Picture package (`continue-pc-0.1.4-r19.zip` with `setup.cmd` and matching checksum files).
-- Save reading with 23 active readers (22 games), backed by real-save golden stages; 3 reserved stubs are not shipped. Game and save names come only from demonstrated sources.
-- English, Ukrainian, and Russian interface; game/save names only from demonstrated sources.
-- Per-game Steam, YouTube, local-recording, or artwork background choice.
-- Separate consent for YouTube trailers and theme music.
-- Light/Balanced/Maximum media presets; quality ceiling up to 4K on PC; Deck cache 1/2/4/8 GB, shared PC cache 2/4/8/16 GB.
-- Live background on game pages and optional Steam Home integration.
-- Optional brightness bar.
-- Daily update discovery; Decky performs installation only when the ZIP and SHA-256 are both present.
-- Sanitized tester-report preview and ZIP export.
-- Deterministic golden reader tests and public build/smoke/clean-device/fuzz harnesses.
+- Seven interface languages following Steam: `en`, `ru`, `uk`, `de`, `es`, `pt-br`, `zh-cn`. Reader names still require evidence from localized game files and may fall back to proven English.
+- Hogwarts Legacy location and tracked quest; Inscryption Kaycee's Mod region; Slay the Spire names in all seven languages.
+- A hint when a supported game has no save, bounded backend concurrency, and UI/backend read deadlines.
+- Fuzz hardening across all 24 readers: 49 edge cases fixed, bounded reads, linked-ancestor rejection, and invalid AppID handling.
+- Read-only Windows diagnostics in `pc/diagnose.ps1`, with report identity/path redaction.
+- Shared stdlib decoding helpers in `plugin/py_modules/ddsaves/_engines.py`.
+- Live `bubblewrap` sandbox CI on Ubuntu 24.04, plus interface language parity and local-link checks. Linux readers use read-only sandbox mounts when bubblewrap and user namespaces are available; fallback is explicit.
 
-## Added in this test candidate
-
-- Standalone Deck music setup with private tools tested in isolated Linux (WSL), volume and playback locations, per-game Auto/None, battery-aware audio preparation and explicit downloader update/rollback. The tool/download pipeline was also run in a temporary folder on the physical Deck; playback through the installed plugin in Game Mode still needs physical acceptance.
-- Recoverable music retries and Windows uninstall/retained-data recovery.
-
-## Still to verify before release
-
-- Acceptance of the 0.1.4 candidate with a physical controller: focus and D-pad navigation, confirm/back behavior, moving between games, backgrounds and music.
-- Real Steam Deck hardware: installing the new ZIP, portraits and icons, controller use, suspend/resume, the SD-card library, update and rollback. The Deck package was not exercised on hardware in this round.
-- Clean Windows without Python: first run and the Python download, SmartScreen, repair and uninstall. Windows 10 and ARM64 are experimental; the system exercised so far is Windows 11 x64.
-- Live external scenarios: a real 4K source and its playback, a personal SteamGridDB key from entry to artwork restore, public update and rollback. Music downloads for two games have been exercised, but no guarantee covers every YouTube item.
-- Public AI translation: dedicated user connection and authorization if desired (cloud translation APIs are not implemented in the public build; base descriptions are retrieved directly from Steam).
-- Cache eviction, low-disk behavior, partial downloads, consent withdrawal, and fallback to a still image still need hardware confirmation.
-
-## Windows / Big Picture status
-
-The Windows package is released as a public alpha (`continue-pc-0.1.4-r19.zip`): per-user setup without administrator rights, repair, status, update rollback and uninstall were exercised with real Steam Big Picture on Windows 11 x64. The [PC guides](install-pc.md) and [quick install](quick-install.md) provide working installation instructions. Clean-device acceptance on Windows without Python, on Windows 10, and on ARM64 is ongoing, as are controller and TV-layout checks.
+Earlier releases already provide game-page cards, per-game backgrounds, separate consent for YouTube and theme music, Light/Balanced/Maximum presets, cache limits, Steam Home integration, a brightness bar, and sanitized tester-report previews. The [changelog](../CHANGELOG.md) records the release boundaries.
 
 ## Distribution
 
-There is no Decky Store submission planned. The alpha is distributed through GitHub Releases, with update discovery from inside the plugin. The public PC package is released alongside the Deck build starting with v0.1.4.
+Continue? is distributed through direct [GitHub Releases](https://github.com/Alexsander720/continue/releases/latest) ZIP downloads. Deck installation uses Decky's developer URL/ZIP flow; the PC ZIP supplies the Windows installer. Update discovery requires release assets and checksums.
 
-## After the alpha stabilizes
+There is **no Decky Store submission**: the store's LLM-code policy excludes this project's development workflow. See the [store policy and technical checklist](decky-store-checklist.md). This does not change the project's technical/security checks.
 
-- Expand reader coverage only when the five-part evidence gate is met: correct save selection, structural decode, at least three ordered stages from one playthrough, semantic correlation, and names from save/game files.
-- Add more accessible in-plugin diagnostics and clearer per-source failure explanations.
-- Add release rollback guidance after testing how current Decky versions handle it.
+## Next milestones
+
+- **Universal Steam card / Resume Notes:** useful context for games without a proven save reader, with user-written notes kept distinct from decoded facts.
+- **Community save-request bundler:** collect bounded, local save samples and anonymous metadata for [game requests](https://github.com/Alexsander720/continue/discussions/6). The [contribution guide](add-a-game.md) documents the new CLI; no upload happens automatically. Validate discovery with more community layouts.
+- **Linux Desktop Big Picture:** an experimental standalone user-service installer for systems without Decky, including Bazzite, ChimeraOS, Arch and Ubuntu Desktop. The [Linux guide](install-linux.md) describes setup and limits; live Steam/controller acceptance remains outstanding.
+- **More seven-language reader tables:** expand source-backed names beyond the interface, without inventing translations absent from game files.
+- Expand reader coverage only with ordered save stages, semantic checks and source-backed names. Make missing-save, sandbox fallback and media failures easier to diagnose.
+
+The bundler and Linux installer are development additions after v0.1.7; they are not present in the already-published v0.1.7 ZIPs.
 
 ## Reader candidates currently blocked
 
-- **Sally Face:** the available stages do not prove a scene-to-episode mapping across the required progression.
-- **Alice: Madness Returns:** the gathered saves are from different authors/sources and do not form three ordered stages from one playthrough; the current byte scan is heuristic.
-- **Black Myth: Wukong, Sifu, and Ghost of Tsushima:** the Round 8 research handoff did not mark their evidence ready for implementation.
+- **Fran Bow:** waiting for sequential saves from one playthrough to prove progression.
+- **Alice: Madness Returns:** collected saves are from different authors/sources rather than ordered stages of one playthrough; the byte scan remains heuristic.
+- **Black Myth: Wukong, Sifu and Ghost of Tsushima:** the research handoff did not mark their evidence ready for implementation. They remain candidates, not promised readers.
 
-Nothing in this roadmap is a compatibility promise. Released behavior is documented in [CHANGELOG](../CHANGELOG.md), [README](../README.md), the [Steam Deck install guide](install-deck.md), and the [PC install guide](install-pc.md).
+Sally Face is released and is no longer blocked. ENSLAVED, LEGO Harry Potter and Bleach remain excluded from the public build.
+
+## Acceptance still needed
+
+- Linux Desktop: live Steam injection, controller focus/navigation, suspend/resume, native and Flatpak Steam layouts, and distribution-specific systemd sessions. Flatpak filesystem access may need manual configuration.
+- Steam Deck: fresh install/update/rollback, controller behavior, SD-card saves, media fallback and consent withdrawal on current hardware/client versions.
+- Windows: clean-device setup without Python, Windows 10/ARM64, varied antivirus suites, low disk and rollback. The documented live baseline is Windows 11 x64.
+- External media sources and cache/battery behavior need ongoing real-device checks; automated tests do not guarantee every source or client version.
+
+Released behavior and known limits live in the [README](../README.md), [Deck guide](install-deck.md), [PC guide](install-pc.md), and [changelog](../CHANGELOG.md).

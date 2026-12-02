@@ -1,4 +1,4 @@
-"""Continue? public Windows Big Picture service. Packaged as pc/gamehub_bp.py.
+"""Continue? public Desktop Big Picture service. Packaged as pc/gamehub_bp.py.
 
 This entrypoint requires an application RELEASE.json. It never imports the
 owner's service or hub. Commands: run, stop, status [--json], bundle.
@@ -48,8 +48,23 @@ def write_json(path, value):
     os.replace(tmp, path)
 
 
+def is_windows():
+    return sys.platform == 'win32'
+
+
+def default_root():
+    if is_windows():
+        return Path(os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData/Local') / 'Continue'
+    return Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share') / 'continue-bp'
+
+
 def steam_registry_path():
     """Thin read-only wrapper; fixtures supply Config.steam explicitly."""
+    if not is_windows():
+        home = Path.home()
+        candidates = [home / '.local/share/Steam', home / '.steam/steam',
+                      home / '.var/app/com.valvesoftware.Steam/.local/share/Steam']
+        return next((p for p in candidates if (p / 'steamapps').is_dir()), candidates[0])
     import winreg
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Valve\Steam') as key:
         return Path(winreg.QueryValueEx(key, 'SteamPath')[0])
@@ -58,7 +73,7 @@ def steam_registry_path():
 class Config:
     def __init__(self, app, root=None, steam=None, cdp_port=8080, media_port=8793):
         self.app = Path(app).resolve()
-        self.root = Path(root or Path(os.environ['LOCALAPPDATA']) / 'Continue').resolve()
+        self.root = Path(root or default_root()).resolve()
         marker = read_json(self.app / 'RELEASE.json')
         if marker.get('channel') != 'public' or not re.fullmatch(r'\d+\.\d+\.\d+', str(marker.get('version', ''))):
             raise ValueError('A public RELEASE.json is required')
@@ -379,7 +394,7 @@ class Backend:
               'set_game_source', 'refresh_media', 'set_media_context', 'clear_media_cache', 'install_ytdlp',
               'check_update', 'preview_tester_report', 'save_tester_report', 'ensure_blank_movie', 'get_protondb', 'get_theme',
               'get_card_fields', 'get_pc_media_status', 'media_job_status', 'update_music_loader',
-              'get_resume_note', 'set_resume_note', 'get_universal_facts'}
+              'get_resume_note', 'set_resume_note', 'get_universal_facts', 'collect_save_request_bundle'}
 
     def __init__(self, config):
         self.config = config
@@ -663,6 +678,9 @@ class Backend:
                 return result
 
             async def check_update(self, force=False):
+                if not is_windows():
+                    return {'available': False, 'current': config.version, 'latest': None,
+                            'message': 'Update Linux manually with install_linux.sh'}
                 from public_update import PublicUpdater
                 return await asyncio.get_running_loop().run_in_executor(None, lambda: PublicUpdater(config.root).check(bool(force)))
 
@@ -966,7 +984,9 @@ def _serve_locked(config, stop_event=None):
             finally:
                 update_busy.clear()
 
-        next_update = time.monotonic() + 60
+        # The public automatic updater installs Windows packages and lifecycle tasks.
+        # Linux installs are updated explicitly by rerunning install_linux.sh.
+        next_update = time.monotonic() + 60 if is_windows() else float('inf')
         url_seen = None
         while not stop_event.is_set():
             if time.monotonic() >= next_update and not update_busy.is_set():
@@ -1081,7 +1101,7 @@ def main():
     parser.add_argument('--media-port', type=int, default=8793)
     parser.add_argument('--json', action='store_true')
     args = parser.parse_args()
-    root = args.root or Path(os.environ['LOCALAPPDATA']) / 'Continue'
+    root = args.root or default_root()
     if args.command == 'stop':
         return 0 if stop_service(root) else 1
     if args.command == 'status':

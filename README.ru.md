@@ -14,7 +14,7 @@
 
 Continue? превращает статичную страницу игры на **Steam Deck** (Decky Loader) и в **Windows Big Picture** в живой титульный экран: за логотипом крутится твоя запись Steam Game Recording или трейлер, а карточка офлайн читает последнее сохранение и показывает главу, локацию, цель и собранные предметы.
 
-[Установка на Steam Deck](docs/install-deck.ru.md) · [Установка на Windows ПК](docs/install-pc.ru.md) · [Быстрая установка](docs/quick-install.ru.md) · [Последний релиз (`v0.1.7`)](https://github.com/Alexsander720/continue/releases/latest) · [Интерактивное демо на сайте](https://alexsander720.github.io/continue/)
+[Установка на Steam Deck](docs/install-deck.ru.md) · [Установка на Windows ПК](docs/install-pc.ru.md) · [Linux Desktop (экспериментально)](docs/install-linux.md) · [Быстрая установка](docs/quick-install.ru.md) · [Последний релиз (`v0.1.7`)](https://github.com/Alexsander720/continue/releases/latest) · [Интерактивное демо на сайте](https://alexsander720.github.io/continue/)
 
 > **Хочешь добавить свою игру?** Скинь 2–4 сохранения из одного прохождения в [GitHub Discussions](https://github.com/Alexsander720/continue/discussions) или собери читатель сам (вручную или с ИИ) по [гайду за 15 минут](docs/add-a-game.md).
 

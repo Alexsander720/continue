@@ -913,6 +913,17 @@ class Plugin:
             except Exception as exc:
                 return {"ok": False, "error": f"{type(exc).__name__}: {exc}"[:240]}
 
+    async def collect_save_request_bundle(self, appid):
+        """Explicit local export only; does not upload or modify save directories."""
+        import save_request_bundle
+        try:
+            return await asyncio.get_running_loop().run_in_executor(
+                None, save_request_bundle.collect_bundle, appid)
+        except ValueError as error:
+            return {"ok": False, "error": str(error)}
+        except OSError:
+            return {"ok": False, "error": "Cannot read saves or write bundle; check Desktop/Downloads and existing ZIPs"}
+
     async def preview_tester_report(self):
         if not self._is_standalone():
             return {"ok": False, "standalone": False}

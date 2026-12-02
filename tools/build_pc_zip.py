@@ -20,6 +20,7 @@ PC_ALLOWLIST = (
     "bp_prelude.js",
     "bp_suffix.js",
     "gamehub_bp.py",
+    "collect_save.py", "install_linux.sh",
     "hltb_stdlib.py",
     "install.ps1",
     "pc_cdp.py",
@@ -134,7 +135,7 @@ def build(root: Path, version: str, candidate: str = "") -> tuple[Path, Path]:
         entries["Continue/setup.cmd"] = b'@echo off\ncall "%~dp0pc\\setup.cmd"\n'
 
         # 4. Docs
-        for name in ("install-pc.md", "install-pc.ru.md", "install-pc.uk.md", "pc-first-start.md", "pc-first-start.ru.md", "pc-first-start.uk.md"):
+        for name in ("install-pc.md", "install-pc.ru.md", "install-pc.uk.md", "install-linux.md", "add-a-game.md", "pc-first-start.md", "pc-first-start.ru.md", "pc-first-start.uk.md"):
             entries[f"Continue/docs/{name}"] = (docs_source / name).read_bytes()
 
         with zipfile.ZipFile(temporary, "w", zipfile.ZIP_STORED) as zipped:

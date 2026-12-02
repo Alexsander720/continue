@@ -64,6 +64,24 @@ See `games/graveyard_keeper_2/` for a clean real-world community reader example 
 
 ---
 
+## Collect a Save-Request Bundle
+
+To request support without writing a reader, use the collector from a complete checkout or a future PC package (the published v0.1.7 ZIPs predate it):
+
+```bash
+python pc/collect_save.py 123456 --dry-run
+python pc/collect_save.py 123456 --out ~/Downloads
+python pc/collect_save.py 123456 --save-dir /path/to/game-saves --out ~/Downloads
+```
+
+Replace `123456` with the game's Steam AppID. On Windows use `py` if needed and quote paths with spaces. `--out` must already exist; otherwise Desktop/Downloads is chosen. `--save-dir` replaces discovery and is also useful for native Linux saves.
+
+Discovery checks Steam libraries' `userdata/<account>/<appid>/remote` and Proton `compatdata/<appid>/pfx/drive_c/users/steamuser/{AppData,Documents,Saved Games}`. On Windows it also checks game-name/AppID folders in Documents, Saved Games and AppData (including publisher subfolders). This is a heuristic: use an explicit directory if discovery misses your game or selects settings. Symlinks/junctions, caches, shaders and logs are skipped. Selection fails above **200 save files or 32 MiB**, rather than silently dropping stages; the final ZIP is also capped at 32 MiB.
+
+The output is `continue-save-request-<appid>.zip`, containing `MANIFEST.json` (AppID, sanitized game name if installed, platform, anonymous relative paths, sizes and SHA-256 hashes), `saves/`, and sharing instructions. Original filenames are replaced with numbered paths so usernames, SteamIDs and home paths stay out of metadata. Save contents are copied unchanged and may contain personal data: review them before posting. No automatic upload occurs. `--dry-run` returns the same anonymous file listing without writing anything. An existing bundle is never overwritten; move/rename it or choose another output folder for each stage.
+
+Post the reviewed bundle in [game requests, Discussion #6](https://github.com/Alexsander720/continue/discussions/6). Include **2–3 stages from one playthrough**, in order, with a short description of what changed. The backend also offers the explicit `collect_save_request_bundle(appid)` helper for local Desktop/Downloads export; it returns only a redacted summary.
+
 ## Engine Save Formats Cheat Sheet
 
 All shipped readers live in `plugin/py_modules/ddsaves/` and share read-only helpers in `plugin/py_modules/ddsaves/_common.py` (`empty`, `fact`, `finish`, `newest`, `proton_user`, `deck_home`, `steam_userdata`, `read_bytes`, `zlib`, `msgpack`).
