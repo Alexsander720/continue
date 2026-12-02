@@ -120,7 +120,7 @@ The plugin reads saves and never writes them. Its display is based on the last s
 
 The fields below come from the committed golden snapshots. Values that are absent in a fixture are not invented.
 
-The v0.2.0 tree includes **29 built-in save readers + opt-in TEKKEN 8 (Wavu) + Community JSON readers + Universal Card for any Steam game**. Resume Notes and controls reminders work for any game.
+The v0.2.0 tree includes **30 built-in save readers + opt-in TEKKEN 8 (Wavu) + Community JSON readers + Universal Card for any Steam game**. Resume Notes, per-game card field customization and controls reminders work for any game.
 
 |   | Game | Proven fields shown by the golden snapshots |
 | :-: |---|---|
@@ -131,6 +131,7 @@ The v0.2.0 tree includes **29 built-in save readers + opt-in TEKKEN 8 (Wavu) + C
 | — | Cyberpunk 2077 | level, street cred, finished-quest tokens, play time (5 sequential public stages; metadata only) |
 | — | Hades (`1145360`) | runs, allocated Darkness, active Heat (7 sequential public stages; header only) |
 | — | Stardew Valley (`413150`) | season/day, gold, play time (2 consecutive days; SaveGameInfo metadata) |
+| — | Dead Cells (`588650`) | runs, lifetime cells earned, lifetime gold earned (7 consecutive `user_0.dat` stages) |
 | <img src="site/media/2322010/cover.jpg" width="40" alt=""> | God of War Ragnarök† | place, objective; hacksilver, play time, Nornir Chests, and Nine Realms favors (including journal Odin's Ravens) |
 | — | Graveyard Keeper 2 | day, graveyard quality, church quality and town happiness (community reader by `@Guacam-Ole`) |
 | <img src="site/media/367520/cover.jpg" width="40" alt=""> | Hollow Knight | place; completion, time, geo, masks, nail, spells, abilities, charms, grubs, dreamers |
@@ -165,7 +166,7 @@ Alice: Madness Returns is not registered: the available material did not prove a
 
 The plugin interface is translated into English, Ukrainian, Russian, German, Spanish, Brazilian Portuguese, and Simplified Chinese (following Steam's language automatically). Reader output is more conservative: names must be demonstrated by the save or by localized game files. This means a field can remain in English when the installed game data does not contain a proven localized string. Uncharted is such a case: the archive marked `uke` contains English, so its Ukrainian reader output intentionally uses verified English chapter text.
 
-All 29 public save readers have been audited across all 7 interface languages: EN, DE, ES, PT-BR and ZH-CN output is verified Cyrillic-free — no Cyrillic characters leak into non-Cyrillic language output from any reader.
+All 30 public save readers have been audited across all 7 interface languages: EN, DE, ES, PT-BR and ZH-CN output is verified Cyrillic-free — no Cyrillic characters leak into non-Cyrillic language output from any reader.
 
 <a id="install"></a>
 
@@ -195,7 +196,7 @@ The website is a curated demonstration, not a Steam connection:
 python tools/preview.py
 ```
 
-Open <http://127.0.0.1:8811/>. No Steam account or installed game is needed. The 20 interactive examples are fixed snapshots; the supported-reader catalog contains 29 public-alpha games.
+Open <http://127.0.0.1:8811/>. No Steam account or installed game is needed. The 20 interactive examples are fixed snapshots; the supported-reader catalog contains 30 public-alpha games.
 
 <a id="evidence"></a>
 
