@@ -14,6 +14,7 @@ PC_ALLOWLIST = (
     "bp_prelude.js",
     "bp_suffix.js",
     "gamehub_bp.py",
+    "collect_save.py", "install_linux.sh",
     "hltb_stdlib.py",
     "install.ps1",
     "pc_cdp.py",
@@ -67,7 +68,7 @@ def create_fixture(root: Path):
 
     docs = root / "docs"
     docs.mkdir(parents=True, exist_ok=True)
-    for name in ("install-pc.md", "install-pc.ru.md", "install-pc.uk.md", "pc-first-start.md", "pc-first-start.ru.md", "pc-first-start.uk.md"):
+    for name in ("install-pc.md", "install-pc.ru.md", "install-pc.uk.md", "install-linux.md", "add-a-game.md", "pc-first-start.md", "pc-first-start.ru.md", "pc-first-start.uk.md"):
         (docs / name).write_text(f"# doc {name}\n", encoding="utf-8", newline="\n")
 
     (root / "LICENSE").write_text("synthetic license\n", encoding="utf-8", newline="\n")
@@ -121,6 +122,8 @@ class PcBuildTests(unittest.TestCase):
                 self.assertIn("Continue/docs/install-pc.md", names)
                 self.assertIn("Continue/docs/install-pc.ru.md", names)
                 self.assertIn("Continue/docs/install-pc.uk.md", names)
+                self.assertIn("Continue/docs/install-linux.md", names)
+                self.assertIn("Continue/docs/add-a-game.md", names)
 
                 # PC allowlist exactly 13
                 pc_names = {name for name in names if name.startswith("Continue/pc/")}

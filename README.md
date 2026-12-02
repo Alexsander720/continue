@@ -14,7 +14,7 @@
 
 Continue? turns a static Steam game page on **Steam Deck** (Decky Loader) and **Windows Big Picture** into a live title screen: your own Steam Game Recording clip or trailer plays behind the logo while the card shows your last proven chapter, location, objective, and collectibles read offline from your local save.
 
-[Install on Steam Deck](docs/install-deck.md) · [Install on Windows PC](docs/install-pc.md) · [Quick install](docs/quick-install.md) · [Latest release (`v0.1.7`)](https://github.com/Alexsander720/continue/releases/latest) · [Interactive site demo](https://alexsander720.github.io/continue/)
+[Install on Steam Deck](docs/install-deck.md) · [Install on Windows PC](docs/install-pc.md) · [Linux Desktop (experimental)](docs/install-linux.md) · [Quick install](docs/quick-install.md) · [Latest release (`v0.1.7`)](https://github.com/Alexsander720/continue/releases/latest) · [Interactive site demo](https://alexsander720.github.io/continue/)
 
 > **Want your favorite game added?** Drop 2 to 4 saves from one playthrough in [GitHub Discussions](https://github.com/Alexsander720/continue/discussions), or build a reader yourself (human or AI-assisted) with the [15-minute Add a Game guide](docs/add-a-game.md).
 
