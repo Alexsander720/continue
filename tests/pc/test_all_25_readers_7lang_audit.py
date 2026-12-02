@@ -1,10 +1,10 @@
-"""Comprehensive 7-language audit for all 29 public readers and _labels.json.
+"""Comprehensive 7-language audit for all 30 public readers and _labels.json.
 
 Verifies:
   1. _labels.json has 100% 7-language key parity; en/de/es/pt-br/zh-cn are
      Cyrillic-free; every value is non-empty.
   2. cult_of_the_lamb.json labels table has the same guarantees.
-  3. All 29 public reader modules (.py files in ddsaves/ not starting with _)
+  3. All 30 public reader modules (.py files in ddsaves/ not starting with _)
      can be imported.
   4. Each reader's read() returns a dict with the standard keys when called
      with a nonexistent path (no crash, no exception leaking as an error).
@@ -148,10 +148,12 @@ class LabelsParity(unittest.TestCase):
                     self.assertEqual(values['uk'], values['en'])
 
     def test_new_readers_produce_localized_non_cyrillic_labels(self):
-        from ddsaves import celeste, cyberpunk2077
+        from ddsaves import celeste, cyberpunk2077, dead_cells
+        import base64
         fixtures = [
+            (dead_cells, 'user_0.dat', base64.b64decode('3q3OEQEwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMjAxOC0wOC0wNk8AAAB4nFvCwMDA4hERzMgaWpxaxMDQ+PXaFi4QM7gksaSYgTEseWoZQ17DC2YGBkYW9tLi1CLPFKGk/OLioNK8VMfkksyyxJLUFC6QBFgHCyMjG0J/w0uQPlbWotK8Yp7k1JycYtfEorzUFO70/JwUCJMPJOecn1uQk1qSmsLKCAIN7deEGBiY2Bv2MzAwNBheYUAADiQ2AOtWNJE='), 3),
             (celeste, '0.celeste', b'<SaveData><TotalStrawberries>7</TotalStrawberries><TotalDeaths>407</TotalDeaths><Time>70622590000</Time><LastArea ID="3" Mode="Normal"/></SaveData>', 3),
-            (cyberpunk2077, 'metadata.9.json', b'{"Data":{"metadata":{"level":20,"streetCred":35,"finishedQuests":"a b c","playTime":72930}}}', 4),
+            (cyberpunk2077, 'metadata.9.json', b'{"Data":{"metadata":{"level":20,"streetCred":35,"finishedQuests":"a b c","playTime":73030}}}', 4),
         ]
         with tempfile.TemporaryDirectory() as temporary:
             for module, filename, payload, count in fixtures:
@@ -167,9 +169,9 @@ class LabelsParity(unittest.TestCase):
 
 
 class ReadersImport(unittest.TestCase):
-    def test_all_29_public_readers_importable(self):
-        self.assertEqual(len(PUBLIC_READERS), 29,
-                         f"Expected 29 public readers, found {len(PUBLIC_READERS)}: {PUBLIC_READERS}")
+    def test_all_30_public_readers_importable(self):
+        self.assertEqual(len(PUBLIC_READERS), 30,
+                         f"Expected 30 public readers, found {len(PUBLIC_READERS)}: {PUBLIC_READERS}")
         for name in PUBLIC_READERS:
             with self.subTest(reader=name):
                 mod = importlib.import_module(f"ddsaves.{name}")
@@ -190,7 +192,7 @@ class ReadersEmptyStructure(unittest.TestCase):
         self.assertIsInstance(result["progress"], dict,
                               f"{name}.read() progress is not a dict")
 
-    def test_all_29_readers_return_valid_empty_structure(self):
+    def test_all_30_readers_return_valid_empty_structure(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             nonexistent = Path(tmpdir) / "nonexistent_save_file.sav"
             for name in PUBLIC_READERS:

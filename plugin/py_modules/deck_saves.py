@@ -177,6 +177,7 @@ READERS = {
     541570: sally_face,
     4358690: graveyard_keeper_2,
     1145360: _plain("hades"),
+    588650: _plain("dead_cells"),
     413150: _plain("stardew_valley"),
     504230: _plain("celeste"),
     1091500: _plain("cyberpunk2077"),

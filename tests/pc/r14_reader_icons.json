@@ -931,5 +931,28 @@
     ],
     "stages": 2,
     "positive": 2
+  },
+  "588650": {
+    "slug": "dead_cells",
+    "reader_sha256": "cf5c12fac0213a8f1ad4b55e40a79381231d436071b413f81626df7c324299ac",
+    "facts": [
+      {
+        "id": "runs",
+        "label": "Runs",
+        "icon": "runs"
+      },
+      {
+        "id": "cells_earned",
+        "label": "Cells earned",
+        "icon": "cells_earned"
+      },
+      {
+        "id": "gold_earned",
+        "label": "Gold earned",
+        "icon": "gold_earned"
+      }
+    ],
+    "stages": 7,
+    "positive": 7
   }
 }

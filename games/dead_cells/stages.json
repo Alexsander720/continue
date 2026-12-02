@@ -1,0 +1,48 @@
+{
+  "appid": 588650,
+  "stages": [
+    {
+      "path": "stages/stage_01",
+      "sha256": {
+        "user_0.dat": "78839b8afdab7a8b52811d043782f4a43116d35e63df9646134b7d375711e4f4"
+      }
+    },
+    {
+      "path": "stages/stage_02",
+      "sha256": {
+        "user_0.dat": "13cfa32eedbffd0f6bb45f6ab192f767d7987db597a92de0c74c8453d6d412b8"
+      }
+    },
+    {
+      "path": "stages/stage_03",
+      "sha256": {
+        "user_0.dat": "f4d3d36f377799887ebd1ec2941fa9cf90dd06b87361274da02e43152dad67ee"
+      }
+    },
+    {
+      "path": "stages/stage_04",
+      "sha256": {
+        "user_0.dat": "54cdeaa2f31e501d137b1e67a4188b8d636af71981f2c181a07f91f771ef2895"
+      }
+    },
+    {
+      "path": "stages/stage_05",
+      "sha256": {
+        "user_0.dat": "05ad2b234c02b311570aa97c6e4327987966989410c0af883bca297a5391615a"
+      }
+    },
+    {
+      "path": "stages/stage_06",
+      "sha256": {
+        "user_0.dat": "841246745a6e755a5b65eaa04d007b921393c3db52f6f6b7e81a93ba8e69fc1f"
+      }
+    },
+    {
+      "path": "stages/stage_07",
+      "sha256": {
+        "user_0.dat": "e438bd69768a8c5d6ddc81b2c77e03a87f2a7ea077011dd53345f70100be83b1"
+      }
+    }
+  ],
+  "cross_checks": []
+}

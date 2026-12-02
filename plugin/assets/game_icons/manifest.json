@@ -323,5 +323,10 @@
     "day": "413150/day.png",
     "gold": "413150/gold.png",
     "play_seconds": "413150/play_seconds.png"
+  },
+  "588650": {
+    "runs": "588650/runs.png",
+    "cells_earned": "588650/cells_earned.png",
+    "gold_earned": "588650/gold_earned.png"
   }
 }
