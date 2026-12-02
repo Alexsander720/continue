@@ -1,0 +1,33 @@
+# Game Save Research Blueprints
+
+Each directory under `research/games/<slug>/` holds ground-truth save format research, pure-stdlib decoders, official localization extraction notes, and synthetic CI tests for a game that is **currently BLOCKED awaiting 3+ sequential real playthrough saves from one playthrough** (Continue?'s five-part proof gate).
+
+Nothing in `research/games/` is wired into the shipped runtime (`plugin/py_modules/ddsaves/`). Once real sequential saves are verified against the proof gate, the pack graduates into `games/<slug>/` and into the public runtime.
+
+## Help Unlock These Games
+
+If you play any of the games below and have 2–4 saves from different stages of one playthrough, you can bundle them safely with `pc/collect_save.py <appid>` (or the in-plugin **Collect save for game request** button) and share them in [GitHub Discussions #6](https://github.com/Alexsander720/continue/discussions/6).
+
+| Game | AppID | Pack |
+|---|---:|---|
+| Balatro | 2379780 | `research/games/balatro/` |
+| Black Myth: Wukong | 2358720 | `research/games/black_myth_wukong/` |
+| Celeste | 504230 | `research/games/celeste/` |
+| Cyberpunk 2077 | 1091500 | `research/games/cyberpunk2077/` |
+| Darwin's Paradox | 2989180 | `research/games/darwins_paradox/` |
+| Doki Doki Literature Club Plus! | 1388880 | `research/games/ddlc_plus/` |
+| Dead as Disco | 3404260 | `research/games/dead_as_disco/` |
+| Dead Cells | 588650 | `research/games/dead_cells/` |
+| Dispatch | 2592160 | `research/games/dispatch/` |
+| Hades | 1145360 | `research/games/hades/` |
+| Hades II | 1145350 | `research/games/hades2/` |
+| Hollow Knight: Silksong | 1030300 | `research/games/hollow_knight_silksong/` |
+| Onimusha: Way of the Sword | 2638890 | `research/games/onimusha_way_of_the_sword/` |
+| Stardew Valley | 413150 | `research/games/stardew_valley/` |
+| The Wolf Among Us Remastered | 3884860 | `research/games/wolf_among_us/` |
+
+## Running Research Tests
+
+```console
+python -I tools/run_game_tests.py --root research <slug>
+```

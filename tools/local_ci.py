@@ -54,6 +54,9 @@ def main() -> int:
     for folder in folders:
         run([sys.executable, "-I", "tools/run_game_tests.py", folder.name])
         run([sys.executable, "tools/gate/check_cards.py", "--allow-missing-stages", folder.name])
+    research_folders = sorted(path for path in (ROOT / "research" / "games").glob("*") if path.is_dir())
+    for folder in research_folders:
+        run([sys.executable, "-I", "tools/run_game_tests.py", "--root", "research", folder.name])
     if not folders:
         print("Contribution proof gate: no games/ contributions present; gate behavior tested with synthetic stages", flush=True)
     run([sys.executable, "tools/build_deck_zip.py", version])

@@ -31,7 +31,10 @@ def main():
 
     sys.addaudithook(audit)
     sys.dont_write_bytecode = True
-    sys.path[:0] = [str(folder), str(root / "plugin/py_modules"), str(root)]
+    extra_paths = [str(folder), str(root / "plugin/py_modules"), str(root)]
+    if root != ROOT:
+        extra_paths.extend([str(ROOT / "plugin/py_modules"), str(ROOT)])
+    sys.path[:0] = extra_paths
     suite = unittest.defaultTestLoader.discover(str(folder), pattern="test_reader.py")
     if suite.countTestCases() == 0:
         parser.error("contribution has no reader tests")
