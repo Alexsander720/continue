@@ -756,6 +756,39 @@ const GAMES = [
     "en": { "kicker": "Where you left off", "title": "Episode 5 · Memories and Dreams", "sub": "stop the cult" },
     "uk": { "kicker": "Де зупинився" },
     "ru": { "kicker": "Где остановился", "title": "Эпизод 5 · Воспоминания и сны", "sub": "остановить культ" }
+  },
+  {
+    "id": "1313140",
+    "name": "Cult of the Lamb",
+    "accent": "#c48fb0",
+    "bg": "trailer",
+    "facts": [
+      { "glyph": "book", "l": { "en": "Day", "uk": "День", "ru": "День" }, "value": "42" },
+      { "glyph": "followers", "l": { "en": "Followers", "uk": "Послідовники", "ru": "Последователи" }, "value": "17" },
+      { "glyph": "time", "l": { "en": "Playtime", "uk": "Зіграно", "ru": "Наиграно" },
+        "value": { "en": "5 h 11 min", "uk": "5 год 11 хв", "ru": "5 ч 11 мин" } }
+    ],
+    "snapshot": { "kind": "owner", "date": "2026-12-02" },
+    "en": { "kicker": "Where you left off", "title": "The Lamb's Lands", "sub": "Build the Temple" },
+    "uk": { "kicker": "Де зупинився", "title": "Землі Ягняти", "sub": "Побудуй Храм" },
+    "ru": { "kicker": "Где остановился", "title": "Земли Ягнёнка", "sub": "Построй Храм" }
+  },
+  {
+    "id": "universal_demo",
+    "name": { "en": "Any Steam Game (Universal Card)", "uk": "Будь-яка гра Steam (Унів. картка)", "ru": "Любая игра Steam (Унив. карточка)" },
+    "accent": "#7ab8d9",
+    "bg": "none",
+    "universal_demo": true,
+    "en": { "kicker": "Where you left off", "title": "Any game, zero setup",
+            "sub": "last played · playtime · screenshot",
+            "note": "Reached the final boss on 2nd attempt — keep spamming dodge",
+            "controls": "LT — aim · RT — shoot · Y — dodge" },
+    "ru": { "kicker": "Где остановился", "title": "Любая игра без настройки",
+            "sub": "последний запуск · наиграно · скриншот" },
+    "uk": { "kicker": "Де зупинився", "title": "Будь-яка гра без налаштувань",
+            "sub": "останній запуск · зіграно · скриншот" },
+    "facts": [],
+    "snapshot": null
   }
 ];
 
@@ -977,6 +1010,7 @@ const STR = {
     "sup.soon": "coming soon", "sup.copied": "Copied", "sup.qr": "QR",
     "sup.deck": "Testing the alpha? Use Continue? → Collect a developer report, review it, then attach the ZIP to the alpha issue template.",
     "foot.made": "Made in Ukraine by", "foot.lic": "Code: GPL-3.0",
+    "foot.security": "Security policy",
     "foot.legal": "Game names, logos, music and footage belong to their owners. Not affiliated with Valve.",
     // v0.1.6 first-impression pass: Discussions CTA, Before/After toggle, Graveyard Keeper 2, FAQ q7
     "hero.discuss": "Drop your saves / Request a game",
@@ -1138,6 +1172,7 @@ const STR = {
     "sup.soon": "скоро", "sup.copied": "Скопійовано", "sup.qr": "QR",
     "sup.deck": "Тестуєш альфу? Відкрий Continue? → «Зібрати звіт для розробника», перевір дані й додай ZIP до шаблону Issue.",
     "foot.made": "Зроблено в Україні, автор —", "foot.lic": "Код: GPL-3.0",
+    "foot.security": "Політика безпеки",
     "foot.legal": "Назви, логотипи, музика й відео ігор належать їхнім власникам. Проєкт не пов'язаний з Valve.",
     // v0.1.6 first-impression pass: Discussions CTA, Before/After toggle, Graveyard Keeper 2, FAQ q7
     "hero.discuss": "Надіслати сейви / попросити гру",
@@ -1299,6 +1334,7 @@ const STR = {
     "sup.soon": "скоро", "sup.copied": "Скопировано", "sup.qr": "QR",
     "sup.deck": "Тестируешь альфу? Открой Continue? → «Собрать отчёт для разработчика», проверь данные и приложи ZIP к шаблону Issue.",
     "foot.made": "Сделано в Украине, автор —", "foot.lic": "Код: GPL-3.0",
+    "foot.security": "Политика безопасности",
     "foot.legal": "Названия, логотипы, музыка и видео игр принадлежат их владельцам. Проект не связан с Valve.",
     // v0.1.6 first-impression pass: Discussions CTA, Before/After toggle, Graveyard Keeper 2, FAQ q7
     "hero.discuss": "Скинуть сейвы / попросить игру",

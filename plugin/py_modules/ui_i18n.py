@@ -75,6 +75,9 @@ I18N = {
         "resume_note_placeholder": "На чём остановился…",
         "resume_note_save": "Сохранить",
         "resume_note_clear": "Удалить",
+        "controls_label": "Управление / подсказки",
+        "controls_placeholder": "LT/RT — прицел/выстрел…",
+        "universal_screenshot_label": "Скриншоты Steam",
     },
     "en": {
         "months": ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"),
@@ -138,6 +141,9 @@ I18N = {
         "resume_note_placeholder": "Where I left off…",
         "resume_note_save": "Save",
         "resume_note_clear": "Clear",
+        "controls_label": "Controls / keybinds",
+        "controls_placeholder": "LT/RT — aim/fire…",
+        "universal_screenshot_label": "Steam screenshots",
     },
     "uk": {
         "months": ("січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"),
@@ -201,6 +207,9 @@ I18N = {
         "resume_note_placeholder": "На чому зупинився…",
         "resume_note_save": "Зберегти",
         "resume_note_clear": "Видалити",
+        "controls_label": "Управління / підказки",
+        "controls_placeholder": "LT/RT — приціл/стріл…",
+        "universal_screenshot_label": "Скриншоти Steam",
     },
     "de": {
         "months": ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"),
@@ -264,6 +273,9 @@ I18N = {
         "resume_note_placeholder": "Wo ich aufgehört habe…",
         "resume_note_save": "Speichern",
         "resume_note_clear": "Löschen",
+        "controls_label": "Steuerung / Tasten",
+        "controls_placeholder": "LT/RT — Zielen/Schießen…",
+        "universal_screenshot_label": "Steam-Screenshots",
     },
     "es": {
         "months": ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"),
@@ -327,6 +339,9 @@ I18N = {
         "resume_note_placeholder": "Donde lo dejé…",
         "resume_note_save": "Guardar",
         "resume_note_clear": "Borrar",
+        "controls_label": "Controles / teclas",
+        "controls_placeholder": "LT/RT — apuntar/disparar…",
+        "universal_screenshot_label": "Capturas de Steam",
     },
     "pt-br": {
         "months": ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"),
@@ -390,6 +405,9 @@ I18N = {
         "resume_note_placeholder": "Onde eu parei…",
         "resume_note_save": "Salvar",
         "resume_note_clear": "Limpar",
+        "controls_label": "Controles / teclas",
+        "controls_placeholder": "LT/RT — mirar/atirar…",
+        "universal_screenshot_label": "Capturas do Steam",
     },
     "zh-cn": {
         "months": ("1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"),
@@ -453,6 +471,9 @@ I18N = {
         "resume_note_placeholder": "上次停在哪里…",
         "resume_note_save": "保存",
         "resume_note_clear": "清除",
+        "controls_label": "操控 / 按键",
+        "controls_placeholder": "LT/RT — 瞄准/射击…",
+        "universal_screenshot_label": "Steam 截图",
     },
 }
 

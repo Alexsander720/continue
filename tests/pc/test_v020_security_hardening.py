@@ -359,7 +359,7 @@ def test_notes_failed_replace_preserves_previous_file(tmp_path, monkeypatch):
 
 def test_notes_frontend_passes_text_as_react_child():
     source = (ROOT / "plugin/dist/index.js").read_text(encoding="utf-8")
-    start = source.index('call("get_resume_note"')
+    start = source.index('call("get_resume_entry"')
     end = source.index("function ", start)
     component = source[start:end]
     assert '}, note))' in component
