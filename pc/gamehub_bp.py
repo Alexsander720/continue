@@ -235,8 +235,12 @@ class MediaHandler(BaseHTTPRequestHandler):
                     return
                 body = self.rfile.read(length) if length > 0 else b''
                 data = json.loads(body.decode('utf-8', 'replace'))
-                note = str(data.get('note', data.get('text', '')))
-                controls = str(data.get('controls', ''))
+                if not isinstance(data, dict):
+                    raise ValueError('Expected a note object')
+                note = data.get('note', data.get('text', ''))
+                controls = data.get('controls', '')
+                if not isinstance(note, str) or not isinstance(controls, str):
+                    raise ValueError('Note and controls must be strings')
             except (ValueError, KeyError, UnicodeDecodeError, OverflowError):
                 self.send_error(400)
                 return
@@ -423,7 +427,7 @@ class Backend:
               'set_game_source', 'refresh_media', 'set_media_context', 'clear_media_cache', 'install_ytdlp',
               'check_update', 'apply_pc_update', 'pc_update_status', 'preview_tester_report', 'save_tester_report', 'ensure_blank_movie', 'get_protondb', 'get_theme',
               'get_card_fields', 'get_pc_media_status', 'media_job_status', 'update_music_loader',
-              'get_resume_note', 'set_resume_note', 'get_universal_facts', 'collect_save_request_bundle',
+              'get_resume_note', 'get_resume_entry', 'set_resume_note', 'get_universal_facts', 'get_universal_screenshot', 'collect_save_request_bundle',
               'refresh_tekken_wavu'}
 
     def __init__(self, config):
@@ -1050,8 +1054,7 @@ def _serve_locked(config, stop_event=None):
         backend.stop_event = stop_event
         from resume_notes import ResumeNotes as _ResumeNotes
         server.notes = _ResumeNotes(str(config.data / 'resume_notes.json'))
-        import steam_local_facts as _slf
-        server.screenshot_provider = _slf.read_latest_screenshot_preview
+        server.screenshot_provider = lambda appid: backend.call('get_universal_screenshot', [appid])
         from public_theme_cdp import ThemeInjector
         theme_injector = ThemeInjector(config, backend)
         bundle, version = build_bundle(config)

@@ -801,6 +801,8 @@ const LOCALES = [
 
 // Каталог публичной альфы. Поля соответствуют committed golden-эталонам.
 const CATALOG = [
+  { id: "1145360", name: "Hades", status: "proven", cover: false, f: ["facts", "icons"] },
+  { id: "413150", name: "Stardew Valley", status: "proven", cover: false, f: ["place", "facts", "icons"] },
   { id: "504230", name: "Celeste", status: "proven", cover: false, f: ["place", "facts", "icons"] },
   { id: "1091500", name: "Cyberpunk 2077", status: "proven", cover: false, f: ["facts", "icons"] },
   { id: "108710", name: "Alan Wake", status: "proven", cover: false, f: ["place", "chapter", "facts"] },
@@ -910,7 +912,7 @@ const STR = {
     "pw.hours": "h",
     "nav.games": "Games",
     "cat.kicker": "Supported games", "cat.h2": "Games that already know where you stopped.",
-    "cat.p": "The public alpha ships these 27 readers. New: Celeste (26th) and Cyberpunk 2077 (27th), plus Universal Steam Card & Resume Notes for every game in Steam.",
+    "cat.p": "29 built-in save readers, including Cult of the Lamb, Celeste, Cyberpunk 2077, Hades and Stardew Valley; opt-in TEKKEN 8 (Wavu); Community JSON readers; Universal Card & Resume Notes for any Steam game.",
     "cat.pc": "PC only · unavailable on Deck", "ft.deck_unavailable": "Oodle saves require native ooz; Decky Python has no decoder", "cat.proven": "golden-checked", "cat.check": "fixture unavailable",
     "ft.place": "where you left off", "ft.objective": "current objective", "ft.facts": "facts", "ft.icons": "icons",
     "ft.people": "who is alive", "ft.rec": "your gameplay", "ft.uk": "Ukrainian names",
@@ -1077,7 +1079,7 @@ const STR = {
     "pw.hours": "год",
     "nav.games": "Ігри",
     "cat.kicker": "Підтримувані ігри", "cat.h2": "Ігри, які вже знають, де ти зупинився.",
-    "cat.p": "Публічна альфа містить ці 27 читачів. Нове: Celeste (26) та Cyberpunk 2077 (27), плюс Універсальна Steam-картка та нотатки Resume для кожної гри.",
+    "cat.p": "29 вбудованих читачів, зокрема Cult of the Lamb, Celeste, Cyberpunk 2077, Hades і Stardew Valley; необов’язкова TEKKEN 8 (Wavu); читачі Community JSON; універсальна картка й нотатки Resume для будь-якої гри Steam.",
     "cat.pc": "Лише ПК · недоступно на Deck", "ft.deck_unavailable": "Збереження Oodle потребують нативного ooz; у Python Decky немає декодера", "cat.proven": "перевірено golden", "cat.check": "немає фікстури",
     "ft.place": "де зупинився", "ft.objective": "поточна ціль", "ft.facts": "факти", "ft.icons": "значки",
     "ft.people": "хто живий", "ft.rec": "твій геймплей", "ft.uk": "назви українською",
@@ -1244,7 +1246,7 @@ const STR = {
     "pw.hours": "ч",
     "nav.games": "Игры",
     "cat.kicker": "Поддерживаемые игры", "cat.h2": "Игры, которые уже знают, где ты остановился.",
-    "cat.p": "Публичная альфа содержит эти 27 читателей. Новое: Celeste (26) и Cyberpunk 2077 (27), плюс Универсальная Steam-карточка и заметки Resume для каждой игры.",
+    "cat.p": "29 встроенных читателей, включая Cult of the Lamb, Celeste, Cyberpunk 2077, Hades и Stardew Valley; опциональная TEKKEN 8 (Wavu); читатели Community JSON; универсальная карточка и заметки Resume для любой игры Steam.",
     "cat.pc": "Только ПК · недоступно на Deck", "ft.deck_unavailable": "Сейвы Oodle требуют нативного ooz; в Python Decky нет декодера", "cat.proven": "проверено golden", "cat.check": "нет фикстуры",
     "ft.place": "где остановился", "ft.objective": "текущая цель", "ft.facts": "факты", "ft.icons": "значки",
     "ft.people": "кто жив", "ft.rec": "твой геймплей", "ft.uk": "названия по-украински",

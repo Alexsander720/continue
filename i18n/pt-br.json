@@ -19,8 +19,8 @@
     "tekken_8": {
       "tekken_rank": "Ranque",
       "tekken_power": "Poder Tekken",
-      "tekken_rating": "Pontua??o Wavu Glicko-2",
-      "tekken_matches": "Vit?rias ranqueadas recentes"
+      "tekken_rating": "Pontuação Wavu Glicko-2",
+      "tekken_matches": "Vitórias ranqueadas recentes"
     },
     "hades": {
       "runs": "Tentativas",
@@ -31,16 +31,22 @@
       "day": "Dia",
       "gold": "Ouro",
       "play_seconds": "Tempo de jogo"
+    },
+    "graveyard_keeper_2": {
+      "day": "Dia",
+      "graveyard_quality": "Cemitério",
+      "church_quality": "Igreja",
+      "happiness": "Felicidade"
     }
   },
   "ui": {
     "tekken_wavu_title": "TEKKEN 8 (Wavu)",
-    "tekken_wavu_enabled": "Cart?o ranqueado de TEKKEN 8 (Wavu Wank)",
+    "tekken_wavu_enabled": "Cartão ranqueado de TEKKEN 8 (Wavu Wank)",
     "tekken_wavu_id": "ID de Tekken",
-    "tekken_wavu_privacy": "Opcional: consulta o site p?blico wank.wavu.wiki com seu ID de Tekken (cache de 30 min)",
-    "tekken_wavu_refresh": "Atualizar cart?o ranqueado",
+    "tekken_wavu_privacy": "Opcional: consulta o site público wank.wavu.wiki com seu ID de Tekken (cache de 30 min)",
+    "tekken_wavu_refresh": "Atualizar cartão ranqueado",
     "tekken_wavu_source": "Wavu Wank (replays ranqueados)",
-    "tekken_wavu_stale": "Dados em cache; atualiza??o indispon?vel",
-    "tekken_wavu_unavailable": "Dados de replays ranqueados indispon?veis"
+    "tekken_wavu_stale": "Dados em cache; atualização indisponível",
+    "tekken_wavu_unavailable": "Dados de replays ranqueados indisponíveis"
   }
 }

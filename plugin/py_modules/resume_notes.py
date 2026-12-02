@@ -11,13 +11,16 @@ import re
 import tempfile
 import threading
 import time
+import weakref
 from pathlib import Path
 from typing import Optional
 
 _MAX_CHARS: int = 240
 _MAX_CONTROLS_CHARS: int = 160
-_APPID_RE = re.compile(r"^\d{1,10}$")
+_APPID_RE = re.compile(r"[0-9]{1,10}")
 _CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+_LOCKS = weakref.WeakValueDictionary()
+_LOCKS_GUARD = threading.Lock()
 
 
 def _sanitize(text: str, max_chars: int = _MAX_CHARS) -> str:
@@ -32,20 +35,21 @@ def _validate_appid(appid: str) -> str:
     n = int(appid)
     if n < 1 or n > 4294967295:
         raise ValueError(f"Invalid appid: {appid!r}")
-    return appid
+    return str(n)
 
 
 def _entry_to_note(value: "str | dict") -> str:
     """Extract note text from either legacy string or new dict entry."""
     if isinstance(value, dict):
-        return value.get("note", "") or ""
-    return value or ""
+        value = value.get("note", "")
+    return _sanitize(value) if isinstance(value, str) else ""
 
 
 def _entry_to_controls(value: "str | dict") -> str:
     """Extract controls text from either legacy string or new dict entry."""
     if isinstance(value, dict):
-        return value.get("controls", "") or ""
+        text = value.get("controls", "")
+        return _sanitize(text, _MAX_CONTROLS_CHARS) if isinstance(text, str) else ""
     return ""
 
 
@@ -54,11 +58,15 @@ class ResumeNotes:
 
     def __init__(self, path: str) -> None:
         self._path = Path(path)
-        self._lock = threading.Lock()
+        # HTTP and RPC can hold separate instances for the same notes file.
+        key = os.path.normcase(str(self._path.resolve()))
+        with _LOCKS_GUARD:
+            self._lock = _LOCKS.setdefault(key, threading.Lock())
 
     def _load(self) -> dict:
         try:
-            return json.loads(self._path.read_text(encoding="utf-8"))
+            data = json.loads(self._path.read_text(encoding="utf-8-sig"))
+            return data if isinstance(data, dict) else {}
         except (OSError, ValueError):
             return {}
 
@@ -99,13 +107,19 @@ class ResumeNotes:
         Set the note for appid.  Empty / whitespace-only text deletes the note.
         Returns the stored text, or None if deleted.
         Raises ValueError for invalid appid.
-        Stores plain string in JSON (backward compat).
+        Preserves controls in newer entries; legacy entries remain plain strings.
         """
         appid = _validate_appid(appid)
         sanitized = _sanitize(note)
         with self._lock:
             data = self._load()
-            if not sanitized.strip():
+            previous = data.get(appid)
+            controls = _entry_to_controls(previous)
+            if isinstance(previous, dict) and controls.strip():
+                data[appid] = {"note": sanitized if sanitized.strip() else "",
+                               "controls": controls, "updated_at": int(time.time())}
+                stored = sanitized if sanitized.strip() else None
+            elif not sanitized.strip():
                 data.pop(appid, None)
                 stored = None
             else:

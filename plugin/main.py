@@ -71,6 +71,7 @@ def _appid(value):
 
 class Plugin:
     async def _main(self):
+        self._stopping = False
         os.makedirs(DATA, exist_ok=True)
         if self._is_standalone():
             from public_game_assets import seed_game_icons
@@ -95,6 +96,7 @@ class Plugin:
         decky.logger.info("Continue?: reader sandbox %s", reader_sandbox.status())
 
     async def _unload(self):
+        self._stopping = True
         manager = getattr(self, "_standalone_media", None)
         if manager is not None:
             manager.cancel()
@@ -712,7 +714,7 @@ class Plugin:
                 jobs.pop(key)
 
     async def _tekken_card(self, settings, force=False):
-        if not tekken_wavu.permitted(1778820, settings):
+        if getattr(self, '_stopping', False) or not tekken_wavu.permitted(1778820, settings):
             return None
         # One job per plugin, including manual refresh; no queued thread pileup.
         job = getattr(self, "_tekken_wavu_job", None)
@@ -721,7 +723,7 @@ class Plugin:
             def consent():
                 try:
                     current = _read_json(self._settings_path())
-                    return (tekken_wavu.permitted(1778820, current)
+                    return (not getattr(self, '_stopping', False) and tekken_wavu.permitted(1778820, current)
                             and tekken_wavu.normalize_polaris_id(current.get("tekken_id")) == identity)
                 except Exception:
                     return False
@@ -841,6 +843,18 @@ class Plugin:
                     card["universal"] = universal
             except Exception:
                 pass
+        # A slow save/media/screenshot read can outlive a settings toggle.
+        current = await self.get_settings()
+        if current.get('sfw_mode') is True and self._adult_game(appid, current):
+            return {"appid": appid, "name": name, "block": None, "facts": [], "media": {},
+                    "sfw_hidden": True, "adult_game": True, "bg_mode": "steam",
+                    "standalone": self._is_standalone()}
+        if current.get('universal_steam_facts') is False:
+            card.pop('universal', None)
+        elif current.get('universal_screenshot') is False:
+            universal = card.get('universal') or {}
+            universal.pop('screenshot_data_url', None)
+            universal.pop('screenshot_mtime', None)
         return ui_i18n.translate_card(card)
 
     async def get_resume_note(self, appid):
@@ -889,6 +903,9 @@ class Plugin:
         appid = _appid(appid)
         if appid is None:
             return {}
+        settings = await self.get_settings()
+        if self._sfw_hidden(appid, settings) or settings.get('universal_steam_facts') is False:
+            return {}
         try:
             facts = await asyncio.get_running_loop().run_in_executor(
                 None, steam_local_facts.get_facts, appid)
@@ -901,6 +918,9 @@ class Plugin:
                 result["playtime_text"] = steam_local_facts.format_playtime(facts["playtime_minutes"])
             if facts.get("has_screenshot"):
                 result["has_screenshot"] = True
+            settings = await self.get_settings()
+            if self._sfw_hidden(appid, settings) or settings.get('universal_steam_facts') is False:
+                return {}
             return result
         except Exception as e:
             decky.logger.warning("universal_facts %s: %s", appid, e)
@@ -918,6 +938,11 @@ class Plugin:
         try:
             result = await asyncio.get_running_loop().run_in_executor(
                 None, steam_local_facts.read_latest_screenshot_preview, appid)
+            settings = await self.get_settings()
+            if self._sfw_hidden(appid, settings):
+                return {"ok": False, "error": "sfw_mode"}
+            if settings.get('universal_screenshot') is False:
+                return {"ok": False, "error": "disabled"}
             return result
         except Exception as e:
             decky.logger.warning("screenshot %s: %s", appid, e)

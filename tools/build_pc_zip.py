@@ -90,7 +90,7 @@ def build(root: Path, version: str, candidate: str = "") -> tuple[Path, Path]:
         entries: dict[str, bytes] = {}
         # 1. Plugin shared source under Continue/plugin/
         for path in sorted(plugin_source.rglob("*")):
-            if not path.is_file() or "__pycache__" in path.parts or path.suffix == ".pyc" or path.name.endswith((".bak-rails", ".bak-railsfix", ".bak-design", ".bak-r5", ".bak-r6", ".bak-r7", ".bak-ud")):
+            if not _helpers.runtime_file(path, plugin_source):
                 continue
             relative = path.relative_to(plugin_source).as_posix()
             if relative in ("RELEASE.json", "LICENSE", "NOTICE.md", "NOTICE"):

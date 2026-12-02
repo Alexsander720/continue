@@ -492,63 +492,63 @@ for _language, _text in {
     },
     "ru": {
         "tekken_wavu_title": "TEKKEN 8 (Wavu)",
-        "tekken_wavu_enabled": "??????????? ???????? TEKKEN 8 (Wavu Wank)",
+        "tekken_wavu_enabled": "Рейтинговая карточка TEKKEN 8 (Wavu Wank)",
         "tekken_wavu_id": "Tekken ID",
-        "tekken_wavu_privacy": "?? ????????: ?????? ? ?????????? wank.wavu.wiki ?? ?????? Tekken ID (??? 30 ???)",
-        "tekken_wavu_refresh": "???????? ??????????? ????????",
-        "tekken_wavu_source": "Wavu Wank (??????????? ???????)",
-        "tekken_wavu_stale": "?????? ?? ????; ?????????? ??????????",
-        "tekken_wavu_unavailable": "?????? ??????????? ???????? ??????????"
+        "tekken_wavu_privacy": "По желанию: запрос к публичному wank.wavu.wiki по вашему Tekken ID (кеш 30 мин)",
+        "tekken_wavu_refresh": "Обновить рейтинговую карточку",
+        "tekken_wavu_source": "Wavu Wank (рейтинговые повторы)",
+        "tekken_wavu_stale": "Данные из кеша; обновление недоступно",
+        "tekken_wavu_unavailable": "Данные рейтинговых повторов недоступны"
     },
     "uk": {
         "tekken_wavu_title": "TEKKEN 8 (Wavu)",
-        "tekken_wavu_enabled": "?????????? ?????? TEKKEN 8 (Wavu Wank)",
+        "tekken_wavu_enabled": "Рейтингова картка TEKKEN 8 (Wavu Wank)",
         "tekken_wavu_id": "Tekken ID",
-        "tekken_wavu_privacy": "?? ??????: ????? ?? ?????????? wank.wavu.wiki ?? ????? Tekken ID (??? 30 ??)",
-        "tekken_wavu_refresh": "??????? ?????????? ??????",
-        "tekken_wavu_source": "Wavu Wank (?????????? ???????)",
-        "tekken_wavu_stale": "???? ? ????; ????????? ??????????",
-        "tekken_wavu_unavailable": "???? ??????????? ???????? ??????????"
+        "tekken_wavu_privacy": "За бажанням: запит до публічного wank.wavu.wiki за вашим Tekken ID (кеш 30 хв)",
+        "tekken_wavu_refresh": "Оновити рейтингову картку",
+        "tekken_wavu_source": "Wavu Wank (рейтингові повтори)",
+        "tekken_wavu_stale": "Дані з кешу; оновлення недоступне",
+        "tekken_wavu_unavailable": "Дані рейтингових повторів недоступні"
     },
     "de": {
         "tekken_wavu_title": "TEKKEN 8 (Wavu)",
         "tekken_wavu_enabled": "TEKKEN 8 Ranglistenkarte (Wavu Wank)",
         "tekken_wavu_id": "Tekken-ID",
-        "tekken_wavu_privacy": "Optional: fragt ?ffentliches wank.wavu.wiki mit deiner Tekken-ID ab (30 Min. Cache)",
+        "tekken_wavu_privacy": "Optional: fragt öffentliches wank.wavu.wiki mit deiner Tekken-ID ab (30 Min. Cache)",
         "tekken_wavu_refresh": "Ranglistenkarte aktualisieren",
         "tekken_wavu_source": "Wavu Wank (Ranglisten-Replays)",
-        "tekken_wavu_stale": "Gespeicherte Daten; Aktualisierung nicht verf?gbar",
-        "tekken_wavu_unavailable": "Ranglisten-Replaydaten sind nicht verf?gbar"
+        "tekken_wavu_stale": "Gespeicherte Daten; Aktualisierung nicht verfügbar",
+        "tekken_wavu_unavailable": "Ranglisten-Replaydaten sind nicht verfügbar"
     },
     "es": {
         "tekken_wavu_title": "TEKKEN 8 (Wavu)",
         "tekken_wavu_enabled": "Tarjeta clasificatoria de TEKKEN 8 (Wavu Wank)",
         "tekken_wavu_id": "ID de Tekken",
-        "tekken_wavu_privacy": "Opcional: consulta el sitio p?blico wank.wavu.wiki con tu ID de Tekken (cach? de 30 min)",
+        "tekken_wavu_privacy": "Opcional: consulta el sitio público wank.wavu.wiki con tu ID de Tekken (caché de 30 min)",
         "tekken_wavu_refresh": "Actualizar tarjeta clasificatoria",
         "tekken_wavu_source": "Wavu Wank (repeticiones clasificatorias)",
-        "tekken_wavu_stale": "Datos en cach?; actualizaci?n no disponible",
+        "tekken_wavu_stale": "Datos en caché; actualización no disponible",
         "tekken_wavu_unavailable": "Datos de repeticiones clasificatorias no disponibles"
     },
     "pt-br": {
         "tekken_wavu_title": "TEKKEN 8 (Wavu)",
-        "tekken_wavu_enabled": "Cart?o ranqueado de TEKKEN 8 (Wavu Wank)",
+        "tekken_wavu_enabled": "Cartão ranqueado de TEKKEN 8 (Wavu Wank)",
         "tekken_wavu_id": "ID de Tekken",
-        "tekken_wavu_privacy": "Opcional: consulta o site p?blico wank.wavu.wiki com seu ID de Tekken (cache de 30 min)",
-        "tekken_wavu_refresh": "Atualizar cart?o ranqueado",
+        "tekken_wavu_privacy": "Opcional: consulta o site público wank.wavu.wiki com seu ID de Tekken (cache de 30 min)",
+        "tekken_wavu_refresh": "Atualizar cartão ranqueado",
         "tekken_wavu_source": "Wavu Wank (replays ranqueados)",
-        "tekken_wavu_stale": "Dados em cache; atualiza??o indispon?vel",
-        "tekken_wavu_unavailable": "Dados de replays ranqueados indispon?veis"
+        "tekken_wavu_stale": "Dados em cache; atualização indisponível",
+        "tekken_wavu_unavailable": "Dados de replays ranqueados indisponíveis"
     },
     "zh-cn": {
         "tekken_wavu_title": "TEKKEN 8 (Wavu)",
-        "tekken_wavu_enabled": "TEKKEN 8 ?????Wavu Wank?",
+        "tekken_wavu_enabled": "TEKKEN 8 排名卡片（Wavu Wank）",
         "tekken_wavu_id": "Tekken ID",
-        "tekken_wavu_privacy": "????????? Tekken ID ????? wank.wavu.wiki??? 30 ???",
-        "tekken_wavu_refresh": "??????",
-        "tekken_wavu_source": "Wavu Wank??????",
-        "tekken_wavu_stale": "???????????",
-        "tekken_wavu_unavailable": "??????????"
+        "tekken_wavu_privacy": "自愿启用：使用你的 Tekken ID 查询公开的 wank.wavu.wiki（缓存 30 分钟）",
+        "tekken_wavu_refresh": "刷新排名卡片",
+        "tekken_wavu_source": "Wavu Wank（排名赛回放）",
+        "tekken_wavu_stale": "缓存数据；暂时无法刷新",
+        "tekken_wavu_unavailable": "排名赛回放数据不可用"
     }
 }.items():
     I18N[_language].update(_text)

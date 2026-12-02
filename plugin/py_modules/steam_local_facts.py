@@ -9,10 +9,14 @@ from __future__ import annotations
 
 import base64
 import os
+import stat
 import sys
 import time
 from pathlib import Path
 from typing import Optional, Tuple
+
+from sfw import valid_appid
+from ddsaves._engines import bounded_read_bytes
 
 _MAX_SCREENSHOT_BYTES: int = 8 * 1024 * 1024   # 8 MiB hard cap
 _JPEG_MAGIC = b"\xff\xd8\xff"
@@ -235,10 +239,14 @@ def _latest_screenshot(appid: int) -> Optional[Tuple[float, Path]]:
 
 
 def _ancestor_has_symlink(path: Path, stop: Path) -> bool:
-    """Return True if any directory component between stop and path is a symlink."""
+    """Reject symlinks and Windows reparse points, including junctions."""
     current = path.parent
     while True:
-        if current.is_symlink():
+        try:
+            info = current.lstat()
+        except OSError:
+            return True
+        if stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
             return True
         if current == stop or current == current.parent:
             break
@@ -262,6 +270,8 @@ def get_facts(appid: int) -> dict:
 
     SteamID and OS username are never included in any returned value.
     """
+    if not valid_appid(appid):
+        return {}
     result: dict = {}
     try:
         last_played, playtime = _read_app_data(appid)
@@ -294,6 +304,8 @@ def read_latest_screenshot_preview(appid: int) -> dict:
     - Magic bytes verified before returning data.
     - Never exposes filesystem path, SteamID, or OS username in result.
     """
+    if not valid_appid(appid):
+        return {"ok": False, "error": "invalid_appid"}
     appid_str = str(appid)
     best_mtime: Optional[float] = None
     best_path: Optional[Path] = None
@@ -339,8 +351,8 @@ def read_latest_screenshot_preview(appid: int) -> dict:
         return {"ok": False, "error": "too_large"}
 
     try:
-        data = best_path.read_bytes()
-    except OSError:
+        data = bounded_read_bytes(best_path, max_bytes=_MAX_SCREENSHOT_BYTES)
+    except (OSError, ValueError):
         return {"ok": False, "error": "read_failed"}
 
     if data[:3] == _JPEG_MAGIC:
