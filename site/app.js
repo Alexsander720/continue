@@ -76,7 +76,7 @@ addEventListener("scroll", updateNav, { passive: true }); updateNav();
 
 /* ── герой: неподвижный размытый кадр текущей игры; движется только экран устройства ── */
 const heroStill = $("#heroStill");
-function setHeroPoster(g) { heroStill.style.setProperty("--hero-poster", `url("${media(g, "poster.jpg")}")`); }
+function setHeroPoster(g) { if (g.bg === "none") { heroStill.style.removeProperty("--hero-poster"); return; } heroStill.style.setProperty("--hero-poster", `url("${media(g, "poster.jpg")}")`); }
 const goDemo = () => $("#demo").scrollIntoView({ behavior: "smooth" });
 $("#arcade").onclick = goDemo;
 $("#arcade").onkeydown = e => { if (e.key === "Enter" || e.key === " ") goDemo(); };
@@ -117,8 +117,9 @@ function setBg(g) {
   const request = ++bgRequest;
   const background = $(".s-bg");
   background.style.backgroundImage = `url("${media(g, "poster.jpg")}")`;
-  if (g.bg === "art") {
+  if (g.bg === "art" || g.bg === "none") {
     svids.forEach(v => { v.pause(); v.classList.remove("on"); v.removeAttribute("src"); v.load(); });
+    if (g.bg === "none") background.style.backgroundImage = "none";
     return;
   }
   const nxt = svids[sFlip ^ 1], prev = svids[sFlip];
@@ -161,18 +162,19 @@ const fmtDate = iso => new Intl.DateTimeFormat(LOCALE[lang], { day: "numeric", m
 
 function renderGame(i, opt = {}) {
   const g = GAMES[i], tx = gameText(g), seq = ++renderSeq, st = STORE[g.id] || {};
+  const displayName = typeof g.name === "object" ? L(g.name) : (g.name || "");
   cur = i;
-  $("#demoGameName").textContent = g.name;
-  $("#expandedGameName").textContent = g.name;
+  $("#demoGameName").textContent = displayName;
+  $("#expandedGameName").textContent = displayName;
   document.documentElement.style.setProperty("--accent", g.accent);
   setHeroPoster(g);
   const stLogo = $("#stLogo");
-  if (!stLogo.src.includes(`/${g.id}/`)) { stLogo.src = media(g, "logo.png"); stLogo.alt = g.name; }
+  if (!stLogo.src.includes(`/${g.id}/`)) { stLogo.src = media(g, "logo.png"); stLogo.alt = displayName; }
   if (!opt.soft && !opt.keepBg) { setBg(g); screen.classList.remove("fade"); void screen.offsetWidth; screen.classList.add("fade"); }
 
   const logo = $("#ghLogo");
   logo.onload = fitPanel;   // высота логотипа известна только после загрузки — пересчитать раскладку
-  if (!opt.soft || !logo.src.includes(`/${g.id}/`)) { logo.classList.remove("in"); logo.src = media(g, "logo.png"); logo.alt = g.name; void logo.offsetWidth; logo.classList.add("in"); }
+  if (!opt.soft || !logo.src.includes(`/${g.id}/`)) { logo.classList.remove("in"); logo.src = media(g, "logo.png"); logo.alt = displayName; void logo.offsetWidth; logo.classList.add("in"); }
   $("#ghPanel").classList.toggle("no-title", !tx.title);
   $("#ghKicker").textContent = tx.kicker || "";
   $("#ghSub").textContent = tx.sub || "";
@@ -204,6 +206,37 @@ function renderGame(i, opt = {}) {
     });
     p.style.animationDelay = (opt.soft ? 0 : 1000) + "ms"; p.classList.add("in");
     bar.prepend(p);
+  }
+
+  if (g.universal_demo) {
+    const makeEditRow = (labelKey, initialText, placeholderKey, iconGlyph, delay) => {
+      const row = document.createElement("div");
+      row.className = "gh-fact gh-fact-editable";
+      const icon = document.createElement("span");
+      icon.setAttribute("aria-hidden", "true");
+      icon.innerHTML = glyphSvg(iconGlyph);  // safe: static glyph paths only
+      const wrap = document.createElement("div");
+      const lbl = document.createElement("div");
+      lbl.className = "gh-fl";
+      lbl.textContent = T(labelKey);        // safe: textContent
+      const val = document.createElement("div");
+      val.className = "gh-fv gh-editable-val";
+      val.setAttribute("contenteditable", "true");
+      val.setAttribute("spellcheck", "false");
+      val.setAttribute("aria-label", T(labelKey));
+      val.setAttribute("data-placeholder", T(placeholderKey));
+      val.textContent = initialText;        // safe: textContent only, never innerHTML with user data
+      wrap.append(lbl, val);
+      row.append(icon, wrap);
+      row.style.animationDelay = delay + "ms"; row.classList.add("in");
+      return row;
+    };
+    bar.append(
+      makeEditRow("udemo.note.label", tx.note || "", "udemo.note.placeholder", "book",
+        opt.soft ? 0 : 700),
+      makeEditRow("udemo.ctrl.label", tx.controls || "", "udemo.ctrl.placeholder", "cards",
+        opt.soft ? 0 : 820)
+    );
   }
 
   const h = T("s.h"), cells = st.last ? [[T("s.last"), fmtDate(st.last)]] : [];
@@ -246,7 +279,8 @@ function fitPanel() {
 }
 
 // обложки
-$("#switcher").innerHTML = GAMES.map((g, i) => `<button class="cover" data-i="${i}" aria-label="${g.name}"><img src="${media(g, "cover.jpg")}" alt="" loading="lazy"><span class="nm">${g.name}</span></button>`).join("");
+const _gname = g => typeof g.name === "object" ? (g.name.en || "") : (g.name || "");
+$("#switcher").innerHTML = GAMES.map((g, i) => `<button class="cover" data-i="${i}" aria-label="${_gname(g)}"><img src="${media(g, "cover.jpg")}" alt="" loading="lazy"><span class="nm">${_gname(g)}</span></button>`).join("");
 $$(".cover").forEach(c => c.onclick = () => { if (+c.dataset.i !== cur) renderGame(+c.dataset.i); });
 const move = d => renderGame((cur + d + GAMES.length) % GAMES.length);
 $$("[data-demo-step]").forEach(b => b.onclick = () => { move(+b.dataset.demoStep); scrollSelectedCover(); });

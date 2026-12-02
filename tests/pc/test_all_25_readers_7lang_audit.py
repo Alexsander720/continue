@@ -1,0 +1,269 @@
+"""Comprehensive 7-language audit for all 25 public readers and _labels.json.
+
+Verifies:
+  1. _labels.json has 100% 7-language key parity; en/de/es/pt-br/zh-cn are
+     Cyrillic-free; every value is non-empty.
+  2. cult_of_the_lamb.json labels table has the same guarantees.
+  3. All 25 public reader modules (.py files in ddsaves/ not starting with _)
+     can be imported.
+  4. Each reader's read() returns a dict with the standard keys when called
+     with a nonexistent path (no crash, no exception leaking as an error).
+  5. Fact labels produced by read() contain no Cyrillic for non-RU/UK
+     languages, tested using cult_of_the_lamb with mocked valid metadata and
+     god_of_war_ragnarok panel_row / favor_row helpers directly.
+"""
+from __future__ import annotations
+
+import hashlib
+import importlib
+import json
+import math
+import os
+import re
+import struct
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+MODULES = ROOT / "plugin" / "py_modules"
+sys.path[:0] = [str(MODULES)]
+
+LANGUAGES = ("en", "ru", "uk", "de", "es", "pt-br", "zh-cn")
+NON_CYRILLIC = ("en", "de", "es", "pt-br", "zh-cn")
+CYRILLIC = re.compile(r"[Ѐ-ԯⷠ-ⷿꙀ-ꚟ]")
+
+LABELS_PATH = MODULES / "ddsaves" / "data" / "_labels.json"
+COTL_TABLE_PATH = MODULES / "ddsaves" / "data" / "cult_of_the_lamb.json"
+
+PUBLIC_READERS = sorted(
+    p.stem for p in (MODULES / "ddsaves").glob("*.py")
+    if not p.name.startswith("_") and p.stem not in ("gvas",)
+)
+
+STANDARD_KEYS = {"place", "objective", "chapter", "progress", "facts",
+                 "unproven", "observed_at"}
+
+
+def _all_strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            if k not in ("source_path", "reason"):
+                yield from _all_strings(v)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _all_strings(item)
+
+
+class LabelsParity(unittest.TestCase):
+    def _load_labels(self):
+        return json.loads(LABELS_PATH.read_text(encoding="utf-8"))
+
+    def test_labels_json_all_seven_keys_present(self):
+        data = self._load_labels()
+        for section in ("labels", "ui"):
+            for key, mapping in data[section].items():
+                self.assertEqual(
+                    set(mapping.keys()), set(LANGUAGES),
+                    f"_labels.json {section}.{key} missing languages: "
+                    f"{set(LANGUAGES) - set(mapping.keys())}"
+                )
+
+    def test_labels_json_no_empty_values(self):
+        data = self._load_labels()
+        for section in ("labels", "ui"):
+            for key, mapping in data[section].items():
+                for lang in LANGUAGES:
+                    text = mapping.get(lang, "")
+                    self.assertTrue(
+                        isinstance(text, str) and text.strip(),
+                        f"_labels.json {section}.{key}.{lang} is empty"
+                    )
+
+    def test_labels_json_no_cyrillic_in_non_cyr_languages(self):
+        data = self._load_labels()
+        for section in ("labels", "ui"):
+            for key, mapping in data[section].items():
+                for lang in NON_CYRILLIC:
+                    text = mapping.get(lang, "")
+                    self.assertIsNone(
+                        CYRILLIC.search(text),
+                        f"_labels.json {section}.{key}.{lang} contains Cyrillic: {text!r}"
+                    )
+
+    def test_cult_of_the_lamb_table_labels_all_seven_languages(self):
+        data = json.loads(COTL_TABLE_PATH.read_text(encoding="utf-8"))
+        labels = data["labels"]
+        for key, mapping in labels.items():
+            self.assertEqual(
+                set(mapping.keys()), set(LANGUAGES),
+                f"cult_of_the_lamb.json labels.{key} missing: "
+                f"{set(LANGUAGES) - set(mapping.keys())}"
+            )
+            for lang in LANGUAGES:
+                text = mapping.get(lang, "")
+                self.assertTrue(
+                    isinstance(text, str) and text.strip(),
+                    f"cult_of_the_lamb.json labels.{key}.{lang} is empty"
+                )
+            for lang in NON_CYRILLIC:
+                text = mapping.get(lang, "")
+                self.assertIsNone(
+                    CYRILLIC.search(text),
+                    f"cult_of_the_lamb.json labels.{key}.{lang} Cyrillic: {text!r}"
+                )
+
+
+class ReadersImport(unittest.TestCase):
+    def test_all_25_public_readers_importable(self):
+        self.assertEqual(len(PUBLIC_READERS), 25,
+                         f"Expected 25 public readers, found {len(PUBLIC_READERS)}: {PUBLIC_READERS}")
+        for name in PUBLIC_READERS:
+            with self.subTest(reader=name):
+                mod = importlib.import_module(f"ddsaves.{name}")
+                self.assertTrue(hasattr(mod, "read"),
+                                f"ddsaves.{name} has no read() function")
+
+
+class ReadersEmptyStructure(unittest.TestCase):
+    def _check_empty_result(self, name, result):
+        self.assertIsInstance(result, dict,
+                              f"{name}.read() returned {type(result).__name__}, not dict")
+        missing = STANDARD_KEYS - set(result.keys())
+        self.assertFalse(missing, f"{name}.read() missing keys: {missing}")
+        self.assertIsInstance(result["facts"], list,
+                              f"{name}.read() facts is not a list")
+        self.assertIsInstance(result["unproven"], list,
+                              f"{name}.read() unproven is not a list")
+        self.assertIsInstance(result["progress"], dict,
+                              f"{name}.read() progress is not a dict")
+
+    def test_all_25_readers_return_valid_empty_structure(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            nonexistent = Path(tmpdir) / "nonexistent_save_file.sav"
+            for name in PUBLIC_READERS:
+                with self.subTest(reader=name):
+                    mod = importlib.import_module(f"ddsaves.{name}")
+                    try:
+                        result = mod.read(str(nonexistent))
+                    except Exception as exc:
+                        self.fail(f"{name}.read(nonexistent) raised {type(exc).__name__}: {exc}")
+                    self._check_empty_result(name, result)
+
+
+class CultOfTheLambLabels(unittest.TestCase):
+    def _make_mp_payload(self, day, followers, play_seconds):
+        """Build a minimal valid MessagePack list payload matching cult_of_the_lamb._FIELDS."""
+        from ddsaves.cult_of_the_lamb import _FIELDS
+        # _FIELDS: day=(4,"Day"), followers=(1,"FollowerCount"), play_seconds=(6,"PlayTime")
+        # List of 7 entries minimum; indices 4=day, 1=followers, 6=play_seconds
+        items = [0] * 7
+        items[4] = day
+        items[1] = followers
+        items[6] = int(play_seconds)
+
+        def pack_int(v):
+            if 0 <= v <= 0x7f:
+                return bytes([v])
+            if 0 <= v <= 0xff:
+                return b"\xcc" + bytes([v])
+            return b"\xcd" + struct.pack(">H", v)
+
+        payload = bytes([0x90 | len(items)])
+        for item in items:
+            payload += pack_int(item)
+        return payload
+
+    def test_cult_of_the_lamb_no_cyrillic_in_non_cyr_languages(self):
+        from ddsaves import cult_of_the_lamb
+        payload = self._make_mp_payload(day=42, followers=20, play_seconds=3661)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            meta = Path(tmpdir) / "meta_0.mp"
+            meta.write_bytes(payload)
+            for lang in LANGUAGES:
+                with self.subTest(language=lang), \
+                     patch.dict(os.environ, {"CONTINUE_LANG": lang}), \
+                     patch.object(cult_of_the_lamb, "find", return_value=meta):
+                    result = cult_of_the_lamb.read(str(tmpdir))
+                    self.assertIsInstance(result, dict)
+                    self.assertTrue(result.get("facts"), f"No facts for lang={lang}")
+                    for fact in result["facts"]:
+                        label = fact.get("label", "")
+                        if lang in NON_CYRILLIC:
+                            self.assertIsNone(
+                                CYRILLIC.search(label),
+                                f"Cyrillic in cult_of_the_lamb label for {lang}: {label!r}"
+                            )
+
+    def test_cult_of_the_lamb_uk_labels_are_ukrainian(self):
+        data = json.loads(COTL_TABLE_PATH.read_text(encoding="utf-8"))
+        for key, mapping in data["labels"].items():
+            uk = mapping.get("uk", "")
+            en = mapping.get("en", "")
+            self.assertNotEqual(uk, en,
+                                f"cult_of_the_lamb.json labels.{key}.uk is still English: {uk!r}")
+
+
+class GodOfWarRagnarokFallback(unittest.TestCase):
+    def test_favor_row_no_cyrillic_for_western_languages(self):
+        from ddsaves.god_of_war_ragnarok import favor_row, JOURNAL_COUNTERS
+        fake_journal = {key: {"done": 5, "total": total}
+                        for key, (_, total) in JOURNAL_COUNTERS.items()}
+        for lang in NON_CYRILLIC:
+            with self.subTest(language=lang):
+                row = favor_row(fake_journal, lang=lang)
+                self.assertIsNotNone(row)
+                label = row.get("label", "")
+                self.assertIsNone(CYRILLIC.search(label),
+                                  f"Cyrillic in favor_row label for {lang}: {label!r}")
+                for person in row.get("people", []):
+                    name = person.get("name", "")
+                    self.assertIsNone(CYRILLIC.search(name),
+                                      f"Cyrillic in favor_row person name for {lang}: {name!r}")
+
+    def test_panel_row_no_cyrillic_for_western_languages(self):
+        from ddsaves.god_of_war_ragnarok import panel_row, JOURNAL_COUNTERS
+        fake_journal = {key: {"done": 3, "total": total}
+                        for key, (_, total) in JOURNAL_COUNTERS.items()}
+        fake_nornir = {"chests": 10, "apples": 7, "horns": 3}
+        for lang in NON_CYRILLIC:
+            with self.subTest(language=lang):
+                row = panel_row(fake_journal, fake_nornir, lang=lang)
+                self.assertIsNotNone(row)
+                for group in row.get("groups", []):
+                    label = group.get("label", "")
+                    self.assertIsNone(CYRILLIC.search(label),
+                                      f"Cyrillic in panel_row group label for {lang}: {label!r}")
+                    for person in group.get("people", []):
+                        name = person.get("name", "")
+                        self.assertIsNone(CYRILLIC.search(name),
+                                          f"Cyrillic in panel_row person name for {lang}: {name!r}")
+
+
+class FactLabelsNoLeaks(unittest.TestCase):
+    def test_all_legacy_labels_resolve_without_cyrillic_for_non_cyr(self):
+        from ddsaves._common import labels, select
+        data = labels()
+        legacy = data["legacy"]
+        label_table = data["labels"]
+        for ru_text, key in legacy.items():
+            mapped = label_table.get(key)
+            if mapped is None:
+                continue
+            for lang in NON_CYRILLIC:
+                with self.subTest(key=key, lang=lang), \
+                     patch.dict(os.environ, {"CONTINUE_LANG": lang}):
+                    text = select(mapped)
+                    self.assertIsNotNone(text, f"select({key!r}) returned None for {lang}")
+                    self.assertIsNone(
+                        CYRILLIC.search(text),
+                        f"Cyrillic leaked via legacy[{ru_text!r}]={key!r} for {lang}: {text!r}"
+                    )
+
+
+if __name__ == "__main__":
+    unittest.main()
