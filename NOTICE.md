@@ -44,6 +44,11 @@ game owners' rights; the program license does not grant rights in the underlying
   archives. Their game text remains the property of the respective rights holders, outside the code
   license; removal requests can be submitted through the project issue tracker. Personal saves and
   full extracted localization archives are not distributed. There is no blanket 160-character limit.
+  The selected Inscryption, Sally Face, SILENT HILL 2 and Marvel's Spider-Man 2
+  tables also include source-backed German, Spanish, Brazilian Portuguese and
+  Simplified Chinese card strings. Their `_source` records identify the installed
+  asset/member paths and SHA-256 hashes; `tools/refresh_reader_i18n.py` reproduces
+  this selection without distributing complete localization files.
 - Steam, Steam Deck and Big Picture are trademarks of Valve Corporation. Continue? is not affiliated with Valve.
 - Per-game icons and character portraits in `assets/game_icons/` (PC: `pc/assets/game_icons/`) and item icon sets
   in `ddsaves/data/*_icons/` identify the games and in-save items and are shown for informational, non-commercial
