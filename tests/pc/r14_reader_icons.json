@@ -837,7 +837,7 @@
   },
   "504230": {
     "slug": "celeste",
-    "reader_sha256": "4ce21b4e84e50ca996900e571041e787fe5d9cb9a5bf5fb2b6736a85ff3e373c",
+    "reader_sha256": "359003a7ab8219d86b56ece7cf059b747ce306865f397f8ae57d99d1020a780b",
     "facts": [
       {
         "id": "strawberries",
@@ -848,11 +848,6 @@
         "id": "deaths",
         "label": "Deaths",
         "icon": "deaths"
-      },
-      {
-        "id": "play_seconds",
-        "label": "Play Time",
-        "icon": "play_seconds"
       }
     ],
     "stages": 2,
@@ -860,7 +855,7 @@
   },
   "1091500": {
     "slug": "cyberpunk2077",
-    "reader_sha256": "735eeb6fd1867313f5ca98605c7de2296529ff1c38a91a6e89f126db7582c462",
+    "reader_sha256": "83d67dcef0d6a61b77bb7b1a1e0e25b2ca743b5a30a6029b380c43085b0ca43b",
     "facts": [
       {
         "id": "level",
@@ -876,11 +871,6 @@
         "id": "finished_quests",
         "label": "Finished quests",
         "icon": "finished_quests"
-      },
-      {
-        "id": "play_seconds",
-        "label": "Play Time",
-        "icon": "play_seconds"
       }
     ],
     "stages": 5,
@@ -911,7 +901,7 @@
   },
   "413150": {
     "slug": "stardew_valley",
-    "reader_sha256": "c148b32b3b2256a974ff9f598279efc5c8ec9c08cbbcb5996f67a55f47e85191",
+    "reader_sha256": "fbe95cb359fd90f2b3047342fe8f5508c68839bf9e612b09f512e19d3acd08a0",
     "facts": [
       {
         "id": "day",
@@ -922,11 +912,6 @@
         "id": "gold",
         "label": "Gold",
         "icon": "gold"
-      },
-      {
-        "id": "play_seconds",
-        "label": "Play Time",
-        "icon": "play_seconds"
       }
     ],
     "stages": 2,

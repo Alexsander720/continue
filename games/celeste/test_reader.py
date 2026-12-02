@@ -42,7 +42,7 @@ class ReaderTests(unittest.TestCase):
         card = self.card(language='en')
         self.assertEqual(card['progress'], {'strawberries': 7, 'deaths': 407, 'play_seconds': 7062})
         self.assertEqual(card['place'], 'Celestial Resort')
-        self.assertEqual([f['value'] for f in card['facts']], ['7', '407', '1:57:42'])
+        self.assertEqual([f['value'] for f in card['facts']], ['7', '407'])
         self.assertEqual(set(card['proven']), {'place', 'strawberries', 'deaths', 'play_seconds'})
         self.assertEqual(card['field_sources']['play_seconds'], 'SaveData/Time')
         self.assertEqual(card['field_sources']['place'], 'SaveData/LastArea')
@@ -86,7 +86,7 @@ class ReaderTests(unittest.TestCase):
             card = self.card(payload)
             self.assertIsNone(card['place'])
             self.assertNotIn('place', card['proven'])
-            self.assertEqual(len(card['facts']), 3)
+            self.assertEqual(len(card['facts']), 2)
 
     def test_unknown_mode_does_not_escape(self):
         card = self.card(save(area='ID="7" Mode="PRIVATE"'), language='en')
@@ -94,8 +94,8 @@ class ReaderTests(unittest.TestCase):
         self.assertNotIn('PRIVATE', json.dumps(card))
 
     def test_zero_values_and_long_hours(self):
-        self.assertEqual(self.card(save(0, 0, 0))['facts'][-1]['value'], '0:00:00')
-        self.assertEqual(self.card(save(ticks=1_000_000 * 10_000_000))['facts'][-1]['value'], '277:46:40')
+        self.assertEqual(self.card(save(0, 0, 0))['play_seconds'], 0)
+        self.assertEqual(self.card(save(ticks=1_000_000 * 10_000_000))['play_seconds'], 1_000_000)
 
     def test_bad_counters_duplicates_and_schema(self):
         bad = [save(berries=v) for v in (-1, 'true', 'NaN', '1.5', '9' * 30)]

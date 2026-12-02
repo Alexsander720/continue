@@ -43,7 +43,7 @@ class ReaderTests(unittest.TestCase):
     def test_known_values_and_privacy(self):
         card = self.card(language='en')
         self.assertEqual(card['progress'], {'level': 20, 'street_cred': 35, 'finished_quests': 3, 'play_seconds': 72930})
-        self.assertEqual([f['value'] for f in card['facts']], ['20', '35', '3', '20:15:30'])
+        self.assertEqual([f['value'] for f in card['facts']], ['20', '35', '3'])
         for key in ('place', 'chapter', 'objective'):
             self.assertIsNone(card[key])
         for value in ('PRIVATE', 'LocKey', 'StreetKid', 'Easy'):
@@ -71,7 +71,7 @@ class ReaderTests(unittest.TestCase):
         labels = table('_labels')['labels']
         for code in LANGUAGES:
             card = self.card(language=code)
-            self.assertEqual(len(card['facts']), 4)
+            self.assertEqual(len(card['facts']), 3)
             for fact in card['facts']:
                 self.assertEqual(fact['label'], labels[fact['id']][code])
                 if code not in ('ru', 'uk'):
@@ -86,7 +86,8 @@ class ReaderTests(unittest.TestCase):
     def test_zero_uninitialized_and_fractional_numbers(self):
         card = self.card(metadata(level=0.0, streetCred=0.0, playTime=0.0, finishedQuests=''))
         self.assertEqual(card['progress'], dict.fromkeys(('level', 'street_cred', 'finished_quests', 'play_seconds'), 0))
-        self.assertEqual(card['facts'][-1]['value'], '0:00:00')
+        self.assertEqual(card['play_seconds'], 0)
+        self.assertEqual(len(card['facts']), 3)
         self.assertEqual(self.card(metadata(level=31.9))['progress']['level'], 31)
 
     def test_missing_fields_are_not_invented(self):

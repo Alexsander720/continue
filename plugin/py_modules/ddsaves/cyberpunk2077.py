@@ -104,13 +104,12 @@ def read(path_or_dir=None, *, language=None):
         source = table("_labels")["labels"]
         code = lang() if language is None else (language if language in LANGUAGES else "en")
         facts = []
+        fact_sources = {}
         for key, number in progress.items():
-            value = str(number)
             if key == "play_seconds":
-                h, rest = divmod(number, 3600)
-                m, s = divmod(rest, 60)
-                value = f"{h}:{m:02}:{s:02}"
-            facts.append({"id": key, "icon": key, "label": source[key][code], "value": value})
+                continue
+            facts.append({"id": key, "icon": key, "label": source[key][code], "value": str(number)})
+            fact_sources[key] = key
         hidden = []
         if md.get("lifePath") in ("Nomad", "StreetKid", "Corporate", "Corpo"):
             hidden.append("life_path")
@@ -118,7 +117,7 @@ def read(path_or_dir=None, *, language=None):
             hidden.append("difficulty")
         out = _empty("")
         out.update(progress=progress, facts=facts, proven=list(progress), unproven=hidden,
-                   fact_sources={key: key for key in progress},
+                   fact_sources=fact_sources,
                    field_sources={key: "Data/metadata/" + _FIELDS[key] for key in progress})
         if not progress:
             return _empty("cyberpunk2077: no supported metadata")

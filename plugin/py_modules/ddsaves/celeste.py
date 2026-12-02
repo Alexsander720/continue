@@ -140,15 +140,14 @@ def read(path_or_dir=None, *, language=None):
             mode = source["modes"].get(area[1].get("Mode"), {}).get(code)
             if place and mode:
                 place += " · " + mode
-        h, rest = divmod(progress["play_seconds"], 3600)
-        m, s = divmod(rest, 60)
-        values = (str(progress["strawberries"]), str(progress["deaths"]), f"{h}:{m:02}:{s:02}")
+        fact_keys = ("strawberries", "deaths")
+        values = (str(progress["strawberries"]), str(progress["deaths"]))
         facts = [{"id": key, "icon": key, "label": source["labels"][key][code], "value": value}
-                 for key, value in zip(_FIELDS, values)]
+                 for key, value in zip(fact_keys, values)]
         out = _empty("")
         out.update(place=place, progress=progress, facts=facts,
                    proven=(["place"] if place else []) + list(_FIELDS),
-                   fact_sources={key: key for key in _FIELDS},
+                   fact_sources={key: key for key in fact_keys},
                    field_sources={key: "SaveData/" + name for key, name in _FIELDS.items()},
                    play_seconds=progress["play_seconds"])
         if place:

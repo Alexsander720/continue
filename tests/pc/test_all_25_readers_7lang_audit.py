@@ -152,8 +152,8 @@ class LabelsParity(unittest.TestCase):
         import base64
         fixtures = [
             (dead_cells, 'user_0.dat', base64.b64decode('3q3OEQEwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMjAxOC0wOC0wNk8AAAB4nFvCwMDA4hERzMgaWpxaxMDQ+PXaFi4QM7gksaSYgTEseWoZQ17DC2YGBkYW9tLi1CLPFKGk/OLioNK8VMfkksyyxJLUFC6QBFgHCyMjG0J/w0uQPlbWotK8Yp7k1JycYtfEorzUFO70/JwUCJMPJOecn1uQk1qSmsLKCAIN7deEGBiY2Bv2MzAwNBheYUAADiQ2AOtWNJE='), 3),
-            (celeste, '0.celeste', b'<SaveData><TotalStrawberries>7</TotalStrawberries><TotalDeaths>407</TotalDeaths><Time>70622590000</Time><LastArea ID="3" Mode="Normal"/></SaveData>', 3),
-            (cyberpunk2077, 'metadata.9.json', b'{"Data":{"metadata":{"level":20,"streetCred":35,"finishedQuests":"a b c","playTime":73030}}}', 4),
+            (celeste, '0.celeste', b'<SaveData><TotalStrawberries>7</TotalStrawberries><TotalDeaths>407</TotalDeaths><Time>70622590000</Time><LastArea ID="3" Mode="Normal"/></SaveData>', 2),
+            (cyberpunk2077, 'metadata.9.json', b'{"Data":{"metadata":{"level":20,"streetCred":35,"finishedQuests":"a b c","playTime":73030}}}', 3),
         ]
         with tempfile.TemporaryDirectory() as temporary:
             for module, filename, payload, count in fixtures:

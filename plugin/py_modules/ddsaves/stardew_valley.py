@@ -154,16 +154,15 @@ def read(path_or_dir=None, *, language=None):
         code = lang() if language is None else (language if language in LANGUAGES else "en")
         season_name = source["seasons"].get(str(season), {}).get(code)
         place = f"{season_name} {day}" if season_name else None
-        h, rest = divmod(progress["play_seconds"], 3600)
-        m, s = divmod(rest, 60)
         names = {**labels()["labels"], **source["labels"]}
-        values = (str(day), str(progress["gold"]), f"{h}:{m:02}:{s:02}")
+        fact_keys = ("day", "gold")
+        values = (str(day), str(progress["gold"]))
         facts = [{"id": key, "icon": key, "label": names[key][code], "value": value}
-                 for key, value in zip(_FIELDS, values)]
+                 for key, value in zip(fact_keys, values)]
         out = _empty("")
         out.update(place=place, progress=progress, facts=facts,
                    proven=(["place"] if place else []) + list(_FIELDS),
-                   unproven=["year", "deepestMineLevel"], fact_sources={key: key for key in _FIELDS},
+                   unproven=["year", "deepestMineLevel"], fact_sources={key: key for key in fact_keys},
                    field_sources=paths, play_seconds=progress["play_seconds"],
                    nonmonotonic={"gold": "current wallet balance; spending and income change it",
                                  "day": "day of month resets at the season boundary"})
