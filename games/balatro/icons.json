@@ -1,0 +1,14 @@
+{
+  "wins": {
+    "subject": "a trophy cup",
+    "reference": "career statistics wins entry"
+  },
+  "rounds": {
+    "subject": "a poker chip",
+    "reference": "career statistics rounds entry"
+  },
+  "collection": {
+    "subject": "a single playing card",
+    "reference": "collection menu card outlines"
+  }
+}
