@@ -201,7 +201,7 @@ def read(path_or_dir=None):
         return finish({"place": place, "chapter": None, "objective": objective, "progress": progress, "facts": facts,
                        "proven": sorted(proven), "unproven": sorted(unproven),
                        "nonmonotonic": {"gold_knuts": "Spendable inventory currency", "healing_potions": "Consumable inventory"}}, path)
-    except (ValueError, OSError, sqlite3.Error, KeyError) as error:
+    except (ValueError, OSError, sqlite3.Error, KeyError, ImportError) as error:
         out = empty(str(error)); out["unproven"] = ["save_decode"]
         return finish(out, path)
     finally:

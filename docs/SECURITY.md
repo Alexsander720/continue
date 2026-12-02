@@ -1,0 +1,199 @@
+# Security architecture
+
+This document describes the shipped code and its trust boundaries. Save readers
+consume local files as data. They do not upload saves, modify saves, launch games,
+restart Steam, or control game processes. Notes, sample archives and application
+updates have separate write paths; they are not part of save parsing.
+
+## Save reader pipeline
+
+[`deck_saves.py`](../plugin/py_modules/deck_saves.py) dispatches an AppID to a
+reader through [`reader_sandbox.py`](../plugin/py_modules/reader_sandbox.py).
+There are 25 shipped public reader modules. Registry entries for alternate
+AppIDs or absent modules do not add shipped readers.
+
+On SteamOS/Linux, when bubblewrap and a system Python are available, each card
+read runs in a short-lived child with these bubblewrap options:
+
+```text
+bwrap --unshare-all --die-with-parent --new-session --clearenv ...
+```
+
+`--unshare-all` includes a separate network namespace: the reader has no host
+network access. The command mounts `/usr` and the plugin Python modules read-only,
+adds `/proc`, `/dev` and a temporary `/tmp`, and uses read-only binds for the
+reader's declared save locations and supporting game data. Bind candidates
+include the game's Proton user directories, Steam userdata, install directory,
+declared native save directories, and `libraryfolders.vdf`. These may be broader
+than a single save file. The child's environment is cleared and rebuilt; Python
+runs with `-I -B`.
+
+The parent applies a **10-second subprocess timeout**. The
+[`runner`](../plugin/py_modules/reader_sandbox_runner.py) attempts to set
+`RLIMIT_AS` to **512 MiB** before importing the reader. This limits virtual
+address space, not just resident memory. Failure to set that limit is caught;
+the runner does not fail closed. It limits the serialized card to 2 MiB. The
+parent validates card fields, caps strings and collection sizes, and drops
+unknown fields before using sandbox output.
+
+**Fallback matters:** Windows runs readers in-process. Linux also falls back to
+in-process reading if bubblewrap/system Python is missing or bubblewrap cannot
+start (for example, user namespaces are disabled). `reader_sandbox.status()`
+reports the reason and fallback count. In-process readers have the backend's OS
+permissions; the bubblewrap network isolation, timeout, memory limit and output
+validation are not enforced there. Reader code performs no network requests,
+but that convention is not an OS security boundary in fallback mode.
+
+[`ddsaves/_common.py`](../plugin/py_modules/ddsaves/_common.py) rejects symlinks
+on the selected path **and every ancestor**, and rejects Windows junctions when
+the Python runtime provides `Path.is_junction()`. `read_bytes`, `read_text`,
+`read_prefix` and `newest` enforce a **64 MiB per-file cap**. Whole-file reads are
+bounded even if the file grows after its initial size check. Readers parse
+in-memory bytes; they do not write a temporary copy into a save directory.
+Error cards can retain the requested source path and timestamp without reading
+the payload. Path checks are not a general defense against a local process
+concurrently replacing ancestors between checking and opening a file.
+
+[`cult_of_the_lamb.py`](../plugin/py_modules/ddsaves/cult_of_the_lamb.py) adds
+explicit `lstat` reparse-point checks for every ancestor, including on Python
+versions without `is_junction()`. Runtime metadata has a tighter **64 KiB** cap.
+Its data decoders validate frame/block lengths, AES block alignment and padding,
+LZ4 expansion sizes and back-references, and MessagePack item/depth bounds
+(1,000,000 items, depth 64). Non-schema values return an empty card. Decoded
+content is never executed or unpickled. The security tests use synthetic bytes;
+they do not acquire game data or bypass game protection.
+
+## Offline Steam facts
+
+[`steam_local_facts.py`](../plugin/py_modules/steam_local_facts.py) reads local
+`localconfig.vdf` for last-played timestamps and playtime, and scans screenshot
+directory entries. It does not contact Steam's API, request credentials or write
+Steam files. It refuses VDF files larger than **16 MiB** before reading them,
+skips directly symlinked files, and catches malformed VDF/parser errors,
+including excessive nesting. Screenshot enumeration is capped at 500 entries
+per directory. The recursive VDF parser has no independent depth budget;
+exception handling is not a memory or CPU sandbox.
+
+SteamID/account directory names and OS usernames are not included in the facts
+sent to the UI by `Plugin.get_universal_facts()` in
+[`plugin/main.py`](../plugin/main.py). That RPC constructs a result containing
+only timestamps, playtime, formatted text and a screenshot-present boolean.
+The internal `get_facts()` helper **does return an absolute `screenshot_path`**
+when a screenshot exists; that path can contain account identity and must remain
+local. It is not safe to log or export that internal dictionary wholesale.
+The helper's direct symlink checks do not provide the save readers' full
+ancestor/junction guard. Do not treat Steam discovery as a filesystem sandbox.
+
+## Resume notes
+
+[`resume_notes.py`](../plugin/py_modules/resume_notes.py) accepts a numeric AppID
+as a JSON key, not a filesystem path. Traversal strings are rejected. Notes are
+capped at **240 characters** after stripping NUL, DEL and C0 control characters
+other than tab, newline and carriage return. HTML-looking input remains text;
+sanitization is not an HTML sanitizer.
+
+Writes use a unique temporary file in the same directory, flush and `fsync`,
+then `os.replace` the notes JSON. Failed replacement preserves the previous
+file and removes the temporary file. An instance lock serializes its operations;
+it is not a cross-process lock. Atomic replacement does not promise durability
+against every power-loss scenario.
+
+The note component in [`plugin/dist/index.js`](../plugin/dist/index.js) passes
+notes as React text children and textarea values. It does not render raw HTML
+or use `dangerouslySetInnerHTML` for notes. Consequently a stored `<script>`
+string is displayed as text. This boundary depends on retaining text rendering
+in future frontend changes.
+
+## Save request bundles
+
+[`save_request_bundle.py`](../plugin/py_modules/save_request_bundle.py) creates
+a local ZIP only on request; it does not upload it. It accepts ASCII numeric
+AppIDs in the Steam range, rejects linked/reparse ancestors and nonregular
+sources, and reads source files without modifying them. Sources are checked
+again after opening, with file identity, length and modification-time checks;
+`O_NOFOLLOW` is used where available.
+
+The combined payload is capped at **32 MiB and 200 files**. Enumeration is
+bounded to 10,000 entries with a depth limit of 20; an oversized request fails
+instead of silently truncating the sample. The finished ZIP is also limited to
+32 MiB. Output must be outside the source directories and is created
+exclusively, so an existing archive is not overwritten.
+
+Archive members use numbered source/file names. `MANIFEST.json` contains these
+anonymous names, sizes and SHA-256 hashes, not source paths or original
+filenames. The game-name field redacts known profile/account names, home/library
+paths and long numeric identities. Tests inject synthetic usernames and
+SteamIDs into filenames and game metadata and check the manifest, member names
+and returned summary.
+
+**Save contents are unmodified.** Identity inside a save remains inside the ZIP;
+manifest redaction is not save-content anonymization. Game-name redaction is
+heuristic and cannot identify arbitrary personal text. Inspect the archive
+before sharing it. No automatic upload or guarantee of anonymous save bytes is
+provided.
+
+## PC self-updates
+
+[`pc/self_update.py`](../pc/self_update.py) is a separate, explicit network and
+application-write path. Download URLs and redirects require HTTPS on port 443
+or the default port. Allowed asset hosts are `github.com` (only paths beginning
+`/Alexsander720/continue/`) and `objects.githubusercontent.com`. Userinfo,
+fragments, traversal components, backslashes and ambiguous encoded paths are
+rejected. Release discovery alone may use the exact
+`https://api.github.com/repos/Alexsander720/continue/releases/latest` endpoint.
+Other GitHub/CDN hosts are not implicitly trusted.
+
+Every update, including an offline ZIP, requires a strictly parsed SHA-256
+checksum. A named checksum must name that exact ZIP. The digest is verified
+**before archive inspection or extraction**, and again after extraction before
+the prepared installation is selected. Downloads use TLS verification, size
+limits and timeouts. A checksum fetched alongside a release detects corruption
+or mismatched assets; it is not an independent publisher signature and does not
+protect against a compromised release account serving both assets.
+
+Archive validation is shared with [`pc/public_update.py`](../pc/public_update.py).
+It rejects zip-slip paths, Windows aliases and alternate streams, links,
+duplicate members, excessive sizes, missing required files and invalid release
+markers. Extraction goes to a fresh staging directory. Existing user data is
+preserved, the installation is renamed to `.prev`, and the prepared directory
+is swapped in. A failed swap restores the old directory. `VerifiedUpdater`
+journals the operation and checks the restarted service; failed readiness
+triggers recovery to the previous installation. `.prev` supports explicit
+rollback after a successful update. Recovery still requires filesystem access
+and successful renames; it cannot guarantee repair after hardware failure.
+
+## How to verify / audit yourself
+
+Run from the repository root with the project's Python/test dependencies:
+
+```sh
+python tools/scan_private.py
+python tools/check_links.py
+python -m pytest --basetemp .security-tmp -o cache_dir=.security-cache -q tests/pc/test_v020_security_hardening.py tests/pc/test_v017_reader_hardening.py
+python tools/local_ci.py
+```
+
+`scan_private.py` reports known private-data patterns without printing matched
+secrets. `check_links.py` checks repository-local links without network access.
+`local_ci.py` runs the broader offline checks and builds release archives; it
+does not publish a release. Remove `.security-tmp` and `.security-cache` after
+the test run. On Windows, file symlink tests can be skipped when the host does
+not permit symlink creation; directory tests use junctions as a fallback.
+
+The adversarial suite covers all 25 readers with a reproducible malformed/random
+corpus, source preservation checks, link probes and isolated Python audit hooks
+for writes/network activity. It also exercises VDF limits, UI identity omission,
+notes, sample metadata and updater rejection paths. A passing finite corpus
+does not establish that all possible inputs are safe.
+
+On the actual SteamOS/Linux installation, inspect sandbox availability:
+
+```sh
+PYTHONPATH=plugin/py_modules python3 -c "import reader_sandbox; print(reader_sandbox.status())"
+python -m pytest -q tests/test_reader_sandbox.py
+```
+
+The status probe reports discovery and recorded startup failures; it is not
+itself a successful sandbox launch. Platform-dependent integration tests and an
+actual card read are needed to check that installation. Windows test results
+do not establish Linux namespace or resource-limit enforcement.
