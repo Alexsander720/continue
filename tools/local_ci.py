@@ -50,11 +50,17 @@ def main() -> int:
     run(["node", "--check", "plugin/dist/index.js"])
     for js_file in sorted((ROOT / "pc").glob("*.js")) + sorted((ROOT / "site").glob("*.js")):
         run(["node", "--check", js_file.relative_to(ROOT).as_posix()])
-    folders = sorted(path for path in (ROOT / "games").glob("*") if path.is_dir())
+    folders = sorted(
+        path for path in (ROOT / "games").glob("*")
+        if path.is_dir() and ((path / "game.json").is_file() or (path / "test_reader.py").is_file())
+    )
     for folder in folders:
         run([sys.executable, "-I", "tools/run_game_tests.py", folder.name])
         run([sys.executable, "tools/gate/check_cards.py", "--allow-missing-stages", folder.name])
-    research_folders = sorted(path for path in (ROOT / "research" / "games").glob("*") if path.is_dir())
+    research_folders = sorted(
+        path for path in (ROOT / "research" / "games").glob("*")
+        if path.is_dir() and ((path / "game.json").is_file() or (path / "test_reader.py").is_file())
+    )
     for folder in research_folders:
         run([sys.executable, "-I", "tools/run_game_tests.py", "--root", "research", folder.name])
     if not folders:
