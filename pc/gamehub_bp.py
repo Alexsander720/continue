@@ -205,13 +205,38 @@ class MediaHandler(BaseHTTPRequestHandler):
             return None
 
     def do_POST(self):
-        if self.path != '/__continue_stop' or not hmac.compare_digest(self.headers.get('X-Continue-Token', ''), self.server.token):
-            self.send_error(403)
+        if self.path == '/__continue_stop' and hmac.compare_digest(self.headers.get('X-Continue-Token', ''), self.server.token):
+            self.send_response(204)
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            self.server.stop_event.set()
             return
-        self.send_response(204)
-        self.send_header('Content-Length', '0')
-        self.end_headers()
-        self.server.stop_event.set()
+        m = re.fullmatch(r'/api/note/(\d{1,10})', self.path.split('?', 1)[0])
+        if m and hasattr(self.server, 'notes'):
+            try:
+                length = int(self.headers.get('Content-Length') or 0)
+                if length > 2048:
+                    self.send_error(413)
+                    return
+                body = self.rfile.read(length) if length > 0 else b''
+                data = json.loads(body.decode('utf-8', 'replace'))
+                note = str(data.get('note', ''))
+            except (ValueError, KeyError, UnicodeDecodeError, OverflowError):
+                self.send_error(400)
+                return
+            try:
+                stored = self.server.notes.set(m.group(1), note)
+            except ValueError:
+                self.send_error(400)
+                return
+            raw = json.dumps({'note': stored}).encode('utf-8')
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+            return
+        self.send_error(403)
 
     def do_HEAD(self):
         self.do_GET(False)
@@ -222,6 +247,22 @@ class MediaHandler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
             self.send_header('Content-Length', str(len(raw)))
+            self.end_headers()
+            if body:
+                self.wfile.write(raw)
+            return
+        m = re.fullmatch(r'/api/note/(\d{1,10})', self.path.split('?', 1)[0])
+        if m and hasattr(self.server, 'notes'):
+            try:
+                note = self.server.notes.get(m.group(1))
+            except ValueError:
+                self.send_error(400)
+                return
+            raw = json.dumps({'note': note}).encode('utf-8')
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(raw)))
+            self.send_header('Cache-Control', 'no-store')
             self.end_headers()
             if body:
                 self.wfile.write(raw)
@@ -337,7 +378,8 @@ class Backend:
               'get_aliases', 'get_music_map', 'get_music_files', 'get_status', 'set_lang', 'get_media_status',
               'set_game_source', 'refresh_media', 'set_media_context', 'clear_media_cache', 'install_ytdlp',
               'check_update', 'preview_tester_report', 'save_tester_report', 'ensure_blank_movie', 'get_protondb', 'get_theme',
-              'get_card_fields', 'get_pc_media_status', 'media_job_status', 'update_music_loader'}
+              'get_card_fields', 'get_pc_media_status', 'media_job_status', 'update_music_loader',
+              'get_resume_note', 'set_resume_note', 'get_universal_facts'}
 
     def __init__(self, config):
         self.config = config
@@ -659,7 +701,7 @@ class Backend:
                 return self.themes.call(method, args)
         # External metadata and background media must not hold the settings
         # ordering lock for their whole network timeout.
-        independent = {'get_about', 'get_hltb', 'get_protondb', 'check_update', 'refresh_media', 'set_media_context', 'get_pc_media_status', 'media_job_status'}
+        independent = {'get_about', 'get_hltb', 'get_protondb', 'check_update', 'refresh_media', 'set_media_context', 'get_pc_media_status', 'media_job_status', 'get_resume_note', 'get_universal_facts'}
         from contextlib import nullcontext
         with nullcontext() if method in independent else self.gate:
             if method in ('get_card','get_card_fields') and hasattr(self,'preferences'):
@@ -903,6 +945,8 @@ def _serve_locked(config, stop_event=None):
     worker.start()
     try:
         backend = Backend(config)
+        from resume_notes import ResumeNotes as _ResumeNotes
+        server.notes = _ResumeNotes(str(config.data / 'resume_notes.json'))
         from public_theme_cdp import ThemeInjector
         theme_injector = ThemeInjector(config, backend)
         bundle, version = build_bundle(config)

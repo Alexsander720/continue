@@ -14,8 +14,10 @@ import decky  # type: ignore
 import deck_saves
 import hubcard
 import standalone_media
+import steam_local_facts
 import ui_i18n
 from hltb import HLTB
+from resume_notes import ResumeNotes
 
 DATA = decky.DECKY_PLUGIN_RUNTIME_DIR
 DEFAULTS = {"library_tabs": False, "home_installed_first": True, "home_live": True, "home_music": True, "live_bg": "always", "hub_music": True, "game_bg": {}, "brightness_bar": True,
@@ -23,7 +25,8 @@ DEFAULTS = {"library_tabs": False, "home_installed_first": True, "home_live": Tr
 STANDALONE_DEFAULTS = {"library_tabs": False, "standalone": True, "preset": "light", "bg_source": "steam", "game_source": {},
                        "disk_limit_gb": 2, "youtube_consent": False, "recording_enabled": False,
                        "theme_music_consent": False, "home_music": False, "hub_music": False,
-                       "home_installed_first": False, "hide_launch_notice": False, "music_provider": "auto"}
+                       "home_installed_first": False, "hide_launch_notice": False, "music_provider": "auto",
+                       "universal_steam_facts": True}
 BG_MODES = ("auto", "trailer", "gameplay", "image", "steam")
 BG_SOURCES = ("steam", "youtube", "recording")
 
@@ -73,6 +76,7 @@ class Plugin:
         self._standalone_lock = asyncio.Semaphore(1)
         self._hub = None
         self._hub_mtime = 0
+        self._resume_notes = ResumeNotes(os.path.join(DATA, "resume_notes.json"))
         # Разовая миграция 01.10.2026: живой фон стоит ~0,4 Вт и только на странице игры (замер:
         # 3,1 против 2,7 Вт APU; на время игры видео на паузе) — владелец разрешил «всегда».
         # Свой выбор владельца после этого не трогаем.
@@ -189,7 +193,7 @@ class Plugin:
     def _valid_setting(key, value, standalone):
         if not isinstance(key, str) or key == "standalone":
             return False
-        booleans = {"library_tabs", "home_installed_first", "home_live", "home_music", "hub_music", "brightness_bar", "pdb_button", "pdb_tiles", "hide_launch_notice"}
+        booleans = {"library_tabs", "home_installed_first", "home_live", "home_music", "hub_music", "brightness_bar", "pdb_button", "pdb_tiles", "hide_launch_notice", "universal_steam_facts"}
         if key in booleans or (standalone and key == "recording_enabled"):
             return type(value) is bool
         if key in {"youtube_consent", "theme_music_consent"}:
@@ -721,7 +725,73 @@ class Plugin:
         hltb = getattr(self, "hltb", None)
         card["hltb"] = (hltb.cached(appid) if hltb else None) or (hub or {}).get("hltb")
         card["bg_mode"] = (settings.get("game_bg") or {}).get(str(appid), "auto")
+        try:
+            notes = getattr(self, "_resume_notes", None) or ResumeNotes(os.path.join(DATA, "resume_notes.json"))
+            card["note"] = notes.get(str(appid))
+        except Exception:
+            pass
+        if settings.get("universal_steam_facts", True):
+            try:
+                ufacts = await asyncio.get_running_loop().run_in_executor(
+                    None, steam_local_facts.get_facts, appid)
+                universal = {}
+                if ufacts.get("last_played_ts"):
+                    universal["last_played_ts"] = ufacts["last_played_ts"]
+                    universal["last_played_text"] = steam_local_facts.format_relative_time(ufacts["last_played_ts"])
+                if ufacts.get("playtime_minutes"):
+                    universal["playtime_minutes"] = ufacts["playtime_minutes"]
+                    universal["playtime_text"] = steam_local_facts.format_playtime(ufacts["playtime_minutes"])
+                if ufacts.get("has_screenshot"):
+                    universal["has_screenshot"] = True
+                if universal:
+                    card["universal"] = universal
+            except Exception:
+                pass
         return ui_i18n.translate_card(card)
+
+    async def get_resume_note(self, appid):
+        appid = _appid(appid)
+        if appid is None:
+            return None
+        try:
+            notes = getattr(self, "_resume_notes", None) or ResumeNotes(os.path.join(DATA, "resume_notes.json"))
+            return notes.get(str(appid))
+        except Exception:
+            return None
+
+    async def set_resume_note(self, appid, note=""):
+        appid = _appid(appid)
+        if appid is None:
+            return None
+        if not isinstance(note, str):
+            note = ""
+        try:
+            notes = getattr(self, "_resume_notes", None) or ResumeNotes(os.path.join(DATA, "resume_notes.json"))
+            return notes.set(str(appid), note)
+        except Exception as e:
+            decky.logger.warning("resume_notes set %s: %s", appid, e)
+            return None
+
+    async def get_universal_facts(self, appid):
+        appid = _appid(appid)
+        if appid is None:
+            return {}
+        try:
+            facts = await asyncio.get_running_loop().run_in_executor(
+                None, steam_local_facts.get_facts, appid)
+            result = {}
+            if facts.get("last_played_ts"):
+                result["last_played_ts"] = facts["last_played_ts"]
+                result["last_played_text"] = steam_local_facts.format_relative_time(facts["last_played_ts"])
+            if facts.get("playtime_minutes"):
+                result["playtime_minutes"] = facts["playtime_minutes"]
+                result["playtime_text"] = steam_local_facts.format_playtime(facts["playtime_minutes"])
+            if facts.get("has_screenshot"):
+                result["has_screenshot"] = True
+            return result
+        except Exception as e:
+            decky.logger.warning("universal_facts %s: %s", appid, e)
+            return {}
 
     async def get_media_status(self):
         """Capabilities and cache counters; always JSON-serializable."""
