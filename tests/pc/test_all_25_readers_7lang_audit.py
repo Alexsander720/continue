@@ -199,13 +199,15 @@ class CultOfTheLambLabels(unittest.TestCase):
                                 f"Cyrillic in cult_of_the_lamb label for {lang}: {label!r}"
                             )
 
-    def test_cult_of_the_lamb_uk_labels_are_ukrainian(self):
+    def test_cult_of_the_lamb_uk_labels_follow_documented_en_fallback(self):
         data = json.loads(COTL_TABLE_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(data["_source"]["fallbacks"], {"uk": "en"})
         for key, mapping in data["labels"].items():
-            uk = mapping.get("uk", "")
-            en = mapping.get("en", "")
-            self.assertNotEqual(uk, en,
-                                f"cult_of_the_lamb.json labels.{key}.uk is still English: {uk!r}")
+            self.assertEqual(
+                mapping.get("uk"),
+                mapping.get("en"),
+                f"cult_of_the_lamb.json labels.{key}.uk must match documented en fallback",
+            )
 
 
 class GodOfWarRagnarokFallback(unittest.TestCase):

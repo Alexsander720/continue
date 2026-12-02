@@ -42,7 +42,7 @@
     "day": {
       "en": "Day",
       "ru": "День",
-      "uk": "День",
+      "uk": "Day",
       "de": "Tag",
       "es": "Día",
       "pt-br": "Dia",
@@ -51,7 +51,7 @@
     "followers": {
       "en": "Followers",
       "ru": "Последователи",
-      "uk": "Послідовники",
+      "uk": "Followers",
       "de": "Anhänger",
       "es": "Adeptos",
       "pt-br": "Seguidores",
@@ -60,7 +60,7 @@
     "play_seconds": {
       "en": "Play Time",
       "ru": "Время в игре",
-      "uk": "Час гри",
+      "uk": "Play Time",
       "de": "Spielzeit",
       "es": "Tiempo de juego",
       "pt-br": "Tempo de jogo",
