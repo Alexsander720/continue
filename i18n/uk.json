@@ -1,0 +1,9 @@
+{
+  "facts": {
+    "cult_of_the_lamb": {
+      "day": "Day",
+      "followers": "Followers",
+      "play_seconds": "Play Time"
+    }
+  }
+}

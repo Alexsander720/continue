@@ -1,0 +1,70 @@
+{
+  "_source": {
+    "resources": {
+      "file": "Cult Of The Lamb_Data/resources.assets",
+      "sha256": "06ec3b51629339c967540d3ddd6adc2ad14b19ef7b9125919fedb7e9e0090700"
+    },
+    "assembly": {
+      "file": "Cult Of The Lamb_Data/Managed/Assembly-CSharp.dll",
+      "sha256": "cd4652d07f6603480ba51e097e91d5ec368bed5d5635174b2f881078d77672c0"
+    },
+    "object": "I2Languages",
+    "name_offset": 52048812,
+    "term_count": 11253,
+    "terms": {
+      "day": "UI/Day",
+      "followers": "Inventory/FOLLOWERS",
+      "play_seconds": "UI/Generic/Playtime"
+    },
+    "available_languages": [
+      "ar",
+      "de",
+      "en",
+      "es",
+      "fr",
+      "fr-ca",
+      "it",
+      "ja",
+      "ko",
+      "nl",
+      "pt-br",
+      "ru",
+      "tr",
+      "vo",
+      "zh-cn",
+      "zh-tw"
+    ],
+    "fallbacks": {
+      "uk": "en"
+    }
+  },
+  "labels": {
+    "day": {
+      "en": "Day",
+      "ru": "День",
+      "uk": "Day",
+      "de": "Tag",
+      "es": "Día",
+      "pt-br": "Dia",
+      "zh-cn": "天数"
+    },
+    "followers": {
+      "en": "Followers",
+      "ru": "Последователи",
+      "uk": "Followers",
+      "de": "Anhänger",
+      "es": "Adeptos",
+      "pt-br": "Seguidores",
+      "zh-cn": "教徒"
+    },
+    "play_seconds": {
+      "en": "Play Time",
+      "ru": "Время в игре",
+      "uk": "Play Time",
+      "de": "Spielzeit",
+      "es": "Tiempo de juego",
+      "pt-br": "Tempo de jogo",
+      "zh-cn": "游戏时间"
+    }
+  }
+}

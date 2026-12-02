@@ -1,0 +1,188 @@
+Cult of the Lamb verification - Windows Python 3.14 - 2026-12-02
+
+Changes are left uncommitted. README files and site/ are unchanged.
+No real saves, extracted localization archives or personal cult strings are included.
+All 12 original save SHA-256 hashes were rechecked against stages.json, unchanged.
+The stdlib source-table generator reproduced the shipped subset byte-for-byte.
+Independent review found a Python3.10/3.11 junction gap; the lstat fallback and
+regression were added and re-reviewed with no remaining blocker.
+
+Requested commands and observed output follow. Local account identifiers and
+absolute home paths in existing unittest skip messages are redacted.
+
+$ python tools/run_game_tests.py cult_of_the_lamb
+test_lz4_overlap_and_invalid_offset (test_reader.DecoderTests.test_lz4_overlap_and_invalid_offset) ... ok
+test_messagepack_lz4_and_plain_json (test_reader.DecoderTests.test_messagepack_lz4_and_plain_json) ... ok
+test_metadata_card (test_reader.DecoderTests.test_metadata_card) ... ok
+test_nist_aes128_cbc_known_answer (test_reader.DecoderTests.test_nist_aes128_cbc_known_answer) ... ok
+test_alternate_slot_is_separate (test_reader.RealStageTests.test_alternate_slot_is_separate) ... ok
+test_golden_metadata_and_independent_world_fields (test_reader.RealStageTests.test_golden_metadata_and_independent_world_fields) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 4.557s
+
+OK
+
+$ python tools/gate/check_cards.py --allow-missing-stages cult_of_the_lamb
+INFO cult_of_the_lamb: followers decreases; declared nonmonotonic, human review needed
+INFO cult_of_the_lamb: 5 stage runs, proven ['day', 'followers', 'play_seconds']
+Cards gate: PASSED (0 failures)
+
+$ python -m pytest --basetemp C:\Temp\wt_cotl_bt -o cache_dir=C:\Temp\wt_cotl_cache -q tests/pc/test_v018_cult_of_the_lamb.py tests/pc/test_reader_icon_coverage.py tests/test_i18n_parity.py
+
+BLOCKED by the managed filesystem sandbox: the requested directory is outside
+this worktree's writable roots. The exact run produced fixture-setup errors and
+stalled during error reporting; no passing result is claimed for this command.
+A direct directory-creation diagnostic confirmed:
+PermissionError: [WinError 5] Access is denied: 'C:\Temp\wt_cotl_bt'
+
+The identical test selection was run with a writable worktree-local basetemp
+and cache directory. The launcher supplied valid DEVNULL stdin, which avoids
+this host tool runner's invalid inherited Windows handle in the pre-existing
+Node subprocess parity test. No test assertions or checks were skipped for this.
+
+$ python -m pytest --basetemp games/cult_of_the_lamb/stages/cache/pytest-final-bt -o cache_dir=games/cult_of_the_lamb/stages/cache/pytest-cache -q tests/pc/test_v018_cult_of_the_lamb.py tests/pc/test_reader_icon_coverage.py tests/test_i18n_parity.py
+........................ss......................................         [100%]
+62 passed, 2 skipped in 22.42s
+
+Two skips: file and directory symbolic-link creation require unavailable host
+privileges. A real directory-junction ancestor test passed, as did simulated
+reparse checks with and without Path.is_junction. Actual Deck/bubblewrap execution
+and an older Windows Python interpreter were not exercised locally.
+
+$ python -m unittest discover -s tests -v
+[main dc830d5] advance
+ 1 file changed, 1 insertion(+)
+ create mode 100644 extra.txt
+Built continue-pc-0.1.2.zip: 7118 bytes
+SHA256 93223db2d7fdfe3234434143b2334b8b18e6863161983a1648b9839802bc0c19
+Built continue-pc-0.1.2.zip: 7118 bytes
+SHA256 93223db2d7fdfe3234434143b2334b8b18e6863161983a1648b9839802bc0c19
+Built continue-pc-0.1.2.zip: 7118 bytes
+SHA256 93223db2d7fdfe3234434143b2334b8b18e6863161983a1648b9839802bc0c19
+Built continue-pc-0.1.2.zip: 7118 bytes
+SHA256 93223db2d7fdfe3234434143b2334b8b18e6863161983a1648b9839802bc0c19
+Built continue-pc-0.1.2.zip: 7118 bytes
+SHA256 93223db2d7fdfe3234434143b2334b8b18e6863161983a1648b9839802bc0c19
+Built continue-deck-0.1.2.zip: 1135 bytes
+SHA256 3af76eb83aec5a7ce8d3604141e766b24ddfd376addbb394adbfdfa523a98568
+Built continue-deck-2.3.4.zip: 1135 bytes
+SHA256 79508114d4b8c36a4c1483024cc449cce24008b5c0a47e6a8c6726eb510059f5
+Staged 2 sanitized plugin files; release 0.1.0
+test_ancestor_named_cache_or_dist_does_not_skip_repository_files (test_check_links.CheckLinksTests.test_ancestor_named_cache_or_dist_does_not_skip_repository_files) ... ok
+test_catches_real_broken_markdown_and_html_links_while_ignoring_cache (test_check_links.CheckLinksTests.test_catches_real_broken_markdown_and_html_links_while_ignoring_cache) ... ok
+test_ignores_cache_dist_git_node_modules_and_pycache (test_check_links.CheckLinksTests.test_ignores_cache_dist_git_node_modules_and_pycache) ... ok
+test_invalid_tag_input_rejects (test_draft_release.DraftReleaseWorkflowTests.test_invalid_tag_input_rejects)
+Guard must reject malformed, non-semver, or branch-like tag names. ... ok
+test_matching_annotated_tag_passes (test_draft_release.DraftReleaseWorkflowTests.test_matching_annotated_tag_passes)
+Annotated tag (which peels to target commit) passes guard. ... ok
+test_matching_lightweight_tag_passes (test_draft_release.DraftReleaseWorkflowTests.test_matching_lightweight_tag_passes)
+Lightweight tag matching HEAD commit and package.json passes guard. ... ok
+test_package_version_mismatch_rejects (test_draft_release.DraftReleaseWorkflowTests.test_package_version_mismatch_rejects)
+Guard must fail if plugin/package.json version does not match tag version. ... ok
+test_workflow_has_explicit_tag_checkout_and_head_guard (test_draft_release.DraftReleaseWorkflowTests.test_workflow_has_explicit_tag_checkout_and_head_guard)
+Workflow must checkout refs/tags/<input> and check HEAD before draft creation. ... ok
+test_wrong_head_rejects (test_draft_release.DraftReleaseWorkflowTests.test_wrong_head_rejects)
+Guard must fail if HEAD has moved past the tag commit. ... warning: unable to access '<redacted-local-path><redacted-private-owner>/.config/git/ignore': Permission denied
+warning: unable to access '<redacted-local-path><redacted-private-owner>/.config/git/ignore': Permission denied
+ok
+test_exact_cap_and_empty (test_engines.BoundedTests.test_exact_cap_and_empty) ... ok
+test_fifo_rejected_without_blocking (test_engines.BoundedTests.test_fifo_rejected_without_blocking) ... skipped 'POSIX FIFO only'
+test_file_and_parent_symlinks (test_engines.BoundedTests.test_file_and_parent_symlinks) ... skipped 'symlink creation unavailable: OSError'
+test_growth_bound_even_after_stat (test_engines.BoundedTests.test_growth_bound_even_after_stat) ... ok
+test_invalid_caps (test_engines.BoundedTests.test_invalid_caps) ... ok
+test_oversize_missing_directory (test_engines.BoundedTests.test_oversize_missing_directory) ... ok
+test_parent_traversal_and_mock_reparse_point (test_engines.BoundedTests.test_parent_traversal_and_mock_reparse_point) ... ok
+test_text_encodings (test_engines.BoundedTests.test_text_encodings) ... ok
+test_ac_two_streams_must_both_validate (test_engines.BridgeTests.test_ac_two_streams_must_both_validate) ... ok
+test_bridges_real_modules_if_provided (test_engines.BridgeTests.test_bridges_real_modules_if_provided) ... skipped 'optional existing parser integration: set ENGINE_BRIDGE_DIR'
+test_corrupt_header_encoding_size_and_decoder_error (test_engines.BridgeTests.test_corrupt_header_encoding_size_and_decoder_error) ... ok
+test_gvas_and_nrbf_injected_bridges (test_engines.BridgeTests.test_gvas_and_nrbf_injected_bridges) ... ok
+test_missing_optional_parser_is_explicit (test_engines.BridgeTests.test_missing_optional_parser_is_explicit) ... ok
+test_base64_policy_and_utf16_xml (test_engines.PrefsTests.test_base64_policy_and_utf16_xml) ... ok
+test_missing_all_xml_still_works (test_engines.PrefsTests.test_missing_all_xml_still_works) ... ok
+test_missing_pyexpat_is_quiet_and_explicit (test_engines.PrefsTests.test_missing_pyexpat_is_quiet_and_explicit) ... ok
+test_missing_xml_etree_uses_expat (test_engines.PrefsTests.test_missing_xml_etree_uses_expat) ... ok
+test_prefs_corrupt_unsafe_types_bounds (test_engines.PrefsTests.test_prefs_corrupt_unsafe_types_bounds) ... ok
+test_unity_playerprefs (test_engines.PrefsTests.test_unity_playerprefs) ... ok
+test_corrupt_missing_oversized_and_wal_rejected (test_engines.SQLiteTests.test_corrupt_missing_oversized_and_wal_rejected) ... ok
+test_exception_cleanup_and_source_stays_identical (test_engines.SQLiteTests.test_exception_cleanup_and_source_stays_identical) ... ok
+test_exclusive_lock_and_readonly_file (test_engines.SQLiteTests.test_exclusive_lock_and_readonly_file) ... ok
+test_locked_fallback_snapshot_cleanup_and_uri (test_engines.SQLiteTests.test_locked_fallback_snapshot_cleanup_and_uri) ... ok
+test_nonlock_error_no_fallback (test_engines.SQLiteTests.test_nonlock_error_no_fallback) ... ok
+test_query_budget (test_engines.SQLiteTests.test_query_budget) ... ok
+test_real_wal_writer_rejected_without_source_mutation (test_engines.SQLiteTests.test_real_wal_writer_rejected_without_source_mutation) ... ok
+test_shm_and_journal_are_rejected (test_engines.SQLiteTests.test_shm_and_journal_are_rejected) ... ok
+test_uri_readonly_and_no_sidecars (test_engines.SQLiteTests.test_uri_readonly_and_no_sidecars) ... ok
+test_ini_duplicates_case_literal_percent_comments (test_engines.TextParserTests.test_ini_duplicates_case_literal_percent_comments) ... ok
+test_ini_malformed_bounds_and_controls (test_engines.TextParserTests.test_ini_malformed_bounds_and_controls) ... ok
+test_ini_unreal_keys_and_quoted_semicolon (test_engines.TextParserTests.test_ini_unreal_keys_and_quoted_semicolon) ... ok
+test_json_bad_duplicate_nonfinite_depth_and_bounds (test_engines.TextParserTests.test_json_bad_duplicate_nonfinite_depth_and_bounds) ... ok
+test_json_bom_and_null_padding (test_engines.TextParserTests.test_json_bom_and_null_padding) ... ok
+test_common_lang_accepts_all_seven_languages (test_i18n_parity.I18nParityTests.test_common_lang_accepts_all_seven_languages) ... ok
+test_frontend_and_pc_settings_seven_language_parity (test_i18n_parity.I18nParityTests.test_frontend_and_pc_settings_seven_language_parity) ... ok
+test_labels_json_has_full_seven_language_parity (test_i18n_parity.I18nParityTests.test_labels_json_has_full_seven_language_parity) ... ok
+test_plugin_set_lang_maps_all_steam_locales (test_i18n_parity.I18nParityTests.test_plugin_set_lang_maps_all_steam_locales) ... ok
+test_ui_i18n_has_full_seven_language_parity_and_formatters (test_i18n_parity.I18nParityTests.test_ui_i18n_has_full_seven_language_parity_and_formatters) ... ok
+test_build_atomic_failure_preserves_previous_artifacts (test_pc_build.PcBuildTests.test_build_atomic_failure_preserves_previous_artifacts) ... ok
+test_build_deterministic_reproducible_metadata (test_pc_build.PcBuildTests.test_build_deterministic_reproducible_metadata) ... ok
+test_build_excludes_pyc_and_bytecode_and_unallowlisted_pc_files (test_pc_build.PcBuildTests.test_build_excludes_pyc_and_bytecode_and_unallowlisted_pc_files) ... ok
+test_build_expected_shape_and_version_and_docs_and_licenses (test_pc_build.PcBuildTests.test_build_expected_shape_and_version_and_docs_and_licenses) ... ok
+test_build_privacy_scanner_refusal (test_pc_build.PcBuildTests.test_build_privacy_scanner_refusal) ... ok
+test_build_rejects_malformed_version_and_missing_required_sources (test_pc_build.PcBuildTests.test_build_rejects_malformed_version_and_missing_required_sources) ... ok
+test_plugin_and_all_registered_readers_work_without_hub_or_network (test_plugin.PublicPlugin.test_plugin_and_all_registered_readers_work_without_hub_or_network) ... ok
+test_child_has_no_network_home_or_write_access (test_reader_sandbox.SandboxTests.test_child_has_no_network_home_or_write_access) ... skipped 'bubblewrap user namespaces unavailable'
+test_reader_error_is_reported_not_raised (test_reader_sandbox.SandboxTests.test_reader_error_is_reported_not_raised) ... skipped 'bubblewrap user namespaces unavailable'
+test_reader_reads_native_save_when_an_optional_mount_is_missing (test_reader_sandbox.SandboxTests.test_reader_reads_native_save_when_an_optional_mount_is_missing) ... skipped 'bubblewrap user namespaces unavailable'
+test_reader_runs_sandboxed_and_sees_only_its_save (test_reader_sandbox.SandboxTests.test_reader_runs_sandboxed_and_sees_only_its_save) ... skipped 'bubblewrap user namespaces unavailable'
+test_bwrap_probe_checks_execution (test_reader_sandbox.StaticTests.test_bwrap_probe_checks_execution) ... ok
+test_concurrent_first_reads_wait_for_sandbox_discovery (test_reader_sandbox.StaticTests.test_concurrent_first_reads_wait_for_sandbox_discovery) ... ok
+test_deck_home_prefers_valid_decky_home_and_rejects_unsafe_sudo_user (test_reader_sandbox.StaticTests.test_deck_home_prefers_valid_decky_home_and_rejects_unsafe_sudo_user) ... ok
+test_disabling_sandbox_preserves_the_command_for_a_pending_read (test_reader_sandbox.StaticTests.test_disabling_sandbox_preserves_the_command_for_a_pending_read) ... ok
+test_executor_reads_keep_each_cards_appid (test_reader_sandbox.StaticTests.test_executor_reads_keep_each_cards_appid) ... ok
+test_native_dirs_are_bound_for_the_shipped_readers (test_reader_sandbox.StaticTests.test_native_dirs_are_bound_for_the_shipped_readers) ... ok
+test_native_dirs_only_allow_bounded_literal_paths_beneath_home (test_reader_sandbox.StaticTests.test_native_dirs_only_allow_bounded_literal_paths_beneath_home) ... ok
+test_native_dirs_reject_symlink_leaves_and_parents (test_reader_sandbox.StaticTests.test_native_dirs_reject_symlink_leaves_and_parents) ... skipped "directory symlinks unavailable: [WinError 1314] A required privilege is not held by the client: 'C:\\\\Users\\\\<redacted-private-owner>\\\\AppData\\\\Local\\\\Temp\\\\tmpvl2vz88m\\\\home\\\\.config\\\\real' -> 'C:\\\\Users\\\\<redacted-private-owner>\\\\AppData\\\\Local\\\\Temp\\\\tmpvl2vz88m\\\\home\\\\.config\\\\link'"
+test_read_card_passes_native_targets_to_sandbox (test_reader_sandbox.StaticTests.test_read_card_passes_native_targets_to_sandbox) ... ok
+test_reader_appids_parsed_without_import (test_reader_sandbox.StaticTests.test_reader_appids_parsed_without_import) ... ok
+test_runner_limits_utf8_card_bytes (test_reader_sandbox.StaticTests.test_runner_limits_utf8_card_bytes) ... ok
+test_sandbox_exec_uses_clean_host_env_and_optional_mounts (test_reader_sandbox.StaticTests.test_sandbox_exec_uses_clean_host_env_and_optional_mounts) ... ok
+test_unknown_reader_is_none (test_reader_sandbox.StaticTests.test_unknown_reader_is_none) ... ok
+test_validate_card_accepts_safe_icon_names (test_reader_sandbox.StaticTests.test_validate_card_accepts_safe_icon_names) ... ok
+test_validate_card_caps_and_drops (test_reader_sandbox.StaticTests.test_validate_card_caps_and_drops) ... ok
+test_validate_card_preserves_four_shipped_rich_fact_shapes (test_reader_sandbox.StaticTests.test_validate_card_preserves_four_shipped_rich_fact_shapes) ... ok
+test_validate_card_strips_invalid_rich_fields_and_bounds_lists (test_reader_sandbox.StaticTests.test_validate_card_strips_invalid_rich_fields_and_bounds_lists) ... ok
+test_empty_skeleton_with_two_stages_still_fails (test_release_tools.CardsGate.test_empty_skeleton_with_two_stages_still_fails) ... ok
+test_gate_allow_missing_stages_runs_static_and_schema_checks_in_ci (test_release_tools.CardsGate.test_gate_allow_missing_stages_runs_static_and_schema_checks_in_ci) ... ok
+test_gate_contains_reader_timeout (test_release_tools.CardsGate.test_gate_contains_reader_timeout) ... ok
+test_gate_inspects_imported_implementation (test_release_tools.CardsGate.test_gate_inspects_imported_implementation) ... ok
+test_gate_passes_proven_synthetic_stages (test_release_tools.CardsGate.test_gate_passes_proven_synthetic_stages) ... ok
+test_gate_rejects_constant_or_decreasing_proof (test_release_tools.CardsGate.test_gate_rejects_constant_or_decreasing_proof) ... ok
+test_gate_rejects_display_text_stored_in_variable (test_release_tools.CardsGate.test_gate_rejects_display_text_stored_in_variable) ... ok
+test_gate_rejects_english_display_literal (test_release_tools.CardsGate.test_gate_rejects_english_display_literal) ... ok
+test_gate_rejects_fact_from_unproven_field (test_release_tools.CardsGate.test_gate_rejects_fact_from_unproven_field) ... ok
+test_gate_rejects_malformed_nonmonotonic_contract_without_traceback (test_release_tools.CardsGate.test_gate_rejects_malformed_nonmonotonic_contract_without_traceback) ... ok
+test_gate_rejects_unknown_slug_and_no_games (test_release_tools.CardsGate.test_gate_rejects_unknown_slug_and_no_games) ... ok
+test_author_credit_allowance_does_not_allow_account_metadata (test_release_tools.ReleaseTools.test_author_credit_allowance_does_not_allow_account_metadata) ... ok
+test_build_produces_reproducible_zip_metadata_and_storage (test_release_tools.ReleaseTools.test_build_produces_reproducible_zip_metadata_and_storage) ... ok
+test_build_uses_expected_asset_names_and_in_archive_version (test_release_tools.ReleaseTools.test_build_uses_expected_asset_names_and_in_archive_version) ... ok
+test_game_ci_runner_exposes_documented_stdlib_helpers (test_release_tools.ReleaseTools.test_game_ci_runner_exposes_documented_stdlib_helpers) ... ok
+test_local_ci_version_resolution_reads_package_json_and_preserves_cli_flag (test_release_tools.ReleaseTools.test_local_ci_version_resolution_reads_package_json_and_preserves_cli_flag) ... ok
+test_new_game_is_blocked_until_real_proof_exists (test_release_tools.ReleaseTools.test_new_game_is_blocked_until_real_proof_exists) ... ok
+test_private_scanner_catches_private_file_even_when_empty (test_release_tools.ReleaseTools.test_private_scanner_catches_private_file_even_when_empty) ... ok
+test_private_scanner_includes_plugin_frontend_dist (test_release_tools.ReleaseTools.test_private_scanner_includes_plugin_frontend_dist) ... ok
+test_private_scanner_redacts_secrets_and_rejects_local_paths (test_release_tools.ReleaseTools.test_private_scanner_redacts_secrets_and_rejects_local_paths) ... ok
+test_sync_accepts_only_sanitized_release_and_excludes_bytecode (test_release_tools.ReleaseTools.test_sync_accepts_only_sanitized_release_and_excludes_bytecode) ... ok
+
+----------------------------------------------------------------------
+Ran 96 tests in 17.096s
+
+OK (skipped=8)
+
+$ python tools/scan_private.py
+Private scan: 0 findings
+
+$ git diff --check
+(no output; exit 0)
+
+Runtime reader SHA-256: 6ec539e3b6b99c5c27e2eb22d856e0258ee0f6b546a6457adad7ad9e5f741592

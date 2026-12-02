@@ -129,6 +129,7 @@ god_of_war_ragnarok = _plain("god_of_war_ragnarok")
 the_last_of_us_part_ii = _plain("the_last_of_us_part_ii")
 sally_face = _plain("sally_face")
 graveyard_keeper_2 = _plain("graveyard_keeper_2")
+cult_of_the_lamb = _plain("cult_of_the_lamb")
 def uncharted_lot(data_dir):
     out = _dd("uncharted_lot")
     if out:
@@ -175,6 +176,7 @@ READERS = {
     1659420: uncharted_lot,
     541570: sally_face,
     4358690: graveyard_keeper_2,
+    1313140: cult_of_the_lamb,
 }
 
 

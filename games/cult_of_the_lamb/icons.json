@@ -1,0 +1,14 @@
+{
+  "day": {
+    "subject": "a sun with eight short rays",
+    "reference": "day counter in the save-slot display; original geometric silhouette"
+  },
+  "followers": {
+    "subject": "one hooded lamb follower with two ears",
+    "reference": "living follower population in the save-slot display; original geometric silhouette"
+  },
+  "play_seconds": {
+    "subject": "a round clock with two hands",
+    "reference": "save-slot play time; original geometric silhouette"
+  }
+}
