@@ -1,10 +1,10 @@
-"""Comprehensive 7-language audit for all 25 public readers and _labels.json.
+"""Comprehensive 7-language audit for all 27 public readers and _labels.json.
 
 Verifies:
   1. _labels.json has 100% 7-language key parity; en/de/es/pt-br/zh-cn are
      Cyrillic-free; every value is non-empty.
   2. cult_of_the_lamb.json labels table has the same guarantees.
-  3. All 25 public reader modules (.py files in ddsaves/ not starting with _)
+  3. All 27 public reader modules (.py files in ddsaves/ not starting with _)
      can be imported.
   4. Each reader's read() returns a dict with the standard keys when called
      with a nonexistent path (no crash, no exception leaking as an error).
@@ -118,10 +118,44 @@ class LabelsParity(unittest.TestCase):
                 )
 
 
+    def test_celeste_table_seven_language_parity_and_fallback(self):
+        data = json.loads((MODULES / 'ddsaves/data/celeste.json').read_text(encoding='utf-8'))
+        self.assertEqual(data['_source']['fallbacks'], {'uk': 'en'})
+        self.assertEqual(set(data['areas']), {str(i) for i in range(11)})
+        self.assertEqual(set(data['modes']), {'BSide', 'CSide'})
+        for section in ('areas', 'modes', 'labels'):
+            for key, values in data[section].items():
+                self.assertEqual(set(values), set(LANGUAGES), (section, key))
+                for code in LANGUAGES:
+                    self.assertTrue(values[code].strip())
+                for code in NON_CYRILLIC:
+                    self.assertIsNone(CYRILLIC.search(values[code]), (section, key, code))
+                if key != 'play_seconds':
+                    self.assertEqual(values['uk'], values['en'])
+
+    def test_new_readers_produce_localized_non_cyrillic_labels(self):
+        from ddsaves import celeste, cyberpunk2077
+        fixtures = [
+            (celeste, '0.celeste', b'<SaveData><TotalStrawberries>7</TotalStrawberries><TotalDeaths>407</TotalDeaths><Time>70622590000</Time><LastArea ID="3" Mode="Normal"/></SaveData>', 3),
+            (cyberpunk2077, 'metadata.9.json', b'{"Data":{"metadata":{"level":20,"streetCred":35,"finishedQuests":"a b c","playTime":72930}}}', 4),
+        ]
+        with tempfile.TemporaryDirectory() as temporary:
+            for module, filename, payload, count in fixtures:
+                path = Path(temporary) / filename
+                path.write_bytes(payload)
+                for code in LANGUAGES:
+                    card = module.read(path, language=code)
+                    self.assertEqual(len(card['facts']), count)
+                    for fact in card['facts']:
+                        self.assertTrue(fact['label'].strip())
+                        if code in NON_CYRILLIC:
+                            self.assertIsNone(CYRILLIC.search(fact['label']))
+
+
 class ReadersImport(unittest.TestCase):
-    def test_all_25_public_readers_importable(self):
-        self.assertEqual(len(PUBLIC_READERS), 25,
-                         f"Expected 25 public readers, found {len(PUBLIC_READERS)}: {PUBLIC_READERS}")
+    def test_all_27_public_readers_importable(self):
+        self.assertEqual(len(PUBLIC_READERS), 27,
+                         f"Expected 27 public readers, found {len(PUBLIC_READERS)}: {PUBLIC_READERS}")
         for name in PUBLIC_READERS:
             with self.subTest(reader=name):
                 mod = importlib.import_module(f"ddsaves.{name}")
@@ -142,7 +176,7 @@ class ReadersEmptyStructure(unittest.TestCase):
         self.assertIsInstance(result["progress"], dict,
                               f"{name}.read() progress is not a dict")
 
-    def test_all_25_readers_return_valid_empty_structure(self):
+    def test_all_27_readers_return_valid_empty_structure(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             nonexistent = Path(tmpdir) / "nonexistent_save_file.sav"
             for name in PUBLIC_READERS:

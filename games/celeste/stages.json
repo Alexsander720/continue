@@ -1,0 +1,40 @@
+{
+  "appid": 504230,
+  "stages": [
+    {
+      "path": "stages/stage_01_a1d73c4",
+      "sha256": {
+        "0.celeste": "e22f08f756b0a7b82744dccd55fff28b318c4efcb3d6148e0bf14141e9707051"
+      }
+    },
+    {
+      "path": "stages/stage_02_c2f9a09",
+      "sha256": {
+        "0.celeste": "bc7581dc0cdfaa3b0df6a8c73099d5c7d36ad7a9dbd01350bf52470c56335ec4"
+      }
+    }
+  ],
+  "cross_checks": [
+    {
+      "path": "stages/crosscheck_keysmash/stage_01_65a2cfa",
+      "sha256": {
+        "0.celeste": "ef32f34978e48be08e0bc2a332b20f5776fdc526266ff5bd3c273eefc726be81"
+      },
+      "note": "Separate playthrough; excluded from sequential primary proof"
+    },
+    {
+      "path": "stages/crosscheck_keysmash/stage_02_7de0dcb",
+      "sha256": {
+        "0.celeste": "532befca5f3ef336bd1d6e90a976db31b3352953005846f96a8590cd607da813"
+      },
+      "note": "Separate playthrough; excluded from sequential primary proof"
+    },
+    {
+      "path": "stages/crosscheck_keysmash/stage_03_b1603fc",
+      "sha256": {
+        "0.celeste": "9fd07edcb62875dcdc59337d865796c690054460710b4bbeac12714acc2aa5aa"
+      },
+      "note": "Separate playthrough; excluded from sequential primary proof"
+    }
+  ]
+}

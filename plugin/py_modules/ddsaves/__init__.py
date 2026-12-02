@@ -5,4 +5,4 @@
 """
 
 # Public contribution export; Python imports the submodule lazily.
-__all__ = ["cult_of_the_lamb"]
+__all__ = ["cult_of_the_lamb", "celeste", "cyberpunk2077"]

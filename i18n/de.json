@@ -4,6 +4,17 @@
       "day": "Tag",
       "followers": "Anhänger",
       "play_seconds": "Spielzeit"
+    },
+    "celeste": {
+      "strawberries": "Erdbeeren",
+      "deaths": "Tode",
+      "play_seconds": "Spielzeit"
+    },
+    "cyberpunk2077": {
+      "level": "Stufe",
+      "street_cred": "Street Cred",
+      "finished_quests": "Abgeschlossene Quests",
+      "play_seconds": "Spielzeit"
     }
   }
 }

@@ -296,5 +296,16 @@
     "day": "1313140/day.png",
     "followers": "1313140/followers.png",
     "play_seconds": "1313140/play_seconds.png"
+  },
+  "504230": {
+    "strawberries": "504230/strawberries.png",
+    "deaths": "504230/deaths.png",
+    "play_seconds": "504230/play_seconds.png"
+  },
+  "1091500": {
+    "level": "1091500/level.png",
+    "street_cred": "1091500/street_cred.png",
+    "finished_quests": "1091500/finished_quests.png",
+    "play_seconds": "1091500/play_seconds.png"
   }
 }

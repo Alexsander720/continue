@@ -35,6 +35,8 @@ from ddsaves import _common, cult_of_the_lamb as cotl
 READERS = {
     "alan_wake": "savegame.aws",
     "cult_of_the_lamb": "meta_0.mp",
+    "celeste": "0.celeste",
+    "cyberpunk2077": "metadata.9.json",
     "expedition_33": "EXPEDITION_0.sav",
     "god_of_war_ragnarok": "GOWRSAVE0",
     "graveyard_keeper_2": "Steam_1.info",
@@ -80,7 +82,7 @@ def _empty(card):
 def test_corpus_covers_every_shipped_public_reader():
     shipped = {p.stem for p in (MODULES / "ddsaves").glob("*.py")
                if not p.stem.startswith("_") and p.stem != "gvas"}
-    assert len(READERS) == 25
+    assert len(READERS) == 27
     assert set(READERS) == shipped
 
 

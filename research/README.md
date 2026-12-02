@@ -12,8 +12,6 @@ If you play any of the games below and have 2–4 saves from different stages of
 |---|---:|---|
 | Balatro | 2379780 | `research/games/balatro/` |
 | Black Myth: Wukong | 2358720 | `research/games/black_myth_wukong/` |
-| Celeste | 504230 | `research/games/celeste/` |
-| Cyberpunk 2077 | 1091500 | `research/games/cyberpunk2077/` |
 | Darwin's Paradox | 2989180 | `research/games/darwins_paradox/` |
 | Doki Doki Literature Club Plus! | 1388880 | `research/games/ddlc_plus/` |
 | Dead as Disco | 3404260 | `research/games/dead_as_disco/` |
@@ -34,3 +32,5 @@ If you play any of the games below and have 2–4 saves from different stages of
 ```console
 python -I tools/run_game_tests.py --root research <slug>
 ```
+
+Celeste and Cyberpunk 2077 graduated to `games/` and the public runtime after sequential public-save verification.
