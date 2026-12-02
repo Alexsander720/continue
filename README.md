@@ -12,6 +12,8 @@
 
 </div>
 
+- Customize card fields per game: hide or reorder details and sections, and add your own chips and counters.
+
 Continue? turns a static Steam game page on **Steam Deck** (Decky Loader) and **Windows Big Picture** into a live title screen: your own Steam Game Recording clip or trailer plays behind the logo while the card shows your last proven chapter, location, objective, and collectibles read offline from your local save.
 
 [Install on Steam Deck](docs/install-deck.md) · [Install on Windows PC](docs/install-pc.md) · [Linux Desktop (experimental)](docs/install-linux.md) · [Quick install](docs/quick-install.md) · [Latest release (`v0.1.7`)](https://github.com/Alexsander720/continue/releases/latest) · [Interactive site demo](https://alexsander720.github.io/continue/)

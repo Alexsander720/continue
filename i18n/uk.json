@@ -32,5 +32,24 @@
     "tekken_wavu_source": "Wavu Wank (?????????? ???????)",
     "tekken_wavu_stale": "???? ? ????; ????????? ??????????",
     "tekken_wavu_unavailable": "???? ??????????? ???????? ??????????"
-  }
+  },
+  "card_layout_title": "Поля на картці",
+  "card_layout_reset": "Скинути поля картки",
+  "card_layout_show": "Показувати",
+  "card_layout_up": "Вгору",
+  "card_layout_down": "Вниз",
+  "card_layout_label": "Назва",
+  "card_layout_value": "Значення",
+  "card_layout_add": "Додати власне поле",
+  "card_layout_remove": "Видалити",
+  "card_layout_save": "Зберегти",
+  "card_layout_error": "Не вдалося зберегти поля. Спробуйте ще раз.",
+  "card_layout_place": "Де ви зупинилися",
+  "card_layout_objective": "Мета",
+  "card_layout_achievements": "Досягнення",
+  "card_layout_note": "Нотатка та керування",
+  "card_layout_screenshot": "Останній знімок екрана",
+  "hide_duplicate_playtime": "Приховати повтор часу зі збереження",
+  "max_visible_facts": "Максимум полів",
+  "card_layout_all": "Усі"
 }

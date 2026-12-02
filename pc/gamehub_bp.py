@@ -219,7 +219,46 @@ class MediaHandler(BaseHTTPRequestHandler):
         except (OSError, ValueError):
             return None
 
+    def _card_layout_request(self, post=False, body=True):
+        match = re.fullmatch(r'/api/card_layout/([^/]+)(/reset)?', self.path.split('?', 1)[0])
+        if not match:
+            return False
+        try:
+            import card_layout
+            appid = card_layout.validate_appid(match.group(1))
+            if match.group(2) and not post:
+                self.send_error(405)
+                return True
+            args = [appid]
+            method = 'get_card_layout'
+            if post:
+                length = int(self.headers.get('Content-Length') or 0)
+                if not 0 <= length <= card_layout.MAX_BYTES:
+                    self.send_error(413)
+                    return True
+                payload = self.rfile.read(length)
+                if match.group(2):
+                    method = 'reset_card_layout'
+                else:
+                    args.append(json.loads(payload.decode('utf-8')))
+                    method = 'set_card_layout'
+            result = self.server.backend.call(method, args)
+            raw = json.dumps(result).encode('utf-8')
+        except (ValueError, TypeError, OSError, UnicodeError):
+            self.send_error(400)
+            return True
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(raw)))
+        self.end_headers()
+        if body:
+            self.wfile.write(raw)
+        return True
+
     def do_POST(self):
+        if self._card_layout_request(post=True):
+            return
+
         if self.path == '/__continue_stop' and hmac.compare_digest(self.headers.get('X-Continue-Token', ''), self.server.token):
             self.send_response(204)
             self.send_header('Content-Length', '0')
@@ -258,6 +297,8 @@ class MediaHandler(BaseHTTPRequestHandler):
         self.do_GET(False)
 
     def do_GET(self, body=True):
+        if self._card_layout_request(body=body):
+            return
         if self.path == '/__continue_health':
             raw = json.dumps({'service': 'ContinueBigPicture', 'pid': os.getpid(), 'version': self.server.version}).encode()
             self.send_response(200)
@@ -418,7 +459,7 @@ def build_bundle(config):
 
 
 class Backend:
-    PUBLIC = {'get_card', 'get_about', 'get_hltb', 'get_settings', 'set_setting', 'set_game_bg', 'get_power',
+    PUBLIC = {'get_card_layout', 'set_card_layout', 'reset_card_layout', 'get_card', 'get_about', 'get_hltb', 'get_settings', 'set_setting', 'set_game_bg', 'get_power',
               'get_aliases', 'get_music_map', 'get_music_files', 'get_status', 'set_lang', 'get_media_status',
               'set_game_source', 'refresh_media', 'set_media_context', 'clear_media_cache', 'install_ytdlp',
               'check_update', 'apply_pc_update', 'pc_update_status', 'preview_tester_report', 'save_tester_report', 'ensure_blank_movie', 'get_protondb', 'get_theme',
@@ -1047,6 +1088,7 @@ def _serve_locked(config, stop_event=None):
     worker.start()
     try:
         backend = Backend(config)
+        server.backend = backend
         backend.stop_event = stop_event
         from resume_notes import ResumeNotes as _ResumeNotes
         server.notes = _ResumeNotes(str(config.data / 'resume_notes.json'))

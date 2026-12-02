@@ -20,6 +20,13 @@ def _write_entry(zipped, name, data):
     zipped.writestr(info, data, compress_type=zipfile.ZIP_STORED)
 
 
+def verify_card_layout_package(entries, source, prefix):
+    """Real checkouts must ship the shared layout backend on both platforms."""
+    name = "py_modules/card_layout.py"
+    if (source / name).is_file() and prefix + name not in entries:
+        raise ValueError("Card layout package missing " + name)
+
+
 def verify_tekken_package(entries, source, prefix):
     """If this checkout ships Wavu, require its client and complete authored icon set."""
     if not (source / "py_modules/tekken_wavu.py").is_file():
@@ -78,6 +85,7 @@ def build(root: Path, version: str, candidate: str = "") -> tuple[Path, Path]:
                 entries["Continue/" + name] = (root / name).read_bytes()
             entries["Continue/RELEASE.json"] = (json.dumps({"version": version, "channel": "public"}, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
             verify_tekken_package(entries, source, "Continue/")
+            verify_card_layout_package(entries, source, "Continue/")
             guide = root / "docs/tekken-wavu.md"
             if guide.is_file():
                 entries["Continue/docs/tekken-wavu.md"] = guide.read_bytes()
