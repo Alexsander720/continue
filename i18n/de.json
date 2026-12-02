@@ -21,6 +21,16 @@
       "tekken_power": "Tekken-St?rke",
       "tekken_rating": "Wavu Glicko-2-Wertung",
       "tekken_matches": "Letzte Ranglistensiege"
+    },
+    "hades": {
+      "runs": "Versuche",
+      "darkness": "Finsternis",
+      "heat": "Hitze"
+    },
+    "stardew_valley": {
+      "day": "Tag",
+      "gold": "Gold",
+      "play_seconds": "Spielzeit"
     }
   },
   "ui": {

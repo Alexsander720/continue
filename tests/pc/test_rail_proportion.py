@@ -34,7 +34,7 @@ def measure_all():
     rows = []
     styles = json.loads((ROOT / 'pc/assets/game_styles.json').read_text('utf-8'))
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
+        browser = p.chromium.launch(headless=True, channel=os.environ.get("CONTINUE_TEST_BROWSER_CHANNEL"))
         try:
             page = browser.new_page()
             for width, height, hub in [(854, 534, False), (1280, 800, True), (1920, 1080, True), (3840, 2160, True)]:

@@ -313,5 +313,15 @@
     "tekken_power": "1778820/tekken_power.png",
     "tekken_rating": "1778820/tekken_rating.png",
     "tekken_matches": "1778820/tekken_matches.png"
+  },
+  "1145360": {
+    "runs": "1145360/runs.png",
+    "darkness": "1145360/darkness.png",
+    "heat": "1145360/heat.png"
+  },
+  "413150": {
+    "day": "413150/day.png",
+    "gold": "413150/gold.png",
+    "play_seconds": "413150/play_seconds.png"
   }
 }

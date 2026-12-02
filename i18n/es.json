@@ -21,6 +21,16 @@
       "tekken_power": "Poder de Tekken",
       "tekken_rating": "Puntuaci?n Wavu Glicko-2",
       "tekken_matches": "Victorias clasificatorias recientes"
+    },
+    "hades": {
+      "runs": "Intentos",
+      "darkness": "Oscuridad",
+      "heat": "Calor"
+    },
+    "stardew_valley": {
+      "day": "Día",
+      "gold": "Oro",
+      "play_seconds": "Tiempo de juego"
     }
   },
   "ui": {

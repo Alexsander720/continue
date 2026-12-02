@@ -1,3 +1,4 @@
+import os
 """Public visual-only compatibility: no owner files/processes, bridge or text changes."""
 import importlib.util
 import json
@@ -73,7 +74,7 @@ def init(page):
 def test_renderer_ratio_lifecycle_owner_identity_and_exact_dom_restore():
     mod = module()
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
+        browser = p.chromium.launch(headless=True, channel=os.environ.get("CONTINUE_TEST_BROWSER_CHANNEL"))
         try:
             page = browser.new_page()
             init(page)

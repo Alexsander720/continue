@@ -27,6 +27,16 @@
       "tekken_power": "Tekken Power",
       "tekken_rating": "Wavu Glicko-2 rating",
       "tekken_matches": "Recent ranked winrate"
+    },
+    "hades": {
+      "runs": "Runs",
+      "darkness": "Darkness",
+      "heat": "Heat"
+    },
+    "stardew_valley": {
+      "day": "Day",
+      "gold": "Gold",
+      "play_seconds": "Play Time"
     }
   },
   "ui": {

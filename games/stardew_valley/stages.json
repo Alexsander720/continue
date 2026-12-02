@@ -1,0 +1,29 @@
+{
+  "appid": 413150,
+  "stages": [
+    {
+      "path": "stages/stage_01_8185606_SaveGameInfo_old",
+      "sha256": {
+        "SaveGameInfo": "720c58b7afd933798817ed99ac90d48d1681061f01709ac1c7f49f2955f08f52"
+      }
+    },
+    {
+      "path": "stages/stage_02_8185606_SaveGameInfo",
+      "sha256": {
+        "SaveGameInfo": "1c9ec99fe782d160cfc1c3ee009fb30ccd03db7fcb7cd9f953813b54fd402ff3"
+      }
+    }
+  ],
+  "cross_checks": [
+    {
+      "path": "stages/crosscheck_cylon/Cylon_154554063_SaveGameInfo/SaveGameInfo",
+      "sha256": "44940cbaf6e4850988a84caeb4bb6dc8b5a0c570e4b8734a9dcf75a5ba6d3f34",
+      "note": "separate Cylon playthrough; not sequential with Bob farm"
+    },
+    {
+      "path": "stages/crosscheck_cylon/Cylon_154554063_SaveGameInfo_old/SaveGameInfo",
+      "sha256": "3389c417461e8de366a258062d5b899d1d420e27a5dcf0a3dd309e1d2eec29bd",
+      "note": "separate Cylon playthrough; not sequential with Bob farm"
+    }
+  ]
+}

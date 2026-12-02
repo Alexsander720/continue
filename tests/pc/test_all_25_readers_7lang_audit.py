@@ -1,10 +1,10 @@
-"""Comprehensive 7-language audit for all 27 public readers and _labels.json.
+"""Comprehensive 7-language audit for all 29 public readers and _labels.json.
 
 Verifies:
   1. _labels.json has 100% 7-language key parity; en/de/es/pt-br/zh-cn are
      Cyrillic-free; every value is non-empty.
   2. cult_of_the_lamb.json labels table has the same guarantees.
-  3. All 27 public reader modules (.py files in ddsaves/ not starting with _)
+  3. All 29 public reader modules (.py files in ddsaves/ not starting with _)
      can be imported.
   4. Each reader's read() returns a dict with the standard keys when called
      with a nonexistent path (no crash, no exception leaking as an error).
@@ -60,6 +60,20 @@ def _all_strings(value):
 
 
 class LabelsParity(unittest.TestCase):
+    def test_hades_and_stardew_official_table_parity(self):
+        for slug, sections in [('hades', ('locations', 'labels')),
+                               ('stardew_valley', ('seasons', 'labels'))]:
+            data = json.loads((MODULES / 'ddsaves/data' / (slug+'.json')).read_text(encoding='utf-8'))
+            self.assertEqual(data['_source']['fallbacks'], {'uk': 'en'})
+            for section in sections:
+                for key, values in data[section].items():
+                    self.assertEqual(set(values), set(LANGUAGES), (slug, section, key))
+                    self.assertEqual(values['uk'], values['en'])
+                    for code in LANGUAGES:
+                        self.assertTrue(values[code].strip())
+                    for code in NON_CYRILLIC:
+                        self.assertIsNone(CYRILLIC.search(values[code]), (slug, section, key, code))
+
     def _load_labels(self):
         return json.loads(LABELS_PATH.read_text(encoding="utf-8"))
 
@@ -153,9 +167,9 @@ class LabelsParity(unittest.TestCase):
 
 
 class ReadersImport(unittest.TestCase):
-    def test_all_27_public_readers_importable(self):
-        self.assertEqual(len(PUBLIC_READERS), 27,
-                         f"Expected 27 public readers, found {len(PUBLIC_READERS)}: {PUBLIC_READERS}")
+    def test_all_29_public_readers_importable(self):
+        self.assertEqual(len(PUBLIC_READERS), 29,
+                         f"Expected 29 public readers, found {len(PUBLIC_READERS)}: {PUBLIC_READERS}")
         for name in PUBLIC_READERS:
             with self.subTest(reader=name):
                 mod = importlib.import_module(f"ddsaves.{name}")
@@ -176,7 +190,7 @@ class ReadersEmptyStructure(unittest.TestCase):
         self.assertIsInstance(result["progress"], dict,
                               f"{name}.read() progress is not a dict")
 
-    def test_all_27_readers_return_valid_empty_structure(self):
+    def test_all_29_readers_return_valid_empty_structure(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             nonexistent = Path(tmpdir) / "nonexistent_save_file.sav"
             for name in PUBLIC_READERS:

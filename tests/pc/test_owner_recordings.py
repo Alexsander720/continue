@@ -1,3 +1,4 @@
+import os
 import importlib.util
 from pathlib import Path
 from types import SimpleNamespace
@@ -49,7 +50,7 @@ def test_owner_decorator_video_load_failure_and_unload_restore_dom():
     value = dict(theme.payload(ROOT, '108710'), recording=f'http://127.0.0.1:{port}/recordings/108710.mp4?key=' + 'a'*64)
     try:
         with sync_playwright() as pw:
-            browser = pw.chromium.launch()
+            browser = pw.chromium.launch(channel=os.environ.get("CONTINUE_TEST_BROWSER_CHANNEL"))
             try:
                 page = browser.new_page()
                 init(page)

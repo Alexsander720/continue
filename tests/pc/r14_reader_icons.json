@@ -885,5 +885,51 @@
     ],
     "stages": 5,
     "positive": 5
+  },
+  "1145360": {
+    "slug": "hades",
+    "reader_sha256": "f3d838e305eeec01b32dcb1f7fe0aee5fee33d4c5959fab6836c22c3ad1a9a05",
+    "facts": [
+      {
+        "id": "runs",
+        "label": "Runs",
+        "icon": "runs"
+      },
+      {
+        "id": "darkness",
+        "label": "Darkness",
+        "icon": "darkness"
+      },
+      {
+        "id": "heat",
+        "label": "Heat",
+        "icon": "heat"
+      }
+    ],
+    "stages": 7,
+    "positive": 7
+  },
+  "413150": {
+    "slug": "stardew_valley",
+    "reader_sha256": "f79ee4db35f611bed0506b7d21a8fd95a6e8b6b8bebd112647c8e707705a6f47",
+    "facts": [
+      {
+        "id": "day",
+        "label": "Day",
+        "icon": "day"
+      },
+      {
+        "id": "gold",
+        "label": "Gold",
+        "icon": "gold"
+      },
+      {
+        "id": "play_seconds",
+        "label": "Play Time",
+        "icon": "play_seconds"
+      }
+    ],
+    "stages": 2,
+    "positive": 2
   }
 }
