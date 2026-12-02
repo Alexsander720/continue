@@ -212,6 +212,7 @@ def test_pc_note_endpoint_rejects_invalid_json_types(body):
     encoded = json.dumps(body).encode()
     handler = types.SimpleNamespace(path='/api/note/42', headers={'Content-Length': str(len(encoded))},
                                     rfile=io.BytesIO(encoded), server=types.SimpleNamespace(notes=Mock()),
+                                    _card_layout_request=lambda **_: False,
                                     send_error=Mock(), send_response=Mock())
     module.MediaHandler.do_POST(handler)
     handler.send_error.assert_called_once_with(400)
