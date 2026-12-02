@@ -241,7 +241,7 @@ python tools/preview.py
 
 Дальше — обратная связь от игроков и проверка на чистых Deck LCD и OLED, а также расширенное тестирование ПК-версии на чистых установках Windows 10, ARM64 и с различными антивирусами.
 
-Оставшиеся проверки перечислены в [дорожной карте](docs/ROADMAP.md), статус Decky Store и технический чеклист — в [docs/decky-store-checklist.md](docs/decky-store-checklist.md), выпущенные изменения — в [журнале](CHANGELOG.md). Сроки и совместимость заранее не обещаем.
+Оставшиеся проверки перечислены в [дорожной карте](docs/ROADMAP.md), архитектура безопасности и песочницы — в [docs/SECURITY.md](docs/SECURITY.md), статус Decky Store и технический чеклист — в [docs/decky-store-checklist.md](docs/decky-store-checklist.md), выпущенные изменения — в [журнале](CHANGELOG.md). Сроки и совместимость заранее не обещаем.
 
 <a id="contributors"></a>
 

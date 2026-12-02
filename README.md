@@ -243,7 +243,7 @@ Reader changes are reviewed through deterministic JSON golden snapshots. Updatin
 
 Next comes acceptance on clean Deck LCD and OLED devices, as well as broader Windows acceptance across clean Windows 10 setups, ARM64 hardware, and diverse antivirus configurations.
 
-The [roadmap](docs/ROADMAP.md) lists the remaining checks, [docs/decky-store-checklist.md](docs/decky-store-checklist.md) covers Decky Store policy status and technical compliance, and the [changelog](CHANGELOG.md) records released changes. Dates and compatibility are not promised.
+The [roadmap](docs/ROADMAP.md) lists the remaining checks, [docs/SECURITY.md](docs/SECURITY.md) documents the read-only save sandbox and update verification model, [docs/decky-store-checklist.md](docs/decky-store-checklist.md) covers Decky Store policy status and technical compliance, and the [changelog](CHANGELOG.md) records released changes. Dates and compatibility are not promised.
 
 <a id="contributors"></a>
 
