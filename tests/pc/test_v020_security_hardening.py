@@ -318,7 +318,10 @@ def test_universal_rpc_omits_internal_screenshot_path(local_vdf):
                   and n.name == "get_universal_facts")
     ns = {"asyncio": asyncio, "steam_local_facts": steam, "_appid": int}
     exec(compile(ast.Module(body=[method], type_ignores=[]), "universal_rpc", "exec"), ns)
-    result = asyncio.run(ns["get_universal_facts"](None, 123))
+    async def _settings():
+        return {"universal_steam_facts": True, "sfw_mode": False}
+    stub = type("Stub", (), {"get_settings": staticmethod(_settings), "_adult_game": staticmethod(lambda *a: False), "_sfw_hidden": staticmethod(lambda *a: False)})()
+    result = asyncio.run(ns["get_universal_facts"](stub, 123))
     assert result["has_screenshot"] is True
     assert "screenshot_path" not in result
     for identity in ("FixturePlayer", local_vdf.parents[1].name, str(shots)):
