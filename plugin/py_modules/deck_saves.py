@@ -189,13 +189,23 @@ except ImportError:
 
 
 def read(appid, data_dir):
+    original_appid = appid
     try:
         appid = int(appid)
     except (TypeError, ValueError, OverflowError) as e:
         return {"error": f"{type(e).__name__}: {e}"}
     fn = READERS.get(appid)
     if not fn:
-        return None
+        import community_readers
+        r = community_readers.read(original_appid, data_dir)
+        if r is None:
+            return None
+        progress = dict(r.get("progress") or {})
+        if r.get("objective"):
+            progress["objective_desc"] = r["objective"]
+        return {"save": {"place": r.get("place"), "observed_at": r.get("observed_at"),
+                         "progress": progress, "unproven": r.get("unproven", [])},
+                "facts": r["facts"], "_r": r, "shot": None}
     previous = getattr(_CURRENT, "appid", None)
     _CURRENT.appid = appid
     try:

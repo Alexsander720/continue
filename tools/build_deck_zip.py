@@ -28,7 +28,8 @@ def build(root: Path, version: str, candidate: str = "") -> tuple[Path, Path]:
         raise ValueError("Candidate must have the form r2")
     root = root.resolve()
     source = root / "plugin"
-    for required in ("main.py", "dist/index.js", "plugin.json", "package.json", "py_modules/deck_saves.py"):
+    for required in ("main.py", "dist/index.js", "plugin.json", "package.json", "py_modules/deck_saves.py",
+                     "py_modules/community_readers.py", "py_modules/sfw.py"):
         if not (source / required).is_file():
             raise ValueError(f"Missing public source: plugin/{required}")
     spec = importlib.util.spec_from_file_location("continue_private_scan", Path(__file__).with_name("scan_private.py"))

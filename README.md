@@ -28,6 +28,10 @@ Continue? turns a static Steam game page on **Steam Deck** (Decky Loader) and **
 
 </div>
 
+Continue? never launches games in the background: progress comes from your local save, read-only, and the animated background comes from your Steam Game Recording or the game's Steam trailer.
+
+Add your own [community JSON reader](docs/community-readers.md) without third-party Python code. Optional SFW mode hides Continue?'s card, video and music for known adult games while keeping Steam's static banner.
+
 <details>
 <summary>On this page</summary>
 

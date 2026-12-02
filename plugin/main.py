@@ -16,17 +16,19 @@ import hubcard
 import standalone_media
 import steam_local_facts
 import ui_i18n
+from sfw import is_adult_game, valid_appid
 from hltb import HLTB
 from resume_notes import ResumeNotes
 
 DATA = decky.DECKY_PLUGIN_RUNTIME_DIR
 DEFAULTS = {"library_tabs": False, "home_installed_first": True, "home_live": True, "home_music": True, "live_bg": "always", "hub_music": True, "game_bg": {}, "brightness_bar": True,
-            "hide_launch_notice": True, "music_provider": "continue"}
+            "hide_launch_notice": True, "music_provider": "continue", "sfw_mode": False, "sfw_hidden_appids": []}
 STANDALONE_DEFAULTS = {"library_tabs": False, "standalone": True, "preset": "light", "bg_source": "steam", "game_source": {},
                        "disk_limit_gb": 2, "youtube_consent": False, "recording_enabled": False,
                        "theme_music_consent": False, "home_music": False, "hub_music": False,
                        "home_installed_first": False, "hide_launch_notice": False, "music_provider": "auto",
-                       "universal_steam_facts": True, "universal_screenshot": True}
+                       "universal_steam_facts": True, "universal_screenshot": True,
+                       "sfw_mode": False, "sfw_hidden_appids": []}
 BG_MODES = ("auto", "trailer", "gameplay", "image", "steam")
 BG_SOURCES = ("steam", "youtube", "recording")
 
@@ -138,6 +140,9 @@ class Plugin:
             saved = {}
         base = {**DEFAULTS, **STANDALONE_DEFAULTS} if self._is_standalone() else DEFAULTS
         settings = {**base, **saved}
+        settings["sfw_mode"] = settings.get("sfw_mode") is True
+        hidden = settings.get("sfw_hidden_appids")
+        settings["sfw_hidden_appids"] = [x for x in hidden[:10000] if valid_appid(x)] if isinstance(hidden, list) else []
         if self._is_standalone():
             settings["standalone"] = True
             if settings.get("preset") not in standalone_media.PRESETS:
@@ -193,7 +198,9 @@ class Plugin:
     def _valid_setting(key, value, standalone):
         if not isinstance(key, str) or key == "standalone":
             return False
-        booleans = {"library_tabs", "home_installed_first", "home_live", "home_music", "hub_music", "brightness_bar", "pdb_button", "pdb_tiles", "hide_launch_notice", "universal_steam_facts", "universal_screenshot"}
+        booleans = {"library_tabs", "home_installed_first", "home_live", "home_music", "hub_music", "brightness_bar", "pdb_button", "pdb_tiles", "hide_launch_notice", "universal_steam_facts", "universal_screenshot", "sfw_mode"}
+        if key == "sfw_hidden_appids":
+            return isinstance(value, list) and len(value) <= 10000 and all(valid_appid(x) for x in value)
         if key in booleans or (standalone and key == "recording_enabled"):
             return type(value) is bool
         if key in {"youtube_consent", "theme_music_consent"}:
@@ -267,11 +274,28 @@ class Plugin:
         except Exception:
             return {}
 
+    def _adult_game(self, appid, settings, cache=None):
+        if is_adult_game(appid, {}, settings):
+            return True
+        cache = self._about_cache() if cache is None else cache
+        # Classifications are language-independent; consult every cached locale.
+        return any(is_adult_game(appid, row, settings) for key, row in cache.items()
+                   if key == str(appid) or key.startswith(str(appid) + ":"))
+
+    def _sfw_hidden(self, appid, settings):
+        return settings.get("sfw_mode") is True and self._adult_game(appid, settings)
+
+    def _filter_sfw_music(self, files, settings):
+        if settings.get("sfw_mode") is not True:
+            return files
+        cache = self._about_cache()
+        return {appid: path for appid, path in files.items() if not self._adult_game(appid, settings, cache)}
+
     @staticmethod
     def _fetch_about(appid, language="ru"):
         store_language = {"ru": "russian", "uk": "ukrainian", "en": "english"}.get(language, "english")
         url = (f"https://store.steampowered.com/api/appdetails?appids={appid}&l={store_language}"
-               "&filters=basic,genres,developers,release_date")
+               "&filters=basic,genres,developers,release_date,content_descriptors")
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         try:  # у Python внутри Decky нет системных сертификатов — берём certifi или файл ОС
             import certifi
@@ -288,7 +312,9 @@ class Plugin:
         short = re.sub(r"\s+", " ", short).strip()
         year = re.search(r"(19|20)\d\d", (x.get("release_date") or {}).get("date") or "")
         return {"short": short, "genres": [g["description"] for g in (x.get("genres") or [])][:3],
-                "dev": (x.get("developers") or [""])[0], "year": year.group(0) if year else ""}
+                "dev": (x.get("developers") or [""])[0], "year": year.group(0) if year else "",
+                "content_descriptors": x.get("content_descriptors") or {},
+                "is_adult": is_adult_game(appid, x, {})}
 
     # ───── ProtonDB (04.10, вместо плагина ProtonDB Badges): оценка совместимости с Linux, кэш 3 дня ─────
     _pdb, _pdb_lock = None, None
@@ -413,7 +439,9 @@ class Plugin:
         # entries because about.json used to contain Russian only.
         cache_key = appid if language == "ru" else f"{appid}:{language}"
         got = cache.get(cache_key)
-        if got and (not got.get("none") or time.time() - got.get("ts", 0) < 3 * 86400):
+        # Upgrade pre-SFW successful cache rows once; keep them as offline fallback.
+        if got and ((not got.get("none") and "content_descriptors" in got)
+                    or got.get("none") and time.time() - got.get("ts", 0) < 3 * 86400):
             return None if got.get("none") else got
         try:
             got = await asyncio.get_running_loop().run_in_executor(None, self._fetch_about, appid, language)
@@ -489,12 +517,13 @@ class Plugin:
             if (isinstance(tid, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", tid)
                     and glob.glob(f"{self._theme_music_dir()}/{glob.escape(tid)}.*")):
                 out[appid] = tid
-        return out
+        return self._filter_sfw_music(out, await self.get_settings())
 
     async def get_music_files(self):
         """appid -> файл темы в data/SDH-GameThemeMusic/music (главная проигрывает его сама, без Game Theme Music)."""
         if self._is_standalone():
-            return await asyncio.get_running_loop().run_in_executor(None, self._media().music_files)
+            files = await asyncio.get_running_loop().run_in_executor(None, self._media().music_files)
+            return self._filter_sfw_music(files, await self.get_settings())
         out = {}
         for appid, tid in (await self.get_music_map()).items():
             f = sorted(glob.glob(f"{self._theme_music_dir()}/{glob.escape(tid)}.*"))
@@ -647,8 +676,6 @@ class Plugin:
         return reader_sandbox.status()
 
     async def _read_card_save(self, save_id):
-        if save_id not in deck_saves.READERS:
-            return None
         # At most two outstanding executor jobs. A UI deadline never queues an
         # unbounded series of threads; a late result is consumed on the next poll.
         jobs = getattr(self, "_card_save_jobs", None)
@@ -675,12 +702,18 @@ class Plugin:
 
     async def get_card(self, appid, name=""):
         appid = int(appid)
+        settings = await self.get_settings()
+        adult = self._adult_game(appid, settings)
+        if settings.get("sfw_mode") is True and adult:
+            return {"appid": appid, "name": name, "block": None, "facts": [], "media": {},
+                    "sfw_hidden": True, "adult_game": True, "bg_mode": "steam",
+                    "standalone": self._is_standalone()}
         hub = None if self._is_standalone() else (self._hub_index().get("cards") or {}).get(str(appid))
         save_id = int((hub or {}).get("alias_of") or appid)   # копия с ПК — сейв тот же, что у своего ярлыка
         local = await self._read_card_save(save_id)
         card = {"appid": appid, "name": name or (hub or {}).get("name"), "block": None, "facts": [],
-                "media": dict((hub or {}).get("media") or {}), "accent": (hub or {}).get("accent"), "source": None}
-        settings = await self.get_settings()
+                "media": dict((hub or {}).get("media") or {}), "accent": (hub or {}).get("accent"), "source": None,
+                "adult_game": adult}
         if self._is_standalone():
             from game_visuals import game_visual
             card["visual"] = game_visual(os.path.join(self._plugin_dir(), "assets"), appid)
@@ -828,6 +861,8 @@ class Plugin:
         if appid is None:
             return {"ok": False, "error": "invalid_appid"}
         settings = await self.get_settings()
+        if self._sfw_hidden(appid, settings):
+            return {"ok": False, "error": "sfw_mode"}
         if not settings.get("universal_screenshot", True):
             return {"ok": False, "error": "disabled"}
         try:
@@ -880,6 +915,9 @@ class Plugin:
         appid = _appid(appid)
         if appid is None or source is not None and source not in BG_SOURCES:
             return {"ok": False, "error": "Invalid media request"}
+        settings = await self.get_settings()
+        if self._sfw_hidden(appid, settings):
+            return {"ok": False, "disabled": True, "reason": "sfw_mode"}
         seq = getattr(self, "_media_refresh_seq", 0) + 1
         self._media_refresh_seq = seq
         self._media_game_running = bool(game_running)
@@ -898,6 +936,9 @@ class Plugin:
         async with lock:
             if seq != self._media_refresh_seq:
                 return {"ok": False, "deferred": "superseded"}
+            settings = await self.get_settings()
+            if self._sfw_hidden(appid, settings):
+                return {"ok": False, "disabled": True, "reason": "sfw_mode"}
             if not await asyncio.get_running_loop().run_in_executor(None, self._media_work_allowed):
                 return {"ok": False, "deferred": "power_or_game"}
             self._media_active_seq = seq

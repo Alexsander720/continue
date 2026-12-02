@@ -1,0 +1,222 @@
+"""SFW behavior using cached synthetic Steam metadata; no games or network."""
+import asyncio
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import sys
+import types
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'plugin/py_modules'))
+
+
+@pytest.mark.parametrize('metadata,expected', [
+    ({'content_descriptors': {'ids': [3]}}, True),
+    ({'content_descriptors': {'ids': [4]}}, True),
+    ({'content_descriptors': {'ids': [1, 2, 5]}}, False),
+    ({'content_descriptors': {'ids': ['4']}}, True),
+    ({'is_adult': True}, True), ({'adult_only': True}, True),
+    ({'is_adult': 'false'}, False), ({'required_age': 18}, False),
+    ({'data': {'content_descriptors': {'ids': [3]}}}, True),
+    ({'content_descriptors': None}, False), ({}, False), (None, False),
+])
+def test_adult_metadata(metadata, expected):
+    from sfw import is_adult_game
+    assert is_adult_game(42, metadata, {}) is expected
+
+
+@pytest.mark.parametrize('hidden,expected', [([42], True), (['42'], True), ([43], False),
+                                           (None, False), ('42', False), ([True], False)])
+def test_manual_hidden(hidden, expected):
+    from sfw import is_adult_game
+    assert is_adult_game(42, {}, {'sfw_hidden_appids': hidden}) is expected
+
+
+@pytest.fixture
+def backend(tmp_path, monkeypatch):
+    decky = types.ModuleType('decky')
+    decky.DECKY_PLUGIN_RUNTIME_DIR = str(tmp_path)
+    decky.logger = types.SimpleNamespace(warning=lambda *a: None)
+    monkeypatch.setitem(sys.modules, 'decky', decky)
+    hltb = types.ModuleType('hltb')
+    hltb.HLTB = type('HLTB', (), {})
+    monkeypatch.setitem(sys.modules, 'hltb', hltb)
+    spec = importlib.util.spec_from_file_location('_sfw_main', ROOT / 'plugin/main.py')
+    main = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(main)
+    monkeypatch.setattr(main.Plugin, '_is_standalone', lambda self: True)
+    plugin = main.Plugin()
+    # Make all non-policy dependencies deterministic and side-effect free.
+    async def save(_):
+        return {'save': {'place': 'Forest', 'observed_at': 1, 'progress': {}},
+                'facts': [{'id': 'level', 'label': 'Level', 'value': '7'}]}
+    plugin._read_card_save = save
+    plugin._apply_icons = lambda *args: None
+    manager = types.SimpleNamespace(media_for=lambda *args: {'loop': 'loop.webm', 'theme': 'theme.mp3'},
+                                    music_files=lambda *args: {'42': 'theme.mp3', '43': 'safe.mp3'})
+    plugin._media = lambda: manager
+    return main, plugin, tmp_path
+
+
+@pytest.mark.parametrize('enabled', [False, True])
+@pytest.mark.parametrize('manual', [False, True])
+def test_card_video_music_suppression(backend, enabled, manual):
+    main, plugin, path = backend
+    (path/'settings.json').write_text(json.dumps({'sfw_mode': enabled, 'sfw_hidden_appids': [42] if manual else [],
+                                                 'universal_steam_facts': False}))
+    (path/'about.json').write_text(json.dumps({'42:de': {} if manual else {'content_descriptors': {'ids': [4]}}}))
+    card = asyncio.run(plugin.get_card(42, 'Example'))
+    files = asyncio.run(plugin.get_music_files())
+    if enabled:
+        assert card['sfw_hidden'] is True
+        assert card['facts'] == [] and card['block'] is None and card['media'] == {}
+        assert card['bg_mode'] == 'steam'
+        assert '42' not in files and files['43'] == 'safe.mp3'
+    else:
+        assert not card.get('sfw_hidden')
+        assert card['facts'][0]['value'] == '7'
+        assert card['media']['loop'] == 'loop.webm'
+        assert files['42'] == 'theme.mp3'
+
+
+def test_hidden_card_does_not_read_save_or_prepare_media(backend):
+    _, plugin, path = backend
+    (path/'settings.json').write_text(json.dumps({'sfw_mode': True, 'sfw_hidden_appids': [42]}))
+    async def forbidden(*args):
+        pytest.fail('Hidden games must not invoke save reader')
+    plugin._read_card_save = forbidden
+    plugin._media = lambda: pytest.fail('Hidden games must not query media')
+    assert asyncio.run(plugin.get_card(42))['sfw_hidden']
+    assert asyncio.run(plugin.refresh_media(42)) == {'ok': False, 'disabled': True, 'reason': 'sfw_mode'}
+
+
+def test_settings_defaults_validation_and_persistence(backend):
+    main, plugin, _ = backend
+    assert main.STANDALONE_DEFAULTS['sfw_mode'] is False
+    assert asyncio.run(plugin.get_settings())['sfw_hidden_appids'] == []
+    for key, value in [('sfw_mode', True), ('sfw_hidden_appids', [42, '43'])]:
+        assert asyncio.run(plugin.set_setting(key, value))[key] == value
+        assert asyncio.run(main.Plugin().get_settings())[key] == value
+    for value in ['yes', 1, None]:
+        assert not plugin._valid_setting('sfw_mode', value, True)
+    for value in ['42', [True], [0], ['../42'], [4294967296]]:
+        assert not plugin._valid_setting('sfw_hidden_appids', value, True)
+
+
+def test_old_description_cache_gets_adult_metadata(backend, monkeypatch):
+    main, plugin, path = backend
+    monkeypatch.setenv('CONTINUE_LANG', 'en')
+    (path/'about.json').write_text(json.dumps({'42:en': {'short': 'Old description'}}))
+    requested = []
+    def fetch(appid, language):
+        requested.append((appid, language))
+        return {'short': 'Updated description', 'content_descriptors': {'ids': [3]}, 'is_adult': True}
+    plugin._fetch_about = fetch
+    result = asyncio.run(plugin._get_about_raw(42))
+    assert result['is_adult'] and requested == [('42', 'en')]
+    assert plugin._adult_game(42, {})
+    assert asyncio.run(plugin._get_about_raw(42)) == result
+    assert len(requested) == 1
+
+
+def test_fetch_preserves_descriptors(backend, monkeypatch):
+    main, plugin, _ = backend
+    from io import BytesIO
+    response = {'42': {'success': True, 'data': {'short_description': 'Example',
+                                               'content_descriptors': {'ids': [4]}}}}
+    monkeypatch.setattr(main.urllib.request, 'urlopen', lambda *a, **k: BytesIO(json.dumps(response).encode()))
+    monkeypatch.setattr(main.ssl, 'create_default_context', lambda **kwargs: None)
+    result = plugin._fetch_about('42', 'en')
+    assert result['content_descriptors']['ids'] == [4] and result['is_adult']
+
+
+def test_deck_music_rechecks_sfw_when_queued_work_starts(backend):
+    main, _, path = backend
+    from deck_music_backend import with_music
+    plugin = with_music(main.Plugin, path)()
+    plugin._music_allowed = lambda: True
+    plugin._media = lambda: pytest.fail('Queued hidden music must not prepare')
+    pending = []
+    plugin._music_job = lambda key, work: (pending.append(work) or {'pending': True})
+    plugin._write_settings({'sfw_mode': False, 'sfw_hidden_appids': [42], 'theme_music_consent': True, 'hub_music': True})
+    assert asyncio.run(plugin.refresh_music(42))['pending']
+    plugin._write_settings({'sfw_mode': True, 'sfw_hidden_appids': [42], 'theme_music_consent': True, 'hub_music': True})
+    assert asyncio.run(pending[0]())['reason'] == 'sfw_mode'
+    assert asyncio.run(plugin.refresh_music(42))['reason'] == 'sfw_mode'
+
+
+def test_video_rechecks_sfw_after_waiting_for_lock(backend):
+    _, plugin, _ = backend
+    plugin._write_settings({'sfw_mode': False, 'sfw_hidden_appids': [42]})
+    async def power():
+        return {'ac': True}
+    plugin.get_power = power
+    plugin._media = lambda: pytest.fail('Queued hidden video must not prepare')
+    class Lock:
+        async def __aenter__(self):
+            plugin._write_settings({'sfw_mode': True, 'sfw_hidden_appids': [42]})
+        async def __aexit__(self, *args):
+            pass
+    plugin._media_lock = lambda: Lock()
+    assert asyncio.run(plugin.refresh_media(42))['reason'] == 'sfw_mode'
+
+
+def test_pc_theme_endpoint_blocks_hidden_game(backend):
+    import ast
+    main, _, path = backend
+    tree = ast.parse((ROOT/'pc/gamehub_bp.py').read_text(encoding='utf-8'))
+    pc = next(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == 'PCPlugin')
+    pc.body = [n for n in pc.body if getattr(n, 'name', '') == 'get_theme']
+    namespace = {'main': main}
+    exec(compile(ast.Module(body=[pc], type_ignores=[]), '<shipped PC theme>', 'exec'), namespace)
+    plugin = namespace['PCPlugin']()
+    plugin._write_settings({'sfw_mode': True, 'sfw_hidden_appids': [42], 'theme_music_consent': True, 'home_music': True})
+    async def forbidden():
+        pytest.fail('Hidden theme must not request files or prepare media')
+    plugin.get_music_files = forbidden
+    assert asyncio.run(plugin.get_theme(42)) is None
+
+
+@pytest.mark.parametrize('platform', ['deck', 'pc'])
+@pytest.mark.parametrize('scenario', ['sfw', 'sfw_manual'])
+def test_live_music_stops_and_resumes(platform, scenario):
+    result = subprocess.run(['node', str(ROOT/'tests/deck/r15_live_settings.cjs'), str(ROOT), platform, scenario],
+                            stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=20)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_seven_language_ui_and_suppression_helper():
+    script = r'''
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const index=fs.readFileSync('plugin/dist/index.js','utf8');
+const pc=fs.readFileSync('pc/bp_public_settings.js','utf8');
+const ctx={};
+vm.runInNewContext(index.slice(index.indexOf('const I18N = {'),index.indexOf('// I18N_END'))+';this.labels=I18N;',ctx);
+vm.runInNewContext(pc.slice(0,pc.indexOf('function pcControllerChoices()'))+';this.pcLabels=PC_SETTINGS_TEXT;',ctx);
+vm.runInNewContext(index.slice(index.indexOf('// BEGIN SFW POLICY'),index.indexOf('// END SFW POLICY'))+';this.hidden=sfwSuppressed;',ctx);
+for(const lang of ['en','ru','uk','de','es','pt-br','zh-cn']) {
+  assert(ctx.labels[lang].sfw_mode);assert(ctx.pcLabels[lang].sfw_mode);assert(ctx.pcLabels[lang].sfw_hide_game);
+}
+assert.equal(ctx.labels.en.sfw_mode,'SFW mode (hide 18+ games)');
+assert(!ctx.hidden(42,{adult_game:true},{sfw_mode:false}));
+assert(ctx.hidden(42,{adult_game:true},{sfw_mode:true}));
+assert(ctx.hidden(42,{}, {sfw_mode:true,sfw_hidden_appids:['42']}));
+assert(!ctx.hidden(43,{}, {sfw_mode:true,sfw_hidden_appids:[42]}));
+assert(ctx.hidden(42,{sfw_hidden:true},{}));
+console.log('SFW UI: 7 languages and suppression policy PASS');
+// Execute the real panel with inert hooks: it must emit no overlay or style.
+const states=[{sfw_hidden:true,adult_game:true,media:{}},null,null,{ac:true},{sfw_mode:true},null,false,0];
+let music,visual;
+Object.assign(ctx,{window:{},useLanguage:()=> 'en',useState:()=>[states.shift(),()=>{}],useRef:()=>({current:null}),
+  useEffect:()=>{},useLayoutEffect:()=>{},useAchievements:()=>null,
+  useStandaloneMusic:(id,s)=>{music=s;},usePlayBarHltb:()=>{},usePlaybackGate:()=>{},
+  useGameVisualDocument:(id,ref,on)=>{visual=on;},FIT:{barRight:1200},h:()=>{throw Error('Hidden panel rendered');}});
+vm.runInNewContext(index.slice(index.indexOf('function GameHubPanel('),index.indexOf('// Внешний монитор'))+';this.Panel=GameHubPanel;',ctx);
+assert.equal(ctx.Panel({appid:42}),null);assert(music.sfw_suppressed);assert.equal(visual,false);
+console.log('SFW game panel: no overlay, video, music or visual styles PASS');
+'''
+    result = subprocess.run(['node', '-e', script], cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8')
+    assert result.returncode == 0, result.stdout + result.stderr

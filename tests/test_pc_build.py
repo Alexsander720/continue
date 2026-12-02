@@ -55,6 +55,8 @@ def create_fixture(root: Path):
     (plugin / "plugin.json").write_text(json.dumps({"name": "Continue?"}), encoding="utf-8", newline="\n")
     (plugin / "package.json").write_text(json.dumps({"version": "0.0.0"}), encoding="utf-8", newline="\n")
     (plugin / "py_modules/deck_saves.py").write_text("# synthetic deck_saves\n", encoding="utf-8", newline="\n")
+    (plugin / "py_modules/community_readers.py").write_text("# synthetic community reader\n", encoding="utf-8")
+    (plugin / "py_modules/sfw.py").write_text("# synthetic SFW helper\n", encoding="utf-8")
     (plugin / "py_modules/hltb.py").write_text("# synthetic deck hltb\n", encoding="utf-8", newline="\n")
 
     pc = root / "pc"
@@ -69,7 +71,7 @@ def create_fixture(root: Path):
 
     docs = root / "docs"
     docs.mkdir(parents=True, exist_ok=True)
-    for name in ("install-pc.md", "install-pc.ru.md", "install-pc.uk.md", "install-linux.md", "add-a-game.md", "pc-first-start.md", "pc-first-start.ru.md", "pc-first-start.uk.md"):
+    for name in ("install-pc.md", "install-pc.ru.md", "install-pc.uk.md", "install-linux.md", "add-a-game.md", "community-readers.md", "pc-first-start.md", "pc-first-start.ru.md", "pc-first-start.uk.md"):
         (docs / name).write_text(f"# doc {name}\n", encoding="utf-8", newline="\n")
 
     (root / "LICENSE").write_text("synthetic license\n", encoding="utf-8", newline="\n")

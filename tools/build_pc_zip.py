@@ -52,7 +52,8 @@ def build(root: Path, version: str, candidate: str = "") -> tuple[Path, Path]:
     pc_source = root / "pc"
     docs_source = root / "docs"
 
-    for required in ("main.py", "dist/index.js", "plugin.json", "package.json", "py_modules/deck_saves.py"):
+    for required in ("main.py", "dist/index.js", "plugin.json", "package.json", "py_modules/deck_saves.py",
+                     "py_modules/community_readers.py", "py_modules/sfw.py"):
         if not (plugin_source / required).is_file():
             raise ValueError(f"Missing public source: plugin/{required}")
 
@@ -136,7 +137,7 @@ def build(root: Path, version: str, candidate: str = "") -> tuple[Path, Path]:
         entries["Continue/setup.cmd"] = b'@echo off\ncall "%~dp0pc\\setup.cmd"\n'
 
         # 4. Docs
-        for name in ("install-pc.md", "install-pc.ru.md", "install-pc.uk.md", "install-linux.md", "add-a-game.md", "pc-first-start.md", "pc-first-start.ru.md", "pc-first-start.uk.md"):
+        for name in ("install-pc.md", "install-pc.ru.md", "install-pc.uk.md", "install-linux.md", "add-a-game.md", "community-readers.md", "pc-first-start.md", "pc-first-start.ru.md", "pc-first-start.uk.md"):
             entries[f"Continue/docs/{name}"] = (docs_source / name).read_bytes()
 
         with zipfile.ZipFile(temporary, "w", zipfile.ZIP_STORED) as zipped:

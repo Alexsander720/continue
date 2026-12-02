@@ -385,7 +385,7 @@ def build_bundle(config):
         raise ValueError('Expected single native achievement fact row')
     body = body.replace(achievement_row, achievement_row.replace('if (ach)', 'if (ach && card.display?.achievements !== false)') + '\n  if (ach?.latest && card.display?.latest_achievement !== false) facts.push({icon: ach.latest.icon, label: t("last_achievement"), value: ach.latest.name});')
     for original, replacement in [
-        ('usePlayBarHltb(rootRef, card ? pbItems : []);', 'usePcPlaytimeVisibility(rootRef, card?.display?.playtime === false);\n  usePlayBarHltb(rootRef, card && card.display?.playtime !== false ? pbItems : []);'),
+        ('usePlayBarHltb(rootRef, card && !sfwHidden ? pbItems : []);', 'usePcPlaytimeVisibility(rootRef, !sfwHidden && card?.display?.playtime === false);\n  usePlayBarHltb(rootRef, card && !sfwHidden && card.display?.playtime !== false ? pbItems : []);'),
         ('  const detail = block.title ? (lead || "") : lead;', '  const detail = card.display?.description === false ? "" : (block.title ? (lead || "") : lead);'),
         ('    if (audioFor === appid) return;', '    if (audioFor === appid && (audio || musicTimer)) return;'),
         ('        fadeTo(a, 0.5);', '        fadeTo(a, Math.max(0,Math.min(1,settings.music_volume ?? 0.4)));'),
@@ -546,6 +546,8 @@ class Backend:
                 settings['disk_limit_gb'] = saved.get('disk_limit_gb') if type(saved.get('disk_limit_gb')) is int and saved['disk_limit_gb'] in (2,4,8,16,64) else 2
                 settings['media_quality'] = saved.get('media_quality') if type(saved.get('media_quality')) is int and saved['media_quality'] in (720,1080,2160) else 1080
                 settings.setdefault('media_fallback', False)
+                settings.setdefault('sfw_mode', False)
+                settings.setdefault('sfw_hidden_appids', [])
                 settings['preset'] = 'maximum'  # PC quality/location controls own playback policy.
                 return settings
 
@@ -576,6 +578,8 @@ class Backend:
                 if type(appid) is not int or not 1 <= appid <= 0xffffffff:
                     return None
                 settings = await self.get_settings()
+                if self._sfw_hidden(appid, settings):
+                    return None
                 if not settings.get('theme_music_consent') or settings.get('home_music') is False:
                     return None
                 file = (await self.get_music_files()).get(str(appid))

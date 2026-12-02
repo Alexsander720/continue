@@ -1,5 +1,7 @@
 # Add a Game to Continue? (2-Minute Save Drop or 15-Minute Reader)
 
+For a local reader without third-party Python code, use [declarative community JSON readers](community-readers.md). They are separate from the verified contribution workflow below.
+
 Continue? only shows facts proven from real saves and real game files. You do not need to write code to get your favorite game added, and if you do code (or use a coding agent), a new reader takes about 15 minutes from scaffold to passing tests.
 
 ---

@@ -127,6 +127,7 @@ def with_music(Base,data):
             if not self._is_standalone():return {'ok':False,'standalone':False}
             if not app_id(appid) or type(force) is not bool:return {'ok':False,'error':'invalid_request'}
             settings=await self.get_settings()
+            if self._sfw_hidden(appid,settings):return {'ok':False,'disabled':True,'reason':'sfw_mode'}
             if (settings.get('music_choices') or {}).get(str(appid))=='none':return {'ok':True,'disabled':True}
             if not settings.get('theme_music_consent'):return {'ok':False,'consent_required':True}
             if not(settings.get('home_music') or settings.get('hub_music')):return {'ok':True,'disabled':True}
@@ -135,6 +136,7 @@ def with_music(Base,data):
                 # Read settings again when queued work really begins; a revoked
                 # consent or per-game None must win over the earlier request.
                 current=await self.get_settings()
+                if self._sfw_hidden(appid,current):return {'ok':False,'disabled':True,'reason':'sfw_mode'}
                 return await asyncio.get_running_loop().run_in_executor(None,lambda:self._media().prepare_music(appid,str(name)[:300],current,force=force))
             return self._music_job(('theme',appid,force),prepare)
 
@@ -152,7 +154,8 @@ def with_music(Base,data):
         async def get_music_files(self):
             if not self._is_standalone():return await super().get_music_files()
             settings=await self.get_settings()
-            return await asyncio.get_running_loop().run_in_executor(None,lambda:self._media().music_files(settings))
+            files=await asyncio.get_running_loop().run_in_executor(None,lambda:self._media().music_files(settings))
+            return self._filter_sfw_music(files,settings)
 
         async def get_deck_music_status(self,appid=None):
             if not self._is_standalone():return {'standalone':False}

@@ -140,6 +140,13 @@ Object.assign(PC_SETTINGS_TEXT.de,{note_placeholder:"Letzter Stand, nächstes Zi
 Object.assign(PC_SETTINGS_TEXT.es,{note_placeholder:"Dónde lo dejaste, próximo objetivo o controles (p. ej., RB = parar ataque)...",install_update:"Instalar actualización"});
 Object.assign(PC_SETTINGS_TEXT['pt-br'],{note_placeholder:"Onde parou, próximo objetivo ou controles (ex.: RB = aparar)...",install_update:"Instalar atualização"});
 Object.assign(PC_SETTINGS_TEXT['zh-cn'],{note_placeholder:"上次进度、下个目标或操作提示（如 RB = 招架）...",install_update:"安装更新"});
+Object.assign(PC_SETTINGS_TEXT.en,{sfw_mode:'SFW mode (hide 18+ games)',sfw_hide_game:'Hide this game in SFW mode'});
+Object.assign(PC_SETTINGS_TEXT.ru,{sfw_mode:'SFW-режим (скрывать игры 18+)',sfw_hide_game:'Скрывать эту игру в SFW-режиме'});
+Object.assign(PC_SETTINGS_TEXT.uk,{sfw_mode:'SFW-режим (приховувати ігри 18+)',sfw_hide_game:'Приховувати цю гру в SFW-режимі'});
+Object.assign(PC_SETTINGS_TEXT.de,{sfw_mode:'SFW-Modus (Spiele ab 18 ausblenden)',sfw_hide_game:'Dieses Spiel im SFW-Modus ausblenden'});
+Object.assign(PC_SETTINGS_TEXT.es,{sfw_mode:'Modo SFW (ocultar juegos para mayores de 18)',sfw_hide_game:'Ocultar este juego en modo SFW'});
+Object.assign(PC_SETTINGS_TEXT['pt-br'],{sfw_mode:'Modo SFW (ocultar jogos para maiores de 18)',sfw_hide_game:'Ocultar este jogo no modo SFW'});
+Object.assign(PC_SETTINGS_TEXT['zh-cn'],{sfw_mode:'SFW 模式（隐藏 18+ 游戏）',sfw_hide_game:'在 SFW 模式下隐藏此游戏'});
 function pcControllerChoices() {
   return [['owner',psText('custom')],['native',psText('steam')],['xbox',psText('pad_xbox')],['playstation',psText('pad_sense')],['dualshock',psText('pad_shock')],['steam',psText('pad_deck')],['steam_controller',psText('pad_controller')]];
 }
@@ -274,7 +281,10 @@ function PcSettings({closeModal, initialSection='start', initialScope='global'})
     appid?h(React.Fragment,null,h('h3',null,name),mediaState('music'),h('div',{className:'cps-choices'},B(psText('choose_track'),()=>openMusicPicker(appid)),B(psText('refresh'),()=>run(async()=>{const r=await refreshMediaLatest(appid,name,null,()=>mounted.current,true);sourceListeners.forEach(f=>f(appid));return r;})))):null);
   else if(section==='library')content=h(React.Fragment,null,h('h2',null,psText('library')),
     toggle(psText('tabs'),s.library_tabs===true,v=>update('library_tabs',v),psText('tabs_detail'),otherTabMaster()),
-    toggle(psText('installed'),!!s.home_installed_first,v=>update('home_installed_first',v)),h('div',{className:'cps-row'},h(UpdateRow)));
+    toggle(psText('installed'),!!s.home_installed_first,v=>update('home_installed_first',v)),
+    toggle(psText('sfw_mode'),s.sfw_mode===true,v=>update('sfw_mode',v)),
+    appid?toggle(psText('sfw_hide_game'),(s.sfw_hidden_appids||[]).some(id=>String(id)===String(appid)),v=>update('sfw_hidden_appids',v?[...new Set([...(s.sfw_hidden_appids||[]),appid])]:(s.sfw_hidden_appids||[]).filter(id=>String(id)!==String(appid)))):null,
+    h('div',{className:'cps-row'},h(UpdateRow)));
   else if(section==='appearance')content=h(React.Fragment,null,h('h2',null,psText('appearance')),
     toggle(psText('rounded'),!!themes.find(x=>x.name==='Round')?.active,v=>run(async()=>setThemes(await call('themes_set','Round',null,v)))),
     choices(psText('glyphs'),s.pc_glyphs||'owner',pcControllerChoices(),v=>update('pc_glyphs',v),psText('glyph_detail')),

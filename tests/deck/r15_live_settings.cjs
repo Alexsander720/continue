@@ -51,6 +51,7 @@ const context={console,Promise,Map,Set,Math,Number,JSON,Error,Date:{now:()=>now}
    throw Error('Unexpected fixture call: '+method);
  },localizedCall:async()=>[]};
 vm.createContext(context);
+vm.runInContext(slice(bundle,'// BEGIN SFW POLICY','// END SFW POLICY'),context);
 vm.runInContext(slice(bundle,'// Standalone Deck additions.','\nfunction QamContent()'),context);
 if(platform==='pc'){
  vm.runInContext(slice(controls,'useStandaloneMusic = function','\nfunction '),context);
@@ -63,6 +64,7 @@ const flush=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
 async function advance(ms){const end=now+ms;while(true){let id=null,at=Infinity;for(const[k,t]of timers)if(t.at<at){id=k;at=t.at;}if(at>end)break;now=at;const t=timers.get(id);if(t.ms)t.at+=t.ms;else timers.delete(id);t.fn();await flush();}now=end;await flush();}
 function nodes(tree,predicate){const out=[];function visit(n){if(!n||typeof n!=='object')return;if(predicate(n))out.push(n);for(const c of n.children||[])if(Array.isArray(c))c.forEach(visit);else visit(c);}visit(tree);return out;}
 let props=clone(store);
+if(scenario==='sfw')props.sfw_adult=true;
 const player=new Host(()=>context.useStandaloneMusic(42,props,{}));
 const ui=new Host(()=>platform==='deck'?context.DeckMusicSection():context.PcSettings({initialSection:'music'}));
 let picker=new Host(()=>context.MusicPicker({appid:42,name:'Fixture',closeModal:noop}));
@@ -109,6 +111,15 @@ async function main(){
   props=clone(store);props.music_volume=.8;player.render();await advance(240);assert.equal(first.volume,.8,'props use same apply callback');assert.equal(audios.length,1);
  } else if(scenario==='source'){
   context.sourceListeners.forEach(f=>f(42));await flush();assert.equal(audios.length,1,'same source keeps player');await choice('none');context.sourceListeners.forEach(f=>f(42));await flush();assert(audios.every(a=>a.paused));
+ } else if(scenario==='sfw'||scenario==='sfw_manual'){
+  store.sfw_mode=true;
+  if(scenario==='sfw_manual')store.sfw_hidden_appids=['42'];
+  context.settingsListeners.forEach(f=>f(clone(store)));await flush();
+  assert(first.paused&&first.removed,'SFW must close the active player immediately');
+  context.sourceListeners.forEach(f=>f(42));await flush();await advance(800);
+  assert(audios.every(a=>a.paused),'a source event cannot restart hidden audio');
+  store.sfw_mode=false;context.settingsListeners.forEach(f=>f(clone(store)));await flush();await advance(1800);
+  assert(audios.some(a=>!a.paused&&!a.removed),'disabling SFW restores allowed music');
  } else throw Error(scenario);
  player.unmount();ui.unmount();picker.unmount();await advance(700);
  assert.equal(context.settingsListeners.size,0);assert.equal(context.sourceListeners.size,0);assert.equal(events.size,0);

@@ -115,7 +115,7 @@ class ReleaseTools(unittest.TestCase):
             plugin = root / "plugin"
             (plugin / "dist").mkdir(parents=True)
             (plugin / "py_modules").mkdir()
-            for name in ("main.py", "dist/index.js", "py_modules/deck_saves.py"):
+            for name in ("main.py", "dist/index.js", "py_modules/deck_saves.py", "py_modules/community_readers.py", "py_modules/sfw.py"):
                 (plugin / name).write_text("# synthetic\n" if name.endswith(".py") else "// synthetic\n")
             (plugin / "plugin.json").write_text(json.dumps({"name": "Continue?"}))
             (plugin / "package.json").write_text(json.dumps({"version": "0.0.0"}))
@@ -139,7 +139,7 @@ class ReleaseTools(unittest.TestCase):
             plugin = root / "plugin"
             (plugin / "dist").mkdir(parents=True)
             (plugin / "py_modules").mkdir()
-            for name in ("main.py", "dist/index.js", "py_modules/deck_saves.py"):
+            for name in ("main.py", "dist/index.js", "py_modules/deck_saves.py", "py_modules/community_readers.py", "py_modules/sfw.py"):
                 (plugin / name).write_text("# synthetic\n" if name.endswith(".py") else "// synthetic\n")
             (plugin / "plugin.json").write_text(json.dumps({"name": "Continue?"}))
             (plugin / "package.json").write_text(json.dumps({"version": "0.1.2"}))

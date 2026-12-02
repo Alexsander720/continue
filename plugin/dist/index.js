@@ -1118,6 +1118,13 @@ function ago(ts) {
   return shown(Math.round(days / 365), "years");
 }
 const hours = v => (Math.round(v * 10) / 10).toLocaleString({ ru: "ru-RU", en: "en-US", uk: "uk-UA", de: "de-DE", es: "es-ES", "pt-br": "pt-BR", "zh-cn": "zh-CN" }[LANGUAGE] || "en-US");
+Object.assign(I18N.en, {sfw_mode:"SFW mode (hide 18+ games)"});
+Object.assign(I18N.ru, {sfw_mode:"SFW-режим (скрывать игры 18+)"});
+Object.assign(I18N.uk, {sfw_mode:"SFW-режим (приховувати ігри 18+)"});
+Object.assign(I18N.de, {sfw_mode:"SFW-Modus (Spiele ab 18 ausblenden)"});
+Object.assign(I18N.es, {sfw_mode:"Modo SFW (ocultar juegos para mayores de 18)"});
+Object.assign(I18N["pt-br"], {sfw_mode:"Modo SFW (ocultar jogos para maiores de 18)"});
+Object.assign(I18N["zh-cn"], {sfw_mode:"SFW 模式（隐藏 18+ 游戏）"});
 // I18N_END
 
 // Initialize in the shared body: the PC bundler drops only the Decky wrapper.
@@ -1964,9 +1971,17 @@ function limitVideoWindow(video, media, relative, standalone) {
   }
 }
 
+// BEGIN SFW POLICY
+function sfwSuppressed(appid, metadata, settings) {
+  return !!metadata?.sfw_hidden || (settings?.sfw_mode === true &&
+    (!!metadata?.adult_game || (Array.isArray(settings.sfw_hidden_appids) &&
+      settings.sfw_hidden_appids.some(id => String(id) === String(appid)))));
+}
+// END SFW POLICY
+
 function useStandaloneMusic(appid, settings, media) {
   useEffect(() => {
-    if (!settings?.standalone || !settings.theme_music_consent || !continueMusicAllowed(settings)) return;
+    if (!settings?.standalone || settings.sfw_suppressed || !settings.theme_music_consent || !continueMusicAllowed(settings)) return;
     let alive = true, audio = null, stop = () => {}, busy;
     call("get_music_files").then(files => {
       if (!alive || !files?.[appid]) return;
@@ -1978,7 +1993,7 @@ function useStandaloneMusic(appid, settings, media) {
       });
     }).catch(() => {});
     return () => { alive = false; stop(); if (audio) { audio.pause(); audio.removeAttribute("src"); } };
-  }, [appid, settings?.standalone, settings?.theme_music_consent, settings?.music_provider, media]);
+  }, [appid, settings?.standalone, settings?.theme_music_consent, settings?.music_provider, settings?.sfw_suppressed, media]);
 }
 
 const SAVE_DATE = new RegExp("^(" + Object.values(I18N).map(d => d.save_prefix).join("|") + ")");
@@ -1997,7 +2012,8 @@ function GameHubPanel({ appid }) {
   const [, setTick] = useState(0);
   const rootRef = useRef(null), videoRef = useRef(null), panelRef = useRef(null), barRef = useRef(null), logoRef = useRef(null), shotRef = useRef(null);
   const ach = useAchievements(appid);
-  useStandaloneMusic(appid, settings, card?.media);
+  const sfwHidden = sfwSuppressed(appid, card, settings);
+  useStandaloneMusic(appid, { ...settings, sfw_suppressed: sfwHidden, sfw_adult: !!card?.adult_game }, card?.media);
 
   useEffect(() => {
     let alive = true;
@@ -2008,10 +2024,10 @@ function GameHubPanel({ appid }) {
         if (!alive) return;
         setCard(c); setPower(p || { ac: false }); setSettings(s || {});
         standaloneIcons = !!c?.standalone;
-        if (IS_LINUX && s?.standalone && !uiBusy()) prepareDeckTheme(appid,name,false,()=>alive).catch(e=>log("music",e));
+        if (!sfwSuppressed(appid,c,s) && IS_LINUX && s?.standalone && !uiBusy()) prepareDeckTheme(appid,name,false,()=>alive).catch(e=>log("music",e));
         if (c?.hltb) setHltb(c.hltb);
         else { const x = await localizedCall("get_hltb", appid, name); if (alive) setHltb(x || null); }
-        if (alive && s?.standalone && p?.ac && !uiBusy()) {
+        if (alive && !sfwSuppressed(appid,c,s) && s?.standalone && p?.ac && !uiBusy()) {
           refreshMediaLatest(appid, name, null, () => alive).then(async r => {
             if (!alive || !r?.ok || (r.cached && !r.theme)) return;
             const updated = await cardWithinDeadline(() => localizedCall("get_card", appid, name), appid, name);
@@ -2049,7 +2065,7 @@ function GameHubPanel({ appid }) {
   useEffect(() => {
     let alive = true, generation = 0;
     const f = async ns => {
-      if (!alive || !ns.standalone) return;
+      if (!alive) return;
       const current = ++generation; setSettings(ns);
       const card = await cardWithinDeadline(() => localizedCall("get_card", appid, name), appid, name).catch(() => null);
       if (alive && current === generation) setCard(card);
@@ -2101,10 +2117,10 @@ function GameHubPanel({ appid }) {
   const pbItems = [];
   if (hltb?.main) pbItems.push({ label: t("story"), value: `~${hours(hltb.main)} ${t("hour_short")}` });
   if (hltb?.complete) pbItems.push({ label: t("completionist"), value: `~${hours(hltb.complete)} ${t("hour_short")}` });
-  usePlayBarHltb(rootRef, card ? pbItems : []);
+  usePlayBarHltb(rootRef, card && !sfwHidden ? pbItems : []);
 
   const mode = card?.bg_mode || "auto";
-  const videoRel = card ? pickVideo(card.media, mode, livePolicy(settings, power), power.ac, !!card.standalone) : null;
+  const videoRel = card && !sfwHidden ? pickVideo(card.media, mode, livePolicy(settings, power), power.ac, !!card.standalone) : null;
   const hasShot = !!card?.media?.shot;
   const barWidth = FIT.barRight - 36 - (hasShot ? 250 : 0);
   usePlaybackGate(videoRef, !!videoRel);
@@ -2122,7 +2138,8 @@ function GameHubPanel({ appid }) {
     const t = setTimeout(run, 500);   // шрифты/логотип доехали
     return () => clearTimeout(t);
   });
-  useGameVisualDocument(appid, rootRef, !!card?.standalone);
+  useGameVisualDocument(appid, rootRef, !!card?.standalone && !sfwHidden);
+  if (sfwHidden) return null;
   if (!card) return h("div", { ref: rootRef, className: "gh-root", "data-appid": String(appid), "data-progress-state": card?.progress_state || "loading" });
 
   const accent = card.visual?.accent || card.accent || "#c8a96a";
@@ -2614,7 +2631,7 @@ async function homeLiveInfo(appid, name, alive = () => true) {
   const c = homeLiveCache.get(appid);
   if (c && Date.now() - c.t < 120000) return c;
   let [card, about] = await Promise.all([localizedCall("get_card", Number(appid), name).catch(() => null), localizedCall("get_about", Number(appid)).catch(() => null)]);
-  if (alive() && card?.standalone && !uiBusy()) {
+  if (alive() && !sfwSuppressed(appid,card,pluginSettings) && card?.standalone && !uiBusy()) {
     const made = await refreshMediaLatest(Number(appid), name, null, alive).catch(() => null);
     if (alive() && made?.ok && (!made.cached || made.theme)) card = await localizedCall("get_card", Number(appid), name).catch(() => card);
   }
@@ -2686,6 +2703,7 @@ function patchHomeLive() {
     const info = await homeLiveInfo(appid, name, valid);
     if (!valid()) return;
     const card = info.card;
+    if (typeof sfwSuppressed === "function" && sfwSuppressed(appid,card,settings)) { hide(); vwrap?.querySelector("video")?.pause(); stopMusic(true); return; }
     const v = vwrap.querySelector("video"), logo = panel.querySelector(".gh-hl-logo"), nm = panel.querySelector(".gh-hl-name");
     const rel = card ? pickVideo(card.media, card.bg_mode || "auto", livePolicy(settings, power, true), power.ac, !!card.standalone) : null;
     if (!card || !rel) { hide(); v.removeAttribute("src"); v.removeAttribute("data-src"); return; }   // нет видео — обычная картинка Steam
@@ -2721,6 +2739,7 @@ function patchHomeLive() {
     }
   };
   const playMusic = (appid) => {
+    if (typeof sfwSuppressed === "function" && sfwSuppressed(appid, typeof homeLiveCache !== "undefined" ? homeLiveCache.get(appid)?.card : null, settings)) { stopMusic(true); return; }
     if (!continueMusicAllowed(settings)) { stopMusic(true); return; }
     if (audioFor === appid) return;
     stopMusic();
@@ -2776,6 +2795,7 @@ function patchHomeLive() {
       const hero = /library\/home/.test(path) ? findHero() : null;
       const hid = hero ? heroId(hero) : null;
       if (!hid) { remove(); stopMusic(); return; }
+      if (typeof sfwSuppressed === "function" && sfwSuppressed(hid, typeof homeLiveCache !== "undefined" ? homeLiveCache.get(hid)?.card : null, settings)) { hide(); vwrap?.querySelector("video")?.pause(); stopMusic(true); return; }
       if (!live) { if (vwrap) remove(); }
       else {
         if (vwrap && (!vwrap.isConnected || vwrap.parentElement !== hero.parentElement)) remove();
@@ -3216,6 +3236,7 @@ function useDeckMusic(appid,settings,media,busy=uiBusy) {
   useEffect(()=>{
     let alive=true,player=null,file=null,generation=0,enabled=false;
     const allowed=()=>!!settingsRef.current?.standalone && settingsRef.current.hub_music!==false &&
+      !settingsRef.current.sfw_suppressed && !(typeof sfwSuppressed === "function" && sfwSuppressed(appid,null,settingsRef.current)) &&
       !!settingsRef.current.theme_music_consent && continueMusicAllowed(settingsRef.current) &&
       settingsRef.current.music_choices?.[appid]!=='none';
     const refresh=async(id=appid,prepare=false)=>{
@@ -3246,7 +3267,8 @@ function useDeckMusic(appid,settings,media,busy=uiBusy) {
     };
     // UI callbacks, cross-context events and React props share one lifecycle.
     const apply=next=>{
-      settingsRef.current=next;
+      const sfw_adult=next.sfw_adult??settingsRef.current?.sfw_adult;
+      settingsRef.current={...next,sfw_adult,sfw_suppressed:next.sfw_suppressed===true||(typeof sfwSuppressed === "function" && sfwSuppressed(appid,{adult_game:sfw_adult},next))};
       const wasEnabled=enabled;enabled=allowed();
       if(!enabled){++generation;player?.close();player=null;file=null;return;}
       if(player)player.setVolume(next.music_volume??.4,200);
@@ -3258,7 +3280,7 @@ function useDeckMusic(appid,settings,media,busy=uiBusy) {
     return ()=>{alive=false;++generation;unsubscribe();settingsListeners.delete(apply);sourceListeners.delete(refresh);
       if(applyRef.current===apply)applyRef.current=null;player?.close(600);};
   },[appid]);
-  useEffect(()=>{applyRef.current?.(settings);},[appid,settings?.standalone,settings?.hub_music,settings?.theme_music_consent,settings?.music_provider,settings?.music_choices?.[appid],settings?.music_volume]);
+  useEffect(()=>{settingsRef.current=settings;applyRef.current?.(settings);},[appid,settings?.standalone,settings?.hub_music,settings?.theme_music_consent,settings?.music_provider,settings?.music_choices?.[appid],settings?.music_volume,settings?.sfw_mode,settings?.sfw_hidden_appids,settings?.sfw_suppressed]);
 }
 if(IS_LINUX)useStandaloneMusic=useDeckMusic;
 
@@ -3343,8 +3365,8 @@ function QamContent() {
     const ns = await call("set_setting", k, v);
     if (!mounted.current) return;
     pluginSettings = ns || {}; setS(ns);
+    settingsListeners.forEach(f => f(ns));
     if (ns.standalone) {
-      settingsListeners.forEach(f => f(ns));
       if (k === "bg_source" && viewing) {
         const target = viewing, valid = () => mounted.current && viewing?.appid === target.appid;
         refreshMediaLatest(target.appid, target.name || "", null, valid).then(r => { if (valid() && r?.ok) sourceListeners.forEach(f => f(target.appid)); }).catch(() => {});
@@ -3352,7 +3374,7 @@ function QamContent() {
     }
     if (k === "hide_launch_notice") applyLaunchNoticeSetting(v);
     if (k === "home_installed_first") applyHomeSetting(v);
-    if (["home_live", "home_music", "music_provider", "preset", "bg_source"].includes(k)) { applyHomeLiveSetting(true); homeLiveRefresh(); }
+    if (["home_live", "home_music", "music_provider", "preset", "bg_source", "sfw_mode", "sfw_hidden_appids"].includes(k)) { applyHomeLiveSetting(true); homeLiveRefresh(); }
   };
   const opts = [{ data: "ac", label: t("charging") }, { data: "always", label: t("always") }, { data: "off", label: t("off") }];
   const presets = ["light", "balanced", "maximum"].map(x => ({ data: x, label: t(`preset_${x}`) }));
@@ -3413,6 +3435,7 @@ function QamContent() {
     s && !s.standalone ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("home_music"), description: t("home_music_desc"), checked: s.home_music !== false, onChange: v => upd("home_music", v) })) : null,
     s ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("library_tabs"), description: t(otherTabMaster() ? "library_tabs_conflict" : "library_tabs_desc"), checked: s.library_tabs === true, disabled: otherTabMaster(), onChange: v => upd("library_tabs", v) })) : null,
     s ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("installed_first"), checked: !!s.home_installed_first, onChange: v => upd("home_installed_first", v) })) : null,
+    s ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("sfw_mode"), checked: s.sfw_mode === true, onChange: v => upd("sfw_mode", v) })) : null,
     s ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("universal_facts_toggle"), checked: s.universal_steam_facts !== false, onChange: v => upd("universal_steam_facts", v) })) : null,
     s && !s.standalone ? h(DFL.PanelSectionRow, null, h(DFL.DropdownItem, { label: t("live_policy"), description: t("live_policy_desc"), rgOptions: opts, selectedOption: s.live_bg, onChange: o => upd("live_bg", o.data) })) : null,
     s?.standalone ? h(DFL.PanelSectionRow, null, h(DFL.DropdownItem, { label: t("preset"), description: t("preset_desc"), rgOptions: presets, selectedOption: s.preset || "light", onChange: o => upd("preset", o.data) })) : null,
