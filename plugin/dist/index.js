@@ -1054,6 +1054,14 @@ Object.assign(I18N["zh-cn"], {
   consent_youtube: "Continue? 将下载 yt-dlp 并校验其 SHA256。YouTube 预告片搜索和下载需要联网；在无 JS 运行时环境下此来源为实验性功能。你可随时在菜单中撤回授权。",
   consent_theme: "Continue? 将下载 yt-dlp 并校验其 SHA256 以搜索游戏主题曲。音乐下载需要你的同意，版权归原作者所有。此授权与 YouTube 预告片相互独立。"
 });
+// Universal card + resume notes i18n
+Object.assign(I18N.ru, { resume_note_label: "Моя заметка", resume_note_placeholder: "На чём остановился…", resume_note_save: "Сохранить", resume_note_clear: "Удалить", universal_last_played: "Последний запуск", universal_playtime: "Наиграно", universal_facts_toggle: "Данные Steam" });
+Object.assign(I18N.en, { resume_note_label: "My note", resume_note_placeholder: "Where I left off…", resume_note_save: "Save", resume_note_clear: "Clear", universal_last_played: "Last played", universal_playtime: "Playtime", universal_facts_toggle: "Steam local info" });
+Object.assign(I18N.uk, { resume_note_label: "Мій нотаток", resume_note_placeholder: "На чому зупинився…", resume_note_save: "Зберегти", resume_note_clear: "Видалити", universal_last_played: "Останній запуск", universal_playtime: "Зіграно", universal_facts_toggle: "Дані Steam" });
+Object.assign(I18N.de, { resume_note_label: "Meine Notiz", resume_note_placeholder: "Wo ich aufgehört habe…", resume_note_save: "Speichern", resume_note_clear: "Löschen", universal_last_played: "Zuletzt gespielt", universal_playtime: "Spielzeit", universal_facts_toggle: "Steam-Daten" });
+Object.assign(I18N.es, { resume_note_label: "Mi nota", resume_note_placeholder: "Donde lo dejé…", resume_note_save: "Guardar", resume_note_clear: "Borrar", universal_last_played: "Último acceso", universal_playtime: "Tiempo jugado", universal_facts_toggle: "Datos de Steam" });
+Object.assign(I18N["pt-br"], { resume_note_label: "Minha nota", resume_note_placeholder: "Onde eu parei…", resume_note_save: "Salvar", resume_note_clear: "Limpar", universal_last_played: "Último acesso", universal_playtime: "Tempo jogado", universal_facts_toggle: "Dados Steam" });
+Object.assign(I18N["zh-cn"], { resume_note_label: "我的备注", resume_note_placeholder: "上次停在哪里…", resume_note_save: "保存", resume_note_clear: "清除", universal_last_played: "上次游玩", universal_playtime: "游玩时长", universal_facts_toggle: "Steam 本地信息" });
 let LANGUAGE = "ru";
 function steamLang(value) {
   const v = String(value || "").trim().toLowerCase().replace(/_/g, "-");
@@ -2156,7 +2164,14 @@ function GameHubPanel({ appid }) {
       block.title ? h("div", { className: "gh-title" }, block.title) : null,
       block.sub ? h("div", { className: "gh-sub" }, block.sub) : null,
       detail ? h("div", { className: "gh-detail" + (block.title ? "" : " gh-lead") }, detail) : null,
-      renderEmptyState(card, language, h)),
+      renderEmptyState(card, language, h),
+      card.note ? h("div", { className: "gh-resume-note", style: { fontSize: "13px", color: "#dfe5ec", fontStyle: "italic",
+        lineHeight: "1.45", maxWidth: "90%", marginTop: "8px", whiteSpace: "pre-wrap", wordBreak: "break-word",
+        pointerEvents: "none" } }, card.note) : null,
+      card.universal ? h("div", { className: "gh-universal", style: { fontSize: "12px", color: "#9fb0c2", marginTop: "6px",
+        display: "flex", gap: "10px", flexWrap: "wrap", pointerEvents: "none" } },
+        card.universal.last_played_text ? h("span", null, card.universal.last_played_text) : null,
+        card.universal.playtime_text ? h("span", null, card.universal.playtime_text) : null) : null),
     hasShot ? h("div", { ref: shotRef, className: "gh-shot" },
       h("img", { src: DATA + card.media.shot }),
       h("div", null, h(Icon, { name: "camera" }), t("save_frame"))) : null,
@@ -2876,6 +2891,47 @@ function GameBgPicker() {
       label: t("source_for_game"), rgOptions: sourceOpts, selectedOption: v.source || "steam", onChange: pickSource })) : null);
 }
 
+// Заметка «где остановился» (universal card): редактор в QAP для текущей игры.
+function NoteEditor() {
+  useLanguage();
+  const v = useViewing();
+  const [note, setNote] = useState(undefined);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!v) { setNote(undefined); setEditing(false); return; }
+    setNote(undefined); setEditing(false);
+    call("get_resume_note", v.appid).then(n => setNote(n != null ? n : "")).catch(() => setNote(""));
+  }, [v?.appid]);
+  if (!v || note === undefined) return null;
+  const save = async () => {
+    setBusy(true);
+    try { const stored = await call("set_resume_note", v.appid, draft); setNote(stored != null ? stored : ""); setEditing(false); }
+    catch {} finally { setBusy(false); }
+  };
+  const clear = async () => {
+    setBusy(true);
+    try { await call("set_resume_note", v.appid, ""); setNote(""); setEditing(false); }
+    catch {} finally { setBusy(false); }
+  };
+  return h(DFL.PanelSection, { title: t("resume_note_label") },
+    editing ? h(React.Fragment, null,
+      h(DFL.PanelSectionRow, null,
+        h("textarea", { value: draft, onChange: e => setDraft(e.target.value), maxLength: 240,
+          placeholder: t("resume_note_placeholder"), rows: 3,
+          style: { width: "100%", background: "rgba(255,255,255,.08)", color: "#e8edf3", border: "1px solid #4a6070",
+            borderRadius: "4px", padding: "8px", fontSize: "13px", resize: "none", boxSizing: "border-box", outline: "none" } })),
+      h(DFL.PanelSectionRow, null, h("div", { style: { display: "flex", gap: "8px" } },
+        h(DFL.ButtonItem, { disabled: busy, onClick: save }, t("resume_note_save")),
+        h(DFL.ButtonItem, { disabled: busy, onClick: () => setEditing(false) }, t("dialog_cancel")))))
+    : h(React.Fragment, null,
+      note ? h(DFL.PanelSectionRow, null, h("div", { style: { fontSize: "13px", color: "#dfe5ec", lineHeight: "1.45", whiteSpace: "pre-wrap", wordBreak: "break-word" } }, note)) : null,
+      h(DFL.PanelSectionRow, null, h("div", { style: { display: "flex", gap: "8px" } },
+        h(DFL.ButtonItem, { onClick: () => { setDraft(note || ""); setEditing(true); } }, note ? t("resume_note_save") : t("resume_note_save")),
+        note ? h(DFL.ButtonItem, { disabled: busy, onClick: clear }, t("resume_note_clear")) : null))));
+}
+
 // Обновления (08.10): бэкенд раз в сутки смотрит GitHub Releases; ставит сам Decky — свой диалог и проверка sha256.
 const firstLine = t => (String(t).split(String.fromCharCode(10)).find(x => x.trim()) || "").trim();
 function UpdateRow() {
@@ -3264,7 +3320,7 @@ function QamContent() {
       accept: async () => { setDialog(null); await change(true); } });
   };
   if (s?.standalone && dialog) return h(ReviewDialog, { ...dialog, busy: reportBusy, cancel: () => setDialog(null) });
-  return h(React.Fragment, null, h(NowPlaying), h(GameBgPicker), h(DFL.PanelSection, null,
+  return h(React.Fragment, null, h(NowPlaying), h(GameBgPicker), h(NoteEditor), h(DFL.PanelSection, null,
     h(UpdateRow),
     notice ? h(DFL.PanelSectionRow, null, h("div", { role: "status", style: { fontSize: "12px", lineHeight: "1.4" } }, notice)) : null,
     h(DFL.PanelSectionRow, null, h("div", { style: { fontSize: "13px", lineHeight: "1.5", color: "#b8c2cc", whiteSpace: "pre-line" } },
@@ -3282,6 +3338,7 @@ function QamContent() {
     s && !s.standalone ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("home_music"), description: t("home_music_desc"), checked: s.home_music !== false, onChange: v => upd("home_music", v) })) : null,
     s ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("library_tabs"), description: t(otherTabMaster() ? "library_tabs_conflict" : "library_tabs_desc"), checked: s.library_tabs === true, disabled: otherTabMaster(), onChange: v => upd("library_tabs", v) })) : null,
     s ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("installed_first"), checked: !!s.home_installed_first, onChange: v => upd("home_installed_first", v) })) : null,
+    s ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("universal_facts_toggle"), checked: s.universal_steam_facts !== false, onChange: v => upd("universal_steam_facts", v) })) : null,
     s && !s.standalone ? h(DFL.PanelSectionRow, null, h(DFL.DropdownItem, { label: t("live_policy"), description: t("live_policy_desc"), rgOptions: opts, selectedOption: s.live_bg, onChange: o => upd("live_bg", o.data) })) : null,
     s?.standalone ? h(DFL.PanelSectionRow, null, h(DFL.DropdownItem, { label: t("preset"), description: t("preset_desc"), rgOptions: presets, selectedOption: s.preset || "light", onChange: o => upd("preset", o.data) })) : null,
     s?.standalone ? h(DFL.PanelSectionRow, null, h(DFL.DropdownItem, { label: t("bg_source"), rgOptions: sources, selectedOption: s.bg_source || "steam", onChange: o => upd("bg_source", o.data) })) : null,
