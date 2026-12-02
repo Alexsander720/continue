@@ -23,7 +23,10 @@ If you play any of the games below and have 2–4 saves from different stages of
 | Hades II | 1145350 | `research/games/hades2/` |
 | Hollow Knight: Silksong | 1030300 | `research/games/hollow_knight_silksong/` |
 | Onimusha: Way of the Sword | 2638890 | `research/games/onimusha_way_of_the_sword/` |
+| Plague Inc: Evolved | 246620 | `research/games/plague_inc/` |
+| Sid Meier's Civilization VI | 289070 | `research/games/civilization_vi/` |
 | Stardew Valley | 413150 | `research/games/stardew_valley/` |
+| TEKKEN 8 | 1778820 | `research/games/tekken_8/` |
 | The Wolf Among Us Remastered | 3884860 | `research/games/wolf_among_us/` |
 
 ## Running Research Tests
