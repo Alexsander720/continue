@@ -4,6 +4,17 @@
       "day": "Dia",
       "followers": "Seguidores",
       "play_seconds": "Tempo de jogo"
+    },
+    "celeste": {
+      "strawberries": "Morangos",
+      "deaths": "Mortes",
+      "play_seconds": "Tempo de jogo"
+    },
+    "cyberpunk2077": {
+      "level": "Nível",
+      "street_cred": "Credibilidade",
+      "finished_quests": "Missões concluídas",
+      "play_seconds": "Tempo de jogo"
     }
   }
 }

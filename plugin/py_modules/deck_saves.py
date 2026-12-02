@@ -176,6 +176,8 @@ READERS = {
     1659420: uncharted_lot,
     541570: sally_face,
     4358690: graveyard_keeper_2,
+    504230: _plain("celeste"),
+    1091500: _plain("cyberpunk2077"),
     1313140: cult_of_the_lamb,
 }
 

@@ -1,0 +1,14 @@
+{
+  "strawberries": {
+    "subject": "a strawberry with a pointed body, leafy crown and seed cutouts",
+    "reference": "original geometric silhouette representing the strawberries save counter; no game artwork copied"
+  },
+  "deaths": {
+    "subject": "one skull with eye sockets, nose and teeth",
+    "reference": "original geometric silhouette representing the deaths save counter; no game artwork copied"
+  },
+  "play_seconds": {
+    "subject": "a round clock with two hands",
+    "reference": "original geometric silhouette representing the play_seconds save counter; no game artwork copied"
+  }
+}

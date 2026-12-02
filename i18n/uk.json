@@ -4,6 +4,17 @@
       "day": "Day",
       "followers": "Followers",
       "play_seconds": "Play Time"
+    },
+    "celeste": {
+      "strawberries": "Strawberries",
+      "deaths": "Deaths",
+      "play_seconds": "Час гри"
+    },
+    "cyberpunk2077": {
+      "level": "Рівень",
+      "street_cred": "Репутація",
+      "finished_quests": "Завершені завдання",
+      "play_seconds": "Час гри"
     }
   }
 }

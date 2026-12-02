@@ -834,5 +834,56 @@
     ],
     "stages": 5,
     "positive": 5
+  },
+  "504230": {
+    "slug": "celeste",
+    "reader_sha256": "4ce21b4e84e50ca996900e571041e787fe5d9cb9a5bf5fb2b6736a85ff3e373c",
+    "facts": [
+      {
+        "id": "strawberries",
+        "label": "Strawberries",
+        "icon": "strawberries"
+      },
+      {
+        "id": "deaths",
+        "label": "Deaths",
+        "icon": "deaths"
+      },
+      {
+        "id": "play_seconds",
+        "label": "Play Time",
+        "icon": "play_seconds"
+      }
+    ],
+    "stages": 2,
+    "positive": 2
+  },
+  "1091500": {
+    "slug": "cyberpunk2077",
+    "reader_sha256": "735eeb6fd1867313f5ca98605c7de2296529ff1c38a91a6e89f126db7582c462",
+    "facts": [
+      {
+        "id": "level",
+        "label": "Level",
+        "icon": "level"
+      },
+      {
+        "id": "street_cred",
+        "label": "Street Cred",
+        "icon": "street_cred"
+      },
+      {
+        "id": "finished_quests",
+        "label": "Finished quests",
+        "icon": "finished_quests"
+      },
+      {
+        "id": "play_seconds",
+        "label": "Play Time",
+        "icon": "play_seconds"
+      }
+    ],
+    "stages": 5,
+    "positive": 5
   }
 }

@@ -1,0 +1,65 @@
+{
+  "appid": 1091500,
+  "stages": [
+    {
+      "path": "stages/stage_01",
+      "sha256": {
+        "metadata.9.json": "48236ccbd39249dab2d2c72cb808224ce3dedfcff3b8fce002b3ea940e4745c7"
+      }
+    },
+    {
+      "path": "stages/stage_02",
+      "sha256": {
+        "metadata.9.json": "4c6d32f08c321e49be03cabdec9aae0062dc1e65b4e413f3c9c475a305799a36"
+      }
+    },
+    {
+      "path": "stages/stage_03",
+      "sha256": {
+        "metadata.9.json": "ff60e85fbff6081a8568ba700a660e12ef478db33a0f65a01ff58586378f4979"
+      }
+    },
+    {
+      "path": "stages/stage_04",
+      "sha256": {
+        "metadata.9.json": "5869f1c46a605bc8a36f74b7ae7719c50134204c839a2ea033777ef0b689ffd8"
+      }
+    },
+    {
+      "path": "stages/stage_05",
+      "sha256": {
+        "metadata.9.json": "21e1f667fb0dbefc002441b25b9d90a917cf5950e273f105f128cac8b56f4c57"
+      }
+    }
+  ],
+  "cross_checks": [
+    {
+      "path": "stages/crosscheck_riggs249/stage_01",
+      "sha256": {
+        "metadata.9.json": "f56788989893acb47d5f40948bf9ba446c9851759c6997466ab0c88cdae35e73"
+      },
+      "note": "Separate playthrough; excluded from sequential primary proof"
+    },
+    {
+      "path": "stages/crosscheck_riggs249/stage_02",
+      "sha256": {
+        "metadata.9.json": "13af967a032310b90c22540d5b24ca62475fb23447a564c3c953d8e44575c0c3"
+      },
+      "note": "Separate playthrough; excluded from sequential primary proof"
+    },
+    {
+      "path": "stages/crosscheck_riggs249/stage_03",
+      "sha256": {
+        "metadata.9.json": "8184841ccaefa4a2e28d3da6257c50a19e9551ff6cff50b6485b94087272df1a"
+      },
+      "note": "Separate playthrough; excluded from sequential primary proof"
+    },
+    {
+      "path": "stages/crosscheck_riggs249/stage_04",
+      "sha256": {
+        "metadata.9.json": "eee13d363cb1feda6449fce0bb49b84cd98573855b33126963e6e9ee0d126ab1"
+      },
+      "note": "Separate playthrough; excluded from sequential primary proof"
+    }
+  ]
+}

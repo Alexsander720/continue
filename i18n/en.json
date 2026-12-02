@@ -10,6 +10,17 @@
       "day": "Day",
       "followers": "Followers",
       "play_seconds": "Play Time"
+    },
+    "celeste": {
+      "strawberries": "Strawberries",
+      "deaths": "Deaths",
+      "play_seconds": "Play Time"
+    },
+    "cyberpunk2077": {
+      "level": "Level",
+      "street_cred": "Street Cred",
+      "finished_quests": "Finished quests",
+      "play_seconds": "Play Time"
     }
   }
 }

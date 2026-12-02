@@ -180,7 +180,7 @@ does not publish a release. Remove `.security-tmp` and `.security-cache` after
 the test run. On Windows, file symlink tests can be skipped when the host does
 not permit symlink creation; directory tests use junctions as a fallback.
 
-The adversarial suite covers all 25 readers with a reproducible malformed/random
+The adversarial suite covers all 27 readers with a reproducible malformed/random
 corpus, source preservation checks, link probes and isolated Python audit hooks
 for writes/network activity. It also exercises VDF limits, UI identity omission,
 notes, sample metadata and updater rejection paths. A passing finite corpus

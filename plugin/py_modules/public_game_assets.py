@@ -29,7 +29,7 @@ ALLOWED_APPIDS = frozenset({
     367520, 2950340, 245280, 1809540, 1092790, 391540, 646570, 424840,
     2149010, 860510, 2651280, 2129530, 108710, 524220, 532210, 2420110,
     1903340, 2172010, 2124490, 1689620, 1426210, 990080, 1874000, 2322010,
-    2531310, 1659420, 541570, 4358690, 1313140,
+    2531310, 1659420, 541570, 4358690, 1313140, 504230, 1091500,
     1850570, 3280350,  # Visual assets only; does not enable gated save readers.
 })
 
@@ -45,6 +45,19 @@ _NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.\-]*")
 # RU/EN/UK label -> stable fact id (from ddsaves/data/_labels.json labels+legacy).
 # Generated 2026-10-14 from owner-active _labels.json; embedded so runtime reads no owner files.
 _RU_TO_ID = {
+    'Strawberries': 'strawberries',
+    'Клубника': 'strawberries',
+    'Полуниці': 'strawberries',
+    'Street Cred': 'street_cred',
+    'Репутация': 'street_cred',
+    'Репутація': 'street_cred',
+    'Finished quests': 'finished_quests',
+    'Завершённые задания': 'finished_quests',
+    'Завершені завдання': 'finished_quests',
+    'Play Time': 'play_seconds',
+    'Ягоды': 'strawberries',
+    'Смерти': 'deaths',
+
     '3D World levels': 'levels_3dworld',
     'Abilities': 'abilities',
     'Achievements': 'achievements',
