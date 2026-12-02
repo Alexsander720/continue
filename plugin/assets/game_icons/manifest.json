@@ -291,5 +291,10 @@
     "house": "990080/house.png",
     "level": "990080/level.png",
     "merlin_trials": "990080/merlin.png"
+  },
+  "1313140": {
+    "day": "1313140/day.png",
+    "followers": "1313140/followers.png",
+    "play_seconds": "1313140/play_seconds.png"
   }
 }

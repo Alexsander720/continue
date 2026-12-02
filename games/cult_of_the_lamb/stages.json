@@ -1,0 +1,50 @@
+{
+  "appid": 1313140,
+  "stages": [
+    {
+      "path": "stages/stage_01_bak_274",
+      "sha256": {
+        "meta_0.mp": "ac29fd4b171c2bcc0b76433b03f6720437e2912505fc23487146165c5d1e204b",
+        "slot_0.mp": "0940fdee45d41f78d7c86e554393bf162f329b4aa197bdb396d647a8c34075dd"
+      }
+    },
+    {
+      "path": "stages/stage_02_bak_277",
+      "sha256": {
+        "meta_0.mp": "caacec6c7d8089268f830c4fe928cb6e95b7ed659dbc4cd462ed0810ce41c6c8",
+        "slot_0.mp": "249695ef01ba6342cd445c448b020e30adacf3e6787703b1b02f7313521336c4"
+      }
+    },
+    {
+      "path": "stages/stage_03_bak_280",
+      "sha256": {
+        "meta_0.mp": "c96f72b667a85beb2a1e08ee80b7c580df4aba8c487981018e6ee892024f9467",
+        "slot_0.mp": "c234850b5e70753c726e883cd960a7338357aad44910ff6227c42deb9e541b3f"
+      }
+    },
+    {
+      "path": "stages/stage_04_bak_283",
+      "sha256": {
+        "meta_0.mp": "255f56661d0954775cd85ffa8fc81b625b01a3664887fcf07cd107bfae003ced",
+        "slot_0.mp": "9c49cc4fdbc46964cf8bb621388e1418f65a22e9fc42231b83ae9e7ac1169cf6"
+      }
+    },
+    {
+      "path": "stages/stage_99_current_slot0",
+      "sha256": {
+        "meta_0.mp": "255f56661d0954775cd85ffa8fc81b625b01a3664887fcf07cd107bfae003ced",
+        "slot_0.mp": "9c49cc4fdbc46964cf8bb621388e1418f65a22e9fc42231b83ae9e7ac1169cf6"
+      }
+    }
+  ],
+  "cross_checks": [
+    {
+      "path": "stages/alt_slot10",
+      "note": "separate slot; excluded from sequential proof",
+      "sha256": {
+        "meta_10.mp": "bd212e590b0f0b42dc5479052e27296041f822095e0a5c8c3c6d5c15ebe8523f",
+        "slot_10.mp": "8583de9c0d103f0b14717fb17e786642fddda6cc45fd6cbcf7fdd8dd39b04031"
+      }
+    }
+  ]
+}

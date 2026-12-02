@@ -811,5 +811,28 @@
     ],
     "stages": 8,
     "positive": 8
+  },
+  "1313140": {
+    "slug": "cult_of_the_lamb",
+    "reader_sha256": "6ec539e3b6b99c5c27e2eb22d856e0258ee0f6b546a6457adad7ad9e5f741592",
+    "facts": [
+      {
+        "id": "day",
+        "label": "Day",
+        "icon": "day"
+      },
+      {
+        "id": "followers",
+        "label": "Followers",
+        "icon": "followers"
+      },
+      {
+        "id": "play_seconds",
+        "label": "Play Time",
+        "icon": "play_seconds"
+      }
+    ],
+    "stages": 5,
+    "positive": 5
   }
 }
