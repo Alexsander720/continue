@@ -17,6 +17,7 @@ from pathlib import Path, PureWindowsPath
 from typing import Any, Dict, Iterable, List, Optional
 
 DATA = Path(__file__).resolve().parent / "data"
+LANGUAGES = ("ru", "en", "uk", "de", "es", "pt-br", "zh-cn")
 
 MAX_SAVE_BYTES = 64 * 1024 * 1024
 _MSGPACK_MAX_ITEMS = 1_000_000
@@ -26,16 +27,22 @@ _MSGPACK_MAX_DEPTH = 100
 def lang() -> str:
     """Requested Continue? language; invalid/unset values use the owner's RU default."""
     value = os.environ.get("CONTINUE_LANG", "ru").strip().lower()
-    return value if value in ("ru", "en", "uk", "de", "es", "pt-br", "zh-cn") else "ru"
+    return value if value in LANGUAGES else "ru"
 
 
 def select(value):
-    """Select a source-backed language map: requested language, then EN, then RU."""
+    """Select source text: requested language, then EN, then RU.
+
+    Unset language preserves the owner's RU default. An explicitly unknown
+    locale uses EN; lang() retains its legacy default for existing callers.
+    """
     if isinstance(value, str) or value is None:
         return value
     if not isinstance(value, dict):
         return None
-    for code in dict.fromkeys((lang(), "en", "ru")):
+    requested = os.environ.get("CONTINUE_LANG", "ru").strip().lower()
+    requested = requested if requested in LANGUAGES else "en"
+    for code in dict.fromkeys((requested, "en", "ru")):
         text = value.get(code)
         if isinstance(text, str) and text:
             return text

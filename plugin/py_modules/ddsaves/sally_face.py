@@ -14,7 +14,7 @@ import os
 from pathlib import Path
 
 from ddsaves import _sally_face_reader as reader
-from ddsaves._common import deck_home, empty, fact, finish, newest, proton_user
+from ddsaves._common import deck_home, empty, fact, finish, labels, newest, proton_user, select
 
 APPID = 541570
 NATIVE_DIRS = (".config/unity3d/Steve Gabry/Sally Face",)
@@ -49,7 +49,13 @@ def _item_icons():
 
 
 def _t(row, lang):
-    return row["en"] if lang == "en" else row["ru"]
+    return select(row)
+
+
+def _achievement_text(row, description=False):
+    ru, en = ("ru_desc", "en_desc") if description else ("ru", "en")
+    value = row[ru]
+    return select(value if isinstance(value, dict) else {"ru": value, "en": row[en]})
 
 
 def read(path_or_dir=None):
@@ -61,7 +67,7 @@ def read(path_or_dir=None):
     if not state:
         return finish(empty("Sally Face: сохранение не расшифровано"), path)
     data = json.loads(TABLE.read_text(encoding="utf-8"))
-    lang = "en" if os.environ.get("CONTINUE_LANG", "ru").strip().lower() == "en" else "ru"   # UK в игре нет
+    lang = "ru" if os.environ.get("CONTINUE_LANG", "ru").strip().lower() == "ru" else "en"
     scene = data["scenes"].get(str(state["scene_id"]))
     episode = scene["episode"] if scene and scene["name"] == state["scene_name"] else None
     ep_row = data["episodes"].get(str(episode)) if episode else None
@@ -75,7 +81,8 @@ def read(path_or_dir=None):
     # «Глава» отдельно не отдаём: её название уже в «месте» (Эпизод 4 · Суд) — иначе на карточке повтор (06.11.2026)
     # В игре нет названий локаций (только имена сцен вроде 04_F3), поэтому «где остановился» = эпизод + его название из строк игры
     if ep_row:
-        out["place"] = (f"Эпизод {episode} · " if lang == "ru" else f"Episode {episode} · ") + _t(ep_row, lang)
+        episode_label = select(labels()["labels"]["episode"])
+        out["place"] = f"{episode_label} {episode} · " + _t(ep_row, lang)
     out["objective"] = _t(goal_row, lang) if goal_row and _t(goal_row, lang) != "???" else None
     prog = dict(episode=episode, scene_name=state["scene_name"], game_version=state.get("game_version"),
                 goal_speech_id=state.get("goal_speech_id"), inventory=items, inventory_count=len(items))
@@ -91,8 +98,8 @@ def read(path_or_dir=None):
         if episode:
             here = [a for a in data["achievements"] if a["episode"] == episode]
             left = [a for a in here if str(a["var"]) not in unlocked]
-            prog["episode_achievements_left"] = [dict(api=a["api"], name=a["ru"] if lang == "ru" else a["en"],
-                                                      condition=a["ru_desc"] if lang == "ru" else a["en_desc"]) for a in left]
+            prog["episode_achievements_left"] = [dict(api=a["api"], name=_achievement_text(a),
+                                                      condition=_achievement_text(a, description=True)) for a in left]
             prog["episode_achievements_total"] = len(here)
             prog["episode_achievements_left_count"] = len(left)
     # Одна «стеклянная» панель как на макете C (06.11.2026): слева достижения N/M с полосой, справа — значки достижений

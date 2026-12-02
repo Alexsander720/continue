@@ -1,0 +1,330 @@
+"""Extend selected public reader leaves from an installed game's own assets.
+
+Usage: python tools/refresh_reader_i18n.py inscryption --game-root <directory> --write
+Without --write, verify the extraction and print coverage without changing tables.
+Only the already-selected card strings are retained. Game files are opened read-only.
+Authoring dependencies: UnityPy (Unity), pyooz (Oodle), lz4 (DSAR).
+"""
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+import csv
+import io
+import json
+from pathlib import Path
+import re
+import struct
+
+from i18n_assets import Dsar, Pak, dat1_sections, file_sha256, locres, sha256
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "plugin/py_modules/ddsaves/data"
+TARGETS = ("en", "ru", "uk", "de", "es", "pt-br", "zh-cn")
+
+
+def pointer(doc, path):
+    for part in path.strip("/").split("/"):
+        part = part.replace("~1", "/").replace("~0", "~")
+        doc = doc[int(part)] if isinstance(doc, list) else doc[part]
+    return doc
+
+
+def esc(key):
+    return str(key).replace("~", "~0").replace("/", "~1")
+
+
+class Table:
+    def __init__(self, name):
+        self.path = DATA / (name + ".json")
+        self.doc = json.loads(self.path.read_text(encoding="utf-8"))
+        if not isinstance(self.doc.get("_source"), dict):
+            self.doc["_source"] = {"legacy": self.doc.get("_source")}
+        self.source = self.doc["_source"]
+        self.source.setdefault("resources", {})
+        self.source.setdefault("i18n", {})
+        self.counts = Counter()
+
+    def resource(self, **record):
+        key = sha256(json.dumps(record, sort_keys=True).encode())[:16]
+        self.source["resources"][key] = record
+        return key
+
+    def add(self, path, leaf, code, text, resource, key):
+        # Existing EN/RU values remain byte-for-byte unchanged, including legacy
+        # morphology/formatting. They never become anchors for invented strings.
+        if not text or not text.strip():
+            return
+        if code in leaf and leaf[code] != text:
+            if code not in ("en", "ru"):
+                raise ValueError(f"Conflicting existing translation: {path}/{code}")
+            return
+        if code not in leaf:
+            self.counts[code] += 1
+        leaf[code] = text
+        self.source["i18n"][path + "/" + code] = {"resource": resource, "key": key}
+
+    def finish(self, write):
+        self.source["generator_7lang"] = "tools/refresh_reader_i18n.py"
+        if write:
+            pretty = self.path.stem in ("sally_face", "card_names")
+            options = {"indent": 2} if pretty else {"separators": (",", ":")}
+            self.path.write_text(json.dumps(self.doc, ensure_ascii=False, **options) + "\n", encoding="utf-8", newline="\n")
+        print(self.path.relative_to(ROOT).as_posix(), "added", dict(self.counts))
+
+
+def unity_asset(root, relative):
+    import UnityPy
+    path = root / relative
+    return UnityPy.load(str(path)), {"file": relative, "sha256": file_sha256(path)}
+
+
+def inscryption(root, write):
+    table = Table("inscryption")
+    env, record = unity_asset(root, "Inscryption_Data/resources.assets")
+    languages = {"Russian": "ru", "German": "de", "Spanish": "es",
+                 "BrazilianPortuguese": "pt-br", "ChineseSimplified": "zh-cn"}
+    assets = {}
+    for obj in env.objects:
+        if obj.type.name != "TextAsset":
+            continue
+        asset = obj.read()
+        if asset.m_Name not in languages:
+            continue
+        text = asset.m_Script
+        if isinstance(text, bytes):
+            text = text.decode("utf-8")
+        rows = {}
+        for row in csv.reader(io.StringIO(text, newline=""), delimiter=";"):
+            if len(row) == 3 and row[0]:
+                rows.setdefault(row[0], []).append(row[1:])
+        resource = table.resource(**record, text_asset=asset.m_Name, path_id=obj.path_id,
+                                  resource_sha256=sha256(text.encode("utf-8")))
+        assets[languages[asset.m_Name]] = (resource, rows, obj.path_id, asset.m_Name)
+    # Reuse the accepted CSV IDs, rather than matching translated words.
+    anchors = list(table.source["i18n"].items())
+    for dest, source in anchors:
+        if not dest.endswith("/en"):
+            continue
+        match = re.search(r"/csv_id:(.*)/column:", source["key"])
+        if not match:
+            continue
+        key = match[1]
+        leaf = pointer(table.doc, dest.rsplit("/", 1)[0])
+        for code, (resource, rows, pid, name) in assets.items():
+            if key not in rows:
+                continue
+            def highlighted(text):
+                match = re.search(r"\[c:bR\](.*?)\[c:\]", text)
+                return match[1].rstrip(".。") if match else None
+
+            region = dest.startswith("/regions/")
+            matches = {translated for en, translated in rows[key]
+                       if leaf.get("en") == (highlighted(en) if region else en)}
+            if len(matches) != 1:
+                raise ValueError(f"Missing or ambiguous English CSV anchor: {dest}")
+            translated = matches.pop()
+            if region:
+                translated = highlighted(translated)
+            table.add(dest.rsplit("/", 1)[0], leaf, code, translated, resource,
+                      f"TextAsset:{name}/path_id:{pid}/csv_id:{key}/column:{code}" +
+                      ("/span:color_highlight/trim:terminal_period" if region else ""))
+    table.finish(write)
+
+
+def unity_string(data, pos):
+    size = struct.unpack_from("<i", data, pos)[0]
+    if not 0 <= size <= 1024 * 1024 or pos+4+size > len(data):
+        raise ValueError("Invalid Unity string")
+    text = data[pos+4:pos+4+size].decode("utf-8")
+    return text, (pos+4+size+3) & ~3
+
+
+def sally_face(root, write):
+    table = Table("sally_face")
+    env, record = unity_asset(root, "Sally Face_Data/resources.assets")
+    speech = None
+    for obj in env.objects:
+        if obj.type.name != "MonoBehaviour":
+            continue
+        raw = obj.get_raw_data()
+        if b"Sally Face Game_SpeechManager" in raw[:100]:
+            if speech is not None:
+                raise ValueError("Ambiguous SpeechManager")
+            speech = (obj.path_id, raw)
+    if speech is None:
+        raise ValueError("SpeechManager not installed")
+    pid, raw = speech
+    # Read the manager's serialized language list, including its source spelling.
+    header = struct.pack("<ii", 12, 7) + b"English\0"
+    start = raw.rfind(header)
+    if start < 0:
+        raise ValueError("Language list not found")
+    pos = start+4
+    language_names = []
+    for _ in range(12):
+        text, pos = unity_string(raw, pos)
+        language_names.append(text)
+    expected = ["English", "Русский", "Português (BR)", "Deutsch", "Italiano",
+                "繁體中文 ", "Français", "Español", "Simplified Chinese", "Japanese", "Korean", "Polish"]
+    if language_names != expected:
+        raise ValueError("SpeechManager language order changed")
+    codes = {1: "ru", 2: "pt-br", 3: "de", 7: "es", 8: "zh-cn"}
+    resource = table.resource(**record, path_id=pid, mono_behaviour="Sally Face Game_SpeechManager",
+                              resource_sha256=sha256(raw), language_list_offset=start,
+                              languages=language_names)
+
+    def translations(english, russian, expected_kind):
+        needle = struct.pack("<i", len(english.encode("utf-8"))) + english.encode("utf-8")
+        pos = 0
+        candidates = []
+        while (pos := raw.find(needle, pos)) >= 0:
+            offset = pos
+            pos += 1
+            if offset % 4:
+                continue
+            try:
+                _, end = unity_string(raw, offset)
+                _, end = unity_string(raw, end)  # editor context / notes
+                kind, count = struct.unpack_from("<ii", raw, end)
+                if kind != expected_kind or count != 11:
+                    continue
+                end += 8
+                values = []
+                for _ in range(count):
+                    text, end = unity_string(raw, end)
+                    values.append(text)
+                if values[0] != russian:
+                    continue
+                candidates.append((offset, {code: values[index-1] for index, code in codes.items()}))
+            except (ValueError, struct.error, UnicodeError):
+                continue
+        if not candidates:
+            return None
+        if any(values != candidates[0][1] for _, values in candidates):
+            raise ValueError(f"Ambiguous SpeechManager translation for {english!r}")
+        return candidates[0]
+
+    def upgrade(path, leaf, kind):
+        if kind == 9 and re.search(r"[\u0400-\u052f]", leaf["en"]):
+            # One shipped goal copies RU into every language. Recover only from
+            # another goal with the identical RU text and a verified bilingual
+            # SpeechManager record, never by translating or editing the words.
+            candidates = [(key, row) for key, row in table.doc["goals"].items()
+                          if row["ru"] == leaf["ru"] and not re.search(r"[\u0400-\u052f]", row["en"])
+                          and translations(row["en"], row["ru"], kind)]
+            if len({row["en"] for _, row in candidates}) != 1:
+                raise ValueError(f"No unique source-backed alias for corrupt goal {path}")
+            key, row = candidates[0]
+            for code in ("en", "de", "es", "pt-br", "zh-cn"):
+                leaf.pop(code, None)
+            leaf["en"] = row["en"]
+            table.source.setdefault("goal_aliases", {})[path] = "/goals/" + key
+        found = translations(leaf["en"], leaf["ru"], kind)
+        if found is None:
+            print("No bilingual SpeechManager anchor:", path)
+            return
+        offset, values = found
+        leaf["_i18n"] = 1
+        table.add(path, leaf, "en", leaf["en"], resource, f"SpeechManager/path_id:{pid}/english_offset:{offset}/language:en")
+        for code, text in values.items():
+            table.add(path, leaf, code, text, resource, f"SpeechManager/path_id:{pid}/english_offset:{offset}/language:{code}")
+
+    for section in ("episodes", "goals", "items"):
+        for key, leaf in table.doc[section].items():
+            upgrade(f"/{section}/{esc(key)}", leaf, {"episodes": 5, "goals": 9, "items": 3}[section])
+    for index, row in enumerate(table.doc["achievements"]):
+        for field, enfield in (("ru", "en"), ("ru_desc", "en_desc")):
+            leaf = row[field] if isinstance(row[field], dict) else {"ru": row[field], "en": row[enfield]}
+            upgrade(f"/achievements/{index}/{field}", leaf, 5)
+            if leaf.get("_i18n"):
+                row[field] = leaf
+    table.finish(write)
+
+
+def silent_hill_2(root, write):
+    table = Table("silent_hill_2/card_names")
+    relative = "SHProto/Content/Paks/SHProto-Windows.pak"
+    pak = Pak(root / relative)
+    digest = file_sha256(root / relative)
+    anchors = [(dest.rsplit("/", 1)[0], source["key"]) for dest, source in
+               table.source["i18n"].items() if dest.endswith("/en")]
+    en_member = "SHProto/Content/Localization/Game/en/Game.locres"
+    en_data = pak.read(en_member)
+    en_strings = locres(en_data)
+    en_resource = table.resource(file=relative, sha256=digest, member=en_member, resource_sha256=sha256(en_data))
+    for code, folder in (("de", "de"), ("es", "es-ES"), ("pt-br", "pt-BR"), ("zh-cn", "zh-Hans")):
+        member = f"SHProto/Content/Localization/Game/{folder}/Game.locres"
+        data = pak.read(member)
+        strings = locres(data)
+        resource = table.resource(file=relative, sha256=digest, member=member, resource_sha256=sha256(data))
+        for dest, key in anchors:
+            if isinstance(key, list):
+                # Preserve each source string verbatim in JSON. The reader joins
+                # building and save-point names for display, as EN/RU already do.
+                name = dest.removeprefix("/places/")
+                parts = table.doc.setdefault("place_parts", {}).setdefault(name, [{"_i18n": 1} for _ in key])
+                for i, part_key in enumerate(key):
+                    path = f"/place_parts/{esc(name)}/{i}"
+                    table.add(path, parts[i], "en", en_strings[part_key], en_resource, part_key)
+                    if part_key in strings:
+                        table.add(path, parts[i], code, strings[part_key], resource, part_key)
+            elif key in strings:
+                table.add(dest, pointer(table.doc, dest), code, strings[key], resource, key)
+    table.finish(write)
+
+
+def insomniac_strings(data):
+    sections = dat1_sections(data)
+    keys, values = sections[0x4D73CEBD], sections[0x70A382B8]
+    offsets = zip(struct.iter_unpack("<I", sections[0xA4EA55B2]),
+                  struct.iter_unpack("<I", sections[0xF80DEEB4]))
+    return {keys[k:keys.index(0, k)].decode("utf-8"): values[v:values.index(0, v)].decode("utf-8")
+            for (k,), (v,) in offsets}
+
+
+def spider_man_2(root, write):
+    toc_path = root / "toc"
+    toc = dat1_sections(toc_path.read_bytes()[8:])
+    ids = struct.unpack("<" + "Q" * (len(toc[0x506D7B8A])//8), toc[0x506D7B8A])
+    spans = list(struct.iter_unpack("<II", toc[0xEDE8ADA9]))
+    archive = Dsar(root / "d/localization")
+    digest, toc_digest = file_sha256(root / "d/localization"), file_sha256(toc_path)
+    assets = {}
+    for index, asset in enumerate(ids):
+        if asset != 0xBE55D94F171BF8DE:
+            continue
+        size, archive_index, offset, _ = struct.unpack_from("<IIII", toc[0x65BCF461], index*16)
+        if archive_index != 170:
+            continue
+        span = next(i for i, (start, count) in enumerate(spans) if start <= index < start+count)
+        assets[span//8] = (offset, size)
+    # DE/ES/BR IDs are cross-checked against the archive table's locale bytes.
+    for locale, suffix in ((7, "de"), (15, "es"), (17, "br")):
+        rows = [toc[0x398ABFF0][i:i+66] for i in range(0, len(toc[0x398ABFF0]), 66)]
+        assert any(row[:64].split(b"\0")[0] == f"d\\soundbank.{suffix}".encode() and row[65] == locale for row in rows)
+    tables = [Table("spider_man_2/" + name) for name in ("card_meta", "card_missions", "card_districts")]
+    for code, locale in (("de", 7), ("es", 15), ("pt-br", 17), ("zh-cn", 21)):
+        offset, size = assets[locale]
+        data = archive.read(offset, size)
+        strings = insomniac_strings(data)
+        for table in tables:
+            resource = table.resource(file="d/localization", sha256=digest, toc_file="toc", toc_sha256=toc_digest,
+                                      asset_id="0xbe55d94f171bf8de", locale=locale, offset=offset, size=size,
+                                      resource_sha256=sha256(data))
+            anchors = [(dest.rsplit("/", 1)[0], source["key"]) for dest, source in
+                       table.source["i18n"].items() if dest.endswith("/en")]
+            for dest, key in anchors:
+                if key in strings:
+                    table.add(dest, pointer(table.doc, dest), code, strings[key], resource, key)
+    for table in tables:
+        table.finish(write)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("game", choices=("inscryption", "sally_face", "silent_hill_2", "spider_man_2"))
+    parser.add_argument("--game-root", type=Path, required=True)
+    parser.add_argument("--write", action="store_true")
+    args = parser.parse_args()
+    globals()[args.game](args.game_root, args.write)

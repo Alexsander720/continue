@@ -65,7 +65,7 @@ def find(path_or_dir: Optional[Union[Path, str]] = None) -> Optional[Path]:
 
 
 def read(path_or_dir=None) -> dict:
-    lg = "en" if _lang() == "en" else "ru"
+    lg = "ru" if os.environ.get("CONTINUE_LANG", "ru").strip().lower() == "ru" else "en"
     loc_names = localize(globals()["NAMES"])
     path = find(path_or_dir)
     if path is None:
@@ -79,9 +79,13 @@ def read(path_or_dir=None) -> dict:
     items = s["items"] or {}
     loc_tag = s["location_tag"]
     place = loc_names["places"].get(loc_tag)
+    if _lang() in ("de", "es", "pt-br", "zh-cn"):
+        parts = loc_names.get("place_parts", {}).get(loc_tag)
+        if parts and all(parts):
+            place = " — ".join(parts)
     if not place:
         p_ext = (ICONS_DOC.get("places_extra") or {}).get(loc_tag) or {}
-        place = p_ext.get(lg) or p_ext.get("ru")
+        place = p_ext.get(lg)
     if isinstance(place, str):
         place = place.replace(". — ", " — ")
 
@@ -175,7 +179,7 @@ def read(path_or_dir=None) -> dict:
         rk = f"Reflections_Photo_{i}"
         if items.get(rk, 0) > 0:
             pm = photos_doc.get(rk) or {}
-            title = pm.get(lg) or pm.get("ru") or names.get(rk) or f"#{i}"
+            title = pm.get(lg) or names.get(rk) or f"#{i}"
             photos_list.append({
                 "id": rk,
                 "num": i,
