@@ -145,8 +145,15 @@ def _redact_name(value, home, libraries):
     return ''.join(c for c in value if c.isprintable())[:256]
 
 
+def _is_actual_home(home):
+    try:
+        return home == Path.home()
+    except (RuntimeError, OSError):
+        return False
+
+
 def _profile_roots(home):
-    actual_profile = home == Path.home()
+    actual_profile = _is_actual_home(home)
     roots = [home / 'Documents', home / 'Saved Games',
             Path(os.environ.get('LOCALAPPDATA') or home / 'AppData/Local') if actual_profile else home / 'AppData/Local',
             Path(os.environ.get('APPDATA') or home / 'AppData/Roaming') if actual_profile else home / 'AppData/Roaming',
@@ -209,19 +216,19 @@ def _files(sources):
 
 
 def _default_out(home):
-    candidates = []
+    candidates = [home / 'Desktop']
     if is_windows():
         from tester_report import windows_known_folder
         for folder in ('B4BFCC3A-DB2C-424C-B029-7FE99A87C641', '374DE290-123F-4565-9164-39C4925E467B'):
             try:
                 directory = windows_known_folder(folder)
-                # Redirected known folders can live outside the actual profile.
-                # Injected homes must never use another profile's known folders.
-                if directory and (home == Path.home() or directory.is_relative_to(home)):
+                # Redirected known folders (e.g. OneDrive Desktop) only apply when
+                # home is the actual profile and home/Desktop is absent, or inside home.
+                if directory and (_is_actual_home(home) or directory.is_relative_to(home)):
                     candidates.append(directory)
             except (OSError, AttributeError, ValueError):
                 pass
-    candidates.extend(home / name for name in ('Desktop', 'Downloads'))
+    candidates.append(home / 'Downloads')
     for path in candidates:
         if path.is_dir() and os.access(path, os.W_OK):
             return path
