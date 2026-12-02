@@ -888,7 +888,7 @@
   },
   "1145360": {
     "slug": "hades",
-    "reader_sha256": "f3d838e305eeec01b32dcb1f7fe0aee5fee33d4c5959fab6836c22c3ad1a9a05",
+    "reader_sha256": "8e7aa0bd3cd175e6cccd06dfa58eb8f588f7b3e23f0480d866e42fde91eff683",
     "facts": [
       {
         "id": "runs",
@@ -911,7 +911,7 @@
   },
   "413150": {
     "slug": "stardew_valley",
-    "reader_sha256": "f79ee4db35f611bed0506b7d21a8fd95a6e8b6b8bebd112647c8e707705a6f47",
+    "reader_sha256": "c148b32b3b2256a974ff9f598279efc5c8ec9c08cbbcb5996f67a55f47e85191",
     "facts": [
       {
         "id": "day",
