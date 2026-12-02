@@ -42,5 +42,24 @@
     "tekken_wavu_source": "Wavu Wank??????",
     "tekken_wavu_stale": "???????????",
     "tekken_wavu_unavailable": "??????????"
-  }
+  },
+  "card_layout_title": "自定义卡片字段",
+  "card_layout_reset": "重置卡片字段",
+  "card_layout_show": "显示",
+  "card_layout_up": "上移",
+  "card_layout_down": "下移",
+  "card_layout_label": "标签",
+  "card_layout_value": "数值",
+  "card_layout_add": "添加自定义字段",
+  "card_layout_remove": "移除",
+  "card_layout_save": "保存",
+  "card_layout_error": "无法保存字段，请重试。",
+  "card_layout_place": "上次游玩位置",
+  "card_layout_objective": "目标",
+  "card_layout_achievements": "成就",
+  "card_layout_note": "继续游戏备注与操作",
+  "card_layout_screenshot": "最新截图",
+  "hide_duplicate_playtime": "隐藏存档中重复的游玩时间",
+  "max_visible_facts": "最多显示字段数",
+  "card_layout_all": "全部"
 }

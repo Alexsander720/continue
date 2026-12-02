@@ -12,6 +12,8 @@
 
 </div>
 
+- Настраивайте поля карточки для каждой игры: скрывайте и меняйте порядок данных и разделов, добавляйте свои поля и счётчики.
+
 Continue? превращает статичную страницу игры на **Steam Deck** (Decky Loader) и в **Windows Big Picture** в живой титульный экран: за логотипом крутится твоя запись Steam Game Recording или трейлер, а карточка офлайн читает последнее сохранение и показывает главу, локацию, цель и собранные предметы.
 
 [Установка на Steam Deck](docs/install-deck.ru.md) · [Установка на Windows ПК](docs/install-pc.ru.md) · [Linux Desktop (экспериментально)](docs/install-linux.md) · [Быстрая установка](docs/quick-install.ru.md) · [Последний релиз (`v0.1.7`)](https://github.com/Alexsander720/continue/releases/latest) · [Интерактивное демо на сайте](https://alexsander720.github.io/continue/)

@@ -48,5 +48,24 @@
     "tekken_wavu_source": "Wavu Wank (ranked replays)",
     "tekken_wavu_stale": "Cached data; refresh unavailable",
     "tekken_wavu_unavailable": "Ranked replay data is unavailable"
-  }
+  },
+  "card_layout_title": "Customize card fields",
+  "card_layout_reset": "Reset card fields",
+  "card_layout_show": "Show",
+  "card_layout_up": "Move up",
+  "card_layout_down": "Move down",
+  "card_layout_label": "Label",
+  "card_layout_value": "Value",
+  "card_layout_add": "Add custom chip",
+  "card_layout_remove": "Remove",
+  "card_layout_save": "Save",
+  "card_layout_error": "Could not save card fields. Try again.",
+  "card_layout_place": "Where you left off",
+  "card_layout_objective": "Objective",
+  "card_layout_achievements": "Achievements",
+  "card_layout_note": "Resume note & controls",
+  "card_layout_screenshot": "Last screenshot",
+  "hide_duplicate_playtime": "Hide duplicate save playtime",
+  "max_visible_facts": "Max visible facts",
+  "card_layout_all": "All"
 }

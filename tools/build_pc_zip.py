@@ -141,6 +141,7 @@ def build(root: Path, version: str, candidate: str = "") -> tuple[Path, Path]:
             entries[f"Continue/docs/{name}"] = (docs_source / name).read_bytes()
 
         _helpers.verify_tekken_package(entries, plugin_source, "Continue/plugin/")
+        _helpers.verify_card_layout_package(entries, plugin_source, "Continue/plugin/")
         guide = docs_source / "tekken-wavu.md"
         if guide.is_file():
             entries["Continue/docs/tekken-wavu.md"] = guide.read_bytes()

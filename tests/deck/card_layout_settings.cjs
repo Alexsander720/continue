@@ -1,0 +1,63 @@
+// Execute the shipped shared editor with hooks and RPCs; no browser or network.
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const root=process.argv[2]||'.',source=fs.readFileSync(root+'/plugin/dist/index.js','utf8');
+const start=source.indexOf('function cardLayoutChange('),end=source.indexOf('function TekkenWavuSettings(',start);
+let cursor=0,layout={hidden_facts:[],fact_order:[],sections:{place:true,objective:true,achievements:true,note:true,screenshot:true},custom_facts:[]};
+const defaults=JSON.parse(JSON.stringify(layout)),slots=[],effects=[],requests=[],changes=[];
+const context={h:(type,props,...children)=>({type,props:props||{},children}),t:k=>k,React:{Fragment:'fragment'},
+ DFL:{ButtonItem:'button',ToggleField:'toggle',TextField:'input',DropdownItem:'dropdown',Focusable:'focusable'},sourceListeners:new Set(),
+ useState(value){const i=cursor++;if(!(i in slots))slots[i]=value;return [slots[i],v=>slots[i]=v];},
+ useRef(value){const i=cursor++;if(!(i in slots))slots[i]={current:value};return slots[i];},
+ useEffect(fn,deps){const i=cursor++,old=effects[i];if(!old||deps.some((v,j)=>v!==old[j])){effects[i]=deps;fn();}},
+ call:async(method,...args)=>{requests.push([method,...args]);
+  if(method==='set_card_layout')layout=JSON.parse(JSON.stringify(args[1]));
+  if(method==='reset_card_layout')layout=JSON.parse(JSON.stringify(defaults));
+  if(method==='get_card')return {available_facts:[{id:'silver',label:'Silver',value:'42'},{id:'playtime',label:'Playtime',value:'2h'},...layout.custom_facts.map(f=>({...f,custom:true}))]};
+  return layout;
+ }};
+vm.createContext(context);vm.runInContext(source.slice(start,end),context);
+const plain=x=>JSON.parse(JSON.stringify(x));
+// Execute the hero's real chip assembly: layout-filtered chips must survive
+// even when they are playtime or custom text matching the location title.
+const heroStart=source.indexOf('  const facts = [];'),heroEnd=source.indexOf('  const logo = logoFailed',heroStart);
+assert(heroStart>=0&&heroEnd>heroStart);
+for(const hideAchievements of [false,true]) {
+ const card={layout_sections:{achievements:!hideAchievements},block:{title:'Checkpoint'},facts:[
+  {id:'play_seconds',icon:'clock',label:'Playtime',value:'2h'},
+  {id:'custom_1',custom:true,label:'Next stop',value:'Checkpoint'}]};
+ const shown=vm.runInNewContext(source.slice(heroStart,heroEnd)+'\nfacts;',{card,ach:{got:1,total:2},t:k=>k});
+ assert.equal(shown.length,hideAchievements?2:3);
+ assert.deepEqual(plain(shown.slice(-2)),card.facts);
+}
+let l=plain(layout),change=context.cardLayoutChange;
+l=change(l,'toggle','silver',false);assert.deepEqual(plain(l.hidden_facts),['silver']);
+l=change(l,'toggle','silver',true);assert.deepEqual(plain(l.hidden_facts),[]);
+l=change(l,'move','playtime',-1,['silver','playtime']);assert.deepEqual(plain(l.fact_order),['playtime','silver']);
+l=change(l,'move','playtime',-1,['playtime','silver']);assert.deepEqual(plain(l.fact_order),['playtime','silver']);
+l=change(l,'add',null,{label:'<script>test</script>',value:'9007199254740993'});
+l=change(l,'increment','custom_1',1);assert.equal(l.custom_facts[0].value,'9007199254740994');
+l=change(l,'increment','custom_1',-1);assert.equal(l.custom_facts[0].value,'9007199254740993');
+l=change(l,'edit','custom_1',{label:'Runs',value:'word'});l=change(l,'increment','custom_1',1);assert.equal(l.custom_facts[0].value,'word');
+l=change(l,'section','achievements',false);assert.equal(l.sections.achievements,false);
+l=change(l,'remove','custom_1');assert.equal(l.custom_facts.length,0);
+assert.equal(defaults.sections.achievements,true);
+function nodes(tree,type){if(!tree||typeof tree!=='object')return [];return [tree,...tree.children.flat(Infinity).flatMap(c=>nodes(c,type))].filter(n=>n.type===type);}
+function render(){cursor=0;return context.CardLayoutEditor({appid:4294967295,settings:{},update:async(k,v)=>changes.push([k,v])});}
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+(async()=>{
+ render();await tick();let tree=render();
+ assert.equal(requests[0][0],'get_card_layout');assert.equal(requests[0][1],4294967295);
+ await nodes(tree,'toggle').find(n=>n.props.label==='Silver: 42').props.onChange(false);
+ tree=render();assert.equal(nodes(tree,'toggle').find(n=>n.props.label==='Silver: 42').props.checked,false);
+ await nodes(tree,'toggle').find(n=>n.props.label==='Silver: 42').props.onChange(true);
+ tree=render();assert.equal(nodes(tree,'toggle').find(n=>n.props.label==='Silver: 42').props.checked,true);
+ await nodes(tree,'dropdown')[0].props.onChange({data:3});
+ await nodes(tree,'toggle').find(n=>n.props.label==='hide_duplicate_playtime').props.onChange(true);
+ assert.deepEqual(changes,[['max_visible_facts',3],['hide_duplicate_playtime',true]]);
+ const inputs=nodes(tree,'input');inputs[0].props.onChange({target:{value:'<b>Runs</b>'}});inputs[1].props.onChange({target:{value:'0'}});
+ tree=render();await nodes(tree,'button').find(n=>n.children[0]==='card_layout_add').props.onClick();await tick();
+ assert.equal(layout.custom_facts[0].label,'<b>Runs</b>');assert.equal(layout.custom_facts[0].value,'0');
+ tree=render();await nodes(tree,'button').find(n=>n.children[0]==='card_layout_reset').props.onClick();await tick();
+ assert.deepEqual(layout,defaults);
+ console.log('Card layout shared Deck/PC handlers: PASS');
+})().catch(e=>{console.error(e);process.exitCode=1;});

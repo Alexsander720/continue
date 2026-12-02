@@ -42,5 +42,24 @@
     "tekken_wavu_source": "Wavu Wank (replays ranqueados)",
     "tekken_wavu_stale": "Dados em cache; atualiza??o indispon?vel",
     "tekken_wavu_unavailable": "Dados de replays ranqueados indispon?veis"
-  }
+  },
+  "card_layout_title": "Personalizar campos do cartão",
+  "card_layout_reset": "Redefinir campos",
+  "card_layout_show": "Mostrar",
+  "card_layout_up": "Mover para cima",
+  "card_layout_down": "Mover para baixo",
+  "card_layout_label": "Rótulo",
+  "card_layout_value": "Valor",
+  "card_layout_add": "Adicionar campo próprio",
+  "card_layout_remove": "Remover",
+  "card_layout_save": "Salvar",
+  "card_layout_error": "Não foi possível salvar os campos. Tente novamente.",
+  "card_layout_place": "Onde você parou",
+  "card_layout_objective": "Objetivo",
+  "card_layout_achievements": "Conquistas",
+  "card_layout_note": "Nota e controles",
+  "card_layout_screenshot": "Última captura",
+  "hide_duplicate_playtime": "Ocultar tempo duplicado do save",
+  "max_visible_facts": "Máximo de campos visíveis",
+  "card_layout_all": "Todos"
 }

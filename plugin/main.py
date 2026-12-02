@@ -17,12 +17,13 @@ import standalone_media
 import steam_local_facts
 import ui_i18n
 import tekken_wavu
+import card_layout
 from sfw import is_adult_game, valid_appid
 from hltb import HLTB
 from resume_notes import ResumeNotes
 
 DATA = decky.DECKY_PLUGIN_RUNTIME_DIR
-DEFAULTS = {"library_tabs": False, "home_installed_first": True, "home_live": True, "home_music": True, "live_bg": "always", "hub_music": True, "game_bg": {}, "brightness_bar": True,
+DEFAULTS = {"hide_duplicate_playtime": False, "max_visible_facts": 0, "library_tabs": False, "home_installed_first": True, "home_live": True, "home_music": True, "live_bg": "always", "hub_music": True, "game_bg": {}, "brightness_bar": True,
             "hide_launch_notice": True, "music_provider": "continue", "sfw_mode": False, "sfw_hidden_appids": [],
             "tekken_wavu_enabled": False, "tekken_id": ""}
 STANDALONE_DEFAULTS = {"library_tabs": False, "standalone": True, "preset": "light", "bg_source": "steam", "game_source": {},
@@ -204,7 +205,9 @@ class Plugin:
     def _valid_setting(key, value, standalone):
         if not isinstance(key, str) or key == "standalone":
             return False
-        if key == "tekken_wavu_enabled":
+        if key == "max_visible_facts":
+            return type(value) is int and value in (0, 3, 5)
+        if key in ("hide_duplicate_playtime", "tekken_wavu_enabled"):
             return type(value) is bool
         if key == "tekken_id":
             return (isinstance(value, str) and len(value) <= 24
@@ -747,6 +750,7 @@ class Plugin:
         return {"ok": bool(card), "stale": bool(card and card.get("stale"))}
 
     async def get_card(self, appid, name=""):
+        import card_layout
         appid = int(appid)
         settings = await self.get_settings()
         adult = self._adult_game(appid, settings)
@@ -841,7 +845,16 @@ class Plugin:
                     card["universal"] = universal
             except Exception:
                 pass
-        return ui_i18n.translate_card(card)
+        return card_layout.apply_card_layout(ui_i18n.translate_card(card), appid, DATA, settings)
+
+    async def get_card_layout(self, appid):
+        return card_layout.get_game_layout(DATA, appid)
+
+    async def set_card_layout(self, appid, layout):
+        return card_layout.set_game_layout(DATA, appid, layout)
+
+    async def reset_card_layout(self, appid):
+        return card_layout.reset_game_layout(DATA, appid)
 
     async def get_resume_note(self, appid):
         appid = _appid(appid)
