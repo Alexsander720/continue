@@ -1092,39 +1092,39 @@
     },
     "tekken_rank": {
       "en": "Rank",
-      "ru": "????",
-      "uk": "????",
+      "ru": "Ранг",
+      "uk": "Ранг",
       "de": "Rang",
       "es": "Rango",
       "pt-br": "Ranque",
-      "zh-cn": "??"
+      "zh-cn": "段位"
     },
     "tekken_power": {
       "en": "Tekken Power",
-      "ru": "???? Tekken",
-      "uk": "???? Tekken",
-      "de": "Tekken-St?rke",
+      "ru": "Сила Tekken",
+      "uk": "Сила Tekken",
+      "de": "Tekken-Stärke",
       "es": "Poder de Tekken",
       "pt-br": "Poder Tekken",
-      "zh-cn": "????"
+      "zh-cn": "铁拳实力"
     },
     "tekken_rating": {
       "en": "Wavu Glicko-2 rating",
-      "ru": "??????? Wavu Glicko-2",
-      "uk": "??????? Wavu Glicko-2",
+      "ru": "Рейтинг Wavu Glicko-2",
+      "uk": "Рейтинг Wavu Glicko-2",
       "de": "Wavu Glicko-2-Wertung",
-      "es": "Puntuaci?n Wavu Glicko-2",
-      "pt-br": "Pontua??o Wavu Glicko-2",
-      "zh-cn": "Wavu Glicko-2 ??"
+      "es": "Puntuación Wavu Glicko-2",
+      "pt-br": "Pontuação Wavu Glicko-2",
+      "zh-cn": "Wavu Glicko-2 评分"
     },
     "tekken_matches": {
       "en": "Recent ranked winrate",
-      "ru": "?????? ? ????????? ??????????? ????",
-      "uk": "???????? ? ???????? ??????????? ????",
+      "ru": "Победы в последних рейтинговых боях",
+      "uk": "Перемоги в останніх рейтингових боях",
       "de": "Letzte Ranglistensiege",
       "es": "Victorias clasificatorias recientes",
-      "pt-br": "Vit?rias ranqueadas recentes",
-      "zh-cn": "??????"
+      "pt-br": "Vitórias ranqueadas recentes",
+      "zh-cn": "近期排名赛胜率"
     },
     "runs": {
       "en": "Runs",

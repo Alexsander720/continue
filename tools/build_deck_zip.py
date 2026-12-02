@@ -13,6 +13,15 @@ ROOT = Path(__file__).resolve().parents[1]
 ZIP_TIMESTAMP = (1980, 1, 1, 0, 0, 0)
 
 
+def runtime_file(path, source):
+    """Exclude local caches, editor backups and temporary files on both platforms."""
+    relative = path.relative_to(source)
+    return (path.is_file() and not any(part.startswith('.') or part in ('__pycache__', 'node_modules')
+                                      for part in relative.parts)
+            and path.suffix.lower() not in ('.pyc', '.pyo', '.tmp', '.bak', '.swp', '.swo')
+            and not path.name.endswith('~') and '.bak-' not in path.name)
+
+
 def _write_entry(zipped, name, data):
     info = zipfile.ZipInfo(name, date_time=ZIP_TIMESTAMP)
     info.create_system = 3
@@ -68,7 +77,7 @@ def build(root: Path, version: str, candidate: str = "") -> tuple[Path, Path]:
         entries = {}
         with zipfile.ZipFile(temporary, "w", zipfile.ZIP_STORED) as zipped:
             for path in sorted(source.rglob("*")):
-                if not path.is_file() or "__pycache__" in path.parts or path.suffix == ".pyc" or path.name.endswith((".bak-rails", ".bak-railsfix", ".bak-design", ".bak-r5", ".bak-r6", ".bak-r7", ".bak-ud")):
+                if not runtime_file(path, source):
                     continue
                 relative = path.relative_to(source).as_posix()
                 if relative == "RELEASE.json":

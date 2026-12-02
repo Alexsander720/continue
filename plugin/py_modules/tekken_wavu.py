@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import datetime
 from html.parser import HTMLParser
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -246,6 +247,27 @@ def _write_cache(path, cache):
             os.unlink(name)
 
 
+def _timestamp(value):
+    return type(value) in (int, float) and math.isfinite(value) and value >= 0
+
+
+def _valid_cached_profile(data):
+    if not isinstance(data, dict) or data.get('character') not in CHARACTERS.values() and not (
+            isinstance(data.get('character'), str) and re.fullmatch(r'#[0-9]{1,5}', data['character'])):
+        return False
+    for key in ('rating', 'games', 'wins', 'matches'):
+        value = data.get(key)
+        if type(value) is not int or not 0 <= value < 10**9:
+            return False
+    if not data['wins'] <= data['matches'] <= 50:
+        return False
+    for key in ('deviation', 'rank', 'power', 'chara_id', 'last_replay_at', 'rank_replay_at'):
+        value = data.get(key)
+        if value is not None and (type(value) is not int or not 0 <= value < 10**12):
+            return False
+    return True
+
+
 def _profile(polaris_id, data_dir, fetcher, force, consent_check):
     path = Path(data_dir) / "tekken_wavu_cache.json"
     with _LOCK:
@@ -255,16 +277,19 @@ def _profile(polaris_id, data_dir, fetcher, force, consent_check):
             entry = {}
         now = time.time()
         data = entry.get("data")
-        if not isinstance(data, dict) or not isinstance(data.get("character"), str):
+        if not _valid_cached_profile(data):
             data = None
-        age = now - entry.get("fetched_at", 0) if type(entry.get("fetched_at")) in (int, float) else MAX_AGE_S
+            # A malformed success entry must not suppress recovery for 30 minutes.
+            if 'data' in entry:
+                entry = {}
+        age = now - entry["fetched_at"] if _timestamp(entry.get("fetched_at")) else MAX_AGE_S
         attempted = entry.get("attempted_at", 0)
         memory_key = (str(path.resolve()), polaris_id)
         if memory_key in _ATTEMPTS:
             attempted = max(attempted, _ATTEMPTS[memory_key]) if type(attempted) in (int, float) else _ATTEMPTS[memory_key]
-        since_attempt = now - attempted if type(attempted) in (int, float) else MAX_AGE_S
+        since_attempt = now - attempted if _timestamp(attempted) else MAX_AGE_S
         if (not force and 0 <= age < MAX_AGE_S and data) or 0 <= since_attempt < (60 if force else MAX_AGE_S):
-            return ({**data, "stale": age >= MAX_AGE_S or entry.get("failed") is True} if data else None)
+            return ({**data, "stale": not 0 <= age < MAX_AGE_S or entry.get("failed") is True} if data else None)
         def request(url, limit):
             if consent_check and not consent_check():
                 raise ValueError("Wavu consent revoked")

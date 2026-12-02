@@ -1,6 +1,6 @@
 # Continue? roadmap
 
-The current release is **v0.1.7** (2026-12-01): `continue-deck-0.1.7.zip` and `continue-pc-0.1.7.zip`, each with a matching SHA-256 checksum. There are **24 active readers**, including Sally Face (v0.1.5) and the community-contributed Graveyard Keeper 2 (v0.1.6). See the [supported-game table](../README.md#games) for field coverage and platform limits; Hogwarts Legacy remains PC-only because its Oodle decoder is unavailable in Decky Python.
+The current release is **v0.1.7** (2026-12-01): `continue-deck-0.1.7.zip` and `continue-pc-0.1.7.zip`, each with a matching SHA-256 checksum. The v0.2.0 development tree now includes **29 built-in save readers + opt-in TEKKEN 8 (Wavu) + Community JSON readers + Universal Card for any Steam game**. The five new built-in readers are Cult of the Lamb (`1313140`), Celeste (`504230`), Cyberpunk 2077 (`1091500`), Hades (`1145360`) and Stardew Valley (`413150`). This describes the current tree, not the contents of the published v0.1.7 ZIPs. See the [supported-game table](../README.md#games) for field coverage and platform limits; Hogwarts Legacy remains PC-only because its Oodle decoder is unavailable in Decky Python.
 
 ## Released in v0.1.7
 

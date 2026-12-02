@@ -137,6 +137,14 @@ def _roots(appid, kind):
               'saved_games': 'Saved Games', 'linux_data': '.local/share', 'linux_config': '.config'}
     if kind in native:
         paths = [home / native[kind]]
+        if os.name == 'nt':
+            if kind == 'documents':
+                paths = _common.documents_dirs() + paths
+            elif kind in ('appdata', 'localappdata'):
+                value = os.environ.get('APPDATA' if kind == 'appdata' else 'LOCALAPPDATA')
+                paths = [Path(value)] + paths if value else paths
+            elif kind == 'saved_games' and os.environ.get('USERPROFILE'):
+                paths = [Path(os.environ['USERPROFILE']) / 'Saved Games'] + paths
         if kind in ('documents', 'appdata', 'localappdata', 'saved_games'):
             paths += [p / 'steamapps/compatdata' / appid / 'pfx/drive_c/users/steamuser' / native[kind]
                       for p in _libraries()]
@@ -298,34 +306,38 @@ def _regex_graph(pattern):
 
 def _regex(pattern, text):
     edges, end = _regex_graph(pattern)
-    active = {}
+    # Ordered Thompson threads retain greedy capture priority when two paths
+    # reach the same state. Deduplicating by start offset loses that priority.
+    active = []
     best = None
     for pos in range(len(text) + 1):
-        active.setdefault(0, (pos, None, None))
-        queue = list(active)
+        if best is None:
+            active.append((0, (pos, None, None)))
+        queue = [('state', state, value) for state, value in reversed(active)]
+        seen, following = set(), []
         while queue:
-            state = queue.pop()
-            begin, left, right = active[state]
-            for kind, _, dest in edges[state]:
-                if kind == 'char' or (kind == '^' and pos != 0) or (kind == '$' and pos != len(text)):
+            action, target, value = queue.pop()
+            begin, left, right = value
+            if action == 'state':
+                if target in seen:
                     continue
-                value = (begin, pos if kind == '(' else left, pos if kind == ')' else right)
-                if dest not in active or value[0] < active[dest][0]:
-                    active[dest] = value
-                    queue.append(dest)
-        if end in active:
-            value = active[end]
-            if best is None or value[0] <= best[0]:
-                best = value
-        if pos == len(text):
-            break
-        following = {}
-        for state, value in active.items():
-            for kind, matcher, dest in edges[state]:
-                if kind == 'char' and matcher.fullmatch(text[pos]):
-                    if dest not in following or value[0] < following[dest][0]:
-                        following[dest] = value
+                seen.add(target)
+                if target == end:
+                    best = value
+                    break  # Only higher-priority greedy threads can improve this match.
+                ordered = sorted(edges[target], key=lambda edge: edge[0] != 'char')
+                queue.extend(('edge', edge, value) for edge in reversed(ordered))
+            else:
+                kind, matcher, dest = target
+                if kind == 'char':
+                    if pos < len(text) and matcher.fullmatch(text[pos]):
+                        following.append((dest, value))
+                elif not ((kind == '^' and pos != 0) or (kind == '$' and pos != len(text))):
+                    capture = (begin, pos if kind == '(' else left, pos if kind == ')' else right)
+                    queue.append(('state', dest, capture))
         active = following
+        if best is not None and not active:
+            break
     return text[best[1]:best[2]] if best is not None else None
 
 
@@ -424,7 +436,7 @@ def read(appid, data_dir):
         appid = app_id(appid)
         definition = Path(data_dir) / 'community_readers' / (appid + '.json')
         content, _ = _read_file(definition, MAX_SPEC)
-        spec = json.loads(content.decode('utf-8'))
+        spec = json.loads(content.decode('utf-8-sig'))
         parts = _schema(spec)
         for root in _roots(appid, spec['root']):
             path = root.joinpath(*parts)
@@ -433,7 +445,7 @@ def read(appid, data_dir):
                 result = _card(spec, content, path, observed)
                 if result:
                     return result
-            except (OSError, ValueError, RecursionError):
+            except (OSError, ValueError, RecursionError, configparser.Error):
                 continue
     except (OSError, ValueError, TypeError, RecursionError, configparser.Error, re.error):
         pass

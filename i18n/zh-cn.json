@@ -17,10 +17,10 @@
       "play_seconds": "游戏时间"
     },
     "tekken_8": {
-      "tekken_rank": "??",
-      "tekken_power": "????",
-      "tekken_rating": "Wavu Glicko-2 ??",
-      "tekken_matches": "??????"
+      "tekken_rank": "段位",
+      "tekken_power": "铁拳实力",
+      "tekken_rating": "Wavu Glicko-2 评分",
+      "tekken_matches": "近期排名赛胜率"
     },
     "hades": {
       "runs": "逃脱尝试",
@@ -31,17 +31,23 @@
       "day": "天数",
       "gold": "金",
       "play_seconds": "游戏时间"
+    },
+    "graveyard_keeper_2": {
+      "day": "天数",
+      "graveyard_quality": "墓地",
+      "church_quality": "教堂",
+      "happiness": "幸福度"
     }
   },
   "ui": {
     "tekken_wavu_title": "TEKKEN 8 (Wavu)",
-    "tekken_wavu_enabled": "TEKKEN 8 ?????Wavu Wank?",
+    "tekken_wavu_enabled": "TEKKEN 8 排名卡片（Wavu Wank）",
     "tekken_wavu_id": "Tekken ID",
-    "tekken_wavu_privacy": "????????? Tekken ID ????? wank.wavu.wiki??? 30 ???",
-    "tekken_wavu_refresh": "??????",
-    "tekken_wavu_source": "Wavu Wank??????",
-    "tekken_wavu_stale": "???????????",
-    "tekken_wavu_unavailable": "??????????"
+    "tekken_wavu_privacy": "自愿启用：使用你的 Tekken ID 查询公开的 wank.wavu.wiki（缓存 30 分钟）",
+    "tekken_wavu_refresh": "刷新排名卡片",
+    "tekken_wavu_source": "Wavu Wank（排名赛回放）",
+    "tekken_wavu_stale": "缓存数据；暂时无法刷新",
+    "tekken_wavu_unavailable": "排名赛回放数据不可用"
   },
   "card_layout_title": "自定义卡片字段",
   "card_layout_reset": "重置卡片字段",
