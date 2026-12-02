@@ -1133,6 +1133,13 @@ Object.assign(I18N.es, {sfw_mode:"Modo SFW (ocultar juegos para mayores de 18)"}
 Object.assign(I18N["pt-br"], {sfw_mode:"Modo SFW (ocultar jogos para maiores de 18)"});
 Object.assign(I18N["zh-cn"], {sfw_mode:"SFW 模式（隐藏 18+ 游戏）"});
 // I18N_END
+Object.assign(I18N["en"], {"sh2_vital_fine":"Fine","sh2_vital_caution":"Caution","sh2_vital_danger":"Danger","sh2_vital_critical":"Critical","sh2_vital_unknown":"Unknown","sh2_condition_label":"Condition","sh2_dossier_label":"Survival Dossier","sh2_vitals_tab":"Vitals & Combat","sh2_pocket_tab":"Pocket & Archive","sh2_diff_unknown":"—","sh2_health_label":"Health","sh2_drinks_label":"Drinks","sh2_syringes_label":"Syringes","sh2_combat_diff_label":"Combat diff.","sh2_puzzle_diff_label":"Puzzle diff.","sh2_weapons_label":"Weapons","sh2_ammo_label":"Loose ammo","sh2_pocket_label":"Pocket","sh2_photos_label":"Polaroids","sh2_memos_label":"Memos","sh2_maps_label":"Maps","sh2_glimpses_label":"Glimpses","sh2_kills_label":"Kills","sh2_distance_label":"Distance"});
+Object.assign(I18N["ru"], {"sh2_vital_fine":"Норма","sh2_vital_caution":"Осторожно","sh2_vital_danger":"Опасно","sh2_vital_critical":"Критично","sh2_vital_unknown":"Неизвестно","sh2_condition_label":"Состояние","sh2_dossier_label":"Досье выжившего","sh2_vitals_tab":"Состояние и бой","sh2_pocket_tab":"Карманы и архив","sh2_diff_unknown":"—","sh2_health_label":"Здоровье","sh2_drinks_label":"Напитки","sh2_syringes_label":"Шприцы","sh2_combat_diff_label":"Боевой","sh2_puzzle_diff_label":"Загадки","sh2_weapons_label":"Оружие","sh2_ammo_label":"Патроны","sh2_pocket_label":"Карманы","sh2_photos_label":"Поляроиды","sh2_memos_label":"Записки","sh2_maps_label":"Карты","sh2_glimpses_label":"Взгляды","sh2_kills_label":"Убийства","sh2_distance_label":"Путь"});
+Object.assign(I18N["uk"], {"sh2_vital_fine":"Норма","sh2_vital_caution":"Обережно","sh2_vital_danger":"Небезпечно","sh2_vital_critical":"Критично","sh2_vital_unknown":"Невідомо","sh2_condition_label":"Стан","sh2_dossier_label":"Досьє вижившого","sh2_vitals_tab":"Стан та бій","sh2_pocket_tab":"Кишені та архів","sh2_diff_unknown":"—","sh2_health_label":"Здоров'я","sh2_drinks_label":"Напої","sh2_syringes_label":"Шприці","sh2_combat_diff_label":"Бойовий","sh2_puzzle_diff_label":"Головоломки","sh2_weapons_label":"Зброя","sh2_ammo_label":"Набої","sh2_pocket_label":"Кишені","sh2_photos_label":"Поляроїди","sh2_memos_label":"Записки","sh2_maps_label":"Карти","sh2_glimpses_label":"Погляди","sh2_kills_label":"Вбивства","sh2_distance_label":"Шлях"});
+Object.assign(I18N["de"], {"sh2_vital_fine":"Gut","sh2_vital_caution":"Vorsicht","sh2_vital_danger":"Gefahr","sh2_vital_critical":"Kritisch","sh2_vital_unknown":"Unbekannt","sh2_condition_label":"Zustand","sh2_dossier_label":"Überlebens-Dossier","sh2_vitals_tab":"Zustand & Kampf","sh2_pocket_tab":"Tasche & Archiv","sh2_diff_unknown":"—","sh2_health_label":"Gesundheit","sh2_drinks_label":"Getränke","sh2_syringes_label":"Spritzen","sh2_combat_diff_label":"Kampf","sh2_puzzle_diff_label":"Rätsel","sh2_weapons_label":"Waffen","sh2_ammo_label":"Lose Munition","sh2_pocket_label":"Tasche","sh2_photos_label":"Polaroids","sh2_memos_label":"Notizen","sh2_maps_label":"Karten","sh2_glimpses_label":"Blicke","sh2_kills_label":"Kills","sh2_distance_label":"Strecke"});
+Object.assign(I18N["es"], {"sh2_vital_fine":"Bien","sh2_vital_caution":"Precaución","sh2_vital_danger":"Peligro","sh2_vital_critical":"Crítico","sh2_vital_unknown":"Desconocido","sh2_condition_label":"Estado","sh2_dossier_label":"Dossier de supervivencia","sh2_vitals_tab":"Estado y combate","sh2_pocket_tab":"Bolsillos y archivo","sh2_diff_unknown":"—","sh2_health_label":"Salud","sh2_drinks_label":"Bebidas","sh2_syringes_label":"Jeringas","sh2_combat_diff_label":"Combate","sh2_puzzle_diff_label":"Puzles","sh2_weapons_label":"Armas","sh2_ammo_label":"Munición suelta","sh2_pocket_label":"Bolsillos","sh2_photos_label":"Polaroids","sh2_memos_label":"Notas","sh2_maps_label":"Mapas","sh2_glimpses_label":"Destellos","sh2_kills_label":"Bajas","sh2_distance_label":"Distancia"});
+Object.assign(I18N["pt-br"], {"sh2_vital_fine":"Bem","sh2_vital_caution":"Cuidado","sh2_vital_danger":"Perigo","sh2_vital_critical":"Crítico","sh2_vital_unknown":"Desconhecido","sh2_condition_label":"Estado","sh2_dossier_label":"Dossiê de sobrevivência","sh2_vitals_tab":"Vitalidade e combate","sh2_pocket_tab":"Bolsos e arquivo","sh2_diff_unknown":"—","sh2_health_label":"Saúde","sh2_drinks_label":"Bebidas","sh2_syringes_label":"Seringas","sh2_combat_diff_label":"Combate","sh2_puzzle_diff_label":"Puzzles","sh2_weapons_label":"Armas","sh2_ammo_label":"Munição solta","sh2_pocket_label":"Bolsos","sh2_photos_label":"Polaroids","sh2_memos_label":"Notas","sh2_maps_label":"Mapas","sh2_glimpses_label":"Vislumbres","sh2_kills_label":"Abates","sh2_distance_label":"Distância"});
+Object.assign(I18N["zh-cn"], {"sh2_vital_fine":"良好","sh2_vital_caution":"注意","sh2_vital_danger":"危险","sh2_vital_critical":"危急","sh2_vital_unknown":"未知","sh2_condition_label":"状态","sh2_dossier_label":"生存档案","sh2_vitals_tab":"生命值与战斗","sh2_pocket_tab":"物品与档案","sh2_diff_unknown":"—","sh2_health_label":"生命","sh2_drinks_label":"饮品","sh2_syringes_label":"注射器","sh2_combat_diff_label":"战斗难度","sh2_puzzle_diff_label":"谜题难度","sh2_weapons_label":"武器","sh2_ammo_label":"散弹药","sh2_pocket_label":"物品栏","sh2_photos_label":"宝丽来","sh2_memos_label":"备忘录","sh2_maps_label":"地图","sh2_glimpses_label":"记忆闪回","sh2_kills_label":"击杀","sh2_distance_label":"路程"});
 
 // Initialize in the shared body: the PC bundler drops only the Decky wrapper.
 const languageListeners = new Set();
@@ -2012,6 +2019,128 @@ function useStandaloneMusic(appid, settings, media) {
 
 const SAVE_DATE = new RegExp("^(" + Object.values(I18N).map(d => d.save_prefix).join("|") + ")");
 
+// SH2 ECG vital monitor and survival dossier
+function sh2VitalMeta(hp) {
+  if (hp == null || hp < 0) return { key: "sh2_vital_unknown", color: "#9aa5b1" };
+  if (hp > 70) return { key: "sh2_vital_fine", color: "#7ec89b" };
+  if (hp > 35) return { key: "sh2_vital_caution", color: "#e2b25e" };
+  if (hp > 15) return { key: "sh2_vital_danger", color: "#df6b3a" };
+  if (hp > 0) return { key: "sh2_vital_critical", color: "#dc2c2c" };
+  return { key: "sh2_vital_unknown", color: "#9aa5b1" };
+}
+function sh2FmtDur(secs) {
+  if (!secs) return "0:00";
+  const hrs = Math.floor(secs / 3600), mins = Math.floor((secs % 3600) / 60);
+  return hrs + ":" + String(mins).padStart(2, "0");
+}
+const SH2_ECG_CSS = `@keyframes sh2EcgPulse{from{stroke-dashoffset:120}to{stroke-dashoffset:0}}.sh2-ecg-wrap{display:flex;align-items:center;gap:9px;cursor:pointer;pointer-events:auto}.sh2-ecg-svg path{stroke-dasharray:120;animation:sh2EcgPulse 1.8s linear infinite}.sh2-ecg-critical .sh2-ecg-svg path{animation-duration:.7s;filter:drop-shadow(0 0 3px #dc2c2c)}.sh2-dos-overlay{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:8900;display:flex;align-items:center;justify-content:center;pointer-events:auto}.sh2-dos-box{background:#0d1117;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:18px 22px;min-width:300px;max-width:460px;max-height:76vh;overflow-y:auto;color:#e4e9ef;font-size:13px;position:relative}.sh2-dos-tabs{display:flex;gap:2px;margin-bottom:14px}.sh2-dos-tab{flex:1;padding:6px 10px;border:1px solid rgba(255,255,255,.12);border-radius:4px;background:rgba(255,255,255,.05);color:#9aa5b1;cursor:pointer;text-align:center;font-size:12px;pointer-events:auto}.sh2-dos-tab.sh2-active{background:rgba(255,255,255,.14);color:#e4e9ef;border-color:rgba(255,255,255,.22)}.sh2-dos-row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06)}.sh2-dos-row:last-child{border-bottom:0}.sh2-dos-lbl{color:#8fa0b0}.sh2-dos-val{font-weight:600;text-align:right;max-width:60%}.sh2-dos-sec{margin-top:12px;margin-bottom:4px;font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:#5a6a7a}.sh2-dos-close{position:absolute;top:10px;right:14px;background:none;border:none;color:#8fa0b0;font-size:20px;cursor:pointer;pointer-events:auto;line-height:1;padding:0 2px}.sh2-dos-title{font-size:14px;font-weight:700;margin-bottom:12px;padding-right:24px}`;
+function Sh2EcgSvg({ hp }) {
+  const { color } = sh2VitalMeta(hp);
+  return h("svg", { className: "sh2-ecg-svg", width: 66, height: 28, viewBox: "0 0 66 28", fill: "none" },
+    h("path", { d: "M2 17 H14 L19 12 L23 20 L29 4 L35 25 L41 11 L46 17 H64", stroke: color, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round" }));
+}
+function Sh2DossierModal({ dossier, onClose }) {
+  const [tab, setTab] = useState(0);
+  useEffect(() => {
+    const onKey = e => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const dos = dossier || {};
+  const vm = sh2VitalMeta(dos.health);
+  return h("div", { className: "sh2-dos-overlay", onClick: onClose },
+    h("div", { className: "sh2-dos-box", onClick: e => e.stopPropagation() },
+      h("button", { className: "sh2-dos-close", onClick: onClose, "aria-label": "Close" }, "×"),
+      h("div", { className: "sh2-dos-title" }, t("sh2_dossier_label")),
+      h("div", { className: "sh2-dos-tabs" },
+        h("div", { className: "sh2-dos-tab" + (tab === 0 ? " sh2-active" : ""), onClick: () => setTab(0) }, t("sh2_vitals_tab")),
+        h("div", { className: "sh2-dos-tab" + (tab === 1 ? " sh2-active" : ""), onClick: () => setTab(1) }, t("sh2_pocket_tab"))
+      ),
+      tab === 0
+        ? h("div", null,
+            h("div", { className: "sh2-dos-row", style: { alignItems: "center" } },
+              h(Sh2EcgSvg, { hp: dos.health }),
+              h("span", { className: "sh2-dos-val", style: { color: vm.color } },
+                dos.health != null ? dos.health + "% — " + t(vm.key) : t("sh2_vital_unknown"))),
+            dos.drinks != null ? h("div", { className: "sh2-dos-row" },
+              h("span", { className: "sh2-dos-lbl" }, t("sh2_drinks_label")),
+              h("span", { className: "sh2-dos-val" }, dos.drinks)) : null,
+            dos.syringes != null ? h("div", { className: "sh2-dos-row" },
+              h("span", { className: "sh2-dos-lbl" }, t("sh2_syringes_label")),
+              h("span", { className: "sh2-dos-val" }, dos.syringes)) : null,
+            dos.combat_difficulty ? h("div", { className: "sh2-dos-row" },
+              h("span", { className: "sh2-dos-lbl" }, t("sh2_combat_diff_label")),
+              h("span", { className: "sh2-dos-val" }, dos.combat_difficulty)) : null,
+            dos.puzzle_difficulty ? h("div", { className: "sh2-dos-row" },
+              h("span", { className: "sh2-dos-lbl" }, t("sh2_puzzle_diff_label")),
+              h("span", { className: "sh2-dos-val" }, dos.puzzle_difficulty)) : null,
+            dos.play_seconds ? h("div", { className: "sh2-dos-row" },
+              h("span", { className: "sh2-dos-lbl" }, t("playtime")),
+              h("span", { className: "sh2-dos-val" }, sh2FmtDur(dos.play_seconds))) : null,
+            (dos.weapons || []).length > 0 ? h("div", null,
+              h("div", { className: "sh2-dos-sec" }, t("sh2_weapons_label")),
+              ...(dos.weapons || []).map((w, i) => h("div", { key: i, className: "sh2-dos-row" },
+                h("span", { className: "sh2-dos-lbl" }, w.name || w.id),
+                h("span", { className: "sh2-dos-val" }, w.total_ammo != null ? w.total_ammo : (w.kind !== "ranged" ? "—" : "?"))
+              ))
+            ) : null,
+            (dos.loose_ammo || []).length > 0 ? h("div", null,
+              h("div", { className: "sh2-dos-sec" }, t("sh2_ammo_label")),
+              ...(dos.loose_ammo || []).map((a, i) => h("div", { key: i, className: "sh2-dos-row" },
+                h("span", { className: "sh2-dos-lbl" }, a.name || a.id),
+                h("span", { className: "sh2-dos-val" }, a.qty)
+              ))
+            ) : null,
+            dos.stats?.kills_total != null ? h("div", { className: "sh2-dos-row" },
+              h("span", { className: "sh2-dos-lbl" }, t("sh2_kills_label")),
+              h("span", { className: "sh2-dos-val" }, dos.stats.kills_total)) : null
+          )
+        : h("div", null,
+            (dos.pocket || []).length > 0 ? h("div", null,
+              h("div", { className: "sh2-dos-sec" }, t("sh2_pocket_label")),
+              ...(dos.pocket || []).map((p, i) => h("div", { key: i, className: "sh2-dos-row" },
+                h("span", { className: "sh2-dos-lbl" }, p.name || p.id),
+                h("span", { className: "sh2-dos-val" }, p.qty > 1 ? "×" + p.qty : "✓")
+              ))
+            ) : null,
+            dos.photos?.got != null ? h("div", { className: "sh2-dos-row" },
+              h("span", { className: "sh2-dos-lbl" }, t("sh2_photos_label")),
+              h("span", { className: "sh2-dos-val" }, dos.photos.got + " / " + (dos.photos.total || 26))) : null,
+            dos.memos?.got != null ? h("div", { className: "sh2-dos-row" },
+              h("span", { className: "sh2-dos-lbl" }, t("sh2_memos_label")),
+              h("span", { className: "sh2-dos-val" }, dos.memos.got)) : null,
+            dos.maps?.got != null ? h("div", { className: "sh2-dos-row" },
+              h("span", { className: "sh2-dos-lbl" }, t("sh2_maps_label")),
+              h("span", { className: "sh2-dos-val" }, dos.maps.got)) : null,
+            dos.glimpses?.got != null ? h("div", { className: "sh2-dos-row" },
+              h("span", { className: "sh2-dos-lbl" }, t("sh2_glimpses_label")),
+              h("span", { className: "sh2-dos-val" }, dos.glimpses.got + " / " + (dos.glimpses.total || 26))) : null,
+            dos.stats?.distance_km != null ? h("div", { className: "sh2-dos-row" },
+              h("span", { className: "sh2-dos-lbl" }, t("sh2_distance_label")),
+              h("span", { className: "sh2-dos-val" }, dos.stats.distance_km + " km")) : null
+          )
+    )
+  );
+}
+function Sh2EcgPill({ dossier }) {
+  const [open, setOpen] = useState(false);
+  const vm = sh2VitalMeta(dossier?.health);
+  const isCrit = dossier?.health != null && dossier.health > 0 && dossier.health <= 15;
+  return h("div", { style: { display: "contents" } },
+    h("div", { className: "gh-fact sh2-ecg-wrap" + (isCrit ? " sh2-ecg-critical" : ""),
+        onClick: () => setOpen(true), tabIndex: 0,
+        onKeyDown: e => { if (e.key === "Enter" || e.key === " ") setOpen(true); } },
+      h(Sh2EcgSvg, { hp: dossier?.health }),
+      h("div", null,
+        h("div", { className: "gh-fl" }, t("sh2_condition_label")),
+        h("div", { className: "gh-fv", style: { color: vm.color, fontWeight: 600 } },
+          dossier?.health != null ? dossier.health + "% · " + t(vm.key) : t(vm.key))
+      )
+    ),
+    open ? h(Sh2DossierModal, { dossier, onClose: () => setOpen(false) }) : null
+  );
+}
+
 function GameHubPanel({ appid }) {
   const language = useLanguage();
   const ov = window.appStore?.GetAppOverviewByAppID?.(appid);
@@ -2177,6 +2306,7 @@ function GameHubPanel({ appid }) {
   }
   // The backend layout owns chip visibility, including playtime and custom text.
   facts.push(...(card.facts || []));
+  if (card.sh2_dossier) facts.push({ kind: "sh2_ecg", dossier: card.sh2_dossier });
 
   // логотип, выбранный владельцем в Steam (SteamGridDB → customimages), важнее логотипа хаба
   const logo = logoFailed ? null : (steamLogo && steamLogo.includes("customimages") ? steamLogo
@@ -2194,6 +2324,7 @@ function GameHubPanel({ appid }) {
 
   return h("div", { ref: rootRef, className: "gh-root", "data-appid": String(appid), "data-progress-state": card?.progress_state || "loading" },
     h("style", null, CSS(accent, !!(block.title || facts.length || detail || card.media?.wall || videoRel))),
+    card.sh2_dossier ? h("style", { key: "sh2css" }, SH2_ECG_CSS) : null,
     card.standalone ? h("style", null, gamePlayCss(card.visual?.accent, appid) + gameCardPaletteCss(card.visual?.palette, appid)) : null,
     bg,
     h("div", { className: "gh-shade" }),
@@ -2241,6 +2372,7 @@ function GameHubPanel({ appid }) {
                   src ? h("img", { src, alt: pp.name, className: steamGray ? "gh-ic-steam-gray" : undefined }) : h("div", { className: "gh-ic-ph" }),
                   pp.value ? h("span", { className: "gh-ic-v" }, pp.value) : null);
               })))))
+        : f.kind === "sh2_ecg" ? h(Sh2EcgPill, { key: i, dossier: f.dossier })
         : h("div", { key: i, className: "gh-fact" + (f.label === t("last_achievement") ? " gh-wide" : "") }, h(Icon, { name: f.icon }),
             h("div", null, h("div", { className: "gh-fl" }, f.label), h("div", { className: "gh-fv" }, f.value))))) : null);
 }

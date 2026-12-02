@@ -23,6 +23,21 @@ from hltb import HLTB
 from resume_notes import ResumeNotes
 
 DATA = decky.DECKY_PLUGIN_RUNTIME_DIR
+
+_SH2_ICON_KEYS = frozenset({
+    "icon_rel", "icon_hi",
+    "drinks_icon_rel", "syringes_icon_rel",
+    "radio_icon_rel", "flashlight_icon_rel",
+})
+
+
+def _sh2_strip_icons(obj):
+    """Recursively remove filesystem icon paths from an sh2_dossier payload."""
+    if isinstance(obj, dict):
+        return {k: _sh2_strip_icons(v) for k, v in obj.items() if k not in _SH2_ICON_KEYS}
+    if isinstance(obj, list):
+        return [_sh2_strip_icons(item) for item in obj]
+    return obj
 DEFAULTS = {"hide_duplicate_playtime": False, "max_visible_facts": 0, "library_tabs": False, "home_installed_first": True, "home_live": True, "home_music": True, "live_bg": "always", "hub_music": True, "game_bg": {}, "brightness_bar": True,
             "hide_launch_notice": True, "music_provider": "continue", "sfw_mode": False, "sfw_hidden_appids": [],
             "tekken_wavu_enabled": False, "tekken_id": ""}
@@ -859,7 +874,13 @@ class Plugin:
             universal = card.get('universal') or {}
             universal.pop('screenshot_data_url', None)
             universal.pop('screenshot_mtime', None)
-        return card_layout.apply_card_layout(ui_i18n.translate_card(card), appid, DATA, current)
+        result = card_layout.apply_card_layout(ui_i18n.translate_card(card), appid, DATA, current)
+        if isinstance(result, dict) and not result.get('sfw_hidden') and int(appid) == 2124490:
+            if local and not local.get('error'):
+                _raw_dos = (local.get('save') or {}).get('progress', {}).get('sh2_dossier')
+                if isinstance(_raw_dos, dict):
+                    result['sh2_dossier'] = _sh2_strip_icons(_raw_dos)
+        return result
 
     async def get_card_layout(self, appid):
         return card_layout.get_game_layout(DATA, appid)
