@@ -73,7 +73,8 @@ Steam tells you which game you own and when you last played. Continue? adds the 
 - An optional brightness bar and a setting that avoids duplicating the separate Brightness Bar plugin.
 - Daily release checks. Decky is given the release ZIP and its matching SHA-256; Continue? does not replace its own files directly.
 - **Collect a developer report** in the `…` menu. You see the complete sanitized JSON before saving the ZIP.
-- **Universal Steam Card & Resume Notes.** Works for every game in Steam — even without a save reader. Shows offline last-played and total play time from your local Steam data, plus a personal note you write yourself (story context, controls reminder, anything). Stored locally, never uploaded.
+- **Universal Steam Card, Resume Notes & Controls Reminder.** Works for every game in Steam — even without a dedicated save reader. Shows offline last-played, total play time, and the last Steam screenshot from that game's session — all read from local data, no network. Each game also gets a free-text story note and a controls / keybinds cheat-sheet you write yourself, stored only on your device.
+- **Non-Steam shortcuts and emulators.** The Universal Card covers Non-Steam library entries too: EmuDeck, Heroic, GOG, and other launchers work automatically — 32-bit unsigned AppIDs are supported.
 - **Quick Access save collection button.** One tap in Quick Access packs a save snapshot into a ZIP for game-reader community requests — no finder, no manual path copy.
 - **Verified 1-click PC self-updater** (`pc/self_update.py`). Downloads the release ZIP, verifies SHA-256, keeps a rollback copy, and replaces itself only on a clean match.
 - **Linux Desktop Big Picture installer** (`docs/install-linux.md`). One script sets up the service on desktop Linux Steam without Decky.
@@ -151,6 +152,8 @@ Alice: Madness Returns is not registered: the available material did not prove a
 ## Languages
 
 The plugin interface is translated into English, Ukrainian, Russian, German, Spanish, Brazilian Portuguese, and Simplified Chinese (following Steam's language automatically). Reader output is more conservative: names must be demonstrated by the save or by localized game files. This means a field can remain in English when the installed game data does not contain a proven localized string. Uncharted is such a case: the archive marked `uke` contains English, so its Ukrainian reader output intentionally uses verified English chapter text.
+
+All 25 public save readers have been audited across all 7 interface languages: EN, DE, ES, PT-BR and ZH-CN output is verified Cyrillic-free — no Cyrillic characters leak into non-Cyrillic language output from any reader.
 
 <a id="install"></a>
 

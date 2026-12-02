@@ -222,14 +222,14 @@ def favor_row(j: Dict[str, Dict[str, int]], lang: str = "ru") -> Optional[Dict[s
     for key, names in FAVOR_ROW:
         total = JOURNAL_COUNTERS[key][1]
         done = (j.get(key) or {}).get("done", 0)
-        people.append({"key": "fav:" + key, "name": names.get(lang) or names["ru"],
+        people.append({"key": "fav:" + key, "name": names.get(lang) or names.get("en") or names["ru"],
                        "done": done, "total": total, "value": f"{done}/{total}"})
-    return {"kind": "fav", "label": FAVOR_ROW_LABEL.get(lang) or FAVOR_ROW_LABEL["ru"], "people": people}
+    return {"kind": "fav", "label": FAVOR_ROW_LABEL.get(lang) or FAVOR_ROW_LABEL.get("en") or FAVOR_ROW_LABEL["ru"], "people": people}
 
 
 def panel_row(j, n, lang: str = "ru") -> Optional[Dict[str, Any]]:
     """Один факт-ряд из групп значков: сундуки Норн · просьбы Девяти миров."""
-    pick = lambda d: d.get(lang) or d["ru"]
+    pick = lambda d: d.get(lang) or d.get("en") or d["ru"]
     groups = []
     if n:
         groups.append({"kind": "fav", "label": pick(ROW_LABELS["nornir"]), "people": [

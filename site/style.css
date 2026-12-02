@@ -806,3 +806,8 @@ section{scroll-margin-top:94px}
 }
 /* one blinking thing less: the nav wordmark question mark stays still */
 nav.top .wordmark .wm-q{animation:none}
+/* Universal Card demo: live-editable Resume Note and Controls fields */
+.gh-fact-editable{cursor:default}
+.gh-editable-val{outline:none;min-height:1.4em;cursor:text;border-radius:4px;padding:1px 4px;margin:-1px -4px;word-break:break-word;transition:background .15s,box-shadow .15s}
+.gh-editable-val:empty::before{content:attr(data-placeholder);opacity:.38;pointer-events:none;font-style:italic}
+.gh-editable-val:focus{background:rgba(255,255,255,.08);box-shadow:0 0 0 1px rgba(255,255,255,.12)}
