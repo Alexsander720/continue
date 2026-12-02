@@ -1,0 +1,47 @@
+{
+  "appid": 1145360,
+  "stages": [
+    {
+      "path": "stages/stage_01_runs11",
+      "sha256": {
+        "Profile1.sav": "db50c362494777e524a8197c9336a907a77bcdb6862bcebda8a461efae2f882a"
+      }
+    },
+    {
+      "path": "stages/stage_02_runs12",
+      "sha256": {
+        "Profile1.sav": "46f373ea60e86259fa1c426b36489ef52491dc53393a6889b2675fb1fc6d0c60"
+      }
+    },
+    {
+      "path": "stages/stage_03_runs13",
+      "sha256": {
+        "Profile1.sav": "0059dbc138572c2f872eaf3eeccc12f212c6e4154a1fd98b6b696fcbbd891a5d"
+      }
+    },
+    {
+      "path": "stages/stage_04_runs18",
+      "sha256": {
+        "Profile1.sav": "1d5194d202c9b86f43f5f8b49ed5928c864277782d034e2b6f75fae1e7af84bc"
+      }
+    },
+    {
+      "path": "stages/stage_05_runs20",
+      "sha256": {
+        "Profile1.sav": "8be87a7bcc9da4d0eb0b55b5f6e6118994c5ac054e4d8b73484cbff3691e666a"
+      }
+    },
+    {
+      "path": "stages/stage_06_runs28",
+      "sha256": {
+        "Profile1.sav": "4bba49c7d188703287e4909c8a544d14189a409c8075a506bf3db1832aac157f"
+      }
+    },
+    {
+      "path": "stages/stage_07_runs30",
+      "sha256": {
+        "Profile1.sav": "a32b5a9bf83ea1e3f9e63c028589fb0943662040b01a8a409031a60d3b8c5366"
+      }
+    }
+  ]
+}

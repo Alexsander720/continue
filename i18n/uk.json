@@ -15,6 +15,16 @@
       "street_cred": "Репутація",
       "finished_quests": "Завершені завдання",
       "play_seconds": "Час гри"
+    },
+    "hades": {
+      "runs": "Забіги",
+      "darkness": "Darkness",
+      "heat": "Heat"
+    },
+    "stardew_valley": {
+      "day": "День",
+      "gold": "Gold",
+      "play_seconds": "Час гри"
     }
   }
 }

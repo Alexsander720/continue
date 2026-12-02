@@ -15,6 +15,16 @@
       "street_cred": "Reputación",
       "finished_quests": "Misiones completadas",
       "play_seconds": "Tiempo de juego"
+    },
+    "hades": {
+      "runs": "Intentos",
+      "darkness": "Oscuridad",
+      "heat": "Calor"
+    },
+    "stardew_valley": {
+      "day": "Día",
+      "gold": "Oro",
+      "play_seconds": "Tiempo de juego"
     }
   }
 }

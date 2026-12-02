@@ -1,0 +1,14 @@
+{
+  "day": {
+    "subject": "a calendar page",
+    "reference": "original geometric calendar"
+  },
+  "gold": {
+    "subject": "a round coin with an inset rim",
+    "reference": "original geometric coin"
+  },
+  "play_seconds": {
+    "subject": "a clock face with two hands",
+    "reference": "original geometric clock"
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "seasons": {
+    "0": {
+      "en": "Spring",
+      "ru": "Весна",
+      "de": "Frühling",
+      "es": "Primavera",
+      "pt-br": "Primavera",
+      "zh-cn": "春季",
+      "uk": "Spring"
+    },
+    "1": {
+      "en": "Summer",
+      "ru": "Лето",
+      "de": "Sommer",
+      "es": "Verano",
+      "pt-br": "Verão",
+      "zh-cn": "夏季",
+      "uk": "Summer"
+    },
+    "2": {
+      "en": "Fall",
+      "ru": "Осень",
+      "de": "Herbst",
+      "es": "Otoño",
+      "pt-br": "Outono",
+      "zh-cn": "秋季",
+      "uk": "Fall"
+    },
+    "3": {
+      "en": "Winter",
+      "ru": "Зима",
+      "de": "Winter",
+      "es": "Invierno",
+      "pt-br": "Inverno",
+      "zh-cn": "冬季",
+      "uk": "Winter"
+    }
+  },
+  "labels": {
+    "gold": {
+      "en": "Gold",
+      "ru": "Золото",
+      "de": "Gold",
+      "es": "Oro",
+      "pt-br": "Ouro",
+      "zh-cn": "金",
+      "uk": "Gold"
+    }
+  },
+  "_source": {
+    "files": [
+      {
+        "language": "en",
+        "path": "Content/Strings/StringsFromCSFiles.xnb",
+        "sha256": "94086e31dffa2b1f4c8e9a2045a5eeae6a7d810730d6ed44c1d30bd09e1df1b0"
+      },
+      {
+        "language": "ru",
+        "path": "Content/Strings/StringsFromCSFiles.ru-RU.xnb",
+        "sha256": "37aecdad722ea8f2e98630c686bda3535c787b0350691e9c1da663c74a321ee4"
+      },
+      {
+        "language": "de",
+        "path": "Content/Strings/StringsFromCSFiles.de-DE.xnb",
+        "sha256": "ae0f9f05a3d78087d4deb79cc8389ea43e124f3a72bde7dbad9366cd309941ad"
+      },
+      {
+        "language": "es",
+        "path": "Content/Strings/StringsFromCSFiles.es-ES.xnb",
+        "sha256": "ef58980684b77822417711688cd0c275838b5a6f6e9be48f5f058ed33fc17a2e"
+      },
+      {
+        "language": "pt-br",
+        "path": "Content/Strings/StringsFromCSFiles.pt-BR.xnb",
+        "sha256": "88cd126ca1087a21d041dc88456e61634ae403ceab67645bd5de74980a9b3b25"
+      },
+      {
+        "language": "zh-cn",
+        "path": "Content/Strings/StringsFromCSFiles.zh-CN.xnb",
+        "sha256": "3c156bd8103baf641c35e7e147841eaf275d5baa293203bafbd91a8107f5d612"
+      }
+    ],
+    "fallbacks": {
+      "uk": "en"
+    }
+  }
+}

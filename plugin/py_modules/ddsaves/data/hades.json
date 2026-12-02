@@ -1,0 +1,142 @@
+{
+  "locations": {
+    "Location_Home": {
+      "en": "House of Hades",
+      "ru": "Дом Аида",
+      "de": "Das Haus des Hades",
+      "es": "Morada de Hades",
+      "pt-br": "Casa de Hades",
+      "zh-cn": "冥王圣殿",
+      "uk": "House of Hades"
+    },
+    "Location_Tartarus": {
+      "en": "TARTARUS",
+      "ru": "ТАРТАР",
+      "de": "TARTAROS",
+      "es": "El TÁRTARO",
+      "pt-br": "TÁRTARO",
+      "zh-cn": "塔耳塔罗斯",
+      "uk": "TARTARUS"
+    },
+    "Location_Asphodel": {
+      "en": "ASPHODEL",
+      "ru": "АСФОДЕЛЬ",
+      "de": "ASPHODEL",
+      "es": "Los ASFÓDELOS",
+      "pt-br": "ASFÓDELO",
+      "zh-cn": "水仙花平原",
+      "uk": "ASPHODEL"
+    },
+    "Location_Elysium": {
+      "en": "ELYSIUM",
+      "ru": "ЭЛИЗИУМ",
+      "de": "ELYSION",
+      "es": "El ELÍSEO",
+      "pt-br": "ELÍSIO",
+      "zh-cn": "至福乐土",
+      "uk": "ELYSIUM"
+    },
+    "Location_Styx": {
+      "en": "The TEMPLE of STYX",
+      "ru": "ХРАМ СТИКС",
+      "de": "Der TEMPEL des STYX",
+      "es": "El TEMPLO del ESTIGIA",
+      "pt-br": "O TEMPLO de ESTIGE",
+      "zh-cn": "冥河神庙",
+      "uk": "The TEMPLE of STYX"
+    },
+    "Location_Surface": {
+      "en": "GREECE",
+      "ru": "ГРЕЦИЯ",
+      "de": "GRIECHENLAND",
+      "es": "GRECIA",
+      "pt-br": "GRÉCIA",
+      "zh-cn": "希腊",
+      "uk": "GREECE"
+    },
+    "Location_Surface_Alt": {
+      "en": "The SURFACE",
+      "ru": "ПОВЕРХНОСТЬ",
+      "de": "Die OBERFLÄCHE",
+      "es": "La SUPERFICIE",
+      "pt-br": "A SUPERFÍCIE",
+      "zh-cn": "地面世界",
+      "uk": "The SURFACE"
+    },
+    "Location_Challenge": {
+      "en": "EREBUS",
+      "ru": "ЭРЕБУС",
+      "de": "EREBOS",
+      "es": "El ÉREBO",
+      "pt-br": "ÉREBO",
+      "zh-cn": "厄瑞玻斯",
+      "uk": "EREBUS"
+    },
+    "Location_Secret": {
+      "en": "CHAOS",
+      "ru": "ХАОС",
+      "de": "CHAOS",
+      "es": "CAOS",
+      "pt-br": "CAOS",
+      "zh-cn": "混沌世界",
+      "uk": "CHAOS"
+    }
+  },
+  "labels": {
+    "darkness": {
+      "en": "Darkness",
+      "ru": "Тьма",
+      "de": "Finsternis",
+      "es": "Oscuridad",
+      "pt-br": "Escuridão",
+      "zh-cn": "黑暗",
+      "uk": "Darkness"
+    },
+    "heat": {
+      "en": "Heat",
+      "ru": "Пекло",
+      "de": "Hitze",
+      "es": "Calor",
+      "pt-br": "Calor",
+      "zh-cn": "热度",
+      "uk": "Heat"
+    }
+  },
+  "_source": {
+    "files": [
+      {
+        "language": "en",
+        "path": "Content/Game/Text/en/HelpText.en.sjson",
+        "sha256": "3e9236427492819d19ec6a3240933c0a713f705568eeb4b080770d87a5a284d5"
+      },
+      {
+        "language": "ru",
+        "path": "Content/Game/Text/ru/HelpText.ru.sjson",
+        "sha256": "e5b1407d663a2c5d227bd355cabc4237df24898a5205585b6dbc7ade4eddcefb"
+      },
+      {
+        "language": "de",
+        "path": "Content/Game/Text/de/HelpText.de.sjson",
+        "sha256": "82abc8ae1d507247dc15965e27a7eca2990e31ac9a16e4f020832dfd3b5e8210"
+      },
+      {
+        "language": "es",
+        "path": "Content/Game/Text/es/HelpText.es.sjson",
+        "sha256": "50708e749538fd2524e690b08e68e77f5208573330681edf950c5c33793fba39"
+      },
+      {
+        "language": "pt-br",
+        "path": "Content/Game/Text/pt-BR/HelpText.pt-BR.sjson",
+        "sha256": "c8dc2860a9f472bf4e1b8126f1196352f6a1b8eb8497c5f8df1e53154dae752a"
+      },
+      {
+        "language": "zh-cn",
+        "path": "Content/Game/Text/zh-CN/HelpText.zh-CN.sjson",
+        "sha256": "0dc218bc3b8fc2e564dfbcc915d54fbfbf4059bc2767a72e909c462a9aec5417"
+      }
+    ],
+    "fallbacks": {
+      "uk": "en"
+    }
+  }
+}

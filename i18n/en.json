@@ -21,6 +21,16 @@
       "street_cred": "Street Cred",
       "finished_quests": "Finished quests",
       "play_seconds": "Play Time"
+    },
+    "hades": {
+      "runs": "Runs",
+      "darkness": "Darkness",
+      "heat": "Heat"
+    },
+    "stardew_valley": {
+      "day": "Day",
+      "gold": "Gold",
+      "play_seconds": "Play Time"
     }
   }
 }

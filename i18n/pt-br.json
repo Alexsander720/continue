@@ -15,6 +15,16 @@
       "street_cred": "Credibilidade",
       "finished_quests": "Missões concluídas",
       "play_seconds": "Tempo de jogo"
+    },
+    "hades": {
+      "runs": "Tentativas",
+      "darkness": "Escuridão",
+      "heat": "Calor"
+    },
+    "stardew_valley": {
+      "day": "Dia",
+      "gold": "Ouro",
+      "play_seconds": "Tempo de jogo"
     }
   }
 }

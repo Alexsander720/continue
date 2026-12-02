@@ -1,0 +1,12 @@
+Verification date: 2026-12-02
+
+python tools/run_game_tests.py stardew_valley: 18 tests, OK, one symlink-privilege skip; real Windows junction test passed.
+python tools/gate/check_cards.py hades stardew_valley: PASSED (0 failures), 7 Hades stages and 2 Stardew stages.
+python tools/gate/check_cards.py --allow-missing-stages hades stardew_valley cult_of_the_lamb graveyard_keeper_2: PASSED (0 failures); COTL/GK2 local stages absent, static/schema checks only for those two.
+Targeted PC tests (reader icon coverage, i18n parity, seven-language audit, security hardening): 258 passed, 1 skipped, 605 subtests passed.
+Windows system pytest temp directory was inaccessible; verification used --basetemp inside the worktree.
+Seven-language runtime card schema validation passed for both games.
+All six icons visually inspected and CRC/pixel-verified: 256x256, RGBA, white on transparency, intermediate edge alpha from 4x supersampling.
+Independent read-only code review found runs-label encoding corruption; fixed with Unicode escapes and exact Unicode regression assertions, then confirmed by reviewer.
+Full local CI: pending (running).
+No commit, push, game launch, Steam restart or process kill. No live Steam Deck/in-game HUD test.
