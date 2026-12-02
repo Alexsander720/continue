@@ -230,21 +230,22 @@ class MediaHandler(BaseHTTPRequestHandler):
         if m and hasattr(self.server, 'notes'):
             try:
                 length = int(self.headers.get('Content-Length') or 0)
-                if length > 2048:
+                if length > 4096:
                     self.send_error(413)
                     return
                 body = self.rfile.read(length) if length > 0 else b''
                 data = json.loads(body.decode('utf-8', 'replace'))
-                note = str(data.get('note', ''))
+                note = str(data.get('note', data.get('text', '')))
+                controls = str(data.get('controls', ''))
             except (ValueError, KeyError, UnicodeDecodeError, OverflowError):
                 self.send_error(400)
                 return
             try:
-                stored = self.server.notes.set(m.group(1), note)
+                stored = self.server.notes.set_entry(m.group(1), note, controls)
             except ValueError:
                 self.send_error(400)
                 return
-            raw = json.dumps({'note': stored}).encode('utf-8')
+            raw = json.dumps(stored or {'note': '', 'controls': '', 'updated_at': None}).encode('utf-8')
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
             self.send_header('Content-Length', str(len(raw)))
@@ -269,11 +270,11 @@ class MediaHandler(BaseHTTPRequestHandler):
         m = re.fullmatch(r'/api/note/(\d{1,10})', self.path.split('?', 1)[0])
         if m and hasattr(self.server, 'notes'):
             try:
-                note = self.server.notes.get(m.group(1))
+                entry = self.server.notes.get_entry(m.group(1))
             except ValueError:
                 self.send_error(400)
                 return
-            raw = json.dumps({'note': note}).encode('utf-8')
+            raw = json.dumps(entry).encode('utf-8')
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
             self.send_header('Content-Length', str(len(raw)))
@@ -281,6 +282,34 @@ class MediaHandler(BaseHTTPRequestHandler):
             self.end_headers()
             if body:
                 self.wfile.write(raw)
+            return
+        m2 = re.fullmatch(r'/api/screenshot/(\d{1,10})', self.path.split('?', 1)[0])
+        if m2 and hasattr(self.server, 'screenshot_provider'):
+            try:
+                result = self.server.screenshot_provider(int(m2.group(1)))
+            except Exception:
+                self.send_error(500)
+                return
+            if not result.get('ok'):
+                self.send_error(404)
+                return
+            mime = result.get('mime', 'image/jpeg')
+            import base64
+            try:
+                prefix = 'data:' + mime + ';base64,'
+                data_url = result['data_url']
+                img_bytes = base64.b64decode(data_url[len(prefix):])
+            except Exception:
+                self.send_error(500)
+                return
+            self.send_response(200)
+            self.send_header('Content-Type', mime)
+            self.send_header('Content-Length', str(len(img_bytes)))
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.end_headers()
+            if body:
+                self.wfile.write(img_bytes)
             return
         path = self.resolve()
         if path is None:
@@ -1013,6 +1042,8 @@ def _serve_locked(config, stop_event=None):
         backend.stop_event = stop_event
         from resume_notes import ResumeNotes as _ResumeNotes
         server.notes = _ResumeNotes(str(config.data / 'resume_notes.json'))
+        import steam_local_facts as _slf
+        server.screenshot_provider = _slf.read_latest_screenshot_preview
         from public_theme_cdp import ThemeInjector
         theme_injector = ThemeInjector(config, backend)
         bundle, version = build_bundle(config)

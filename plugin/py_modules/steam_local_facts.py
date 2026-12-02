@@ -7,11 +7,16 @@ Privacy: SteamID and OS username are never returned or logged.
 """
 from __future__ import annotations
 
+import base64
 import os
 import sys
 import time
 from pathlib import Path
 from typing import Optional, Tuple
+
+_MAX_SCREENSHOT_BYTES: int = 8 * 1024 * 1024   # 8 MiB hard cap
+_JPEG_MAGIC = b"\xff\xd8\xff"
+_PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
 _MAX_VDF_BYTES: int = 16 * 1024 * 1024   # 16 MiB safety cap
 _MAX_SCREENSHOT_SCAN: int = 500           # limit on dir entries scanned per game
@@ -229,6 +234,18 @@ def _latest_screenshot(appid: int) -> Optional[Tuple[float, Path]]:
     return None
 
 
+def _ancestor_has_symlink(path: Path, stop: Path) -> bool:
+    """Return True if any directory component between stop and path is a symlink."""
+    current = path.parent
+    while True:
+        if current.is_symlink():
+            return True
+        if current == stop or current == current.parent:
+            break
+        current = current.parent
+    return False
+
+
 # ─── Public API ──────────────────────────────────────────────────────────────
 
 def get_facts(appid: int) -> dict:
@@ -264,6 +281,77 @@ def get_facts(appid: int) -> dict:
     except Exception:
         pass
     return result
+
+
+def read_latest_screenshot_preview(appid: int) -> dict:
+    """
+    Return a base64 data-URL preview for the most recent screenshot, or {ok:False}.
+
+    Security guarantees:
+    - Only .jpg/.jpeg/.png files inside the Steam screenshots directory.
+    - No symlinks or junctions anywhere in the ancestor chain from userdata root.
+    - File size capped at _MAX_SCREENSHOT_BYTES (8 MiB).
+    - Magic bytes verified before returning data.
+    - Never exposes filesystem path, SteamID, or OS username in result.
+    """
+    appid_str = str(appid)
+    best_mtime: Optional[float] = None
+    best_path: Optional[Path] = None
+    best_userdata: Optional[Path] = None
+
+    for userdata in _steam_userdata_dirs():
+        for uid_dir in _uid_dirs(userdata):
+            shots_dir = uid_dir / "760" / "remote" / appid_str / "screenshots"
+            if shots_dir.is_symlink() or not shots_dir.is_dir():
+                continue
+            count = 0
+            try:
+                for entry in shots_dir.iterdir():
+                    count += 1
+                    if count > _MAX_SCREENSHOT_SCAN:
+                        break
+                    if entry.is_symlink() or not entry.is_file():
+                        continue
+                    if entry.suffix.lower() not in (".jpg", ".jpeg", ".png"):
+                        continue
+                    try:
+                        mtime = entry.stat().st_mtime
+                    except OSError:
+                        continue
+                    if best_mtime is None or mtime > best_mtime:
+                        best_mtime = mtime
+                        best_path = entry
+                        best_userdata = userdata
+            except (OSError, PermissionError):
+                continue
+
+    if best_path is None or best_mtime is None or best_userdata is None:
+        return {"ok": False, "error": "not_found"}
+
+    if _ancestor_has_symlink(best_path, best_userdata):
+        return {"ok": False, "error": "symlink_in_path"}
+
+    try:
+        size = best_path.stat().st_size
+    except OSError:
+        return {"ok": False, "error": "stat_failed"}
+    if size > _MAX_SCREENSHOT_BYTES:
+        return {"ok": False, "error": "too_large"}
+
+    try:
+        data = best_path.read_bytes()
+    except OSError:
+        return {"ok": False, "error": "read_failed"}
+
+    if data[:3] == _JPEG_MAGIC:
+        mime = "image/jpeg"
+    elif data[:8] == _PNG_MAGIC:
+        mime = "image/png"
+    else:
+        return {"ok": False, "error": "invalid_magic"}
+
+    data_url = "data:" + mime + ";base64," + base64.b64encode(data).decode("ascii")
+    return {"ok": True, "mime": mime, "data_url": data_url, "mtime": int(best_mtime)}
 
 
 def format_relative_time(ts: int, now: Optional[float] = None) -> str:

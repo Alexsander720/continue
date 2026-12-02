@@ -1055,13 +1055,13 @@ Object.assign(I18N["zh-cn"], {
   consent_theme: "Continue? 将下载 yt-dlp 并校验其 SHA256 以搜索游戏主题曲。音乐下载需要你的同意，版权归原作者所有。此授权与 YouTube 预告片相互独立。"
 });
 // Universal card + resume notes i18n
-Object.assign(I18N.ru, { resume_note_label: "Моя заметка", resume_note_placeholder: "На чём остановился…", resume_note_save: "Сохранить", resume_note_clear: "Удалить", universal_last_played: "Последний запуск", universal_playtime: "Наиграно", universal_facts_toggle: "Данные Steam" });
-Object.assign(I18N.en, { resume_note_label: "My note", resume_note_placeholder: "Where I left off…", resume_note_save: "Save", resume_note_clear: "Clear", universal_last_played: "Last played", universal_playtime: "Playtime", universal_facts_toggle: "Steam local info" });
-Object.assign(I18N.uk, { resume_note_label: "Мій нотаток", resume_note_placeholder: "На чому зупинився…", resume_note_save: "Зберегти", resume_note_clear: "Видалити", universal_last_played: "Останній запуск", universal_playtime: "Зіграно", universal_facts_toggle: "Дані Steam" });
-Object.assign(I18N.de, { resume_note_label: "Meine Notiz", resume_note_placeholder: "Wo ich aufgehört habe…", resume_note_save: "Speichern", resume_note_clear: "Löschen", universal_last_played: "Zuletzt gespielt", universal_playtime: "Spielzeit", universal_facts_toggle: "Steam-Daten" });
-Object.assign(I18N.es, { resume_note_label: "Mi nota", resume_note_placeholder: "Donde lo dejé…", resume_note_save: "Guardar", resume_note_clear: "Borrar", universal_last_played: "Último acceso", universal_playtime: "Tiempo jugado", universal_facts_toggle: "Datos de Steam" });
-Object.assign(I18N["pt-br"], { resume_note_label: "Minha nota", resume_note_placeholder: "Onde eu parei…", resume_note_save: "Salvar", resume_note_clear: "Limpar", universal_last_played: "Último acesso", universal_playtime: "Tempo jogado", universal_facts_toggle: "Dados Steam" });
-Object.assign(I18N["zh-cn"], { resume_note_label: "我的备注", resume_note_placeholder: "上次停在哪里…", resume_note_save: "保存", resume_note_clear: "清除", universal_last_played: "上次游玩", universal_playtime: "游玩时长", universal_facts_toggle: "Steam 本地信息" });
+Object.assign(I18N.ru, { resume_note_label: "Моя заметка", resume_note_placeholder: "На чём остановился…", resume_note_save: "Сохранить", resume_note_clear: "Удалить", controls_label: "Управление / подсказки", controls_placeholder: "LT/RT — прицел/выстрел…", universal_last_played: "Последний запуск", universal_playtime: "Наиграно", universal_facts_toggle: "Данные Steam", universal_screenshot_label: "Скриншоты Steam" });
+Object.assign(I18N.en, { resume_note_label: "My note", resume_note_placeholder: "Where I left off…", resume_note_save: "Save", resume_note_clear: "Clear", controls_label: "Controls / keybinds", controls_placeholder: "LT/RT — aim/fire…", universal_last_played: "Last played", universal_playtime: "Playtime", universal_facts_toggle: "Steam local info", universal_screenshot_label: "Steam screenshots" });
+Object.assign(I18N.uk, { resume_note_label: "Мій нотаток", resume_note_placeholder: "На чому зупинився…", resume_note_save: "Зберегти", resume_note_clear: "Видалити", controls_label: "Управління / підказки", controls_placeholder: "LT/RT — приціл/стріл…", universal_last_played: "Останній запуск", universal_playtime: "Зіграно", universal_facts_toggle: "Дані Steam", universal_screenshot_label: "Скриншоти Steam" });
+Object.assign(I18N.de, { resume_note_label: "Meine Notiz", resume_note_placeholder: "Wo ich aufgehört habe…", resume_note_save: "Speichern", resume_note_clear: "Löschen", controls_label: "Steuerung / Tasten", controls_placeholder: "LT/RT — Zielen/Schießen…", universal_last_played: "Zuletzt gespielt", universal_playtime: "Spielzeit", universal_facts_toggle: "Steam-Daten", universal_screenshot_label: "Steam-Screenshots" });
+Object.assign(I18N.es, { resume_note_label: "Mi nota", resume_note_placeholder: "Donde lo dejé…", resume_note_save: "Guardar", resume_note_clear: "Borrar", controls_label: "Controles / teclas", controls_placeholder: "LT/RT — apuntar/disparar…", universal_last_played: "Último acceso", universal_playtime: "Tiempo jugado", universal_facts_toggle: "Datos de Steam", universal_screenshot_label: "Capturas de Steam" });
+Object.assign(I18N["pt-br"], { resume_note_label: "Minha nota", resume_note_placeholder: "Onde eu parei…", resume_note_save: "Salvar", resume_note_clear: "Limpar", controls_label: "Controles / teclas", controls_placeholder: "LT/RT — mirar/atirar…", universal_last_played: "Último acesso", universal_playtime: "Tempo jogado", universal_facts_toggle: "Dados Steam", universal_screenshot_label: "Capturas do Steam" });
+Object.assign(I18N["zh-cn"], { resume_note_label: "我的备注", resume_note_placeholder: "上次停在哪里…", resume_note_save: "保存", resume_note_clear: "清除", controls_label: "操控 / 按键", controls_placeholder: "LT/RT — 瞄准/射击…", universal_last_played: "上次游玩", universal_playtime: "游玩时长", universal_facts_toggle: "Steam 本地信息", universal_screenshot_label: "Steam 截图" });
 // Explicit local export and PC updates. All status output uses React text nodes.
 Object.assign(I18N.en, {resume_note_placeholder:"Where you left off, next objective, or controls (e.g. RB = parry)...",collect_save:"Collect save for game request",bundle_collecting:"Collecting local saves…",bundle_saved:"Saved {0} · {1} files. Review it, then share in GitHub Discussions #6.",bundle_no_saves:"No saves found. Play and save once, or use pc/collect_save.py with --save-dir.",bundle_failed:"Could not collect saves. Check output permissions and whether a bundle already exists.",install_update:"Install update",update_installing:"Downloading and verifying update…",update_failed:"Update could not be installed. Your previous installation is kept; try again.",update_restart:"Update prepared. Continue? is restarting…"});
 Object.assign(I18N.ru, {resume_note_placeholder:"Где остановился, следующая цель или управление (например, RB = парирование)...",collect_save:"Собрать сохранение для заявки на игру",bundle_collecting:"Собираем локальные сохранения…",bundle_saved:"Сохранён {0} · файлов: {1}. Проверьте архив и поделитесь в GitHub Discussions #6.",bundle_no_saves:"Сохранения не найдены. Сохранитесь в игре или укажите --save-dir в pc/collect_save.py.",bundle_failed:"Не удалось собрать сохранения. Проверьте права на запись и нет ли уже такого архива.",install_update:"Установить обновление",update_installing:"Загружаем и проверяем обновление…",update_failed:"Не удалось установить обновление. Прежняя установка сохранена; попробуйте ещё раз.",update_restart:"Обновление подготовлено. Continue? перезапускается…"});
@@ -2176,10 +2176,16 @@ function GameHubPanel({ appid }) {
       card.note ? h("div", { className: "gh-resume-note", style: { fontSize: "13px", color: "#dfe5ec", fontStyle: "italic",
         lineHeight: "1.45", maxWidth: "90%", marginTop: "8px", whiteSpace: "pre-wrap", wordBreak: "break-word",
         pointerEvents: "none" } }, card.note) : null,
+      card.controls ? h("div", { className: "gh-resume-controls", style: { fontSize: "11px", color: "#8fa0b0",
+        lineHeight: "1.4", maxWidth: "90%", marginTop: "4px", whiteSpace: "pre-wrap", wordBreak: "break-word",
+        borderLeft: "2px solid #4a6070", paddingLeft: "6px", pointerEvents: "none" } }, card.controls) : null,
       card.universal ? h("div", { className: "gh-universal", style: { fontSize: "12px", color: "#9fb0c2", marginTop: "6px",
-        display: "flex", gap: "10px", flexWrap: "wrap", pointerEvents: "none" } },
+        display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center", pointerEvents: "none" } },
         card.universal.last_played_text ? h("span", null, card.universal.last_played_text) : null,
-        card.universal.playtime_text ? h("span", null, card.universal.playtime_text) : null) : null),
+        card.universal.playtime_text ? h("span", null, card.universal.playtime_text) : null,
+        card.universal.screenshot_data_url ? h("img", { src: card.universal.screenshot_data_url,
+          style: { maxHeight: "48px", maxWidth: "80px", borderRadius: "3px", objectFit: "cover", opacity: "0.85" },
+          alt: t("universal_screenshot_label") }) : null) : null),
     hasShot ? h("div", { ref: shotRef, className: "gh-shot" },
       h("img", { src: DATA + card.media.shot }),
       h("div", null, h(Icon, { name: "camera" }), t("save_frame"))) : null,
@@ -2938,41 +2944,49 @@ function CollectSaveBundle({ appid: selectedAppId } = {}) {
 function NoteEditor() {
   useLanguage();
   const v = useViewing();
-  const [note, setNote] = useState(undefined);
+  const [entry, setEntry] = useState(undefined);
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
+  const [draftNote, setDraftNote] = useState("");
+  const [draftControls, setDraftControls] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (!v) { setNote(undefined); setEditing(false); return; }
-    setNote(undefined); setEditing(false);
-    call("get_resume_note", v.appid).then(n => setNote(n != null ? n : "")).catch(() => setNote(""));
+    if (!v) { setEntry(undefined); setEditing(false); return; }
+    setEntry(undefined); setEditing(false);
+    call("get_resume_entry", v.appid).then(e => setEntry(e || { note: "", controls: "", updated_at: null })).catch(() => setEntry({ note: "", controls: "", updated_at: null }));
   }, [v?.appid]);
-  if (!v || note === undefined) return null;
+  if (!v || entry === undefined) return null;
+  const note = entry.note || "";
+  const controls = entry.controls || "";
+  const textareaStyle = { width: "100%", background: "rgba(255,255,255,.08)", color: "#e8edf3", border: "1px solid #4a6070",
+    borderRadius: "4px", padding: "8px", fontSize: "13px", resize: "none", boxSizing: "border-box", outline: "none" };
   const save = async () => {
     setBusy(true);
-    try { const stored = await call("set_resume_note", v.appid, draft); setNote(stored != null ? stored : ""); setEditing(false); }
+    try { const stored = await call("set_resume_note", v.appid, draftNote, draftControls); setEntry(stored && typeof stored === "object" ? stored : { note: draftNote, controls: draftControls, updated_at: null }); setEditing(false); }
     catch {} finally { setBusy(false); }
   };
   const clear = async () => {
     setBusy(true);
-    try { await call("set_resume_note", v.appid, ""); setNote(""); setEditing(false); }
+    try { await call("set_resume_note", v.appid, "", ""); setEntry({ note: "", controls: "", updated_at: null }); setEditing(false); }
     catch {} finally { setBusy(false); }
   };
   return h(DFL.PanelSection, { title: t("resume_note_label") },
     editing ? h(React.Fragment, null,
       h(DFL.PanelSectionRow, null,
-        h("textarea", { value: draft, onChange: e => setDraft(e.target.value), maxLength: 240,
-          placeholder: t("resume_note_placeholder"), rows: 3,
-          style: { width: "100%", background: "rgba(255,255,255,.08)", color: "#e8edf3", border: "1px solid #4a6070",
-            borderRadius: "4px", padding: "8px", fontSize: "13px", resize: "none", boxSizing: "border-box", outline: "none" } })),
+        h("textarea", { value: draftNote, onChange: e => setDraftNote(e.target.value), maxLength: 240,
+          placeholder: t("resume_note_placeholder"), rows: 3, style: textareaStyle })),
+      h(DFL.PanelSectionRow, null,
+        h("div", { style: { fontSize: "11px", color: "#8fa0b0", marginBottom: "4px" } }, t("controls_label")),
+        h("textarea", { value: draftControls, onChange: e => setDraftControls(e.target.value), maxLength: 160,
+          placeholder: t("controls_placeholder"), rows: 2, style: textareaStyle })),
       h(DFL.PanelSectionRow, null, h("div", { style: { display: "flex", gap: "8px" } },
         h(DFL.ButtonItem, { disabled: busy, onClick: save }, t("resume_note_save")),
         h(DFL.ButtonItem, { disabled: busy, onClick: () => setEditing(false) }, t("dialog_cancel")))))
     : h(React.Fragment, null,
       note ? h(DFL.PanelSectionRow, null, h("div", { style: { fontSize: "13px", color: "#dfe5ec", lineHeight: "1.45", whiteSpace: "pre-wrap", wordBreak: "break-word" } }, note)) : null,
+      controls ? h(DFL.PanelSectionRow, null, h("div", { style: { fontSize: "12px", color: "#8fa0b0", lineHeight: "1.4", whiteSpace: "pre-wrap", wordBreak: "break-word", borderLeft: "2px solid #4a6070", paddingLeft: "8px" } }, controls)) : null,
       h(DFL.PanelSectionRow, null, h("div", { style: { display: "flex", gap: "8px" } },
-        h(DFL.ButtonItem, { onClick: () => { setDraft(note || ""); setEditing(true); } }, note ? t("resume_note_save") : t("resume_note_save")),
-        note ? h(DFL.ButtonItem, { disabled: busy, onClick: clear }, t("resume_note_clear")) : null))));
+        h(DFL.ButtonItem, { onClick: () => { setDraftNote(note); setDraftControls(controls); setEditing(true); } }, t("resume_note_save")),
+        (note || controls) ? h(DFL.ButtonItem, { disabled: busy, onClick: clear }, t("resume_note_clear")) : null))));
 }
 
 // Обновления (08.10): бэкенд раз в сутки смотрит GitHub Releases; ставит сам Decky — свой диалог и проверка sha256.

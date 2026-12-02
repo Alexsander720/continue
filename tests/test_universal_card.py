@@ -608,5 +608,152 @@ class GetUniversalFactsTests(unittest.TestCase):
             self.assertIsInstance(result["last_played_text"], str)
 
 
+# ─── Non-Steam AppID (uint32) support ────────────────────────────────────────
+
+class NonSteamAppIdTests(unittest.TestCase):
+    """Non-Steam shortcuts use AppIDs > 2^31. Must be accepted everywhere."""
+
+    def setUp(self):
+        _setup_sys_path()
+        self._tmp = tempfile.TemporaryDirectory(prefix="ns-appid-test-")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _notes(self):
+        from resume_notes import ResumeNotes
+        return ResumeNotes(str(Path(self._tmp.name) / "notes.json"))
+
+    def test_max_uint32_accepted_by_resume_notes(self):
+        n = self._notes()
+        result = n.set("4294967295", "final boss checkpoint")
+        self.assertEqual(result, "final boss checkpoint")
+        self.assertEqual(n.get("4294967295"), "final boss checkpoint")
+
+    def test_large_non_steam_appid_accepted(self):
+        n = self._notes()
+        result = n.set("3294967295", "emudeck shortcut")
+        self.assertEqual(result, "emudeck shortcut")
+
+    def test_one_is_accepted(self):
+        n = self._notes()
+        self.assertIsNone(n.get("1"))
+        n.set("1", "tiny")
+        self.assertEqual(n.get("1"), "tiny")
+
+    def test_zero_is_rejected(self):
+        n = self._notes()
+        with self.assertRaises(ValueError):
+            n.get("0")
+        with self.assertRaises(ValueError):
+            n.set("0", "note")
+
+    def test_overflow_appid_rejected(self):
+        n = self._notes()
+        with self.assertRaises(ValueError):
+            n.get("4294967296")
+        with self.assertRaises(ValueError):
+            n.set("4294967296", "overflow")
+
+    def test_negative_appid_rejected(self):
+        n = self._notes()
+        with self.assertRaises(ValueError):
+            n.set("-1", "negative")
+
+    def test_set_entry_non_steam_appid(self):
+        n = self._notes()
+        entry = n.set_entry("3294967295", "chapter 3", "LT aim RT fire")
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry["note"], "chapter 3")
+        self.assertEqual(entry["controls"], "LT aim RT fire")
+
+    def test_get_entry_non_steam_appid(self):
+        n = self._notes()
+        n.set_entry("3294967295", "note text", "RB parry")
+        got = n.get_entry("3294967295")
+        self.assertEqual(got["note"], "note text")
+        self.assertEqual(got["controls"], "RB parry")
+        self.assertIsInstance(got["updated_at"], int)
+
+    def test_steam_local_facts_non_steam_appid(self):
+        import steam_local_facts as slf
+        result = slf.get_facts(3294967295)
+        self.assertIsInstance(result, dict)
+
+
+# ─── Controls / keybinds entry tests ─────────────────────────────────────────
+
+class ResumeNotesEntryTests(unittest.TestCase):
+    """Tests for the new get_entry / set_entry structured API."""
+
+    def setUp(self):
+        _setup_sys_path()
+        self._tmp = tempfile.TemporaryDirectory(prefix="entry-test-")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _notes(self):
+        from resume_notes import ResumeNotes
+        return ResumeNotes(str(Path(self._tmp.name) / "notes.json"))
+
+    def test_get_entry_missing_returns_empty_dict(self):
+        n = self._notes()
+        entry = n.get_entry("42")
+        self.assertEqual(entry["note"], "")
+        self.assertEqual(entry["controls"], "")
+        self.assertIsNone(entry["updated_at"])
+
+    def test_set_entry_stores_dict(self):
+        n = self._notes()
+        entry = n.set_entry("42", "chapter 3", "LT aim RT fire")
+        self.assertEqual(entry["note"], "chapter 3")
+        self.assertEqual(entry["controls"], "LT aim RT fire")
+        self.assertIsInstance(entry["updated_at"], int)
+
+    def test_set_entry_persists_across_instances(self):
+        n1 = self._notes()
+        n1.set_entry("42", "my note", "Y dodge")
+        n2 = self._notes()
+        got = n2.get_entry("42")
+        self.assertEqual(got["note"], "my note")
+        self.assertEqual(got["controls"], "Y dodge")
+
+    def test_set_entry_clears_on_both_empty(self):
+        n = self._notes()
+        n.set_entry("42", "note", "ctrl")
+        result = n.set_entry("42", "", "")
+        self.assertIsNone(result)
+        self.assertIsNone(n.get("42"))
+
+    def test_controls_capped_at_160_chars(self):
+        n = self._notes()
+        long_ctrl = "X" * 200
+        entry = n.set_entry("42", "note", long_ctrl)
+        self.assertEqual(len(entry["controls"]), 160)
+
+    def test_legacy_string_read_as_entry(self):
+        path = Path(self._tmp.name) / "notes.json"
+        path.write_text('{"42": "legacy plain text"}', encoding="utf-8")
+        from resume_notes import ResumeNotes
+        n = ResumeNotes(str(path))
+        entry = n.get_entry("42")
+        self.assertEqual(entry["note"], "legacy plain text")
+        self.assertEqual(entry["controls"], "")
+        self.assertIsNone(entry["updated_at"])
+
+    def test_set_preserves_string_format(self):
+        """set() must still write plain strings for backward compat with security tests."""
+        n = self._notes()
+        n.set("42", "my note")
+        raw = json.loads(Path(self._tmp.name).glob("notes.json").__next__().read_text())
+        self.assertIsInstance(raw["42"], str)
+
+    def test_get_reads_note_from_legacy_string(self):
+        n = self._notes()
+        n.set("42", "legacy")
+        self.assertEqual(n.get("42"), "legacy")
+
+
 if __name__ == "__main__":
     unittest.main()

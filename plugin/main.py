@@ -26,7 +26,7 @@ STANDALONE_DEFAULTS = {"library_tabs": False, "standalone": True, "preset": "lig
                        "disk_limit_gb": 2, "youtube_consent": False, "recording_enabled": False,
                        "theme_music_consent": False, "home_music": False, "hub_music": False,
                        "home_installed_first": False, "hide_launch_notice": False, "music_provider": "auto",
-                       "universal_steam_facts": True}
+                       "universal_steam_facts": True, "universal_screenshot": True}
 BG_MODES = ("auto", "trailer", "gameplay", "image", "steam")
 BG_SOURCES = ("steam", "youtube", "recording")
 
@@ -193,7 +193,7 @@ class Plugin:
     def _valid_setting(key, value, standalone):
         if not isinstance(key, str) or key == "standalone":
             return False
-        booleans = {"library_tabs", "home_installed_first", "home_live", "home_music", "hub_music", "brightness_bar", "pdb_button", "pdb_tiles", "hide_launch_notice", "universal_steam_facts"}
+        booleans = {"library_tabs", "home_installed_first", "home_live", "home_music", "hub_music", "brightness_bar", "pdb_button", "pdb_tiles", "hide_launch_notice", "universal_steam_facts", "universal_screenshot"}
         if key in booleans or (standalone and key == "recording_enabled"):
             return type(value) is bool
         if key in {"youtube_consent", "theme_music_consent"}:
@@ -727,7 +727,9 @@ class Plugin:
         card["bg_mode"] = (settings.get("game_bg") or {}).get(str(appid), "auto")
         try:
             notes = getattr(self, "_resume_notes", None) or ResumeNotes(os.path.join(DATA, "resume_notes.json"))
-            card["note"] = notes.get(str(appid))
+            entry = notes.get_entry(str(appid))
+            card["note"] = entry["note"] or None
+            card["controls"] = entry["controls"] or None
         except Exception:
             pass
         if settings.get("universal_steam_facts", True):
@@ -743,6 +745,15 @@ class Plugin:
                     universal["playtime_text"] = steam_local_facts.format_playtime(ufacts["playtime_minutes"])
                 if ufacts.get("has_screenshot"):
                     universal["has_screenshot"] = True
+                    if settings.get("universal_screenshot", True):
+                        try:
+                            shot = await asyncio.get_running_loop().run_in_executor(
+                                None, steam_local_facts.read_latest_screenshot_preview, appid)
+                            if shot.get("ok"):
+                                universal["screenshot_data_url"] = shot["data_url"]
+                                universal["screenshot_mtime"] = shot["mtime"]
+                        except Exception:
+                            pass
                 if universal:
                     card["universal"] = universal
             except Exception:
@@ -759,12 +770,31 @@ class Plugin:
         except Exception:
             return None
 
-    async def set_resume_note(self, appid, note=""):
+    async def get_resume_entry(self, appid):
+        appid = _appid(appid)
+        if appid is None:
+            return {"note": "", "controls": "", "updated_at": None}
+        try:
+            notes = getattr(self, "_resume_notes", None) or ResumeNotes(os.path.join(DATA, "resume_notes.json"))
+            return notes.get_entry(str(appid))
+        except Exception:
+            return {"note": "", "controls": "", "updated_at": None}
+
+    async def set_resume_note(self, appid, note="", controls=None):
         appid = _appid(appid)
         if appid is None:
             return None
         if not isinstance(note, str):
             note = ""
+        if controls is not None:
+            if not isinstance(controls, str):
+                controls = ""
+            try:
+                notes = getattr(self, "_resume_notes", None) or ResumeNotes(os.path.join(DATA, "resume_notes.json"))
+                return notes.set_entry(str(appid), note, controls)
+            except Exception as e:
+                decky.logger.warning("resume_notes set_entry %s: %s", appid, e)
+                return None
         try:
             notes = getattr(self, "_resume_notes", None) or ResumeNotes(os.path.join(DATA, "resume_notes.json"))
             return notes.set(str(appid), note)
@@ -792,6 +822,21 @@ class Plugin:
         except Exception as e:
             decky.logger.warning("universal_facts %s: %s", appid, e)
             return {}
+
+    async def get_universal_screenshot(self, appid):
+        appid = _appid(appid)
+        if appid is None:
+            return {"ok": False, "error": "invalid_appid"}
+        settings = await self.get_settings()
+        if not settings.get("universal_screenshot", True):
+            return {"ok": False, "error": "disabled"}
+        try:
+            result = await asyncio.get_running_loop().run_in_executor(
+                None, steam_local_facts.read_latest_screenshot_preview, appid)
+            return result
+        except Exception as e:
+            decky.logger.warning("screenshot %s: %s", appid, e)
+            return {"ok": False, "error": "read_error"}
 
     async def get_media_status(self):
         """Capabilities and cache counters; always JSON-serializable."""
