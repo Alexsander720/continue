@@ -133,6 +133,13 @@ Object.assign(PC_SETTINGS_TEXT.de,{universal_steam_facts:'Steam-Daten',universal
 Object.assign(PC_SETTINGS_TEXT.es,{universal_steam_facts:'Datos de Steam',universal_steam_facts_detail:'Muestra la última sesión, tiempo jugado e indicador de capturas para cualquier juego, sin necesidad de lector de guardado.',resume_notes:'Nota personal',resume_notes_detail:'Una nota corta que aparece en la tarjeta del juego — donde lo dejaste.',note_save:'Guardar',note_clear:'Borrar',note_placeholder:'Donde lo dejé…'});
 Object.assign(PC_SETTINGS_TEXT['pt-br'],{universal_steam_facts:'Dados Steam',universal_steam_facts_detail:'Mostra última sessão, tempo jogado e indicador de captura para qualquer jogo — mesmo sem leitor de save.',resume_notes:'Nota pessoal',resume_notes_detail:'Uma nota curta exibida no cartão do jogo — onde você parou.',note_save:'Salvar',note_clear:'Limpar',note_placeholder:'Onde eu parei…'});
 Object.assign(PC_SETTINGS_TEXT['zh-cn'],{universal_steam_facts:'Steam 本地信息',universal_steam_facts_detail:'为所有游戏显示上次游玩时间、游玩时长和截图提示——无需存档读取器支持。',resume_notes:'个人备注',resume_notes_detail:'显示在游戏卡片上的简短备注——上次停在哪里。',note_save:'保存',note_clear:'清除',note_placeholder:'上次停在哪里…'});
+Object.assign(PC_SETTINGS_TEXT.en,{note_placeholder:"Where you left off, next objective, or controls (e.g. RB = parry)...",install_update:"Install update"});
+Object.assign(PC_SETTINGS_TEXT.ru,{note_placeholder:"Где остановился, следующая цель или управление (например, RB = парирование)...",install_update:"Установить обновление"});
+Object.assign(PC_SETTINGS_TEXT.uk,{note_placeholder:"Де зупинився, наступна ціль або керування (наприклад, RB = парирування)...",install_update:"Установити оновлення"});
+Object.assign(PC_SETTINGS_TEXT.de,{note_placeholder:"Letzter Stand, nächstes Ziel oder Steuerung (z. B. RB = Parieren)...",install_update:"Update installieren"});
+Object.assign(PC_SETTINGS_TEXT.es,{note_placeholder:"Dónde lo dejaste, próximo objetivo o controles (p. ej., RB = parar ataque)...",install_update:"Instalar actualización"});
+Object.assign(PC_SETTINGS_TEXT['pt-br'],{note_placeholder:"Onde parou, próximo objetivo ou controles (ex.: RB = aparar)...",install_update:"Instalar atualização"});
+Object.assign(PC_SETTINGS_TEXT['zh-cn'],{note_placeholder:"上次进度、下个目标或操作提示（如 RB = 招架）...",install_update:"安装更新"});
 function pcControllerChoices() {
   return [['owner',psText('custom')],['native',psText('steam')],['xbox',psText('pad_xbox')],['playstation',psText('pad_sense')],['dualshock',psText('pad_shock')],['steam',psText('pad_deck')],['steam_controller',psText('pad_controller')]];
 }
@@ -245,10 +252,11 @@ function PcSettings({closeModal, initialSection='start', initialScope='global'})
   else if(section==='start')content=h(React.Fragment,null,h('h2',null,psText('intro')),note(psText('intro_detail')),
     h('div',{className:'cps-status'},'✓ '+psText('core_ready')),
     h('div',{className:'cps-row'},h('div',{className:'cps-label'},psText(s.theme_music_consent&&s.hub_music?'music_ready':'setup_optional'),h('small',null,psText('no_manual'))),B(psText('music'),()=>setSection('music'),{primary:true})),
-    h('div',{className:'cps-row'},h('div',{className:'cps-label'},psText('art_optional'),h('small',null,'SteamGridDB')),B(psText('connections'),()=>setSection('connections'))));
+    h('div',{className:'cps-row'},h('div',{className:'cps-label'},psText('art_optional'),h('small',null,'SteamGridDB')),B(psText('connections'),()=>setSection('connections'))),
+    h(UpdateRow));
   else if(section==='card')content=h(React.Fragment,null,h('h2',null,psText('card')),scopePicker(),
     ...['story','description','facts','characters','achievements','latest_achievement','playtime'].filter(k=>k!=='characters'||fields.some(f=>f.has_characters)).map(k=>toggle(psText(k),selected?.[k]!==false,v=>pref(k,v),scope==='game'&&prefs?.game?.[k]===undefined?psText('inherited'):null)),
-    appid?h(React.Fragment,null,h('h3',null,psText('individual')),fields.length?fields.map(f=>toggle(f.label,!selected?.hidden_fact_ids?.includes(f.id),v=>pref('hidden_fact_ids',v?(selected?.hidden_fact_ids||[]).filter(x=>x!==f.id):[...new Set([...(selected?.hidden_fact_ids||[]),f.id])]))):note(psText('no_facts'))):note(psText('no_game')),
+    appid?h(React.Fragment,null,h('h3',null,psText('individual')),fields.length?fields.map(f=>toggle(f.label,!selected?.hidden_fact_ids?.includes(f.id),v=>pref('hidden_fact_ids',v?(selected?.hidden_fact_ids||[]).filter(x=>x!==f.id):[...new Set([...(selected?.hidden_fact_ids||[]),f.id])]))):note(psText('no_facts')),h(CollectSaveBundle,{appid})):note(psText('no_game')),
     h('div',{className:'cps-choices'},B(psText(scope==='game'?'inherit':'reset'),()=>run(async()=>{await call('reset_card_preferences',scope==='game'?appid:null);await publishPcSettings(await call('get_settings'));}))));
   else if(section==='backgrounds')content=h(React.Fragment,null,h('h2',null,psText('backgrounds')),
     toggle(psText('live'),s.live_bg!=='off',v=>update('live_bg',v?'always':'off'),psText('live_detail')),

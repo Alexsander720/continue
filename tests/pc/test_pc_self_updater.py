@@ -1,0 +1,341 @@
+"""Offline updater contract tests. All installations and releases are synthetic."""
+import hashlib
+import importlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+import threading
+import time
+import types
+import zipfile
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'pc'))
+
+
+def updater():
+    assert (ROOT / 'pc/self_update.py').is_file(), 'stdlib self-updater is missing'
+    return importlib.import_module('self_update')
+
+
+def release(folder, extra=None, version='0.2.0'):
+    archive = folder / 'continue-pc-0.2.0.zip'
+    entries = {'Continue/RELEASE.json': json.dumps({'channel': 'public', 'version': version, 'platform': 'windows'}),
+               'Continue/pc/gamehub_bp.py': '# new service', 'Continue/plugin/main.py': '# new plugin',
+               'Continue/plugin/dist/index.js': '// new frontend', 'Continue/LICENSE': 'fixture',
+               'Continue/NOTICE.md': 'fixture'}
+    entries.update(extra or {})
+    with zipfile.ZipFile(archive, 'w') as stream:
+        for name, value in entries.items():
+            stream.writestr(name, value)
+    checksum = archive.with_name(archive.name + '.sha256')
+    checksum.write_text(hashlib.sha256(archive.read_bytes()).hexdigest() + '  ' + archive.name + '\n')
+    return archive, checksum
+
+
+def install(folder):
+    target = folder / 'app'
+    target.mkdir()
+    (target / 'RELEASE.json').write_text(json.dumps({'channel': 'public', 'version': '0.1.0'}))
+    (target / 'old.txt').write_text('previous installation')
+    for name in ['DATA/notes.json', 'cache/image.bin', 'resume_notes.json', 'settings.json', 'settings/custom.json', 'data/resume_notes.json']:
+        path = target / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('user content ' + name)
+    return target
+
+
+def test_valid_checksum_clean_swap_preserves_data_and_explicit_rollback(tmp_path):
+    mod = updater()
+    target = install(tmp_path)
+    archive, checksum = release(tmp_path, {'Continue/settings.json': 'release defaults', 'Continue/DATA/notes.json': 'defaults'})
+    assert mod.verify_sha256_file(archive, checksum) is True
+    mod.stage_update_zip(archive, checksum, target)
+    assert not (target / 'old.txt').exists()
+    assert (target / 'pc/gamehub_bp.py').read_text() == '# new service'
+    for name in ['DATA/notes.json', 'cache/image.bin', 'resume_notes.json', 'settings.json', 'settings/custom.json', 'data/resume_notes.json']:
+        assert (target / name).read_text() == 'user content ' + name
+    assert (tmp_path / 'app.prev/old.txt').read_text() == 'previous installation'
+    (target / 'resume_notes.json').write_text('note written after update')
+    (target / 'settings.json').write_text('settings changed after update')
+    mod.rollback_update(target)
+    assert (target / 'old.txt').read_text() == 'previous installation'
+    assert (target / 'resume_notes.json').read_text() == 'note written after update'
+    assert (target / 'settings.json').read_text() == 'settings changed after update'
+
+
+@pytest.mark.parametrize('bad', ['0' * 64, 'malformed', 'f' * 63 + '  continue-pc-0.2.0.zip', 'f' * 64 + '  other.zip', ''])
+def test_rejects_missing_malformed_or_mismatched_checksum(tmp_path, bad):
+    mod = updater()
+    target = install(tmp_path)
+    archive, checksum = release(tmp_path)
+    checksum.write_text(bad)
+    with pytest.raises((ValueError, OSError)):
+        mod.stage_update_zip(archive, checksum, target)
+    assert (target / 'old.txt').is_file()
+    checksum.unlink()
+    with pytest.raises((ValueError, OSError)):
+        mod.verify_sha256_file(archive, checksum)
+
+
+@pytest.mark.parametrize('name', ['../evil.txt', '/evil.txt', 'Continue/../evil.txt', 'C:/evil.txt', 'Continue/..\\evil.txt', 'Continue/NUL.txt', 'Continue/file:stream'])
+def test_zip_slip_is_rejected_before_install_changes(tmp_path, name):
+    mod = updater()
+    target = install(tmp_path)
+    archive, checksum = release(tmp_path, {name: 'evil'})
+    with pytest.raises(ValueError):
+        mod.stage_update_zip(archive, checksum, target)
+    assert (target / 'old.txt').exists()
+    assert not (tmp_path / 'evil.txt').exists()
+
+
+def test_missing_release_marker_is_rejected(tmp_path):
+    mod = updater()
+    target = install(tmp_path)
+    archive, checksum = release(tmp_path)
+    with zipfile.ZipFile(archive, 'w') as stream:
+        stream.writestr('file.txt', 'no marker')
+    checksum.write_text(hashlib.sha256(archive.read_bytes()).hexdigest())
+    with pytest.raises(ValueError):
+        mod.stage_update_zip(archive, checksum, target)
+    assert (target / 'old.txt').exists()
+
+
+def test_failed_swap_automatically_restores_previous_install(tmp_path, monkeypatch):
+    mod = updater()
+    target = install(tmp_path)
+    archive, checksum = release(tmp_path)
+    original = mod.os.replace
+    def fail_swap(source, destination):
+        if Path(destination) == target and Path(source).name != 'app.prev':
+            raise OSError('synthetic locked file')
+        return original(source, destination)
+    monkeypatch.setattr(mod.os, 'replace', fail_swap)
+    with pytest.raises(OSError):
+        mod.stage_update_zip(archive, checksum, target)
+    assert (target / 'old.txt').read_text() == 'previous installation'
+    assert (target / 'settings.json').read_text() == 'user content settings.json'
+
+
+@pytest.mark.parametrize('url', ['http://github.com/Alexsander720/continue/releases/a.zip', 'https://example.org/a.zip',
+    'https://github.com/other/repo/a.zip', 'https://github.com/Alexsander720/continue.evil/a.zip',
+    'https://github.com@evil.test/a.zip', 'https://objects.githubusercontent.com.evil.test/a.zip',
+    'https://github.com/Alexsander720/continue/../other/a.zip'])
+def test_download_rejects_untrusted_origins_without_network(tmp_path, url, monkeypatch):
+    mod = updater()
+    monkeypatch.setattr(mod.urllib.request, 'build_opener', lambda *a: pytest.fail('unsafe network request'))
+    with pytest.raises(ValueError):
+        mod.download_verified_release({'url': url, 'sha256_url': url + '.sha256'}, tmp_path)
+
+
+def test_download_validates_redirect_before_connecting():
+    mod = updater()
+    with pytest.raises(ValueError):
+        mod._Redirect().redirect_request(None, None, 302, '', {}, 'http://example.org/payload')
+
+
+def test_backend_public_and_no_automatic_install():
+    import gamehub_bp
+    assert 'apply_pc_update' in gamehub_bp.Backend.PUBLIC
+    assert callable(getattr(gamehub_bp.Backend, 'apply_pc_update', None))
+    source = (ROOT / 'pc/gamehub_bp.py').read_text(encoding='utf-8')
+    tick = source.split('def update_tick():', 1)[1].split('url_seen =', 1)[0]
+    assert 'update_once(config, backend, stop_event)' not in tick
+
+
+def test_verified_download_fetches_both_assets_and_verifies(tmp_path, monkeypatch):
+    mod = updater()
+    archive, checksum = release(tmp_path)
+    url = 'https://github.com/Alexsander720/continue/releases/download/v0.2.0/' + archive.name
+    requested = []
+    def download(address, destination, limit):
+        requested.append(address)
+        destination.write_bytes(checksum.read_bytes() if address.endswith('.sha256') else archive.read_bytes())
+    monkeypatch.setattr(mod, '_download', download)
+    path, sha = mod.download_verified_release({'url': url, 'sha256_url': url + '.sha256'}, tmp_path / 'staging')
+    assert requested == [url + '.sha256', url]
+    assert mod.verify_sha256_file(path, sha)
+    checksum.write_text('0' * 64)
+    with pytest.raises(ValueError):
+        mod.download_verified_release({'url': url, 'sha256_url': url + '.sha256'}, tmp_path / 'staging')
+
+
+def test_metadata_fetch_does_not_use_legacy_permissive_redirects(tmp_path, monkeypatch):
+    mod = updater()
+    client = mod.VerifiedUpdater(tmp_path)
+    def opener(*handlers):
+        redirect = next(h for h in handlers if isinstance(h, mod.urllib.request.HTTPRedirectHandler))
+        with pytest.raises(ValueError):
+            redirect.redirect_request(None, None, 302, '', {}, 'https://release-assets.githubusercontent.com/asset')
+        raise ValueError('synthetic rejected redirect')
+    monkeypatch.setattr(mod.urllib.request, 'build_opener', opener)
+    with pytest.raises(ValueError):
+        client.fetch('https://github.com/Alexsander720/continue/releases/download/v0.2.0/a.sha256', 4096)
+
+
+def test_selected_release_version_must_match_download_name(tmp_path, monkeypatch):
+    mod = updater()
+    monkeypatch.setattr(mod, '_download', lambda *a: pytest.fail('download with inconsistent version'))
+    url = 'https://github.com/Alexsander720/continue/releases/download/v0.2.0/continue-pc-0.2.0.zip'
+    with pytest.raises(ValueError):
+        mod.download_verified_release({'latest': '0.3.0', 'url': url, 'sha256_url': url + '.sha256'}, tmp_path)
+
+
+def test_data_copy_error_leaves_install_and_previous_backup_unchanged(tmp_path, monkeypatch):
+    mod = updater()
+    target = install(tmp_path)
+    backup = tmp_path / 'app.prev'
+    backup.mkdir()
+    (backup / 'prior.txt').write_text('previous backup')
+    archive, checksum = release(tmp_path)
+    def fail(*args, **kwargs):
+        raise OSError('synthetic full disk')
+    monkeypatch.setattr(mod.shutil, 'copy2', fail)
+    with pytest.raises(OSError):
+        mod.stage_update_zip(archive, checksum, target)
+    assert (target / 'old.txt').is_file()
+    assert (backup / 'prior.txt').read_text() == 'previous backup'
+
+
+def test_archive_changed_after_validation_cannot_be_installed(tmp_path, monkeypatch):
+    mod = updater()
+    target = install(tmp_path)
+    archive, checksum = release(tmp_path)
+    inspect = mod._inspect
+    def change_after_inspection(path, installation):
+        result = inspect(path, installation)
+        with zipfile.ZipFile(path) as stream:
+            contents = {name: stream.read(name) for name in stream.namelist()}
+        contents['Continue/pc/gamehub_bp.py'] = b'changed after verification'
+        with zipfile.ZipFile(path, 'w') as stream:
+            for name, data in contents.items():
+                stream.writestr(name, data)
+        return result
+    monkeypatch.setattr(mod, '_inspect', change_after_inspection)
+    with pytest.raises(ValueError):
+        mod.stage_update_zip(archive, checksum, target)
+    assert (target / 'old.txt').is_file()
+
+
+def test_failed_service_health_restores_install_and_restarts_previous(tmp_path):
+    mod = updater()
+    target = install(tmp_path)
+    archive, checksum = release(tmp_path)
+    started = []
+    result = mod.VerifiedUpdater(tmp_path).apply_verified(archive, checksum,
+        start=lambda app, nonce, version: started.append(version),
+        health=lambda nonce, version: version == '0.1.0', stop=lambda: None)
+    assert not result['ok'] and result['restarted']
+    assert result['version'] == '0.1.0'
+    assert started == ['0.2.0', '0.1.0']
+    assert (target / 'old.txt').exists()
+    assert not (tmp_path / 'update-journal.json').exists()
+
+
+def test_swap_journal_allows_existing_bootstrap_to_recover_after_interruption(tmp_path):
+    mod = updater()
+    target = install(tmp_path)
+    archive, checksum = release(tmp_path)
+    class PowerLoss(BaseException):
+        pass
+    def lose_power(*args):
+        raise PowerLoss()
+    with pytest.raises(PowerLoss):
+        mod.VerifiedUpdater(tmp_path).apply_verified(archive, checksum, start=lose_power, stop=lambda: None)
+    assert (tmp_path / 'update-journal.json').exists()
+    from public_update import PublicUpdater
+    restored = PublicUpdater(tmp_path).recover(stop=lambda: None, start=lambda *a: None, health=lambda *a: True)
+    assert restored['rolled_back']
+    assert (target / 'old.txt').exists()
+
+
+def test_backend_explicit_action_downloads_once_and_does_not_claim_restart(tmp_path, monkeypatch):
+    import gamehub_bp
+    mod = updater()
+    backend = gamehub_bp.Backend.__new__(gamehub_bp.Backend)
+    backend.config = types.SimpleNamespace(root=tmp_path, version='0.1.0')
+    backend.update_gate = threading.Lock()
+    backend.stop_event = threading.Event()
+    backend.update_status = {'pending': False}
+    entered, finish, helpers = threading.Event(), threading.Event(), []
+    class FakeUpdater:
+        def __init__(self, root):
+            pass
+        def check(self, force=False):
+            entered.set()
+            assert finish.wait(3)
+            return {'available': True, 'latest': '0.2.0', 'sha256_url': 'fixture'}
+        def spawn_verified_helper(self, *args, **kwargs):
+            helpers.append(kwargs['wait_pid'])
+    monkeypatch.setattr(mod, 'VerifiedUpdater', FakeUpdater)
+    monkeypatch.setattr(mod, 'download_verified_release', lambda *a: ('archive', 'checksum'))
+    monkeypatch.setattr(gamehub_bp, 'is_windows', lambda: True)
+    timers = []
+    class Timer:
+        def __init__(self, delay, callback):
+            timers.append(callback)
+        def start(self):
+            pass
+    monkeypatch.setattr(gamehub_bp.threading, 'Timer', Timer)
+    assert backend.apply_pc_update()['pending']
+    assert entered.wait(2)
+    assert backend.apply_pc_update()['pending']
+    finish.set()
+    until = time.monotonic() + 3
+    while backend.update_status.get('pending') and time.monotonic() < until:
+        time.sleep(.01)
+    assert len(helpers) == 1
+    assert backend.update_status['prepared']
+    assert backend.update_status['restarted'] is False
+    assert not backend.stop_event.is_set()
+    assert len(timers) == 1
+
+
+def test_backend_declines_missing_verified_release_without_download(tmp_path, monkeypatch):
+    import gamehub_bp
+    mod = updater()
+    backend = gamehub_bp.Backend.__new__(gamehub_bp.Backend)
+    backend.config = types.SimpleNamespace(root=tmp_path, version='0.1.0')
+    backend.update_gate, backend.stop_event = threading.Lock(), threading.Event()
+    backend.update_status = {'pending': False}
+    monkeypatch.setattr(gamehub_bp, 'is_windows', lambda: True)
+    monkeypatch.setattr(mod, 'VerifiedUpdater', lambda *a: types.SimpleNamespace(check=lambda **k: {'available': False}))
+    monkeypatch.setattr(mod, 'download_verified_release', lambda *a: pytest.fail('download without release'))
+    backend.apply_pc_update()
+    until = time.monotonic() + 3
+    while backend.update_status.get('pending') and time.monotonic() < until:
+        time.sleep(.01)
+    assert backend.update_status['ok'] is False
+    assert backend.update_status['error']
+    assert not backend.stop_event.is_set()
+
+
+def test_ui_strings_and_safe_bundle_status():
+    script = r"""
+const fs=require('fs'), vm=require('vm'), assert=require('assert');
+const index=fs.readFileSync('plugin/dist/index.js','utf8');
+const chunk=index.slice(index.indexOf('const I18N = {'),index.indexOf('// I18N_END'));
+const ctx={}; vm.runInNewContext(chunk+';this.tables=I18N;',ctx);
+const pcs=fs.readFileSync('pc/bp_public_settings.js','utf8');
+const pctx={};vm.runInNewContext(pcs.slice(0,pcs.indexOf('function pcControllerChoices()'))+';this.tables=PC_SETTINGS_TEXT;',pctx);
+for(const lang of ['en','ru','uk','de','es','pt-br','zh-cn']) {
+  for(const key of ['collect_save','bundle_saved','bundle_no_saves','bundle_failed','install_update','update_installing','update_failed','update_restart'])
+    assert(ctx.tables[lang][key],lang+'.'+key);
+  assert(ctx.tables[lang].resume_note_placeholder.includes('RB'),lang);
+  assert(pctx.tables[lang].note_placeholder.includes('RB'),lang);
+  assert(pctx.tables[lang].install_update,lang);
+}
+assert(index.includes('call("collect_save_request_bundle", appid)'));
+assert(index.includes('call("apply_pc_update")'));
+assert(pcs.includes('h(CollectSaveBundle'));
+const bundle=index.slice(index.indexOf('function bundleStatus('),index.indexOf('// END SAVE REQUEST UX'));
+assert(!/innerHTML/.test(bundle));
+const bctx={t:(k,...a)=>[k,...a].join('|')};vm.runInNewContext(bundle.split('function CollectSaveBundle')[0]+';this.status=bundleStatus;',bctx);
+assert(!bctx.status({ok:true,archive:'C:'+String.fromCharCode(92)+['Users','private','x.zip'].join(String.fromCharCode(92)),file_count:2}).includes('private'));
+console.log('UPDATER_UI_PARITY_OK 7');
+"""
+    proc = subprocess.run(['node', '-e', script], cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8')
+    assert proc.returncode == 0, proc.stdout + proc.stderr
