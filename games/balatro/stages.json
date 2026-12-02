@@ -1,0 +1,9 @@
+{
+  "appid": 2379780,
+  "stages": [
+    {
+      "path": "stages/stage_01_owner",
+      "description": "single owner snapshot; not sequential proof"
+    }
+  ]
+}
