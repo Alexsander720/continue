@@ -19,6 +19,7 @@ PC_ALLOWLIST = (
     "install.ps1",
     "pc_cdp.py",
     "public_update.py",
+    "self_update.py",
     "public_bootstrap.py", "recover-install.ps1",
     "python_runtime.json",
     "setup.cmd",

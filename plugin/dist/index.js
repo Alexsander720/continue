@@ -1062,6 +1062,14 @@ Object.assign(I18N.de, { resume_note_label: "Meine Notiz", resume_note_placehold
 Object.assign(I18N.es, { resume_note_label: "Mi nota", resume_note_placeholder: "Donde lo dejé…", resume_note_save: "Guardar", resume_note_clear: "Borrar", universal_last_played: "Último acceso", universal_playtime: "Tiempo jugado", universal_facts_toggle: "Datos de Steam" });
 Object.assign(I18N["pt-br"], { resume_note_label: "Minha nota", resume_note_placeholder: "Onde eu parei…", resume_note_save: "Salvar", resume_note_clear: "Limpar", universal_last_played: "Último acesso", universal_playtime: "Tempo jogado", universal_facts_toggle: "Dados Steam" });
 Object.assign(I18N["zh-cn"], { resume_note_label: "我的备注", resume_note_placeholder: "上次停在哪里…", resume_note_save: "保存", resume_note_clear: "清除", universal_last_played: "上次游玩", universal_playtime: "游玩时长", universal_facts_toggle: "Steam 本地信息" });
+// Explicit local export and PC updates. All status output uses React text nodes.
+Object.assign(I18N.en, {resume_note_placeholder:"Where you left off, next objective, or controls (e.g. RB = parry)...",collect_save:"Collect save for game request",bundle_collecting:"Collecting local saves…",bundle_saved:"Saved {0} · {1} files. Review it, then share in GitHub Discussions #6.",bundle_no_saves:"No saves found. Play and save once, or use pc/collect_save.py with --save-dir.",bundle_failed:"Could not collect saves. Check output permissions and whether a bundle already exists.",install_update:"Install update",update_installing:"Downloading and verifying update…",update_failed:"Update could not be installed. Your previous installation is kept; try again.",update_restart:"Update prepared. Continue? is restarting…"});
+Object.assign(I18N.ru, {resume_note_placeholder:"Где остановился, следующая цель или управление (например, RB = парирование)...",collect_save:"Собрать сохранение для заявки на игру",bundle_collecting:"Собираем локальные сохранения…",bundle_saved:"Сохранён {0} · файлов: {1}. Проверьте архив и поделитесь в GitHub Discussions #6.",bundle_no_saves:"Сохранения не найдены. Сохранитесь в игре или укажите --save-dir в pc/collect_save.py.",bundle_failed:"Не удалось собрать сохранения. Проверьте права на запись и нет ли уже такого архива.",install_update:"Установить обновление",update_installing:"Загружаем и проверяем обновление…",update_failed:"Не удалось установить обновление. Прежняя установка сохранена; попробуйте ещё раз.",update_restart:"Обновление подготовлено. Continue? перезапускается…"});
+Object.assign(I18N.uk, {resume_note_placeholder:"Де зупинився, наступна ціль або керування (наприклад, RB = парирування)...",collect_save:"Зібрати збереження для заявки на гру",bundle_collecting:"Збираємо локальні збереження…",bundle_saved:"Збережено {0} · файлів: {1}. Перевірте архів і поділіться в GitHub Discussions #6.",bundle_no_saves:"Збережень не знайдено. Збережіться в грі або вкажіть --save-dir у pc/collect_save.py.",bundle_failed:"Не вдалося зібрати збереження. Перевірте права на запис і чи немає вже такого архіву.",install_update:"Установити оновлення",update_installing:"Завантажуємо й перевіряємо оновлення…",update_failed:"Не вдалося встановити оновлення. Попередню установку збережено; спробуйте ще раз.",update_restart:"Оновлення підготовлено. Continue? перезапускається…"});
+Object.assign(I18N.de, {resume_note_placeholder:"Letzter Stand, nächstes Ziel oder Steuerung (z. B. RB = Parieren)...",collect_save:"Spielstand für Spielanfrage sammeln",bundle_collecting:"Lokale Spielstände werden gesammelt…",bundle_saved:"{0} gespeichert · {1} Dateien. Archiv prüfen und in GitHub Discussions #6 teilen.",bundle_no_saves:"Keine Spielstände gefunden. Im Spiel speichern oder pc/collect_save.py mit --save-dir verwenden.",bundle_failed:"Spielstände konnten nicht gesammelt werden. Schreibrechte und vorhandene Archive prüfen.",install_update:"Update installieren",update_installing:"Update wird geladen und geprüft…",update_failed:"Update fehlgeschlagen. Die vorherige Installation bleibt erhalten. Bitte erneut versuchen.",update_restart:"Update vorbereitet. Continue? startet neu…"});
+Object.assign(I18N.es, {resume_note_placeholder:"Dónde lo dejaste, próximo objetivo o controles (p. ej., RB = parar ataque)...",collect_save:"Recopilar partida para solicitar un juego",bundle_collecting:"Recopilando partidas locales…",bundle_saved:"Guardado {0} · {1} archivos. Revísalo y compártelo en GitHub Discussions #6.",bundle_no_saves:"No se encontraron partidas. Guarda en el juego o usa pc/collect_save.py con --save-dir.",bundle_failed:"No se pudieron recopilar las partidas. Revisa los permisos y si el archivo ya existe.",install_update:"Instalar actualización",update_installing:"Descargando y verificando la actualización…",update_failed:"No se pudo instalar. Se conserva la instalación anterior; vuelve a intentarlo.",update_restart:"Actualización preparada. Continue? se está reiniciando…"});
+Object.assign(I18N['pt-br'], {resume_note_placeholder:"Onde parou, próximo objetivo ou controles (ex.: RB = aparar)...",collect_save:"Coletar save para solicitar um jogo",bundle_collecting:"Coletando saves locais…",bundle_saved:"Salvo {0} · {1} arquivos. Confira e compartilhe no GitHub Discussions #6.",bundle_no_saves:"Nenhum save encontrado. Salve no jogo ou use pc/collect_save.py com --save-dir.",bundle_failed:"Não foi possível coletar os saves. Verifique as permissões e se o arquivo já existe.",install_update:"Instalar atualização",update_installing:"Baixando e verificando atualização…",update_failed:"Não foi possível instalar. A instalação anterior foi mantida; tente novamente.",update_restart:"Atualização preparada. O Continue? está reiniciando…"});
+Object.assign(I18N['zh-cn'], {resume_note_placeholder:"上次进度、下个目标或操作提示（如 RB = 招架）...",collect_save:"为游戏支持请求收集存档",bundle_collecting:"正在收集本地存档…",bundle_saved:"已保存 {0} · {1} 个文件。检查后请分享到 GitHub Discussions #6。",bundle_no_saves:"未找到存档。请先在游戏中保存，或使用 pc/collect_save.py 的 --save-dir 参数。",bundle_failed:"无法收集存档。请检查写入权限以及是否已有同名压缩包。",install_update:"安装更新",update_installing:"正在下载并验证更新…",update_failed:"无法安装更新。已保留原安装，请重试。",update_restart:"更新已准备好。Continue? 正在重新启动…"});
 let LANGUAGE = "ru";
 function steamLang(value) {
   const v = String(value || "").trim().toLowerCase().replace(/_/g, "-");
@@ -2891,6 +2899,41 @@ function GameBgPicker() {
       label: t("source_for_game"), rgOptions: sourceOpts, selectedOption: v.source || "steam", onChange: pickSource })) : null);
 }
 
+// BEGIN SAVE REQUEST UX
+function bundleStatus(result) {
+  if (result?.ok) {
+    const filename = /^continue-save-request-\d+\.zip$/.test(result.archive || "") ? result.archive : "continue-save-request.zip";
+    const count = Number.isSafeInteger(result.file_count) && result.file_count >= 0 ? result.file_count : 0;
+    return t("bundle_saved", filename, count);
+  }
+  return t(String(result?.error || "").startsWith("No save files found") ? "bundle_no_saves" : "bundle_failed");
+}
+function CollectSaveBundle({ appid: selectedAppId } = {}) {
+  useLanguage();
+  const v = useViewing();
+  const appid = selectedAppId || currentAppId() || v?.appid;
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const activeApp = useRef(appid);
+  activeApp.current = appid;
+  useEffect(() => { setResult(null); setBusy(false); }, [appid]);
+  if (!appid) return null;
+  const collect = async () => {
+    if (busy) return;
+    setBusy(true); setResult(null);
+    try {
+      const reply = await call("collect_save_request_bundle", appid);
+      if (activeApp.current === appid) setResult(reply);
+    } catch { if (activeApp.current === appid) setResult({ ok: false }); }
+    finally { if (activeApp.current === appid) setBusy(false); }
+  };
+  return h(DFL.PanelSectionRow, null,
+    h(DFL.ButtonItem, { disabled: busy, onClick: collect }, t("collect_save")),
+    busy || result ? h("div", { role: "status", style: { fontSize: "12px", lineHeight: "1.4", marginTop: "6px" } },
+      busy ? t("bundle_collecting") : bundleStatus(result)) : null);
+}
+// END SAVE REQUEST UX
+
 // Заметка «где остановился» (universal card): редактор в QAP для текущей игры.
 function NoteEditor() {
   useLanguage();
@@ -2938,20 +2981,38 @@ function UpdateRow() {
   useLanguage();
   const [u, setU] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [prepared, setPrepared] = useState(false);
   useEffect(() => { call("check_update", false).then(setU).catch(() => {}); }, []);
   if (!u || u.dev) return null;   // рабочая копия владельца: обновлений нет
   const install = async () => {
+    if (busy || prepared) return;
     setBusy(true);
-    try { await window.DeckyBackend.call("utilities/install_plugin", u.url, manifest.name, u.latest, u.sha256, 2); }
-    catch (e) { log("update", e); }
+    setNotice("");
+    try {
+      if (u.platform === "pc") {
+        setNotice(t("update_installing"));
+        let result = await call("apply_pc_update");
+        while (result?.pending) {
+          await new Promise(resolve => setTimeout(resolve, 500));
+          result = await call("pc_update_status");
+        }
+        if (!result?.ok) throw new Error("PC update failed");
+        setPrepared(true); setNotice(t("update_restart"));
+      } else {
+        await window.DeckyBackend.call("utilities/install_plugin", u.url, manifest.name, u.latest, u.sha256, 2);
+      }
+    }
+    catch (e) { setNotice(t("update_failed")); log("update", e); }
     setBusy(false);
   };
   const recheck = async () => { setBusy(true); try { setU(await call("check_update", true)); } catch {} setBusy(false); };
   return h(DFL.PanelSectionRow, null, u.available && !u.error
-    ? h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: install,
-        description: t("version_now", u.current) + (u.notes ? " · " + firstLine(u.notes) : "") }, t("update_to", u.latest))
+    ? h(DFL.ButtonItem, { layout: "below", disabled: busy || prepared, onClick: install,
+        description: t("version_now", u.current) + (u.notes ? " · " + firstLine(u.notes) : "") }, u.platform === "pc" ? t("install_update") + " · " + u.latest : t("update_to", u.latest))
     : h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: recheck,
-        description: !u.error && u.latest ? t("version_latest", u.latest) : t("update_offline") }, t("version_check", u.current)));
+        description: !u.error && u.latest ? t("version_latest", u.latest) : t("update_offline") }, t("version_check", u.current)),
+    notice ? h("div", { role: "status", style: { fontSize: "12px", lineHeight: "1.4" } }, notice) : null);
 }
 
 // ───────────── полоса яркости (08.10, просьба друга): как громкость, но для яркости ─────────────
@@ -3320,7 +3381,7 @@ function QamContent() {
       accept: async () => { setDialog(null); await change(true); } });
   };
   if (s?.standalone && dialog) return h(ReviewDialog, { ...dialog, busy: reportBusy, cancel: () => setDialog(null) });
-  return h(React.Fragment, null, h(NowPlaying), h(GameBgPicker), h(NoteEditor), h(DFL.PanelSection, null,
+  return h(React.Fragment, null, h(NowPlaying), h(GameBgPicker), h(NoteEditor), h(CollectSaveBundle), h(DFL.PanelSection, null,
     h(UpdateRow),
     notice ? h(DFL.PanelSectionRow, null, h("div", { role: "status", style: { fontSize: "12px", lineHeight: "1.4" } }, notice)) : null,
     h(DFL.PanelSectionRow, null, h("div", { style: { fontSize: "13px", lineHeight: "1.5", color: "#b8c2cc", whiteSpace: "pre-line" } },

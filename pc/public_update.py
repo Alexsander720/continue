@@ -250,7 +250,7 @@ class PublicUpdater:
                 match = re.fullmatch(rb"([0-9a-fA-F]{64})(?:[ \t]+\*?([^\r\n]+))?\s*", checksum)
                 if not match or (match[2] and match[2].decode("utf-8") != name):
                     raise UpdateError("Invalid release checksum")
-                cache["rel"] = {"version": version, "url": url, "sha256": match[1].decode().lower(),
+                cache["rel"] = {"version": version, "url": url, "sha256_url": sha_url, "sha256": match[1].decode().lower(),
                     "notes": str(release.get("body") or "")[:1500]}
             except Exception as error:
                 cache["error"] = str(error)[:300]
@@ -262,7 +262,7 @@ class PublicUpdater:
         except UpdateError:
             available = False
         result = {"current": current, "latest": latest, "available": available, "url": rel.get("url"),
-            "sha256": rel.get("sha256"), "notes": rel.get("notes"), "checked_at": cache.get("checked_at")}
+            "sha256": rel.get("sha256"), "sha256_url": rel.get("sha256_url"), "notes": rel.get("notes"), "checked_at": cache.get("checked_at")}
         if cache.get("error"):
             result["error"] = cache["error"]
         return result
@@ -413,7 +413,8 @@ class PublicUpdater:
         paths = []
         for key, prefix in (("stage", "app.next-"), ("backup", "app.previous-")):
             name = journal.get(key)
-            if not isinstance(name, str) or not re.fullmatch(re.escape(prefix) + r"[a-zA-Z0-9]+", name):
+            if not isinstance(name, str) or not (re.fullmatch(re.escape(prefix) + r"[a-zA-Z0-9_]+", name)
+                    or (key == "backup" and name == "app.prev")):
                 raise UpdateError("Unsafe update journal path")
             path = self.root / name
             self._safe(path)
@@ -451,7 +452,8 @@ class PublicUpdater:
         if state == "confirmed":
             confirmed_version = _marker(self.app)
             self._set_installed_version(confirmed_version)
-            self._remove(backup)
+            if not journal.get("retain_backup"):
+                self._remove(backup)
             self._remove(stage)
             self.journal.unlink()
             return {"recovered": True, "rolled_back": False}

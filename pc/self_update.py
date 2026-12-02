@@ -1,0 +1,366 @@
+"""Explicit Windows release updates; stdlib only, no Steam/game process control.
+
+Downloads and every redirect are restricted to the project's GitHub path or
+objects.githubusercontent.com. A checksum is required, including offline use.
+The detached helper reuses public_update's service start and health handshake.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import ssl
+import subprocess
+import tempfile
+import time
+import urllib.parse
+import urllib.request
+import uuid
+import zipfile
+
+from public_update import (PublicUpdater, UpdateError, MAX_DOWNLOAD, _is_link,
+                           _marker, _write_json, wait_for_pid)
+
+
+def verify_sha256_file(zip_path, sha256_path):
+    """Return True or raise; accept a digest alone or sha256sum's named form."""
+    zip_path, sha256_path = Path(zip_path), Path(sha256_path)
+    if sha256_path.stat().st_size > 4096:
+        raise ValueError('Checksum file exceeds size limit')
+    text = sha256_path.read_text(encoding='ascii')
+    match = re.fullmatch(r'([0-9a-fA-F]{64})(?:[ \t]+\*?([^\r\n]+))?\r?\n?', text)
+    if not match or (match[2] is not None and match[2] != zip_path.name):
+        raise ValueError('Missing or malformed SHA-256 checksum')
+    digest = hashlib.sha256()
+    with zip_path.open('rb') as stream:
+        for chunk in iter(lambda: stream.read(65536), b''):
+            digest.update(chunk)
+    if not hmac.compare_digest(digest.hexdigest(), match[1].lower()):
+        raise ValueError('SHA-256 checksum mismatch')
+    return True
+
+
+def _safe_tree(path):
+    """Reject symlinks and Windows junctions before copying/removing any tree."""
+    path = Path(path).absolute()
+    for parent in (path, *path.parents):
+        if _is_link(parent):
+            raise ValueError('Update path contains a link or junction')
+    if path.is_dir():
+        for base, dirs, files in os.walk(path, followlinks=False):
+            if any(_is_link(Path(base) / name) for name in dirs + files):
+                raise ValueError('Installation contains a link or junction')
+    return path
+
+
+def _remove_tree(path):
+    path = _safe_tree(path)
+    if path.exists():
+        if not path.is_dir():
+            raise ValueError('Expected an update directory')
+        shutil.rmtree(path)
+
+
+def _preserve_user_data(source, destination):
+    # Normal releases keep data beside app/. Also preserve legacy/portable data
+    # stored inside app/. Release defaults must never overwrite existing values.
+    for item in source.iterdir():
+        key = item.name.casefold()
+        if key not in {'data', 'cache', 'resume_notes.json', 'settings', 'settings.json',
+                       'config.json', 'preferences.json'}:
+            continue
+        output = destination / item.name
+        # Windows names are case insensitive; handle the same collision on Linux.
+        for old in list(destination.iterdir()):
+            if old.name.casefold() == key:
+                if old.is_dir():
+                    shutil.rmtree(old)
+                else:
+                    old.unlink()
+        if item.is_dir():
+            shutil.copytree(item, output)
+        else:
+            shutil.copy2(item, output)
+
+
+def _inspect(zip_path, target):
+    validator = PublicUpdater.__new__(PublicUpdater)
+    validator.app = target
+    digest = hashlib.sha256()
+    with Path(zip_path).open('rb') as stream:
+        for block in iter(lambda: stream.read(65536), b''):
+            digest.update(block)
+    try:
+        # Includes Windows path aliases, symlinks, duplicates, size limits,
+        # required files and public/newer RELEASE.json validation.
+        name = re.fullmatch(r'continue-pc-(\d+\.\d+\.\d+)\.zip', Path(zip_path).name)
+        return validator._inspect(Path(zip_path), digest.hexdigest(), expected_version=name[1] if name else None)
+    except UpdateError as error:
+        raise ValueError(str(error)) from error
+
+
+def stage_update_zip(zip_path, sha256_path, target_dir, *, _journal=None):
+    """Verify, prepare a clean tree, preserve data, and swap; retain target.prev.
+
+    No installation files change until extraction and data copies succeed.
+    Any failed rename restores the old tree. Call with the service stopped.
+    """
+    verify_sha256_file(zip_path, sha256_path)
+    target = _safe_tree(target_dir)
+    if not target.is_dir() or target == target.parent:
+        raise ValueError('Existing installation directory required')
+    backup = _safe_tree(target.with_name(target.name + '.prev'))
+    version, files = _inspect(zip_path, target)
+    stage = Path(tempfile.mkdtemp(prefix=target.name + '.next-', dir=target.parent))
+    moved = False
+    try:
+        with zipfile.ZipFile(zip_path) as archive:
+            for relative, archived in files:
+                path = stage.joinpath(*relative.split('/'))
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with archive.open(archived) as source, path.open('xb') as output:
+                    shutil.copyfileobj(source, output, 65536)
+        # Refuse a replaced/changed download before selecting any extracted code.
+        verify_sha256_file(zip_path, sha256_path)
+        _preserve_user_data(target, stage)
+        _remove_tree(backup)
+        journal = {'state': 'prepared', 'stage': stage.name, 'backup': backup.name,
+                   'current': _marker(target), 'next': version, 'nonce': uuid.uuid4().hex,
+                   'retain_backup': True}
+        if _journal:
+            _write_json(_journal, journal)
+        os.replace(target, backup)
+        moved = True
+        if _journal:
+            journal['state'] = 'backed_up'
+            _write_json(_journal, journal)
+        os.replace(stage, target)
+        if _journal:
+            journal['state'] = 'swapped'
+            _write_json(_journal, journal)
+        return {'ok': True, 'version': version}
+    except BaseException:
+        if moved:
+            # The second rename either succeeded atomically or left no target.
+            if target.exists():
+                _remove_tree(target)
+            os.replace(backup, target)
+        if _journal:
+            _journal.unlink(missing_ok=True)
+        raise
+    finally:
+        _remove_tree(stage)
+
+
+def rollback_update(target_dir):
+    """Restore target.prev without deleting the active tree before the rename."""
+    target = _safe_tree(target_dir)
+    backup = _safe_tree(target.with_name(target.name + '.prev'))
+    if not backup.is_dir():
+        raise ValueError('Previous installation is unavailable')
+    _marker(backup)
+    if target.is_dir():
+        _preserve_user_data(target, backup)
+    displaced = target.with_name(target.name + '.failed-' + uuid.uuid4().hex)
+    moved = False
+    try:
+        if target.exists():
+            os.replace(target, displaced)
+            moved = True
+        os.replace(backup, target)
+    except BaseException:
+        if moved:
+            os.replace(displaced, target)
+        raise
+    if moved:
+        _remove_tree(displaced)
+    return {'ok': True, 'version': _marker(target)}
+
+
+def _url(value):
+    if not isinstance(value, str) or any(ord(c) <= 32 for c in value) or '\\' in value:
+        raise ValueError('Invalid release URL')
+    try:
+        parsed = urllib.parse.urlsplit(value)
+        path = urllib.parse.unquote(parsed.path)
+        if (parsed.scheme != 'https' or parsed.port not in (None, 443)
+                or parsed.username or parsed.password or parsed.fragment
+                or parsed.hostname not in {'github.com', 'objects.githubusercontent.com'}
+                or (parsed.hostname == 'github.com' and not path.startswith('/Alexsander720/continue/'))
+                or '%' in path or '\\' in path or any(p in ('.', '..') for p in path.split('/'))):
+            raise ValueError()
+    except ValueError:
+        raise ValueError('Release download requires an approved HTTPS GitHub URL') from None
+    return value
+
+
+class _Redirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, response, code, message, headers, newurl):
+        _url(newurl)
+        return super().redirect_request(request, response, code, message, headers, newurl)
+
+
+METADATA_URL = 'https://api.github.com/repos/Alexsander720/continue/releases/latest'
+
+
+def _fetch_release(url, limit):
+    # Only release discovery may contact the exact API endpoint. The checksum
+    # fetched during check() must obey the same policy as the later ZIP download.
+    if url != METADATA_URL:
+        _url(url)
+    opener = urllib.request.build_opener(_Redirect(), urllib.request.HTTPSHandler(context=ssl.create_default_context()))
+    request = urllib.request.Request(url, headers={'User-Agent': 'Continue-PC', 'Accept': 'application/vnd.github+json'})
+    with opener.open(request, timeout=20) as response:
+        if response.geturl() != METADATA_URL:
+            _url(response.geturl())
+        data = response.read(limit + 1)
+        if len(data) > limit:
+            raise ValueError('Release metadata exceeds size limit')
+        return data
+
+
+def _download(url, destination, limit):
+    _url(url)
+    opener = urllib.request.build_opener(_Redirect(), urllib.request.HTTPSHandler(context=ssl.create_default_context()))
+    request = urllib.request.Request(url, headers={'User-Agent': 'Continue-PC'})
+    deadline = time.monotonic() + 120
+    with opener.open(request, timeout=20) as response, destination.open('xb') as output:
+        _url(response.geturl())
+        length = response.headers.get('Content-Length')
+        if length and (not length.isdigit() or int(length) > limit):
+            raise ValueError('Release download exceeds size limit')
+        total = 0
+        while True:
+            if time.monotonic() >= deadline:
+                raise ValueError('Release download timed out')
+            block = response.read(min(65536, limit + 1 - total))
+            if not block:
+                break
+            total += len(block)
+            if total > limit:
+                raise ValueError('Release download exceeds size limit')
+            output.write(block)
+
+
+def download_verified_release(release_info, staging_dir):
+    """Download both assets; return (zip_path, checksum_path) only after verification."""
+    url = _url(release_info.get('url'))
+    sha_url = _url(release_info.get('sha256_url'))
+    name = urllib.parse.unquote(urllib.parse.urlsplit(url).path.rsplit('/', 1)[-1])
+    if not re.fullmatch(r'continue-pc-\d+\.\d+\.\d+\.zip', name):
+        raise ValueError('Unexpected PC release asset name')
+    version = release_info.get('latest') or release_info.get('version')
+    if version and name != 'continue-pc-' + str(version) + '.zip':
+        raise ValueError('Release version and asset name disagree')
+    folder = _safe_tree(staging_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    # A private unique subdirectory prevents concurrent or stale-file collisions.
+    work = Path(tempfile.mkdtemp(prefix='release-', dir=folder))
+    archive, checksum = work / name, work / (name + '.sha256')
+    try:
+        _download(sha_url, checksum, 4096)
+        _download(url, archive, MAX_DOWNLOAD)
+        verify_sha256_file(archive, checksum)
+        expected = release_info.get('sha256')
+        if expected and not hmac.compare_digest(hashlib.sha256(archive.read_bytes()).hexdigest(), str(expected).lower()):
+            raise ValueError('Release metadata checksum mismatch')
+        return archive, checksum
+    except BaseException:
+        _remove_tree(work)
+        raise
+
+
+class VerifiedUpdater(PublicUpdater):
+    """Existing service lifecycle with the explicit verified-swap implementation."""
+
+    def __init__(self, root, *, fetch=None, clock=None):
+        super().__init__(root, fetch=fetch or _fetch_release, clock=clock)
+
+    def apply_verified(self, archive, checksum, *, start=None, health=None, stop=None):
+        start, health, stop = start or self._start, health or self._health, stop or self._stop
+        with self._lock():
+            self._recover(stop, start, health)
+            current = _marker(self.app)
+            verify_sha256_file(archive, checksum)
+            _inspect(archive, self.app)
+            nonce = uuid.uuid4().hex
+            try:
+                result = stage_update_zip(archive, checksum, self.app, _journal=self.journal)
+                start(self.app, nonce, result['version'])
+                if not health(nonce, result['version']):
+                    raise UpdateError('Updated service did not become ready')
+                self._set_installed_version(result['version'])
+                journal = json.loads(self.journal.read_text(encoding='utf-8'))
+                journal['state'] = 'confirmed'
+                _write_json(self.journal, journal)
+                self.journal.unlink()
+                return {**result, 'restarted': True, 'error': None}
+            except Exception:
+                if self.journal.exists():
+                    restored = self._recover(stop, start, health)
+                    return {'ok': False, 'version': restored['version'], 'restarted': True,
+                            'error': 'Update failed; previous installation restored'}
+                stop()
+                if _marker(self.app) != current:
+                    rollback_update(self.app)
+                nonce = uuid.uuid4().hex
+                start(self.app, nonce, current)
+                restarted = bool(health(nonce, current))
+                return {'ok': False, 'version': current, 'restarted': restarted,
+                        'error': 'Update failed; previous installation restored'}
+
+    def spawn_verified_helper(self, archive, checksum, *, wait_pid):
+        verify_sha256_file(archive, checksum)
+        _inspect(archive, self.app)
+        recovery = self.root / 'update-helper.py'
+        if _is_link(recovery) or self.journal.exists():
+            raise ValueError('Update recovery is pending or unsafe')
+        shutil.copyfile(Path(__file__).with_name('public_update.py'), recovery)
+        # Both trusted local modules live outside app/ while it is renamed.
+        helper = Path(tempfile.mkdtemp(prefix='self-update-', dir=self.root))
+        for name in ('self_update.py', 'public_update.py'):
+            shutil.copyfile(Path(__file__).with_name(name), helper / name)
+        options = {'cwd': str(self.root), 'stdin': subprocess.DEVNULL,
+                   'stdout': subprocess.DEVNULL, 'stderr': subprocess.DEVNULL}
+        if os.name == 'nt':
+            options['creationflags'] = subprocess.CREATE_NO_WINDOW
+        return subprocess.Popen([self._pythonw(), str(helper / 'self_update.py'),
+            '--root', str(self.root), '--archive', str(archive), '--checksum', str(checksum),
+            '--wait-pid', str(wait_pid)], **options)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--root', required=True, type=Path)
+    parser.add_argument('--archive', required=True, type=Path)
+    parser.add_argument('--checksum', required=True, type=Path)
+    parser.add_argument('--wait-pid', required=True, type=int)
+    args = parser.parse_args(argv)
+    updater = VerifiedUpdater(args.root)
+    waited = False
+    try:
+        wait_for_pid(args.wait_pid)
+        waited = True
+        result = updater.apply_verified(args.archive, args.checksum)
+    except Exception:
+        restarted = False
+        # Prevalidation may fail after service exit (for example a removed ZIP).
+        if waited and updater._child is None:
+            try:
+                version, nonce = _marker(updater.app), uuid.uuid4().hex
+                updater._start(updater.app, nonce, version)
+                restarted = updater._health(nonce, version)
+            except Exception:
+                pass
+        result = {'ok': False, 'version': None, 'restarted': restarted, 'error': 'PC update failed'}
+    _write_json(updater.root / 'update-result.json', {**result, 'at': updater.clock()})
+    return 0 if result['ok'] else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

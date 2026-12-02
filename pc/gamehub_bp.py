@@ -392,7 +392,7 @@ class Backend:
     PUBLIC = {'get_card', 'get_about', 'get_hltb', 'get_settings', 'set_setting', 'set_game_bg', 'get_power',
               'get_aliases', 'get_music_map', 'get_music_files', 'get_status', 'set_lang', 'get_media_status',
               'set_game_source', 'refresh_media', 'set_media_context', 'clear_media_cache', 'install_ytdlp',
-              'check_update', 'preview_tester_report', 'save_tester_report', 'ensure_blank_movie', 'get_protondb', 'get_theme',
+              'check_update', 'apply_pc_update', 'pc_update_status', 'preview_tester_report', 'save_tester_report', 'ensure_blank_movie', 'get_protondb', 'get_theme',
               'get_card_fields', 'get_pc_media_status', 'media_job_status', 'update_music_loader',
               'get_resume_note', 'set_resume_note', 'get_universal_facts', 'collect_save_request_bundle'}
 
@@ -400,6 +400,9 @@ class Backend:
         self.config = config
         self.gate = threading.RLock()  # shared settings mutations are ordered
         self.theme_gate = threading.Lock()
+        self.update_gate = threading.Lock()
+        self.update_status = {'ok': False, 'version': config.version, 'restarted': False, 'error': None, 'pending': False}
+        self.stop_event = None
         backend = self
         stub = types.ModuleType('decky')
         stub.DECKY_PLUGIN_RUNTIME_DIR, stub.logger = str(config.data), log
@@ -679,10 +682,11 @@ class Backend:
 
             async def check_update(self, force=False):
                 if not is_windows():
-                    return {'available': False, 'current': config.version, 'latest': None,
+                    return {'platform': 'pc', 'available': False, 'current': config.version, 'latest': None,
                             'message': 'Update Linux manually with install_linux.sh'}
-                from public_update import PublicUpdater
-                return await asyncio.get_running_loop().run_in_executor(None, lambda: PublicUpdater(config.root).check(bool(force)))
+                from self_update import VerifiedUpdater
+                result = await asyncio.get_running_loop().run_in_executor(None, lambda: VerifiedUpdater(config.root).check(bool(force)))
+                return {**result, 'platform': 'pc'}
 
         self.plugin = PCPlugin()
         self.loop = asyncio.new_event_loop()
@@ -706,6 +710,13 @@ class Backend:
     def call(self, method, args, internal=False):
         if not isinstance(args, list) or len(args) > 8 or (not internal and method not in self.PUBLIC):
             raise ValueError('Unknown public method or invalid arguments')
+        if method in ('apply_pc_update', 'pc_update_status'):
+            if args:
+                raise ValueError('Update methods take no arguments')
+            if method == 'apply_pc_update':
+                return self.apply_pc_update()
+            with self.update_gate:
+                return dict(self.update_status)
         if hasattr(self, 'customization') and method in self.customization.METHODS:
             result = self.customization.call(method, args)
             json.dumps(result, allow_nan=False)
@@ -732,6 +743,42 @@ class Backend:
             except concurrent.futures.TimeoutError:
                 future.cancel()
                 raise
+
+    def apply_pc_update(self):
+        """Explicit RPC only. Preparation is polled so a slow download cannot time out the UI."""
+        with self.update_gate:
+            if self.update_status.get('pending') or self.update_status.get('prepared'):
+                return dict(self.update_status)
+            if not is_windows() or self.stop_event is None:
+                return {'ok': False, 'version': self.config.version, 'restarted': False, 'error': 'PC update unavailable'}
+            self.update_status = {'ok': True, 'version': self.config.version, 'restarted': False, 'error': None, 'pending': True}
+
+        def prepare():
+            try:
+                from self_update import VerifiedUpdater, download_verified_release
+                updater = VerifiedUpdater(self.config.root)
+                info = updater.check(force=True)
+                if not info.get('available') or info.get('error') or not info.get('sha256_url'):
+                    raise ValueError('No verified newer release')
+                archive, checksum = download_verified_release(info, self.config.root / 'downloads')
+                if self.stop_event.is_set():
+                    raise ValueError('Service is stopping')
+                updater.spawn_verified_helper(archive, checksum, wait_pid=os.getpid())
+                with self.update_gate:
+                    self.update_status = {'ok': True, 'version': info['latest'], 'restarted': False,
+                                          'error': None, 'pending': False, 'prepared': True}
+                # Give the bridge time to acknowledge preparation before exiting.
+                timer = threading.Timer(2, self.stop_event.set)
+                timer.daemon = True
+                timer.start()
+            except Exception as error:
+                log.warning('Explicit PC update failed (%s)', type(error).__name__)
+                with self.update_gate:
+                    self.update_status = {'ok': False, 'version': self.config.version, 'restarted': False,
+                                          'error': 'PC update could not be verified or prepared', 'pending': False}
+        threading.Thread(target=prepare, name='explicit-update', daemon=True).start()
+        with self.update_gate:
+            return dict(self.update_status)
 
     def close(self):
         try:
@@ -963,6 +1010,7 @@ def _serve_locked(config, stop_event=None):
     worker.start()
     try:
         backend = Backend(config)
+        backend.stop_event = stop_event
         from resume_notes import ResumeNotes as _ResumeNotes
         server.notes = _ResumeNotes(str(config.data / 'resume_notes.json'))
         from public_theme_cdp import ThemeInjector
@@ -978,14 +1026,14 @@ def _serve_locked(config, stop_event=None):
 
         def update_tick():
             try:
-                update_once(config, backend, stop_event)
+                from self_update import VerifiedUpdater
+                VerifiedUpdater(config.root).check()
             except Exception as error:
                 log.info('Update deferred (%s)', type(error).__name__)
             finally:
                 update_busy.clear()
 
-        # The public automatic updater installs Windows packages and lifecycle tasks.
-        # Linux installs are updated explicitly by rerunning install_linux.sh.
+        # Background checks notify only. Installation requires apply_pc_update.
         next_update = time.monotonic() + 60 if is_windows() else float('inf')
         url_seen = None
         while not stop_event.is_set():
