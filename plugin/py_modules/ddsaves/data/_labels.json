@@ -1152,6 +1152,24 @@
       "pt-br": "Calor",
       "zh-cn": "热度",
       "uk": "Heat"
+    },
+    "cells_earned": {
+      "en": "Cells earned",
+      "ru": "Получено клеток",
+      "uk": "Отримано клітин",
+      "de": "Gesammelte Zellen",
+      "es": "Células obtenidas",
+      "pt-br": "Células obtidas",
+      "zh-cn": "获得细胞"
+    },
+    "gold_earned": {
+      "en": "Gold earned",
+      "ru": "Получено золота",
+      "uk": "Отримано золота",
+      "de": "Gesammeltes Gold",
+      "es": "Oro obtenido",
+      "pt-br": "Ouro obtido",
+      "zh-cn": "获得金币"
     }
   },
   "legacy": {

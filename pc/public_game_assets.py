@@ -29,7 +29,7 @@ ALLOWED_APPIDS = frozenset({
     367520, 2950340, 245280, 1809540, 1092790, 391540, 646570, 424840,
     2149010, 860510, 2651280, 2129530, 108710, 524220, 532210, 2420110,
     1903340, 2172010, 2124490, 1689620, 1426210, 990080, 1874000, 2322010,
-    1145360, 413150,
+    1145360, 413150, 588650,
     2531310, 1659420, 541570, 4358690, 1313140, 504230, 1091500,
     1778820, 1850570, 3280350,  # Visual assets only; does not enable gated save readers.
 })
@@ -46,6 +46,21 @@ _NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.\-]*")
 # RU/EN/UK label -> stable fact id (from ddsaves/data/_labels.json labels+legacy).
 # Generated 2026-10-14 from owner-active _labels.json; embedded so runtime reads no owner files.
 _RU_TO_ID = {
+    'Cells earned': 'cells_earned',
+    'Получено клеток': 'cells_earned',
+    'Отримано клітин': 'cells_earned',
+    'Gesammelte Zellen': 'cells_earned',
+    'Células obtenidas': 'cells_earned',
+    'Células obtidas': 'cells_earned',
+    '获得细胞': 'cells_earned',
+    'Gold earned': 'gold_earned',
+    'Получено золота': 'gold_earned',
+    'Отримано золота': 'gold_earned',
+    'Gesammeltes Gold': 'gold_earned',
+    'Oro obtenido': 'gold_earned',
+    'Ouro obtido': 'gold_earned',
+    '获得金币': 'gold_earned',
+
     'Забеги': 'runs',
     'Забіги': 'runs',
     '逃脱尝试': 'runs',

@@ -34,6 +34,7 @@ from ddsaves import _common, cult_of_the_lamb as cotl
 # Explicit filenames exercise each reader's selection rules, not just missing files.
 READERS = {
     "hades": "Profile1.sav",
+    "dead_cells": "user_0.dat",
     "stardew_valley": "SaveGameInfo",
     "alan_wake": "savegame.aws",
     "cult_of_the_lamb": "meta_0.mp",
@@ -84,7 +85,7 @@ def _empty(card):
 def test_corpus_covers_every_shipped_public_reader():
     shipped = {p.stem for p in (MODULES / "ddsaves").glob("*.py")
                if not p.stem.startswith("_") and p.stem != "gvas"}
-    assert len(READERS) == 29
+    assert len(READERS) == 30
     assert set(READERS) == shipped
 
 
