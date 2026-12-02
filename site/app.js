@@ -160,6 +160,58 @@ async function typeTitle(el, text, seq) {
 const fmtNum = n => new Intl.NumberFormat(LOCALE[lang], { maximumFractionDigits: 1 }).format(n);
 const fmtDate = iso => new Intl.DateTimeFormat(LOCALE[lang], { day: "numeric", month: "short" }).format(new Date(iso + "T12:00:00"));
 
+function renderCustomizerFacts(g, bar) {
+  const order = g.facts.map((_, i) => i);
+  const vis = g.facts.map(() => true);
+  const cnts = g.facts.map(f => f.counter ? 0 : null);
+  function paint() {
+    bar.innerHTML = "";
+    order.forEach((fi, pos) => {
+      const f = g.facts[fi];
+      const d = document.createElement("div");
+      d.className = "gh-fact gh-fact-cust" + (vis[fi] ? "" : " cust-hidden");
+      d.innerHTML = glyphSvg(f.glyph || "book");
+      const content = document.createElement("div");
+      if (f.counter) {
+        const lbl = document.createElement("div"); lbl.className = "gh-fl"; lbl.textContent = L(f.l);
+        const row = document.createElement("div"); row.className = "cust-counter-row";
+        row.innerHTML = `<button class="cust-btn" data-p="${pos}" data-a="dec">${T("cust.counter.dec")}</button><span class="cust-cnt">${cnts[fi]}</span><button class="cust-btn" data-p="${pos}" data-a="inc">${T("cust.counter.inc")}</button>`;
+        content.append(lbl, row);
+      } else {
+        const lbl = document.createElement("div"); lbl.className = "gh-fl"; lbl.textContent = L(f.l);
+        const val = document.createElement("div"); val.className = "gh-fv";
+        if (!vis[fi]) { const s = document.createElement("s"); s.textContent = L(f.value); val.append(s); } else val.textContent = L(f.value);
+        content.append(lbl, val);
+      }
+      const ctrl = document.createElement("div"); ctrl.className = "cust-ctrl";
+      ctrl.innerHTML = `<button class="cust-eye" data-p="${pos}" data-a="toggle">${vis[fi] ? "●" : "○"}</button><button data-p="${pos}" data-a="up"${pos === 0 ? " disabled" : ""}>↑</button><button data-p="${pos}" data-a="down"${pos === order.length - 1 ? " disabled" : ""}>↓</button>`;
+      d.append(content, ctrl);
+      bar.append(d);
+      d.classList.add("in");
+    });
+  }
+  bar.onclick = e => {
+    const btn = e.target.closest(".gh-fact-cust button");
+    if (!btn) return;
+    const pos = +btn.dataset.p, fi = order[pos], a = btn.dataset.a;
+    if (a === "toggle") { vis[fi] = !vis[fi]; paint(); }
+    else if (a === "up" && pos > 0) { [order[pos - 1], order[pos]] = [order[pos], order[pos - 1]]; paint(); }
+    else if (a === "down" && pos < order.length - 1) { [order[pos + 1], order[pos]] = [order[pos], order[pos + 1]]; paint(); }
+    else if (a === "dec") { cnts[fi] = Math.max(0, cnts[fi] - 1); paint(); }
+    else if (a === "inc") { cnts[fi]++; paint(); }
+  };
+  paint();
+}
+
+function renderEcgFact(g, bar) {
+  const d = document.createElement("div");
+  d.className = "gh-fact gh-ecg";
+  const pct = g.hp_pct || 65;
+  d.innerHTML = `<svg class="ecg-svg" viewBox="0 0 300 60" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path class="ecg-path" d="M0,30 L38,30 L45,26 L52,30 L57,33 L63,8 L68,46 L73,30 L84,20 L93,30 L150,30 L188,30 L195,26 L202,30 L207,33 L213,8 L218,46 L223,30 L234,20 L243,30 L300,30" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><div><div class="gh-fl">HP</div><div class="gh-fv">${pct}%</div></div>`;
+  d.classList.add("in");
+  bar.append(d);
+}
+
 function renderGame(i, opt = {}) {
   const g = GAMES[i], tx = gameText(g), seq = ++renderSeq, st = STORE[g.id] || {};
   const displayName = typeof g.name === "object" ? L(g.name) : (g.name || "");
@@ -182,6 +234,10 @@ function renderGame(i, opt = {}) {
   if (opt.soft) $("#ghTitle").textContent = tx.title || ""; else typeTitle($("#ghTitle"), tx.title, seq);
 
   const bar = $("#ghFacts"); bar.innerHTML = "";
+  if (g.customizer) {
+    renderCustomizerFacts(g, bar);
+  } else {
+  bar.onclick = null;
   g.facts.forEach((f, k) => {
     const d = document.createElement("div"); d.className = "gh-fact";
     d.innerHTML = (f.glyph ? glyphSvg(f.glyph) : `<img src="${media(g, f.icon)}" alt="">`) + `<div><div class="gh-fl"></div><div class="gh-fv"></div></div>`;
@@ -237,6 +293,8 @@ function renderGame(i, opt = {}) {
       makeEditRow("udemo.ctrl.label", tx.controls || "", "udemo.ctrl.placeholder", "cards",
         opt.soft ? 0 : 820)
     );
+  }
+  if (g.ecg) renderEcgFact(g, bar);
   }
 
   const h = T("s.h"), cells = st.last ? [[T("s.last"), fmtDate(st.last)]] : [];
@@ -668,6 +726,27 @@ async function runReel(L0) {
   await sleep(3800);
   window.__reelDone = true;
 }
+
+/* ── v0.2.0 section ─────────────────────────────── */
+const v020Counter = $("#v020Counter");
+let v020Count = 0;
+if (v020Counter) {
+  const cDec = $("#v020CntDec"), cInc = $("#v020CntInc");
+  if (cDec) cDec.onclick = () => { v020Count = Math.max(0, v020Count - 1); v020Counter.textContent = v020Count; };
+  if (cInc) cInc.onclick = () => { v020Count++; v020Counter.textContent = v020Count; };
+}
+const jsonCode = $("#v020JsonCode");
+if (jsonCode && typeof V020_JSON !== "undefined") jsonCode.textContent = V020_JSON;
+const jsonCopy = $("#v020JsonCopy");
+if (jsonCopy) jsonCopy.onclick = () => {
+  if (typeof V020_JSON === "undefined") return;
+  navigator.clipboard.writeText(V020_JSON).then(() => {
+    jsonCopy.textContent = T("json.copied");
+    setTimeout(() => { jsonCopy.textContent = T("json.copy"); }, 1800);
+  }).catch(() => {});
+};
+const sfwToggle = $("#sfwDemoToggle"), sfwScreen = $("#sfwScreen");
+if (sfwToggle && sfwScreen) sfwToggle.onchange = () => sfwScreen.classList.toggle("active", sfwToggle.checked);
 
 // старт
 setDevice(device, false);

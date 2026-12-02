@@ -511,6 +511,8 @@ const GAMES = [
     "name": "SILENT HILL 2",
     "accent": "#8f9e96",
     "bg": "publisher",
+    "ecg": true,
+    "hp_pct": 65,
     "facts": [
       {
         "glyph": "book",
@@ -774,6 +776,23 @@ const GAMES = [
     "ru": { "kicker": "Где остановился", "title": "Земли Ягнёнка", "sub": "Построй Храм" }
   },
   {
+    "id": "customizer_demo",
+    "name": { "en": "Card Layout Customizer", "uk": "Конструктор карток", "ru": "Конструктор карточек" },
+    "accent": "#7ab8d9",
+    "bg": "none",
+    "customizer": true,
+    "en": { "kicker": "v0.2.0 · try it live", "title": "Per-Game Card Layout" },
+    "uk": { "kicker": "v0.2.0 · спробуй зараз", "title": "Конструктор карток" },
+    "ru": { "kicker": "v0.2.0 · попробуй сейчас", "title": "Конструктор карточек" },
+    "facts": [
+      { "glyph": "heart", "l": { "en": "HP", "uk": "HP", "ru": "HP" }, "value": "65%" },
+      { "glyph": "book", "l": { "en": "Chapter", "uk": "Розділ", "ru": "Глава" }, "value": "3 / 7" },
+      { "glyph": "coins", "l": { "en": "Gold", "uk": "Золото", "ru": "Золото" }, "value": "1 340" },
+      { "glyph": "relic", "l": { "en": "Boss attempts", "uk": "Спроби на боса", "ru": "Попытки на босса" }, "value": 0, "counter": true }
+    ],
+    "snapshot": null
+  },
+  {
     "id": "universal_demo",
     "name": { "en": "Any Steam Game (Universal Card)", "uk": "Будь-яка гра Steam (Унів. картка)", "ru": "Любая игра Steam (Унив. карточка)" },
     "accent": "#7ab8d9",
@@ -879,6 +898,17 @@ const TERM = {
     ["done", "✓ games/nine_sols готова — открывай pull request"],
   ],
 };
+
+const V020_JSON = `{
+  "game": "My Game",
+  "appid": 123456,
+  "save_glob": "saves/*.sav",
+  "encoding": "utf-8",
+  "fields": [
+    { "key": "level", "path": "$.player.level",   "label": "Level" },
+    { "key": "gold",  "path": "$.inventory.gold",  "label": "Gold"  }
+  ]
+}`;
 
 const STR = {
   en: {
@@ -1045,7 +1075,31 @@ const STR = {
     "cl.016v": "0.1.6",
     "cl.016": "<li>Blank cards on Decky 3.3.1 fixed: Decky's bundled Python has no xml module, and one import broke every card</li><li>Save readers run in a bubblewrap sandbox on the Deck: read-only access to that game's save folders, no network, 10-second timeout</li><li><b>Graveyard Keeper 2</b> added (24th public reader), the first reader written by the community, by @Guacam-Ole: day, graveyard quality, church quality, happiness</li><li>Desktop Linux fix, also from @Guacam-Ole</li>",
     "q7": "Is the demo showing live progress?",
-    "a7": "No. Each demo card is a fixed snapshot of one real save, the author's or a community upload, and the source is credited under the screen. The Stock Steam view is a drawn illustration of the plain game page, not a screenshot. Reader fields are locked by EN/UK/RU golden tests when a research save is available. Games marked “fixture unavailable” have no public test save in the repository yet.",
+    "a7": "No. Each demo card is a fixed snapshot of one real save, the author's or a community upload, and the source is credited under the screen. The Stock Steam view is a drawn illustration of the plain game page, not a screenshot. Reader fields are locked by EN/UK/RU golden tests when a research save is available. Games marked 'fixture unavailable' have no public test save in the repository yet.",
+    // v0.2.0 showcase
+    "nav.v020": "v0.2.0",
+    "v020.kicker": "What's coming",
+    "v020.h2": "v0.2.0 Highlights",
+    "v020.p": "Per-game card layout editor, declarative community JSON readers, opt-in SFW mode, TEKKEN 8 ranked card, and cleaner video source handling — try the customizer live in the demo above.",
+    "v020.f1.t": "Per-Game Card Customizer",
+    "v020.f1.p": "Toggle individual facts on or off, reorder with ↑ / ↓, add custom +1 / −1 counters (e.g., boss attempts) — all saved to <code>card_layout.py</code> per game. Try it in the demo card above.",
+    "v020.f2.t": "Community JSON Readers",
+    "v020.f2.p": "Drop a safe declarative JSON file — no Python execution. The runtime resolves JSONPath fields against the save and renders the card. Zero attack surface for community contributors.",
+    "v020.f3.t": "Opt-in SFW Mode (18+)",
+    "v020.f3.p": "Games tagged 18+ on Steam show a static banner from the Store instead of a live gameplay background, keeping the experience clean on shared screens.",
+    "v020.f4.t": "TEKKEN 8 Ranked Card",
+    "v020.f4.p": "Off by default, zero network activity until you opt in. Fetches your rank via Wavu Wank API when enabled — a clear toggle in the ⋯ menu.",
+    "v020.f4.viz": "off by default",
+    "v020.f5.t": "Video Source Note",
+    "v020.f5.p": "Continue? never launches games in the background. The animated background is always your Steam Game Recording or the game's store trailer — always declared, always your choice.",
+    "cust.toggle": "Show / hide",
+    "cust.up": "Move up",
+    "cust.down": "Move down",
+    "cust.counter.dec": "−1",
+    "cust.counter.inc": "+1",
+    "json.copy": "Copy",
+    "json.copied": "Copied!",
+    "sfw.label": "SFW Mode",
   },
 
   uk: {
@@ -1213,6 +1267,30 @@ const STR = {
     "cl.016": "<li>Виправлено порожні картки в Decky 3.3.1: у вбудованому Python Decky немає модуля xml, і один імпорт ламав усі картки</li><li>Читачі сейвів на Deck працюють у пісочниці bubblewrap: лише читання тек із сейвами цієї гри, без мережі, тайм-аут 10 секунд</li><li>Додано <b>Graveyard Keeper 2</b> (24-й публічний читач), перший читач від спільноти, автор @Guacam-Ole: день, якість кладовища, якість церкви, щастя</li><li>Виправлення для десктопного Linux, теж від @Guacam-Ole</li>",
     "q7": "Демо показує живий прогрес?",
     "a7": "Ні. Кожна картка демо це фіксований знімок одного справжнього сейву, автора або зі спільноти, а джерело підписане під екраном. Вигляд «Звичайний Steam» це намальована ілюстрація звичайної сторінки гри, а не скриншот. Поля читачів закріплено EN/UK/RU golden-тестами, коли є дослідницький сейв. В ігор з позначкою «немає фікстури» поки немає публічного тестового сейву в репозиторії.",
+    // v0.2.0 showcase
+    "nav.v020": "v0.2.0",
+    "v020.kicker": "Що буде",
+    "v020.h2": "Що нового в v0.2.0",
+    "v020.p": "Редактор карток, декларативні JSON-читачі від спільноти, режим SFW, рейтингова картка TEKKEN 8 та чітке джерело відео — спробуй конструктор у демо вище.",
+    "v020.f1.t": "Конструктор карток",
+    "v020.f1.p": "Вмикай і вимикай факти, переміщуй ↑ / ↓, додавай лічильники +1 / −1 (спроби на боса) — все зберігається в <code>card_layout.py</code>. Спробуй у картці демо вище.",
+    "v020.f2.t": "Читачі Community JSON",
+    "v020.f2.p": "Поклади безпечний декларативний JSON-файл — Python не запускається. Рантайм сам розв'язує JSONPath і будує картку. Нульова поверхня атаки для контриб'юторів.",
+    "v020.f3.t": "Режим SFW (18+)",
+    "v020.f3.p": "Ігри з позначкою 18+ у Steam показують статичний банер із магазину замість живого відео, зберігаючи охайний вигляд на спільних екранах.",
+    "v020.f4.t": "Рейтингова картка TEKKEN 8",
+    "v020.f4.p": "Вимкнено за замовчуванням — ні мережевих запитів, доки не ввімкнеш. Після увімкнення бере ранг через Wavu Wank API.",
+    "v020.f4.viz": "вимкнено за замовч.",
+    "v020.f5.t": "Джерело відео",
+    "v020.f5.p": "Continue? ніколи не запускає ігри у фоні. Анімований фон — це твій запис Steam Game Recording або трейлер гри зі Steam.",
+    "cust.toggle": "Показати / приховати",
+    "cust.up": "Вгору",
+    "cust.down": "Вниз",
+    "cust.counter.dec": "−1",
+    "cust.counter.inc": "+1",
+    "json.copy": "Копіювати",
+    "json.copied": "Скопійовано!",
+    "sfw.label": "Режим SFW",
   },
 
   ru: {
@@ -1380,6 +1458,30 @@ const STR = {
     "cl.016": "<li>Исправлены пустые карточки в Decky 3.3.1: во встроенном Python у Decky нет модуля xml, и один импорт ломал все карточки</li><li>Читатели сейвов на Деке работают в песочнице bubblewrap: только чтение папок с сейвами этой игры, без сети, тайм-аут 10 секунд</li><li>Добавлена <b>Graveyard Keeper 2</b> (24-й публичный читатель), первый читатель от сообщества, автор @Guacam-Ole: день, качество кладбища, качество церкви, счастье</li><li>Исправление для десктопного Linux, тоже от @Guacam-Ole</li>",
     "q7": "Демо показывает живой прогресс?",
     "a7": "Нет. Каждая карточка демо это фиксированный снимок одного настоящего сейва, автора или из сообщества, а источник подписан под экраном. Вид «Обычный Steam» это нарисованная иллюстрация обычной страницы игры, а не скриншот. Поля читателей закреплены EN/UK/RU golden-тестами, когда есть исследовательский сейв. У игр с пометкой «нет фикстуры» пока нет публичного тестового сейва в репозитории.",
+    // v0.2.0 showcase
+    "nav.v020": "v0.2.0",
+    "v020.kicker": "Что будет",
+    "v020.h2": "Что нового в v0.2.0",
+    "v020.p": "Редактор карточек, декларативные JSON-читатели от сообщества, режим SFW, рейтинговая карточка TEKKEN 8 и чистое указание источника видео — попробуй конструктор в демо выше.",
+    "v020.f1.t": "Конструктор карточек",
+    "v020.f1.p": "Включай и выключай факты, переставляй ↑ / ↓, добавляй счётчики +1 / −1 (попытки на босса) — всё сохраняется в <code>card_layout.py</code>. Попробуй в карточке демо выше.",
+    "v020.f2.t": "Читатели Community JSON",
+    "v020.f2.p": "Положи безопасный декларативный JSON-файл — Python не запускается. Рантайм сам разрешает JSONPath и строит карточку. Нулевая поверхность атаки для контрибьюторов.",
+    "v020.f3.t": "Режим SFW (18+)",
+    "v020.f3.p": "Игры с пометкой 18+ в Steam показывают статичный баннер из магазина вместо живого видео, сохраняя чистый вид на общих экранах.",
+    "v020.f4.t": "Рейтинговая карточка TEKKEN 8",
+    "v020.f4.p": "Выключена по умолчанию — никаких сетевых запросов, пока не включишь. После включения берёт ранг через Wavu Wank API.",
+    "v020.f4.viz": "выключена по умолч.",
+    "v020.f5.t": "Источник видео",
+    "v020.f5.p": "Continue? никогда не запускает игры в фоне. Анимированный фон — это твоя запись Steam Game Recording или трейлер игры из Steam.",
+    "cust.toggle": "Показать / скрыть",
+    "cust.up": "Вверх",
+    "cust.down": "Вниз",
+    "cust.counter.dec": "−1",
+    "cust.counter.inc": "+1",
+    "json.copy": "Копировать",
+    "json.copied": "Скопировано!",
+    "sfw.label": "Режим SFW",
   },
 };
 

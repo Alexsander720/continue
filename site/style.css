@@ -811,3 +811,65 @@ nav.top .wordmark .wm-q{animation:none}
 .gh-editable-val{outline:none;min-height:1.4em;cursor:text;border-radius:4px;padding:1px 4px;margin:-1px -4px;word-break:break-word;transition:background .15s,box-shadow .15s}
 .gh-editable-val:empty::before{content:attr(data-placeholder);opacity:.38;pointer-events:none;font-style:italic}
 .gh-editable-val:focus{background:rgba(255,255,255,.08);box-shadow:0 0 0 1px rgba(255,255,255,.12)}
+/* ── ECG pulse: SILENT HILL 2 ── */
+.gh-ecg{align-items:center}
+.ecg-svg{width:100%;max-width:120px;height:40px;color:var(--accent,#8f9e96);flex-shrink:0}
+.ecg-path{stroke-dasharray:600;stroke-dashoffset:600;animation:ecgDraw 2.6s ease-in-out infinite}
+@keyframes ecgDraw{0%{stroke-dashoffset:600;opacity:1}65%{stroke-dashoffset:0;opacity:1}85%{stroke-dashoffset:0;opacity:.2}100%{stroke-dashoffset:600;opacity:.2}}
+@media(prefers-reduced-motion:reduce){.ecg-path{animation:none;stroke-dashoffset:0}}
+/* ── customizer demo card ── */
+.gh-fact-cust{display:flex;align-items:center;gap:6px;position:relative}
+.gh-fact-cust .cust-ctrl{display:flex;gap:2px;margin-left:auto;flex-shrink:0}
+.gh-fact-cust .cust-ctrl button{background:none;border:1px solid rgba(255,255,255,.18);border-radius:4px;color:inherit;cursor:pointer;font-size:11px;line-height:1;padding:2px 5px;opacity:.7;transition:opacity .15s,background .15s}
+.gh-fact-cust .cust-ctrl button:hover{opacity:1;background:rgba(255,255,255,.1)}
+.gh-fact-cust .cust-ctrl button:disabled{opacity:.25;cursor:default}
+.cust-eye{font-size:12px!important}
+.cust-hidden{opacity:.35}
+.cust-counter-row{display:flex;align-items:center;gap:4px}
+.cust-btn{background:none;border:1px solid rgba(255,255,255,.22)!important;border-radius:4px;color:inherit;cursor:pointer;font-size:13px!important;line-height:1;padding:1px 7px!important;opacity:.8!important;transition:opacity .15s,background .15s}
+.cust-btn:hover{opacity:1!important;background:rgba(255,255,255,.12)!important}
+.cust-cnt{min-width:24px;text-align:center;font-variant-numeric:tabular-nums}
+/* ── v0.2.0 viz placeholders ── */
+.viz-cust,.viz-json,.viz-sfw,.viz-tekken,.viz-src{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;font-size:12.5px}
+/* customizer preview rows */
+.cust-prev{display:flex;flex-direction:column;gap:4px}
+.cp-row{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:5px;background:rgba(255,255,255,.05)}
+.cp-vis{font-size:11px;width:14px;text-align:center;flex-shrink:0;color:var(--gold)}
+.cp-lbl{flex:1;font-size:12px;opacity:.7}
+.cp-val{font-size:12px;font-variant-numeric:tabular-nums}
+.cp-move{font-size:10px;opacity:.4;margin-left:auto}
+.cp-off .cp-vis{opacity:.45}
+.cp-off .cp-lbl{opacity:.35}
+.cp-strike{text-decoration:line-through;opacity:.45}
+.cp-counter-row .cp-val{display:flex;align-items:center;gap:4px}
+.cp-btn{background:none;border:1px solid rgba(255,255,255,.2);border-radius:3px;color:inherit;cursor:pointer;font-size:12px;line-height:1;padding:1px 5px}
+/* JSON block */
+.json-block{position:relative;background:rgba(0,0,0,.35);border-radius:7px;overflow:hidden}
+.json-pre{margin:0;padding:10px 12px;font-size:11px;line-height:1.6;overflow:auto;max-height:130px;color:var(--gold2)}
+.json-copy-btn{position:absolute;top:6px;right:6px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:5px;color:inherit;cursor:pointer;font-size:11px;padding:3px 8px;transition:background .15s}
+.json-copy-btn:hover{background:rgba(255,255,255,.18)}
+/* SFW demo */
+.sfw-demo{display:flex;flex-direction:column;gap:8px}
+.sfw-screen{background:rgba(255,255,255,.06);border-radius:7px;padding:10px 12px;display:flex;align-items:center;gap:8px;transition:background .2s}
+.sfw-screen.active{background:rgba(143,158,150,.2)}
+.sfw-banner-pill{font-size:10.5px;padding:2px 7px;border-radius:12px;background:rgba(255,255,255,.1);letter-spacing:.04em}
+.sfw-screen.active .sfw-banner-pill{background:#8f9e96;color:#000}
+.sfw-screen-label{font-size:12px;opacity:.7;flex:1}
+.sfw-row{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+.sfw-chk{position:absolute;opacity:0;width:0;height:0}
+.sfw-track{width:36px;height:20px;border-radius:10px;background:rgba(255,255,255,.15);flex-shrink:0;position:relative;transition:background .2s}
+.sfw-chk:checked~.sfw-track{background:var(--green,#4caf50)}
+.sfw-thumb{position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .2s}
+.sfw-chk:checked~.sfw-track .sfw-thumb{transform:translateX(16px)}
+.sfw-txt{font-size:12.5px;opacity:.8}
+/* TEKKEN demo */
+.tekken-demo{display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0}
+.tekken-off{font-size:11.5px;opacity:.6;text-align:center;padding:4px 8px;border:1px dashed rgba(255,255,255,.2);border-radius:6px}
+.tekken-icon{width:48px;height:48px;opacity:.55}
+/* Video source demo */
+.src-demo{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.src-icon{font-size:28px;line-height:1}
+.src-badges{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.src-badge{font-size:11px;padding:3px 8px;border-radius:12px;background:rgba(255,255,255,.1);letter-spacing:.03em}
+.src-rec{background:rgba(220,60,60,.25);color:#f88;font-weight:600}
+.src-or{font-size:11px;opacity:.45}
