@@ -213,9 +213,12 @@ def _default_out(home):
         for folder in ('B4BFCC3A-DB2C-424C-B029-7FE99A87C641', '374DE290-123F-4565-9164-39C4925E467B'):
             try:
                 directory = windows_known_folder(folder)
-                if directory:
+                # Skip a known-folder path that is outside the given home (e.g. an injected
+                # fixture home); this avoids spilling test archives to the real Desktop/Downloads
+                # on OneDrive-redirected setups where Desktop lives outside %USERPROFILE%.
+                if directory and directory.is_relative_to(home):
                     candidates.append(directory)
-            except (OSError, AttributeError):
+            except (OSError, AttributeError, ValueError):
                 pass
     candidates.extend(home / name for name in ('Desktop', 'Downloads'))
     for path in candidates:

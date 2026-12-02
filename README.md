@@ -73,6 +73,10 @@ Steam tells you which game you own and when you last played. Continue? adds the 
 - An optional brightness bar and a setting that avoids duplicating the separate Brightness Bar plugin.
 - Daily release checks. Decky is given the release ZIP and its matching SHA-256; Continue? does not replace its own files directly.
 - **Collect a developer report** in the `…` menu. You see the complete sanitized JSON before saving the ZIP.
+- **Universal Steam Card & Resume Notes.** Works for every game in Steam — even without a save reader. Shows offline last-played and total play time from your local Steam data, plus a personal note you write yourself (story context, controls reminder, anything). Stored locally, never uploaded.
+- **Quick Access save collection button.** One tap in Quick Access packs a save snapshot into a ZIP for game-reader community requests — no finder, no manual path copy.
+- **Verified 1-click PC self-updater** (`pc/self_update.py`). Downloads the release ZIP, verifies SHA-256, keeps a rollback copy, and replaces itself only on a clean match.
+- **Linux Desktop Big Picture installer** (`docs/install-linux.md`). One script sets up the service on desktop Linux Steam without Decky.
 
 The plugin reads saves and never writes them. Its display is based on the last save, so it may lag behind unsaved gameplay.
 
@@ -113,6 +117,7 @@ The fields below come from the committed golden snapshots. Values that are absen
 | :-: |---|---|
 | — | Alan Wake | place, chapter; coffee thermoses, chests, can pyramids, TV and radio shows, signs |
 | <img src="site/media/1903340/cover.jpg" width="40" alt=""> | Clair Obscur: Expedition 33 | place, chapter, objective; party levels, story progress, save time |
+| — | Cult of the Lamb | day count, followers, play time (stdlib AES-128-CBC + LZ4 + MessagePack, 7 languages) |
 | <img src="site/media/2322010/cover.jpg" width="40" alt=""> | God of War Ragnarök† | place, objective; hacksilver, play time, Nornir Chests, and Nine Realms favors (including journal Odin's Ravens) |
 | — | Graveyard Keeper 2 | day, graveyard quality, church quality and town happiness (community reader by `@Guacam-Ole`) |
 | <img src="site/media/367520/cover.jpg" width="40" alt=""> | Hollow Knight | place; completion, time, geo, masks, nail, spells, abilities, charms, grubs, dreamers |
@@ -175,7 +180,7 @@ The website is a curated demonstration, not a Steam connection:
 python tools/preview.py
 ```
 
-Open <http://127.0.0.1:8811/>. No Steam account or installed game is needed. The 20 interactive examples are fixed snapshots; the supported-reader catalog contains 24 public-alpha games.
+Open <http://127.0.0.1:8811/>. No Steam account or installed game is needed. The 20 interactive examples are fixed snapshots; the supported-reader catalog contains 25 public-alpha games.
 
 <a id="evidence"></a>
 
