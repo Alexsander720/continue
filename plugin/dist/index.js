@@ -2854,20 +2854,25 @@ function patchHomeLive() {
     if (typeof sfwSuppressed === "function" && sfwSuppressed(appid,card,settings)) { hide(); vwrap?.querySelector("video")?.pause(); stopMusic(true); return; }
     const v = vwrap.querySelector("video"), logo = panel.querySelector(".gh-hl-logo"), nm = panel.querySelector(".gh-hl-name");
     const rel = card ? pickVideo(card.media, card.bg_mode || "auto", livePolicy(settings, power, true), power.ac, !!card.standalone) : null;
-    if (!card || !rel) { hide(); v.removeAttribute("src"); v.removeAttribute("data-src"); return; }   // нет видео — обычная картинка Steam
-    const src = DATA + rel;
-    v.ontimeupdate = () => limitVideoWindow(v, card.media, rel, !!card.standalone);
-    v.onloadedmetadata = v.ontimeupdate;
-    if (v.getAttribute("data-src") !== src) {
-      v.style.opacity = "0"; v.setAttribute("data-src", src); v.src = src;
-      v.onplaying = () => { v.style.opacity = "1"; };
-      seekResume(v, src);
-      v.play().catch(() => {});
+    const lg = card?.media?.logo ? DATA + card.media.logo : null;
+    if (!card || (!rel && !lg)) { hide(); v.removeAttribute("src"); v.removeAttribute("data-src"); return; }   // нет ни видео, ни лого — обычная картинка Steam
+    if (rel) {
+      const src = DATA + rel;
+      v.ontimeupdate = () => limitVideoWindow(v, card.media, rel, !!card.standalone);
+      v.onloadedmetadata = v.ontimeupdate;
+      if (v.getAttribute("data-src") !== src) {
+        v.style.opacity = "0"; v.setAttribute("data-src", src); v.src = src;
+        v.onplaying = () => { v.style.opacity = "1"; };
+        seekResume(v, src);
+        v.play().catch(() => {});
+      }
+      vwrap.style.opacity = "1";
+    } else {
+      vwrap.style.opacity = "0"; v.pause(); v.removeAttribute("src"); v.removeAttribute("data-src");
     }
-    const lg = card.media?.logo ? DATA + card.media.logo : null;
     if (lg) { logo.style.display = "block"; nm.style.display = "none"; if (logo.getAttribute("src") !== lg) logo.src = lg; logo.onerror = () => { logo.style.display = "none"; nm.style.display = "block"; nm.textContent = name; }; }
     else { logo.style.display = "none"; nm.style.display = "block"; nm.textContent = name; }
-    vwrap.style.opacity = "1"; panel.style.opacity = "1";
+    panel.style.opacity = "1";
   };
   // музыка игры на главной: файл темы из Game Theme Music (data/…/music), плавно входит/выходит, сама не мешает странице игры
   const MUSIC = "http://127.0.0.1:1337/plugins/Game%20Theme%20Music/data/music/";
