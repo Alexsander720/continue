@@ -46,6 +46,13 @@ def _colorref_for_grade(grade: str) -> int:
     return _GRADE_COLORREF.get(str(grade or "").strip().lower(), _GRADE_COLORREF["achievement"])
 
 
+def _grade_badge(grade: str) -> str:
+    g = str(grade or "").strip().lower()
+    if g in ("platinum", "gold", "silver", "bronze"):
+        return g.upper()
+    return ""
+
+
 def show_windows_toast(
     title: str,
     subtitle: str = "",
@@ -67,14 +74,15 @@ def show_windows_toast(
     clean_sub = _clean(subtitle, 120)
     clean_hdr = _clean(header, 48) or "Trophy Unlocked"
     accent = _colorref_for_grade(grade)
+    badge = _grade_badge(grade)
     hold = max(0.3, min(float(duration_sec), 6.0))
 
     if blocking:
-        return _run_win32_toast(clean_hdr, clean_title, clean_sub, accent, hold)
+        return _run_win32_toast(clean_hdr, clean_title, clean_sub, accent, badge, hold)
 
     t = threading.Thread(
         target=_run_win32_toast,
-        args=(clean_hdr, clean_title, clean_sub, accent, hold),
+        args=(clean_hdr, clean_title, clean_sub, accent, badge, hold),
         daemon=True,
         name="continue-win-toast",
     )
@@ -82,7 +90,9 @@ def show_windows_toast(
     return True
 
 
-def _run_win32_toast(header: str, title: str, subtitle: str, accent_colorref: int, hold_sec: float) -> bool:
+def _run_win32_toast(
+    header: str, title: str, subtitle: str, accent_colorref: int, badge: str, hold_sec: float
+) -> bool:
     import ctypes
     from ctypes import wintypes
 
@@ -164,10 +174,18 @@ def _run_win32_toast(header: str, title: str, subtitle: str, accent_colorref: in
         user32.TranslateMessage.argtypes = [ctypes.POINTER(wintypes.MSG)]
         user32.DispatchMessageW.argtypes = [ctypes.POINTER(wintypes.MSG)]
         user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+        user32.SetWindowPos.argtypes = [
+            wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT,
+        ]
         user32.DestroyWindow.argtypes = [wintypes.HWND]
         user32.SystemParametersInfoW.argtypes = [wintypes.UINT, wintypes.UINT, wintypes.LPVOID, wintypes.UINT]
         gdi32.CreateSolidBrush.argtypes = [wintypes.COLORREF]
         gdi32.CreateSolidBrush.restype = wintypes.HBRUSH
+        gdi32.CreatePen.argtypes = [ctypes.c_int, ctypes.c_int, wintypes.COLORREF]
+        gdi32.CreatePen.restype = wintypes.HPEN
+        gdi32.Ellipse.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+        gdi32.RoundRect.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+        gdi32.Polygon.argtypes = [wintypes.HDC, ctypes.POINTER(wintypes.POINT), ctypes.c_int]
         gdi32.CreateFontW.argtypes = [
             ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
             wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD,
@@ -189,17 +207,33 @@ def _run_win32_toast(header: str, title: str, subtitle: str, accent_colorref: in
             right_edge = user32.GetSystemMetrics(0) or 1920
             bottom_edge = user32.GetSystemMetrics(1) or 1080
 
-        width, height = 390, 96
+        width, height = 424, 102
         margin = 22
         x = max(0, right_edge - width - margin)
         y = max(0, bottom_edge - height - margin)
+        SWP_NOACTIVATE = 0x0010
+        SWP_NOSIZE = 0x0001
+        SWP_NOZORDER = 0x0004
+        DT_RIGHT = 0x00000002
 
         bg_brush = gdi32.CreateSolidBrush(0x001D140E)       # dark slate #0e141d
-        border_brush = gdi32.CreateSolidBrush(0x003D2F24)   # subtle border
+        inner_disk = gdi32.CreateSolidBrush(0x00281E17)     # icon medallion fill
+        border_brush = gdi32.CreateSolidBrush(0x00443428)   # crisp dark-glass border
         accent_brush = gdi32.CreateSolidBrush(accent_colorref)
-        f_hdr = gdi32.CreateFontW(-12, 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI")
+        accent_pen = gdi32.CreatePen(0, 2, accent_colorref)
+        cup_pen = gdi32.CreatePen(0, 1, accent_colorref)
+        f_hdr = gdi32.CreateFontW(-11, 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI")
         f_title = gdi32.CreateFontW(-17, 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI")
         f_sub = gdi32.CreateFontW(-13, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI")
+
+        cup_pts = (wintypes.POINT * 6)(
+            wintypes.POINT(32, 36),
+            wintypes.POINT(54, 36),
+            wintypes.POINT(51, 51),
+            wintypes.POINT(45, 56),
+            wintypes.POINT(41, 56),
+            wintypes.POINT(35, 51),
+        )
 
         def wnd_proc(hwnd, msg, wparam, lparam):
             if msg == WM_ERASEBKGND:
@@ -210,26 +244,48 @@ def _run_win32_toast(header: str, title: str, subtitle: str, accent_colorref: in
                 if hdc:
                     full = wintypes.RECT(0, 0, width, height)
                     inner = wintypes.RECT(1, 1, width - 1, height - 1)
-                    bar = wintypes.RECT(0, 0, 6, height)
+                    bar = wintypes.RECT(0, 0, 5, height)
                     user32.FillRect(hdc, ctypes.byref(full), border_brush)
                     user32.FillRect(hdc, ctypes.byref(inner), bg_brush)
                     user32.FillRect(hdc, ctypes.byref(bar), accent_brush)
-                    gdi32.SetBkMode(hdc, TRANSPARENT)
 
+                    # Circular trophy medallion + metallic GDI trophy cup icon on the left
+                    old_b = gdi32.SelectObject(hdc, inner_disk)
+                    old_p = gdi32.SelectObject(hdc, accent_pen)
+                    gdi32.Ellipse(hdc, 18, 25, 68, 75)
+                    gdi32.SelectObject(hdc, accent_brush)
+                    gdi32.SelectObject(hdc, cup_pen)
+                    gdi32.Polygon(hdc, cup_pts, 6)
+                    stem = wintypes.RECT(41, 56, 45, 63)
+                    base = wintypes.RECT(35, 62, 51, 66)
+                    user32.FillRect(hdc, ctypes.byref(stem), accent_brush)
+                    user32.FillRect(hdc, ctypes.byref(base), accent_brush)
+                    if old_b:
+                        gdi32.SelectObject(hdc, old_b)
+                    if old_p:
+                        gdi32.SelectObject(hdc, old_p)
+
+                    gdi32.SetBkMode(hdc, TRANSPARENT)
+                    text_x = 82
                     old_f = gdi32.SelectObject(hdc, f_hdr)
                     gdi32.SetTextColor(hdc, accent_colorref)
-                    r_hdr = wintypes.RECT(20, 11, width - 16, 28)
+                    hdr_right = (width - 92) if badge else (width - 16)
+                    r_hdr = wintypes.RECT(text_x, 13, hdr_right, 29)
                     user32.DrawTextW(hdc, header.upper(), -1, ctypes.byref(r_hdr), DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX)
+
+                    if badge:
+                        r_badge = wintypes.RECT(width - 90, 13, width - 14, 29)
+                        user32.DrawTextW(hdc, badge, -1, ctypes.byref(r_badge), DT_RIGHT | DT_SINGLELINE | DT_NOPREFIX)
 
                     gdi32.SelectObject(hdc, f_title)
                     gdi32.SetTextColor(hdc, 0x00F8F4F0)
-                    r_title = wintypes.RECT(20, 30, width - 16, 56)
+                    r_title = wintypes.RECT(text_x, 31, width - 16, 57)
                     user32.DrawTextW(hdc, title, -1, ctypes.byref(r_title), DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX)
 
                     if subtitle:
                         gdi32.SelectObject(hdc, f_sub)
                         gdi32.SetTextColor(hdc, 0x00C2B09F)
-                        r_sub = wintypes.RECT(20, 56, width - 16, height - 8)
+                        r_sub = wintypes.RECT(text_x, 58, width - 16, height - 8)
                         user32.DrawTextW(hdc, subtitle, -1, ctypes.byref(r_sub), DT_LEFT | DT_WORDBREAK | DT_END_ELLIPSIS | DT_NOPREFIX)
 
                     if old_f:
@@ -258,7 +314,7 @@ def _run_win32_toast(header: str, title: str, subtitle: str, accent_colorref: in
             ex_style = WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_LAYERED
             hwnd = user32.CreateWindowExW(
                 ex_style, cls_name, "", WS_POPUP,
-                x, y, width, height, None, None, hinst, None,
+                x, y + 12, width, height, None, None, hinst, None,
             )
             if not hwnd:
                 return False
@@ -273,9 +329,11 @@ def _run_win32_toast(header: str, title: str, subtitle: str, accent_colorref: in
                     user32.TranslateMessage(ctypes.byref(msg_obj))
                     user32.DispatchMessageW(ctypes.byref(msg_obj))
 
-            # Smooth fade-in (~0.25s)
+            # Smooth slide-up + fade-in (~0.25s)
             for step in range(1, 11):
-                user32.SetLayeredWindowAttributes(hwnd, 0, int(238 * step / 10), LWA_ALPHA)
+                dy = int(12 * (10 - step) / 10)
+                user32.SetWindowPos(hwnd, None, x, y + dy, 0, 0, SWP_NOACTIVATE | SWP_NOSIZE | SWP_NOZORDER)
+                user32.SetLayeredWindowAttributes(hwnd, 0, int(242 * step / 10), LWA_ALPHA)
                 _pump()
                 time.sleep(0.025)
 
@@ -287,7 +345,7 @@ def _run_win32_toast(header: str, title: str, subtitle: str, accent_colorref: in
 
             # Smooth fade-out (~0.3s)
             for step in range(9, -1, -1):
-                user32.SetLayeredWindowAttributes(hwnd, 0, int(238 * step / 10), LWA_ALPHA)
+                user32.SetLayeredWindowAttributes(hwnd, 0, int(242 * step / 10), LWA_ALPHA)
                 _pump()
                 time.sleep(0.03)
             return True
@@ -301,7 +359,7 @@ def _run_win32_toast(header: str, title: str, subtitle: str, accent_colorref: in
                 user32.UnregisterClassW(cls_name, hinst)
             except Exception:
                 pass
-            for obj in (bg_brush, border_brush, accent_brush, f_hdr, f_title, f_sub):
+            for obj in (bg_brush, inner_disk, border_brush, accent_brush, accent_pen, cup_pen, f_hdr, f_title, f_sub):
                 if obj:
                     try:
                         gdi32.DeleteObject(obj)

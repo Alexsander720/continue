@@ -77,6 +77,14 @@ Any game with local trophies/achievements gets a clickable **Trophies** chip on 
    }
    ```
 
+   You can scaffold, validate, and test live unlocks from the command line with `tools/create_trophy_pack.py`:
+
+   ```bash
+   python tools/create_trophy_pack.py init 2900000105 --title "Example Adventure" --data-dir /path/to/data
+   python tools/create_trophy_pack.py validate /path/to/data/trophies/2900000105.json
+   python tools/create_trophy_pack.py unlock 2900000105 1 --data-dir /path/to/data
+   ```
+
 2. **RPCS3 (PS3) Native Trophies:** reads localized `TROP_XX.SFM` / `TROPCONF.SFM`, binary `TROPUSR.DAT` unlock records & timestamps, and `TROP*.PNG` icons (`CONTINUE_RPCS3_TROPHY_DIR` override supported).
 3. **shadPS4 (PS4) Native Trophies:** reads `Xml/TROP.XML` (grades, hidden flags, unlock timestamps) and `Icons/TROP*.PNG` (`CONTINUE_SHADPS4_TROPHY_DIR` override supported).
 4. **RetroAchievements (Strict Opt-In, OFF by default):** requires explicit `ra_enabled: true`, local credentials via `set_ra_credentials(username, api_key)` (stored locally in `DATA/ra_secret.json`, never exported in profile sync or LAN sync), and `ra_game_id` in `non_steam_links.json`. Cached locally for 15 minutes with failure backoff.

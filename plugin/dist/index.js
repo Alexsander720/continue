@@ -2214,18 +2214,46 @@ function showDomTrophyToast(ev) {
       const img = doc.createElement("img");
       img.src = ev.icon_data_url;
       img.alt = "";
-      Object.assign(img.style, { width: "42px", height: "42px", borderRadius: "6px", objectFit: "cover", flex: "none" });
+      Object.assign(img.style, { width: "44px", height: "44px", borderRadius: "8px", objectFit: "cover", flex: "none" });
       card.appendChild(img);
+    } else {
+      const NS = "http://www.w3.org/2000/svg";
+      const badge = doc.createElement("div");
+      Object.assign(badge.style, {
+        width: "44px", height: "44px", borderRadius: "50%", flex: "none",
+        background: "rgba(255,255,255,.06)", border: `2px solid ${accent}`,
+        display: "flex", alignItems: "center", justifyContent: "center",
+      });
+      const svg = doc.createElementNS(NS, "svg");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("width", "22");
+      svg.setAttribute("height", "22");
+      const cup = doc.createElementNS(NS, "path");
+      cup.setAttribute("d", "M6 4h12v3a6 6 0 0 1-5 5.9V16h3v2H8v-2h3v-3.1A6 6 0 0 1 6 7V4zm-2 2h2v3a3 3 0 0 1-2-3zm14 0h2a3 3 0 0 1-2 3V6z");
+      cup.setAttribute("fill", accent);
+      svg.appendChild(cup);
+      badge.appendChild(svg);
+      card.appendChild(badge);
     }
     const textWrap = doc.createElement("div");
     Object.assign(textWrap.style, { minWidth: "0", flex: "1" });
+    const hdrRow = doc.createElement("div");
+    Object.assign(hdrRow.style, { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" });
     const hdr = doc.createElement("div");
     hdr.textContent = String(ev?.header || t("trophies_label")).toUpperCase();
     Object.assign(hdr.style, { fontSize: "10px", fontWeight: "700", letterSpacing: ".08em", color: accent });
+    hdrRow.appendChild(hdr);
+    const gKey = TROPHY_GRADE_KEYS[ev?.grade];
+    if (gKey) {
+      const gPill = doc.createElement("span");
+      gPill.textContent = String(t(gKey)).toUpperCase();
+      Object.assign(gPill.style, { fontSize: "9px", fontWeight: "700", letterSpacing: ".06em", color: accent, opacity: ".85" });
+      hdrRow.appendChild(gPill);
+    }
     const ttl = doc.createElement("div");
     ttl.textContent = String(ev?.name || "");
     Object.assign(ttl.style, { fontSize: "14px", fontWeight: "700", marginTop: "2px", color: "#fff", wordBreak: "break-word" });
-    textWrap.appendChild(hdr);
+    textWrap.appendChild(hdrRow);
     textWrap.appendChild(ttl);
     if (ev?.desc) {
       const sub = doc.createElement("div");

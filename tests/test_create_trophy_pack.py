@@ -1,0 +1,75 @@
+"""Tests for tools/create_trophy_pack.py CLI (init, validate, unlock)."""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CLI = ROOT / "tools" / "create_trophy_pack.py"
+PY_MODS = ROOT / "plugin" / "py_modules"
+if str(PY_MODS) not in sys.path:
+    sys.path.insert(0, str(PY_MODS))
+
+
+class CreateTrophyPackCliTests(unittest.TestCase):
+    def test_init_validate_unlock_and_bad_pack_rejection(self):
+        import local_trophies as lt
+
+        with tempfile.TemporaryDirectory(prefix="tp_cli_") as td:
+            data = Path(td)
+            # 1. Init starter pack
+            r_init = subprocess.run(
+                [sys.executable, "-B", str(CLI), "init", "3100001", "--title", "Uncharted 1", "--data-dir", str(data)],
+                capture_output=True, text=True, timeout=15,
+            )
+            self.assertEqual(r_init.returncode, 0, r_init.stderr)
+            pack_path = data / "trophies" / "3100001.json"
+            self.assertTrue(pack_path.is_file())
+
+            # 2. Validate starter pack
+            r_val = subprocess.run(
+                [sys.executable, "-B", str(CLI), "validate", str(pack_path)],
+                capture_output=True, text=True, timeout=15,
+            )
+            self.assertEqual(r_val.returncode, 0, r_val.stderr)
+
+            # 3. Unlock trophy #1 (and deduplicate second call)
+            r_u1 = subprocess.run(
+                [sys.executable, "-B", str(CLI), "unlock", "3100001", "1", "--data-dir", str(data), "--timestamp", "1733000000"],
+                capture_output=True, text=True, timeout=15,
+            )
+            self.assertEqual(r_u1.returncode, 0, r_u1.stderr)
+            r_u2 = subprocess.run(
+                [sys.executable, "-B", str(CLI), "unlock", "3100001", "1", "--data-dir", str(data)],
+                capture_output=True, text=True, timeout=15,
+            )
+            self.assertEqual(r_u2.returncode, 0)
+            self.assertIn("Already unlocked", r_u2.stdout)
+
+            # Verify runtime loader reads 1/4 unlocked
+            loaded = lt.read_local_trophy_pack(data, 3100001, language="en")
+            self.assertIsNotNone(loaded)
+            self.assertEqual(loaded["unlocked"], 1)
+            self.assertEqual(loaded["total"], 4)
+            self.assertEqual(loaded["latest_ts"], 1733000000)
+
+            # 4. Path-traversal icon rejected by validate
+            bad_pack = data / "bad.json"
+            bad_pack.write_text(json.dumps({
+                "title": "Evil",
+                "items": [{"id": 1, "name": "Bad", "icon": "../secret.png"}],
+            }), encoding="utf-8")
+            r_bad = subprocess.run(
+                [sys.executable, "-B", str(CLI), "validate", str(bad_pack)],
+                capture_output=True, text=True, timeout=15,
+            )
+            self.assertNotEqual(r_bad.returncode, 0)
+            self.assertIn("unsafe icon", r_bad.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
