@@ -523,7 +523,10 @@ setInterval(async () => { if (reduced) return; flip.className = "lang-flip out";
 /* ── каталог игр ──────────────────────────── */
 function renderCatalog() {
   const query = catalogQuery.trim().toLocaleLowerCase();
-  const matches = CATALOG.filter(c => (catalogFilter === "all" || c.status === catalogFilter) && c.name.toLocaleLowerCase().includes(query));
+  const hasDemo = id => GAMES.some(g => g.id === id);
+  const matchesFilter = c => catalogFilter === "all" ? true : (catalogFilter === "demo" ? hasDemo(c.id) : c.status === catalogFilter);
+  const matchesQuery = c => !query || c.name.toLocaleLowerCase().includes(query) || c.id.includes(query) || c.f.some(k => T("ft." + k).toLocaleLowerCase().includes(query));
+  const matches = CATALOG.filter(c => matchesFilter(c) && matchesQuery(c));
   $("#catalog").innerHTML = matches.map(c => `
     <article class="game ${c.status}">
       ${c.cover === false ? `<div class="game-cover-placeholder" style="--g-acc:${c.accent || '#c8a96a'}" aria-hidden="true">${c.name.slice(0, 1)}</div>` : `<img src="media/${c.id}/cover.jpg" alt="" loading="lazy">`}
@@ -540,6 +543,7 @@ function renderCatalog() {
   $("#catalogClear").hidden = !catalogQuery;
   $$("[data-cat-filter]").forEach(b => b.setAttribute("aria-pressed", b.dataset.catFilter === catalogFilter));
   $("#catCountAll").textContent = CATALOG.length;
+  const demoCnt = $("#catCountDemo"); if (demoCnt) demoCnt.textContent = CATALOG.filter(c => GAMES.some(g => g.id === c.id)).length;
   $("#catCountProven").textContent = CATALOG.filter(c => c.status === "proven").length;
   $("#catCountCheck").textContent = CATALOG.filter(c => c.status === "check").length;
   $$("[data-demo-game]").forEach(b => b.onclick = () => {

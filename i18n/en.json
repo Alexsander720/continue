@@ -63,6 +63,20 @@
       "branch_rating": "Branch Rating",
       "dispatches": "Dispatches",
       "hacks": "Hacks"
+    },
+    "silent_hill_f": {
+      "story_chapter": "Chapter",
+      "documents": "Documents",
+      "journal": "Journal",
+      "omamori": "Omamori",
+      "endings": "Endings"
+    },
+    "crash_bandicoot": {
+      "completion": "Completion",
+      "crystals": "Crystals",
+      "gems": "Gems",
+      "relics": "Relics",
+      "lives": "Lives"
     }
   },
   "ui": {

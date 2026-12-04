@@ -1,0 +1,40 @@
+{
+  "appid": 2947440,
+  "stages": [
+    {
+      "path": "stages/stage_01",
+      "sha256": {
+        "SaveSlot1.sav": "387aae1250cf963dd8696dfbf57fc8349fd9b928a7432fc2448fc1c5e900c573",
+        "SaveSlotSystem.sav": "bfb5831a72b232b23ae97259116bfa13a084e925e0327a05600fa19b0d5ea2b0"
+      }
+    },
+    {
+      "path": "stages/stage_02",
+      "sha256": {
+        "SaveSlot5.sav": "a479fb5722d2e816d17f1cb9e115d9c2c798c5a64e369996b483ab862bef7cd3",
+        "SaveSlotSystem.sav": "bfb5831a72b232b23ae97259116bfa13a084e925e0327a05600fa19b0d5ea2b0"
+      }
+    },
+    {
+      "path": "stages/stage_03",
+      "sha256": {
+        "SaveSlot6.sav": "9bc68eb5fe444a0548b67e8ba4681ae34a33461feb778783149e15107c39ed59",
+        "SaveSlotSystem.sav": "e0f0b79a346fabcde1651f7ac7bb90464bf8ff6ddab3c2c79410b61bc6989a41"
+      }
+    },
+    {
+      "path": "stages/stage_04",
+      "sha256": {
+        "SaveSlot10.sav": "f999957b2880189acd7cb546c7b9c8364f4c750a5919dedb6c21d976f510a53c",
+        "SaveSlotSystem.sav": "9dfd576854ab810a2d6f90edea407db0ea83da0997975808ea36cee506cc730b"
+      }
+    },
+    {
+      "path": "stages/stage_05",
+      "sha256": {
+        "SaveSlot4.sav": "aaa07fdcbeec0369abbf55cb205d9988a572da5214d05267faa13e0f9bb7a9d8",
+        "SaveSlotSystem.sav": "d401aa803ea833b734825ac32634fc413cbb193e6363569260da3ee345e8620c"
+      }
+    }
+  ]
+}

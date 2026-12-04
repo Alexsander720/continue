@@ -1,0 +1,22 @@
+{
+  "story_chapter": {
+    "subject": "a traditional Japanese torii shrine gate framed by red spider lily petals",
+    "reference": "story chapter progression through Ebisugaoka and the Dark Shrine"
+  },
+  "documents": {
+    "subject": "a folded Japanese school letter and handwritten note page",
+    "reference": "collected letters and documents in Hinako's inventory"
+  },
+  "journal": {
+    "subject": "an open Japanese student notebook with a fountain pen",
+    "reference": "Hinako's notebook entries for characters, folklore, puzzles and enemies"
+  },
+  "omamori": {
+    "subject": "a woven Japanese omamori shrine talisman pouch with knotted cord",
+    "reference": "equipped and discovered omamori charms in SILENT HILL f"
+  },
+  "endings": {
+    "subject": "a ceremonial kitsune fox mask with five blooming higanbana stamens",
+    "reference": "the five cleared endings recorded in SaveSlotSystem.sav"
+  }
+}

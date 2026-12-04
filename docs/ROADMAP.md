@@ -1,6 +1,6 @@
 # Continue? roadmap
 
-The current release is **v0.1.7** (2026-12-01): `continue-deck-0.1.7.zip` and `continue-pc-0.1.7.zip`, each with a matching SHA-256 checksum. The v0.2.0 development tree now includes **34 built-in save readers + opt-in TEKKEN 8 (Wavu) + Community JSON readers + per-game card field customization + SILENT HILL 2 Live SVG ECG & Survival Dossier + Universal Card for any Steam game**. The ten new built-in readers are Dispatch (`2592160`), Balatro (`2379780`), Ghost of Tsushima DIRECTOR'S CUT (`2215430`), Cult of the Lamb (`1313140`), Celeste (`504230`), Cyberpunk 2077 (`1091500`), Hades (`1145360`), Hades II (`1145350`), Stardew Valley (`413150`) and Dead Cells (`588650`). This describes the current tree, not the contents of the published v0.1.7 ZIPs. See the [supported-game table](../README.md#games) for field coverage and platform limits; Hogwarts Legacy remains PC-only because its Oodle decoder is unavailable in Decky Python.
+The current release is **v0.1.7** (2026-12-01): `continue-deck-0.1.7.zip` and `continue-pc-0.1.7.zip`, each with a matching SHA-256 checksum. The v0.2.0 development tree now includes **36 built-in save readers + opt-in TEKKEN 8 (Wavu) + Community JSON readers + per-game card field customization + SILENT HILL 2 Live SVG ECG & Survival Dossier + Universal Card for any Steam game**. The twelve new built-in readers are SILENT HILL f (`2947440`), Crash Bandicoot N. Sane Trilogy (`731490`), Dispatch (`2592160`), Balatro (`2379780`), Ghost of Tsushima DIRECTOR'S CUT (`2215430`), Cult of the Lamb (`1313140`), Celeste (`504230`), Cyberpunk 2077 (`1091500`), Hades (`1145360`), Hades II (`1145350`), Stardew Valley (`413150`) and Dead Cells (`588650`). This describes the current tree, not the contents of the published v0.1.7 ZIPs. See the [supported-game table](../README.md#games) for field coverage and platform limits; Hogwarts Legacy remains PC-only because its Oodle decoder is unavailable in Decky Python.
 
 ## Released in v0.1.7
 
@@ -34,7 +34,7 @@ The bundler and Linux installer are development additions after v0.1.7; they are
 
 - **Fran Bow:** waiting for sequential saves from one playthrough to prove progression.
 - **Alice: Madness Returns:** collected saves are from different authors/sources rather than ordered stages of one playthrough; the byte scan remains heuristic.
-- **Black Myth: Wukong, Sifu and Ghost of Tsushima:** the research handoff did not mark their evidence ready for implementation. They remain candidates, not promised readers.
+- **Black Myth: Wukong and Sifu:** the research handoff did not mark their evidence ready for implementation. They remain candidates, not promised readers.
 
 Sally Face is released and is no longer blocked. ENSLAVED, LEGO Harry Potter and Bleach remain excluded from the public build.
 

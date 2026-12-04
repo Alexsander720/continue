@@ -29,6 +29,7 @@ import tekken_wavu
 from ddsaves import (
     balatro,
     celeste,
+    crash_bandicoot,
     cult_of_the_lamb,
     cyberpunk2077,
     dead_cells,
@@ -36,6 +37,7 @@ from ddsaves import (
     ghost_of_tsushima,
     hades,
     hades2,
+    silent_hill_f,
     stardew_valley,
 )
 
@@ -76,6 +78,54 @@ def _got_fuzz_seed() -> bytes:
     return struct.pack("<II", 334, 8 + len(body)) + bytes(body)
 
 
+
+def _crash_fuzz_seed() -> bytes:
+    entries = [
+        (0, "save_version", struct.pack("<i", 75)),
+        (0, "previous_level_progression_index", struct.pack("<i", 3)),
+        (0, "farthest_progression_index", struct.pack("<i", 4)),
+        (2, "previous_level_name", b"crash3/l301_toadvillage/l301_toadvillage\x00"),
+        (1, "percent_complete", struct.pack("<f", 19.0)),
+        (0, "life_count", struct.pack("<i", 6)),
+        (0, "gem_count", struct.pack("<i", 6)),
+        (0, "gold_count", struct.pack("<i", 1)),
+        (0, "crystal_count", struct.pack("<i", 10)),
+    ]
+    tb, kb, vb = bytearray(), bytearray(), bytearray()
+    for vt, kn, vv in entries:
+        tb.extend(struct.pack("<III", vt, len(kb), len(vb)))
+        kb.extend(kn.encode("ascii") + b"\x00")
+        vb.extend(vv)
+    hdr = bytearray(0x30)
+    struct.pack_into("<I", hdr, 0x2C, 0xB400000C)
+    return bytes(hdr) + struct.pack("<II", 3, len(tb)) + bytes(tb) + struct.pack("<I", len(kb)) + bytes(kb) + struct.pack("<I", len(vb)) + bytes(vb)
+
+
+def _shf_fuzz_seed() -> bytes:
+    def _fs(s: str) -> bytes:
+        return struct.pack("<i", 0) if not s else struct.pack("<i", len(s) + 1) + s.encode("utf-8") + b"\x00"
+    def _ba(nm: str, vals: list[bool]) -> bytes:
+        b = struct.pack("<i", len(vals)) + bytes(1 if x else 0 for x in vals)
+        return _fs(nm) + _fs("ArrayProperty") + struct.pack("<ii", len(b), 0) + _fs("BoolProperty") + b"\x00" + b
+    def _bya(nm: str, b: bytes) -> bytes:
+        arr = struct.pack("<i", len(b)) + b
+        return _fs(nm) + _fs("ArrayProperty") + struct.pack("<ii", len(arr), 0) + _fs("ByteProperty") + b"\x00" + arr
+    inv = b"\x00" + _ba("Letters", [True] * 10 + [False] * 219) + _ba("NotebookCharacterIDs", [True] * 5 + [False] * 55) + _ba("ViewedOmamories", [True] * 4 + [False] * 37) + _ba("Omamories", [True] * 4) + _fs("None")
+    cls_s = _fs("/Script/GameNoce.NocePlayerInventoryComponent")
+    ce = _fs("Class") + _fs("ObjectProperty") + struct.pack("<iiB", len(cls_s), 0, 0) + cls_s + _bya("Data", inv) + _fs("None")
+    ch = _fs("ComponentRecords") + _fs("StructProperty") + struct.pack("<ii", len(ce), 0) + _fs("NoceComponentRecord") + b"\x00" * 17
+    cab = struct.pack("<i", 1) + ch + ce
+    ca = _fs("ComponentRecords") + _fs("ArrayProperty") + struct.pack("<ii", len(cab), 0) + _fs("StructProperty") + b"\x00" + cab
+    pb = ca + _bya("Data", b"\x00" + _fs("IntProperty") + _fs("None")) + _fs("None")
+    psr = _fs("PlayerStateRecord") + _fs("StructProperty") + struct.pack("<ii", len(pb), 0) + _fs("NoceActorRecord") + b"\x00" * 17 + pb
+    tn = _fs("Progress.Story.Ch02")
+    tb = _fs("TagName") + _fs("NameProperty") + struct.pack("<iiB", len(tn), 0, 0) + tn + _fs("None")
+    tp = _fs("GameProgressTag") + _fs("StructProperty") + struct.pack("<ii", len(tb), 0) + _fs("GameplayTag") + b"\x00" * 17 + tb
+    ln = _fs("Torii")
+    lp = _fs("LocationName") + _fs("NameProperty") + struct.pack("<iiB", len(ln), 0, 0) + ln
+    return b"GVAS" + struct.pack("<iii", 3, 522, 0) + struct.pack("<HHHI", 5, 4, 2, 0) + _fs("++NOCEDev") + struct.pack("<ii", 3, 0) + _fs("/Script/GameNoce.NoceSaveGame") + tp + lp + psr + _fs("None")
+
+
 VALID_SEEDS = {
     "balatro": (
         balatro,
@@ -91,6 +141,16 @@ VALID_SEEDS = {
         dispatch,
         "SaveSlot0.sav",
         _dispatch_fuzz_seed(),
+    ),
+    "silent_hill_f": (
+        silent_hill_f,
+        "SaveSlot1.sav",
+        _shf_fuzz_seed(),
+    ),
+    "crash_bandicoot": (
+        crash_bandicoot,
+        "SAVE_0.sav",
+        _crash_fuzz_seed(),
     ),
     "celeste": (
         celeste,

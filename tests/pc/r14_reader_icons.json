@@ -1061,5 +1061,71 @@
     ],
     "stages": 4,
     "positive": 4
+  },
+  "2947440": {
+    "slug": "silent_hill_f",
+    "reader_sha256": "0b94d5e849a5d8b8f77a6c0ee0b2fb82f566b17c2ad2a5e7e0a96e68da50fd39",
+    "facts": [
+      {
+        "id": "story_chapter",
+        "label": "Глава",
+        "icon": "story_chapter"
+      },
+      {
+        "id": "documents",
+        "label": "Документы",
+        "icon": "documents"
+      },
+      {
+        "id": "journal",
+        "label": "Дневник",
+        "icon": "journal"
+      },
+      {
+        "id": "omamori",
+        "label": "Омамори",
+        "icon": "omamori"
+      },
+      {
+        "id": "endings",
+        "label": "Концовки",
+        "icon": "endings"
+      }
+    ],
+    "stages": 5,
+    "positive": 5
+  },
+  "731490": {
+    "slug": "crash_bandicoot",
+    "reader_sha256": "ac0c7904df871d8175c3d3d3a9b503ed141310691c875b7bdf63397a9ef975a7",
+    "facts": [
+      {
+        "id": "completion",
+        "label": "Прогресс",
+        "icon": "completion"
+      },
+      {
+        "id": "crystals",
+        "label": "Кристаллы",
+        "icon": "crystals"
+      },
+      {
+        "id": "gems",
+        "label": "Самоцветы",
+        "icon": "gems"
+      },
+      {
+        "id": "relics",
+        "label": "Реликвии",
+        "icon": "relics"
+      },
+      {
+        "id": "lives",
+        "label": "Жизни",
+        "icon": "lives"
+      }
+    ],
+    "stages": 5,
+    "positive": 5
   }
 }

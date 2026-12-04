@@ -63,6 +63,20 @@
       "branch_rating": "Valoración",
       "dispatches": "Despachos",
       "hacks": "Hackeos"
+    },
+    "silent_hill_f": {
+      "story_chapter": "Capítulo",
+      "documents": "Documentos",
+      "journal": "Diario",
+      "omamori": "Omamori",
+      "endings": "Finales"
+    },
+    "crash_bandicoot": {
+      "completion": "Progreso",
+      "crystals": "Cristales",
+      "gems": "Gemas",
+      "relics": "Reliquias",
+      "lives": "Vidas"
     }
   },
   "ui": {

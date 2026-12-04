@@ -63,6 +63,20 @@
       "branch_rating": "Filialbewertung",
       "dispatches": "Einsätze",
       "hacks": "Hacks"
+    },
+    "silent_hill_f": {
+      "story_chapter": "Kapitel",
+      "documents": "Dokumente",
+      "journal": "Tagebuch",
+      "omamori": "Omamori",
+      "endings": "Enden"
+    },
+    "crash_bandicoot": {
+      "completion": "Fortschritt",
+      "crystals": "Kristalle",
+      "gems": "Edelsteine",
+      "relics": "Relikte",
+      "lives": "Leben"
     }
   },
   "ui": {

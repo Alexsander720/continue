@@ -351,5 +351,19 @@
     "branch_rating": "2592160/branch_rating.png",
     "dispatches": "2592160/dispatches.png",
     "hacks": "2592160/hacks.png"
+  },
+  "2947440": {
+    "story_chapter": "2947440/story_chapter.png",
+    "documents": "2947440/documents.png",
+    "journal": "2947440/journal.png",
+    "omamori": "2947440/omamori.png",
+    "endings": "2947440/endings.png"
+  },
+  "731490": {
+    "completion": "731490/completion.png",
+    "crystals": "731490/crystals.png",
+    "gems": "731490/gems.png",
+    "relics": "731490/relics.png",
+    "lives": "731490/lives.png"
   }
 }

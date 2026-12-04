@@ -760,6 +760,44 @@ const GAMES = [
     "ru": { "kicker": "Где остановился", "title": "Эпизод 5 · Воспоминания и сны", "sub": "остановить культ" }
   },
   {
+    "id": "2947440",
+    "name": "SILENT HILL f",
+    "accent": "#c93b4b",
+    "bg": "none",
+    "cover": false,
+    "logo": false,
+    "facts": [
+      { "icon": "story_chapter.png", "l": { "en": "Chapter", "uk": "Розділ", "ru": "Глава" }, "value": "6" },
+      { "icon": "documents.png", "l": { "en": "Documents", "uk": "Документи", "ru": "Документы" }, "value": "98 / 229" },
+      { "icon": "journal.png", "l": { "en": "Journal", "uk": "Щоденник", "ru": "Дневник" }, "value": "174 / 279" },
+      { "icon": "omamori.png", "l": { "en": "Omamori", "uk": "Омаморі", "ru": "Омамори" }, "value": "11 / 41" },
+      { "icon": "endings.png", "l": { "en": "Endings", "uk": "Кінцівки", "ru": "Концовки" }, "value": "1 / 5" }
+    ],
+    "snapshot": { "kind": "community", "date": "2026-10-10", "author": "kelsh", "url": "https://www.playground.ru/silent_hill_f/cheat/silent_hill_f_sohranenie_poetapnoe_prohozhdenie-1794435" },
+    "en": { "kicker": "Where you left off", "title": "Worship Hall", "sub": "Investigate the device in front of the cage" },
+    "uk": { "kicker": "Де зупинився" },
+    "ru": { "kicker": "Где остановился", "title": "Зал поклонения", "sub": "Осмотрите устройство перед клеткой" }
+  },
+  {
+    "id": "731490",
+    "name": "Crash Bandicoot™ N. Sane Trilogy",
+    "accent": "#f0aa55",
+    "bg": "none",
+    "cover": false,
+    "logo": false,
+    "facts": [
+      { "icon": "completion.png", "l": { "en": "Completion", "uk": "Прогрес", "ru": "Прогресс" }, "value": "19%" },
+      { "icon": "crystals.png", "l": { "en": "Crystals", "uk": "Кристали", "ru": "Кристаллы" }, "value": "10" },
+      { "icon": "gems.png", "l": { "en": "Gems", "uk": "Самоцвіти", "ru": "Самоцветы" }, "value": "6" },
+      { "icon": "relics.png", "l": { "en": "Relics", "uk": "Реліквії", "ru": "Реликвии" }, "value": "1" },
+      { "icon": "lives.png", "l": { "en": "Lives", "uk": "Життя", "ru": "Жизни" }, "value": "6" }
+    ],
+    "snapshot": { "kind": "community", "date": "2026-10-11", "author": "Blubster" },
+    "en": { "kicker": "Has a save" },
+    "uk": { "kicker": "Є збереження" },
+    "ru": { "kicker": "Есть сохранение" }
+  },
+  {
     "id": "2592160",
     "name": "Dispatch",
     "accent": "#88d2c6",
@@ -847,6 +885,8 @@ const LOCALES = [
 
 // Каталог публичной альфы. Поля соответствуют committed golden-эталонам.
 const CATALOG = [
+  { id: "2947440", name: "SILENT HILL f", accent: "#c93b4b", status: "proven", cover: false, f: ["place", "objective", "facts", "icons"] },
+  { id: "731490", name: "Crash Bandicoot™ N. Sane Trilogy", accent: "#f0aa55", status: "proven", cover: false, f: ["facts", "icons"] },
   { id: "2592160", name: "Dispatch", accent: "#88d2c6", status: "proven", cover: false, f: ["facts", "icons"] },
   { id: "2379780", name: "Balatro", accent: "#e85d4a", status: "proven", cover: false, f: ["facts", "icons"] },
   { id: "2215430", name: "Ghost of Tsushima DIRECTOR'S CUT", accent: "#d4553d", status: "proven", cover: false, f: ["facts", "icons"] },
@@ -1097,6 +1137,7 @@ const STR = {
     "st.c2": "Friends",
     "st.c3": "Achievements",
     "cat.community": "community reader",
+    "cat.demo_filter": "Live demo",
     "gk2.day": "Day",
     "gk2.grave": "Graveyard quality",
     "gk2.church": "Church quality",
@@ -1146,6 +1187,7 @@ const STR = {
     "cat.clear": "Очистити пошук",
     "cat.filter": "Фільтр ігор за статусом перевірки",
     "cat.all": "Усі ігри",
+    "cat.demo_filter": "Живе демо",
     "cat.results": "Показано {n} з {total} ігор",
     "cat.demo": "Роздивитися демо",
     "cat.empty": "Немає відповідних ігор.",
@@ -1337,6 +1379,7 @@ const STR = {
     "cat.clear": "Очистить поиск",
     "cat.filter": "Фильтр игр по статусу проверки",
     "cat.all": "Все игры",
+    "cat.demo_filter": "Живое демо",
     "cat.results": "Показано {n} из {total} игр",
     "cat.demo": "Рассмотреть демо",
     "cat.empty": "Подходящих игр нет.",

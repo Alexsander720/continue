@@ -417,5 +417,11 @@
     "accent": "#9dcbd7",
     "rail": "rails/391220.svg",
     "fallback": "legacy"
+  },
+  "2947440": {
+    "name": "SILENT HILL f",
+    "accent": "#c93b4b",
+    "rail": "rails/2947440.svg",
+    "fallback": "legacy"
   }
 }

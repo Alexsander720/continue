@@ -63,6 +63,20 @@
       "branch_rating": "Рейтинг філії",
       "dispatches": "Виклики",
       "hacks": "Злами"
+    },
+    "silent_hill_f": {
+      "story_chapter": "Розділ",
+      "documents": "Документи",
+      "journal": "Щоденник",
+      "omamori": "Омаморі",
+      "endings": "Кінцівки"
+    },
+    "crash_bandicoot": {
+      "completion": "Прогрес",
+      "crystals": "Кристали",
+      "gems": "Самоцвіти",
+      "relics": "Реліквії",
+      "lives": "Життя"
     }
   },
   "ui": {

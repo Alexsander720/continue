@@ -63,6 +63,20 @@
       "branch_rating": "分部评分",
       "dispatches": "派遣成功",
       "hacks": "黑客入侵"
+    },
+    "silent_hill_f": {
+      "story_chapter": "章节",
+      "documents": "文件",
+      "journal": "手记",
+      "omamori": "御守",
+      "endings": "结局"
+    },
+    "crash_bandicoot": {
+      "completion": "完成度",
+      "crystals": "水晶",
+      "gems": "宝石",
+      "relics": "遗物",
+      "lives": "生命"
     }
   },
   "ui": {

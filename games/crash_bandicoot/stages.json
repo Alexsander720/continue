@@ -1,0 +1,35 @@
+{
+  "appid": 731490,
+  "stages": [
+    {
+      "path": "stages/stage_01",
+      "sha256": {
+        "ALCHEMYXSAVE_8.sav": "ef885a41518b9e683344796a5d6d6d39cc6630672d9c1d068a706526c209c1b6"
+      }
+    },
+    {
+      "path": "stages/stage_02",
+      "sha256": {
+        "ALCHEMYXSAVE_8.sav": "e33e19eb93123ededdc61ce12c05be30b8978c00ddc0da4b42fbf228eee4bad7"
+      }
+    },
+    {
+      "path": "stages/stage_03",
+      "sha256": {
+        "ALCHEMYXSAVE_8.sav": "376c817dfc786d0388beb6a07c339a9cf2c07d4090933534a09c72c3aabdaf07"
+      }
+    },
+    {
+      "path": "stages/stage_04",
+      "sha256": {
+        "ALCHEMYXSAVE_8.sav": "c771c0784993f38634b4adb63d316b7ab628c8a1b868a09597d851950ab535a0"
+      }
+    },
+    {
+      "path": "stages/stage_05",
+      "sha256": {
+        "ALCHEMYXSAVE_8.sav": "804376c9cdf9869578a17dc64d55ac9dc9bc1a7e67e6f7c020d1d18bb0b4ea69"
+      }
+    }
+  ]
+}

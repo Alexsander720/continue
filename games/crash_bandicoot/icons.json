@@ -1,0 +1,22 @@
+{
+  "completion": {
+    "subject": "a carved wooden Aku Aku tribal tiki mask with feathered crest",
+    "reference": "overall save slot completion percentage in Crash Bandicoot N. Sane Trilogy"
+  },
+  "crystals": {
+    "subject": "an elongated faceted power crystal shard tapering at both ends",
+    "reference": "Power Crystals earned by clearing Warp Room levels"
+  },
+  "gems": {
+    "subject": "an octagonal cut clear box gem",
+    "reference": "Clear and Colored Gems awarded for smashing every crate in a level"
+  },
+  "relics": {
+    "subject": "an ornate winged ankh-like Time Trial Relic cross",
+    "reference": "Sapphire, Gold and Platinum Time Trial Relics"
+  },
+  "lives": {
+    "subject": "a striped Wumpa fruit with stem and leaf",
+    "reference": "extra Crash/Coco lives earned from collecting 100 Wumpa fruit"
+  }
+}

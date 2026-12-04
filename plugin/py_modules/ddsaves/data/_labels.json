@@ -1314,6 +1314,78 @@
       "es": "Hackeos",
       "pt-br": "Hacks",
       "zh-cn": "黑客入侵"
+    },
+    "documents": {
+      "en": "Documents",
+      "ru": "Документы",
+      "uk": "Документи",
+      "de": "Dokumente",
+      "es": "Documentos",
+      "pt-br": "Documentos",
+      "zh-cn": "文件"
+    },
+    "journal": {
+      "en": "Journal",
+      "ru": "Дневник",
+      "uk": "Щоденник",
+      "de": "Tagebuch",
+      "es": "Diario",
+      "pt-br": "Diário",
+      "zh-cn": "手记"
+    },
+    "omamori": {
+      "en": "Omamori",
+      "ru": "Омамори",
+      "uk": "Омаморі",
+      "de": "Omamori",
+      "es": "Omamori",
+      "pt-br": "Omamori",
+      "zh-cn": "御守"
+    },
+    "endings": {
+      "en": "Endings",
+      "ru": "Концовки",
+      "uk": "Кінцівки",
+      "de": "Enden",
+      "es": "Finales",
+      "pt-br": "Finais",
+      "zh-cn": "结局"
+    },
+    "completion": {
+      "en": "Completion",
+      "ru": "Прогресс",
+      "uk": "Прогрес",
+      "de": "Fortschritt",
+      "es": "Progreso",
+      "pt-br": "Progresso",
+      "zh-cn": "完成度"
+    },
+    "crystals": {
+      "en": "Crystals",
+      "ru": "Кристаллы",
+      "uk": "Кристали",
+      "de": "Kristalle",
+      "es": "Cristales",
+      "pt-br": "Cristais",
+      "zh-cn": "水晶"
+    },
+    "gems": {
+      "en": "Gems",
+      "ru": "Самоцветы",
+      "uk": "Самоцвіти",
+      "de": "Edelsteine",
+      "es": "Gemas",
+      "pt-br": "Gemas",
+      "zh-cn": "宝石"
+    },
+    "relics": {
+      "en": "Relics",
+      "ru": "Реликвии",
+      "uk": "Реліквії",
+      "de": "Relikte",
+      "es": "Reliquias",
+      "pt-br": "Relíquias",
+      "zh-cn": "遗物"
     }
   },
   "legacy": {

@@ -181,6 +181,8 @@ READERS = {
     2379780: _plain("balatro"),
     2215430: _plain("ghost_of_tsushima"),
     2592160: _plain("dispatch"),
+    2947440: _plain("silent_hill_f"),
+    731490: _plain("crash_bandicoot"),
     588650: _plain("dead_cells"),
     413150: _plain("stardew_valley"),
     504230: _plain("celeste"),

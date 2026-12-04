@@ -1,0 +1,775 @@
+{
+  "_generator": "games/silent_hill_f/tables.py",
+  "_source": {
+    "appid": 2947440,
+    "pak_member_en": "SHf/Content/Localization/Game/en/Game.locres",
+    "pak_member_en_sha256": "fbd5742e05ee5e4751c7b8cab739b761872fa24ed5e1bc4fe6fd88ab0703ca59",
+    "pak_member_en_bytes": 590172,
+    "pak_member_ru": "SHf/Content/Localization/Game/ru/Game.locres",
+    "pak_member_ru_sha256": "838918abc6ffa622e6381eb9dd3df4f611d224ead113b34db31ce0118b58b24b",
+    "pak_member_ru_bytes": 862632,
+    "pak_sha256": "47bfa66d44ca47f6930f8d6449946667723e04cd0cc3458c764a41cee3ddc484",
+    "shipping_exe_sha256": "bd7d6abce11e0ecb56ba7fd0312cf6d64841050a0e32a7aad0a72585adfd7da6"
+  },
+  "locations": {
+    "EntranceHall": {
+      "_i18n": 1,
+      "en": "Grand Hall",
+      "ru": "Большой зал"
+    },
+    "OuterCorridors": {
+      "_i18n": 1,
+      "en": "Corridors",
+      "ru": "Коридоры"
+    },
+    "Torii": {
+      "_i18n": 1,
+      "en": "Shrine Path",
+      "ru": "Путь к святилищу"
+    },
+    "TreasureHouse": {
+      "_i18n": 1,
+      "en": "Treasure Hall",
+      "ru": "Зал сокровищ"
+    },
+    "Underground": {
+      "_i18n": 1,
+      "en": "Main Hall",
+      "ru": "Главный зал"
+    },
+    "WeddingHall": {
+      "_i18n": 1,
+      "en": "Main Hall",
+      "ru": "Главный зал"
+    },
+    "WorshipHall": {
+      "_i18n": 1,
+      "en": "Worship Hall",
+      "ru": "Зал поклонения"
+    },
+    "AlleywaysToSchool_020": {
+      "_i18n": 1,
+      "en": "Ebisugaoka 2-chome",
+      "ru": "Эбисугаока, 2-хомэ"
+    },
+    "Alleyways_010": {
+      "_i18n": 1,
+      "en": "Ebisugawa 1-chome",
+      "ru": "Эбисугава, 1-хомэ"
+    },
+    "Alleyways_020": {
+      "_i18n": 1,
+      "en": "Ebisugawa 2-chome",
+      "ru": "Эбисугава, 2-хомэ"
+    },
+    "Alleyways_030": {
+      "_i18n": 1,
+      "en": "Ebisugawa 3-chome",
+      "ru": "Эбисугава, 3-хомэ"
+    },
+    "Fields": {
+      "_i18n": 1,
+      "en": "Crop Fields",
+      "ru": "Поля"
+    },
+    "Hillside": {
+      "_i18n": 1,
+      "en": "Kuzunodai 2-chome",
+      "ru": "Кудзунодай, 2-хомэ"
+    },
+    "HouseOfShimizu": {
+      "_i18n": 1,
+      "en": "Shimizu Residence",
+      "ru": "Дом семьи Симидзу"
+    },
+    "Mountain": {
+      "_i18n": 1,
+      "en": "Iwashimizu",
+      "ru": "Ивасимидзу"
+    },
+    "Mountain_Ch07": {
+      "_i18n": 1,
+      "en": "Sugisato",
+      "ru": "Сугисато"
+    },
+    "OldDistrict": {
+      "_i18n": 1,
+      "en": "Ebisugaoka-honmachi",
+      "ru": "Эбисугаока-хоммати"
+    },
+    "Outskirt": {
+      "_i18n": 1,
+      "en": "Amida-Shirakawa",
+      "ru": "Амида-Сиракава"
+    },
+    "School": {
+      "_i18n": 1,
+      "en": "Ebisugaoka Middle School",
+      "ru": "Средняя школа Эбисугаоки"
+    }
+  },
+  "endings": {
+    "A": {
+      "_i18n": 1,
+      "en": "Coming Home to Roost",
+      "ru": "Домой, в родное гнездо"
+    },
+    "B": {
+      "_i18n": 1,
+      "en": "Fox's Wedding",
+      "ru": "Лисья свадьба"
+    },
+    "C": {
+      "_i18n": 1,
+      "en": "The Fox Wets Its Tail",
+      "ru": "Лис намочил хвост"
+    },
+    "D": {
+      "_i18n": 1,
+      "en": "Ebisugaoka in Silence",
+      "ru": "Эбисугаока в тишине"
+    },
+    "UFO": {
+      "_i18n": 1,
+      "en": "The Great Space Invasion!",
+      "ru": "Большое космическое вторжение!"
+    }
+  },
+  "missions": {
+    "Str_MH_Ch01_010": {
+      "_i18n": 1,
+      "en": "Head down the mountain",
+      "ru": "Спуститесь по горе"
+    },
+    "Str_MH_Ch01_020": {
+      "_i18n": 1,
+      "en": "Head to Chizuruya General Store",
+      "ru": "Идите в супермаркет «Чизуруя»"
+    },
+    "Str_MH_Ch01_030": {
+      "_i18n": 1,
+      "en": "Escape from the Fog Monster",
+      "ru": "Сбегите от Туманного чудовища"
+    },
+    "Str_MH_Ch01_040": {
+      "_i18n": 1,
+      "en": "Find a way back to Chizuruya General Store",
+      "ru": "Найдите путь обратно в супермаркет «Чизуруя»"
+    },
+    "Str_MH_Ch01_050": {
+      "_i18n": 1,
+      "en": "Avoid the monsters and move ahead",
+      "ru": "Избегайте чудовищ и продвигайтесь вперед"
+    },
+    "Str_MH_Ch01_060": {
+      "_i18n": 1,
+      "en": "Investigate the house",
+      "ru": "Исследуйте дом"
+    },
+    "Str_MH_Ch01_070": {
+      "_i18n": 1,
+      "en": "Return to Chizuruya General Store while avoiding the monsters",
+      "ru": "Вернитесь в супермаркет «Чизуруя», избегая чудовищ"
+    },
+    "Str_MH_Ch01_080": {
+      "_i18n": 1,
+      "en": "Find Shu and Rinko",
+      "ru": "Найдите Сю и Ринко"
+    },
+    "Str_MH_Ch01_090": {
+      "_i18n": 1,
+      "en": "Defeat the monsters",
+      "ru": "Одолейте чудовищ"
+    },
+    "Str_MH_Ch02_010": {
+      "_i18n": 1,
+      "en": "Find a way out",
+      "ru": "Найдите выход"
+    },
+    "Str_MH_Ch02_020": {
+      "_i18n": 1,
+      "en": "Leave the Grand Hall",
+      "ru": "Покиньте большой зал"
+    },
+    "Str_MH_Ch02_030": {
+      "_i18n": 1,
+      "en": "Follow Fox Mask",
+      "ru": "Следуйте за Лисьей Маской"
+    },
+    "Str_MH_Ch02_040": {
+      "_i18n": 1,
+      "en": "Investigate the Shrine Vault",
+      "ru": "Осмотрите двери сокровищницы"
+    },
+    "Str_MH_Ch02_050": {
+      "_i18n": 1,
+      "en": "Look for any hints",
+      "ru": "Ищите подсказки"
+    },
+    "Str_MH_Ch02_060": {
+      "_i18n": 1,
+      "en": "Find the correct ema (0/3)",
+      "ru": "Найдите правильную дощечку эма (0/3)"
+    },
+    "Str_MH_Ch02_070": {
+      "_i18n": 1,
+      "en": "Find the correct ema (1/3)",
+      "ru": "Найдите правильную дощечку эма (1/3)"
+    },
+    "Str_MH_Ch02_080": {
+      "_i18n": 1,
+      "en": "Find the correct ema (2/3)",
+      "ru": "Найдите правильную дощечку эма (2/3)"
+    },
+    "Str_MH_Ch02_090": {
+      "_i18n": 1,
+      "en": "Open the Shrine Vault",
+      "ru": "Откройте двери сокровищницы"
+    },
+    "Str_MH_Ch02_100": {
+      "_i18n": 1,
+      "en": "Obtain the key",
+      "ru": "Получите ключ"
+    },
+    "Str_MH_Ch02_110": {
+      "_i18n": 1,
+      "en": "Head to the door with Inari statues",
+      "ru": "Направляйтесь к двери со статуями Инари"
+    },
+    "Str_MH_Ch03_010": {
+      "_i18n": 1,
+      "en": "Head to Rinko's house",
+      "ru": "Направляйтесь к дому Ринко"
+    },
+    "Str_MH_Ch03_020": {
+      "_i18n": 1,
+      "en": "Obtain the key",
+      "ru": "Получите ключ"
+    },
+    "Str_MH_Ch03_030": {
+      "_i18n": 1,
+      "en": "Escape through the storehouse",
+      "ru": "Сбегите через склад"
+    },
+    "Str_MH_Ch03_040": {
+      "_i18n": 1,
+      "en": "Head to Rinko's house with Shu",
+      "ru": "Направляйтесь к дому Ринко вместе с Сю"
+    },
+    "Str_MH_Ch03_050": {
+      "_i18n": 1,
+      "en": "Escape",
+      "ru": "Убегите"
+    },
+    "Str_MH_Ch03_060": {
+      "_i18n": 1,
+      "en": "Meet up with Shu",
+      "ru": "Встретьтесь с Сю"
+    },
+    "Str_MH_Ch04_010": {
+      "_i18n": 1,
+      "en": "Go on ahead",
+      "ru": "Идите дальше"
+    },
+    "Str_MH_Ch04_020": {
+      "_i18n": 1,
+      "en": "Find a way to the sacred door",
+      "ru": "Найдите путь к священной двери"
+    },
+    "Str_MH_Ch04_030": {
+      "_i18n": 1,
+      "en": "Investigate the strange object",
+      "ru": "Осмотрите странный объект"
+    },
+    "Str_MH_Ch04_035": {
+      "_i18n": 1,
+      "en": "Search for the missing object part",
+      "ru": "Найдите недостающую часть объекта"
+    },
+    "Str_MH_Ch04_040": {
+      "_i18n": 1,
+      "en": "Enter the inner room",
+      "ru": "Войдите во внутреннюю комнату"
+    },
+    "Str_MH_Ch04_041": {
+      "_i18n": 1,
+      "en": "Escape from peril",
+      "ru": "Сбегите от опасности"
+    },
+    "Str_MH_Ch04_050": {
+      "_i18n": 1,
+      "en": "Head to the sacred door",
+      "ru": "Направляйтесь к священной двери"
+    },
+    "Str_MH_Ch04_060": {
+      "_i18n": 1,
+      "en": "Investigate the sacred door",
+      "ru": "Осмотрите священную дверь"
+    },
+    "Str_MH_Ch04_070": {
+      "_i18n": 1,
+      "en": "Find where the voice is coming from",
+      "ru": "Узнайте, откуда исходит голос"
+    },
+    "Str_MH_Ch04_080": {
+      "_i18n": 1,
+      "en": "Return to the sacred door",
+      "ru": "Вернитесь к священной двери"
+    },
+    "Str_MH_Ch04_090": {
+      "_i18n": 1,
+      "en": "Find Fox Mask",
+      "ru": "Найдите Лисью Маску"
+    },
+    "Str_MH_Ch04_100": {
+      "_i18n": 1,
+      "en": "Defeat the Sakuko-like entity",
+      "ru": "Одолейте существо, похожее на Сакуко"
+    },
+    "Str_MH_Ch05_010": {
+      "_i18n": 1,
+      "en": "Head to Shu's house",
+      "ru": "Направляйтесь к дому Сю"
+    },
+    "Str_MH_Ch05_020": {
+      "_i18n": 1,
+      "en": "Catch up with Shu and Rinko",
+      "ru": "Догоните Сю и Ринко"
+    },
+    "Str_MH_Ch05_030": {
+      "_i18n": 1,
+      "en": "Cut through the alleyways towards Ebisugaoka Middle School",
+      "ru": "Пройдитесь по переулкам в сторону средней школой Эбисугаоки"
+    },
+    "Str_MH_Ch05_040": {
+      "_i18n": 1,
+      "en": "Go through the house",
+      "ru": "Пройдите через дом"
+    },
+    "Str_MH_Ch05_050": {
+      "_i18n": 1,
+      "en": "Find Shu and Rinko",
+      "ru": "Найдите Сю и Ринко"
+    },
+    "Str_MH_Ch05_060": {
+      "_i18n": 1,
+      "en": "Head to the mountain behind Ebisugaoka Middle School",
+      "ru": "Направляйтесь к горе за средней школой Эбисугаоки"
+    },
+    "Str_MH_Ch05_070": {
+      "_i18n": 1,
+      "en": "Enter Ebisugaoka Middle School",
+      "ru": "Войдите в среднюю школу Эбисугаоки"
+    },
+    "Str_MH_Ch05_080": {
+      "_i18n": 1,
+      "en": "Obtain the key to the mountain",
+      "ru": "Раздобудьте ключ к горе"
+    },
+    "Str_MH_Ch05_090": {
+      "_i18n": 1,
+      "en": "Explore Ebisugaoka Middle School",
+      "ru": "Исследуйте среднюю школу Эбисугаоки"
+    },
+    "Str_MH_Ch05_100": {
+      "_i18n": 1,
+      "en": "Find a way out of the classroom",
+      "ru": "Найдите выход из класса"
+    },
+    "Str_MH_Ch05_110": {
+      "_i18n": 1,
+      "en": "Open the Puzzle Box",
+      "ru": "Откройте ящичек с секретом"
+    },
+    "Str_MH_Ch05_120": {
+      "_i18n": 1,
+      "en": "Leave the classroom",
+      "ru": "Покиньте класс"
+    },
+    "Str_MH_Ch05_130": {
+      "_i18n": 1,
+      "en": "Explore the school's second floor",
+      "ru": "Осмотрите второй этаж школы"
+    },
+    "Str_MH_Ch05_140": {
+      "_i18n": 1,
+      "en": "Open the locker in the locker room",
+      "ru": "Откройте шкафчик в раздевалке"
+    },
+    "Str_MH_Ch05_150": {
+      "_i18n": 1,
+      "en": "Head back to Shu and Rinko",
+      "ru": "Вернитесь к Сю и Ринко"
+    },
+    "Str_MH_Ch06_000": {
+      "_i18n": 1,
+      "en": "Proceed down the path",
+      "ru": "Идите по этому пути дальше"
+    },
+    "Str_MH_Ch06_010": {
+      "_i18n": 1,
+      "en": "Find a way to open the sacred door",
+      "ru": "Найдите способ открыть священную дверь"
+    },
+    "Str_MH_Ch06_020": {
+      "_i18n": 1,
+      "en": "Go through the door",
+      "ru": "Пройдите через дверь"
+    },
+    "Str_MH_Ch06_030": {
+      "_i18n": 1,
+      "en": "Explore inside",
+      "ru": "Осмотритесь внутри"
+    },
+    "Str_MH_Ch06_040": {
+      "_i18n": 1,
+      "en": "Find Sakuko",
+      "ru": "Найдите Сакуко"
+    },
+    "Str_MH_Ch06_050": {
+      "_i18n": 1,
+      "en": "Obtain the key in front of the cage",
+      "ru": "Раздобудьте ключ перед клеткой"
+    },
+    "Str_MH_Ch06_060": {
+      "_i18n": 1,
+      "en": "Return to the Grand Hall",
+      "ru": "Вернитесь в большой зал"
+    },
+    "Str_MH_Ch06_080": {
+      "_i18n": 1,
+      "en": "Go through the door",
+      "ru": "Пройдите через дверь"
+    },
+    "Str_MH_Ch06_090": {
+      "_i18n": 1,
+      "en": "Explore the area",
+      "ru": "Осмотрите окрестности"
+    },
+    "Str_MH_Ch06_093": {
+      "_i18n": 1,
+      "en": "Find the missing object to fit in the device (0/3)",
+      "ru": "Найдите недостающий предмет, подходящий к устройству (0/3)"
+    },
+    "Str_MH_Ch06_095": {
+      "_i18n": 1,
+      "en": "Find the missing object to fit in the device (1/3)",
+      "ru": "Найдите недостающий предмет, подходящий к устройству (1/3)"
+    },
+    "Str_MH_Ch06_097": {
+      "_i18n": 1,
+      "en": "Find the missing object to fit in the device (2/3)",
+      "ru": "Найдите недостающий предмет, подходящий к устройству (2/3)"
+    },
+    "Str_MH_Ch06_100": {
+      "_i18n": 1,
+      "en": "Investigate the device in front of the cage",
+      "ru": "Осмотрите устройство перед клеткой"
+    },
+    "Str_MH_Ch06_120": {
+      "_i18n": 1,
+      "en": "Proceed to the inner room",
+      "ru": "Зайдите во внутреннюю комнату"
+    },
+    "Str_MH_Ch06_130": {
+      "_i18n": 1,
+      "en": "Find Shu's prized possessions (0/3)",
+      "ru": "Найдите ценные вещи Сю (0/3)"
+    },
+    "Str_MH_Ch06_132": {
+      "_i18n": 1,
+      "en": "Find Shu's prized possessions (1/3)",
+      "ru": "Найдите ценные вещи Сю (1/3)"
+    },
+    "Str_MH_Ch06_134": {
+      "_i18n": 1,
+      "en": "Find Shu's prized possessions (2/3)",
+      "ru": "Найдите ценные вещи Сю (2/3)"
+    },
+    "Str_MH_Ch06_136": {
+      "_i18n": 1,
+      "en": "Find Shu's prized possessions (0/2)",
+      "ru": "Найдите ценные вещи Сю (0/2)"
+    },
+    "Str_MH_Ch06_138": {
+      "_i18n": 1,
+      "en": "Find Shu's prized possessions (1/2)",
+      "ru": "Найдите ценные вещи Сю (1/2)"
+    },
+    "Str_MH_Ch06_140": {
+      "_i18n": 1,
+      "en": "Defeat the monsters",
+      "ru": "Одолейте чудовищ"
+    },
+    "Str_MH_Ch06_150": {
+      "_i18n": 1,
+      "en": "Find Shu's prized possession",
+      "ru": "Найдите ценную вещь Сю"
+    },
+    "Str_MH_Ch06_160": {
+      "_i18n": 1,
+      "en": "Place Shu's prized possession on the stand",
+      "ru": "Найдите ценную вещь Сю на стойке"
+    },
+    "Str_MH_Ch07_010": {
+      "_i18n": 1,
+      "en": "Find Shu and Rinko",
+      "ru": "Найдите Сю и Ринко"
+    },
+    "Str_MH_Ch07_020": {
+      "_i18n": 1,
+      "en": "Find a way to Shu's house",
+      "ru": "Найдите путь к дому Сю"
+    },
+    "Str_MH_Ch07_030": {
+      "_i18n": 1,
+      "en": "Head to the mountain refuge",
+      "ru": "Направляйтесь к горному убежищу"
+    },
+    "Str_MH_Ch07_040": {
+      "_i18n": 1,
+      "en": "Find the gate key",
+      "ru": "Найдите ключ от ворот"
+    },
+    "Str_MH_Ch07_050": {
+      "_i18n": 1,
+      "en": "Open the gate",
+      "ru": "Откройте ворота"
+    },
+    "Str_MH_Ch07_060": {
+      "_i18n": 1,
+      "en": "Escape from the Fog Monster",
+      "ru": "Сбегите от Туманного чудовища"
+    },
+    "Str_MH_Ch07_070": {
+      "_i18n": 1,
+      "en": "Investigate the area",
+      "ru": "Осмотрите окрестности"
+    },
+    "Str_MH_Ch07_080": {
+      "_i18n": 1,
+      "en": "Head to Shu's house",
+      "ru": "Направляйтесь к дому Сю"
+    },
+    "Str_MH_Ch07_090": {
+      "_i18n": 1,
+      "en": "Find Shu and Rinko",
+      "ru": "Найдите Сю и Ринко"
+    },
+    "Str_MH_Ch08_010": {
+      "_i18n": 1,
+      "en": "Reach the first Ritual Chamber",
+      "ru": "Доберитесь до первой ритуальной комнаты"
+    },
+    "Str_MH_Ch08_020": {
+      "_i18n": 1,
+      "en": "Reach the second Ritual Chamber",
+      "ru": "Доберитесь до второй ритуальной комнаты"
+    },
+    "Str_MH_Ch08_030": {
+      "_i18n": 1,
+      "en": "Defeat the monsters",
+      "ru": "Одолейте чудовищ"
+    },
+    "Str_MH_Ch08_040": {
+      "_i18n": 1,
+      "en": "Enter the Ritual Chamber",
+      "ru": "Войдите в ритуальную комнату"
+    },
+    "Str_MH_Ch08_050": {
+      "_i18n": 1,
+      "en": "Reach the final Ritual Chamber",
+      "ru": "Доберитесь до ритуальной комнаты"
+    },
+    "Str_MH_Ch08_060": {
+      "_i18n": 1,
+      "en": "Defeat the monsters",
+      "ru": "Одолейте чудовищ"
+    },
+    "Str_MH_Ch08_070": {
+      "_i18n": 1,
+      "en": "Find the final Ritual Chamber",
+      "ru": "Найдите последнюю ритуальную комнату"
+    },
+    "Str_MH_Ch08_080": {
+      "_i18n": 1,
+      "en": "Defeat the monsters",
+      "ru": "Одолейте чудовищ"
+    },
+    "Str_MH_Ch08_090": {
+      "_i18n": 1,
+      "en": "Enter the Ritual Chamber",
+      "ru": "Войдите в ритуальную комнату"
+    },
+    "Str_MH_Ch08_100": {
+      "_i18n": 1,
+      "en": "Chase after Fox Mask",
+      "ru": "Гонитесь за Лисьей Маской"
+    },
+    "Str_MH_Ch08_110": {
+      "_i18n": 1,
+      "en": "Walk with Fox Mask",
+      "ru": "Пройдитесь с Лисьей Маской"
+    },
+    "Str_MH_Ch08_120": {
+      "_i18n": 1,
+      "en": "Defeat the Rinko-like entity",
+      "ru": "Одолейте существо, похожее на Ринко"
+    },
+    "Str_MH_Ch09_010": {
+      "_i18n": 1,
+      "en": "Make your way down the mountain and head to the Shimizu residence",
+      "ru": "Спуститесь по горе и направляйтесь к дому семьи Симидзу"
+    },
+    "Str_MH_Ch09_020": {
+      "_i18n": 1,
+      "en": "Defeat the monsters",
+      "ru": "Одолейте чудовищ"
+    },
+    "Str_MH_Ch09_030": {
+      "_i18n": 1,
+      "en": "Go through town and head to the Shimizu residence",
+      "ru": "Пройдите через город и направляйтесь к дому семьи Симидзу"
+    },
+    "Str_MH_Ch09_040": {
+      "_i18n": 1,
+      "en": "Investigate the park",
+      "ru": "Осмотрите парк"
+    },
+    "Str_MH_Ch09_050": {
+      "_i18n": 1,
+      "en": "Return to the Shimizu residence",
+      "ru": "Возвращайтесь к дому семьи Симидзу"
+    },
+    "Str_MH_Ch10_010": {
+      "_i18n": 1,
+      "en": "Find Shu and Rinko",
+      "ru": "Найдите Сю и Ринко"
+    },
+    "Str_MH_Ch10_030": {
+      "_i18n": 1,
+      "en": "Open the door to the room Shu's voice came from",
+      "ru": "Откройте дверь в комнату, откуда слышался голос Сю"
+    },
+    "Str_MH_Ch10_040": {
+      "_i18n": 1,
+      "en": "Defeat your parents",
+      "ru": "Победите своих родителей"
+    },
+    "Str_MH_Ch10_050": {
+      "_i18n": 1,
+      "en": "Investigate the door mechanism",
+      "ru": "Осмотрите механизм двери"
+    },
+    "Str_MH_Ch10_060": {
+      "_i18n": 1,
+      "en": "Find the crests (0/3)",
+      "ru": "Найдите пластины (0/3)"
+    },
+    "Str_MH_Ch10_070": {
+      "_i18n": 1,
+      "en": "Find the crests (1/3)",
+      "ru": "Найдите пластины (1/3)"
+    },
+    "Str_MH_Ch10_080": {
+      "_i18n": 1,
+      "en": "Find the crests (2/3)",
+      "ru": "Найдите пластины (2/3)"
+    },
+    "Str_MH_Ch10_090": {
+      "_i18n": 1,
+      "en": "Enter the room",
+      "ru": "Войдите в комнату"
+    },
+    "Str_MH_Ch11_010": {
+      "_i18n": 1,
+      "en": "Head to the next room",
+      "ru": "Направляйтесь в следующую комнату"
+    },
+    "Str_MH_Ch11_020": {
+      "_i18n": 1,
+      "en": "Investigate the area",
+      "ru": "Осмотрите окрестности"
+    },
+    "Str_MH_Ch11_030": {
+      "_i18n": 1,
+      "en": "Heed revelations and find the crests (0/3)",
+      "ru": "Получите наставление и найдите гербы (0/3)"
+    },
+    "Str_MH_Ch11_050": {
+      "_i18n": 1,
+      "en": "Heed revelations and find the crests (1/3)",
+      "ru": "Получите наставление и найдите гербы (1/3)"
+    },
+    "Str_MH_Ch11_070": {
+      "_i18n": 1,
+      "en": "Heed revelations and find the crests (2/3)",
+      "ru": "Получите наставление и найдите гербы (2/3)"
+    },
+    "Str_MH_Ch11_080": {
+      "_i18n": 1,
+      "en": "Leave the room",
+      "ru": "Покиньте комнату"
+    },
+    "Str_MH_Ch11_090": {
+      "_i18n": 1,
+      "en": "Solve the Mural puzzle",
+      "ru": "Решите загадку с настенной росписью"
+    },
+    "Str_MH_Ch11_100": {
+      "_i18n": 1,
+      "en": "Go through the door",
+      "ru": "Пройдите через дверь"
+    },
+    "Str_MH_Ch12_010": {
+      "_i18n": 1,
+      "en": "Chase after the Fog Monster",
+      "ru": "Гонитесь за Туманным чудовищем"
+    },
+    "Str_MH_Ch13_010": {
+      "_i18n": 1,
+      "en": "Proceed to the Worship Hall",
+      "ru": "Зайдите в Зал поклонения"
+    },
+    "Str_MH_Ch14_010": {
+      "_i18n": 1,
+      "en": "Return to the Shimizu residence",
+      "ru": "Возвращайтесь к дому семьи Симидзу"
+    },
+    "Str_MH_Ch15_010": {
+      "_i18n": 1,
+      "en": "Proceed",
+      "ru": "Идите дальше"
+    },
+    "Str_MH_Ch16A_010": {
+      "_i18n": 1,
+      "en": "Defeat the Shiromuku",
+      "ru": "Одолейте Сиромуку"
+    },
+    "Str_MH_Ch16A_020": {
+      "_i18n": 1,
+      "en": "Escape from the Dark Shrine",
+      "ru": "Убегите из Темного святилища"
+    },
+    "Str_MH_Ch16B_010": {
+      "_i18n": 1,
+      "en": "Defeat the Tsukumogami",
+      "ru": "Одолейте Цукумогами"
+    },
+    "Str_MH_Ch16C_010": {
+      "_i18n": 1,
+      "en": "Defeat the Shiromuku",
+      "ru": "Одолейте Сиромуку"
+    },
+    "Str_MH_Ch16C_020": {
+      "_i18n": 1,
+      "en": "Defeat the Shichibi",
+      "ru": "Одолейте Ситиби"
+    },
+    "Str_MH_Ch16D_010": {
+      "_i18n": 1,
+      "en": "Defeat the gods",
+      "ru": "Одолейте богов"
+    }
+  }
+}

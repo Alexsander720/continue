@@ -6,7 +6,7 @@ All notable public changes are recorded here. Continue? follows semantic version
 
 ### Added
 
-- **10 new built-in save readers** (bringing the public catalog to **34** built-in readers): **Dispatch** (`2592160`), **Balatro** (`2379780`), **Ghost of Tsushima DIRECTOR'S CUT** (`2215430`), **Hades II** (`1145350`), **Hades** (`1145360`), **Cyberpunk 2077** (`1091500`), **Cult of the Lamb** (`1313140`), **Stardew Valley** (`413150`), **Dead Cells** (`588650`), and **Celeste** (`504230`).
+- **12 new built-in save readers** (bringing the public catalog to **36** built-in readers): **SILENT HILL f** (`2947440`), **Crash Bandicoot™ N. Sane Trilogy** (`731490`), **Dispatch** (`2592160`), **Balatro** (`2379780`), **Ghost of Tsushima DIRECTOR'S CUT** (`2215430`), **Hades II** (`1145350`), **Hades** (`1145360`), **Cyberpunk 2077** (`1091500`), **Cult of the Lamb** (`1313140`), **Stardew Valley** (`413150`), **Dead Cells** (`588650`), and **Celeste** (`504230`).
 - **Universal Card** for any Steam game (editable Resume Notes and Controls Reminder), **per-game Card Layout Customizer**, **Community JSON readers**, **opt-in TEKKEN 8 (Wavu)** live stats, and **SILENT HILL 2** live ECG & Survival Dossier.
 - Bespoke 256×256 pure-white silhouette icons across all newly graduated readers and upgraded icon sets for *Cult of the Lamb*, *Graveyard Keeper 2*, *Death Stranding*, and *Life is Strange: Double Exposure*.
 

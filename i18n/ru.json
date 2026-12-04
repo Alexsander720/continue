@@ -63,6 +63,20 @@
       "branch_rating": "Рейтинг филиала",
       "dispatches": "Вызовы",
       "hacks": "Взломы"
+    },
+    "silent_hill_f": {
+      "story_chapter": "Глава",
+      "documents": "Документы",
+      "journal": "Дневник",
+      "omamori": "Омамори",
+      "endings": "Концовки"
+    },
+    "crash_bandicoot": {
+      "completion": "Прогресс",
+      "crystals": "Кристаллы",
+      "gems": "Самоцветы",
+      "relics": "Реликвии",
+      "lives": "Жизни"
     }
   },
   "ui": {

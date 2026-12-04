@@ -32,10 +32,10 @@ class ThirtyReadersTests(unittest.TestCase):
     def _count_entries(self):
         return len(re.findall(r'\{\s*id:', self._catalog))
 
-    def test_catalog_has_at_least_34_entries(self):
+    def test_catalog_has_at_least_36_entries(self):
         count = self._count_entries()
-        self.assertGreaterEqual(count, 34,
-                                f"CATALOG must have ≥ 34 entries (found {count})")
+        self.assertGreaterEqual(count, 36,
+                                f"CATALOG must have ≥ 36 entries (found {count})")
 
     def test_balatro_2379780(self):
         self.assertIn("2379780", self._catalog, "Balatro (2379780) must be in CATALOG")
@@ -45,6 +45,12 @@ class ThirtyReadersTests(unittest.TestCase):
 
     def test_dispatch_2592160(self):
         self.assertIn("2592160", self._catalog, "Dispatch (2592160) must be in CATALOG")
+
+    def test_silent_hill_f_2947440(self):
+        self.assertIn("2947440", self._catalog, "SILENT HILL f (2947440) must be in CATALOG")
+
+    def test_crash_bandicoot_731490(self):
+        self.assertIn("731490", self._catalog, "Crash Bandicoot (731490) must be in CATALOG")
 
     def test_hades2_1145350(self):
         self.assertIn("1145350", self._catalog, "Hades II (1145350) must be in CATALOG")

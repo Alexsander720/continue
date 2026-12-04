@@ -19,7 +19,9 @@ LANGUAGES = ("en", "ru", "uk", "de", "es", "pt-br", "zh-cn")
 NON_CYRILLIC = ("en", "de", "es", "pt-br", "zh-cn")
 CYRILLIC = re.compile(r"[\u0400-\u052f\u2de0-\u2dff\ua640-\ua69f]")
 TABLES = ("inscryption", "sally_face", "silent_hill_2/card_names",
-          "spider_man_2/card_meta", "spider_man_2/card_missions", "spider_man_2/card_districts")
+          "spider_man_2/card_meta", "spider_man_2/card_missions", "spider_man_2/card_districts",
+          "nine_sols", "life_is_strange_double_exposure",
+          "life_is_strange_2/episodes", "life_is_strange_2/chapters")
 NEW_LANGUAGES = ("de", "es", "pt-br", "zh-cn")
 
 

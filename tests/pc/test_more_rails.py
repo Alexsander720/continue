@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-APPS = ['1030300','19680','1778820','2592160','1671210','1585220','1569580','2582320','2215430','2358720','2138710','2461850','2428980','374320','405640','731490','587620','701160','702670','10150','2990600','2741360','434170','814380','391220']
+APPS = ['1030300','19680','1778820','2592160','2947440','1671210','1585220','1569580','2582320','2215430','2358720','2138710','2461850','2428980','374320','405640','731490','587620','701160','702670','10150','2990600','2741360','434170','814380','391220']
 
 def load(name, relative):
     spec = importlib.util.spec_from_file_location(name, ROOT / relative)
@@ -42,6 +42,12 @@ def test_decorative_games_deliver_identical_static_vectors_on_pc_deck_and_owner(
         elif app == '2592160':
             # Dispatch graduated in v0.2.0 with 5 authored icons
             assert {'episodes', 'shifts', 'branch_rating', 'dispatches', 'hacks'} <= set(result['icons'])
+        elif app == '2947440':
+            # SILENT HILL f graduated in v0.2.0 with 5 authored icons
+            assert {'story_chapter', 'documents', 'journal', 'omamori', 'endings'} <= set(result['icons'])
+        elif app == '731490':
+            # Crash Bandicoot N. Sane Trilogy graduated in v0.2.0 with 5 authored icons
+            assert {'completion', 'crystals', 'gems', 'relics', 'lives'} <= set(result['icons'])
         else:
             assert result['icons'] == {}
 
