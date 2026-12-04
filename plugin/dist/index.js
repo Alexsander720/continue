@@ -1160,6 +1160,13 @@ Object.assign(I18N["de"], {lan_scan_btn:"WLAN scannen",lan_scan_none:"Kein teile
 Object.assign(I18N["es"], {lan_scan_btn:"Buscar en Wi-Fi",lan_scan_none:"No se encontró ningún dispositivo Continue? compartiendo en Wi-Fi.",lan_qr_hint:"QR de dirección (el PIN es privado)",card_preset_compact:"Compacto",card_preset_story:"Enfoque historia",card_preset_completionist:"100%"});
 Object.assign(I18N["pt-br"], {lan_scan_btn:"Buscar no Wi-Fi",lan_scan_none:"Nenhum dispositivo Continue? compartilhando no Wi-Fi.",lan_qr_hint:"QR do endereço (PIN privado)",card_preset_compact:"Compacto",card_preset_story:"Foco na história",card_preset_completionist:"100%"});
 Object.assign(I18N["zh-cn"], {lan_scan_btn:"扫描局域网",lan_scan_none:"未在局域网中找到正在分享的 Continue? 设备。",lan_qr_hint:"地址二维码（不含 PIN）",card_preset_compact:"精简",card_preset_story:"剧情优先",card_preset_completionist:"全收集"});
+Object.assign(I18N["en"], {universal_next_achievement:"Next: {0}",universal_auto_controls:"Steam Input: {0}"});
+Object.assign(I18N["ru"], {universal_next_achievement:"Дальше: {0}",universal_auto_controls:"Steam Input: {0}"});
+Object.assign(I18N["uk"], {universal_next_achievement:"Далі: {0}",universal_auto_controls:"Steam Input: {0}"});
+Object.assign(I18N["de"], {universal_next_achievement:"Als Nächstes: {0}",universal_auto_controls:"Steam Input: {0}"});
+Object.assign(I18N["es"], {universal_next_achievement:"Siguiente: {0}",universal_auto_controls:"Steam Input: {0}"});
+Object.assign(I18N["pt-br"], {universal_next_achievement:"Próxima: {0}",universal_auto_controls:"Steam Input: {0}"});
+Object.assign(I18N["zh-cn"], {universal_next_achievement:"下一个：{0}",universal_auto_controls:"Steam Input：{0}"});
 // I18N_END
 Object.assign(I18N["en"], {"sh2_vital_fine":"Fine","sh2_vital_caution":"Caution","sh2_vital_danger":"Danger","sh2_vital_critical":"Critical","sh2_vital_unknown":"Unknown","sh2_condition_label":"Condition","sh2_dossier_label":"Survival Dossier","sh2_vitals_tab":"Vitals & Combat","sh2_pocket_tab":"Pocket & Archive","sh2_diff_unknown":"—","sh2_health_label":"Health","sh2_drinks_label":"Drinks","sh2_syringes_label":"Syringes","sh2_combat_diff_label":"Combat diff.","sh2_puzzle_diff_label":"Puzzle diff.","sh2_weapons_label":"Weapons","sh2_ammo_label":"Loose ammo","sh2_pocket_label":"Pocket","sh2_photos_label":"Polaroids","sh2_memos_label":"Memos","sh2_maps_label":"Maps","sh2_glimpses_label":"Glimpses","sh2_kills_label":"Kills","sh2_distance_label":"Distance"});
 Object.assign(I18N["ru"], {"sh2_vital_fine":"Норма","sh2_vital_caution":"Осторожно","sh2_vital_danger":"Опасно","sh2_vital_critical":"Критично","sh2_vital_unknown":"Неизвестно","sh2_condition_label":"Состояние","sh2_dossier_label":"Досье выжившего","sh2_vitals_tab":"Состояние и бой","sh2_pocket_tab":"Карманы и архив","sh2_diff_unknown":"—","sh2_health_label":"Здоровье","sh2_drinks_label":"Напитки","sh2_syringes_label":"Шприцы","sh2_combat_diff_label":"Боевой","sh2_puzzle_diff_label":"Загадки","sh2_weapons_label":"Оружие","sh2_ammo_label":"Патроны","sh2_pocket_label":"Карманы","sh2_photos_label":"Поляроиды","sh2_memos_label":"Записки","sh2_maps_label":"Карты","sh2_glimpses_label":"Взгляды","sh2_kills_label":"Убийства","sh2_distance_label":"Путь"});
@@ -2480,16 +2487,21 @@ function GameHubPanel({ appid }) {
       block.sub ? h("div", { className: "gh-sub" }, block.sub) : null,
       detail ? h("div", { className: "gh-detail" + (block.title ? "" : " gh-lead") }, detail) : null,
       renderEmptyState(card, language, h),
+      card.session_recap ? h("div", { className: "gh-session-recap", style: { fontSize: "11px", color: "#9fc5f8",
+        lineHeight: "1.35", maxWidth: "90%", marginTop: "5px", pointerEvents: "none" } }, card.session_recap) : null,
       card.note ? h("div", { className: "gh-resume-note", style: { fontSize: "13px", color: "#dfe5ec", fontStyle: "italic",
         lineHeight: "1.45", maxWidth: "90%", marginTop: "8px", whiteSpace: "pre-wrap", wordBreak: "break-word",
         pointerEvents: "none" } }, card.note) : null,
-      card.controls ? h("div", { className: "gh-resume-controls", style: { fontSize: "11px", color: "#8fa0b0",
+      (card.controls || card.universal?.auto_controls) ? h("div", { className: "gh-resume-controls", style: { fontSize: "11px", color: "#8fa0b0",
         lineHeight: "1.4", maxWidth: "90%", marginTop: "4px", whiteSpace: "pre-wrap", wordBreak: "break-word",
-        borderLeft: "2px solid #4a6070", paddingLeft: "6px", pointerEvents: "none" } }, card.controls) : null,
+        borderLeft: "2px solid #4a6070", paddingLeft: "6px", pointerEvents: "none" } },
+        card.controls || t("universal_auto_controls", card.universal.auto_controls)) : null,
       card.universal ? h("div", { className: "gh-universal", style: { fontSize: "12px", color: "#9fb0c2", marginTop: "6px",
         display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center", pointerEvents: "none" } },
         card.universal.last_played_text ? h("span", null, card.universal.last_played_text) : null,
         card.universal.playtime_text ? h("span", null, card.universal.playtime_text) : null,
+        card.universal.next_achievement_name ? h("span", { style: { color: "#b6d8ff" } },
+          t("universal_next_achievement", card.universal.next_achievement_name + (card.universal.next_achievement_progress ? ` (${card.universal.next_achievement_progress})` : ""))) : null,
         card.universal.last_recording_marker ? h("span", { style: { color: "#cfe0ee" } }, card.universal.last_recording_marker)
           : (card.universal.recording_markers_count > 0 ? h("span", null, t("universal_recording_markers", card.universal.recording_markers_count)) : null),
         card.universal.recording_clips_count > 0 ? h("span", null, t("universal_recording_clips", card.universal.recording_clips_count)) : null,

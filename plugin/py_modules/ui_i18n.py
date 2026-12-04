@@ -81,6 +81,8 @@ I18N = {
         "emu_platform_label": "Эмулятор",
         "emu_save_slots_label": "Сохранений",
         "emu_save_detail_label": "Детали сейва",
+        "session_recap_prefix": "В прошлый раз: {summary}",
+        "session_delta_ach": "+{n} достиж.",
     },
     "en": {
         "months": ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"),
@@ -150,6 +152,8 @@ I18N = {
         "emu_platform_label": "Emulator",
         "emu_save_slots_label": "Saves",
         "emu_save_detail_label": "Save detail",
+        "session_recap_prefix": "Last session: {summary}",
+        "session_delta_ach": "+{n} ach.",
     },
     "uk": {
         "months": ("січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"),
@@ -219,6 +223,8 @@ I18N = {
         "emu_platform_label": "Емулятор",
         "emu_save_slots_label": "Збережень",
         "emu_save_detail_label": "Деталі сейву",
+        "session_recap_prefix": "Минулого разу: {summary}",
+        "session_delta_ach": "+{n} досягн.",
     },
     "de": {
         "months": ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"),
@@ -288,6 +294,8 @@ I18N = {
         "emu_platform_label": "Emulator",
         "emu_save_slots_label": "Spielstände",
         "emu_save_detail_label": "Speicherdetails",
+        "session_recap_prefix": "Letzte Sitzung: {summary}",
+        "session_delta_ach": "+{n} Erfolge",
     },
     "es": {
         "months": ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"),
@@ -357,6 +365,8 @@ I18N = {
         "emu_platform_label": "Emulador",
         "emu_save_slots_label": "Partidas",
         "emu_save_detail_label": "Detalle",
+        "session_recap_prefix": "Última sesión: {summary}",
+        "session_delta_ach": "+{n} logros",
     },
     "pt-br": {
         "months": ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"),
@@ -426,6 +436,8 @@ I18N = {
         "emu_platform_label": "Emulador",
         "emu_save_slots_label": "Saves",
         "emu_save_detail_label": "Detalhes do save",
+        "session_recap_prefix": "Última sessão: {summary}",
+        "session_delta_ach": "+{n} conquistas",
     },
     "zh-cn": {
         "months": ("1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"),
@@ -495,6 +507,8 @@ I18N = {
         "emu_platform_label": "模拟器",
         "emu_save_slots_label": "存档数",
         "emu_save_detail_label": "存档详情",
+        "session_recap_prefix": "上次游玩：{summary}",
+        "session_delta_ach": "+{n} 成就",
     },
 }
 

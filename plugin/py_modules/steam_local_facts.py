@@ -438,9 +438,13 @@ def _read_local_achievements(appid: int, language: Optional[str] = None) -> dict
             continue
 
         ach_map: dict = {}
+        stat_name_to_sid: dict = {}
         for sid, sdef in stats_schema.items():
             if not isinstance(sdef, dict):
                 continue
+            sname = sdef.get("name")
+            if isinstance(sname, str) and sname.strip():
+                stat_name_to_sid[sname.strip().lower()] = str(sid)
             bits = sdef.get("bits")
             if not isinstance(bits, dict):
                 continue
@@ -479,6 +483,7 @@ def _read_local_achievements(appid: int, language: Optional[str] = None) -> dict
                 continue
 
             unlocked_count = 0
+            unlocked_keys: set = set()
             latest_ts = 0
             latest_name = ""
             for sid, snode in cache.items():
@@ -497,6 +502,7 @@ def _read_local_achievements(appid: int, language: Optional[str] = None) -> dict
                     if not (mask & (1 << bit_i)):
                         continue
                     unlocked_count += 1
+                    unlocked_keys.add(key)
                     ts_raw = times.get(str(bit_i))
                     ts = int(ts_raw) if isinstance(ts_raw, int) and ts_raw > 0 else 0
                     disp = ach_map[key].get("display")
@@ -515,11 +521,207 @@ def _read_local_achievements(appid: int, language: Optional[str] = None) -> dict
                 payload["last_achievement_name"] = latest_name
                 if latest_ts > 0:
                     payload["last_achievement_ts"] = latest_ts
+
+            # Nearest unhidden locked achievement (preferring one with active local stat progress)
+            if unlocked_count < total:
+                best_next_ratio = -1.0
+                next_name = ""
+                next_prog = ""
+                for key, bdef in ach_map.items():
+                    if key in unlocked_keys:
+                        continue
+                    disp = bdef.get("display")
+                    if not isinstance(disp, dict):
+                        continue
+                    hidden_raw = disp.get("hidden")
+                    if hidden_raw not in (None, 0, "0", False, "false", ""):
+                        continue
+                    title = _pick_ach_name(disp.get("name"), lg)
+                    if not title:
+                        continue
+                    ratio = 0.0
+                    prog_text = ""
+                    prog_node = bdef.get("progress")
+                    if isinstance(prog_node, dict):
+                        val_node = prog_node.get("value")
+                        op1 = val_node.get("operand1") if isinstance(val_node, dict) else None
+                        try:
+                            max_val = int(float(prog_node.get("max_val", 0)))
+                        except (TypeError, ValueError):
+                            max_val = 0
+                        if isinstance(op1, str) and max_val > 0:
+                            stat_sid = stat_name_to_sid.get(op1.strip().lower())
+                            snode = cache.get(stat_sid) if stat_sid is not None else None
+                            raw_cur = snode.get("data") if isinstance(snode, dict) else None
+                            if isinstance(raw_cur, (int, float)) and not isinstance(raw_cur, bool) and 0 < raw_cur < max_val:
+                                cur_int = int(raw_cur)
+                                ratio = float(cur_int) / float(max_val)
+                                prog_text = f"{cur_int}/{max_val}"
+                    if ratio > best_next_ratio:
+                        best_next_ratio = ratio
+                        next_name = title
+                        next_prog = prog_text
+                if next_name:
+                    payload["next_achievement_name"] = next_name
+                    if next_prog:
+                        payload["next_achievement_progress"] = next_prog
+
             rank = (latest_ts, unlocked_count, float(mtime))
             if best is None or rank > best[0]:
                 best = (rank, payload)
 
     return best[1] if best is not None else {}
+
+
+_MAX_CTRL_VDF_BYTES = 512 * 1024
+_MAX_CTRL_FILES = 12
+_CTRL_BUTTON_LABELS = {
+    "button_a": "A", "button_b": "B", "button_x": "X", "button_y": "Y",
+    "left_bumper": "LB", "right_bumper": "RB",
+    "left_trigger": "LT", "right_trigger": "RT",
+    "button_start": "Start", "button_select": "Select",
+    "dpad_north": "D-Up", "dpad_south": "D-Down", "dpad_west": "D-Left", "dpad_east": "D-Right",
+}
+
+
+def parse_steam_input_controls(text: str, language: Optional[str] = None) -> str:
+    """Extract up to 4 readable gamepad bindings from a Steam Input controller VDF.
+
+    Returns e.g. 'A: Jump · X: Attack · LB: Parry' or '' when no human-readable
+    action labels are present. Pure stdlib, never raises.
+    """
+    if not isinstance(text, str) or not text or len(text) > _MAX_CTRL_VDF_BYTES:
+        return ""
+    try:
+        vdf = _parse(_tokenize(text))
+    except Exception:
+        return ""
+    root = vdf.get("controller_mappings")
+    if not isinstance(root, dict):
+        return ""
+    lg = _active_lang(language)
+    lang_prefs = _SCHEMA_LANG_MAP.get(lg, ("english",))
+
+    # Build token -> localized display label map from controller_mappings.localization
+    loc_map: dict[str, str] = {}
+    loc_node = root.get("localization")
+    if isinstance(loc_node, dict):
+        for lang_key in reversed(lang_prefs):
+            sub = loc_node.get(lang_key)
+            if isinstance(sub, dict):
+                for tk, tv in sub.items():
+                    if isinstance(tv, str) and tv.strip():
+                        clean_tv = _CTRL_RE.sub("", tv).strip()[:40]
+                        if clean_tv:
+                            loc_map[tk.lower().lstrip("#")] = clean_tv
+
+    def _resolve_label(raw: Any) -> str:
+        if not isinstance(raw, str):
+            return ""
+        s = raw.strip()
+        if not s:
+            return ""
+        # Steam Input binding format: "game_action Default Attack, #Action_Attack" or "#Action_Parry"
+        if "," in s:
+            s = s.split(",", 1)[1].strip()
+        elif s.lower().startswith("game_action "):
+            parts = s.split()
+            s = parts[-1] if len(parts) >= 3 else ""
+        elif s.lower().startswith(("key_press ", "mouse_button ", "xinput_button ")):
+            return ""  # raw key/button with no game action label
+        if s.startswith("#"):
+            resolved = loc_map.get(s[1:].lower())
+            if resolved:
+                return resolved
+            s = s[1:]
+        elif s.lower() in loc_map:
+            return loc_map[s.lower()]
+        # Clean snake_case / CamelCase tokens if readable
+        if re.fullmatch(r"[A-Za-z0-9_ -]{2,32}", s) and not s.isdigit():
+            pretty = re.sub(r"^(?:action|input|btn)_", "", s, flags=re.IGNORECASE).replace("_", " ").strip()
+            return pretty[:28] if pretty else ""
+        return _CTRL_RE.sub("", s).strip()[:28]
+
+    bindings: list[str] = []
+    seen_buttons: set[str] = set()
+    groups = root.get("group")
+    if not isinstance(groups, dict):
+        return ""
+    # Steam Input stores multiple "group" blocks; _parse merges or keeps last, so also handle indexed groups
+    group_nodes = list(groups.values()) if any(isinstance(v, dict) and ("inputs" in v or "mode" in v) for v in groups.values()) else [groups]
+    for gnode in group_nodes:
+        if not isinstance(gnode, dict):
+            continue
+        inputs = gnode.get("inputs")
+        if not isinstance(inputs, dict):
+            continue
+        for btn_key, btn_node in inputs.items():
+            label_btn = _CTRL_BUTTON_LABELS.get(btn_key)
+            if not label_btn or label_btn in seen_buttons or not isinstance(btn_node, dict):
+                continue
+            activators = btn_node.get("activators")
+            if not isinstance(activators, dict):
+                continue
+            press = activators.get("full_press") or activators.get("regular_press") or next(iter(activators.values()), None)
+            if not isinstance(press, dict):
+                continue
+            bmap = press.get("bindings")
+            if not isinstance(bmap, dict):
+                continue
+            first_bind = bmap.get("binding") or next(iter(bmap.values()), None)
+            action = _resolve_label(first_bind)
+            if action:
+                seen_buttons.add(label_btn)
+                bindings.append(f"{label_btn}: {action}")
+                if len(bindings) >= 4:
+                    break
+        if len(bindings) >= 4:
+            break
+    return " · ".join(bindings)[:140]
+
+
+def _read_steam_input_controls(appid: int, language: Optional[str] = None) -> str:
+    """Locate and parse local offline Steam Input controller bindings for appid."""
+    appid_str = str(appid)
+    candidates: list[Tuple[float, Path, Path]] = []
+    for userdata in _steam_userdata_dirs():
+        for uid_dir in _uid_dirs(userdata):
+            for folder in (
+                uid_dir / "config" / "controller_configs" / "apps" / appid_str,
+                uid_dir / "241100" / "remote" / "controller_config",
+            ):
+                if folder.is_symlink() or not folder.is_dir() or _ancestor_has_symlink(folder, userdata):
+                    continue
+                scanned = 0
+                try:
+                    entries = list(folder.iterdir())
+                except (OSError, PermissionError):
+                    continue
+                for entry in entries:
+                    if scanned >= _MAX_CTRL_FILES:
+                        break
+                    if entry.is_symlink() or not entry.is_file() or entry.suffix.lower() != ".vdf":
+                        continue
+                    if folder.name == "controller_config" and not entry.name.startswith(appid_str):
+                        continue
+                    if _ancestor_has_symlink(entry, userdata):
+                        continue
+                    scanned += 1
+                    try:
+                        candidates.append((entry.stat().st_mtime, entry, userdata))
+                    except OSError:
+                        continue
+    candidates.sort(key=lambda item: -item[0])
+    for _mtime, path, _ud in candidates[:6]:
+        try:
+            raw = bounded_read_bytes(path, max_bytes=_MAX_CTRL_VDF_BYTES)
+            text = raw.decode("utf-8", errors="replace")
+        except (OSError, ValueError):
+            continue
+        parsed = parse_steam_input_controls(text, language=language)
+        if parsed:
+            return parsed
+    return ""
 
 
 def _latest_clip_thumbnail(appid: int) -> Optional[Tuple[float, Path, Path]]:
@@ -790,6 +992,12 @@ def get_facts(appid: int, *, language: Optional[str] = None) -> dict:
         rec = _read_recording_context(appid)
         if rec:
             result.update(rec)
+    except Exception:
+        pass
+    try:
+        auto_ctrl = _read_steam_input_controls(appid, language=language)
+        if auto_ctrl:
+            result["auto_controls"] = auto_ctrl
     except Exception:
         pass
     return result

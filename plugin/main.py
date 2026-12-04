@@ -943,6 +943,12 @@ class Plugin:
                         universal["last_achievement_ts"] = ufacts["last_achievement_ts"]
                         universal["last_achievement_text"] = steam_local_facts.format_relative_time(
                             ufacts["last_achievement_ts"])
+                if ufacts.get("next_achievement_name"):
+                    universal["next_achievement_name"] = ufacts["next_achievement_name"]
+                    if ufacts.get("next_achievement_progress"):
+                        universal["next_achievement_progress"] = ufacts["next_achievement_progress"]
+                if ufacts.get("auto_controls"):
+                    universal["auto_controls"] = ufacts["auto_controls"]
                 if ufacts.get("recording_clips_count"):
                     universal["recording_clips_count"] = ufacts["recording_clips_count"]
                 if ufacts.get("last_recording_ts"):
@@ -1006,6 +1012,28 @@ class Plugin:
                 )
                 if isinstance(_tr_summary, dict) and _tr_summary.get("total", 0) > 0:
                     result["trophies_summary"] = _tr_summary
+            except Exception:
+                pass
+            try:
+                import session_delta
+                _sd_place = (result.get("block") or {}).get("title") or ""
+                _sd_univ = result.get("universal") or {}
+                _sd_tr = result.get("trophies_summary") or {}
+                _sd_ach = _sd_tr.get("unlocked") if isinstance(_sd_tr.get("unlocked"), int) else _sd_univ.get("achievements_unlocked")
+                _sd_obs = float((local or {}).get("save", {}).get("observed_at") or 0) if local and not local.get("error") else 0.0
+                _recap = await asyncio.get_running_loop().run_in_executor(
+                    None,
+                    lambda: session_delta.observe_and_recap(
+                        DATA,
+                        appid,
+                        place=_sd_place,
+                        playtime_min=_sd_univ.get("playtime_minutes"),
+                        ach_unlocked=_sd_ach,
+                        observed_at=_sd_obs,
+                    ),
+                )
+                if _recap:
+                    result["session_recap"] = _recap
             except Exception:
                 pass
         if isinstance(result, dict) and not result.get('sfw_hidden') and int(appid) == 2124490:

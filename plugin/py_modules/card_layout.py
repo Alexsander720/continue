@@ -226,6 +226,7 @@ def apply_card_layout(card, appid, data_dir, settings=None):
         clear(result.get("block"), ("objective", "objective_sub", "objective_detail", "detail", "sub"))
     if not sections["note"]:
         clear(result, ("note", "controls"))
+        clear(result.get("universal"), ("auto_controls",))
     if not sections["screenshot"]:
         clear(result, ("screenshot", "latest_screenshot"))
         clear(result.get("media"), ("shot",))
@@ -239,6 +240,8 @@ def apply_card_layout(card, appid, data_dir, settings=None):
                 "last_achievement_name",
                 "last_achievement_ts",
                 "last_achievement_text",
+                "next_achievement_name",
+                "next_achievement_progress",
             ),
         )
     return result
