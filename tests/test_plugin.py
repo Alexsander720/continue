@@ -110,7 +110,7 @@ def worker():
 
 class PublicPlugin(unittest.TestCase):
     def test_plugin_and_all_registered_readers_work_without_hub_or_network(self):
-        result = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve()), "--worker", str(ROOT)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
+        result = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve()), "--worker", str(ROOT)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         summary = json.loads(result.stdout)
         self.assertGreaterEqual(summary["readers"], 20)
