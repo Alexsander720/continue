@@ -11,6 +11,17 @@
 - У релізі також є `continue-deck-<версія>.zip.sha256`. Під час оновлення Continue? передає Decky той самий SHA-256; реліз без відповідної контрольної суми не пропонується.
 - Якщо хочеш перевіряти читання, залиш збереження підтримуваної гри локально. Continue? лише читає його.
 
+## Встановлення та оновлення однією командою (Konsole у Desktop Mode)
+
+Якщо не хочеться вручну вмикати режим розробника в Decky, запусти [`deck/install_deck.sh`](../deck/install_deck.sh) у Konsole (або подвійним кліком [`deck/Install-Continue.desktop`](../deck/Install-Continue.desktop)):
+
+```bash
+bash deck/install_deck.sh install
+```
+
+Скрипт завантажує `continue-deck-<версія>.zip` та `.sha256` суворо через HTTPS із GitHub Releases, перевіряє SHA-256 до розпакування, блокує zip-slip і симлінки, встановлює атомарно з автовідкатом у `~/homebrew/plugins/Continue` і не чіпає збереження та `~/homebrew/data/Continue`.
+Підтримувані команди: `update`, `status`, `uninstall`, `--zip <локальний.zip>`, `--dry-run`.
+
 ## Встановлення із ZIP
 
 1. Перейди в ігровий режим і відкрий Decky через меню швидкого доступу (`…`).

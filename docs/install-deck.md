@@ -11,6 +11,17 @@
 - The release also contains `continue-deck-<version>.zip.sha256`. Decky receives the same SHA-256 through Continue?'s update check; a release without a matching checksum is not offered as an update.
 - Keep a supported game's save available locally if you want to test save reading. Continue? only reads it.
 
+## One-command install & update (Desktop Mode Konsole)
+
+If you prefer not to toggle Decky Developer Mode manually, use [`deck/install_deck.sh`](../deck/install_deck.sh) in Desktop Mode Konsole (or double-click [`deck/Install-Continue.desktop`](../deck/Install-Continue.desktop)):
+
+```bash
+bash deck/install_deck.sh install
+```
+
+It downloads `continue-deck-<version>.zip` and its `.sha256` strictly over HTTPS from GitHub Releases, verifies SHA-256 before unpacking, blocks zip-slip and symlinks, installs atomically with rollback into `~/homebrew/plugins/Continue`, and never touches your saves or `~/homebrew/data/Continue`.
+Useful subcommands: `update`, `status`, `uninstall`, `--zip <local.zip>`, `--dry-run`.
+
 ## Install from the ZIP
 
 1. Switch to Gaming Mode and open Decky from the Quick Access menu (`…`).
