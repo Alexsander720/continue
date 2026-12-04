@@ -185,6 +185,16 @@ In Decky’s plugin list the name is **Continue** (Decky cannot load a plugin na
 
 **Windows / Big Picture:** the package is released as `continue-pc-0.1.7.zip` (with `continue-pc-0.1.7.zip.sha256`) in the [latest release](https://github.com/Alexsander720/continue/releases/latest). Steam Deck uses a separate `continue-deck-0.1.7.zip`. Installation requires Steam with the local debugging port enabled (`127.0.0.1:8080`), which `setup.cmd` configures with your consent. See the [PC installation guide](docs/install-pc.md) and [quick install cheat sheet](docs/quick-install.md) for setup, status verification, updates, and removal, and the [FAQ](#faq) for honest alpha caveats.
 
+<a id="sync"></a>
+
+## PC ↔ Steam Deck Profile Sync
+
+You can carry your **Resume Notes**, **Controls Reminders**, and per-game **Card Layouts** (hidden facts, chip order, custom manual counters) between Windows/Linux Big Picture and Steam Deck without any cloud account:
+
+- **In the UI (Quick Access on Deck / Settings on PC):** open **Profile sync** → **Export profile** to write a clean `continue-profile-YYYYMMDD-HHMMSS.json` file to Desktop or Downloads. Copy that file to the other device's Desktop/Downloads and click **Import latest** — Continue? previews exact counts (`notes`, `layouts`, conflicts) before applying a timestamp-based merge.
+- **CLI (optional):** run `python pc/sync_profile.py export --out profile.json` and `python pc/sync_profile.py import profile.json --dry-run` (remove `--dry-run` to merge; pass `--mode replace` to overwrite).
+- **Privacy:** exported profiles contain only your notes and card-layout preferences — never Steam IDs, save files, local paths, media caches, or credentials.
+
 <a id="report"></a>
 
 ## Sending an alpha report
