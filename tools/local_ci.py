@@ -61,7 +61,7 @@ def main() -> int:
         pytest_cmd.extend(["--basetemp", Path(basetemp).as_posix() if os.name == "nt" else basetemp])
     elif os.name == "nt" and "--basetemp" not in os.environ.get("PYTEST_ADDOPTS", ""):
         pytest_cmd.extend(["--basetemp", (Path(tempfile.gettempdir()) / f"pytest-continue-ci-{os.getpid()}").as_posix()])
-    run(pytest_cmd)
+    run(pytest_cmd, timeout=1500)
     run(["node", "--check", "plugin/dist/index.js"])
     for js_file in (
         sorted((ROOT / "plugin" / "assets").glob("*.js"))

@@ -31,7 +31,9 @@ def test_ds_icons_seed_without_registering_readers(tmp_path):
         assert {'order_id','order_name','order_status','playtime_seconds','current_task','episode_number','main_goal'} <= set(manifest[app])
         for path in manifest[app].values():assert (tmp_path/'icons'/path).is_file()
     readers=(ROOT/'plugin/py_modules/deck_saves.py').read_text('utf-8')
-    assert 'death_stranding_dc' not in readers and 'death_stranding_2' not in readers
+    # 1850570 (DEATH STRANDING DIRECTOR'S CUT) graduated as built-in public reader #37;
+    # 3280350 (Death Stranding 2) remains icons-only and must not be registered.
+    assert 'death_stranding_dc' in readers and 'death_stranding_2' not in readers
     tree=ast.parse((ROOT/'plugin/main.py').read_text('utf-8'))
     method=next(n for n in ast.walk(tree) if isinstance(n,ast.FunctionDef) and n.name=='_apply_icons')
     namespace={'os':os,'DATA':str(tmp_path)}
