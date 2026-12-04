@@ -2079,7 +2079,7 @@ function Sh2DossierModal({ dossier, onClose }) {
               h("span", { className: "sh2-dos-lbl" }, t("sh2_puzzle_diff_label")),
               h("span", { className: "sh2-dos-val" }, dos.puzzle_difficulty)) : null,
             dos.play_seconds ? h("div", { className: "sh2-dos-row" },
-              h("span", { className: "sh2-dos-lbl" }, t("playtime")),
+              h("span", { className: "sh2-dos-lbl" }, t("universal_playtime")),
               h("span", { className: "sh2-dos-val" }, sh2FmtDur(dos.play_seconds))) : null,
             (dos.weapons || []).length > 0 ? h("div", null,
               h("div", { className: "sh2-dos-sec" }, t("sh2_weapons_label")),

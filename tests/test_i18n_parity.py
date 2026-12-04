@@ -185,11 +185,100 @@ for (const l of langs) {
     throw new Error(`PC_SETTINGS_TEXT.${l} mismatch missing=${missing} extra=${extra}`);
   }
 }
-console.log('JS_I18N_PARITY_OK', langs.length, enKeys.length, enPcKeys.length);
+
+// 3. Inspect full runtime I18N (index.js + post-I18N_END + bp_suffix.js + bp_public_controls.js)
+//    and verify EVERY literal t("...") call resolves in all 7 languages!
+const afterEnd = idx.slice(idx.indexOf('// I18N_END')).split('\n').filter(l => /^\s*Object\.assign\(I18N/.test(l)).join('\n');
+const sfx = fs.readFileSync(path.join(root, 'pc/bp_suffix.js'), 'utf8');
+const ctl = fs.readFileSync(path.join(root, 'pc/bp_public_controls.js'), 'utf8');
+const dmus = fs.readFileSync(path.join(root, 'plugin/assets/deck_music.js'), 'utf8');
+const pcAssigns = [sfx, ctl].flatMap(s => s.split('\n').filter(l => /^\s*Object\.assign\(I18N/.test(l))).join('\n');
+const fullCtx = {};
+vm.runInNewContext(i18nChunk + '\n' + afterEnd + '\n' + pcAssigns + '\nthis.I18N = I18N; this.setL = l => { LANGUAGE = l; }; this.t = t;', fullCtx);
+const fullEnKeys = Object.keys(fullCtx.I18N.en).sort();
+for (const l of langs) {
+  const ks = Object.keys(fullCtx.I18N[l]).sort();
+  if (JSON.stringify(ks) !== JSON.stringify(fullEnKeys)) {
+    const missing = fullEnKeys.filter(k => !ks.includes(k));
+    const extra = ks.filter(k => !fullEnKeys.includes(k));
+    throw new Error(`PC/Full I18N.${l} mismatch missing=${missing} extra=${extra}`);
+  }
+}
+const allFiles = [
+  ['plugin/dist/index.js', idx],
+  ['pc/bp_suffix.js', sfx],
+  ['pc/bp_public_controls.js', ctl],
+  ['pc/bp_public_settings.js', pcs],
+  ['plugin/assets/deck_music.js', dmus],
+];
+const literalRe = /\bt\(\s*["']([a-z0-9_.-]+)["']/g;
+for (const [fname, src] of allFiles) {
+  let m;
+  while ((m = literalRe.exec(src)) !== null) {
+    const key = m[1];
+    for (const l of langs) {
+      fullCtx.setL(l);
+      const val = fullCtx.t(key);
+      if (val === undefined) throw new Error(`Missing t(${key}) in ${fname} for ${l}`);
+    }
+  }
+}
+console.log('JS_I18N_PARITY_OK', langs.length, enKeys.length, enPcKeys.length, fullEnKeys.length);
 """
         proc = subprocess.run(["node", "-e", node_check, str(ROOT)], capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("JS_I18N_PARITY_OK", proc.stdout)
+
+    def test_fetch_about_supports_all_seven_steam_store_languages(self):
+        import types
+        from unittest import mock
+
+        old_decky = sys.modules.get("decky")
+        old_hltb = sys.modules.get("hltb")
+        fake_decky = types.SimpleNamespace(DECKY_PLUGIN_RUNTIME_DIR=str(ROOT), logger=types.SimpleNamespace(info=lambda *a: None, warning=lambda *a: None))
+        fake_hltb = types.SimpleNamespace(HLTB=lambda *a, **kw: None)
+        sys.modules["decky"] = fake_decky
+        sys.modules["hltb"] = fake_hltb
+        try:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("main_about_lang_test", ROOT / "plugin/main.py")
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+
+            seen_urls = []
+            class _FakeResp:
+                def __enter__(self): return self
+                def __exit__(self, *a): return False
+                def read(self, n=-1): return b'{"123":{"success":false}}'
+
+            def fake_urlopen(req, timeout=8, context=None):
+                seen_urls.append(req.full_url)
+                return _FakeResp()
+
+            expected_map = {
+                "en": "english",
+                "ru": "russian",
+                "uk": "ukrainian",
+                "de": "german",
+                "es": "spanish",
+                "pt-br": "brazilian",
+                "zh-cn": "schinese",
+            }
+            with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
+                for code, steam_name in expected_map.items():
+                    seen_urls.clear()
+                    mod.Plugin._fetch_about(123, language=code)
+                    self.assertEqual(len(seen_urls), 1)
+                    self.assertIn(f"&l={steam_name}&", seen_urls[0], f"lang={code} url={seen_urls[0]}")
+        finally:
+            if old_decky is None:
+                sys.modules.pop("decky", None)
+            else:
+                sys.modules["decky"] = old_decky
+            if old_hltb is None:
+                sys.modules.pop("hltb", None)
+            else:
+                sys.modules["hltb"] = old_hltb
 
 
 if __name__ == "__main__":

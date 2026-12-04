@@ -325,7 +325,15 @@ class Plugin:
 
     @staticmethod
     def _fetch_about(appid, language="ru"):
-        store_language = {"ru": "russian", "uk": "ukrainian", "en": "english"}.get(language, "english")
+        store_language = {
+            "ru": "russian",
+            "uk": "ukrainian",
+            "en": "english",
+            "de": "german",
+            "es": "spanish",
+            "pt-br": "brazilian",
+            "zh-cn": "schinese",
+        }.get(language, "english")
         url = (f"https://store.steampowered.com/api/appdetails?appids={appid}&l={store_language}"
                "&filters=basic,genres,developers,release_date,content_descriptors")
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
