@@ -144,6 +144,18 @@ class CommonPerfHelpersTests(unittest.TestCase):
                 hl_ag.decompress_gvas_sqlite(corrupt)
             self.assertNotIn("HL_SECRET_DIR_", str(ctx3.exception))
 
+    def test_stat_is_link_rejects_symlinks_junctions_but_allows_onedrive_cloud(self):
+        import stat
+        import types
+        # Real symlink mode -> rejected
+        self.assertTrue(_common._stat_is_link(types.SimpleNamespace(st_mode=stat.S_IFLNK | 0o777, st_reparse_tag=0)))
+        # NTFS junction mount point -> rejected
+        self.assertTrue(_common._stat_is_link(types.SimpleNamespace(st_mode=stat.S_IFDIR | 0o755, st_reparse_tag=0xA0000003)))
+        # NTFS symlink tag -> rejected
+        self.assertTrue(_common._stat_is_link(types.SimpleNamespace(st_mode=stat.S_IFREG | 0o644, st_reparse_tag=0xA000000C)))
+        # Windows OneDrive Files On-Demand cloud placeholder -> allowed
+        self.assertFalse(_common._stat_is_link(types.SimpleNamespace(st_mode=stat.S_IFREG | 0o644, st_reparse_tag=0x9000101A)))
+
 
 if __name__ == "__main__":
     unittest.main()

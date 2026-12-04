@@ -10,6 +10,7 @@ import base64
 import json
 import os
 import re
+import stat
 import struct
 import subprocess
 import time
@@ -116,12 +117,37 @@ def empty(reason: str = "") -> Dict[str, Any]:
             "unproven": [], "observed_at": None, "reason": reason}
 
 
+_WIN_LINK_TAGS = frozenset(
+    tag for tag in (
+        getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C),
+        getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003),
+    ) if tag
+)
+
+
+def _stat_is_link(st) -> bool:
+    if stat.S_ISLNK(st.st_mode):
+        return True
+    # Only reject actual symlinks and NTFS mount-point junctions; never reject
+    # Windows OneDrive cloud-placeholder reparse tags (0x9000xxxx) under Documents.
+    tag = getattr(st, "st_reparse_tag", 0)
+    return bool(tag and tag in _WIN_LINK_TAGS)
+
+
+def _is_link_or_reparse(path: Path) -> bool:
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    return _stat_is_link(st)
+
+
 def _linked_path(path) -> bool:
     p = Path(os.path.abspath(path))
-    return any(
-        part.is_symlink() or (hasattr(part, "is_junction") and part.is_junction())
-        for part in (p, *p.parents)
-    )
+    for part in (p, *p.parents):
+        if _is_link_or_reparse(part):
+            return True
+    return False
 
 
 def read_prefix(path, size: int) -> bytes:
@@ -143,12 +169,23 @@ def read_text(path, encoding: str = "utf-8", errors: str = "strict") -> str:
 def newest(paths: Iterable[Path]) -> Optional[Path]:
     best: Optional[Path] = None
     best_mtime: Optional[float] = None
+    # Cache parent ancestor link checks within a single newest() call so scanning
+    # a directory with dozens of save files does not lstat the same parents N times.
+    checked_parents: Dict[Path, bool] = {}
     for p in paths:
         try:
-            if _linked_path(p):
+            abs_p = Path(os.path.abspath(p))
+            parent = abs_p.parent
+            parent_linked = checked_parents.get(parent)
+            if parent_linked is None:
+                parent_linked = _linked_path(parent)
+                checked_parents[parent] = parent_linked
+            if parent_linked:
                 continue
-            st = p.stat()
-            if not p.is_file():
+            st = os.lstat(abs_p)
+            if _stat_is_link(st):
+                continue
+            if not stat.S_ISREG(st.st_mode):
                 continue
             if st.st_size > MAX_SAVE_BYTES:
                 continue
