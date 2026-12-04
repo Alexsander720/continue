@@ -1174,6 +1174,13 @@ Object.assign(I18N["de"], {trophy_alerts_title:"Trophäen & Erfolge (Non-Steam /
 Object.assign(I18N["es"], {trophy_alerts_title:"Trofeos y logros (Non-Steam / emuladores)",trophy_toast_enabled:"Alertas de trofeos en juego",trophy_sound_enabled:"Sonido de trofeo (sonido de Steam)",trophy_test_btn:"Probar alerta",trophy_test_sent:"Alerta de prueba enviada",ra_toggle_label:"RetroAchievements (opcional)",ra_user_label:"Usuario de RetroAchievements",ra_key_label:"Clave API web de RetroAchievements",ra_saved_msg:"Credenciales de RetroAchievements guardadas",ra_err_msg:"Comprueba el usuario y la clave API"});
 Object.assign(I18N["pt-br"], {trophy_alerts_title:"Troféus e conquistas (Non-Steam / emuladores)",trophy_toast_enabled:"Alertas de troféu no jogo",trophy_sound_enabled:"Som de troféu (som do Steam)",trophy_test_btn:"Testar alerta",trophy_test_sent:"Alerta de teste enviado",ra_toggle_label:"RetroAchievements (opcional)",ra_user_label:"Usuário do RetroAchievements",ra_key_label:"Chave API Web do RetroAchievements",ra_saved_msg:"Credenciais do RetroAchievements salvas",ra_err_msg:"Verifique usuário e chave API"});
 Object.assign(I18N["zh-cn"], {trophy_alerts_title:"奖杯与成就（非 Steam / 模拟器）",trophy_toast_enabled:"游戏内奖杯弹窗提醒",trophy_sound_enabled:"奖杯解锁提示音（Steam 原声）",trophy_test_btn:"测试奖杯提醒",trophy_test_sent:"已发送测试奖杯提醒",ra_toggle_label:"RetroAchievements（可选开启）",ra_user_label:"RetroAchievements 用户名",ra_key_label:"RetroAchievements Web API 密钥",ra_saved_msg:"RetroAchievements 凭据已保存",ra_err_msg:"请检查用户名和 API 密钥"});
+Object.assign(I18N["en"], {non_steam_link_title:"Non-Steam & Emulator Link",non_steam_emu_label:"Emulator",non_steam_emu_auto:"Auto / Built-in reader",non_steam_tid_label:"TitleID / Serial (optional)",non_steam_ra_label:"RetroAchievements Game ID (optional)",non_steam_save_btn:"Save link",non_steam_clear_btn:"Clear link",non_steam_saved_msg:"Game link updated",non_steam_err_msg:"Check TitleID or Game ID",community_import_btn:"Import Community JSON Reader",community_import_ok:"Community reader installed!",community_import_none:"Place <appid>.json in Downloads first."});
+Object.assign(I18N["ru"], {non_steam_link_title:"Связь Non-Steam и эмулятора",non_steam_emu_label:"Эмулятор",non_steam_emu_auto:"Авто / встроенный ридер",non_steam_tid_label:"TitleID / код игры (опционально)",non_steam_ra_label:"RetroAchievements Game ID (опционально)",non_steam_save_btn:"Сохранить связь",non_steam_clear_btn:"Сбросить связь",non_steam_saved_msg:"Связь игры обновлена",non_steam_err_msg:"Проверьте TitleID или Game ID",community_import_btn:"Импорт Community JSON-ридера",community_import_ok:"Community-ридер установлен!",community_import_none:"Сначала положите <appid>.json в Загрузки."});
+Object.assign(I18N["uk"], {non_steam_link_title:"Зв'язок Non-Steam та емулятора",non_steam_emu_label:"Емулятор",non_steam_emu_auto:"Авто / вбудований рідер",non_steam_tid_label:"TitleID / код гри (опційно)",non_steam_ra_label:"RetroAchievements Game ID (опційно)",non_steam_save_btn:"Зберегти зв'язок",non_steam_clear_btn:"Скинути зв'язок",non_steam_saved_msg:"Зв'язок гри оновлено",non_steam_err_msg:"Перевірте TitleID або Game ID",community_import_btn:"Імпорт Community JSON-рідера",community_import_ok:"Community-рідер встановлено!",community_import_none:"Спочатку покладіть <appid>.json у Завантаження."});
+Object.assign(I18N["de"], {non_steam_link_title:"Non-Steam- & Emulator-Verknüpfung",non_steam_emu_label:"Emulator",non_steam_emu_auto:"Auto / Eingebauter Reader",non_steam_tid_label:"TitleID / Seriennummer (optional)",non_steam_ra_label:"RetroAchievements-Spiel-ID (optional)",non_steam_save_btn:"Verknüpfung speichern",non_steam_clear_btn:"Verknüpfung löschen",non_steam_saved_msg:"Spielverknüpfung aktualisiert",non_steam_err_msg:"TitleID oder Spiel-ID prüfen",community_import_btn:"Community-JSON-Reader importieren",community_import_ok:"Community-Reader installiert!",community_import_none:"Zuerst <appid>.json in Downloads ablegen."});
+Object.assign(I18N["es"], {non_steam_link_title:"Vínculo Non-Steam y emulador",non_steam_emu_label:"Emulador",non_steam_emu_auto:"Auto / lector integrado",non_steam_tid_label:"TitleID / código (opcional)",non_steam_ra_label:"ID de juego RetroAchievements (opcional)",non_steam_save_btn:"Guardar vínculo",non_steam_clear_btn:"Borrar vínculo",non_steam_saved_msg:"Vínculo actualizado",non_steam_err_msg:"Comprueba el TitleID o Game ID",community_import_btn:"Importar lector JSON comunitario",community_import_ok:"¡Lector comunitario instalado!",community_import_none:"Coloca <appid>.json en Descargas primero."});
+Object.assign(I18N["pt-br"], {non_steam_link_title:"Vínculo Non-Steam e emulador",non_steam_emu_label:"Emulador",non_steam_emu_auto:"Auto / leitor integrado",non_steam_tid_label:"TitleID / código (opcional)",non_steam_ra_label:"ID do jogo RetroAchievements (opcional)",non_steam_save_btn:"Salvar vínculo",non_steam_clear_btn:"Limpar vínculo",non_steam_saved_msg:"Vínculo atualizado",non_steam_err_msg:"Verifique o TitleID ou Game ID",community_import_btn:"Importar leitor JSON da comunidade",community_import_ok:"Leitor da comunidade instalado!",community_import_none:"Coloque <appid>.json em Downloads primeiro."});
+Object.assign(I18N["zh-cn"], {non_steam_link_title:"非 Steam 与模拟器关联",non_steam_emu_label:"模拟器",non_steam_emu_auto:"自动 / 内置解析器",non_steam_tid_label:"TitleID / 编号（可选）",non_steam_ra_label:"RetroAchievements 游戏 ID（可选）",non_steam_save_btn:"保存关联",non_steam_clear_btn:"清除关联",non_steam_saved_msg:"游戏关联已更新",non_steam_err_msg:"请检查 TitleID 或游戏 ID",community_import_btn:"导入社区 JSON 解析器",community_import_ok:"社区解析器已安装！",community_import_none:"请先将 <appid>.json 放入下载目录。"});
 // I18N_END
 Object.assign(I18N["en"], {"sh2_vital_fine":"Fine","sh2_vital_caution":"Caution","sh2_vital_danger":"Danger","sh2_vital_critical":"Critical","sh2_vital_unknown":"Unknown","sh2_condition_label":"Condition","sh2_dossier_label":"Survival Dossier","sh2_vitals_tab":"Vitals & Combat","sh2_pocket_tab":"Pocket & Archive","sh2_diff_unknown":"—","sh2_health_label":"Health","sh2_drinks_label":"Drinks","sh2_syringes_label":"Syringes","sh2_combat_diff_label":"Combat diff.","sh2_puzzle_diff_label":"Puzzle diff.","sh2_weapons_label":"Weapons","sh2_ammo_label":"Loose ammo","sh2_pocket_label":"Pocket","sh2_photos_label":"Polaroids","sh2_memos_label":"Memos","sh2_maps_label":"Maps","sh2_glimpses_label":"Glimpses","sh2_kills_label":"Kills","sh2_distance_label":"Distance"});
 Object.assign(I18N["ru"], {"sh2_vital_fine":"Норма","sh2_vital_caution":"Осторожно","sh2_vital_danger":"Опасно","sh2_vital_critical":"Критично","sh2_vital_unknown":"Неизвестно","sh2_condition_label":"Состояние","sh2_dossier_label":"Досье выжившего","sh2_vitals_tab":"Состояние и бой","sh2_pocket_tab":"Карманы и архив","sh2_diff_unknown":"—","sh2_health_label":"Здоровье","sh2_drinks_label":"Напитки","sh2_syringes_label":"Шприцы","sh2_combat_diff_label":"Боевой","sh2_puzzle_diff_label":"Загадки","sh2_weapons_label":"Оружие","sh2_ammo_label":"Патроны","sh2_pocket_label":"Карманы","sh2_photos_label":"Поляроиды","sh2_memos_label":"Записки","sh2_maps_label":"Карты","sh2_glimpses_label":"Взгляды","sh2_kills_label":"Убийства","sh2_distance_label":"Путь"});
@@ -2325,6 +2332,107 @@ function TrophySettingsControls({ settings, update, pcStyle = false }) {
       field(t("ra_user_label"), raUser, setRaUser, false),
       field(t("ra_key_label"), raKey, setRaKey, true),
       h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: saveRa }, t("resume_note_save"))) : null,
+    status ? h("div", { role: isErr ? "alert" : "status", style: { fontSize: "12px", marginTop: "6px", color: isErr ? "#f0a890" : "#b8d0e8" } }, status) : null);
+}
+
+const NON_STEAM_EMU_OPTIONS = [
+  { data: "", labelKey: "non_steam_emu_auto" },
+  { data: "rpcs3", label: "RPCS3 (PS3)" },
+  { data: "shadps4", label: "shadPS4 (PS4)" },
+  { data: "ppsspp", label: "PPSSPP (PSP)" },
+  { data: "pcsx2", label: "PCSX2 (PS2)" },
+  { data: "dolphin", label: "Dolphin" },
+  { data: "retroarch", label: "RetroArch" },
+  { data: "custom", label: "Custom Emulator" },
+];
+function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
+  useLanguage();
+  const aid = Number(appid);
+  const validAid = Number.isInteger(aid) && aid > 0;
+  const isNonSteam = validAid && aid >= 2147483648;
+  const [open, setOpen] = useState(isNonSteam);
+  const [emu, setEmu] = useState("");
+  const [tid, setTid] = useState("");
+  const [raId, setRaId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const [isErr, setIsErr] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useEffect(() => {
+    setOpen(isNonSteam);
+    setStatus(""); setIsErr(false);
+    if (!validAid) return;
+    call("get_non_steam_link", aid, String(name || "")).then(r => {
+      if (!mounted.current || !r?.ok) return;
+      const lnk = r.link || {};
+      const res = r.resolved || {};
+      setEmu(String(lnk.emulator || res.emulator || ""));
+      setTid(String(lnk.title_id || res.title_id || ""));
+      setRaId(lnk.ra_game_id ? String(lnk.ra_game_id) : "");
+    }).catch(() => {});
+  }, [aid, isNonSteam, name, validAid]);
+  if (!validAid) return null;
+  const emuOpts = NON_STEAM_EMU_OPTIONS.map(o => ({ data: o.data, label: o.label || t(o.labelKey) }));
+  const saveLink = async () => {
+    if (busy) return;
+    setBusy(true); setStatus(""); setIsErr(false);
+    try {
+      const payload = {};
+      if (emu) payload.emulator = emu;
+      if (tid.trim()) payload.title_id = tid.trim().toUpperCase();
+      if (raId.trim()) payload.ra_game_id = raId.trim();
+      const r = await call("set_non_steam_link", aid, Object.keys(payload).length ? payload : null);
+      if (!mounted.current) return;
+      if (r?.ok) {
+        setStatus(t("non_steam_saved_msg"));
+        sourceListeners.forEach(f => { try { f(aid); } catch {} });
+      } else { setIsErr(true); setStatus(t("non_steam_err_msg")); }
+    } catch { if (mounted.current) { setIsErr(true); setStatus(t("non_steam_err_msg")); } }
+    finally { if (mounted.current) setBusy(false); }
+  };
+  const clearLink = async () => {
+    if (busy) return;
+    setBusy(true); setStatus(""); setIsErr(false);
+    try {
+      const r = await call("set_non_steam_link", aid, null);
+      if (!mounted.current) return;
+      if (r?.ok) {
+        setEmu(""); setTid(""); setRaId("");
+        setStatus(t("non_steam_saved_msg"));
+        sourceListeners.forEach(f => { try { f(aid); } catch {} });
+      } else { setIsErr(true); setStatus(t("non_steam_err_msg")); }
+    } catch { if (mounted.current) { setIsErr(true); setStatus(t("non_steam_err_msg")); } }
+    finally { if (mounted.current) setBusy(false); }
+  };
+  const importReader = async () => {
+    if (busy) return;
+    setBusy(true); setStatus(""); setIsErr(false);
+    try {
+      const r = await call("import_community_reader", aid);
+      if (!mounted.current) return;
+      if (r?.ok) {
+        setStatus(t("community_import_ok"));
+        sourceListeners.forEach(f => { try { f(aid); } catch {} });
+      } else { setIsErr(true); setStatus(t("community_import_none")); }
+    } catch { if (mounted.current) { setIsErr(true); setStatus(t("community_import_none")); } }
+    finally { if (mounted.current) setBusy(false); }
+  };
+  const field = (label, val, setVal, maxLen = 32) => h(DFL.TextField || "input", {
+    label, "aria-label": label, placeholder: label, value: val, maxLength: maxLen,
+    disabled: busy, autoComplete: "off", spellCheck: false,
+    onChange: e => setVal(typeof e === "string" ? e : e?.target?.value || ""),
+  });
+  return h("div", { className: "gh-nonsteam-controls", style: { padding: pcStyle ? "10px 0" : "4px 0" } },
+    h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: importReader }, t("community_import_btn")),
+    h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: () => setOpen(o => !o) }, t("non_steam_link_title")),
+    open ? h("div", { style: { marginTop: "6px" } },
+      h(DFL.DropdownItem, { label: t("non_steam_emu_label"), rgOptions: emuOpts, selectedOption: emu, disabled: busy,
+        onChange: o => setEmu(String(o?.data ?? "")) }),
+      field(t("non_steam_tid_label"), tid, setTid, 32),
+      field(t("non_steam_ra_label"), raId, setRaId, 12),
+      h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: saveLink }, t("non_steam_save_btn")),
+      h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: clearLink }, t("non_steam_clear_btn"))) : null,
     status ? h("div", { role: isErr ? "alert" : "status", style: { fontSize: "12px", marginTop: "6px", color: isErr ? "#f0a890" : "#b8d0e8" } }, status) : null);
 }
 
@@ -4312,7 +4420,8 @@ function QamContent() {
   };
   if (s?.standalone && dialog) return h(ReviewDialog, { ...dialog, busy: reportBusy, cancel: () => setDialog(null) });
   return h(React.Fragment, null, h(NowPlaying), h(GameBgPicker), h(NoteEditor), h(CollectSaveBundle),
-    h(DFL.PanelSection,null,h(DFL.PanelSectionRow,null,typeof CardLayoutEditor==='function'?h(CardLayoutEditor,{key:cardGame?.appid||0,appid:cardGame?.appid,name:cardGame?.name,settings:s||{},update:upd}):null)),
+    h(DFL.PanelSection,null,h(DFL.PanelSectionRow,null,typeof CardLayoutEditor==='function'?h(CardLayoutEditor,{key:cardGame?.appid||0,appid:cardGame?.appid,name:cardGame?.name,settings:s||{},update:upd}):null),
+      cardGame?.appid ? h(DFL.PanelSectionRow,null,h(NonSteamAndCommunityControls,{key:'ns-'+cardGame.appid,appid:cardGame.appid,name:cardGame.name})) : null),
     s && Number(viewing?.appid)===1778820 ? h(DFL.PanelSection,{title:t('tekken_wavu_title')},
       h(DFL.PanelSectionRow,null,h(TekkenWavuSettings,{settings:s,update:upd}))) : null,
     h(DFL.PanelSection, null,

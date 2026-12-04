@@ -1306,6 +1306,31 @@ class Plugin:
         except (ValueError, TypeError, OSError):
             return {"ok": False, "error": "save_failed"}
 
+    async def get_custom_emu_roots(self):
+        """Return count and folder basenames of user-configured custom emulator save roots (no full paths)."""
+        try:
+            import emulator_saves
+            roots = await asyncio.get_running_loop().run_in_executor(
+                None, lambda: emulator_saves.load_custom_emu_roots(DATA)
+            )
+            return {"ok": True, "count": len(roots), "names": [p.name or str(p) for p in roots]}
+        except (ValueError, TypeError, OSError):
+            return {"ok": False, "error": "read_failed"}
+
+    async def set_custom_emu_roots(self, roots=None):
+        """Validate and atomically store custom emulator save root directories."""
+        if roots is None:
+            roots = []
+        if not isinstance(roots, list):
+            return {"ok": False, "error": "invalid_roots"}
+        try:
+            import emulator_saves
+            return await asyncio.get_running_loop().run_in_executor(
+                None, lambda: emulator_saves.save_custom_emu_roots(DATA, roots)
+            )
+        except (ValueError, TypeError, OSError):
+            return {"ok": False, "error": "save_failed"}
+
     async def get_resume_note(self, appid):
         appid = _appid(appid)
         if appid is None:

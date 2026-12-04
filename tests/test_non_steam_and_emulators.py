@@ -335,14 +335,22 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                     self.assertEqual(card["block"]["title"], "Shrine of Storms 4-1")
                     self.assertNotIn(td, json.dumps(card))
 
-                    # Universal "custom" emulator slot with 16-hex TitleID + DATA/custom_emu_roots.json
+                    # Universal "custom" emulator slot via set_custom_emu_roots / get_custom_emu_roots RPCs + 16-hex TitleID
                     custom_root = temporary / "custom_emu_saves"
                     nested_save = custom_root / "user" / "A1B2C3D4E5F60001" / "slot0"
                     nested_save.mkdir(parents=True)
                     (nested_save / "progress.sav").write_bytes(b"SAVEDATA")
-                    (temporary / "custom_emu_roots.json").write_text(
-                        json.dumps({"roots": [str(custom_root)]}), encoding="utf-8"
-                    )
+                    bad_roots = await plugin.set_custom_emu_roots(["relative/bad"])
+                    self.assertFalse(bad_roots["ok"])
+                    set_roots = await plugin.set_custom_emu_roots([str(custom_root)])
+                    self.assertTrue(set_roots["ok"])
+                    self.assertEqual(set_roots["count"], 1)
+                    self.assertEqual(set_roots["names"], ["custom_emu_saves"])
+                    self.assertNotIn(td, json.dumps(set_roots))
+                    got_roots = await plugin.get_custom_emu_roots()
+                    self.assertTrue(got_roots["ok"])
+                    self.assertEqual(got_roots["count"], 1)
+                    self.assertNotIn(td, json.dumps(got_roots))
                     saved_c = await plugin.set_non_steam_link(
                         2900000105, {"emulator": "custom", "title_id": "A1B2C3D4E5F60001"}
                     )
@@ -351,6 +359,16 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                     self.assertEqual(card_c["progress_state"], "ready")
                     self.assertEqual(card_c["block"]["sub"], "Custom Emulator")
                     self.assertNotIn(td, json.dumps(card_c))
+
+                    # Frontend UI wiring & zero innerHTML guard for NonSteamAndCommunityControls
+                    idx_src = (ROOT / "plugin" / "dist" / "index.js").read_text(encoding="utf-8")
+                    ns_seg = idx_src[idx_src.index("function NonSteamAndCommunityControls("):idx_src.index("const SH2_ECG_CSS")]
+                    self.assertNotIn("innerHTML", ns_seg)
+                    self.assertNotIn("eval(", ns_seg)
+                    self.assertIn("set_non_steam_link", ns_seg)
+                    self.assertIn("import_community_reader", ns_seg)
+                    bp_js = (ROOT / "pc" / "bp_public_settings.js").read_text(encoding="utf-8")
+                    self.assertIn("NonSteamAndCommunityControls", bp_js)
                     await plugin._unload()
 
                 asyncio.run(_exercise())

@@ -19,6 +19,7 @@ import os
 import re
 import struct
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, Optional
 
@@ -128,6 +129,48 @@ def load_custom_emu_roots(data_dir: Optional[Path | str]) -> list[Path]:
         elif isinstance(item, dict) and isinstance(item.get("path"), str) and item["path"].strip() and "\x00" not in item["path"]:
             out.append(Path(item["path"].strip()))
     return out
+
+
+def save_custom_emu_roots(data_dir: Path | str, roots: Any) -> dict[str, Any]:
+    """Validate and atomically persist user-configured custom emulator save roots."""
+    if not isinstance(roots, list):
+        raise ValueError("roots must be a list")
+    root = Path(data_dir)
+    if _is_unsafe_path(root):
+        raise ValueError("Unsafe data directory")
+    root.mkdir(parents=True, exist_ok=True)
+    dest = root / "custom_emu_roots.json"
+    if _is_unsafe_path(dest, root):
+        raise ValueError("Unsafe config path")
+    clean: list[str] = []
+    seen: set[str] = set()
+    for item in roots[:_MAX_CUSTOM_ROOTS]:
+        if not isinstance(item, str):
+            raise ValueError("Invalid path entry")
+        s = _CTRL_RE.sub("", item).strip()
+        if not s or "\x00" in s or len(s) > 400:
+            continue
+        p = Path(s)
+        if not p.is_absolute() or _is_unsafe_path(p):
+            raise ValueError("Path must be an absolute non-symlink directory")
+        key = str(p)
+        if key not in seen:
+            seen.add(key)
+            clean.append(key)
+    payload = json.dumps({"roots": clean}, ensure_ascii=False, indent=2).encode("utf-8")
+    fd, tmp_name = tempfile.mkstemp(prefix=".custom_emu_roots.", suffix=".tmp", dir=str(root))
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(payload)
+        os.replace(str(tmp), str(dest))
+    except Exception:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+    return {"ok": True, "count": len(clean), "names": [Path(x).name or x for x in clean]}
 
 
 def _emu_save_roots(

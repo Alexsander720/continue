@@ -273,6 +273,7 @@ function PcSettings({closeModal, initialSection='start', initialScope='global'})
   else if(section==='card')content=h(React.Fragment,null,h('h2',null,psText('card')),scopePicker(),
      appid&&typeof NoteEditor==='function'?h(NoteEditor,{key:'note-'+appid,appid,pcStyle:true,text:psText}):null,
      typeof CardLayoutEditor==='function'?h(CardLayoutEditor,{key:appid||0,appid,name,settings:s,update,text:psText}):null,
+     appid&&typeof NonSteamAndCommunityControls==='function'?h(NonSteamAndCommunityControls,{key:'ns-'+appid,appid,name,pcStyle:true}):null,
     ...['story','description','facts','characters','achievements','latest_achievement','playtime'].filter(k=>k!=='characters'||fields.some(f=>f.has_characters)).map(k=>toggle(psText(k),selected?.[k]!==false,v=>pref(k,v),scope==='game'&&prefs?.game?.[k]===undefined?psText('inherited'):null)),
     appid?h(React.Fragment,null,h('h3',null,psText('individual')),fields.length?fields.map(f=>toggle(f.label,!selected?.hidden_fact_ids?.includes(f.id),v=>pref('hidden_fact_ids',v?(selected?.hidden_fact_ids||[]).filter(x=>x!==f.id):[...new Set([...(selected?.hidden_fact_ids||[]),f.id])]))):note(psText('no_facts')),typeof CollectSaveBundle==='function'?h(CollectSaveBundle,{appid}):null):note(psText('no_game')),
     h('div',{className:'cps-choices'},B(psText(scope==='game'?'inherit':'reset'),()=>run(async()=>{await call('reset_card_preferences',scope==='game'?appid:null);await publishPcSettings(await call('get_settings'));}))));

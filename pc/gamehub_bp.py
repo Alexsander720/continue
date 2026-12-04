@@ -507,7 +507,8 @@ class Backend:
               'get_resume_note', 'get_resume_entry', 'set_resume_note', 'get_universal_facts', 'get_universal_screenshot', 'collect_save_request_bundle',
               'export_profile', 'import_profile', 'export_profile_file', 'import_latest_profile',
               'lan_share_start', 'lan_share_status', 'lan_share_stop', 'lan_share_discover', 'lan_receive_profile',
-              'get_non_steam_link', 'set_non_steam_link', 'get_trophies', 'set_ra_credentials', 'import_community_reader',
+              'get_non_steam_link', 'set_non_steam_link', 'get_custom_emu_roots', 'set_custom_emu_roots',
+              'get_trophies', 'set_ra_credentials', 'import_community_reader',
               'poll_trophy_toasts', 'test_trophy_toast',
               'refresh_tekken_wavu'}
 
