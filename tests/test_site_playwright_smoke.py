@@ -113,11 +113,33 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
 
                     self.assertEqual(preset_clicks, 27)
 
+                    # 1b. 4K viewport + Deck/PC & Stock/Continue toggles + PreviewHandler Range 206/416
+                    page.set_viewport_size({"width": 3840, "height": 2160})
+                    page.goto(f"http://127.0.0.1:{port}/?lang=en", wait_until="networkidle")
+                    ov4k = page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
+                    self.assertLessEqual(ov4k, 1, f"4K horizontal overflow {ov4k}px")
+                    for sel in ("#viewStock", "#viewContinue", "#modePc", "#modeDeck"):
+                        loc = page.locator(sel)
+                        if loc.count() > 0 and loc.first.is_visible():
+                            loc.first.click(timeout=3000)
+
                     # Search XSS smoke check
                     search = page.locator("#gameSearch")
                     if search.count() > 0:
                         search.fill('<img src=x onerror="window.__xss=1">')
                         self.assertIsNone(page.evaluate("() => window.__xss ?? null"))
+
+                    # Byte-range HTTP 206 / 416 smoke check on PreviewHandler
+                    import urllib.error
+                    import urllib.request
+                    r206_req = urllib.request.Request(f"http://127.0.0.1:{port}/index.html", headers={"Range": "bytes=0-127"})
+                    with urllib.request.urlopen(r206_req, timeout=5) as resp:
+                        self.assertEqual(resp.status, 206)
+                        self.assertEqual(len(resp.read()), 128)
+                    r416_req = urllib.request.Request(f"http://127.0.0.1:{port}/index.html", headers={"Range": "bytes=999999999-"})
+                    with self.assertRaises(urllib.error.HTTPError) as ctx416:
+                        urllib.request.urlopen(r416_req, timeout=5)
+                    self.assertEqual(ctx416.exception.code, 416)
 
                     self.assertEqual(console_errors, [], f"Console errors: {console_errors}")
                     self.assertEqual(page_errors, [], f"Page errors: {page_errors}")

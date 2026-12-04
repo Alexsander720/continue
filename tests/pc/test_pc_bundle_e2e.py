@@ -169,7 +169,7 @@ sandbox.window.webpackChunksteamui.push = ([, , fn]) => fn(reqFn);
 const tailIdx = bundleCode.lastIndexOf('})();');
 if (tailIdx < 0) throw new Error('Expected IIFE closing })();');
 const instrumented = bundleCode.slice(0, tailIdx)
-  + '\n;window.__E2E__ = { I18N, PC_SETTINGS_TEXT, PC_SETTINGS_CSS, __pcSettingsStyle, psText, t, NoteEditor, ProfileSyncControls, UpdateRow, CardLayoutEditor, TekkenWavuSettings, sourceListeners, LANGUAGE };\n'
+  + '\n;window.__E2E__ = { I18N, PC_SETTINGS_TEXT, PC_SETTINGS_CSS, __pcSettingsStyle, psText, t, NoteEditor, ProfileSyncControls, UpdateRow, CardLayoutEditor, CustomCardFactEditor, TekkenWavuSettings, sourceListeners, LANGUAGE };\n'
   + bundleCode.slice(tailIdx);
 vm.runInNewContext(instrumented, sandbox);
 
@@ -346,7 +346,29 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   }
   unmountHooks();
 
-  // 6. DFL.TextField + gamepad focusability for CardLayoutEditor & TekkenWavuSettings (R5 Bug 4)
+  // 5b. UpdateRow recheck branch (available: false -> click triggers check_update(true))
+  const recheckCalls = [];
+  rpcHandler = (method, args) => {
+    recheckCalls.push([method, args]);
+    if (method === 'check_update') {
+      return { platform: 'pc', available: false, current: '0.1.7', latest: '0.1.7', dev: false, error: null };
+    }
+    return {};
+  };
+  resetHooks();
+  renderTree(E.UpdateRow, {});
+  await flush();
+  const urTree = expandStateless(renderTree(E.UpdateRow, {}));
+  const urBtn = findAll(urTree, n => n.props?.role === 'button')[0];
+  if (!urBtn) throw new Error('Expected UpdateRow recheck button when available=false');
+  await urBtn.props.onClick();
+  await flush();
+  if (!recheckCalls.some(c => c[0] === 'check_update' && c[1]?.[0] === true)) {
+    throw new Error('UpdateRow recheck click did not call check_update(true): ' + JSON.stringify(recheckCalls));
+  }
+  unmountHooks();
+
+  // 6. DFL.TextField + gamepad focusability for CardLayoutEditor, CustomCardFactEditor & TekkenWavuSettings (R5 Bug 4)
   if (typeof sandbox.window.DFL.TextField !== 'function') {
     throw new Error('DFL.TextField must be defined on PC for gamepad focusability');
   }
@@ -365,6 +387,25 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   const twTree = renderTree(E.TekkenWavuSettings, { settings: { tekken_id: '', tekken_wavu_enabled: false }, update: async () => {}, text: E.psText });
   const twFields = findAll(twTree, n => n.type === sandbox.window.DFL.TextField);
   if (twFields.length !== 1) throw new Error('TekkenWavuSettings must render DFL.TextField, got ' + twFields.length);
+  unmountHooks();
+
+  rpcHandler = (method) => {
+    if (method === 'get_card_layout') return { hidden_facts: [], fact_order: [], sections: {}, custom_facts: [{ id: 'c1', label: 'Goal', value: '5' }] };
+    if (method === 'get_card') return { available_facts: [{ id: 'day', label: 'Day', value: '12' }] };
+    return {};
+  };
+  resetHooks();
+  renderTree(E.CardLayoutEditor, { appid: 413150, name: 'Stardew Valley', settings: {}, update: async () => {}, text: E.psText });
+  await flush();
+  const clTree = renderTree(E.CardLayoutEditor, { appid: 413150, name: 'Stardew Valley', settings: {}, update: async () => {}, text: E.psText });
+  const clFields = findAll(clTree, n => n.type === sandbox.window.DFL.TextField);
+  if (clFields.length !== 2) throw new Error('CardLayoutEditor must render 2 DFL.TextField inputs, got ' + clFields.length);
+  unmountHooks();
+
+  resetHooks();
+  const cfTree = renderTree(E.CustomCardFactEditor, { fact: { id: 'c1', label: 'Goal', value: '5' }, busy: false, text: E.psText, save() {}, remove() {}, increment() {} });
+  const cfFields = findAll(cfTree, n => n.type === sandbox.window.DFL.TextField);
+  if (cfFields.length !== 2) throw new Error('CustomCardFactEditor must render 2 DFL.TextField inputs, got ' + cfFields.length);
   unmountHooks();
 
   if (!E.PC_SETTINGS_CSS.includes('.cps-ta-wrap.gpfocus') || !E.PC_SETTINGS_CSS.includes('.cps-input-wrap.gpfocus')) {
