@@ -277,7 +277,7 @@ def read(path_or_dir=None):
             return empty('Файл не содержит SaveFile Inscryption')
         return _read_data(data,refs,path)
     except (ValueError,OSError,IndexError,TypeError,AttributeError,KeyError,RecursionError) as e:
-        return empty('Не удалось прочитать Inscryption: '+str(e))
+        return empty('Не удалось прочитать Inscryption: '+(type(e).__name__ if isinstance(e, OSError) else str(e)))
 
 if __name__=='__main__':
     sys.stdout.reconfigure(encoding='utf-8')

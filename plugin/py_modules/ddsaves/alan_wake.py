@@ -104,7 +104,7 @@ def read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
     try:
         return _read(path_or_dir)
     except Exception as e:
-        return {**empty(f"Сохранение Alan Wake не прочитано: {e}"), "proven": [], "fact_sources": {}}
+        return {**empty(f"Сохранение Alan Wake не прочитано: {type(e).__name__ if isinstance(e, OSError) else e}"), "proven": [], "fact_sources": {}}
 
 
 def _read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:

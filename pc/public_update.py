@@ -278,7 +278,7 @@ class PublicUpdater:
                 cache["rel"] = {"version": version, "url": url, "sha256_url": sha_url, "sha256": match[1].decode().lower(),
                     "notes": str(release.get("body") or "")[:1500]}
             except Exception as error:
-                cache["error"] = str(error)[:300]
+                cache["error"] = _safe_error_text(error, 300)
             _write_json(self.root / "update.json", cache)
         rel = cache.get("rel") if isinstance(cache.get("rel"), dict) else {}
         latest = rel.get("version")

@@ -94,7 +94,7 @@ def read(path_or_dir=None):
         try:
             history = decode(path)
         except (OSError, ValueError) as error:
-            return empty(str(error))
+            return empty(type(error).__name__ if isinstance(error, OSError) else str(error))
         return finish({"place": None, "chapter": None, "objective": None, "progress": {"history": history}, "facts": [], "proven": [], "unproven": ["history", "place", "chapter", "objective"]}, path)
     saves, prefs = _paths(path.parent if path.is_file() else path)
     active = path if path.is_file() and ".autosave" in path.name else newest(saves.glob("*.autosave"))
@@ -111,7 +111,7 @@ def read(path_or_dir=None):
         try:
             save = decode(active)
         except (OSError, ValueError) as error:
-            return empty(str(error))
+            return empty(type(error).__name__ if isinstance(error, OSError) else str(error))
         progress.update({k: integer(save.get(k)) for k in T["save_fields"] if k != "level_name"})
         progress.update({"character_id": char, "character": T["characters"].get(char, {}).get("name"), "level_name": save.get("level_name"), "source_is_backup": active.name.endswith(".backUp"), "save_raw": save})
         if progress["level_name"] is not None and not isinstance(progress["level_name"], str):
@@ -145,7 +145,7 @@ def read(path_or_dir=None):
         try:
             raw = decode(file)
         except (OSError, ValueError) as error:
-            progress.setdefault("errors", {})[str(file)] = str(error)
+            progress.setdefault("errors", {})[file.name] = type(error).__name__ if isinstance(error, OSError) else str(error)
             continue
         progress["profiles"][char] = {"name": entry["name"], "wins": integer(raw.get(T["prefs_fields"]["wins"])), "ascension_unlocked": integer(raw.get(T["prefs_fields"]["ascension_unlocked"])), "raw": raw}
     profiles = progress["profiles"]

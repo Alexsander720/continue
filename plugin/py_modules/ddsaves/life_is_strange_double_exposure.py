@@ -136,7 +136,7 @@ def read(path_or_dir=None):
                 raise ValueError("Historical backup has no paired historical photo save")
             progress.update(album(path.with_name(f"PhotoSave_{match[1]}.sav"), f"PhotoSave_{match[1]}"))
         except (OSError, ValueError, KeyError, IndexError) as error:
-            progress["photo_read_reason"] = str(error)
+            progress["photo_read_reason"] = type(error).__name__ if isinstance(error, OSError) else str(error)
         facts = [fact("flag", "Эпизод", f"{episode['number']} / {data['episodes_total']}")]
         proven = ["episode_num", "episodes_total", "episode_code", "chapter"]
         if progress["photos_taken"] is not None:
@@ -151,7 +151,7 @@ def read(path_or_dir=None):
                        "place_semantics": "Saved scene's exact title in the game's scene menu, not a physical room name",
                        "photo_semantics": "Unique stored photo IDs in the paired album; includes several photo types, no total denominator"}, path)
     except (OSError, ValueError, KeyError, IndexError) as error:
-        return finish(empty(str(error)), path)
+        return finish(empty(type(error).__name__ if isinstance(error, OSError) else str(error)), path)
 
 
 if __name__ == "__main__":

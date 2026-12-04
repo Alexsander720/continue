@@ -202,7 +202,7 @@ def read(path_or_dir=None):
                        "proven": sorted(proven), "unproven": sorted(unproven),
                        "nonmonotonic": {"gold_knuts": "Spendable inventory currency", "healing_potions": "Consumable inventory"}}, path)
     except (ValueError, OSError, sqlite3.Error, KeyError, ImportError, RuntimeError, TypeError, AttributeError) as error:
-        out = empty(str(error)); out["unproven"] = ["save_decode"]
+        out = empty(type(error).__name__ if isinstance(error, OSError) else str(error)); out["unproven"] = ["save_decode"]
         return finish(out, path)
     finally:
         if connection is not None:

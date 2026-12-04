@@ -41,7 +41,7 @@ def read(path_or_dir=None):
     try:
         return _read(path_or_dir)
     except Exception as e:
-        return empty(f'Сохранение Until Dawn не прочитано: {e}')
+        return empty(f'Сохранение Until Dawn не прочитано: {type(e).__name__ if isinstance(e, OSError) else e}')
 
 
 _ONLY_PROPS = {

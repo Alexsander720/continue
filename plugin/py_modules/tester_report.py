@@ -153,7 +153,8 @@ def game_results(libraries, readers, read, data_dir):
                 else:
                     row['status'] = 'missing'
             except Exception as error:
-                row.update(status='error', error=f'{type(error).__name__}: {error}'[:1200])
+                safe_err = type(error).__name__ if isinstance(error, OSError) else f'{type(error).__name__}: {error}'[:1200]
+                row.update(status='error', error=safe_err)
         row['parse_ms'] = round((time.perf_counter() - started) * 1000, 3)
         results.append(row)
     return results

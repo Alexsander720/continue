@@ -164,7 +164,7 @@ def read(path_or_dir=None):
     try:
         meta, flags = unpack(path)
     except (OSError, ValueError, zlib.error, IndexError) as error:
-        return empty(str(error))
+        return empty(type(error).__name__ if isinstance(error, OSError) else str(error))
     seal_flags = {key: flags.get(key) if isinstance(flags.get(key), dict) else {} for key in T["seals"]}
     seals = [name for key, name in T["seals"].items() if seal_flags[key].get("acquired") is True]
     play = meta.get("playTime")

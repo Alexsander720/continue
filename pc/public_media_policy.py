@@ -779,16 +779,19 @@ class PCMediaManager(MediaManager):
                             result = self.build_youtube(appid_int, name, settings)
                             result["fallback_from"] = "steam"
                         except Exception as yt_exc:
+                            s_msg = type(steam_exc).__name__ if isinstance(steam_exc, OSError) else str(steam_exc)
+                            y_msg = type(yt_exc).__name__ if isinstance(yt_exc, OSError) else str(yt_exc)
                             result = {
                                 "ok": False,
                                 "source": "steam",
-                                "error": f"Steam failed ({steam_exc}); YouTube fallback failed ({yt_exc})"[:240],
+                                "error": f"Steam failed ({s_msg}); YouTube fallback failed ({y_msg})"[:240],
                             }
                     else:
+                        s_msg = type(steam_exc).__name__ if isinstance(steam_exc, OSError) else f"{type(steam_exc).__name__}: {steam_exc}"
                         result = {
                             "ok": False,
                             "source": "steam",
-                            "error": f"{type(steam_exc).__name__}: {steam_exc}"[:240],
+                            "error": s_msg[:240],
                             "fallback_blocked": "youtube_consent required",
                         }
             elif effective_source == "youtube":

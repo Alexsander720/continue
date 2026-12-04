@@ -66,7 +66,7 @@ def read(path_or_dir=None):
                        "unproven": ["objective", "last_save_progress_point", "unknown_minigame_ids"],
                        "place_semantics": "Title stored in LastSaveChapter; LastSaveProgressPoint is a separate saved field"}, path)
     except (OSError, ValueError, KeyError) as error:
-        return finish(empty(str(error)), path)
+        return finish(empty(type(error).__name__ if isinstance(error, OSError) else str(error)), path)
 
 
 if __name__ == "__main__":

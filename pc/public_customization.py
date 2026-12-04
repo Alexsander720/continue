@@ -726,7 +726,7 @@ class PublicCustomization:
         except urllib.error.HTTPError as err:
             raise RuntimeError(f"SteamGridDB HTTP {err.code}") from None
         except Exception as err:
-            msg = _redact(str(err), key)
+            msg = _redact(_safe_err(err), key)
             raise RuntimeError(f"SteamGridDB request failed: {msg[:200]}") from None
         try:
             try:
@@ -760,7 +760,7 @@ class PublicCustomization:
         except ValueError as err:
             raise RuntimeError(f"SteamGridDB request failed: {err}") from None
         except Exception as err:
-            msg = _redact(str(err), key)
+            msg = _redact(_safe_err(err), key)
             raise RuntimeError(f"SteamGridDB request failed: {msg[:200]}") from None
 
     def sgdb_list(self, appid: int, name: str, kind: str) -> dict:
@@ -807,7 +807,7 @@ class PublicCustomization:
 
             data = self._sgdb_api_get(f"/{ep}/{game_target}{q}", key)
         except Exception as err:
-            msg = _redact(str(err), key)
+            msg = _redact(_safe_err(err), key)
             # Never include key material; truncate.
             safe = msg[:200]
             if "REDACTED" not in safe and key and key[:8] in safe:

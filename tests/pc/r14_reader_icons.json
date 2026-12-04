@@ -1,7 +1,7 @@
 {
   "108710": {
     "slug": "alan_wake",
-    "reader_sha256": "9f951225e86f04cf407f178950ce8324b014f4e9050fa24b248eb72ec179ddd8",
+    "reader_sha256": "6e83a6e2ccf945f2860b2b14dd53ece4e51692b30df222a21f5f3a9c0e616891",
     "facts": [
       {
         "id": "coffee_thermos",
@@ -97,7 +97,7 @@
   },
   "391540": {
     "slug": "undertale",
-    "reader_sha256": "ee88044294f46060b5651dab2a8abdabe2f76b170a50190aa1a8b60a4f9e04a0",
+    "reader_sha256": "9e330cdc26adc2eb666dc29a756682a39c101b0bb0caf770ac16b17b3195929f",
     "facts": [
       {
         "id": "lv",
@@ -163,7 +163,7 @@
   },
   "524220": {
     "slug": "nier_automata",
-    "reader_sha256": "67ae1dbb73f971fa628ec3f03350076f9c047db9a12f5d1af4d13fa53dbff436",
+    "reader_sha256": "bac6f873f6775b2bfb99b690df4e8ac825a737450f4d7b9e338e7638397f97b4",
     "facts": [
       {
         "id": "player_level",
@@ -206,7 +206,7 @@
   },
   "532210": {
     "slug": "life_is_strange_2",
-    "reader_sha256": "8598bae3a6360b7d8b7aa449fdd2ed53bf86ddc3dab6ce8d5cf8a448b859a05c",
+    "reader_sha256": "02f099ed1cdc2eb0ad3c4b40a910e6d225b5f1cee21a8b22f5daad00593a6780",
     "facts": [
       {
         "id": "episode",
@@ -244,7 +244,7 @@
   },
   "646570": {
     "slug": "slay_the_spire",
-    "reader_sha256": "0c5eb3352958980d91958e1c3f0e73c3a32dfbfbea1bb31894f8d7b833d7b7ef",
+    "reader_sha256": "8e78d724e696f54ffc1bf4d31c8a210fbefd676e64f6a6ad5f7ade30ee90a8dd",
     "facts": [
       {
         "id": "act_floor",
@@ -300,7 +300,7 @@
   },
   "990080": {
     "slug": "hogwarts_legacy",
-    "reader_sha256": "8aa212028225cafa2dd838bb3a1fcccc15f18d16e208b15b9c51fd1b5ae414ed",
+    "reader_sha256": "692fc8dcba49d4cd7fb044d5ea124dc5a7dee53b4018f2959be07b0d6a0f6877",
     "facts": [
       {
         "id": "level",
@@ -338,7 +338,7 @@
   },
   "1092790": {
     "slug": "inscryption",
-    "reader_sha256": "e44fa20e2b152ec25dd85a59557dffc72d20a041f056855ea0975a988b99cee6",
+    "reader_sha256": "bc42b2b4a3ea4fcbee469eea00b5cc27a4f512f8f01a69c4f82ee9ae17744441",
     "facts": [
       {
         "id": "deck",
@@ -366,7 +366,7 @@
   },
   "1426210": {
     "slug": "it_takes_two",
-    "reader_sha256": "8809e0596a3a3feb03e10929960e21f27b3437375ae9c0fe0267c7debc7d88ea",
+    "reader_sha256": "c0b154c9927a6ea0323e6382c19c9e09e8ea7687af7914feeafaf0f6ec484bab",
     "facts": [
       {
         "id": "chapter",
@@ -384,7 +384,7 @@
   },
   "1659420": {
     "slug": "uncharted_lot",
-    "reader_sha256": "60cd1114f810eb8a5c84dc531c17106a0e5b4197903452490f584f80ee9899c6",
+    "reader_sha256": "b426be315be93eeee466e81479e048d1a3a94485e93787953f11767abf6c8445",
     "facts": [
       {
         "id": "completion_percent",
@@ -407,7 +407,7 @@
   },
   "1809540": {
     "slug": "nine_sols",
-    "reader_sha256": "d332d1ae5a67d4678dcf5fb18c5a62c94da9d03dec65b543ba50a3b5cc23ccfc",
+    "reader_sha256": "9be5c621b71a87c892810522e5e6dc58cc9f540ee219564db6bf2e3f6f0b6b4f",
     "facts": [
       {
         "id": "seals",
@@ -465,7 +465,7 @@
   },
   "1874000": {
     "slug": "life_is_strange_double_exposure",
-    "reader_sha256": "a4c345f7d936890451037887a9090f1372e797de283c9bde16c11e766b69d069",
+    "reader_sha256": "6921500600bfeedf4e215e3943e0d5fcd8e9afb20e58a9fc411753a982aefb21",
     "facts": [
       {
         "id": "episode",
@@ -635,7 +635,7 @@
   },
   "2172010": {
     "slug": "until_dawn",
-    "reader_sha256": "87e4312045c9a1d5d1c8406ceefd2c216c83301af136c3966fcd02e95225c281",
+    "reader_sha256": "ff072f5b31020a7a56ed79c296db2ecd92a0ba314a8f54572002edc4621fda89",
     "facts": [
       {
         "id": "totems",
@@ -689,7 +689,7 @@
   },
   "2322010": {
     "slug": "god_of_war_ragnarok",
-    "reader_sha256": "b28bdee9d57897db9eb5055badd86967329f4552247d132392a8ee23313eff3c",
+    "reader_sha256": "380a28ec9ea323b2c29724199104e8921b7bc20828d0fb89bd9dcb9408a5a24d",
     "facts": [
       {
         "id": "raven",
@@ -712,7 +712,7 @@
   },
   "2420110": {
     "slug": "horizon_forbidden_west",
-    "reader_sha256": "e3f1b1ef24c82160ace298b4db725cf1f4a7f9f2cbec72bacaa236d0e1be3217",
+    "reader_sha256": "bb8364e444be9453b9699c90ed8d5ee5526e64c1623b5ed0fd703aad052f0bc8",
     "facts": [
       {
         "id": "aloy_level",
@@ -730,7 +730,7 @@
   },
   "2531310": {
     "slug": "the_last_of_us_part_ii",
-    "reader_sha256": "6fde1af85c82fbf80389c845a6f01e627ea2fbd8470ca5c5eb2ccf23e90d95d8",
+    "reader_sha256": "0f0df7ea4790c0a59de3c019f3f94eeb7f2a77f577f4f6219b373ae140412273",
     "facts": [
       {
         "id": "collected",

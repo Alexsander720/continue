@@ -74,7 +74,7 @@ def read(path_or_dir=None):
         if any(not math.isfinite(value) for value in raw.values() if isinstance(value, float)):
             return empty('Undertale: нечисловые или бесконечные значения')
     except (OSError, UnicodeError, ValueError) as exc:
-        return empty(f'Не удалось прочитать Undertale: {exc}')
+        return empty(f'Не удалось прочитать Undertale: {type(exc).__name__ if isinstance(exc, OSError) else exc}')
     integer_fields = ('lv', 'maxhp', 'maxen', 'xp', 'gold', 'kills', 'weapon', 'armor', 'currentroom')
     if any(not raw[field].is_integer() for field in integer_fields):
         return empty('Undertale: дробное значение в целочисленном поле')

@@ -77,7 +77,7 @@ def read(path_or_dir: Optional[Union[Path, str]] = None) -> dict:
     try:
         return _read(path_or_dir)
     except Exception as e:
-        return empty(f"Сохранение Life is Strange 2 не прочитано: {e}")
+        return empty(f"Сохранение Life is Strange 2 не прочитано: {type(e).__name__ if isinstance(e, OSError) else e}")
 
 
 def _read(path_or_dir: Optional[Union[Path, str]] = None) -> dict:

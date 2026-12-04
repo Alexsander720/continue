@@ -264,7 +264,7 @@ def read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
     try:
         return _read(path_or_dir)
     except Exception as e:
-        return empty(f"сохранение God of War Ragnarök не прочитано: {e}")
+        return empty(f"сохранение God of War Ragnarök не прочитано: {type(e).__name__ if isinstance(e, OSError) else e}")
 
 
 def _read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:

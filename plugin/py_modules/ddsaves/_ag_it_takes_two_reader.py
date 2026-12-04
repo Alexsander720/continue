@@ -87,7 +87,7 @@ def read_save(path_or_dir: Optional[Union[Path, str]] = None) -> Dict[str, Any]:
         raw_text = save_file.read_text(encoding="utf-8")
         raw = json.loads(raw_text)
     except Exception as e:
-        return {"has_save": False, "error": str(e), "path": str(save_file)}
+        return {"has_save": False, "error": type(e).__name__ if isinstance(e, OSError) else str(e), "path": str(save_file)}
 
     dump_data = _load_dump()
     by_key = dump_data.get("by_key", {})

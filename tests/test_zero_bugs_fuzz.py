@@ -171,6 +171,136 @@ class ZeroBugsFuzzTests(unittest.TestCase):
             finally:
                 backend.close()
 
+    def test_all_36_readers_and_pc_errors_never_leak_permission_error_paths(self):
+        import ast
+        import builtins
+        from unittest import mock
+        from ddsaves import _common, _engines
+        import public_customization
+        import public_update
+
+        dds_dir = PY_MODULES / "ddsaves"
+        mods = []
+        for p in sorted(dds_dir.glob("*.py")):
+            if p.name.startswith("_") or p.name == "gvas.py":
+                continue
+            mod = importlib.import_module(f"ddsaves.{p.stem}")
+            if callable(getattr(mod, "read", None)):
+                mods.append((p, mod))
+        self.assertGreaterEqual(len(mods), 36)
+
+        # 1. Dynamic PermissionError probe across all 36 readers
+        orig_open = builtins.open
+        orig_rb = Path.read_bytes
+        orig_rt = Path.read_text
+        orig_common_rb = _common.read_bytes
+        orig_eng_rb = _engines.bounded_read_bytes
+        leaks: list[str] = []
+
+        with tempfile.TemporaryDirectory(prefix="PERM_LEAK_SENTINEL_") as td:
+            base = Path(td)
+            sentinel = base.name
+            probe_files = []
+            for fname in ("save.sav", "undertale.ini", "file0", "IRONCLAD.autosave", "metadata.json", "SaveSlot0.sav"):
+                pf = base / fname
+                pf.write_bytes(b"payload")
+                probe_files.append(pf)
+
+            def _deny_open(file, *a, **kw):
+                if sentinel in str(file):
+                    raise PermissionError(13, "Permission denied", str(file))
+                return orig_open(file, *a, **kw)
+
+            def _deny_rb(self_p, *a, **kw):
+                if sentinel in str(self_p):
+                    raise PermissionError(13, "Permission denied", str(self_p))
+                return orig_rb(self_p, *a, **kw)
+
+            def _deny_rt(self_p, *a, **kw):
+                if sentinel in str(self_p):
+                    raise PermissionError(13, "Permission denied", str(self_p))
+                return orig_rt(self_p, *a, **kw)
+
+            def _deny_common_rb(path, *a, **kw):
+                if sentinel in str(path):
+                    raise PermissionError(13, "Permission denied", str(path))
+                return orig_common_rb(path, *a, **kw)
+
+            def _deny_eng_rb(path, *a, **kw):
+                if sentinel in str(path):
+                    raise PermissionError(13, "Permission denied", str(path))
+                return orig_eng_rb(path, *a, **kw)
+
+            with mock.patch.object(builtins, "open", _deny_open), \
+                 mock.patch.object(Path, "read_bytes", _deny_rb), \
+                 mock.patch.object(Path, "read_text", _deny_rt), \
+                 mock.patch.object(_common, "read_bytes", _deny_common_rb), \
+                 mock.patch.object(_engines, "bounded_read_bytes", _deny_eng_rb):
+                for p, mod in mods:
+                    for target in (probe_files[0], probe_files[1], probe_files[3], base):
+                        try:
+                            res = mod.read(target)
+                        except Exception as exc:
+                            leaks.append(f"RAISED {p.stem}: {type(exc).__name__}")
+                            continue
+                        if not isinstance(res, dict):
+                            continue
+                        for field in ("reason", "error", "place", "objective", "chapter"):
+                            val = res.get(field)
+                            if isinstance(val, str) and sentinel in val:
+                                leaks.append(f"LEAK {p.stem}.{field}: {val}")
+                        prog = res.get("progress")
+                        if isinstance(prog, dict):
+                            for pk in ("errors", "photo_read_reason"):
+                                if pk in prog and sentinel in json.dumps(prog[pk], default=str):
+                                    leaks.append(f"LEAK {p.stem}.progress.{pk}")
+
+            # 2. PC PublicUpdater.check() and PublicCustomization._sgdb_api_get() / sgdb_list()
+            secret_file = str(base / "private_token.dat")
+            app_dir = base / "app"
+            app_dir.mkdir(exist_ok=True)
+            (app_dir / "RELEASE.json").write_text(json.dumps({"channel": "public", "version": "0.1.7"}), encoding="utf-8")
+            updater = public_update.PublicUpdater(
+                base,
+                fetch=lambda *a, **kw: (_ for _ in ()).throw(PermissionError(13, "Denied", secret_file)),
+            )
+            chk = updater.check(force=True)
+            self.assertTrue(chk.get("error"), f"Expected error from updater.check(), got {chk}")
+            self.assertNotIn(sentinel, str(chk.get("error") or ""))
+            self.assertNotIn("private_token.dat", str(chk.get("error") or ""))
+
+            cust = public_customization.PublicCustomization(base, lambda: None, lambda: True)
+            try:
+                with mock.patch.object(cust, "_get_key", return_value="dummy_key_1234567890"), \
+                     mock.patch.object(public_customization, "_build_api_opener") as m_open:
+                    m_open.return_value.open.side_effect = PermissionError(13, "Denied", secret_file)
+                    sg_res = cust.sgdb_list(413150, "Stardew Valley", "grid")
+                self.assertTrue(sg_res.get("error"), f"Expected error from sgdb_list(), got {sg_res}")
+                self.assertNotIn(sentinel, str(sg_res.get("error") or ""))
+                self.assertNotIn("private_token.dat", str(sg_res.get("error") or ""))
+            finally:
+                cust.close()
+
+        self.assertEqual(leaks, [], "\n".join(leaks[:20]))
+
+        # 3. Static AST guard: no reader formats raw exception without isinstance(..., OSError)
+        ast_violations: list[str] = []
+        for p, _mod in mods:
+            txt = p.read_text(encoding="utf-8", errors="replace")
+            tree = ast.parse(txt, filename=str(p))
+            lines = txt.splitlines()
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ExceptHandler) and node.name:
+                    ename = node.name
+                    for sub in ast.walk(node):
+                        is_fmt = isinstance(sub, ast.FormattedValue) and isinstance(sub.value, ast.Name) and sub.value.id == ename
+                        is_str = isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name) and sub.func.id == "str" and len(sub.args) == 1 and isinstance(sub.args[0], ast.Name) and sub.args[0].id == ename
+                        if is_fmt or is_str:
+                            line = lines[sub.lineno - 1]
+                            if "isinstance(" not in line or "OSError" not in line:
+                                ast_violations.append(f"{p.name}:{sub.lineno}: {line.strip()}")
+        self.assertEqual(ast_violations, [], "\n".join(ast_violations))
+
 
 if __name__ == "__main__":
     unittest.main()

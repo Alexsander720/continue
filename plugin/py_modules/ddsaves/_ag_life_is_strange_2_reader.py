@@ -145,7 +145,7 @@ def dump(path: Union[Path, str]) -> Dict[str, Any]:
     except Exception as e:
         return {
             "has_save": False,
-            "error": f"Decompression failed: {e}",
+            "error": f"Decompression failed: {type(e).__name__ if isinstance(e, OSError) else e}",
         }
 
     hdr = _parse_header(decomp)
