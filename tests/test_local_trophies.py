@@ -52,6 +52,13 @@ class LocalTrophiesTests(unittest.TestCase):
         # Corrupt / truncated TROPUSR fails closed
         for bad in (b"", b"BAD!" * 20, b"\x81\x8f\x54\xad" + b"\xff" * 80):
             self.assertEqual(lt.parse_rpcs3_tropusr(bad), {})
+        # XML DOCTYPE / entity expansion bombs fail closed immediately
+        bomb = b'<!DOCTYPE a [<!ENTITY x "aaaaaaaaaa"><!ENTITY y "&x;&x;&x;">]><trophyconf><title-name>&y;</title-name></trophyconf>'
+        self.assertEqual(lt._parse_trophy_xml(bomb), ("", []))
+        # RA fetch blocks redirects (source contract)
+        lt_src = (PY_MODS / "local_trophies.py").read_text(encoding="utf-8")
+        self.assertIn("HTTPRedirectHandler", lt_src)
+        self.assertIn("Redirects blocked", lt_src)
 
         with tempfile.TemporaryDirectory(prefix="rpcs3_tr_") as td:
             root = Path(td)

@@ -168,6 +168,9 @@ def _parse_trophy_xml(data: bytes) -> tuple[str, list[dict[str, Any]]]:
         return "", []
     # Strip leading NUL/BOM padding if present
     raw = bytes(data).lstrip(b"\x00\xef\xbb\xbf")
+    low_head = raw[:4096].lower()
+    if b"<!doctype" in low_head or b"<!entity" in low_head:
+        return "", []
     title_parts: list[str] = []
     items: list[dict[str, Any]] = []
     state: dict[str, Any] = {"tag": None, "trophy": None, "buf": []}
@@ -215,8 +218,13 @@ def _parse_trophy_xml(data: bytes) -> tuple[str, list[dict[str, Any]]]:
         state["tag"] = None
         state["buf"] = []
 
+    def _forbid_dtd(*_args):
+        raise ValueError("doctype_disallowed")
+
     try:
         parser = expat.ParserCreate("utf-8")
+        parser.StartDoctypeDeclHandler = _forbid_dtd
+        parser.EntityDeclHandler = _forbid_dtd
         parser.StartElementHandler = start
         parser.EndElementHandler = end
         parser.CharacterDataHandler = char_data
@@ -738,9 +746,14 @@ def read_retroachievements(
             if not isinstance(raw, (bytes, bytearray)) or len(raw) > _MAX_RA_RESPONSE_BYTES:
                 raise ValueError("oversized response")
         else:
+            class _NoRedirect(urllib.request.HTTPRedirectHandler):
+                def redirect_request(self, req, fp, code, msg, headers, newurl):
+                    raise urllib.error.HTTPError(req.full_url, code, "Redirects blocked", headers, fp)
+
             req = urllib.request.Request(url, headers={"User-Agent": "Continue-Plugin/0.2"})
             ctx = ssl.create_default_context()
-            with urllib.request.urlopen(req, timeout=8, context=ctx) as resp:
+            opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx), _NoRedirect())
+            with opener.open(req, timeout=8) as resp:
                 raw = resp.read(_MAX_RA_RESPONSE_BYTES + 1)
                 if len(raw) > _MAX_RA_RESPONSE_BYTES:
                     raise ValueError("oversized response")

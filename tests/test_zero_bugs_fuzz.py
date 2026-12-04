@@ -219,7 +219,7 @@ class ZeroBugsFuzzTests(unittest.TestCase):
             base = Path(td)
             sentinel = base.name
             probe_files = []
-            for fname in ("save.sav", "undertale.ini", "file0", "IRONCLAD.autosave", "metadata.json", "SaveSlot0.sav"):
+            for fname in ("save.sav", "undertale.ini", "file0", "IRONCLAD.autosave", "metadata.json", "SaveSlot0.sav", "checkpoint.dat"):
                 pf = base / fname
                 pf.write_bytes(b"payload")
                 probe_files.append(pf)

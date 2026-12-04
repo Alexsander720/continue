@@ -242,9 +242,13 @@ def parse_shortcuts_vdf(data: bytes) -> list[dict[str, Any]]:
                     raise ValueError("truncated float32")
                 out[key] = struct.unpack_from("<f", data, pos[0])[0]
                 pos[0] += 4
-            elif tag == 0x07:
+            elif tag in (0x05, 0x06):  # ptr / color (4 bytes)
+                if pos[0] + 4 > n:
+                    raise ValueError("truncated 4-byte field")
+                pos[0] += 4
+            elif tag in (0x07, 0x0A):  # uint64 / int64
                 if pos[0] + 8 > n:
-                    raise ValueError("truncated uint64")
+                    raise ValueError("truncated 64-bit int")
                 out[key] = struct.unpack_from("<Q", data, pos[0])[0]
                 pos[0] += 8
             else:
