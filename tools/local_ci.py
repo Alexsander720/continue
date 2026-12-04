@@ -43,12 +43,16 @@ def main() -> int:
     pytest_cmd = [sys.executable, "-m", "pytest", "-q", "tests/pc", "tests/deck"]
     basetemp = args.basetemp or os.environ.get("CONTINUE_PYTEST_BASETEMP")
     if basetemp:
-        pytest_cmd.extend(["--basetemp", basetemp])
+        pytest_cmd.extend(["--basetemp", Path(basetemp).as_posix() if os.name == "nt" else basetemp])
     elif os.name == "nt" and "--basetemp" not in os.environ.get("PYTEST_ADDOPTS", ""):
-        pytest_cmd.extend(["--basetemp", str(Path(tempfile.gettempdir()) / f"pytest-continue-ci-{os.getpid()}")])
+        pytest_cmd.extend(["--basetemp", (Path(tempfile.gettempdir()) / f"pytest-continue-ci-{os.getpid()}").as_posix()])
     run(pytest_cmd)
     run(["node", "--check", "plugin/dist/index.js"])
-    for js_file in sorted((ROOT / "pc").glob("*.js")) + sorted((ROOT / "site").glob("*.js")):
+    for js_file in (
+        sorted((ROOT / "plugin" / "assets").glob("*.js"))
+        + sorted((ROOT / "pc").glob("*.js"))
+        + sorted((ROOT / "site").glob("*.js"))
+    ):
         run(["node", "--check", js_file.relative_to(ROOT).as_posix()])
     folders = sorted(
         path for path in (ROOT / "games").glob("*")
@@ -78,9 +82,19 @@ def main() -> int:
         marker = json.loads(zipped.read("Continue/RELEASE.json"))
         if marker != {"version": version, "channel": "public"}:
             raise SystemExit("RELEASE.json mismatch")
-        if any("__pycache__" in name or name.endswith(".pyc") for name in zipped.namelist()):
+        deck_names = set(zipped.namelist())
+        for req in (
+            "Continue/main.py",
+            "Continue/dist/index.js",
+            "Continue/py_modules/card_layout.py",
+            "Continue/py_modules/profile_sync.py",
+            "Continue/py_modules/steam_local_facts.py",
+        ):
+            if req not in deck_names:
+                raise SystemExit(f"Deck package missing {req}")
+        if any("__pycache__" in name or name.endswith(".pyc") for name in deck_names):
             raise SystemExit("Bytecode in release")
-        print(f"Release readback: {len(zipped.namelist())} files; marker and checksum verified", flush=True)
+        print(f"Release readback: {len(deck_names)} files; marker and checksum verified", flush=True)
     run([sys.executable, "tools/build_pc_zip.py", version])
     pc_archive = ROOT / "dist" / f"continue-pc-{version}.zip"
     pc_checksum = pc_archive.with_name(pc_archive.name + ".sha256")
@@ -101,8 +115,12 @@ def main() -> int:
             "Continue/pc/install.ps1",
             "Continue/pc/uninstall.ps1",
             "Continue/pc/gamehub_bp.py",
+            "Continue/pc/sync_profile.py",
             "Continue/plugin/main.py",
             "Continue/plugin/py_modules/hltb.py",
+            "Continue/plugin/py_modules/card_layout.py",
+            "Continue/plugin/py_modules/profile_sync.py",
+            "Continue/plugin/py_modules/steam_local_facts.py",
             "Continue/setup.cmd",
             "Continue/LICENSE",
             "Continue/NOTICE.md",

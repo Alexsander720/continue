@@ -67,8 +67,7 @@ def load_tool(name):
 
 class WavuTests(unittest.TestCase):
     def setUp(self):
-        (ROOT/'.pytest_cache').mkdir(exist_ok=True)
-        self.temp = tempfile.TemporaryDirectory(dir=ROOT/'.pytest_cache')
+        self.temp = tempfile.TemporaryDirectory(prefix='wavu-test-')
         self.addCleanup(self.temp.cleanup)
         self.directory = Path(self.temp.name)
         self.fetch = Mock(side_effect=fixture_fetcher)
