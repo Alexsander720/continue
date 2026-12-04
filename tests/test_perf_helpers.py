@@ -99,6 +99,51 @@ class CommonPerfHelpersTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             _nrbf.Reader(b"\x00\x01\x02").record()
 
+    def test_read_bytes_error_never_leaks_filesystem_path(self):
+        with tempfile.TemporaryDirectory(prefix="PRIVATE_USER_DIR_") as td:
+            p = Path(td) / "secret_save.sav"
+            p.write_bytes(b"X" * 256)
+            orig_max = _common.MAX_SAVE_BYTES
+            try:
+                _common.MAX_SAVE_BYTES = 10
+                with self.assertRaises(ValueError) as ctx:
+                    _common.read_bytes(p)
+                self.assertNotIn("PRIVATE_USER_DIR_", str(ctx.exception))
+                self.assertNotIn("secret_save.sav", str(ctx.exception))
+            finally:
+                _common.MAX_SAVE_BYTES = orig_max
+
+    def test_hogwarts_oodle_bounds_and_no_path_leak(self):
+        try:
+            from ddsaves import _ag_hogwarts_legacy_reader as hl_ag
+        except ImportError:
+            self.skipTest("pyooz not installed on this platform")
+        with tempfile.TemporaryDirectory(prefix="HL_SECRET_DIR_") as td:
+            # 1. Missing chunks error must never leak filesystem path
+            bad = Path(td) / "empty.sav"
+            bad.write_bytes(b"not a hogwarts save")
+            with self.assertRaises(ValueError) as ctx:
+                hl_ag.decompress_gvas_sqlite(bad)
+            self.assertNotIn("HL_SECRET_DIR_", str(ctx.exception))
+
+            # 2. Crafted Oodle bomb (u_sz = 1 GiB) rejected BEFORE ooz.decompress
+            bomb = Path(td) / "bomb.sav"
+            hdr = hl_ag.CHUNK_MAGIC + b"\x00\x00\x00\x00" + struct.pack("<QQQ", 0, 16, 1024 ** 3)
+            hdr += struct.pack("<QQ", 16, 1024 ** 3) + (b"\x00" * 16)
+            bomb.write_bytes(hdr)
+            with self.assertRaises(ValueError) as ctx2:
+                hl_ag.decompress_gvas_sqlite(bomb)
+            self.assertIn("limit", str(ctx2.exception).lower())
+
+            # 3. Corrupt Oodle payload converts RuntimeError -> clean ValueError
+            corrupt = Path(td) / "corrupt.sav"
+            hdr2 = hl_ag.CHUNK_MAGIC + b"\x00\x00\x00\x00" + struct.pack("<QQQ", 0, 16, 64)
+            hdr2 += struct.pack("<QQ", 16, 64) + bytes(range(16))
+            corrupt.write_bytes(hdr2)
+            with self.assertRaises(ValueError) as ctx3:
+                hl_ag.decompress_gvas_sqlite(corrupt)
+            self.assertNotIn("HL_SECRET_DIR_", str(ctx3.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

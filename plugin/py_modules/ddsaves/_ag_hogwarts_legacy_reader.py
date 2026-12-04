@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[2]
 DUMP_PATH = Path(__file__).resolve().parent / "data" / "hogwarts_legacy" / "strings_ru.json"
 CHUNK_MAGIC = bytes.fromhex("c1832a9e")
 SQLITE_HEADER = b"SQLite format 3\x00"
+_MAX_CHUNK_BYTES = 16 * 1024 * 1024
+_MAX_STREAM_BYTES = 64 * 1024 * 1024
 
 _STRINGS_CACHE: dict | None = None
 
@@ -49,7 +51,7 @@ def decompress_gvas_sqlite(sav_path: str | Path) -> bytes:
         sql_pos = data.find(SQLITE_HEADER)
         if sql_pos != -1:
             return data[sql_pos:]
-        raise ValueError(f"No compressed chunks or SQLite header found in {sav_path}")
+        raise ValueError("No compressed chunks or SQLite header found")
 
     full_stream = bytearray()
     for chunk_pos in found:
@@ -57,15 +59,20 @@ def decompress_gvas_sqlite(sav_path: str | Path) -> bytes:
             break
         tag, blk_sz, comp_sz, uncomp_sz = struct.unpack("<QQQQ", data[chunk_pos : chunk_pos + 32])
         c_sz, u_sz = struct.unpack("<QQ", data[chunk_pos + 32 : chunk_pos + 48])
-        if chunk_pos + 48 + c_sz > len(data):
+        if c_sz == 0 or chunk_pos + 48 + c_sz > len(data):
             break
+        if u_sz == 0 or u_sz > _MAX_CHUNK_BYTES or len(full_stream) + u_sz > _MAX_STREAM_BYTES:
+            raise ValueError("Oodle chunk exceeds decompressed size limit")
         payload = data[chunk_pos + 48 : chunk_pos + 48 + c_sz]
-        decomp = ooz.decompress(payload, u_sz)
+        try:
+            decomp = ooz.decompress(payload, u_sz)
+        except (RuntimeError, ValueError, OSError, MemoryError, OverflowError):
+            raise ValueError("Oodle chunk decompression failed") from None
         full_stream.extend(decomp)
 
     sql_pos = full_stream.find(SQLITE_HEADER)
     if sql_pos == -1:
-        raise ValueError(f"SQLite header not found in decompressed stream of {sav_path}")
+        raise ValueError("SQLite header not found in decompressed stream")
 
     return bytes(full_stream[sql_pos:])
 

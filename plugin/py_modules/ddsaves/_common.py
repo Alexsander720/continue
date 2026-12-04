@@ -164,10 +164,10 @@ def read_bytes(path) -> bytes:
     """Прочитать сейв целиком, проверив размер ДО выделения буфера; симлинки запрещены."""
     p = Path(path)
     if _linked_path(p):
-        raise OSError(f"read_bytes: симлинк запрещён: {p}")
+        raise OSError("read_bytes: симлинк запрещён")
     size = p.stat().st_size
     if size > MAX_SAVE_BYTES:
-        raise ValueError(f"read_bytes: сейв больше 64 MiB: {p}")
+        raise ValueError("read_bytes: сейв больше 64 MiB")
     with p.open("rb") as stream:
         if size <= 1024 * 1024:
             # Avoid allocating a 64 MiB BufferedReader buffer on small saves while still catching TOCTOU growth.
@@ -186,7 +186,7 @@ def read_bytes(path) -> bytes:
             parts.append(chunk)
             total += len(chunk)
     if total > MAX_SAVE_BYTES:
-        raise ValueError(f"read_bytes: сейв больше 64 MiB: {p}")
+        raise ValueError("read_bytes: сейв больше 64 MiB")
     return b"".join(parts)
 
 

@@ -75,7 +75,14 @@ def _clean_child_env(environ=None, *, runtime_dirs=()):
     path = (source.get('PATH') or os.defpath) if _CHILD_WINDOWS else '/usr/local/bin:/usr/bin:/bin'
     env['PATH'] = separator.join([path, *dict.fromkeys(str(p) for p in runtime_dirs if p)])
     if not env.get('HOME'):
-        env['HOME'] = (source.get('USERPROFILE') or str(Path.home())) if _CHILD_WINDOWS else '/home/deck'
+        if _CHILD_WINDOWS:
+            env['HOME'] = source.get('USERPROFILE') or str(Path.home())
+        else:
+            try:
+                from ddsaves._common import deck_home  # type: ignore
+                env['HOME'] = str(deck_home())
+            except Exception:
+                env['HOME'] = '/home/deck'
     env['LANG'] = 'C.UTF-8'
     return env
 
