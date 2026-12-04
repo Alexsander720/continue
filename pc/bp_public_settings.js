@@ -110,7 +110,7 @@ const PC_SETTINGS_CSS = `
 .cps-btn[aria-disabled=true]{opacity:.5;cursor:default}.cps-btn.gpfocus,.cps-btn:focus,.cps-btn:focus-within,.cps-btn:hover{outline:2px solid #fff;outline-offset:-2px;background:#e8edf3!important;color:#101820!important}.cps-btn.selected{background:#334c63;border-color:#64839d}.cps-btn.primary{background:linear-gradient(135deg,#eef4fb,#cadbf0);color:#101820!important;font-weight:600}
 .cps-nav .cps-btn{display:flex;justify-content:flex-start;margin-bottom:6px}.cps-nav .cps-btn.selected{border-left:3px solid #dae8f7}
 .cps-row{display:flex;gap:20px;align-items:center;padding:16px 0;border-bottom:1px solid rgba(255,255,255,.08)}.cps-label{flex:1;min-width:0}.cps-row .cps-btn{flex-shrink:0}.cps-row.choices{display:block}.cps-choices{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.cps-choices .cps-btn{min-width:60px}.cps-scope{margin-bottom:20px}.cps-scope .cps-btn{flex:1}.cps-pill{padding:7px 11px;border:1px solid #45627b;border-radius:4px;font-size:13px;color:#c8dbed}.cps-status{margin:16px 0;padding:12px 16px;background:#223448;border-left:3px solid #83a7c8;color:#d4e2ef}.cps-status.error{border-color:#dda78d}.cps-footer{padding:14px 28px;border-top:1px solid #34414d;display:flex;align-items:center;gap:20px}.cps-footer small{flex:1;margin:0}
-.cps input[type="text"],.cps input:not([type]){width:100%;box-sizing:border-box;padding:9px 12px;border-radius:5px;border:1px solid #4a6070;background:rgba(255,255,255,.08);color:#e8edf3;font:14px/1.3 "Motiva Sans",Arial,sans-serif}.cps input:focus{outline:2px solid #fff;background:rgba(255,255,255,.14)}
+.cps input[type="text"],.cps input[type="password"],.cps input:not([type]),.cps textarea{width:100%;box-sizing:border-box;padding:9px 12px;border-radius:5px;border:1px solid #4a6070;background:rgba(255,255,255,.08);color:#e8edf3;font:14px/1.3 "Motiva Sans",Arial,sans-serif}.cps input:focus,.cps textarea:focus{outline:2px solid #fff;background:rgba(255,255,255,.14)}
 @media(max-width:800px){.cps-layout{grid-template-columns:160px minmax(0,1fr)}.cps-content{padding:18px}.cps-header{padding:18px}.cps-row{gap:10px}.cps-choices .cps-btn{min-width:40px}}
 `;
 Object.assign(PC_SETTINGS_TEXT.en,{gb:'GB',glyph_detail:'Choose the button symbols manually. Steam default follows Steam Input.',glyph_preview:'Button symbols preview',pads_detail:'Changes the icon style. Support information still comes from Steam.'});
@@ -270,6 +270,7 @@ function PcSettings({closeModal, initialSection='start', initialScope='global'})
     h('div',{className:'cps-row'},h('div',{className:'cps-label'},psText('art_optional'),h('small',null,'SteamGridDB')),B(psText('connections'),()=>setSection('connections'))),
     h(UpdateRow));
   else if(section==='card')content=h(React.Fragment,null,h('h2',null,psText('card')),scopePicker(),
+     appid&&typeof NoteEditor==='function'?h(NoteEditor,{key:'note-'+appid,appid,pcStyle:true,text:psText}):null,
      typeof CardLayoutEditor==='function'?h(CardLayoutEditor,{key:appid||0,appid,name,settings:s,update,text:psText}):null,
     ...['story','description','facts','characters','achievements','latest_achievement','playtime'].filter(k=>k!=='characters'||fields.some(f=>f.has_characters)).map(k=>toggle(psText(k),selected?.[k]!==false,v=>pref(k,v),scope==='game'&&prefs?.game?.[k]===undefined?psText('inherited'):null)),
     appid?h(React.Fragment,null,h('h3',null,psText('individual')),fields.length?fields.map(f=>toggle(f.label,!selected?.hidden_fact_ids?.includes(f.id),v=>pref('hidden_fact_ids',v?(selected?.hidden_fact_ids||[]).filter(x=>x!==f.id):[...new Set([...(selected?.hidden_fact_ids||[]),f.id])]))):note(psText('no_facts')),typeof CollectSaveBundle==='function'?h(CollectSaveBundle,{appid}):null):note(psText('no_game')),
@@ -291,6 +292,7 @@ function PcSettings({closeModal, initialSection='start', initialScope='global'})
   else if(section==='library')content=h(React.Fragment,null,h('h2',null,psText('library')),
     toggle(psText('tabs'),s.library_tabs===true,v=>update('library_tabs',v),psText('tabs_detail'),otherTabMaster()),
     toggle(psText('installed'),!!s.home_installed_first,v=>update('home_installed_first',v)),
+    toggle(psText('universal_steam_facts'),s.universal_steam_facts!==false,v=>update('universal_steam_facts',v),psText('universal_steam_facts_detail')),
     toggle(psText('sfw_mode'),s.sfw_mode===true,v=>update('sfw_mode',v)),
     appid?toggle(psText('sfw_hide_game'),(s.sfw_hidden_appids||[]).some(id=>String(id)===String(appid)),v=>update('sfw_hidden_appids',v?[...new Set([...(s.sfw_hidden_appids||[]),appid])]:(s.sfw_hidden_appids||[]).filter(id=>String(id)!==String(appid)))):null,
     typeof ProfileSyncControls==='function'?h(ProfileSyncControls,{pcStyle:true}):null,

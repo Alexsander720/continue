@@ -215,8 +215,8 @@ class Plugin:
         try:
             self._write_settings(s)
         except OSError as e:
-            decky.logger.warning("settings: %s", e)
-            s["write_error"] = f"{type(e).__name__}: {e}"
+            decky.logger.warning("settings: %s", type(e).__name__)
+            s["write_error"] = e.strerror or type(e).__name__
         return s
 
     @staticmethod
@@ -968,13 +968,16 @@ class Plugin:
         except (ValueError, FileExistsError, OSError):
             return {"ok": False, "error": "export_failed"}
 
-    async def import_latest_profile(self, mode="merge", dry_run=True):
+    async def import_latest_profile(self, mode="merge", dry_run=True, expected_sha256=None):
         """Preview (dry_run=True) or apply latest continue-profile*.json from Desktop/Downloads."""
         try:
             return await asyncio.get_running_loop().run_in_executor(
                 None,
                 lambda: profile_sync.import_latest_profile_from_downloads(
-                    DATA, mode=mode, dry_run=bool(dry_run)
+                    DATA,
+                    mode=mode,
+                    dry_run=bool(dry_run),
+                    expected_sha256=expected_sha256 if isinstance(expected_sha256, str) and expected_sha256 else None,
                 ),
             )
         except (ValueError, FileNotFoundError, OSError):

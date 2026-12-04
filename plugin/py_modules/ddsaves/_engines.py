@@ -434,7 +434,7 @@ def _bridge(module, function, decoder):
 def _call_decoder(decoder, raw):
     try:
         return decoder(raw)
-    except (ValueError, IndexError, KeyError, TypeError, struct.error, RecursionError) as exc:
+    except (ValueError, IndexError, KeyError, TypeError, AttributeError, struct.error, RecursionError) as exc:
         raise SaveFormatError("project decoder rejected save") from exc
 
 

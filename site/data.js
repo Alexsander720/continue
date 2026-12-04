@@ -21,6 +21,7 @@ const RELEASE = {
   pc_zip: "https://github.com/Alexsander720/continue/releases/download/v0.1.7/continue-pc-0.1.7.zip",
   pc_sha: "https://github.com/Alexsander720/continue/releases/download/v0.1.7/continue-pc-0.1.7.zip.sha256",
 };
+const THEME_MUSIC_BUNDLED = false;  // public checkout ships no copyrighted theme.m4a files
 
 
 const LANGS = ["en", "uk", "ru"];

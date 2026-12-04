@@ -138,8 +138,8 @@ const __pcSettingsStyle = `
 .DialogContent:has(.continue-pc-settings){width:min(700px,90vw)!important;max-height:90vh!important}
 .continue-pc-settings{width:100%;max-height:78vh;overflow:auto;color:#e8edf3;padding:12px;font-family:Arial,sans-serif}
 .continue-pc-row{margin:8px 0;padding:8px;border-bottom:1px solid #34414d;overflow-wrap:anywhere}
-.continue-pc-control{display:block;width:100%;padding:10px;background:#354454;border-radius:5px;cursor:pointer;color:#fff}
-.continue-pc-control.gpfocus,.continue-pc-control:focus{outline:3px solid #fff;background:#526e85}
+.continue-pc-control{display:block;width:100%;box-sizing:border-box;padding:10px;background:#354454;border-radius:5px;cursor:pointer;color:#fff}
+.continue-pc-control.gpfocus,.continue-pc-control:focus{outline:3px solid #fff;outline-offset:-3px;background:#526e85}
 .continue-pc-description{font-size:12px;line-height:1.5;color:#bac7d4;margin-top:5px}
 `;
 const F = DFL.Focusable;

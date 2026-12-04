@@ -24,7 +24,8 @@ import resume_notes as rn
 SCHEMA_VERSION: int = 1
 MAX_PROFILE_BYTES: int = 2 * 1024 * 1024  # 2 MiB hard cap
 MAX_GAMES: int = 500
-MAX_SCAN_ENTRIES: int = 64
+MAX_SCAN_ENTRIES: int = 2048
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _MAX_TS: int = 4_102_444_800  # 2100-01-01 sanity upper bound
 _PROFILE_NAME_RE = re.compile(r"^continue-profile[A-Za-z0-9._-]*\.json$")
 _WIN_LINK_TAGS = frozenset(
@@ -431,6 +432,7 @@ def import_profile_file(
     *,
     mode: str = "merge",
     dry_run: bool = False,
+    expected_sha256: str | None = None,
 ) -> Dict[str, Any]:
     """Read a portable profile JSON file with strict size/symlink checks and import it."""
     source = _check_safe_path(Path(in_path), must_exist=True)
@@ -438,7 +440,15 @@ def import_profile_file(
         raw = stream.read(MAX_PROFILE_BYTES + 1)
     if len(raw) > MAX_PROFILE_BYTES:
         raise ValueError("Profile file too large")
-    return import_profile(data_dir, raw, mode=mode, dry_run=dry_run)
+    digest = hashlib.sha256(raw).hexdigest()
+    if expected_sha256 is not None:
+        if not isinstance(expected_sha256, str) or not _SHA256_RE.match(expected_sha256):
+            raise ValueError("Invalid expected_sha256")
+        if digest != expected_sha256:
+            return {"ok": False, "error": "profile_changed"}
+    result = import_profile(data_dir, raw, mode=mode, dry_run=dry_run)
+    result["sha256"] = digest
+    return result
 
 
 def _default_home() -> Path:
@@ -459,9 +469,13 @@ def _is_actual_home(home: Path) -> bool:
 
 
 def default_exchange_dirs(home: Union[str, os.PathLike, None] = None) -> List[Tuple[str, Path]]:
-    """Return safe, existing Desktop/Downloads candidates as (label, Path) pairs."""
+    """Return safe, existing Desktop/Downloads candidates as (label, Path) pairs.
+
+    On Windows, Shell Known Folders (including OneDrive\\Desktop and OneDrive\\Downloads)
+    are prioritized ahead of %USERPROFILE%\\Desktop and %USERPROFILE%\\Downloads.
+    """
     base = Path(home) if home is not None else _default_home()
-    raw_candidates: List[Tuple[str, Path]] = [("Desktop", base / "Desktop")]
+    raw_candidates: List[Tuple[str, Path]] = []
     if sys.platform == "win32":
         try:
             from tester_report import windows_known_folder
@@ -477,6 +491,7 @@ def default_exchange_dirs(home: Union[str, os.PathLike, None] = None) -> List[Tu
                     pass
         except ImportError:
             pass
+    raw_candidates.append(("Desktop", base / "Desktop"))
     raw_candidates.append(("Downloads", base / "Downloads"))
 
     result: List[Tuple[str, Path]] = []
@@ -497,27 +512,28 @@ def export_profile_to_downloads(
     home: Union[str, os.PathLike, None] = None,
 ) -> Dict[str, Any]:
     """Export portable profile JSON into Desktop or Downloads. Never returns full paths."""
-    target_dir: Path | None = None
-    target_label = "Downloads"
-    for label, directory in default_exchange_dirs(home=home):
-        if os.access(directory, os.W_OK):
-            target_dir = directory
-            target_label = label
-            break
-    if target_dir is None:
+    dirs = default_exchange_dirs(home=home)
+    if not dirs:
         raise ValueError("No writable Desktop or Downloads directory")
 
     stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime())
-    candidate = target_dir / f"continue-profile-{stamp}.json"
-    if candidate.exists():
-        for suffix in range(2, 100):
-            alt = target_dir / f"continue-profile-{stamp}-{suffix}.json"
-            if not alt.exists():
-                candidate = alt
-                break
-    summary = export_profile_file(data_dir, candidate, overwrite=False)
-    summary["location"] = target_label
-    return summary
+    last_os_err: OSError | None = None
+    for target_label, target_dir in dirs:
+        candidate = target_dir / f"continue-profile-{stamp}.json"
+        try:
+            if candidate.exists():
+                for suffix in range(2, 100):
+                    alt = target_dir / f"continue-profile-{stamp}-{suffix}.json"
+                    if not alt.exists():
+                        candidate = alt
+                        break
+            summary = export_profile_file(data_dir, candidate, overwrite=False)
+            summary["location"] = target_label
+            return summary
+        except OSError as exc:
+            last_os_err = exc
+            continue
+    raise ValueError("No writable Desktop or Downloads directory") from last_os_err
 
 
 def import_latest_profile_from_downloads(
@@ -526,42 +542,63 @@ def import_latest_profile_from_downloads(
     mode: str = "merge",
     dry_run: bool = True,
     home: Union[str, os.PathLike, None] = None,
+    expected_sha256: str | None = None,
 ) -> Dict[str, Any]:
     """Find newest safe continue-profile*.json in Desktop/Downloads and preview or import it."""
     if mode not in ("merge", "replace"):
         raise ValueError("Invalid mode: expected 'merge' or 'replace'")
+    if expected_sha256 is not None:
+        if not isinstance(expected_sha256, str) or not _SHA256_RE.match(expected_sha256):
+            raise ValueError("Invalid expected_sha256")
 
-    best: Tuple[int, str, str, Path] | None = None
+    ranked: List[Tuple[int, str, str, Path]] = []
     for label, directory in default_exchange_dirs(home=home):
-        matched = 0
+        matched_names: List[Tuple[str, Path]] = []
         try:
             with os.scandir(directory) as entries:
                 for entry in entries:
-                    if not _PROFILE_NAME_RE.match(entry.name):
-                        continue
-                    matched += 1
-                    if matched > MAX_SCAN_ENTRIES:
-                        break
-                    try:
-                        if entry.is_symlink() or not entry.is_file(follow_symlinks=False):
-                            continue
-                        st = entry.stat(follow_symlinks=False)
-                    except OSError:
-                        continue
-                    if getattr(st, "st_reparse_tag", 0) in _WIN_LINK_TAGS:
-                        continue
-                    if st.st_size <= 0 or st.st_size > MAX_PROFILE_BYTES:
-                        continue
-                    key = (st.st_mtime_ns, entry.name)
-                    if best is None or key > (best[0], best[1]):
-                        best = (st.st_mtime_ns, entry.name, label, Path(entry.path))
+                    if _PROFILE_NAME_RE.match(entry.name):
+                        matched_names.append((entry.name, Path(entry.path)))
         except OSError:
             continue
+        # Sort by filename descending (timestamps sort chronologically) so NTFS scan order
+        # never hides newer exports behind older ones when bounding stat() work.
+        matched_names.sort(key=lambda item: item[0], reverse=True)
+        for name, cand_path in matched_names[:MAX_SCAN_ENTRIES]:
+            try:
+                if cand_path.is_symlink() or (hasattr(cand_path, "is_junction") and cand_path.is_junction()):
+                    continue
+                st = cand_path.lstat()
+            except OSError:
+                continue
+            if not stat.S_ISREG(st.st_mode):
+                continue
+            if getattr(st, "st_reparse_tag", 0) in _WIN_LINK_TAGS:
+                continue
+            if st.st_size <= 0 or st.st_size > MAX_PROFILE_BYTES:
+                continue
+            ranked.append((st.st_mtime_ns, name, label, cand_path))
 
-    if best is None:
+    if not ranked:
         return {"ok": False, "error": "not_found"}
 
-    _, filename, location, path = best
+    ranked.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    if expected_sha256 is not None:
+        # TOCTOU guard: apply ONLY the exact previewed file matching expected_sha256.
+        for _, filename, location, path in ranked[:16]:
+            try:
+                summary = import_profile_file(
+                    data_dir, path, mode=mode, dry_run=dry_run, expected_sha256=expected_sha256
+                )
+            except (OSError, ValueError):
+                continue
+            if summary.get("ok"):
+                summary["filename"] = filename
+                summary["location"] = location
+                return summary
+        return {"ok": False, "error": "profile_changed"}
+
+    _, filename, location, path = ranked[0]
     summary = import_profile_file(data_dir, path, mode=mode, dry_run=dry_run)
     summary["filename"] = filename
     summary["location"] = location

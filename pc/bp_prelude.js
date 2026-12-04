@@ -46,7 +46,18 @@ const __ghBoot = (() => {
       appActionButtonClasses: cls(m => m.PlayButton && m.PlayButtonContainer && m.ButtonText),
       footerClasses: cls(m => m.BasicFooter && m.FooterLegend),
       Focusable, showModalRaw, ModalRoot,
-      Navigation: { Navigate: p => win()?.Navigate(p), NavigateBack: () => win()?.NavigateBack() },
+      Navigation: {
+        Navigate: p => win()?.Navigate(p),
+        NavigateBack: () => win()?.NavigateBack(),
+        NavigateToExternalWeb: url => {
+          if (typeof url !== "string" || !/^https:\/\//i.test(url)) return;
+          if (window.SteamClient?.URL?.ExecuteSteamURL) {
+            window.SteamClient.URL.ExecuteSteamURL("steam://openurl/" + url);
+          } else if (typeof window.open === "function") {
+            window.open(url, "_blank", "noopener,noreferrer");
+          }
+        },
+      },
     },
   };
 })();

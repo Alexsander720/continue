@@ -5,6 +5,8 @@ import struct
 
 _I32 = struct.Struct('<i').unpack_from
 _HDR = struct.Struct('<iiii').unpack_from
+_MAX_DEPTH = 64
+_MAX_RESOLVE_NODES = 200_000
 _PRIM_FMTS = {1: '?', 2: 'B', 3: 'H', 6: 'd', 7: 'h', 8: 'i', 9: 'q', 10: 'b', 11: 'f', 12: 'q', 13: 'Q', 14: 'H', 15: 'I', 16: 'Q'}
 _PRIMS = {
     k: (struct.Struct('<' + v).unpack_from, struct.calcsize('<' + v), v)
@@ -15,6 +17,8 @@ _PRIMS = {
 class Reader:
     def __init__(self, b):
         self.b, self.n, self.p, self.objects, self.meta = b, len(b), 0, {}, {}
+        self.root = None
+        self._depth = 0
 
     def take(self, n):
         p = self.p
@@ -118,11 +122,28 @@ class Reader:
         return obj
 
     def record(self):
+        if self._depth >= _MAX_DEPTH:
+            raise ValueError('NRBF nesting depth limit')
+        self._depth += 1
+        try:
+            return self._record_inner()
+        finally:
+            self._depth -= 1
+
+    def _record_inner(self):
         b, n, p = self.b, self.n, self.p
         if p >= n:
             raise ValueError('truncated NRBF')
         typ = b[p]
         self.p = p + 1
+        while typ == 12:
+            self.i32()
+            self.string()
+            p = self.p
+            if p >= n:
+                raise ValueError('truncated NRBF')
+            typ = b[p]
+            self.p = p + 1
         if typ == 0:
             p = self.p
             if p + 16 > n:
@@ -133,10 +154,6 @@ class Reader:
                 raise ValueError('NRBF version')
             self.root = root
             return None
-        if typ == 12:
-            self.i32()
-            self.string()
-            return self.record()
         if typ in (4, 5):
             oid = self.i32()
             name = self.string()
@@ -166,7 +183,10 @@ class Reader:
         if typ == 1:
             oid = self.i32()
             mid = self.i32()
-            return self.class_values(oid, self.meta[mid])
+            meta = self.meta.get(mid)
+            if meta is None:
+                raise ValueError('invalid NRBF class reference')
+            return self.class_values(oid, meta)
         if typ == 6:
             oid = self.i32()
             v = self.string()
@@ -238,29 +258,62 @@ class Reader:
         objects = self.objects
         if seen is None:
             seen = set()
+        memo = {}
+        nodes = [0]
 
-        def _res(x):
+        def _res(x, depth):
+            if depth > _MAX_DEPTH:
+                raise ValueError('NRBF resolve depth limit')
+            nodes[0] += 1
+            if nodes[0] > _MAX_RESOLVE_NODES:
+                raise ValueError('NRBF resolve node limit')
             tx = type(x)
             if tx is dict:
                 oid = x.get('__ref__')
                 if oid is not None:
                     if oid in seen:
-                        return {'__cycle__': oid}
+                        return {'__cycle__': oid}, True
+                    if oid in memo:
+                        return memo[oid], False
+                    target = objects.get(oid)
+                    if target is None and oid not in objects:
+                        raise ValueError('invalid NRBF reference')
                     seen.add(oid)
                     try:
-                        return _res(objects[oid])
+                        resolved, cyclic = _res(target, depth + 1)
                     finally:
                         seen.remove(oid)
+                    if not cyclic:
+                        memo[oid] = resolved
+                    return resolved, cyclic
                 out = {}
+                any_cycle = False
                 for k, val in x.items():
                     tv = type(val)
-                    out[k] = _res(val) if (tv is dict or tv is list) else val
-                return out
+                    if tv is dict or tv is list:
+                        rv, cyc = _res(val, depth + 1)
+                        out[k] = rv
+                        if cyc:
+                            any_cycle = True
+                    else:
+                        out[k] = val
+                return out, any_cycle
             if tx is list:
-                return [_res(val) if (type(val) is dict or type(val) is list) else val for val in x]
-            return x
+                out_list = []
+                any_cycle = False
+                for val in x:
+                    tv = type(val)
+                    if tv is dict or tv is list:
+                        rv, cyc = _res(val, depth + 1)
+                        out_list.append(rv)
+                        if cyc:
+                            any_cycle = True
+                    else:
+                        out_list.append(val)
+                return out_list, any_cycle
+            return x, False
 
-        return _res(v)
+        return _res(v, 0)[0]
 
 
 def decode(b):
@@ -271,4 +324,6 @@ def decode(b):
         v=r.record()
         if isinstance(v,dict) and '__end__' in v:break
     if any(r.b[r.p:]):raise ValueError('NRBF nonzero residual bytes')
+    if r.root is None or r.root not in r.objects:
+        raise ValueError('NRBF missing root object')
     return r.resolve(r.objects[r.root])

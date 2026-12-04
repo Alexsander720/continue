@@ -447,8 +447,10 @@ function playTheme(g) {
   if (audio.src.endsWith(src) && !audio.paused) return;
   fadeTo(0, audio.paused ? 0 : 400, () => { audio.src = src; audio.volume = 0; audio.play().then(() => fadeTo(.55, 1200)).catch(() => {}); });
 }
-// музыки тем может не быть в публичной сборке (права) — тогда кнопку прячем
-fetch(media(GAMES[0], "theme.m4a"), { method: "HEAD" }).then(r => { if (!r.ok) $("#musicBtn").hidden = true; }).catch(() => { $("#musicBtn").hidden = true; });
+// музыки тем нет в публичной сборке (права) — не шлём 404 HEAD; локальная сборка ставит THEME_MUSIC_BUNDLED = true
+if (typeof THEME_MUSIC_BUNDLED !== "undefined" && THEME_MUSIC_BUNDLED === true) {
+  fetch(media(GAMES[0], "theme.m4a"), { method: "HEAD" }).then(r => { if (r.ok) $("#musicBtn").hidden = false; }).catch(() => {});
+}
 $("#musicBtn").onclick = () => {
   musicOn = !musicOn; musicLabel();
   if (musicOn) playTheme(GAMES[cur]); else fadeTo(0, 500, () => audio.pause());

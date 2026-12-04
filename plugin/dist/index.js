@@ -2238,7 +2238,7 @@ function GameHubPanel({ appid }) {
   useEffect(() => {  // автономный источник поменяли в меню «…»
     let alive = true, generation = 0;
     const f = async (id) => {
-      if (!alive || id !== appid) return;
+      if (!alive || (id != null && id !== appid)) return;
       const current = ++generation, card = await cardWithinDeadline(() => localizedCall("get_card", appid, name), appid, name).catch(() => null);
       if (alive && current === generation) setCard(card);
     };
@@ -3194,13 +3194,15 @@ function ProfileSyncControls({ pcStyle = false } = {}) {
     if (busy) return;
     setBusy(true); setStatus(""); setIsErr(false);
     try {
-      const r = await call("import_latest_profile", "merge", false);
+      const expectedSha = typeof preview?.sha256 === "string" ? preview.sha256 : null;
+      const r = await call("import_latest_profile", "merge", false, expectedSha);
       if (!mounted.current) return;
       setPreview(null);
       if (r?.ok) {
         const notesDelta = safeCount(r.notes_added) + safeCount(r.notes_updated);
         const layoutsDelta = safeCount(r.layouts_added) + safeCount(r.layouts_updated);
         setStatus(t("profile_imported", notesDelta, layoutsDelta));
+        sourceListeners.forEach(f => { try { f(null); } catch {} });
       } else if (r?.error === "not_found") {
         setIsErr(true); setStatus(t("profile_not_found"));
       } else {
@@ -3241,35 +3243,76 @@ function ProfileSyncControls({ pcStyle = false } = {}) {
 }
 // END PROFILE SYNC UX
 
-// Заметка «где остановился» (universal card): редактор в QAP для текущей игры.
-function NoteEditor() {
+// Заметка «где остановился» (universal card): редактор в QAP (Deck) и в PcSettings (PC).
+function NoteEditor({ appid: explicitAppid = null, pcStyle = false, text = t } = {}) {
   useLanguage();
   const v = useViewing();
+  const targetAppid = explicitAppid || v?.appid || null;
   const [entry, setEntry] = useState(undefined);
   const [editing, setEditing] = useState(false);
   const [draftNote, setDraftNote] = useState("");
   const [draftControls, setDraftControls] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (!v) { setEntry(undefined); setEditing(false); return; }
+    let alive = true;
+    if (!targetAppid) { setEntry(undefined); setEditing(false); return; }
+    const loadEntry = () => {
+      call("get_resume_entry", targetAppid)
+        .then(e => { if (alive) setEntry(e || { note: "", controls: "", updated_at: null }); })
+        .catch(() => { if (alive) setEntry({ note: "", controls: "", updated_at: null }); });
+    };
     setEntry(undefined); setEditing(false);
-    call("get_resume_entry", v.appid).then(e => setEntry(e || { note: "", controls: "", updated_at: null })).catch(() => setEntry({ note: "", controls: "", updated_at: null }));
-  }, [v?.appid]);
-  if (!v || entry === undefined) return null;
+    loadEntry();
+    const onSource = id => { if (alive && (id == null || id === targetAppid)) loadEntry(); };
+    sourceListeners.add(onSource);
+    return () => { alive = false; sourceListeners.delete(onSource); };
+  }, [targetAppid]);
+  if (!targetAppid || entry === undefined) return null;
   const note = entry.note || "";
   const controls = entry.controls || "";
   const textareaStyle = { width: "100%", background: "rgba(255,255,255,.08)", color: "#e8edf3", border: "1px solid #4a6070",
     borderRadius: "4px", padding: "8px", fontSize: "13px", resize: "none", boxSizing: "border-box", outline: "none" };
   const save = async () => {
     setBusy(true);
-    try { const stored = await call("set_resume_note", v.appid, draftNote, draftControls); setEntry(stored && typeof stored === "object" ? stored : { note: draftNote, controls: draftControls, updated_at: null }); setEditing(false); }
-    catch {} finally { setBusy(false); }
+    try {
+      const stored = await call("set_resume_note", targetAppid, draftNote, draftControls);
+      setEntry(stored && typeof stored === "object" ? stored : { note: draftNote, controls: draftControls, updated_at: null });
+      setEditing(false);
+      sourceListeners.forEach(f => { try { f(targetAppid); } catch {} });
+    } catch {} finally { setBusy(false); }
   };
   const clear = async () => {
     setBusy(true);
-    try { await call("set_resume_note", v.appid, "", ""); setEntry({ note: "", controls: "", updated_at: null }); setEditing(false); }
-    catch {} finally { setBusy(false); }
+    try {
+      await call("set_resume_note", targetAppid, "", "");
+      setEntry({ note: "", controls: "", updated_at: null });
+      setEditing(false);
+      sourceListeners.forEach(f => { try { f(targetAppid); } catch {} });
+    } catch {} finally { setBusy(false); }
   };
+  if (pcStyle) {
+    const mkBtn = (label, fn, primary = false) => h(DFL.Focusable, {
+      className: "cps-btn" + (primary ? " primary" : ""), role: "button", tabIndex: 0,
+      "aria-disabled": !!busy, onClick: busy ? undefined : fn, onActivate: busy ? undefined : fn
+    }, label);
+    return h("div", { className: "cps-row choices" },
+      h("div", { className: "cps-label" }, text("resume_notes"), h("small", null, text("resume_notes_detail"))),
+      editing ? h(React.Fragment, null,
+        h("textarea", { value: draftNote, onChange: e => setDraftNote(e.target.value), maxLength: 240,
+          placeholder: text("note_placeholder"), rows: 3, style: { ...textareaStyle, marginTop: "10px" } }),
+        h("small", { style: { marginTop: "8px", marginBottom: "4px" } }, text("controls_label")),
+        h("textarea", { value: draftControls, onChange: e => setDraftControls(e.target.value), maxLength: 160,
+          placeholder: text("controls_placeholder"), rows: 2, style: textareaStyle }),
+        h(DFL.Focusable, { className: "cps-choices", "flow-children": "row" },
+          mkBtn(text("note_save"), save, true),
+          mkBtn(text("cancel"), () => setEditing(false))))
+      : h(React.Fragment, null,
+        note ? h("div", { style: { fontSize: "13px", color: "#dfe5ec", lineHeight: "1.45", marginTop: "8px", whiteSpace: "pre-wrap", wordBreak: "break-word" } }, note) : null,
+        controls ? h("div", { style: { fontSize: "12px", color: "#8fa0b0", lineHeight: "1.4", marginTop: "6px", whiteSpace: "pre-wrap", wordBreak: "break-word", borderLeft: "2px solid #4a6070", paddingLeft: "8px" } }, controls) : null,
+        h(DFL.Focusable, { className: "cps-choices", "flow-children": "row" },
+          mkBtn(text("note_save"), () => { setDraftNote(note); setDraftControls(controls); setEditing(true); }),
+          (note || controls) ? mkBtn(text("note_clear"), clear) : null)));
+  }
   return h(DFL.PanelSection, { title: t("resume_note_label") },
     editing ? h(React.Fragment, null,
       h(DFL.PanelSectionRow, null,
@@ -3653,8 +3696,11 @@ function CardLayoutEditor({appid, name='', settings={}, update, text=t}) {
   const [label,setLabel]=useState(''),[value,setValue]=useState('');
   const mounted=useRef(false),pending=useRef(false);
   useEffect(()=>{mounted.current=true;setLayout(null);setFacts([]);setError('');
-    if(appid)Promise.all([call('get_card_layout',appid),call('get_card',appid,name)]).then(([l,c])=>{if(mounted.current){setLayout(l);setFacts(c?.available_facts||[]);}}).catch(()=>{if(mounted.current)setError(text('card_layout_error'));});
-    return ()=>{mounted.current=false;};},[appid]);
+    const loadLayout=()=>{if(appid)Promise.all([call('get_card_layout',appid),call('get_card',appid,name)]).then(([l,c])=>{if(mounted.current){setLayout(l);setFacts(c?.available_facts||[]);}}).catch(()=>{if(mounted.current)setError(text('card_layout_error'));});};
+    loadLayout();
+    const onSource=id=>{if(mounted.current&&id==null)loadLayout();};
+    if(typeof sourceListeners!=='undefined')sourceListeners.add(onSource);
+    return ()=>{mounted.current=false;if(typeof sourceListeners!=='undefined')sourceListeners.delete(onSource);};},[appid]);
   const run=async(next,reset=false)=>{
     if(pending.current)return;pending.current=true;setBusy(true);setError('');
     try {const stored=reset?await call('reset_card_layout',appid):await call('set_card_layout',appid,next);

@@ -11,6 +11,19 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 ZIP_TIMESTAMP = (1980, 1, 1, 0, 0, 0)
+_LF_TEXT_EXTS = frozenset({
+    ".py", ".js", ".json", ".css", ".svg", ".md", ".txt", ".html", ".sh", ".ps1", ".cmd", ".xml", ".yml", ".yaml",
+})
+_LF_TEXT_NAMES = frozenset({"LICENSE", "NOTICE"})
+
+
+def _normalize_entry_bytes(name: str, data: bytes) -> bytes:
+    """Normalize CRLF -> LF on text entries so Windows and Linux builds emit identical SHA-256."""
+    base = name.rsplit("/", 1)[-1]
+    ext = Path(base).suffix.lower()
+    if (ext in _LF_TEXT_EXTS or base in _LF_TEXT_NAMES) and b"\r\n" in data:
+        return data.replace(b"\r\n", b"\n")
+    return data
 
 
 def runtime_file(path, source):
@@ -23,6 +36,7 @@ def runtime_file(path, source):
 
 
 def _write_entry(zipped, name, data):
+    data = _normalize_entry_bytes(name, data)
     info = zipfile.ZipInfo(name, date_time=ZIP_TIMESTAMP)
     info.create_system = 3
     info.external_attr = (0o100644 << 16)

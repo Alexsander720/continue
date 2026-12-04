@@ -164,11 +164,11 @@ def dump(path):
     if save.is_file():
         try:
             result["progress"] = _parse_save(save)
-        except (ValueError, KeyError, TypeError, OSError, IndexError, OverflowError, struct.error, RecursionError) as error:
-            result["save_error"] = type(error).__name__ + ": " + str(error)
+        except (ValueError, KeyError, TypeError, OSError, IndexError, OverflowError, AttributeError, struct.error, RecursionError) as error:
+            result["save_error"] = type(error).__name__ + ("" if isinstance(error, OSError) else ": " + str(error))
     if prefs is not None and prefs.is_file():
         try:
             result["profile"] = _parse_prefs(prefs)
-        except (ValueError, KeyError, TypeError, OSError, IndexError, OverflowError, struct.error, RecursionError) as error:
-            result["profile_error"] = type(error).__name__ + ": " + str(error)
+        except (ValueError, KeyError, TypeError, OSError, IndexError, OverflowError, AttributeError, struct.error, RecursionError) as error:
+            result["profile_error"] = type(error).__name__ + ("" if isinstance(error, OSError) else ": " + str(error))
     return result
