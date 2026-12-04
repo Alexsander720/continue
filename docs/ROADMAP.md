@@ -22,7 +22,8 @@ There is **no Decky Store submission**: the store's LLM-code policy excludes thi
 
 ## Next milestones
 
-- **Universal Steam card / Resume Notes:** useful context for games without a proven save reader, with user-written notes kept distinct from decoded facts.
+- **Universal Steam card / Resume Notes (in development tree):** works for any Steam game with offline last-played, playtime, offline Steam Binary VDF achievements & latest unlocked milestone, Steam Game Recording timeline markers & clip thumbnail fallback, plus user-written notes/controls kept distinct from decoded facts.
+- **Portable PC ↔ Steam Deck profile sync (`pc/sync_profile.py`, in development tree):** privacy-safe export and timestamp-merged import of Resume Notes and per-game Card Layouts across devices without touching saves, SteamIDs, or paths.
 - **Community save-request bundler:** collect bounded, local save samples and anonymous metadata for [game requests](https://github.com/Alexsander720/continue/discussions/6). The [contribution guide](add-a-game.md) documents the new CLI; no upload happens automatically. Validate discovery with more community layouts.
 - **Linux Desktop Big Picture:** an experimental standalone user-service installer for systems without Decky, including Bazzite, ChimeraOS, Arch and Ubuntu Desktop. The [Linux guide](install-linux.md) describes setup and limits; live Steam/controller acceptance remains outstanding.
 - **More seven-language reader tables:** expand source-backed names beyond the interface, without inventing translations absent from game files.
