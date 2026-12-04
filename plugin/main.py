@@ -856,8 +856,24 @@ class Plugin:
                         universal["last_achievement_ts"] = ufacts["last_achievement_ts"]
                         universal["last_achievement_text"] = steam_local_facts.format_relative_time(
                             ufacts["last_achievement_ts"])
+                if ufacts.get("recording_clips_count"):
+                    universal["recording_clips_count"] = ufacts["recording_clips_count"]
+                if ufacts.get("last_recording_ts"):
+                    universal["last_recording_ts"] = ufacts["last_recording_ts"]
+                    universal["last_recording_text"] = steam_local_facts.format_relative_time(
+                        ufacts["last_recording_ts"])
+                if ufacts.get("last_recording_duration_min"):
+                    universal["last_recording_duration_min"] = ufacts["last_recording_duration_min"]
+                    universal["last_recording_duration_text"] = steam_local_facts.format_playtime(
+                        ufacts["last_recording_duration_min"])
+                if ufacts.get("recording_markers_count"):
+                    universal["recording_markers_count"] = ufacts["recording_markers_count"]
+                if ufacts.get("last_recording_marker"):
+                    universal["last_recording_marker"] = ufacts["last_recording_marker"]
                 if ufacts.get("has_screenshot"):
                     universal["has_screenshot"] = True
+                    if ufacts.get("screenshot_source"):
+                        universal["screenshot_source"] = ufacts["screenshot_source"]
                     if settings.get("universal_screenshot", True):
                         try:
                             shot = await asyncio.get_running_loop().run_in_executor(
@@ -865,6 +881,8 @@ class Plugin:
                             if shot.get("ok"):
                                 universal["screenshot_data_url"] = shot["data_url"]
                                 universal["screenshot_mtime"] = shot["mtime"]
+                                if shot.get("source"):
+                                    universal["screenshot_source"] = shot["source"]
                         except Exception:
                             pass
                 if universal:
@@ -883,6 +901,7 @@ class Plugin:
             universal = card.get('universal') or {}
             universal.pop('screenshot_data_url', None)
             universal.pop('screenshot_mtime', None)
+            universal.pop('screenshot_source', None)
         result = card_layout.apply_card_layout(ui_i18n.translate_card(card), appid, DATA, current)
         if isinstance(result, dict) and not result.get('sfw_hidden') and int(appid) == 2124490:
             if local and not local.get('error'):
@@ -983,8 +1002,24 @@ class Plugin:
                     result["last_achievement_ts"] = facts["last_achievement_ts"]
                     result["last_achievement_text"] = steam_local_facts.format_relative_time(
                         facts["last_achievement_ts"])
+            if facts.get("recording_clips_count"):
+                result["recording_clips_count"] = facts["recording_clips_count"]
+            if facts.get("last_recording_ts"):
+                result["last_recording_ts"] = facts["last_recording_ts"]
+                result["last_recording_text"] = steam_local_facts.format_relative_time(
+                    facts["last_recording_ts"])
+            if facts.get("last_recording_duration_min"):
+                result["last_recording_duration_min"] = facts["last_recording_duration_min"]
+                result["last_recording_duration_text"] = steam_local_facts.format_playtime(
+                    facts["last_recording_duration_min"])
+            if facts.get("recording_markers_count"):
+                result["recording_markers_count"] = facts["recording_markers_count"]
+            if facts.get("last_recording_marker"):
+                result["last_recording_marker"] = facts["last_recording_marker"]
             if facts.get("has_screenshot"):
                 result["has_screenshot"] = True
+                if facts.get("screenshot_source"):
+                    result["screenshot_source"] = facts["screenshot_source"]
             settings = await self.get_settings()
             if self._sfw_hidden(appid, settings) or settings.get('universal_steam_facts') is False:
                 return {}

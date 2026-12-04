@@ -212,7 +212,7 @@ def apply_card_layout(card, appid, data_dir, settings=None):
     if not sections["screenshot"]:
         clear(result, ("screenshot", "latest_screenshot"))
         clear(result.get("media"), ("shot",))
-        clear(result.get("universal"), ("screenshot_data_url", "has_screenshot", "screenshot_mtime"))
+        clear(result.get("universal"), ("screenshot_data_url", "has_screenshot", "screenshot_mtime", "screenshot_source"))
     if not sections["achievements"]:
         clear(
             result.get("universal"),

@@ -1125,13 +1125,13 @@ Object.assign(I18N["de"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_
 Object.assign(I18N["es"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "Tarjeta clasificatoria de TEKKEN 8 (Wavu Wank)", "tekken_wavu_id": "ID de Tekken", "tekken_wavu_privacy": "Opcional: consulta el sitio público wank.wavu.wiki con tu ID de Tekken (caché de 30 min)", "tekken_wavu_refresh": "Actualizar tarjeta clasificatoria", "tekken_wavu_source": "Wavu Wank (repeticiones clasificatorias)", "tekken_wavu_stale": "Datos en caché; actualización no disponible", "tekken_wavu_unavailable": "Datos de repeticiones clasificatorias no disponibles"});
 Object.assign(I18N["pt-br"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "Cartão ranqueado de TEKKEN 8 (Wavu Wank)", "tekken_wavu_id": "ID de Tekken", "tekken_wavu_privacy": "Opcional: consulta o site público wank.wavu.wiki com seu ID de Tekken (cache de 30 min)", "tekken_wavu_refresh": "Atualizar cartão ranqueado", "tekken_wavu_source": "Wavu Wank (replays ranqueados)", "tekken_wavu_stale": "Dados em cache; atualização indisponível", "tekken_wavu_unavailable": "Dados de replays ranqueados indisponíveis"});
 Object.assign(I18N["zh-cn"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "TEKKEN 8 排名卡片（Wavu Wank）", "tekken_wavu_id": "Tekken ID", "tekken_wavu_privacy": "自愿启用：使用你的 Tekken ID 查询公开的 wank.wavu.wiki（缓存 30 分钟）", "tekken_wavu_refresh": "刷新排名卡片", "tekken_wavu_source": "Wavu Wank（排名赛回放）", "tekken_wavu_stale": "缓存数据；暂时无法刷新", "tekken_wavu_unavailable": "排名赛回放数据不可用"});
-Object.assign(I18N.en, {sfw_mode:"SFW mode (hide 18+ games)"});
-Object.assign(I18N.ru, {sfw_mode:"SFW-режим (скрывать игры 18+)"});
-Object.assign(I18N.uk, {sfw_mode:"SFW-режим (приховувати ігри 18+)"});
-Object.assign(I18N.de, {sfw_mode:"SFW-Modus (Spiele ab 18 ausblenden)"});
-Object.assign(I18N.es, {sfw_mode:"Modo SFW (ocultar juegos para mayores de 18)"});
-Object.assign(I18N["pt-br"], {sfw_mode:"Modo SFW (ocultar jogos para maiores de 18)"});
-Object.assign(I18N["zh-cn"], {sfw_mode:"SFW 模式（隐藏 18+ 游戏）"});
+Object.assign(I18N.en, {sfw_mode:"SFW mode (hide 18+ games)",universal_clip_label:"Steam clip",universal_recording_markers:"{0} timeline markers",universal_recording_clips:"{0} clips"});
+Object.assign(I18N.ru, {sfw_mode:"SFW-режим (скрывать игры 18+)",universal_clip_label:"Клип Steam",universal_recording_markers:"меток на записи: {0}",universal_recording_clips:"клипов: {0}"});
+Object.assign(I18N.uk, {sfw_mode:"SFW-режим (приховувати ігри 18+)",universal_clip_label:"Кліп Steam",universal_recording_markers:"міток на записі: {0}",universal_recording_clips:"кліпів: {0}"});
+Object.assign(I18N.de, {sfw_mode:"SFW-Modus (Spiele ab 18 ausblenden)",universal_clip_label:"Steam-Clip",universal_recording_markers:"{0} Aufnahme-Marken",universal_recording_clips:"{0} Clips"});
+Object.assign(I18N.es, {sfw_mode:"Modo SFW (ocultar juegos para mayores de 18)",universal_clip_label:"Clip de Steam",universal_recording_markers:"{0} marcadores de grabación",universal_recording_clips:"{0} clips"});
+Object.assign(I18N["pt-br"], {sfw_mode:"Modo SFW (ocultar jogos para maiores de 18)",universal_clip_label:"Clipe do Steam",universal_recording_markers:"{0} marcadores de gravação",universal_recording_clips:"{0} clipes"});
+Object.assign(I18N["zh-cn"], {sfw_mode:"SFW 模式（隐藏 18+ 游戏）",universal_clip_label:"Steam 录屏片段",universal_recording_markers:"{0} 个录屏标记",universal_recording_clips:"{0} 个片段"});
 // I18N_END
 Object.assign(I18N["en"], {"sh2_vital_fine":"Fine","sh2_vital_caution":"Caution","sh2_vital_danger":"Danger","sh2_vital_critical":"Critical","sh2_vital_unknown":"Unknown","sh2_condition_label":"Condition","sh2_dossier_label":"Survival Dossier","sh2_vitals_tab":"Vitals & Combat","sh2_pocket_tab":"Pocket & Archive","sh2_diff_unknown":"—","sh2_health_label":"Health","sh2_drinks_label":"Drinks","sh2_syringes_label":"Syringes","sh2_combat_diff_label":"Combat diff.","sh2_puzzle_diff_label":"Puzzle diff.","sh2_weapons_label":"Weapons","sh2_ammo_label":"Loose ammo","sh2_pocket_label":"Pocket","sh2_photos_label":"Polaroids","sh2_memos_label":"Memos","sh2_maps_label":"Maps","sh2_glimpses_label":"Glimpses","sh2_kills_label":"Kills","sh2_distance_label":"Distance"});
 Object.assign(I18N["ru"], {"sh2_vital_fine":"Норма","sh2_vital_caution":"Осторожно","sh2_vital_danger":"Опасно","sh2_vital_critical":"Критично","sh2_vital_unknown":"Неизвестно","sh2_condition_label":"Состояние","sh2_dossier_label":"Досье выжившего","sh2_vitals_tab":"Состояние и бой","sh2_pocket_tab":"Карманы и архив","sh2_diff_unknown":"—","sh2_health_label":"Здоровье","sh2_drinks_label":"Напитки","sh2_syringes_label":"Шприцы","sh2_combat_diff_label":"Боевой","sh2_puzzle_diff_label":"Загадки","sh2_weapons_label":"Оружие","sh2_ammo_label":"Патроны","sh2_pocket_label":"Карманы","sh2_photos_label":"Поляроиды","sh2_memos_label":"Записки","sh2_maps_label":"Карты","sh2_glimpses_label":"Взгляды","sh2_kills_label":"Убийства","sh2_distance_label":"Путь"});
@@ -2357,9 +2357,12 @@ function GameHubPanel({ appid }) {
         display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center", pointerEvents: "none" } },
         card.universal.last_played_text ? h("span", null, card.universal.last_played_text) : null,
         card.universal.playtime_text ? h("span", null, card.universal.playtime_text) : null,
+        card.universal.last_recording_marker ? h("span", { style: { color: "#cfe0ee" } }, card.universal.last_recording_marker)
+          : (card.universal.recording_markers_count > 0 ? h("span", null, t("universal_recording_markers", card.universal.recording_markers_count)) : null),
+        card.universal.recording_clips_count > 0 ? h("span", null, t("universal_recording_clips", card.universal.recording_clips_count)) : null,
         card.universal.screenshot_data_url ? h("img", { src: card.universal.screenshot_data_url,
           style: { maxHeight: "48px", maxWidth: "80px", borderRadius: "3px", objectFit: "cover", opacity: "0.85" },
-          alt: t("universal_screenshot_label") }) : null) : null),
+          alt: card.universal.screenshot_source === "clip" ? t("universal_clip_label") : t("universal_screenshot_label") }) : null) : null),
     hasShot ? h("div", { ref: shotRef, className: "gh-shot" },
       h("img", { src: DATA + card.media.shot }),
       h("div", null, h(Icon, { name: "camera" }), t("save_frame"))) : null,

@@ -9,6 +9,7 @@ Privacy: SteamID and OS username are never returned or logged.
 from __future__ import annotations
 
 import base64
+import json
 import os
 import re
 import stat
@@ -27,6 +28,9 @@ _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
 _MAX_VDF_BYTES: int = 16 * 1024 * 1024         # 16 MiB safety cap
 _MAX_SCREENSHOT_SCAN: int = 500                # limit on dir entries scanned per game
+_MAX_TIMELINE_BYTES: int = 512 * 1024          # 512 KiB cap per Game Recording timeline JSON
+_MAX_TIMELINE_SCAN: int = 64                   # max timeline / clip entries scanned per dir
+_MAX_MARKER_CHARS: int = 120
 _MAX_STATS_SCHEMA_BYTES: int = 6 * 1024 * 1024 # 6 MiB safety cap for UserGameStatsSchema
 _MAX_USER_STATS_BYTES: int = 512 * 1024        # 512 KiB safety cap for UserGameStats_<uid>
 _MAX_USER_STATS_SCAN: int = 32                 # max matching UserGameStats files per stats dir
@@ -501,6 +505,209 @@ def _read_local_achievements(appid: int, language: Optional[str] = None) -> dict
     return best[1] if best is not None else {}
 
 
+def _latest_clip_thumbnail(appid: int) -> Optional[Tuple[float, Path, Path]]:
+    """
+    Return (mtime, path, userdata) for the most recent Steam Game Recording
+    clip thumbnail (gamerecordings/clips/clip_<appid>_*/thumbnail.{jpg,jpeg,png}),
+    or None. Rejects symlinks and reparse points in the ancestor chain.
+    """
+    appid_str = str(appid)
+    clip_re = re.compile(r"clip_" + re.escape(appid_str) + r"_[0-9]{8}_[0-9]{6}\Z")
+    best_mtime: Optional[float] = None
+    best_path: Optional[Path] = None
+    best_userdata: Optional[Path] = None
+    for userdata in _steam_userdata_dirs():
+        for uid_dir in _uid_dirs(userdata):
+            clips_dir = uid_dir / "gamerecordings" / "clips"
+            if clips_dir.is_symlink() or not clips_dir.is_dir():
+                continue
+            if _ancestor_has_symlink(clips_dir, userdata):
+                continue
+            scanned = 0
+            try:
+                entries = list(clips_dir.iterdir())
+            except (OSError, PermissionError):
+                continue
+            for entry in entries:
+                if not clip_re.fullmatch(entry.name):
+                    continue
+                scanned += 1
+                if scanned > _MAX_TIMELINE_SCAN:
+                    break
+                if entry.is_symlink() or not entry.is_dir():
+                    continue
+                for name in ("thumbnail.jpg", "thumbnail.jpeg", "thumbnail.png"):
+                    thumb = entry / name
+                    if thumb.is_symlink() or not thumb.is_file():
+                        continue
+                    if _ancestor_has_symlink(thumb, userdata):
+                        continue
+                    try:
+                        mtime = thumb.stat().st_mtime
+                    except OSError:
+                        continue
+                    if best_mtime is None or mtime > best_mtime:
+                        best_mtime = mtime
+                        best_path = thumb
+                        best_userdata = userdata
+                    break
+    if best_mtime is not None and best_path is not None and best_userdata is not None:
+        return best_mtime, best_path, best_userdata
+    return None
+
+
+def _parse_int_field(value: object) -> Optional[int]:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value.strip().lstrip("-").isdigit():
+        try:
+            return int(value.strip())
+        except ValueError:
+            return None
+    return None
+
+
+def _read_recording_context(appid: int) -> dict:
+    """
+    Read offline Steam Game Recording clips and timeline JSON metadata from
+    userdata/<uid>/gamerecordings/{timelines,clips}.
+    Never exposes SteamID/accountid, filesystem paths, or OS username. Never raises.
+    """
+    appid_str = str(appid)
+    clip_re = re.compile(r"clip_" + re.escape(appid_str) + r"_[0-9]{8}_[0-9]{6}\Z")
+    tl_re = re.compile(r"timeline_" + re.escape(appid_str) + r"_?[0-9]{8}_[0-9]{6}\.json\Z")
+
+    clips_count = 0
+    seen_timelines: dict = {}  # filename -> (date_ts, duration_min, markers_count, marker_text, mtime)
+
+    def _inspect_timeline(path: Path, userdata: Path) -> None:
+        if path.is_symlink() or not path.is_file():
+            return
+        if _ancestor_has_symlink(path, userdata):
+            return
+        try:
+            mtime = float(path.stat().st_mtime)
+            raw = bounded_read_bytes(path, max_bytes=_MAX_TIMELINE_BYTES)
+            obj = json.loads(raw.decode("utf-8", errors="replace"))
+        except Exception:
+            return
+        if not isinstance(obj, dict):
+            return
+        date_ts = _parse_int_field(obj.get("daterecorded"))
+        if not date_ts or date_ts <= 0:
+            date_ts = int(mtime) if mtime > 0 else 0
+        start_ms = _parse_int_field(obj.get("starttime"))
+        end_ms = _parse_int_field(obj.get("endtime"))
+        duration_min = 0
+        if start_ms is not None and end_ms is not None and end_ms > start_ms >= 0:
+            mins = round((end_ms - start_ms) / 60000.0)
+            if 1 <= mins <= 24 * 60:
+                duration_min = int(mins)
+        entries = obj.get("entries")
+        markers_count = 0
+        marker_text = ""
+        best_entry_time = -1
+        if isinstance(entries, list):
+            for item in entries[:1000]:
+                if not isinstance(item, dict):
+                    continue
+                markers_count += 1
+                raw_label = item.get("title") or item.get("description") or ""
+                if isinstance(raw_label, str):
+                    clean = _CTRL_RE.sub("", raw_label).strip()[:_MAX_MARKER_CHARS]
+                    if clean:
+                        etime = _parse_int_field(item.get("time"))
+                        rank = etime if etime is not None and etime >= 0 else markers_count
+                        if rank >= best_entry_time:
+                            best_entry_time = rank
+                            marker_text = clean
+        rec = (date_ts, duration_min, markers_count, marker_text, mtime)
+        prev = seen_timelines.get(path.name)
+        if prev is None or (markers_count, bool(marker_text), date_ts, mtime) > (
+            prev[2], bool(prev[3]), prev[0], prev[4]
+        ):
+            seen_timelines[path.name] = rec
+
+    for userdata in _steam_userdata_dirs():
+        for uid_dir in _uid_dirs(userdata):
+            gr_dir = uid_dir / "gamerecordings"
+            if gr_dir.is_symlink() or not gr_dir.is_dir():
+                continue
+            if _ancestor_has_symlink(gr_dir, userdata):
+                continue
+
+            tl_dir = gr_dir / "timelines"
+            if not tl_dir.is_symlink() and tl_dir.is_dir() and not _ancestor_has_symlink(tl_dir, userdata):
+                scanned = 0
+                try:
+                    for entry in tl_dir.iterdir():
+                        if not tl_re.fullmatch(entry.name):
+                            continue
+                        scanned += 1
+                        if scanned > _MAX_TIMELINE_SCAN:
+                            break
+                        _inspect_timeline(entry, userdata)
+                except (OSError, PermissionError):
+                    pass
+
+            clips_dir = gr_dir / "clips"
+            if not clips_dir.is_symlink() and clips_dir.is_dir() and not _ancestor_has_symlink(clips_dir, userdata):
+                scanned = 0
+                try:
+                    for cdir in clips_dir.iterdir():
+                        if not clip_re.fullmatch(cdir.name):
+                            continue
+                        scanned += 1
+                        if scanned > _MAX_TIMELINE_SCAN:
+                            break
+                        if cdir.is_symlink() or not cdir.is_dir():
+                            continue
+                        clips_count += 1
+                        ctl_dir = cdir / "timelines"
+                        if ctl_dir.is_symlink() or not ctl_dir.is_dir():
+                            continue
+                        sub_scanned = 0
+                        try:
+                            for tl in ctl_dir.iterdir():
+                                if not tl_re.fullmatch(tl.name):
+                                    continue
+                                sub_scanned += 1
+                                if sub_scanned > 4:
+                                    break
+                                _inspect_timeline(tl, userdata)
+                        except (OSError, PermissionError):
+                            pass
+                except (OSError, PermissionError):
+                    pass
+
+    out: dict = {}
+    if clips_count > 0:
+        out["recording_clips_count"] = clips_count
+    if not seen_timelines:
+        return out
+
+    records = list(seen_timelines.values())
+    latest = max(records, key=lambda r: (r[0], r[4]))
+    if latest[0] > 0:
+        out["last_recording_ts"] = latest[0]
+    if latest[1] > 0:
+        out["last_recording_duration_min"] = latest[1]
+
+    with_markers = [r for r in records if r[2] > 0]
+    if with_markers:
+        best_m = max(with_markers, key=lambda r: (r[0], r[2], r[4]))
+        out["recording_markers_count"] = best_m[2]
+
+    with_text = [r for r in records if r[3]]
+    if with_text:
+        best_t = max(with_text, key=lambda r: (r[0], r[4]))
+        out["last_recording_marker"] = best_t[3]
+
+    return out
+
+
 # ─── Public API ──────────────────────────────────────────────────────────────
 
 def get_facts(appid: int, *, language: Optional[str] = None) -> dict:
@@ -508,16 +715,22 @@ def get_facts(appid: int, *, language: Optional[str] = None) -> dict:
     Return a dict of local Steam facts for appid.  Never raises.
 
     Keys (all optional — omitted when not found):
-      last_played_ts (int)         Unix timestamp of the last play session.
-      playtime_minutes (int)       Total minutes played.
-      has_screenshot (bool)        True if at least one screenshot exists.
-      screenshot_mtime (float)     mtime of the most recent screenshot.
-      screenshot_path (str)        Absolute path to screenshot — for local
-                                   serving only, never shown in the UI.
-      achievements_unlocked (int)  Offline unlocked achievements count (> 0).
-      achievements_total (int)     Total achievements defined in Steam schema.
-      last_achievement_name (str)  Localized title of the latest unlocked achievement.
-      last_achievement_ts (int)    Unix timestamp of the latest unlocked achievement.
+      last_played_ts (int)             Unix timestamp of the last play session.
+      playtime_minutes (int)           Total minutes played.
+      has_screenshot (bool)            True if a screenshot or clip thumbnail exists.
+      screenshot_mtime (float)         mtime of the most recent screenshot/clip thumb.
+      screenshot_path (str)            Absolute path to screenshot — for local
+                                       serving only, never shown in the UI.
+      screenshot_source (str)          "screenshot" or "clip" (Game Recording fallback).
+      achievements_unlocked (int)      Offline unlocked achievements count (> 0).
+      achievements_total (int)         Total achievements defined in Steam schema.
+      last_achievement_name (str)      Localized title of the latest unlocked achievement.
+      last_achievement_ts (int)        Unix timestamp of the latest unlocked achievement.
+      recording_clips_count (int)      Count of saved Steam Game Recording clips.
+      last_recording_ts (int)          Unix timestamp of the latest recording timeline.
+      last_recording_duration_min (int)Duration of the latest recording in minutes.
+      recording_markers_count (int)    Timeline marker count on the latest marked recording.
+      last_recording_marker (str)      Latest labeled Steam Timeline marker/event title.
 
     SteamID and OS username are never included in any returned value.
     """
@@ -539,6 +752,15 @@ def get_facts(appid: int, *, language: Optional[str] = None) -> dict:
             result["has_screenshot"] = True
             result["screenshot_mtime"] = mtime
             result["screenshot_path"] = str(path)
+            result["screenshot_source"] = "screenshot"
+        else:
+            clip = _latest_clip_thumbnail(appid)
+            if clip is not None:
+                mtime, path, _ud = clip
+                result["has_screenshot"] = True
+                result["screenshot_mtime"] = mtime
+                result["screenshot_path"] = str(path)
+                result["screenshot_source"] = "clip"
     except Exception:
         pass
     try:
@@ -547,15 +769,22 @@ def get_facts(appid: int, *, language: Optional[str] = None) -> dict:
             result.update(ach)
     except Exception:
         pass
+    try:
+        rec = _read_recording_context(appid)
+        if rec:
+            result.update(rec)
+    except Exception:
+        pass
     return result
 
 
 def read_latest_screenshot_preview(appid: int) -> dict:
     """
-    Return a base64 data-URL preview for the most recent screenshot, or {ok:False}.
+    Return a base64 data-URL preview for the most recent screenshot (or Game
+    Recording clip thumbnail fallback), or {ok:False}.
 
     Security guarantees:
-    - Only .jpg/.jpeg/.png files inside the Steam screenshots directory.
+    - Only .jpg/.jpeg/.png files inside Steam screenshots or gamerecordings/clips.
     - No symlinks or junctions anywhere in the ancestor chain from userdata root.
     - File size capped at _MAX_SCREENSHOT_BYTES (8 MiB).
     - Magic bytes verified before returning data.
@@ -567,6 +796,7 @@ def read_latest_screenshot_preview(appid: int) -> dict:
     best_mtime: Optional[float] = None
     best_path: Optional[Path] = None
     best_userdata: Optional[Path] = None
+    source = "screenshot"
 
     for userdata in _steam_userdata_dirs():
         for uid_dir in _uid_dirs(userdata):
@@ -595,6 +825,12 @@ def read_latest_screenshot_preview(appid: int) -> dict:
                 continue
 
     if best_path is None or best_mtime is None or best_userdata is None:
+        clip = _latest_clip_thumbnail(appid)
+        if clip is not None:
+            best_mtime, best_path, best_userdata = clip
+            source = "clip"
+
+    if best_path is None or best_mtime is None or best_userdata is None:
         return {"ok": False, "error": "not_found"}
 
     if _ancestor_has_symlink(best_path, best_userdata):
@@ -620,7 +856,7 @@ def read_latest_screenshot_preview(appid: int) -> dict:
         return {"ok": False, "error": "invalid_magic"}
 
     data_url = "data:" + mime + ";base64," + base64.b64encode(data).decode("ascii")
-    return {"ok": True, "mime": mime, "data_url": data_url, "mtime": int(best_mtime)}
+    return {"ok": True, "mime": mime, "data_url": data_url, "mtime": int(best_mtime), "source": source}
 
 
 def format_relative_time(ts: int, now: Optional[float] = None) -> str:

@@ -951,5 +951,116 @@ class LocalAchievementsTests(unittest.TestCase):
             self.assertEqual(out["universal"]["last_played_text"], "today")
 
 
+class GameRecordingFactsTests(unittest.TestCase):
+    def setUp(self):
+        _setup_sys_path()
+        import steam_local_facts as slf
+        self.slf = slf
+
+    def test_clip_thumbnail_fallback_and_screenshot_priority(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            ud = root / "userdata"
+            clip_dir = ud / "987654321" / "gamerecordings" / "clips" / "clip_1778820_20260513_175414"
+            clip_dir.mkdir(parents=True)
+            (clip_dir / "thumbnail.jpg").write_bytes(b"\xff\xd8\xff\xe0clipjpg")
+            with mock.patch.object(self.slf, "_steam_userdata_dirs", lambda: [ud]):
+                facts = self.slf.get_facts(1778820)
+                preview = self.slf.read_latest_screenshot_preview(1778820)
+            self.assertTrue(facts.get("has_screenshot"))
+            self.assertEqual(facts.get("screenshot_source"), "clip")
+            self.assertEqual(facts.get("recording_clips_count"), 1)
+            self.assertTrue(preview.get("ok"))
+            self.assertEqual(preview.get("source"), "clip")
+            self.assertEqual(preview.get("mime"), "image/jpeg")
+            self.assertNotIn("987654321", json.dumps(preview))
+
+            # Once an F12 screenshot exists, screenshot takes precedence over clip thumbnail
+            shots_dir = ud / "987654321" / "760" / "remote" / "1778820" / "screenshots"
+            shots_dir.mkdir(parents=True)
+            (shots_dir / "shot.png").write_bytes(b"\x89PNG\r\n\x1a\nshotpng")
+            with mock.patch.object(self.slf, "_steam_userdata_dirs", lambda: [ud]):
+                facts2 = self.slf.get_facts(1778820)
+                preview2 = self.slf.read_latest_screenshot_preview(1778820)
+            self.assertEqual(facts2.get("screenshot_source"), "screenshot")
+            self.assertTrue(preview2.get("ok"))
+            self.assertEqual(preview2.get("source"), "screenshot")
+            self.assertEqual(preview2.get("mime"), "image/png")
+
+    def test_timeline_markers_duration_and_appid_prefix_isolation(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            ud = root / "userdata"
+            tl_dir = ud / "123456" / "gamerecordings" / "timelines"
+            tl_dir.mkdir(parents=True)
+            # Newer recording with 0 markers (20 min)
+            (tl_dir / "timeline_177882020261130_233705.json").write_text(json.dumps({
+                "daterecorded": "1796000000",
+                "starttime": "0",
+                "endtime": "1200000",
+            }), encoding="utf-8")
+            # Earlier recording with 3 markers including a titled ISteamTimeline event
+            (tl_dir / "timeline_177882020260513_144453.json").write_text(json.dumps({
+                "daterecorded": "1778683493",
+                "starttime": "0",
+                "endtime": "5400000",
+                "entries": [
+                    {"id": "1", "time": "100000", "type": "usermarker", "icon": "steam_marker"},
+                    {"id": "2", "time": "250000", "type": "event", "title": "Rank\x07 Up\n: Raijin"},
+                    {"id": "3", "time": "200000", "type": "event", "title": "Older Event"},
+                ],
+            }), encoding="utf-8")
+
+            with mock.patch.object(self.slf, "_steam_userdata_dirs", lambda: [ud]):
+                facts = self.slf.get_facts(1778820)
+                # Prefix collision check: appid 177 must NOT match 1778820 timelines
+                other = self.slf.get_facts(177)
+
+            self.assertEqual(facts.get("last_recording_ts"), 1796000000)
+            self.assertEqual(facts.get("last_recording_duration_min"), 20)
+            self.assertEqual(facts.get("recording_markers_count"), 3)
+            self.assertEqual(facts.get("last_recording_marker"), "Rank Up: Raijin")
+            self.assertNotIn("123456", json.dumps(facts))
+            self.assertNotIn(root.name, json.dumps(facts))
+            self.assertNotIn("last_recording_ts", other)
+            self.assertNotIn("recording_markers_count", other)
+
+    def test_oversized_and_invalid_recording_files_ignored(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            ud = root / "userdata"
+            tl_dir = ud / "42" / "gamerecordings" / "timelines"
+            tl_dir.mkdir(parents=True)
+            (tl_dir / "timeline_200112020260803_202026.json").write_text("{not valid json", encoding="utf-8")
+            clip_dir = ud / "42" / "gamerecordings" / "clips" / "clip_2001120_20260803_203050"
+            clip_dir.mkdir(parents=True)
+            (clip_dir / "thumbnail.jpg").write_bytes(b"NOT_A_JPEG_HEADER")
+            with mock.patch.object(self.slf, "_steam_userdata_dirs", lambda: [ud]):
+                facts = self.slf.get_facts(2001120)
+                preview = self.slf.read_latest_screenshot_preview(2001120)
+            self.assertNotIn("last_recording_ts", facts)
+            self.assertEqual(facts.get("recording_clips_count"), 1)
+            self.assertFalse(preview.get("ok"))
+            self.assertEqual(preview.get("error"), "invalid_magic")
+
+    def test_card_layout_clears_clip_source_when_screenshot_hidden(self):
+        import card_layout
+        with tempfile.TemporaryDirectory() as tmpdir:
+            card_layout.set_game_layout(tmpdir, 1778820, {"sections": {"screenshot": False}})
+            card = {
+                "appid": 1778820,
+                "facts": [],
+                "universal": {
+                    "has_screenshot": True,
+                    "screenshot_source": "clip",
+                    "screenshot_data_url": "data:image/jpeg;base64,/9j/",
+                    "screenshot_mtime": 1778683493,
+                },
+            }
+            out = card_layout.apply_card_layout(card, 1778820, tmpdir, {})
+            self.assertIsNone(out["universal"]["screenshot_source"])
+            self.assertIsNone(out["universal"]["screenshot_data_url"])
+
+
 if __name__ == "__main__":
     unittest.main()
