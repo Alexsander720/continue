@@ -79,6 +79,28 @@ class VerifyR3FixesTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             _nrbf.Reader(b"").resolve({"__ref__": 999})
 
+        # 6. VERIFY-R7 Bug #1: legal large primitive arrays (byte[999_999] and byte[1_000_000])
+        #    MUST decode cleanly, while repeated DAG amplification of a large primitive array MUST still fail fast.
+        import base64
+        for count in (999_999, 1_000_000):
+            stream = (
+                bytes([0]) + struct.pack("<iiii", 1, -1, 1, 0)  # SerializationHeaderRecord (rootId=1)
+                + bytes([15]) + struct.pack("<ii", 1, count) + bytes([2]) + (b"\x2a" * count)  # ArraySinglePrimitive byte[]
+                + bytes([11])  # MessageEnd
+            )
+            out_arr = _nrbf.decode(b"Binary" + base64.b64encode(stream))
+            self.assertEqual(len(out_arr), count)
+            self.assertEqual(out_arr[0], 0x2A)
+            self.assertEqual(out_arr[-1], 0x2A)
+
+        # Repeated DAG amplification of a 500_000-byte primitive array 4 times (> 1_000_000) MUST still be rejected
+        amp = _nrbf.Reader(b"")
+        amp.objects[1] = [{"__ref__": 2}, {"__ref__": 2}, {"__ref__": 2}, {"__ref__": 2}]
+        amp.objects[2] = [0] * 500_000
+        amp._prim_array_oids.add(2)
+        with self.assertRaisesRegex(ValueError, "expanded tree size limit"):
+            amp.resolve({"__ref__": 1})
+
     def test_r3_2_pc_prelude_navigate_to_external_web(self):
         node = shutil.which("node")
         if not node:

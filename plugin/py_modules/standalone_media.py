@@ -758,11 +758,16 @@ class MediaManager:
                 continue
         return out
 
+    _PATH_TOKEN_RE = re.compile(
+        r"""(?:[A-Za-z]:\\|\\\\[^\\\r\n"'<>|]+\\)[^\r\n"'<>|]+|(?<![A-Za-z0-9_.:/])/(?:Users|home|tmp|var|etc|mnt|opt|srv|root|run|media|data|sdcard|storage|usr)(?:/[^\r\n"'<>|]*)?|(?<![A-Za-z0-9_.:/])/(?:[A-Za-z0-9._-]+/)+[^\s"'<>|]+"""
+    )
+
     @staticmethod
     def _safe_error(exc):
         if isinstance(exc, OSError):
             return type(exc).__name__
-        return f"{type(exc).__name__}: {exc}"[:240]
+        text = MediaManager._PATH_TOKEN_RE.sub("<PATH>", str(exc))
+        return f"{type(exc).__name__}: {text}"[:240]
 
     def status(self):
         files = []

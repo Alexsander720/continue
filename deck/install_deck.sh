@@ -375,6 +375,16 @@ def main() -> int:
 
 try:
     raise SystemExit(main())
+except PermissionError as exc:
+    target_parent = Path(os.environ.get("CONTINUE_DECK_PLUGINS_DIR") or (Path.home() / "homebrew" / "plugins"))
+    print(
+        f"Permission denied accessing {target_parent} ({exc.strerror or 'Permission denied'}).\n"
+        f"On some SteamOS Decky installs ~/homebrew/plugins is owned by root.\n"
+        f"Fix ownership with:\n  sudo chown -R \"$(id -un):$(id -gn)\" \"{target_parent}\"\n"
+        f"or re-run this installer with sudo.",
+        file=sys.stderr,
+    )
+    raise SystemExit(1)
 except Exception as exc:
     print(f"Error: {exc}", file=sys.stderr)
     raise SystemExit(1)

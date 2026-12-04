@@ -318,6 +318,28 @@ class ZeroBugsFuzzTests(unittest.TestCase):
             self.assertNotIn(sentinel, pmr_os)
             self.assertNotIn("private_token.dat", pmr_os)
 
+            # VERIFY-R7 Bug #2: spaces in Windows paths, UNC shares, /run/media, /sdcard must NEVER leak
+            import public_update
+            import standalone_media
+            hostile_samples = [
+                ("bad " + "\\".join(["X:", "Users", "John Smith", "AppData", "Local", "Continue", "x.zip"]), ("John Smith", "AppData", "x.zip")),
+                ("err " + "\\\\" + "NAS-HOME\\share\\JohnSmith\\media.zip", ("NAS-HOME", "JohnSmith", "media.zip")),
+                ("err /run/media/deck/SD card/x.zip", ("SD card", "x.zip", "/run/media")),
+                ("err /sdcard/PrivateDir/file.bin", ("PrivateDir", "file.bin")),
+            ]
+            for raw_msg, forbidden in hostile_samples:
+                exc = RuntimeError(raw_msg)
+                for fn_name, cleaned in (
+                    ("public_media_runtime", public_media_runtime._safe_err(exc, base)),
+                    ("public_customization", public_customization._safe_err(exc)),
+                    ("public_update", public_update._safe_error_text(exc)),
+                    ("standalone_media", standalone_media.MediaManager._safe_error(exc)),
+                ):
+                    for tok in forbidden:
+                        self.assertNotIn(tok, cleaned, f"{fn_name} leaked {tok!r} in {cleaned!r}")
+            # Plain messages without paths stay intact
+            self.assertIn("bad value", public_media_runtime._safe_err(ValueError("bad value"), base))
+
         self.assertEqual(leaks, [], "\n".join(leaks[:20]))
 
         # 3. Static AST guard: no ddsaves reader/helper (including _*.py) formats an OSError/Exception without OSError guard

@@ -51,10 +51,15 @@ SGDB_API_HOST = "www.steamgriddb.com"
 SGDB_API_PREFIX = "/api/v2/"
 
 
+_PATH_TOKEN_RE = re.compile(
+    r"""(?:[A-Za-z]:\\|\\\\[^\\\r\n"'<>|]+\\)[^\r\n"'<>|]+|(?<![A-Za-z0-9_.:/])/(?:Users|home|tmp|var|etc|mnt|opt|srv|root|run|media|data|sdcard|storage|usr)(?:/[^\r\n"'<>|]*)?|(?<![A-Za-z0-9_.:/])/(?:[A-Za-z0-9._-]+/)+[^\s"'<>|]+"""
+)
+
+
 def _safe_err(exc: BaseException, limit: int = 200) -> str:
     if isinstance(exc, OSError):
         return (exc.strerror or type(exc).__name__)[:limit]
-    return str(exc)[:limit]
+    return _PATH_TOKEN_RE.sub("<PATH>", str(exc))[:limit]
 
 ALLOWED_CDN_HOSTS = {
     "cdn2.steamgriddb.com",

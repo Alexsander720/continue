@@ -22,6 +22,7 @@ class Reader:
         self.b, self.n, self.p, self.objects, self.meta = b, len(b), 0, {}, {}
         self.root = None
         self._depth = 0
+        self._prim_array_oids = set()
 
     def take(self, n):
         p = self.p
@@ -242,6 +243,7 @@ class Reader:
                     else:
                         arr = list(struct.unpack_from(f'<{total}{fmt}', b, p))
                     self.objects[oid] = arr
+                    self._prim_array_oids.add(oid)
                     return arr
             arr = []
             self.objects[oid] = arr
@@ -271,6 +273,7 @@ class Reader:
         # can never hit exponential blowup / MemoryError.
         memo = {}
         unique_oids = set()
+        prim_oids = self._prim_array_oids
         nodes = [0]
         expanded = [0]
 
@@ -324,6 +327,18 @@ class Reader:
                     unique_oids.add(oid)
                     if len(unique_oids) > _MAX_UNIQUE_OIDS:
                         raise ValueError('NRBF unique object limit')
+                    if oid in prim_oids:
+                        # Primitive array (no child refs): first visit is already bounded by input size,
+                        # so charge 1 structural node and record full length as dup_sz for DAG memo hits.
+                        if depth + 1 > _MAX_DEPTH:
+                            raise ValueError('NRBF resolve depth limit')
+                        expanded[0] += 1
+                        if expanded[0] > _MAX_EXPANDED_NODES:
+                            raise ValueError('NRBF expanded tree size limit')
+                        resolved = list(target)
+                        dup_sz = max(1, len(resolved))
+                        memo[oid] = (_EMPTY_SET, _EMPTY_SET, 1, dup_sz, resolved)
+                        return resolved, _EMPTY_SET, _EMPTY_SET, 1, dup_sz
                     seen.add(oid)
                     try:
                         # Count logical target node once (ref + target share one logical node).

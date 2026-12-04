@@ -127,10 +127,15 @@ _WIN_LINK_TAGS = frozenset(
 )
 
 
+_PATH_TOKEN_RE = re.compile(
+    r"""(?:[A-Za-z]:\\|\\\\[^\\\r\n"'<>|]+\\)[^\r\n"'<>|]+|(?<![A-Za-z0-9_.:/])/(?:Users|home|tmp|var|etc|mnt|opt|srv|root|run|media|data|sdcard|storage|usr)(?:/[^\r\n"'<>|]*)?|(?<![A-Za-z0-9_.:/])/(?:[A-Za-z0-9._-]+/)+[^\s"'<>|]+"""
+)
+
+
 def _safe_error_text(error, limit=300):
     if isinstance(error, OSError):
         return (error.strerror or type(error).__name__)[:limit]
-    return str(error)[:limit]
+    return _PATH_TOKEN_RE.sub("<PATH>", str(error))[:limit]
 
 
 def _is_link(path):

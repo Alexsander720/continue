@@ -159,6 +159,35 @@ class DeckInstallerTests(unittest.TestCase):
             self.assertNotEqual(r_in.returncode, 0)
             self.assertTrue((foreign / "README.txt").is_file())
 
+            # 9. VERIFY-R7 #8(a): PermissionError prints actionable sudo/chown guidance without raw traceback
+            fresh_dir = base / "root_owned_plugins"
+            fresh_dir.mkdir()
+            wrapper = (
+                "import os\n"
+                "os.replace = lambda *a, **k: (_ for _ in ()).throw(PermissionError(13, 'Permission denied'))\n"
+                + py_body
+            )
+            env = os.environ.copy()
+            env.update({
+                "CONTINUE_DECK_ACTION": "install",
+                "CONTINUE_DECK_ZIP": str(z2),
+                "CONTINUE_DECK_SHA256": "",
+                "CONTINUE_DECK_VERSION": "",
+                "CONTINUE_DECK_PLUGINS_DIR": str(fresh_dir),
+                "CONTINUE_DECK_DRY_RUN": "0",
+            })
+            r_perm = subprocess.run(
+                [sys.executable, "-B", "-c", wrapper],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertNotEqual(r_perm.returncode, 0)
+            self.assertIn("chown", r_perm.stderr)
+            self.assertIn("sudo", r_perm.stderr)
+            self.assertNotIn("Traceback", r_perm.stderr)
+
     @unittest.skipUnless(_has_linux_bash(), "needs Linux bash")
     def test_bash_end_to_end_on_linux(self):
         with tempfile.TemporaryDirectory(prefix="deck_bash_") as td:

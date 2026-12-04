@@ -83,6 +83,7 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
                     for vp in ((360, 800), (768, 1024), (1280, 800)):
                         page.set_viewport_size({"width": vp[0], "height": vp[1]})
                         for lang in ("en", "uk", "ru"):
+                            page.mouse.move(0, 0)
                             page.goto(f"http://127.0.0.1:{port}/?lang={lang}", wait_until="networkidle")
                             music_hidden = page.evaluate("() => document.getElementById('musicBtn')?.hidden === true")
                             self.assertTrue(music_hidden, f"#musicBtn not hidden on {lang} {vp}")
@@ -93,7 +94,15 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
                             self.assertLessEqual(overflow, 1, f"Horizontal overflow {overflow}px on {lang} {vp}")
 
                             broken_imgs = page.evaluate(
-                                "() => [...document.images].filter(i => i.getAttribute('src') && i.complete && i.naturalWidth === 0).map(i => i.src)"
+                                """async () => {
+                                    const imgs = [...document.images].filter(i => i.getAttribute('src'));
+                                    await Promise.all(imgs.map(i => i.complete ? Promise.resolve() : new Promise(res => {
+                                        i.addEventListener('load', res, { once: true });
+                                        i.addEventListener('error', res, { once: true });
+                                        setTimeout(res, 3000);
+                                    })));
+                                    return imgs.filter(i => i.naturalWidth === 0).map(i => i.src);
+                                }"""
                             )
                             self.assertEqual(broken_imgs, [], f"Broken images on {lang} {vp}: {broken_imgs}")
 
