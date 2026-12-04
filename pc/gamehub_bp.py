@@ -507,7 +507,7 @@ class Backend:
               'get_resume_note', 'get_resume_entry', 'set_resume_note', 'get_universal_facts', 'get_universal_screenshot', 'collect_save_request_bundle',
               'export_profile', 'import_profile', 'export_profile_file', 'import_latest_profile',
               'lan_share_start', 'lan_share_status', 'lan_share_stop', 'lan_share_discover', 'lan_receive_profile',
-              'get_non_steam_link', 'set_non_steam_link', 'get_trophies', 'set_ra_credentials',
+              'get_non_steam_link', 'set_non_steam_link', 'get_trophies', 'set_ra_credentials', 'import_community_reader',
               'refresh_tekken_wavu'}
 
     def __init__(self, config):

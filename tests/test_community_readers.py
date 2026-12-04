@@ -344,3 +344,106 @@ def test_starter_example_templates_all_valid_7lang_and_cli_validator(tmp_path):
             card = out['card']
             assert card is not None and len(card['facts']) >= 2, f'{tpl.name} ({lang}): {card}'
             assert card.get('place'), f'{tpl.name} ({lang}) missing place: {card}'
+
+
+def test_inspect_save_cli_diffs_and_generates_validated_community_reader(tmp_path):
+    import sqlite3
+    import subprocess
+    import sys
+
+    inspector = ROOT / 'tools' / 'inspect_save.py'
+    validator = ROOT / 'tools' / 'validate_community_reader.py'
+
+    # 1. JSON save before -> after generates schema-valid 7-lang Community Reader
+    s1 = tmp_path / 'save_stage1.json'
+    s2 = tmp_path / 'save_stage2.json'
+    s1.write_text(json.dumps({
+        'world': {'region': 'Forest Camp', 'static_version': 3},
+        'quest': {'active_quest': 'Find the Key'},
+        'player': {'level': 4, 'gold': 120},
+    }), encoding='utf-8')
+    s2.write_text(json.dumps({
+        'world': {'region': 'Sunken Citadel', 'static_version': 3},
+        'quest': {'active_quest': 'Defeat the Warden'},
+        'player': {'level': 9, 'gold': 540},
+    }), encoding='utf-8')
+    out_spec = tmp_path / '991234.json'
+    proc = subprocess.run(
+        [sys.executable, '-B', str(inspector), str(s1), str(s2),
+         '--root', 'documents', '--path', 'MyGame/save.json', '--out', str(out_spec)],
+        capture_output=True, text=True, timeout=30,
+    )
+    assert proc.returncode == 0, proc.stderr
+    diff_doc = json.loads(proc.stdout)
+    assert diff_doc['ok'] and diff_doc['format'] == 'json' and diff_doc['changed_count'] == 4
+    assert out_spec.is_file()
+
+    # Validate generated spec through real validate_community_reader.py on stage 2 sample!
+    val_proc = subprocess.run(
+        [sys.executable, '-B', str(validator), str(out_spec), '--save', str(s2)],
+        capture_output=True, text=True, timeout=30,
+    )
+    assert val_proc.returncode == 0, val_proc.stdout + val_proc.stderr
+    val_doc = json.loads(val_proc.stdout)
+    assert val_doc['ok'] and val_doc['card']['place'] == 'Sunken Citadel'
+
+    # 2. INI save diff generates valid INI Community Reader
+    i1 = tmp_path / 'a.ini'
+    i2 = tmp_path / 'b.ini'
+    i1.write_text('[Save]\nroom=Village\nchapter=1\n[Stats]\ndeaths=2\n', encoding='utf-8')
+    i2.write_text('[Save]\nroom=Castle\nchapter=3\n[Stats]\ndeaths=7\n', encoding='utf-8')
+    ini_spec = tmp_path / '991235.json'
+    p_ini = subprocess.run(
+        [sys.executable, '-B', str(inspector), str(i1), str(i2),
+         '--root', 'localappdata', '--path', 'Game/save.ini', '--out', str(ini_spec)],
+        capture_output=True, text=True, timeout=30,
+    )
+    assert p_ini.returncode == 0, p_ini.stderr
+    assert json.loads(ini_spec.read_text(encoding='utf-8'))['format'] == 'ini'
+
+    # 3. SQLite diff reports changed rows cleanly
+    db1, db2 = tmp_path / 'one.db', tmp_path / 'two.db'
+    for db_p, lvl in ((db1, 1), (db2, 5)):
+        con = sqlite3.connect(str(db_p))
+        con.execute('CREATE TABLE progress (id INTEGER, level INTEGER)')
+        con.execute('INSERT INTO progress VALUES (1, ?)', (lvl,))
+        con.commit()
+        con.close()
+    p_sql = subprocess.run(
+        [sys.executable, '-B', str(inspector), str(db1), str(db2)],
+        capture_output=True, text=True, timeout=30,
+    )
+    assert p_sql.returncode == 0, p_sql.stderr
+    sql_doc = json.loads(p_sql.stdout)
+    assert sql_doc['format'] == 'sqlite' and sql_doc['changed_count'] == 1
+
+
+def test_import_community_reader_spec_and_downloads(tmp_path):
+    import community_readers
+    data_dir = tmp_path / 'data'
+    data_dir.mkdir()
+    downloads = tmp_path / 'Downloads'
+    downloads.mkdir()
+
+    spec = {
+        'version': 1,
+        'format': 'json',
+        'root': 'documents',
+        'path': 'MyGame/save.json',
+        'place': {'path': 'world.region'},
+        'facts': [{'id': 'level', 'label': {'en': 'Level'}, 'path': 'player.level'}],
+    }
+    (downloads / '995555.json').write_text(json.dumps(spec), encoding='utf-8')
+
+    res = community_readers.import_reader_from_downloads(data_dir, 995555, search_dirs=[downloads])
+    assert res['ok'] and res['appid'] == 995555 and res['facts_count'] == 1
+    assert (data_dir / 'community_readers' / '995555.json').is_file()
+
+    # Missing file fails cleanly
+    miss = community_readers.import_reader_from_downloads(data_dir, 995556, search_dirs=[downloads])
+    assert not miss['ok'] and miss['error'] == 'not_found'
+
+    # Invalid spec rejected without writing file
+    with pytest.raises(ValueError):
+        community_readers.import_reader_spec(data_dir, 995557, {'version': 1, 'format': 'python', 'root': 'documents', 'path': '../evil'})
+    assert not (data_dir / 'community_readers' / '995557.json').exists()

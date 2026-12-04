@@ -467,3 +467,72 @@ def read(appid, data_dir):
     except (OSError, ValueError, TypeError, RecursionError, configparser.Error, re.error):
         pass
     return None
+
+
+def import_reader_spec(data_dir, appid, spec):
+    """Validate and atomically install a Community JSON Reader spec into DATA/community_readers/<appid>.json."""
+    import tempfile
+    aid = app_id(appid)
+    if not isinstance(spec, dict):
+        raise ValueError('invalid spec')
+    _schema(spec)
+    encoded = json.dumps(spec, ensure_ascii=False, indent=2, sort_keys=False).encode('utf-8')
+    if len(encoded) > MAX_SPEC:
+        raise ValueError('spec too large')
+    root = Path(os.path.abspath(os.fspath(data_dir)))
+    if not _unlinked(root):
+        raise ValueError('unsafe data dir')
+    target_dir = root / 'community_readers'
+    target_dir.mkdir(parents=True, exist_ok=True)
+    if not _unlinked(target_dir):
+        raise ValueError('unsafe community_readers dir')
+    dest = target_dir / (aid + '.json')
+    if dest.exists() and not _unlinked(dest):
+        raise ValueError('unsafe destination file')
+    fd, tmp_name = tempfile.mkstemp(prefix=f'.cr_{aid}_', suffix='.tmp', dir=str(target_dir))
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(fd, 'wb') as fh:
+            fh.write(encoded)
+        os.replace(str(tmp), str(dest))
+    except Exception:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+    return {
+        'ok': True,
+        'appid': int(aid),
+        'format': spec['format'],
+        'facts_count': len(spec.get('facts') or []),
+    }
+
+
+def import_reader_from_downloads(data_dir, appid, *, search_dirs=None):
+    """Find and install '<appid>.json' from Downloads/Desktop after strict schema + symlink validation."""
+    aid = app_id(appid)
+    if search_dirs is not None:
+        dirs = [Path(d) for d in search_dirs]
+    else:
+        import profile_sync
+        dirs = list(profile_sync._exchange_dirs())
+    fname = aid + '.json'
+    candidates = []
+    for folder in dirs:
+        try:
+            cand = Path(os.path.abspath(os.fspath(folder))) / fname
+            if not _unlinked(cand) or not cand.is_file():
+                continue
+            candidates.append((cand.stat().st_mtime, cand))
+        except OSError:
+            continue
+    candidates.sort(key=lambda item: -item[0])
+    for _mtime, cand in candidates[:8]:
+        try:
+            content, _obs = _read_file(cand, MAX_SPEC)
+            spec = json.loads(content.decode('utf-8-sig'))
+            return import_reader_spec(data_dir, aid, spec)
+        except (OSError, ValueError, TypeError, UnicodeDecodeError):
+            continue
+    return {'ok': False, 'error': 'not_found'}

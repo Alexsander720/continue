@@ -1134,6 +1134,25 @@ class Plugin:
         except (ValueError, TypeError, OverflowError, OSError):
             return {"ok": False, "error": "import_failed"}
 
+    async def import_community_reader(self, appid, spec=None):
+        """Install a validated Community JSON Reader from payload or Downloads/<appid>.json."""
+        aid = _appid(appid)
+        if aid is None:
+            return {"ok": False, "error": "invalid_appid"}
+        try:
+            import community_readers
+            if spec is not None:
+                if not isinstance(spec, dict):
+                    return {"ok": False, "error": "invalid_spec"}
+                return await asyncio.get_running_loop().run_in_executor(
+                    None, lambda: community_readers.import_reader_spec(DATA, aid, spec)
+                )
+            return await asyncio.get_running_loop().run_in_executor(
+                None, lambda: community_readers.import_reader_from_downloads(DATA, aid)
+            )
+        except (ValueError, TypeError, OSError):
+            return {"ok": False, "error": "invalid_spec"}
+
     async def get_trophies(self, appid, name=""):
         """Return full local/emulator trophy list (RPCS3, shadPS4, local pack, opt-in RA)."""
         aid = _appid(appid)
