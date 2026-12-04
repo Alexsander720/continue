@@ -52,6 +52,7 @@ class DeckInstallerTests(unittest.TestCase):
         self.assertIn("stat.S_ISLNK", text)
         self.assertIn("os.replace(backup, target)", text)
         self.assertIn("channel", text)
+        self.assertIn("systemctl --user is-active", text)
         desktop = (ROOT / "deck" / "Install-Continue.desktop").read_text(encoding="utf-8")
         self.assertIn("install_deck.sh", desktop)
 

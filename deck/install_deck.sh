@@ -381,7 +381,14 @@ except Exception as exc:
 PY
 
 if [[ "$action" != "status" && "$dry_run" == "0" && "$no_restart" == "0" ]]; then
-    if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet plugin_loader.service 2>/dev/null; then
+    if command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet plugin_loader.service 2>/dev/null; then
+        echo "Decky user plugin_loader.service is active."
+        if systemctl --user restart plugin_loader.service 2>/dev/null; then
+            echo "Restarted user plugin_loader.service."
+        else
+            echo "Restart Decky to load the update: systemctl --user restart plugin_loader.service (or reboot into Gaming Mode)."
+        fi
+    elif command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet plugin_loader.service 2>/dev/null; then
         echo "Decky plugin_loader.service is active."
         if [[ "$(id -u)" == "0" ]]; then
             systemctl restart plugin_loader.service && echo "Restarted plugin_loader.service."
