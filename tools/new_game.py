@@ -7,11 +7,21 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 SLUG = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
+_CTRL = re.compile(r"[\x00-\x1f\x7f]")
 
 
-def create_game(root: Path, slug: str, appid: int) -> Path:
+def _sanitize_name(name: str | None) -> str | None:
+    if name is None:
+        return None
+    cleaned = _CTRL.sub("", str(name)).strip()[:120]
+    return cleaned or None
+
+
+def create_game(root: Path, slug: str, appid: int, name: str | None = None) -> Path:
     if not SLUG.fullmatch(slug) or not 0 < int(appid) < 2**31:
         raise ValueError("Use lowercase_with_underscores and a positive Steam appid")
+    display = _sanitize_name(name)
+    heading = f"{display} (`{slug}`)" if display else slug
     folder = root.resolve() / "games" / slug
     folder.mkdir(parents=True, exist_ok=False)
     files = {
@@ -30,14 +40,14 @@ from pathlib import Path
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game_files", type=Path)
-    parser.add_argument("--language", choices=("en", "ru", "uk"), default="en")
+    parser.add_argument("--language", choices=("en", "ru", "uk", "de", "es", "pt-br", "zh-cn"), default="en")
     parser.parse_args()
     raise SystemExit("blocked: source format and generator not implemented")
 
 if __name__ == "__main__":
     main()
 ''',
-        "README.md": f'''# {slug}
+        "README.md": f'''# {heading}
 
 Steam appid: `{int(appid)}`. Status: **blocked / unproven**.
 
@@ -75,7 +85,7 @@ class ReaderTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 ''',
-        "proof.md": '''# Evidence record
+        "proof.md": f'''# {heading} — Evidence record
 
 Status: blocked. Reader and generator not implemented; no facts accepted.
 
@@ -98,13 +108,22 @@ If encryption blocks reading, report blocked; do not bypass it.
     return folder
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("slug")
-    parser.add_argument("appid", type=int)
-    args = parser.parse_args()
+    parser.add_argument("slug", help="lowercase_with_underscores identifier, e.g. hollow_knight")
+    parser.add_argument("appid_pos", nargs="?", type=int, help="Steam AppID (positional form)")
+    parser.add_argument("--appid", type=int, default=None, help="Steam AppID (flag form, as in docs/add-a-game.md)")
+    parser.add_argument("--name", default=None, help="Exact Steam display title for README.md and proof.md")
+    parser.add_argument("--root", type=Path, default=ROOT, help="Repository root (default: this checkout)")
+    args = parser.parse_args(argv)
+    if args.appid_pos is not None and args.appid is not None and args.appid_pos != args.appid:
+        parser.error("Conflicting positional appid and --appid")
+    appid = args.appid if args.appid is not None else args.appid_pos
+    if appid is None:
+        parser.error("Provide Steam AppID as positional argument or via --appid")
     try:
-        print(create_game(ROOT, args.slug, args.appid).relative_to(ROOT))
+        created = create_game(args.root, args.slug, appid, name=args.name)
+        print(created.relative_to(args.root.resolve()))
     except (ValueError, OSError) as error:
         parser.exit(1, f"Cannot create game: {error}\n")
     return 0
