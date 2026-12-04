@@ -1,0 +1,307 @@
+"""Unit, integration, and security tests for Universal Local Trophies (RPCS3, shadPS4, local packs, RA, watcher)."""
+from __future__ import annotations
+
+import asyncio
+import importlib.util
+import json
+import logging
+import os
+import struct
+import sys
+import tempfile
+import threading
+import time
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+PY_MODS = ROOT / "plugin" / "py_modules"
+if str(PY_MODS) not in sys.path:
+    sys.path.insert(0, str(PY_MODS))
+
+_MINI_PNG = (
+    b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+    b"\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\nIDATx\x9cc\x00\x01"
+    b"\x00\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
+)
+
+
+def _build_tropusr(entries: list[tuple[int, bool, int]]) -> bytes:
+    """Build a valid Sony PS3 TROPUSR.DAT with Record Type 6 unlock entries."""
+    header = bytearray(64)
+    header[0:4] = b"\x81\x8f\x54\xad"
+    header[4:8] = struct.pack(">I", 1)
+    body = bytearray()
+    for seq, (tid, unlocked, unix_ts) in enumerate(entries):
+        rec = bytearray(96)
+        struct.pack_into(">I", rec, 0, tid)
+        struct.pack_into(">I", rec, 16, 1 if unlocked else 0)
+        greg_us = (unix_ts + 62135596800) * 1_000_000 if unlocked and unix_ts > 0 else 0
+        struct.pack_into(">Q", rec, 24, greg_us)
+        body.extend(struct.pack(">IIII", 6, 96, seq, 0))
+        body.extend(rec)
+    return bytes(header + body)
+
+
+class LocalTrophiesTests(unittest.TestCase):
+    def test_rpcs3_tropconf_localized_and_tropusr_binary(self):
+        import local_trophies as lt
+
+        # Corrupt / truncated TROPUSR fails closed
+        for bad in (b"", b"BAD!" * 20, b"\x81\x8f\x54\xad" + b"\xff" * 80):
+            self.assertEqual(lt.parse_rpcs3_tropusr(bad), {})
+
+        with tempfile.TemporaryDirectory(prefix="rpcs3_tr_") as td:
+            root = Path(td)
+            npwr = root / "NPWR00123_00"
+            npwr.mkdir()
+            (npwr / "TROPCONF.SFM").write_text(
+                '<?xml version="1.0" encoding="utf-8"?>'
+                '<trophyconf><title-name>Demon\'s Souls</title-name>'
+                '<trophy id="000" hidden="no" ttype="P"><name>Toughest Soul</name><detail>All trophies</detail></trophy>'
+                '<trophy id="001" hidden="no" ttype="G"><name>Phalanx\'s Trophy</name><detail>Slay Phalanx</detail></trophy>'
+                '<trophy id="002" hidden="yes" ttype="B"><name>Secret Boss</name><detail>Hidden desc</detail></trophy>'
+                '</trophyconf>',
+                encoding="utf-8",
+            )
+            (npwr / "TROP_08.SFM").write_text(
+                '<?xml version="1.0" encoding="utf-8"?>'
+                '<trophyconf><title-name>Demon\'s Souls</title-name>'
+                '<trophy id="000" hidden="no" ttype="P"><name>Самая крепкая душа</name><detail>Все трофеи</detail></trophy>'
+                '<trophy id="001" hidden="no" ttype="G"><name>Трофей Фаланги</name><detail>Победить Фалангу</detail></trophy>'
+                '<trophy id="002" hidden="yes" ttype="B"><name>Тайный босс</name><detail>Скрытое</detail></trophy>'
+                '</trophyconf>',
+                encoding="utf-8",
+            )
+            (npwr / "TROPUSR.DAT").write_bytes(_build_tropusr([
+                (0, False, 0),
+                (1, True, 1730000000),
+                (2, False, 0),
+            ]))
+            (npwr / "TROP001.PNG").write_bytes(_MINI_PNG)
+
+            res_en = lt.read_rpcs3_trophies(title_id="NPWR00123_00", language="en", roots_override=[root])
+            self.assertIsNotNone(res_en)
+            self.assertEqual(res_en["source"], "rpcs3")
+            self.assertEqual(res_en["unlocked"], 1)
+            self.assertEqual(res_en["total"], 3)
+            self.assertTrue(res_en["graded"])
+            self.assertEqual(res_en["grades"]["gold"], {"got": 1, "total": 1})
+            self.assertEqual(res_en["latest_name"], "Phalanx's Trophy")
+            self.assertEqual(res_en["latest_ts"], 1730000000)
+            by_id = {x["id"]: x for x in res_en["items"]}
+            self.assertTrue(by_id["1"]["icon_data_url"].startswith("data:image/png;base64,"))
+            self.assertTrue(by_id["2"]["hidden"])
+            self.assertNotIn(td, json.dumps(res_en))
+
+            res_ru = lt.read_rpcs3_trophies(title_id="NPWR00123_00", language="ru", roots_override=[root])
+            self.assertEqual(res_ru["latest_name"], "Трофей Фаланги")
+
+    def test_shadps4_trop_xml_and_icons(self):
+        import local_trophies as lt
+
+        with tempfile.TemporaryDirectory(prefix="ps4_tr_") as td:
+            root = Path(td)
+            base = root / "CUSA02344" / "trophyfiles" / "trophy00"
+            (base / "Xml").mkdir(parents=True)
+            (base / "Icons").mkdir(parents=True)
+            (base / "Xml" / "TROP.XML").write_text(
+                '<trophyconf><title-name>Uncharted 2</title-name>'
+                '<trophy id="000" hidden="no" ttype="P" unlocked="false"><name>Platinum</name><detail>Earn all</detail></trophy>'
+                '<trophy id="001" hidden="no" ttype="B" unlocked="true" timestamp="1731000000"><name>First Treasure</name><detail>Find 1 treasure</detail></trophy>'
+                '</trophyconf>',
+                encoding="utf-8",
+            )
+            (base / "Icons" / "TROP001.PNG").write_bytes(_MINI_PNG)
+
+            res = lt.read_shadps4_trophies(title_id="CUSA02344", roots_override=[root])
+            self.assertIsNotNone(res)
+            self.assertEqual(res["source"], "shadps4")
+            self.assertEqual(res["unlocked"], 1)
+            self.assertEqual(res["total"], 2)
+            self.assertEqual(res["latest_ts"], 1731000000)
+            self.assertTrue(res["items"][1]["icon_data_url"].startswith("data:image/png;base64,"))
+            self.assertNotIn(td, json.dumps(res))
+
+    def test_local_trophy_pack_json_log_and_icon_traversal_blocked(self):
+        import local_trophies as lt
+
+        with tempfile.TemporaryDirectory(prefix="pack_tr_") as td:
+            data_dir = Path(td)
+            tdir = data_dir / "trophies"
+            icons_dir = tdir / "3989256847"
+            icons_dir.mkdir(parents=True)
+            (icons_dir / "TROP001.PNG").write_bytes(_MINI_PNG)
+            (tdir / "3989256847.json").write_text(json.dumps({
+                "title": {"en": "Uncharted: Drake's Fortune", "ru": "Uncharted: Судьба Дрейка"},
+                "items": [
+                    {"id": 0, "grade": "platinum", "hidden": False, "name": {"en": "Platinum", "ru": "Платина"}, "desc": "All", "icon": "../escape.png"},
+                    {"id": 1, "grade": "bronze", "hidden": False, "name": {"en": "First Treasure", "ru": "Первое сокровище"}, "desc": "Find 1", "icon": "TROP001.PNG"},
+                    {"id": 2, "grade": "silver", "hidden": True, "name": "Secret", "desc": "Spoiler"},
+                ],
+            }), encoding="utf-8")
+            (tdir / "3989256847.log").write_text("1 1732000000\n", encoding="utf-8")
+
+            res = lt.read_local_trophy_pack(data_dir, 3989256847, language="ru", include_items=True)
+            self.assertIsNotNone(res)
+            self.assertEqual(res["source"], "pack")
+            self.assertEqual(res["title"], "Uncharted: Судьба Дрейка")
+            self.assertEqual(res["unlocked"], 1)
+            self.assertEqual(res["total"], 3)
+            self.assertEqual(res["latest_name"], "Первое сокровище")
+            self.assertNotIn("icon_data_url", res["items"][0])  # traversal blocked
+            self.assertTrue(res["items"][1]["icon_data_url"].startswith("data:image/png;base64,"))
+            self.assertNotIn(td, json.dumps(res))
+
+    def test_retroachievements_strict_opt_in_cache_and_credentials(self):
+        import local_trophies as lt
+
+        with tempfile.TemporaryDirectory(prefix="ra_tr_") as td:
+            data_dir = Path(td)
+            called = []
+
+            def fake_fetch(url: str) -> bytes:
+                called.append(url)
+                return json.dumps({
+                    "Title": "Shadow of the Colossus",
+                    "Achievements": {
+                        "1": {"ID": 1, "Title": "Valley Wanderer", "Description": "Defeat first colossus", "Points": 10, "DateEarned": "2026-11-01 12:00:00"},
+                        "2": {"ID": 2, "Title": "Speed Demon", "Description": "Finish fast", "Points": 25},
+                    },
+                }).encode("utf-8")
+
+            # Disabled -> zero network calls
+            self.assertIsNone(lt.read_retroachievements(data_dir, 500, enabled=False, fetcher=fake_fetch))
+            self.assertEqual(called, [])
+
+            # Invalid credentials rejected
+            with self.assertRaises(ValueError):
+                lt.save_ra_credentials(data_dir, "bad user!", "short")
+
+            saved = lt.save_ra_credentials(data_dir, "PlayerOne", "ABCDEF1234567890ABCD")
+            self.assertTrue(saved["configured"])
+            res = lt.read_retroachievements(data_dir, 500, enabled=True, fetcher=fake_fetch)
+            self.assertIsNotNone(res)
+            self.assertEqual(len(called), 1)
+            self.assertEqual(res["unlocked"], 1)
+            self.assertEqual(res["total"], 2)
+
+            # Second call hits fresh cache -> still 1 network call
+            res2 = lt.read_retroachievements(data_dir, 500, enabled=True, fetcher=fake_fetch)
+            self.assertEqual(res2["unlocked"], 1)
+            self.assertEqual(len(called), 1)
+
+            # Clear credentials
+            cleared = lt.save_ra_credentials(data_dir, "", "")
+            self.assertFalse(cleared["configured"])
+            self.assertEqual(lt.load_ra_credentials(data_dir), ("", ""))
+
+    def test_trophy_watcher_detects_log_append_and_stops_cleanly(self):
+        import trophy_watcher as tw
+
+        with tempfile.TemporaryDirectory(prefix="tw_test_") as td:
+            data_dir = Path(td)
+            tdir = data_dir / "trophies"
+            tdir.mkdir()
+            (data_dir / "trophy_sound.wav").write_bytes(b"RIFF\x24\x00\x00\x00WAVEfmt ")
+            log_file = tdir / "3989256847.log"
+            log_file.write_text("", encoding="utf-8")
+
+            ev = threading.Event()
+            played: list[Path] = []
+            unlocked: list[list[str]] = []
+
+            watcher = tw.TrophyWatcher(
+                data_dir,
+                poll_interval=0.1,
+                play_fn=lambda p: (played.append(p), True)[1],
+                on_unlock=lambda names: (unlocked.append(names), ev.set()),
+            )
+            watcher.start()
+            try:
+                time.sleep(0.15)
+                log_file.write_text("1 1732000001\n", encoding="utf-8")
+                self.assertTrue(ev.wait(timeout=3.0), "TrophyWatcher did not detect trophy log growth")
+                self.assertEqual(unlocked[0], ["3989256847.log"])
+                self.assertEqual(len(played), 1)
+            finally:
+                watcher.stop()
+            self.assertFalse(watcher.active)
+
+    def test_plugin_get_card_and_get_trophies_rpc_and_sfw_guard(self):
+        plugin_dir = ROOT / "plugin"
+        if str(plugin_dir) not in sys.path:
+            sys.path.insert(0, str(plugin_dir))
+
+        with tempfile.TemporaryDirectory(prefix="tr_plugin_") as td:
+            temporary = Path(td)
+            tdir = temporary / "trophies"
+            tdir.mkdir()
+            (tdir / "3989256847.json").write_text(json.dumps({
+                "title": "Uncharted",
+                "items": [
+                    {"id": 1, "grade": "gold", "name": "Explorer", "desc": "Find relics", "unlocked": True, "unlock_time": 1732000000},
+                    {"id": 2, "grade": "bronze", "name": "Runner", "desc": "Finish Ch1", "unlocked": False},
+                ],
+            }), encoding="utf-8")
+
+            decky = types.ModuleType("decky")
+            decky.DECKY_PLUGIN_RUNTIME_DIR = str(temporary)
+            decky.logger = logging.getLogger("test-tr-plugin")
+            aiohttp = types.ModuleType("aiohttp")
+            aiohttp.ClientSession = lambda *a, **k: (_ for _ in ()).throw(OSError("offline"))
+            aiohttp.ClientTimeout = lambda *a, **k: None
+            old_decky = sys.modules.get("decky")
+            old_aiohttp = sys.modules.get("aiohttp")
+            sys.modules["decky"] = decky
+            sys.modules["aiohttp"] = aiohttp
+            try:
+                spec = importlib.util.spec_from_file_location("test_tr_main", plugin_dir / "main.py")
+                main_mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(main_mod)
+                main_mod.DATA = str(temporary)
+                plugin = main_mod.Plugin()
+
+                async def _exercise():
+                    await plugin._main()
+                    card = await plugin.get_card(3989256847, "Uncharted")
+                    self.assertIn("trophies_summary", card)
+                    self.assertEqual(card["trophies_summary"]["unlocked"], 1)
+                    self.assertEqual(card["trophies_summary"]["total"], 2)
+                    self.assertNotIn("items", card["trophies_summary"])
+
+                    full = await plugin.get_trophies(3989256847, "Uncharted")
+                    self.assertTrue(full["ok"])
+                    self.assertEqual(len(full["items"]), 2)
+                    self.assertNotIn(td, json.dumps(full))
+
+                    # SFW hides adult-marked game trophies too
+                    await plugin.set_setting("sfw_hidden_appids", [3989256847])
+                    await plugin.set_setting("sfw_mode", True)
+                    hidden = await plugin.get_trophies(3989256847, "Uncharted")
+                    self.assertFalse(hidden["ok"])
+                    self.assertEqual(hidden["error"], "sfw_hidden")
+
+                    # Secret RA key never leaks in get_settings
+                    await plugin.set_ra_credentials("PlayerOne", "SECRETKEY1234567890")
+                    st = await plugin.get_settings()
+                    self.assertTrue(st["ra_configured"])
+                    self.assertNotIn("SECRETKEY1234567890", json.dumps(st))
+                    await plugin._unload()
+
+                asyncio.run(_exercise())
+            finally:
+                if old_decky is None:
+                    sys.modules.pop("decky", None)
+                else:
+                    sys.modules["decky"] = old_decky
+                if old_aiohttp is None:
+                    sys.modules.pop("aiohttp", None)
+                else:
+                    sys.modules["aiohttp"] = old_aiohttp
+
+
+if __name__ == "__main__":
+    unittest.main()

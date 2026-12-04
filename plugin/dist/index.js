@@ -1146,6 +1146,13 @@ Object.assign(I18N.de, {lan_share:"Über WLAN teilen",lan_stop:"WLAN-Freigabe st
 Object.assign(I18N.es, {lan_share:"Compartir por Wi-Fi",lan_stop:"Detener Wi-Fi",lan_receive:"Recibir por Wi-Fi",lan_sharing_info:"Wi-Fi listo — Dirección: {0} · PIN: {1} (caduca en ~{2}s)",lan_addr_label:"Dirección del dispositivo (IP:puerto)",lan_pin_label:"PIN de 6 dígitos",lan_preview_btn:"Vista previa por Wi-Fi",lan_preview_msg:"Wi-Fi {0}: listo para fusionar {1} notas y {2} diseños.",lan_err_addr:"Introduce la dirección local IP:puerto mostrada en el otro dispositivo.",lan_err_pin:"PIN de 6 dígitos no válido.",lan_err_locked:"Demasiados intentos erróneos: envío bloqueado en el origen.",lan_err_expired:"La sesión Wi-Fi caducó o ya se usó. Compártela de nuevo.",lan_err_unreachable:"No se pudo conectar por Wi-Fi local. Revisa IP:puerto y firewall."});
 Object.assign(I18N["pt-br"], {lan_share:"Compartilhar via Wi-Fi",lan_stop:"Parar Wi-Fi",lan_receive:"Receber via Wi-Fi",lan_sharing_info:"Wi-Fi pronto — Endereço: {0} · PIN: {1} (expira em ~{2}s)",lan_addr_label:"Endereço do dispositivo (IP:porta)",lan_pin_label:"PIN de 6 dígitos",lan_preview_btn:"Pré-visualizar via Wi-Fi",lan_preview_msg:"Wi-Fi {0}: pronto para mesclar {1} notas e {2} layouts.",lan_err_addr:"Digite o endereço local IP:porta exibido no outro dispositivo.",lan_err_pin:"PIN de 6 dígitos inválido.",lan_err_locked:"Muitas tentativas incorretas — compartilhamento encerrado.",lan_err_expired:"Sessão Wi-Fi expirada ou já usada. Compartilhe novamente.",lan_err_unreachable:"Não foi possível conectar no Wi-Fi local. Verifique IP:porta e firewall."});
 Object.assign(I18N["zh-cn"], {lan_share:"通过 Wi-Fi 分享",lan_stop:"停止 Wi-Fi 分享",lan_receive:"通过 Wi-Fi 接收",lan_sharing_info:"Wi-Fi 已就绪 — 地址：{0} · PIN：{1}（约 {2} 秒后过期）",lan_addr_label:"设备地址 (IP:端口)",lan_pin_label:"6 位 PIN 码",lan_preview_btn:"从 Wi-Fi 预览",lan_preview_msg:"Wi-Fi {0}：准备合并 {1} 条备注、{2} 个布局。",lan_err_addr:"请输入另一台设备上显示的局域网 IP:端口。",lan_err_pin:"6 位 PIN 码无效。",lan_err_locked:"PIN 码错误次数过多，发送端已停止分享。",lan_err_expired:"Wi-Fi 分享已过期或已使用，请重新开启。",lan_err_unreachable:"无法连接到局域网设备，请检查 IP:端口和防火墙。"});
+Object.assign(I18N["en"], {trophies_label:"Trophies",trophies_earned:"Earned",trophies_locked:"Locked",trophies_hidden:"Hidden trophy",trophies_show_hidden:"Show hidden",trophies_hide_hidden:"Hide hidden",trophies_empty:"No trophies unlocked yet",trophies_loading:"Loading trophies…",trophies_error:"Could not load trophies",trophy_platinum:"Platinum",trophy_gold:"Gold",trophy_silver:"Silver",trophy_bronze:"Bronze"});
+Object.assign(I18N["ru"], {trophies_label:"Трофеи",trophies_earned:"Получено",trophies_locked:"Не получено",trophies_hidden:"Скрытый трофей",trophies_show_hidden:"Показать скрытые",trophies_hide_hidden:"Спрятать скрытые",trophies_empty:"Первый трофей ещё впереди",trophies_loading:"Загружаем трофеи…",trophies_error:"Не удалось открыть трофеи",trophy_platinum:"Платина",trophy_gold:"Золото",trophy_silver:"Серебро",trophy_bronze:"Бронза"});
+Object.assign(I18N["uk"], {trophies_label:"Трофеї",trophies_earned:"Отримано",trophies_locked:"Не отримано",trophies_hidden:"Прихований трофей",trophies_show_hidden:"Показати приховані",trophies_hide_hidden:"Сховати приховані",trophies_empty:"Перший трофей ще попереду",trophies_loading:"Завантажуємо трофеї…",trophies_error:"Не вдалося відкрити трофеї",trophy_platinum:"Платина",trophy_gold:"Золото",trophy_silver:"Срібло",trophy_bronze:"Бронза"});
+Object.assign(I18N["de"], {trophies_label:"Trophäen",trophies_earned:"Freigeschaltet",trophies_locked:"Gesperrt",trophies_hidden:"Versteckte Trophäe",trophies_show_hidden:"Versteckte zeigen",trophies_hide_hidden:"Versteckte ausblenden",trophies_empty:"Noch keine Trophäen freigeschaltet",trophies_loading:"Trophäen werden geladen…",trophies_error:"Trophäen konnten nicht geladen werden",trophy_platinum:"Platin",trophy_gold:"Gold",trophy_silver:"Silber",trophy_bronze:"Bronze"});
+Object.assign(I18N["es"], {trophies_label:"Trofeos",trophies_earned:"Obtenidos",trophies_locked:"Pendientes",trophies_hidden:"Trofeo oculto",trophies_show_hidden:"Mostrar ocultos",trophies_hide_hidden:"Ocultar spoilers",trophies_empty:"Aún no hay trofeos desbloqueados",trophies_loading:"Cargando trofeos…",trophies_error:"No se pudieron cargar los trofeos",trophy_platinum:"Platino",trophy_gold:"Oro",trophy_silver:"Plata",trophy_bronze:"Bronce"});
+Object.assign(I18N["pt-br"], {trophies_label:"Troféus",trophies_earned:"Conquistados",trophies_locked:"Bloqueados",trophies_hidden:"Troféu oculto",trophies_show_hidden:"Mostrar ocultos",trophies_hide_hidden:"Ocultar spoilers",trophies_empty:"Nenhum troféu conquistado ainda",trophies_loading:"Carregando troféus…",trophies_error:"Não foi possível carregar os troféus",trophy_platinum:"Platina",trophy_gold:"Ouro",trophy_silver:"Prata",trophy_bronze:"Bronze"});
+Object.assign(I18N["zh-cn"], {trophies_label:"奖杯",trophies_earned:"已获得",trophies_locked:"未获得",trophies_hidden:"隐藏奖杯",trophies_show_hidden:"显示隐藏",trophies_hide_hidden:"隐藏剧透",trophies_empty:"尚未解锁任何奖杯",trophies_loading:"正在加载奖杯…",trophies_error:"无法加载奖杯列表",trophy_platinum:"白金",trophy_gold:"黄金",trophy_silver:"白银",trophy_bronze:"青铜"});
 // I18N_END
 Object.assign(I18N["en"], {"sh2_vital_fine":"Fine","sh2_vital_caution":"Caution","sh2_vital_danger":"Danger","sh2_vital_critical":"Critical","sh2_vital_unknown":"Unknown","sh2_condition_label":"Condition","sh2_dossier_label":"Survival Dossier","sh2_vitals_tab":"Vitals & Combat","sh2_pocket_tab":"Pocket & Archive","sh2_diff_unknown":"—","sh2_health_label":"Health","sh2_drinks_label":"Drinks","sh2_syringes_label":"Syringes","sh2_combat_diff_label":"Combat diff.","sh2_puzzle_diff_label":"Puzzle diff.","sh2_weapons_label":"Weapons","sh2_ammo_label":"Loose ammo","sh2_pocket_label":"Pocket","sh2_photos_label":"Polaroids","sh2_memos_label":"Memos","sh2_maps_label":"Maps","sh2_glimpses_label":"Glimpses","sh2_kills_label":"Kills","sh2_distance_label":"Distance"});
 Object.assign(I18N["ru"], {"sh2_vital_fine":"Норма","sh2_vital_caution":"Осторожно","sh2_vital_danger":"Опасно","sh2_vital_critical":"Критично","sh2_vital_unknown":"Неизвестно","sh2_condition_label":"Состояние","sh2_dossier_label":"Досье выжившего","sh2_vitals_tab":"Состояние и бой","sh2_pocket_tab":"Карманы и архив","sh2_diff_unknown":"—","sh2_health_label":"Здоровье","sh2_drinks_label":"Напитки","sh2_syringes_label":"Шприцы","sh2_combat_diff_label":"Боевой","sh2_puzzle_diff_label":"Загадки","sh2_weapons_label":"Оружие","sh2_ammo_label":"Патроны","sh2_pocket_label":"Карманы","sh2_photos_label":"Поляроиды","sh2_memos_label":"Записки","sh2_maps_label":"Карты","sh2_glimpses_label":"Взгляды","sh2_kills_label":"Убийства","sh2_distance_label":"Путь"});
@@ -2047,6 +2054,108 @@ function sh2FmtDur(secs) {
   const hrs = Math.floor(secs / 3600), mins = Math.floor((secs % 3600) / 60);
   return hrs + ":" + String(mins).padStart(2, "0");
 }
+const TROPHY_MODAL_CSS = `.gh-tr-pill{cursor:pointer;pointer-events:auto;border-radius:6px}.gh-tr-pill.gh-tr-focused,.gh-tr-focused{outline:2px solid rgba(255,255,255,.82);outline-offset:2px;background:rgba(255,255,255,.14)!important}.gh-tr-grades-mini{display:flex;gap:6px;margin-top:2px;font-size:10px;opacity:.85}.gh-tr-overlay{position:fixed;inset:0;background:rgba(4,7,11,.84);z-index:8950;display:flex;align-items:center;justify-content:center;pointer-events:auto}.gh-tr-box{background:#0d1219;border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:18px 22px;width:min(760px,92vw);max-height:82vh;display:flex;flex-direction:column;color:#e8eef5;font-size:13px;position:relative;box-sizing:border-box}.gh-tr-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;padding-right:28px}.gh-tr-title{font-size:17px;font-weight:700}.gh-tr-pct{font-size:13px;font-weight:600;color:#9fc5f8;white-space:nowrap}.gh-tr-bar{height:5px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin-bottom:12px}.gh-tr-bar>i{display:block;height:100%;background:linear-gradient(90deg,#62a8ff,#ffd27a)}.gh-tr-grades{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.gh-tr-gchip{padding:4px 9px;border-radius:99px;font-size:11px;font-weight:600;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}.gh-tr-tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}.gh-tr-tab{padding:6px 12px;border-radius:6px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#9fb0c2;cursor:pointer;font-size:12px;pointer-events:auto}.gh-tr-tab.active{background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.28)}.gh-tr-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px}.gh-tr-row{display:flex;align-items:center;gap:12px;padding:9px 11px;border-radius:7px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}.gh-tr-row.locked{opacity:.72}.gh-tr-ico{width:38px;height:38px;border-radius:6px;flex:none;object-fit:cover;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center}.gh-tr-txt{flex:1;min-width:0}.gh-tr-name{font-weight:600;color:#f1f5f9;word-break:break-word}.gh-tr-desc{font-size:12px;color:#98a8b8;margin-top:2px;word-break:break-word}.gh-tr-meta{text-align:right;flex:none;font-size:11px;color:#98a8b8}.gh-tr-close{position:absolute;top:12px;right:14px;background:none;border:none;color:#9fb0c2;font-size:22px;cursor:pointer;line-height:1;padding:2px 7px;border-radius:5px}`;
+const TROPHY_GRADE_COLORS = { platinum: "#b6d8ff", gold: "#ffd27a", silver: "#d5dde8", bronze: "#d99a6c", achievement: "#8fd19e" };
+const TROPHY_GRADE_KEYS = { platinum: "trophy_platinum", gold: "trophy_gold", silver: "trophy_silver", bronze: "trophy_bronze" };
+function TrophyBadgeSvg({ grade }) {
+  const color = TROPHY_GRADE_COLORS[grade] || TROPHY_GRADE_COLORS.achievement;
+  return h("svg", { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", "aria-hidden": true },
+    h("path", { d: "M7 4h10v5a5 5 0 0 1-10 0V4Zm-3 1h3v3a3 3 0 0 1-3-3Zm16 0h-3v3a3 3 0 0 0 3-3ZM12 14v4m-4 2h8", stroke: color, strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round" }));
+}
+function TrophyModal({ appid, name, summary, onClose }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(false);
+  const [tab, setTab] = useState("earned");
+  const [showHidden, setShowHidden] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    call("get_trophies", appid, name || "").then(r => {
+      if (!alive) return;
+      if (r && r.ok) {
+        setData(r);
+        if ((r.unlocked || 0) === 0 && (r.total || 0) > 0) setTab("locked");
+      } else { setError(true); }
+    }).catch(() => { if (alive) setError(true); });
+    return () => { alive = false; };
+  }, [appid, name]);
+  useEffect(() => {
+    const onKey = e => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const FocusEl = (typeof DFL !== "undefined" && DFL?.Focusable) || "div";
+  const all = data?.items || [];
+  const earned = all.filter(x => x.unlocked).sort((a, b) => (b.unlock_time || 0) - (a.unlock_time || 0));
+  const locked = all.filter(x => !x.unlocked);
+  const visible = tab === "earned" ? earned : locked;
+  const shownUnlocked = data ? data.unlocked : (summary?.unlocked || 0);
+  const shownTotal = data ? data.total : (summary?.total || 0);
+  const pct = shownTotal > 0 ? Math.round(shownUnlocked * 100 / shownTotal) : 0;
+  const grades = data?.grades || summary?.grades || {};
+  const isGraded = !!(data ? data.graded : summary?.graded);
+  const scrollInto = e => { try { (e.currentTarget || e.target)?.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (_) {} };
+  const fmtDate = ts => {
+    if (!ts) return "";
+    try { return new Date(ts * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); } catch (_) { return ""; }
+  };
+  return h("div", { className: "gh-tr-overlay", onClick: onClose },
+    h(FocusEl, { className: "gh-tr-box", "flow-children": "column", onCancel: onClose, onClick: e => e.stopPropagation() },
+      h(FocusEl, { className: "gh-tr-close", role: "button", tabIndex: 0, focusClassName: "gh-tr-focused",
+        onActivate: onClose, onCancel: onClose, onClick: onClose, "aria-label": "Close" }, "×"),
+      h("div", { className: "gh-tr-head" },
+        h("div", { className: "gh-tr-title" }, (data?.title || summary?.title || name || t("trophies_label"))),
+        h("div", { className: "gh-tr-pct" }, `${shownUnlocked} / ${shownTotal} · ${pct}%`)),
+      h("div", { className: "gh-tr-bar" }, h("i", { style: { width: `${Math.min(100, pct)}%` } })),
+      isGraded ? h("div", { className: "gh-tr-grades" },
+        ...["platinum", "gold", "silver", "bronze"].map(g => {
+          const st = grades[g];
+          if (!st || !st.total) return null;
+          return h("span", { key: g, className: "gh-tr-gchip", style: { color: TROPHY_GRADE_COLORS[g] } },
+            `${t(TROPHY_GRADE_KEYS[g])}: ${st.got}/${st.total}`);
+        })) : null,
+      h(FocusEl, { className: "gh-tr-tabs", "flow-children": "row" },
+        h(FocusEl, { className: "gh-tr-tab" + (tab === "earned" ? " active" : ""), role: "tab", tabIndex: 0, focusClassName: "gh-tr-focused",
+          onActivate: () => setTab("earned"), onCancel: onClose, onClick: () => setTab("earned") }, `${t("trophies_earned")} (${earned.length})`),
+        h(FocusEl, { className: "gh-tr-tab" + (tab === "locked" ? " active" : ""), role: "tab", tabIndex: 0, focusClassName: "gh-tr-focused",
+          onActivate: () => setTab("locked"), onCancel: onClose, onClick: () => setTab("locked") }, `${t("trophies_locked")} (${locked.length})`),
+        locked.some(x => x.hidden) ? h(FocusEl, { className: "gh-tr-tab", role: "button", tabIndex: 0, focusClassName: "gh-tr-focused",
+          onActivate: () => setShowHidden(v => !v), onCancel: onClose, onClick: () => setShowHidden(v => !v) },
+          showHidden ? t("trophies_hide_hidden") : t("trophies_show_hidden")) : null),
+      error ? h("div", { style: { padding: "18px 4px", color: "#f39c9c" } }, t("trophies_error"))
+      : !data ? h("div", { style: { padding: "18px 4px", color: "#9fb0c2" } }, t("trophies_loading"))
+      : !visible.length ? h("div", { style: { padding: "18px 4px", color: "#9fb0c2" } }, t("trophies_empty"))
+      : h(FocusEl, { className: "gh-tr-list", "flow-children": "column" },
+          ...visible.map((it, idx) => {
+            const masked = !it.unlocked && it.hidden && !showHidden;
+            return h(FocusEl, { key: it.id || idx, className: "gh-tr-row" + (it.unlocked ? "" : " locked"),
+              tabIndex: 0, focusClassName: "gh-tr-focused", onFocus: scrollInto, onGamepadFocus: scrollInto, onCancel: onClose },
+              h("div", { className: "gh-tr-ico" },
+                !masked && it.icon_data_url ? h("img", { src: it.icon_data_url, alt: "", className: "gh-tr-ico" })
+                : h(TrophyBadgeSvg, { grade: it.grade })),
+              h("div", { className: "gh-tr-txt" },
+                h("div", { className: "gh-tr-name" }, masked ? t("trophies_hidden") : it.name),
+                h("div", { className: "gh-tr-desc" }, masked ? "•••" : (it.desc || ""))),
+              h("div", { className: "gh-tr-meta" },
+                isGraded && it.grade && TROPHY_GRADE_KEYS[it.grade]
+                  ? h("div", { style: { color: TROPHY_GRADE_COLORS[it.grade], fontWeight: 600 } }, t(TROPHY_GRADE_KEYS[it.grade])) : null,
+                it.unlocked && it.unlock_time ? h("div", null, fmtDate(it.unlock_time)) : null));
+          }))));
+}
+function TrophyPill({ summary, appid, name }) {
+  const [open, setOpen] = useState(false);
+  const FocusEl = (typeof DFL !== "undefined" && DFL?.Focusable) || "div";
+  const pct = summary.total > 0 ? Math.round(summary.unlocked * 100 / summary.total) : 0;
+  return h("div", { style: { display: "contents" } },
+    h(FocusEl, { className: "gh-fact gh-tr-pill", role: "button", tabIndex: 0, focusClassName: "gh-tr-focused",
+      onActivate: () => setOpen(true), onClick: () => setOpen(true),
+      onKeyDown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(true); } } },
+      h(Icon, { name: "trophy" }),
+      h("div", null,
+        h("div", { className: "gh-fl" }, t("trophies_label")),
+        h("div", { className: "gh-fv" }, `${summary.unlocked} / ${summary.total} · ${pct}%`))),
+    open ? h(TrophyModal, { appid, name, summary, onClose: () => setOpen(false) }) : null);
+}
+
 const SH2_ECG_CSS = `@keyframes sh2EcgPulse{from{stroke-dashoffset:120}to{stroke-dashoffset:0}}.sh2-ecg-wrap{display:flex;align-items:center;gap:9px;cursor:pointer;pointer-events:auto;border-radius:6px}.sh2-ecg-focused,.sh2-dos-focused{outline:2px solid rgba(255,255,255,.78);outline-offset:2px;background:rgba(255,255,255,.12)!important}.sh2-ecg-svg path{stroke-dasharray:120;animation:sh2EcgPulse 1.8s linear infinite}.sh2-ecg-critical .sh2-ecg-svg path{animation-duration:.7s;filter:drop-shadow(0 0 3px #dc2c2c)}.sh2-dos-overlay{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:8900;display:flex;align-items:center;justify-content:center;pointer-events:auto}.sh2-dos-box{background:#0d1117;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:18px 22px;min-width:300px;max-width:460px;max-height:76vh;overflow-y:auto;color:#e4e9ef;font-size:13px;position:relative}.sh2-dos-tabs{display:flex;gap:4px;margin-bottom:14px}.sh2-dos-tab{flex:1;padding:6px 10px;border:1px solid rgba(255,255,255,.12);border-radius:4px;background:rgba(255,255,255,.05);color:#9aa5b1;cursor:pointer;text-align:center;font-size:12px;pointer-events:auto}.sh2-dos-tab.sh2-active{background:rgba(255,255,255,.14);color:#e4e9ef;border-color:rgba(255,255,255,.22)}.sh2-dos-row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06)}.sh2-dos-row:last-child{border-bottom:0}.sh2-dos-lbl{color:#8fa0b0}.sh2-dos-val{font-weight:600;text-align:right;max-width:60%}.sh2-dos-sec{margin-top:12px;margin-bottom:4px;font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:#5a6a7a}.sh2-dos-close{position:absolute;top:10px;right:14px;background:none;border:none;color:#8fa0b0;font-size:20px;cursor:pointer;pointer-events:auto;line-height:1;padding:2px 6px;border-radius:4px}.sh2-dos-title{font-size:14px;font-weight:700;margin-bottom:12px;padding-right:28px}`;
 function Sh2EcgSvg({ hp }) {
   const { color } = sh2VitalMeta(hp);
@@ -2329,6 +2438,8 @@ function GameHubPanel({ appid }) {
     facts.push({ icon: "trophy", label: t("last_achievement"), value: card.universal.last_achievement_name });
   }
   // The backend layout owns chip visibility, including playtime and custom text.
+  if (card.trophies_summary?.total > 0 && card.layout_sections?.achievements !== false)
+    facts.push({ kind: "trophies", summary: card.trophies_summary, appid, name });
   facts.push(...(card.facts || []));
   if (card.sh2_dossier) facts.push({ kind: "sh2_ecg", dossier: card.sh2_dossier });
 
@@ -2349,6 +2460,7 @@ function GameHubPanel({ appid }) {
   return h("div", { ref: rootRef, className: "gh-root", "data-appid": String(appid), "data-progress-state": card?.progress_state || "loading" },
     h("style", null, CSS(accent, !!(block.title || facts.length || detail || card.media?.wall || videoRel))),
     card.sh2_dossier ? h("style", { key: "sh2css" }, SH2_ECG_CSS) : null,
+    card.trophies_summary?.total > 0 ? h("style", { key: "trcss" }, TROPHY_MODAL_CSS) : null,
     card.standalone ? h("style", null, gamePlayCss(card.visual?.accent, appid) + gameCardPaletteCss(card.visual?.palette, appid)) : null,
     bg,
     h("div", { className: "gh-shade" }),
@@ -2400,6 +2512,7 @@ function GameHubPanel({ appid }) {
                   pp.value ? h("span", { className: "gh-ic-v" }, pp.value) : null);
               })))))
         : f.kind === "sh2_ecg" ? h(Sh2EcgPill, { key: i, dossier: f.dossier })
+        : f.kind === "trophies" ? h(TrophyPill, { key: i, summary: f.summary, appid: f.appid, name: f.name })
         : h("div", { key: i, className: "gh-fact" + (f.label === t("last_achievement") ? " gh-wide" : "") }, h(Icon, { name: f.icon }),
             h("div", null, h("div", { className: "gh-fl" }, f.label), h("div", { className: "gh-fv" }, f.value))))) : null);
 }

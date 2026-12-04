@@ -42,13 +42,14 @@ def _sh2_strip_icons(obj):
     return obj
 DEFAULTS = {"hide_duplicate_playtime": False, "max_visible_facts": 0, "library_tabs": False, "home_installed_first": True, "home_live": True, "home_music": True, "live_bg": "always", "hub_music": True, "game_bg": {}, "brightness_bar": True,
             "hide_launch_notice": True, "music_provider": "continue", "sfw_mode": False, "sfw_hidden_appids": [],
-            "tekken_wavu_enabled": False, "tekken_id": ""}
+            "tekken_wavu_enabled": False, "tekken_id": "", "ra_enabled": False, "trophy_sound_enabled": False}
 STANDALONE_DEFAULTS = {"library_tabs": False, "standalone": True, "preset": "light", "bg_source": "steam", "game_source": {},
                        "disk_limit_gb": 2, "youtube_consent": False, "recording_enabled": False,
                        "theme_music_consent": False, "home_music": False, "hub_music": False,
                        "home_installed_first": False, "hide_launch_notice": False, "music_provider": "auto",
                        "universal_steam_facts": True, "universal_screenshot": True,
-                       "sfw_mode": False, "sfw_hidden_appids": [], "tekken_wavu_enabled": False, "tekken_id": ""}
+                       "sfw_mode": False, "sfw_hidden_appids": [], "tekken_wavu_enabled": False, "tekken_id": "",
+                       "ra_enabled": False, "trophy_sound_enabled": False}
 BG_MODES = ("auto", "trailer", "gameplay", "image", "steam")
 BG_SOURCES = ("steam", "youtube", "recording")
 
@@ -112,6 +113,24 @@ class Plugin:
         decky.logger.info("Continue?: старт, данные в %s", DATA)
         import reader_sandbox
         decky.logger.info("Continue?: reader sandbox %s", reader_sandbox.status())
+        self._trophy_watcher = None
+        if s.get("trophy_sound_enabled") is True:
+            self._sync_trophy_watcher(True)
+
+    def _sync_trophy_watcher(self, enabled):
+        try:
+            import trophy_watcher
+            cur = getattr(self, "_trophy_watcher", None)
+            if enabled:
+                if cur is None:
+                    cur = trophy_watcher.TrophyWatcher(DATA)
+                    self._trophy_watcher = cur
+                cur.start()
+            elif cur is not None:
+                cur.stop()
+                self._trophy_watcher = None
+        except Exception:
+            pass
 
     async def _unload(self):
         self._stopping = True
@@ -121,6 +140,10 @@ class Plugin:
         lan = getattr(self, "_lan_sync", None)
         if lan is not None:
             lan.stop()
+        tw = getattr(self, "_trophy_watcher", None)
+        if tw is not None:
+            tw.stop()
+            self._trophy_watcher = None
 
     # ───── настройки ─────
     def _settings_path(self):
@@ -168,6 +191,14 @@ class Plugin:
         settings["sfw_mode"] = settings.get("sfw_mode") is True
         settings["tekken_wavu_enabled"] = settings.get("tekken_wavu_enabled") is True
         settings["tekken_id"] = tekken_wavu.normalize_polaris_id(settings.get("tekken_id")) or ""
+        settings["ra_enabled"] = settings.get("ra_enabled") is True
+        settings["trophy_sound_enabled"] = settings.get("trophy_sound_enabled") is True
+        try:
+            import local_trophies
+            ra_user, ra_key = local_trophies.load_ra_credentials(DATA)
+            settings["ra_configured"] = bool(ra_user and ra_key)
+        except Exception:
+            settings["ra_configured"] = False
         hidden = settings.get("sfw_hidden_appids")
         settings["sfw_hidden_appids"] = [x for x in hidden[:10000] if valid_appid(x)] if isinstance(hidden, list) else []
         if self._is_standalone():
@@ -221,6 +252,8 @@ class Plugin:
         except OSError as e:
             decky.logger.warning("settings: %s", type(e).__name__)
             s["write_error"] = e.strerror or type(e).__name__
+        if key == "trophy_sound_enabled":
+            self._sync_trophy_watcher(bool(value))
         return s
 
     @staticmethod
@@ -229,7 +262,7 @@ class Plugin:
             return False
         if key == "max_visible_facts":
             return type(value) is int and value in (0, 3, 5)
-        if key in ("hide_duplicate_playtime", "tekken_wavu_enabled"):
+        if key in ("hide_duplicate_playtime", "tekken_wavu_enabled", "ra_enabled", "trophy_sound_enabled"):
             return type(value) is bool
         if key == "tekken_id":
             return (isinstance(value, str) and len(value) <= 24
@@ -957,6 +990,24 @@ class Plugin:
             universal.pop('screenshot_mtime', None)
             universal.pop('screenshot_source', None)
         result = card_layout.apply_card_layout(ui_i18n.translate_card(card), appid, DATA, current)
+        if isinstance(result, dict) and not result.get('sfw_hidden'):
+            try:
+                import local_trophies
+                _tr_summary = await asyncio.get_running_loop().run_in_executor(
+                    None,
+                    lambda: local_trophies.get_trophies(
+                        DATA,
+                        appid,
+                        shortcut_info=shortcut_info,
+                        display_name=name or (hub or {}).get("name") or "",
+                        include_items=False,
+                        ra_enabled=current.get("ra_enabled") is True,
+                    ),
+                )
+                if isinstance(_tr_summary, dict) and _tr_summary.get("total", 0) > 0:
+                    result["trophies_summary"] = _tr_summary
+            except Exception:
+                pass
         if isinstance(result, dict) and not result.get('sfw_hidden') and int(appid) == 2124490:
             if local and not local.get('error'):
                 _raw_dos = (local.get('save') or {}).get('progress', {}).get('sh2_dossier')
@@ -1064,6 +1115,53 @@ class Plugin:
             )
         except (ValueError, TypeError, OverflowError, OSError):
             return {"ok": False, "error": "import_failed"}
+
+    async def get_trophies(self, appid, name=""):
+        """Return full local/emulator trophy list (RPCS3, shadPS4, local pack, opt-in RA)."""
+        aid = _appid(appid)
+        if aid is None:
+            return {"ok": False, "error": "invalid_appid"}
+        try:
+            settings = await self.get_settings()
+            if settings.get("sfw_mode") is True and self._adult_game(aid, settings):
+                return {"ok": False, "error": "sfw_hidden"}
+            import local_trophies
+            import non_steam_resolver
+            nm = name if isinstance(name, str) else ""
+            info = await asyncio.get_running_loop().run_in_executor(
+                None,
+                lambda: non_steam_resolver.resolve_shortcut(
+                    aid, name=nm, data_dir=DATA, known_reader_appids=set(deck_saves.READERS)
+                ),
+            )
+            data = await asyncio.get_running_loop().run_in_executor(
+                None,
+                lambda: local_trophies.get_trophies(
+                    DATA,
+                    aid,
+                    shortcut_info=info,
+                    display_name=nm or info.get("display_name") or "",
+                    include_items=True,
+                    ra_enabled=settings.get("ra_enabled") is True,
+                ),
+            )
+            if not data:
+                return {"ok": False, "error": "not_found"}
+            return {"ok": True, **data}
+        except (ValueError, TypeError, OSError):
+            return {"ok": False, "error": "read_failed"}
+
+    async def set_ra_credentials(self, username="", api_key=""):
+        """Store or clear opt-in RetroAchievements credentials locally (never exported)."""
+        if not isinstance(username, str) or not isinstance(api_key, str):
+            return {"ok": False, "error": "invalid_credentials"}
+        try:
+            import local_trophies
+            return await asyncio.get_running_loop().run_in_executor(
+                None, lambda: local_trophies.save_ra_credentials(DATA, username, api_key)
+            )
+        except (ValueError, TypeError, OSError):
+            return {"ok": False, "error": "invalid_credentials"}
 
     async def get_non_steam_link(self, appid, name=""):
         """Return resolved Non-Steam / emulator metadata and any user-configured link."""
