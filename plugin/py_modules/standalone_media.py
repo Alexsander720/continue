@@ -80,7 +80,7 @@ def _clean_child_env(environ=None, *, runtime_dirs=()):
         else:
             try:
                 from ddsaves._common import deck_home  # type: ignore
-                env['HOME'] = str(deck_home())
+                env['HOME'] = deck_home().as_posix()
             except Exception:
                 env['HOME'] = '/home/deck'
     env['LANG'] = 'C.UTF-8'

@@ -3,6 +3,7 @@ const PC = { deckH: 534, footer: 0, playBar: 80, barGap: 12 };
 Object.assign(I18N.en, { pc_continue: 'Continue', preset: 'Appearance mode', preset_desc: 'Light: no Home video. Balanced: backgrounds up to 720p. Maximum: up to 1080p.' });
 Object.assign(I18N.ru, { pc_continue: 'Продолжить', preset: 'Режим оформления', preset_desc: 'Лёгкий: без видео на главной. Сбалансированный: фоны до 720p. Максимум: до 1080p.' });
 Object.assign(I18N.uk, { pc_continue: 'Продовжити', preset: 'Режим оформлення', preset_desc: 'Легкий: без відео на головній. Збалансований: тло до 720p. Максимум: до 1080p.' });
+for (const _l of ['de', 'es', 'pt-br', 'zh-cn']) I18N[_l] = I18N[_l] || {};
 Object.assign(I18N.de, { pc_continue: 'Fortsetzen', preset: 'Darstellungsmodus', preset_desc: 'Leicht: kein Startseiten-Video. Ausgewogen: Hintergründe bis 720p. Maximum: bis 1080p.' });
 Object.assign(I18N.es, { pc_continue: 'Continuar', preset: 'Modo visual', preset_desc: 'Ligero: sin vídeo en Inicio. Equilibrado: fondos hasta 720p. Máximo: hasta 1080p.' });
 Object.assign(I18N['pt-br'], { pc_continue: 'Continuar', preset: 'Modo visual', preset_desc: 'Leve: sem vídeo no Início. Equilibrado: fundos até 720p. Máximo: até 1080p.' });

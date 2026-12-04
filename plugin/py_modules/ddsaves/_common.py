@@ -136,6 +136,8 @@ def _stat_is_link(st) -> bool:
 
 def _is_link_or_reparse(path: Path) -> bool:
     try:
+        if path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction()):
+            return True
         st = os.lstat(path)
     except OSError:
         return False
@@ -181,6 +183,8 @@ def newest(paths: Iterable[Path]) -> Optional[Path]:
                 parent_linked = _linked_path(parent)
                 checked_parents[parent] = parent_linked
             if parent_linked:
+                continue
+            if abs_p.is_symlink() or (hasattr(abs_p, "is_junction") and abs_p.is_junction()):
                 continue
             st = os.lstat(abs_p)
             if _stat_is_link(st):
