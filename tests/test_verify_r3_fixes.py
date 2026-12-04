@@ -35,17 +35,30 @@ class VerifyR3FixesTests(unittest.TestCase):
             self.assertIsInstance(res, dict)
             self.assertEqual(res["facts"], [])
 
-        # 2. 28-level diamond DAG bomb (2^28 virtual paths) must resolve in O(N) (<0.2s)
+        # 2. 28-level diamond DAG bomb (2^28 virtual paths) must fail fast in O(N) (<0.2s)
+        #    before downstream json.dumps()/deepcopy() can hit MemoryError (R6-Bug 1),
+        #    while a bounded legal diamond still resolves and serializes cleanly.
         r = _nrbf.Reader(b"")
         r.objects[28] = {"leaf": 42}
         for k in range(27, -1, -1):
             r.objects[k] = [{"__ref__": k + 1}, {"__ref__": k + 1}]
         t0 = time.perf_counter()
-        resolved = r.resolve(r.objects[0])
+        with self.assertRaisesRegex(ValueError, "expanded tree size limit"):
+            r.resolve({"__ref__": 0})
+        elapsed_ms = (time.perf_counter() - t0) * 1000
+        self.assertLess(elapsed_ms, 200.0)
+
+        r_ok = _nrbf.Reader(b"")
+        r_ok.objects[10] = {"leaf": 42}
+        for k in range(9, -1, -1):
+            r_ok.objects[k] = [{"__ref__": k + 1}, {"__ref__": k + 1}]
+        t0 = time.perf_counter()
+        resolved = r_ok.resolve({"__ref__": 0})
         elapsed_ms = (time.perf_counter() - t0) * 1000
         self.assertLess(elapsed_ms, 200.0)
         self.assertIsInstance(resolved, list)
         self.assertEqual(len(resolved), 2)
+        self.assertIn('"leaf": 42', json.dumps(resolved))
 
         # 3. Cycles still return {'__cycle__': oid} cleanly
         cyc = _nrbf.Reader(b"")
