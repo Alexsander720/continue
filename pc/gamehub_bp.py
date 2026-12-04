@@ -506,6 +506,7 @@ class Backend:
               'get_card_fields', 'get_pc_media_status', 'media_job_status', 'update_music_loader',
               'get_resume_note', 'get_resume_entry', 'set_resume_note', 'get_universal_facts', 'get_universal_screenshot', 'collect_save_request_bundle',
               'export_profile', 'import_profile', 'export_profile_file', 'import_latest_profile',
+              'lan_share_start', 'lan_share_status', 'lan_share_stop', 'lan_receive_profile',
               'refresh_tekken_wavu'}
 
     def __init__(self, config):

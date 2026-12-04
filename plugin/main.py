@@ -19,6 +19,7 @@ import ui_i18n
 import tekken_wavu
 import card_layout
 import profile_sync
+import lan_sync
 from sfw import is_adult_game, valid_appid
 from hltb import HLTB
 from resume_notes import ResumeNotes
@@ -117,6 +118,9 @@ class Plugin:
         manager = getattr(self, "_standalone_media", None)
         if manager is not None:
             manager.cancel()
+        lan = getattr(self, "_lan_sync", None)
+        if lan is not None:
+            lan.stop()
 
     # ───── настройки ─────
     def _settings_path(self):
@@ -981,6 +985,47 @@ class Plugin:
                 ),
             )
         except (ValueError, FileNotFoundError, OSError):
+            return {"ok": False, "error": "import_failed"}
+
+    def _get_lan_sync(self):
+        mgr = getattr(self, "_lan_sync", None)
+        if mgr is None:
+            mgr = lan_sync.LanSyncManager()
+            self._lan_sync = mgr
+        return mgr
+
+    async def lan_share_start(self, ttl_seconds=180):
+        """Start an opt-in temporary PIN-authenticated local Wi-Fi profile share."""
+        try:
+            ttl = int(ttl_seconds) if isinstance(ttl_seconds, (int, float)) and not isinstance(ttl_seconds, bool) else 180
+            return await asyncio.get_running_loop().run_in_executor(
+                None, lambda: self._get_lan_sync().start(DATA, ttl_seconds=ttl)
+            )
+        except (ValueError, OSError):
+            return {"ok": False, "active": False, "error": "share_failed"}
+
+    async def lan_share_status(self):
+        return self._get_lan_sync().status()
+
+    async def lan_share_stop(self):
+        return self._get_lan_sync().stop()
+
+    async def lan_receive_profile(self, address, pin, mode="merge", dry_run=True, expected_sha256=None):
+        """Preview (dry_run=True) or apply a portable profile from a PIN-authenticated local LAN peer."""
+        try:
+            sha = expected_sha256 if isinstance(expected_sha256, str) and expected_sha256 else None
+            return await asyncio.get_running_loop().run_in_executor(
+                None,
+                lambda: lan_sync.receive_profile_from_lan(
+                    DATA,
+                    address,
+                    pin,
+                    mode=mode if isinstance(mode, str) else "merge",
+                    dry_run=bool(dry_run),
+                    expected_sha256=sha,
+                ),
+            )
+        except (ValueError, OSError):
             return {"ok": False, "error": "import_failed"}
 
     async def get_resume_note(self, appid):

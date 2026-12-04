@@ -1139,6 +1139,13 @@ Object.assign(I18N.de, {profile_sync_title:"Profil-Sync (PC ↔ Deck)",profile_s
 Object.assign(I18N.es, {profile_sync_title:"Sincronizar perfil (PC ↔ Deck)",profile_sync_desc:"Exporta o fusiona notas personales y diseños de tarjetas vía Desktop/Downloads. Nunca incluye guardados, Steam ID ni claves.",profile_export:"Exportar perfil (JSON)",profile_import:"Importar perfil más reciente (fusionar)",profile_import_confirm:"Aplicar fusión",profile_exported:"Guardado en {0}/{1} ({2} notas, {3} diseños).",profile_preview:"Listo para fusionar {0}/{1}: {2} notas, {3} diseños por añadir/actualizar.",profile_imported:"Se fusionaron {0} notas y {1} diseños.",profile_not_found:"No se encontró continue-profile*.json en Desktop ni en Downloads.",profile_changed:"El archivo de perfil cambió tras la vista previa: pulsa Importar de nuevo.",profile_failed:"No se pudo sincronizar el perfil. Revisa Desktop/Downloads y el archivo JSON."});
 Object.assign(I18N["pt-br"], {profile_sync_title:"Sincronizar perfil (PC ↔ Deck)",profile_sync_desc:"Exporta ou mescla notas pessoais e layouts de cartões via Desktop/Downloads. Saves, Steam IDs e chaves nunca são incluídos.",profile_export:"Exportar perfil (JSON)",profile_import:"Importar perfil mais recente (mesclar)",profile_import_confirm:"Aplicar mesclagem",profile_exported:"Salvo em {0}/{1} ({2} notas, {3} layouts).",profile_preview:"Pronto para mesclar {0}/{1}: {2} notas, {3} layouts para adicionar/atualizar.",profile_imported:"{0} notas e {1} layouts mesclados.",profile_not_found:"Nenhum continue-profile*.json encontrado em Desktop ou Downloads.",profile_changed:"O arquivo de perfil mudou após a prévia — clique em Importar novamente.",profile_failed:"Não foi possível sincronizar o perfil. Verifique Desktop/Downloads e o arquivo JSON."});
 Object.assign(I18N["zh-cn"], {profile_sync_title:"配置同步（PC ↔ Deck）",profile_sync_desc:"通过 Desktop/Downloads 导出或合并个人备注与卡片布局。绝不包含存档、Steam ID 或密钥。",profile_export:"导出配置 (JSON)",profile_import:"导入最新配置（合并）",profile_import_confirm:"确认合并",profile_exported:"已保存至 {0}/{1}（{2} 条备注，{3} 个布局）。",profile_preview:"准备合并 {0}/{1}：新增/更新 {2} 条备注、{3} 个布局。",profile_imported:"已合并 {0} 条备注和 {1} 个布局。",profile_not_found:"在 Desktop 或 Downloads 中未找到 continue-profile*.json。",profile_changed:"预览后配置文件已更改，请重新点击导入。",profile_failed:"配置同步失败，请检查 Desktop/Downloads 和 JSON 文件。"});
+Object.assign(I18N.en, {lan_share:"Share over Wi-Fi",lan_stop:"Stop Wi-Fi share",lan_receive:"Receive over Wi-Fi",lan_sharing_info:"Wi-Fi ready — Address: {0} · PIN: {1} (expires in ~{2}s)",lan_addr_label:"Device address (IP:port)",lan_pin_label:"6-digit PIN",lan_preview_btn:"Preview from Wi-Fi",lan_preview_msg:"Wi-Fi {0}: ready to merge {1} notes, {2} layouts.",lan_err_addr:"Enter the local IP:port shown on the other device.",lan_err_pin:"Invalid 6-digit PIN.",lan_err_locked:"Too many wrong PIN attempts — sharing stopped on the sender.",lan_err_expired:"Wi-Fi share expired or already used. Start sharing again.",lan_err_unreachable:"Could not reach device on local Wi-Fi. Check IP:port and firewall."});
+Object.assign(I18N.ru, {lan_share:"Поделиться по Wi-Fi",lan_stop:"Остановить раздачу",lan_receive:"Принять по Wi-Fi",lan_sharing_info:"Wi-Fi готов — Адрес: {0} · PIN: {1} (активно ~{2}с)",lan_addr_label:"Адрес устройства (IP:порт)",lan_pin_label:"6-значный PIN",lan_preview_btn:"Проверить по Wi-Fi",lan_preview_msg:"Wi-Fi {0}: готово к слиянию заметок — {1}, раскладок — {2}.",lan_err_addr:"Введи локальный IP:порт, показанный на другом устройстве.",lan_err_pin:"Неверный 6-значный PIN.",lan_err_locked:"Слишком много неверных PIN — раздача на отправителе остановлена.",lan_err_expired:"Раздача по Wi-Fi истекла или уже использована. Запусти её снова.",lan_err_unreachable:"Не удалось подключиться по Wi-Fi. Проверь IP:порт и фаервол."});
+Object.assign(I18N.uk, {lan_share:"Поділитися по Wi-Fi",lan_stop:"Зупинити роздачу",lan_receive:"Прийняти по Wi-Fi",lan_sharing_info:"Wi-Fi готовий — Адреса: {0} · PIN: {1} (активно ~{2}с)",lan_addr_label:"Адреса пристрою (IP:порт)",lan_pin_label:"6-значний PIN",lan_preview_btn:"Перевірити по Wi-Fi",lan_preview_msg:"Wi-Fi {0}: готово до злиття нотаток — {1}, розкладок — {2}.",lan_err_addr:"Введи локальну адресу IP:порт з іншого пристрою.",lan_err_pin:"Невірний 6-значний PIN.",lan_err_locked:"Забагато хибних PIN — роздачу на відправнику зупинено.",lan_err_expired:"Роздача по Wi-Fi завершилась або вже використана. Запусти її знову.",lan_err_unreachable:"Не вдалося підключитися по Wi-Fi. Перевір IP:порт і фаєрвол."});
+Object.assign(I18N.de, {lan_share:"Über WLAN teilen",lan_stop:"WLAN-Freigabe stoppen",lan_receive:"Über WLAN empfangen",lan_sharing_info:"WLAN bereit — Adresse: {0} · PIN: {1} (läuft in ~{2}s ab)",lan_addr_label:"Geräteadresse (IP:Port)",lan_pin_label:"6-stellige PIN",lan_preview_btn:"Per WLAN prüfen",lan_preview_msg:"WLAN {0}: bereit zum Zusammenführen von {1} Notizen, {2} Layouts.",lan_err_addr:"Gib die lokale IP:Port-Adresse des anderen Geräts ein.",lan_err_pin:"Ungültige 6-stellige PIN.",lan_err_locked:"Zu viele falsche PIN-Versuche — Freigabe beendet.",lan_err_expired:"WLAN-Freigabe abgelaufen oder bereits genutzt. Neu starten.",lan_err_unreachable:"Gerät im lokalen WLAN nicht erreichbar. Prüfe IP:Port und Firewall."});
+Object.assign(I18N.es, {lan_share:"Compartir por Wi-Fi",lan_stop:"Detener Wi-Fi",lan_receive:"Recibir por Wi-Fi",lan_sharing_info:"Wi-Fi listo — Dirección: {0} · PIN: {1} (caduca en ~{2}s)",lan_addr_label:"Dirección del dispositivo (IP:puerto)",lan_pin_label:"PIN de 6 dígitos",lan_preview_btn:"Vista previa por Wi-Fi",lan_preview_msg:"Wi-Fi {0}: listo para fusionar {1} notas y {2} diseños.",lan_err_addr:"Introduce la dirección local IP:puerto mostrada en el otro dispositivo.",lan_err_pin:"PIN de 6 dígitos no válido.",lan_err_locked:"Demasiados intentos erróneos: envío bloqueado en el origen.",lan_err_expired:"La sesión Wi-Fi caducó o ya se usó. Compártela de nuevo.",lan_err_unreachable:"No se pudo conectar por Wi-Fi local. Revisa IP:puerto y firewall."});
+Object.assign(I18N["pt-br"], {lan_share:"Compartilhar via Wi-Fi",lan_stop:"Parar Wi-Fi",lan_receive:"Receber via Wi-Fi",lan_sharing_info:"Wi-Fi pronto — Endereço: {0} · PIN: {1} (expira em ~{2}s)",lan_addr_label:"Endereço do dispositivo (IP:porta)",lan_pin_label:"PIN de 6 dígitos",lan_preview_btn:"Pré-visualizar via Wi-Fi",lan_preview_msg:"Wi-Fi {0}: pronto para mesclar {1} notas e {2} layouts.",lan_err_addr:"Digite o endereço local IP:porta exibido no outro dispositivo.",lan_err_pin:"PIN de 6 dígitos inválido.",lan_err_locked:"Muitas tentativas incorretas — compartilhamento encerrado.",lan_err_expired:"Sessão Wi-Fi expirada ou já usada. Compartilhe novamente.",lan_err_unreachable:"Não foi possível conectar no Wi-Fi local. Verifique IP:porta e firewall."});
+Object.assign(I18N["zh-cn"], {lan_share:"通过 Wi-Fi 分享",lan_stop:"停止 Wi-Fi 分享",lan_receive:"通过 Wi-Fi 接收",lan_sharing_info:"Wi-Fi 已就绪 — 地址：{0} · PIN：{1}（约 {2} 秒后过期）",lan_addr_label:"设备地址 (IP:端口)",lan_pin_label:"6 位 PIN 码",lan_preview_btn:"从 Wi-Fi 预览",lan_preview_msg:"Wi-Fi {0}：准备合并 {1} 条备注、{2} 个布局。",lan_err_addr:"请输入另一台设备上显示的局域网 IP:端口。",lan_err_pin:"6 位 PIN 码无效。",lan_err_locked:"PIN 码错误次数过多，发送端已停止分享。",lan_err_expired:"Wi-Fi 分享已过期或已使用，请重新开启。",lan_err_unreachable:"无法连接到局域网设备，请检查 IP:端口和防火墙。"});
 // I18N_END
 Object.assign(I18N["en"], {"sh2_vital_fine":"Fine","sh2_vital_caution":"Caution","sh2_vital_danger":"Danger","sh2_vital_critical":"Critical","sh2_vital_unknown":"Unknown","sh2_condition_label":"Condition","sh2_dossier_label":"Survival Dossier","sh2_vitals_tab":"Vitals & Combat","sh2_pocket_tab":"Pocket & Archive","sh2_diff_unknown":"—","sh2_health_label":"Health","sh2_drinks_label":"Drinks","sh2_syringes_label":"Syringes","sh2_combat_diff_label":"Combat diff.","sh2_puzzle_diff_label":"Puzzle diff.","sh2_weapons_label":"Weapons","sh2_ammo_label":"Loose ammo","sh2_pocket_label":"Pocket","sh2_photos_label":"Polaroids","sh2_memos_label":"Memos","sh2_maps_label":"Maps","sh2_glimpses_label":"Glimpses","sh2_kills_label":"Kills","sh2_distance_label":"Distance"});
 Object.assign(I18N["ru"], {"sh2_vital_fine":"Норма","sh2_vital_caution":"Осторожно","sh2_vital_danger":"Опасно","sh2_vital_critical":"Критично","sh2_vital_unknown":"Неизвестно","sh2_condition_label":"Состояние","sh2_dossier_label":"Досье выжившего","sh2_vitals_tab":"Состояние и бой","sh2_pocket_tab":"Карманы и архив","sh2_diff_unknown":"—","sh2_health_label":"Здоровье","sh2_drinks_label":"Напитки","sh2_syringes_label":"Шприцы","sh2_combat_diff_label":"Боевой","sh2_puzzle_diff_label":"Загадки","sh2_weapons_label":"Оружие","sh2_ammo_label":"Патроны","sh2_pocket_label":"Карманы","sh2_photos_label":"Поляроиды","sh2_memos_label":"Записки","sh2_maps_label":"Карты","sh2_glimpses_label":"Взгляды","sh2_kills_label":"Убийства","sh2_distance_label":"Путь"});
@@ -3143,18 +3150,42 @@ function safeProfileLoc(loc) {
 function safeCount(n) {
   return Number.isSafeInteger(n) && n >= 0 ? n : 0;
 }
+function safeLanAddr(addr) {
+  return /^\d{1,3}(?:\.\d{1,3}){3}:\d{4,5}$/.test(addr || "") ? addr : "";
+}
+function safeLanPin(pin) {
+  return /^\d{6}$/.test(pin || "") ? pin : "";
+}
+function lanErrText(code) {
+  if (code === "invalid_address") return t("lan_err_addr");
+  if (code === "invalid_pin") return t("lan_err_pin");
+  if (code === "locked") return t("lan_err_locked");
+  if (code === "expired") return t("lan_err_expired");
+  if (code === "unreachable") return t("lan_err_unreachable");
+  if (code === "profile_changed") return t("profile_changed");
+  return t("profile_failed");
+}
 function ProfileSyncControls({ pcStyle = false } = {}) {
   useLanguage();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [isErr, setIsErr] = useState(false);
   const [preview, setPreview] = useState(null);
+  const [lanShare, setLanShare] = useState(null);
+  const [lanOpen, setLanOpen] = useState(false);
+  const [lanAddr, setLanAddr] = useState("");
+  const [lanPin, setLanPin] = useState("");
+  const [lanPreview, setLanPreview] = useState(null);
   const mounted = useRef(true);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useEffect(() => {
+    mounted.current = true;
+    call("lan_share_status").then(r => { if (mounted.current && r?.active) setLanShare(r); }).catch(() => {});
+    return () => { mounted.current = false; };
+  }, []);
 
   const doExport = async () => {
     if (busy) return;
-    setBusy(true); setPreview(null); setStatus(""); setIsErr(false);
+    setBusy(true); setPreview(null); setLanPreview(null); setStatus(""); setIsErr(false);
     try {
       const r = await call("export_profile_file");
       if (!mounted.current) return;
@@ -3171,7 +3202,7 @@ function ProfileSyncControls({ pcStyle = false } = {}) {
 
   const doPreviewImport = async () => {
     if (busy) return;
-    setBusy(true); setPreview(null); setStatus(""); setIsErr(false);
+    setBusy(true); setPreview(null); setLanPreview(null); setStatus(""); setIsErr(false);
     try {
       const r = await call("import_latest_profile", "merge", true);
       if (!mounted.current) return;
@@ -3217,6 +3248,78 @@ function ProfileSyncControls({ pcStyle = false } = {}) {
     } finally { if (mounted.current) setBusy(false); }
   };
 
+  const doLanStart = async () => {
+    if (busy) return;
+    setBusy(true); setPreview(null); setLanPreview(null); setStatus(""); setIsErr(false);
+    try {
+      const r = await call("lan_share_start");
+      if (!mounted.current) return;
+      if (r?.ok && r?.active) {
+        setLanShare(r);
+        setStatus(t("lan_sharing_info", safeLanAddr(r.address), safeLanPin(r.pin), safeCount(r.expires_in)));
+      } else {
+        setIsErr(true); setStatus(t("profile_failed"));
+      }
+    } catch {
+      if (mounted.current) { setIsErr(true); setStatus(t("profile_failed")); }
+    } finally { if (mounted.current) setBusy(false); }
+  };
+
+  const doLanStop = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await call("lan_share_stop");
+      if (mounted.current) { setLanShare(null); setStatus(""); setIsErr(false); }
+    } catch {} finally { if (mounted.current) setBusy(false); }
+  };
+
+  const doLanPreview = async () => {
+    if (busy) return;
+    setBusy(true); setPreview(null); setLanPreview(null); setStatus(""); setIsErr(false);
+    try {
+      const r = await call("lan_receive_profile", lanAddr.trim(), lanPin.trim(), "merge", true, null);
+      if (!mounted.current) return;
+      if (r?.ok) {
+        const notesDelta = safeCount(r.notes_added) + safeCount(r.notes_updated);
+        const layoutsDelta = safeCount(r.layouts_added) + safeCount(r.layouts_updated);
+        setLanPreview(r);
+        setStatus(t("lan_preview_msg", safeLanAddr(r.peer), notesDelta, layoutsDelta));
+      } else {
+        setIsErr(true); setStatus(lanErrText(r?.error));
+      }
+    } catch {
+      if (mounted.current) { setIsErr(true); setStatus(t("lan_err_unreachable")); }
+    } finally { if (mounted.current) setBusy(false); }
+  };
+
+  const doLanConfirm = async () => {
+    if (busy) return;
+    setBusy(true); setStatus(""); setIsErr(false);
+    try {
+      const expectedSha = typeof lanPreview?.sha256 === "string" ? lanPreview.sha256 : null;
+      const r = await call("lan_receive_profile", lanAddr.trim(), lanPin.trim(), "merge", false, expectedSha);
+      if (!mounted.current) return;
+      setLanPreview(null);
+      if (r?.ok) {
+        const notesDelta = safeCount(r.notes_added) + safeCount(r.notes_updated);
+        const layoutsDelta = safeCount(r.layouts_added) + safeCount(r.layouts_updated);
+        setLanOpen(false); setLanPin("");
+        setStatus(t("profile_imported", notesDelta, layoutsDelta));
+        sourceListeners.forEach(f => { try { f(null); } catch {} });
+      } else {
+        setIsErr(true); setStatus(lanErrText(r?.error));
+      }
+    } catch {
+      if (mounted.current) { setLanPreview(null); setIsErr(true); setStatus(t("lan_err_unreachable")); }
+    } finally { if (mounted.current) setBusy(false); }
+  };
+
+  const lanInput = (label, value, setVal, placeholder, maxLength) => h(DFL.TextField || "input", {
+    label, "aria-label": label, placeholder, value, maxLength, disabled: busy, autoComplete: "off", spellCheck: false,
+    onChange: e => setVal(typeof e === "string" ? e : e?.target?.value || ""),
+  });
+
   if (pcStyle) {
     const mkBtn = (label, fn, primary = false) => h(DFL.Focusable, {
       className: "cps-btn" + (primary ? " primary" : ""), role: "button", tabIndex: 0,
@@ -3226,7 +3329,18 @@ function ProfileSyncControls({ pcStyle = false } = {}) {
       h("div", { className: "cps-label" }, t("profile_sync_title"), h("small", null, t("profile_sync_desc"))),
       h(DFL.Focusable, { className: "cps-choices", "flow-children": "row" },
         mkBtn(t("profile_export"), doExport),
-        mkBtn(t("profile_import"), doPreviewImport)),
+        mkBtn(t("profile_import"), doPreviewImport),
+        lanShare?.active ? mkBtn(t("lan_stop"), doLanStop) : mkBtn(t("lan_share"), doLanStart),
+        mkBtn(t("lan_receive"), () => { setLanOpen(o => !o); setLanPreview(null); })),
+      lanShare?.active ? h("div", { className: "cps-status", role: "status" },
+        t("lan_sharing_info", safeLanAddr(lanShare.address), safeLanPin(lanShare.pin), safeCount(lanShare.expires_in))) : null,
+      lanOpen ? h("div", { style: { marginTop: "10px" } },
+        lanInput(t("lan_addr_label"), lanAddr, setLanAddr, "IP:54321", 32),
+        lanInput(t("lan_pin_label"), lanPin, setLanPin, "123456", 12),
+        h(DFL.Focusable, { className: "cps-choices", "flow-children": "row" },
+          mkBtn(t("lan_preview_btn"), doLanPreview, !lanPreview),
+          lanPreview ? mkBtn(t("profile_import_confirm"), doLanConfirm, true) : null,
+          mkBtn(t("dialog_cancel"), () => { setLanOpen(false); setLanPreview(null); }))) : null,
       preview ? h(DFL.Focusable, { className: "cps-choices", "flow-children": "row" },
         mkBtn(t("profile_import_confirm"), doConfirmImport, true),
         mkBtn(t("dialog_cancel"), () => { setPreview(null); setStatus(""); setIsErr(false); })) : null,
@@ -3238,6 +3352,17 @@ function ProfileSyncControls({ pcStyle = false } = {}) {
       description: t("profile_sync_desc") }, t("profile_export"))),
     h(DFL.PanelSectionRow, null, h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: doPreviewImport },
       t("profile_import"))),
+    h(DFL.PanelSectionRow, null, h(DFL.ButtonItem, { layout: "below", disabled: busy,
+      onClick: lanShare?.active ? doLanStop : doLanStart }, lanShare?.active ? t("lan_stop") : t("lan_share"))),
+    lanShare?.active ? h(DFL.PanelSectionRow, null, h("div", { role: "status", style: { fontSize: "12px", lineHeight: "1.4", color: "#cfe0f0" } },
+      t("lan_sharing_info", safeLanAddr(lanShare.address), safeLanPin(lanShare.pin), safeCount(lanShare.expires_in)))) : null,
+    h(DFL.PanelSectionRow, null, h(DFL.ButtonItem, { layout: "below", disabled: busy,
+      onClick: () => { setLanOpen(o => !o); setLanPreview(null); } }, t("lan_receive"))),
+    lanOpen ? h(React.Fragment, null,
+      h(DFL.PanelSectionRow, null, lanInput(t("lan_addr_label"), lanAddr, setLanAddr, "IP:54321", 32)),
+      h(DFL.PanelSectionRow, null, lanInput(t("lan_pin_label"), lanPin, setLanPin, "123456", 12)),
+      h(DFL.PanelSectionRow, null, h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: doLanPreview }, t("lan_preview_btn"))),
+      lanPreview ? h(DFL.PanelSectionRow, null, h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: doLanConfirm }, t("profile_import_confirm"))) : null) : null,
     preview ? h(DFL.PanelSectionRow, null, h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: doConfirmImport },
       t("profile_import_confirm"))) : null,
     preview ? h(DFL.PanelSectionRow, null, h(DFL.ButtonItem, { layout: "below", disabled: busy,

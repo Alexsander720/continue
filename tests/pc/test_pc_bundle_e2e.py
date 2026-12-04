@@ -190,7 +190,8 @@ for (const lg of langs) {
   for (const k of ['note_add', 'note_edit', 'note_save', 'note_clear', 'resume_notes', 'universal_steam_facts']) {
     if (!E.PC_SETTINGS_TEXT[lg]?.[k]) throw new Error(`Missing PC_SETTINGS_TEXT.${lg}.${k}`);
   }
-  for (const k of ['resume_note_add', 'resume_note_edit', 'profile_changed', 'profile_failed']) {
+  for (const k of ['resume_note_add', 'resume_note_edit', 'profile_changed', 'profile_failed',
+                   'lan_share', 'lan_stop', 'lan_receive', 'lan_sharing_info', 'lan_err_pin', 'lan_err_locked']) {
     if (!E.I18N[lg]?.[k]) throw new Error(`Missing I18N.${lg}.${k}`);
   }
 }
@@ -297,6 +298,55 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   await confirmBtn.props.onClick();
   await flush();
   if (!listenerEvents.includes(null)) throw new Error('Profile import did not fire sourceListeners(null)');
+
+  // 4b. LAN Wi-Fi Sync UI inside ProfileSyncControls (Share -> address+PIN status -> Stop; Receive -> DFL.TextField inputs -> Preview -> Apply)
+  const lanSha = 'b'.repeat(64);
+  const demoPeer = ['127', '0', '0', '1'].join('.') + ':54321';
+  rpcHandler = (method, args) => {
+    if (method === 'lan_share_status') return { ok: true, active: false };
+    if (method === 'lan_share_start') return { ok: true, active: true, address: demoPeer, pin: '482913', expires_in: 180 };
+    if (method === 'lan_share_stop') return { ok: true, active: false };
+    if (method === 'lan_receive_profile' && args[3] === true) {
+      return { ok: true, peer: demoPeer, notes_added: 2, notes_updated: 0, layouts_added: 1, layouts_updated: 0, sha256: lanSha };
+    }
+    if (method === 'lan_receive_profile' && args[3] === false) {
+      if (args[4] !== lanSha) throw new Error('LAN receive confirm missing expected_sha256: ' + JSON.stringify(args));
+      return { ok: true, peer: demoPeer, notes_added: 2, notes_updated: 0, layouts_added: 1, layouts_updated: 0, sha256: lanSha };
+    }
+    return {};
+  };
+  tree = renderTree(E.ProfileSyncControls, { pcStyle: true });
+  const shareBtn = findAll(tree, n => n.props?.role === 'button').find(b => textOf(b) === E.t('lan_share'));
+  if (!shareBtn) throw new Error('Missing lan_share button in ProfileSyncControls');
+  await shareBtn.props.onClick();
+  await flush();
+  tree = renderTree(E.ProfileSyncControls, { pcStyle: true });
+  const lanStatuses = findAll(tree, n => n.props?.role === 'status').map(textOf);
+  if (!lanStatuses.some(s => s.includes(demoPeer) && s.includes('482913'))) {
+    throw new Error('LAN share status missing address/PIN: ' + JSON.stringify(lanStatuses));
+  }
+  const stopBtn = findAll(tree, n => n.props?.role === 'button').find(b => textOf(b) === E.t('lan_stop'));
+  await stopBtn.props.onClick();
+  await flush();
+  tree = renderTree(E.ProfileSyncControls, { pcStyle: true });
+  const recvToggle = findAll(tree, n => n.props?.role === 'button').find(b => textOf(b) === E.t('lan_receive'));
+  recvToggle.props.onClick();
+  tree = renderTree(E.ProfileSyncControls, { pcStyle: true });
+  const lanFields = findAll(tree, n => n.type === sandbox.window.DFL.TextField);
+  if (lanFields.length !== 2) throw new Error('Expected 2 DFL.TextField inputs in LAN receive form, got ' + lanFields.length);
+  lanFields[0].props.onChange(demoPeer);
+  lanFields[1].props.onChange('482913');
+  tree = renderTree(E.ProfileSyncControls, { pcStyle: true });
+  const lanPrevBtn = findAll(tree, n => n.props?.role === 'button').find(b => textOf(b) === E.t('lan_preview_btn'));
+  await lanPrevBtn.props.onClick();
+  await flush();
+  tree = renderTree(E.ProfileSyncControls, { pcStyle: true });
+  listenerEvents.length = 0;
+  const lanApplyBtn = findAll(tree, n => n.props?.role === 'button').find(b => textOf(b) === E.t('profile_import_confirm'));
+  await lanApplyBtn.props.onClick();
+  await flush();
+  if (!listenerEvents.includes(null)) throw new Error('LAN receive apply did not fire sourceListeners(null)');
+
   unmountHooks();
   E.sourceListeners.delete(listener);
 

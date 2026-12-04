@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugin" / "py_modules"))
+import lan_sync
 import profile_sync
 
 
@@ -44,14 +45,44 @@ def main(argv=None) -> int:
     p_imp.add_argument("--dry-run", action="store_true", help="Preview merge counts without modifying local files")
     p_imp.add_argument("--data-dir", type=Path, help="Continue? runtime data directory")
 
+    p_lshare = sub.add_parser("lan-share", help="Temporarily share profile over local Wi-Fi with a 6-digit PIN")
+    p_lshare.add_argument("--ttl", type=int, default=180, help="Session timeout in seconds (15..600, default: 180)")
+    p_lshare.add_argument("--data-dir", type=Path, help="Continue? runtime data directory")
+
+    p_lrecv = sub.add_parser("lan-receive", help="Receive and merge/replace profile from a local Wi-Fi peer")
+    p_lrecv.add_argument("address", help="Peer IPv4:port shown on the other device (e.g. IP:54321)")
+    p_lrecv.add_argument("pin", help="6-digit PIN shown on the other device")
+    p_lrecv.add_argument("--mode", choices=("merge", "replace"), default="merge", help="Import mode (default: merge)")
+    p_lrecv.add_argument("--dry-run", action="store_true", help="Preview merge counts without modifying local files")
+    p_lrecv.add_argument("--data-dir", type=Path, help="Continue? runtime data directory")
+
     args = parser.parse_args(argv)
     data_dir = args.data_dir or _default_data_dir()
 
     try:
         if args.command == "export":
             result = profile_sync.export_profile_file(data_dir, args.out, overwrite=args.overwrite)
-        else:
+        elif args.command == "import":
             result = profile_sync.import_profile_file(data_dir, args.profile, mode=args.mode, dry_run=args.dry_run)
+        elif args.command == "lan-share":
+            import time as _time
+            sess = lan_sync.LanShareSession(data_dir, ttl_seconds=args.ttl)
+            try:
+                print(json.dumps(sess.status(), indent=2, ensure_ascii=False), flush=True)
+                while sess.status()["active"]:
+                    _time.sleep(0.5)
+                result = sess.status()
+            except KeyboardInterrupt:
+                result = sess.status()
+            finally:
+                sess.close()
+        else:
+            result = lan_sync.receive_profile_from_lan(
+                data_dir, args.address, args.pin, mode=args.mode, dry_run=args.dry_run
+            )
+            if not result.get("ok"):
+                print(json.dumps(result, indent=2, ensure_ascii=False), file=sys.stderr)
+                return 1
     except (OSError, ValueError) as error:
         if isinstance(error, ValueError):
             message = str(error)
