@@ -1039,3 +1039,10 @@ def test_methods_and_unknown_call_rejection(test_env):
 
     with pytest.raises(ValueError):
         backend.call("sgdb_status", "not_a_list")
+
+
+def test_read_json_enforces_size_cap_and_rejects_oversize(tmp_path):
+    big = tmp_path / "settings.json"
+    big.write_bytes(b'{"a":"' + (b"x" * (pc_mod.MAX_JSON_BYTES + 128)) + b'"}')
+    assert pc_mod._read_json(big) == {}
+

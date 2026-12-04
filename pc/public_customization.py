@@ -36,6 +36,7 @@ import os
 import re
 import secrets
 import shutil
+import stat
 import subprocess
 import threading
 import time
@@ -315,18 +316,56 @@ def _is_valid_cached_thumb(path: Path, max_bytes: int = MAX_THUMB_BYTES) -> bool
         return False
 
 
+_WIN_LINK_TAGS = frozenset(
+    tag for tag in (
+        getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C),
+        getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003),
+    ) if tag
+)
+
+
+def _is_link_or_junction(path: Path) -> bool:
+    if path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction()):
+        return True
+    try:
+        st = path.lstat()
+    except FileNotFoundError:
+        return False
+    tag = getattr(st, "st_reparse_tag", 0)
+    if tag:
+        return tag in _WIN_LINK_TAGS
+    return bool(getattr(st, "st_file_attributes", 0) & 0x400)
+
+
 def _read_json(path: Path) -> dict:
     try:
-        return json.loads(path.read_text(encoding="utf-8-sig"))
+        if _is_link_or_junction(path):
+            return {}
+        if path.stat().st_size > MAX_JSON_BYTES:
+            return {}
+        with path.open("rb") as f:
+            raw = f.read(MAX_JSON_BYTES + 1)
+        if len(raw) > MAX_JSON_BYTES:
+            return {}
+        data = json.loads(raw.decode("utf-8-sig"))
+        return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
         return {}
 
 
 def _write_json(path: Path, data: dict):
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    if _is_link_or_junction(path.parent) or _is_link_or_junction(path):
+        raise ValueError("Linked settings paths are not allowed")
+    tmp = path.with_name(f"{path.name}.{secrets.token_hex(6)}.tmp")
+    try:
+        with tmp.open("x", encoding="utf-8", newline="\n") as stream:
+            stream.write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def _valid_ytdlp(media: Any) -> Any | None:
@@ -563,8 +602,8 @@ class PublicCustomization:
             raise ValueError("Invalid key format")
         path = self._key_path()
         path.parent.mkdir(parents=True, exist_ok=True)
-        for target in (path.parent,path):
-            if target.is_symlink() or (target.exists() and getattr(target.lstat(),'st_file_attributes',0)&0x400):
+        for target in (path.parent, path):
+            if _is_link_or_junction(target):
                 raise ValueError('Linked secret paths are not allowed')
         self._private_permissions(path.parent)
         temp=path.with_name(path.name+'.'+secrets.token_hex(8)+'.tmp')
@@ -581,20 +620,69 @@ class PublicCustomization:
         if os.name!='nt':
             path.chmod(0o700 if path.is_dir() else 0o600)
             return
-        # The value never enters the command line, environment or output. Set
-        # an explicit, protected DACL before any secret bytes are written.
-        script=r'''$ErrorActionPreference='Stop';$p=$env:CONTINUE_PRIVATE_PATH;
-$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User;
-if ([IO.Directory]::Exists($p)) {$acl=New-Object Security.AccessControl.DirectorySecurity;$inherit=[Security.AccessControl.InheritanceFlags]'ContainerInherit,ObjectInherit'}
-else {$acl=New-Object Security.AccessControl.FileSecurity;$inherit=[Security.AccessControl.InheritanceFlags]::None};
-$acl.SetOwner($sid);$acl.SetAccessRuleProtection($true,$false);
-$rule=New-Object Security.AccessControl.FileSystemAccessRule($sid,'FullControl',$inherit,'None','Allow');
-$acl.AddAccessRule($rule);if ([IO.Directory]::Exists($p)) {[IO.Directory]::SetAccessControl($p,$acl)} else {[IO.File]::SetAccessControl($p,$acl)}'''
-        result=subprocess.run([str(Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe'),
-            '-NoProfile','-NonInteractive','-Command',script],env={**os.environ,'CONTINUE_PRIVATE_PATH':str(path)},
-            stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=15,
-            creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
-        if result.returncode:raise OSError('Could not restrict secret file permissions')
+        # Pure Win32 SDDL DACL via advapi32 (zero subprocesses, ~1-3 ms vs 3-15 s PowerShell).
+        # The secret never enters the command line, environment, or output.
+        import ctypes
+        from ctypes import wintypes
+
+        advapi32 = ctypes.WinDLL('advapi32', use_last_error=True)
+        kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.LocalFree.argtypes = [wintypes.HLOCAL]
+        advapi32.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
+        advapi32.GetTokenInformation.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]
+        advapi32.ConvertSidToStringSidW.argtypes = [wintypes.LPVOID, ctypes.POINTER(wintypes.LPWSTR)]
+        advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
+            wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(wintypes.LPVOID), ctypes.POINTER(wintypes.ULONG)
+        ]
+        advapi32.GetSecurityDescriptorDacl.argtypes = [
+            wintypes.LPVOID, ctypes.POINTER(wintypes.BOOL), ctypes.POINTER(wintypes.LPVOID), ctypes.POINTER(wintypes.BOOL)
+        ]
+        advapi32.SetNamedSecurityInfoW.argtypes = [
+            wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD,
+            wintypes.LPVOID, wintypes.LPVOID, wintypes.LPVOID, wintypes.LPVOID
+        ]
+        advapi32.SetNamedSecurityInfoW.restype = wintypes.DWORD
+
+        token = wintypes.HANDLE()
+        if not advapi32.OpenProcessToken(kernel32.GetCurrentProcess(), 0x0008, ctypes.byref(token)):
+            raise OSError('Could not restrict secret file permissions')
+        try:
+            needed = wintypes.DWORD(0)
+            advapi32.GetTokenInformation(token, 1, None, 0, ctypes.byref(needed))
+            buf = ctypes.create_string_buffer(max(1, needed.value))
+            if not advapi32.GetTokenInformation(token, 1, buf, needed.value, ctypes.byref(needed)):
+                raise OSError('Could not restrict secret file permissions')
+            sid_ptr = ctypes.c_void_p.from_buffer(buf).value
+            str_ptr = wintypes.LPWSTR()
+            if not advapi32.ConvertSidToStringSidW(sid_ptr, ctypes.byref(str_ptr)):
+                raise OSError('Could not restrict secret file permissions')
+            try:
+                sid = str_ptr.value or ''
+            finally:
+                kernel32.LocalFree(str_ptr)
+        finally:
+            kernel32.CloseHandle(token)
+
+        if not re.fullmatch(r'S-1-\d+(?:-\d+)+', sid):
+            raise OSError('Could not restrict secret file permissions')
+        sddl = f'D:P(A;OICI;FA;;;{sid})' if path.is_dir() else f'D:P(A;;FA;;;{sid})'
+        sd = wintypes.LPVOID()
+        if not advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, 1, ctypes.byref(sd), None):
+            raise OSError('Could not restrict secret file permissions')
+        try:
+            present = wintypes.BOOL()
+            defaulted = wintypes.BOOL()
+            dacl = wintypes.LPVOID()
+            if not advapi32.GetSecurityDescriptorDacl(sd, ctypes.byref(present), ctypes.byref(dacl), ctypes.byref(defaulted)) or not present.value:
+                raise OSError('Could not restrict secret file permissions')
+            # SE_FILE_OBJECT=1, DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION = 0x80000004
+            err = advapi32.SetNamedSecurityInfoW(str(path), 1, 0x80000004, None, None, dacl, None)
+            if err != 0:
+                raise OSError('Could not restrict secret file permissions')
+        finally:
+            kernel32.LocalFree(sd)
 
     def _sgdb_api_get(self, endpoint_path: str, key: str) -> dict:
         if not isinstance(endpoint_path, str) or not endpoint_path.startswith("/"):

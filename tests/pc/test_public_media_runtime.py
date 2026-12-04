@@ -661,3 +661,41 @@ def test_disallowed_redirect_rejected(tmp_path, sample_zips):
     assert res["ok"] is False
     assert "redirect" in res["reason"].lower() or "untrusted" in res["reason"].lower()
 
+
+def test_download_error_never_leaks_local_data_root(tmp_path, sample_zips):
+    """OSError during download or extraction must never leak user local directory paths."""
+    node_zip, ffmpeg_zip = sample_zips
+    meta_path, _ = _build_test_metadata(tmp_path, node_zip, ffmpeg_zip)
+    secret_root = tmp_path / "SECRET_USER_PROFILE_DIR"
+    mr = MediaRuntime(secret_root, meta_path, urlopen=lambda req, *a, **kw: MockHttpResponse(node_zip))
+    # Force OSError by pointing dest_archive to an existing directory
+    bad_dest = secret_root / "bin" / "pc-runtime" / "dir_collision"
+    bad_dest.mkdir(parents=True)
+    ok, msg = mr._download_stream(
+        "https://nodejs.org/dist/v22.23.3/node-v22.23.3-win-x64.zip",
+        bad_dest,
+        hashlib.sha256(node_zip).hexdigest(),
+        80 * 1024 * 1024,
+        {"nodejs.org"},
+    )
+    assert ok is False
+    assert "SECRET_USER_PROFILE_DIR" not in msg
+
+
+def test_is_link_or_junction_allows_onedrive_cloud_reparse(monkeypatch):
+    import stat as stat_mod
+    import types
+    import public_media_runtime as pmr
+
+    p = Path("C:/Users/example/OneDrive") if os.name == "nt" else Path("/tmp/onedrive")
+    cloud_st = types.SimpleNamespace(st_mode=stat_mod.S_IFDIR | 0o755, st_file_attributes=0x400, st_reparse_tag=0x9000101A)
+    monkeypatch.setattr(Path, "is_symlink", lambda self: False)
+    monkeypatch.setattr(Path, "is_junction", lambda self: False, raising=False)
+    monkeypatch.setattr(Path, "lstat", lambda self: cloud_st)
+    assert pmr._is_link_or_junction(p) is False
+
+    junc_st = types.SimpleNamespace(st_mode=stat_mod.S_IFDIR | 0o755, st_file_attributes=0x400, st_reparse_tag=0xA0000003)
+    monkeypatch.setattr(Path, "lstat", lambda self: junc_st)
+    assert pmr._is_link_or_junction(p) is True
+
+

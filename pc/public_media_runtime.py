@@ -23,6 +23,7 @@ import io
 import json
 import os
 import re
+import stat
 import threading
 from pathlib import Path
 import shutil
@@ -34,6 +35,27 @@ import urllib.request
 import zipfile
 
 CHUNK_SIZE = 64 * 1024  # 64 KB per stream chunk
+
+
+_WIN_LINK_TAGS = frozenset(
+    tag for tag in (
+        getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C),
+        getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003),
+    ) if tag
+)
+
+
+def _is_link_or_junction(path: Path) -> bool:
+    if path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction()):
+        return True
+    try:
+        st = path.lstat()
+    except FileNotFoundError:
+        return False
+    tag = getattr(st, "st_reparse_tag", 0)
+    if tag:
+        return tag in _WIN_LINK_TAGS
+    return bool(getattr(st, "st_file_attributes", 0) & 0x400)
 
 
 def _safe_download_url(url, allowed_hosts):
@@ -92,8 +114,7 @@ class MediaRuntime:
             path.relative_to(self.data_root)
             while True:
                 if path.exists() or path.is_symlink():
-                    st = path.lstat()
-                    if path.is_symlink() or getattr(st,'st_file_attributes',0)&0x400:
+                    if _is_link_or_junction(path):
                         return False
                 if path == self.data_root:
                     return True
@@ -356,8 +377,11 @@ class MediaRuntime:
 
                 return True, "Download verified"
 
+        except OSError as e:
+            return False, f"Download failed: {type(e).__name__}: {e.strerror or 'I/O error'}"
         except Exception as e:
-            return False, f"Download failed: {type(e).__name__}: {e}"
+            msg = str(e).replace(str(self.data_root), "<DATA>")
+            return False, f"Download failed: {type(e).__name__}: {msg}"
 
     def _extract_bounded_files(
         self,
@@ -451,8 +475,11 @@ class MediaRuntime:
 
                 return True, extracted_hashes, "Extraction successful"
 
+        except OSError as e:
+            return False, {}, f"Extraction failed: {type(e).__name__}: {e.strerror or 'I/O error'}"
         except Exception as e:
-            return False, {}, f"Extraction failed: {type(e).__name__}: {e}"
+            msg = str(e).replace(str(self.data_root), "<DATA>")
+            return False, {}, f"Extraction failed: {type(e).__name__}: {msg}"
 
     def prepare(self, consent: bool = False) -> Dict[str, Any]:
         if consent is not True:

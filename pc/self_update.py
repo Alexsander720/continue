@@ -71,7 +71,7 @@ def _preserve_user_data(source, destination):
     # stored inside app/. Release defaults must never overwrite existing values.
     for item in source.iterdir():
         key = item.name.casefold()
-        if key not in {'data', 'cache', 'resume_notes.json', 'settings', 'settings.json',
+        if key not in {'data', 'cache', 'resume_notes.json', 'card_layout.json', 'settings', 'settings.json',
                        'config.json', 'preferences.json'}:
             continue
         output = destination / item.name

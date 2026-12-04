@@ -80,8 +80,9 @@ function Protect-ContinueDiagnosticText {
     $out = [regex]::Replace($out, '(?<![A-Za-z0-9_])[A-Za-z]:[\\/](?:[^\r\n\s"''<>|;,)\]]|''(?=\S))*', '<WIN_PATH>')
     # Scrub POSIX non-standard home paths
     $out = [regex]::Replace($out, '/home/(?!deck(?:/|\b)|steamuser(?:/|\b))[^/\s"''<>|]+(?:/[^\s"''<>|,;)\]]*)?', '/home/<USER>/')
-    # Scrub SteamID64
+    # Scrub SteamID64 and relative Steam userdata account IDs
     $out = [regex]::Replace($out, '\b7656119\d{10}\b', '<STEAM_ID>')
+    $out = [regex]::Replace($out, '(?i)\buserdata([\\/])\d{6,10}\b', 'userdata$1<STEAM_ACCOUNT>')
     # Scrub private LAN IPv4 addresses (preserve 127.0.0.1 loopback)
     $out = [regex]::Replace($out, '\b(?:192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b', '<LAN_IP>')
     # Scrub MAC addresses
@@ -99,9 +100,11 @@ function Test-ContinueRedactionClean([string]$Text, $ContextSecrets) {
     $issues = New-Object System.Collections.Generic.List[string]
     if ([regex]::IsMatch($Text, '(?<![A-Za-z0-9_])[A-Za-z]:[\\/]')) { $issues.Add('drive-path') }
     if ([regex]::IsMatch($Text, '\b7656119\d{10}\b')) { $issues.Add('steam-id') }
+    if ([regex]::IsMatch($Text, '(?i)\buserdata[\\/]\d{6,10}\b')) { $issues.Add('steam-account') }
     if ([regex]::IsMatch($Text, '\b(?:192\.168|10\.|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b')) { $issues.Add('lan-ip') }
-    if ([regex]::IsMatch($Text, '\b[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}\b')) { $issues.Add('mac-address') }
-    if ([regex]::IsMatch($Text, '\b(?:gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{20,})\b')) { $issues.Add('token') }
+    if ([regex]::IsMatch($Text, '\b[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}\b')) { $issues.Add('mac-address') }
+    if ([regex]::IsMatch($Text, '\b(?:gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{20,}|\d{8,10}:[A-Za-z0-9_-]{30,})\b')) { $issues.Add('token') }
+    if ([regex]::IsMatch($Text, '\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b')) { $issues.Add('email') }
     if ($ContextSecrets) {
         foreach ($field in @('username', 'computer_name')) {
             $val = Get-ContinueSafeString $ContextSecrets.$field

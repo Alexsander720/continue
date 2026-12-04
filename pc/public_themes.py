@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import secrets
 from pathlib import Path
 
 KINDS = ("bp", "menu", "qam")
@@ -446,9 +447,13 @@ class PublicThemes:
         return clean
 
     def _load_state(self, themes):
+        state_path = self._state_path()
         try:
-            with self._state_path().open('rb') as stream:
-                raw = stream.read(MAX_STATE_BYTES + 1)
+            if state_path.is_symlink():
+                raw = None
+            else:
+                with state_path.open('rb') as stream:
+                    raw = stream.read(MAX_STATE_BYTES + 1)
         except OSError:
             raw = None
         st = {}
@@ -484,10 +489,18 @@ class PublicThemes:
 
     def _save_state(self, st):
         path = self._state_path()
+        if path.is_symlink():
+            raise ValueError("Refusing to write symlinked themes.json")
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(path.suffix + ".tmp")
-        tmp.write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(tmp, path)
+        tmp = path.with_name(f"{path.name}.{secrets.token_hex(6)}.tmp")
+        try:
+            with tmp.open("x", encoding="utf-8", newline="\n") as stream:
+                stream.write(json.dumps(st, ensure_ascii=False, indent=1))
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)
 
     def _class_map(self, table, actual):
         have = set(actual) if actual else set()

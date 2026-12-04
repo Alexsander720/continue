@@ -1,6 +1,8 @@
 """Bounded optional Steam 2x hero cache for the existing PC header treatment."""
 import concurrent.futures
 import json
+import os
+import secrets
 import threading
 import time
 import urllib.request
@@ -43,7 +45,16 @@ class PublicVisuals:
             if self.closed or not self.work_allowed():
                 return
             manager = self.media_factory()
-            settings = json.loads((self.root/'settings.json').read_text(encoding='utf-8')) if (self.root/'settings.json').exists() else {}
+            settings_path = self.root / 'settings.json'
+            settings = {}
+            if settings_path.is_file() and not settings_path.is_symlink():
+                try:
+                    raw = settings_path.read_bytes()[:1024 * 1024]
+                    parsed = json.loads(raw.decode('utf-8-sig'))
+                    if isinstance(parsed, dict):
+                        settings = parsed
+                except (OSError, ValueError):
+                    settings = {}
             manager._configure(settings)
             # Same media budget as videos/music; do not exceed it for header art.
             if manager._cache_bytes() + MAX_IMAGE > manager._limit_bytes:
@@ -60,9 +71,13 @@ class PublicVisuals:
             path=manager.media/f'{appid}_hero.jpg'
             if path.is_symlink():
                 return
-            tmp=path.with_suffix('.tmp')
-            tmp.write_bytes(data)
-            tmp.replace(path)
+            tmp = path.with_name(f'{path.name}.{secrets.token_hex(6)}.tmp')
+            try:
+                with tmp.open('xb') as stream:
+                    stream.write(data)
+                os.replace(tmp, path)
+            finally:
+                tmp.unlink(missing_ok=True)
         except (OSError,ValueError):
             with self.lock:
                 self.misses[appid]=time.time()

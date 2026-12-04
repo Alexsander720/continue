@@ -41,7 +41,7 @@ def install(folder):
     target.mkdir()
     (target / 'RELEASE.json').write_text(json.dumps({'channel': 'public', 'version': '0.1.0'}))
     (target / 'old.txt').write_text('previous installation')
-    for name in ['DATA/notes.json', 'cache/image.bin', 'resume_notes.json', 'settings.json', 'settings/custom.json', 'data/resume_notes.json']:
+    for name in ['DATA/notes.json', 'cache/image.bin', 'resume_notes.json', 'card_layout.json', 'settings.json', 'settings/custom.json', 'data/resume_notes.json']:
         path = target / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text('user content ' + name)
@@ -56,14 +56,16 @@ def test_valid_checksum_clean_swap_preserves_data_and_explicit_rollback(tmp_path
     mod.stage_update_zip(archive, checksum, target)
     assert not (target / 'old.txt').exists()
     assert (target / 'pc/gamehub_bp.py').read_text() == '# new service'
-    for name in ['DATA/notes.json', 'cache/image.bin', 'resume_notes.json', 'settings.json', 'settings/custom.json', 'data/resume_notes.json']:
+    for name in ['DATA/notes.json', 'cache/image.bin', 'resume_notes.json', 'card_layout.json', 'settings.json', 'settings/custom.json', 'data/resume_notes.json']:
         assert (target / name).read_text() == 'user content ' + name
     assert (tmp_path / 'app.prev/old.txt').read_text() == 'previous installation'
     (target / 'resume_notes.json').write_text('note written after update')
+    (target / 'card_layout.json').write_text('layout written after update')
     (target / 'settings.json').write_text('settings changed after update')
     mod.rollback_update(target)
     assert (target / 'old.txt').read_text() == 'previous installation'
     assert (target / 'resume_notes.json').read_text() == 'note written after update'
+    assert (target / 'card_layout.json').read_text() == 'layout written after update'
     assert (target / 'settings.json').read_text() == 'settings changed after update'
 
 

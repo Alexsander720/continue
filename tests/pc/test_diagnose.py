@@ -68,7 +68,7 @@ def _synthetic_fixture() -> tuple[dict, list[str]]:
         f"2026-11-30 06:00:02 INFO Forward-slash path {user_profile.replace(chr(92), '/')}/Documents/game.sav",
         f"2026-11-30 06:00:03 WARN Steam path {steam_path}\\steam.exe account={steam_id} email={email}",
         f"2026-11-30 06:00:04 WARN Extra paths {cyr_path} and {apos_path} and {unc_path} and {posix_home}",
-        f"2026-11-30 06:00:05 WARN Network peer={lan_ip} gw={lan_ip2} mac={mac_addr} loopback=127.0.0.1:8080",
+        f"2026-11-30 06:00:05 WARN Network peer={lan_ip} gw={lan_ip2} mac={mac_addr} winmac=AA-BB-CC-DD-EE-FF userdata/123456789/config loopback=127.0.0.1:8080",
         f"2026-11-30 06:00:06 WARN Auth {gh_token} key={api_secret} token=deadbeef0123456789abcdef nonce=cafebabe1234",
     ]
 
