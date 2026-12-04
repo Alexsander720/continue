@@ -32,8 +32,24 @@ When a Non-Steam shortcut launches an emulator (for example via EmuDeck / Steam 
 | **shadPS4 (PS4)** | Sony `param.sfo` under `user/savedata/1/<CUSA*>/` (`SUB_TITLE`, `DETAIL`, slot count, save date) |
 | **PPSSPP (PSP)** | Sony `PARAM.SFO` under `PSP/SAVEDATA/<GAMEID*>/` (`SAVEDATA_TITLE`, `DETAIL`, slot count, save date) |
 | **PCSX2 (PS2) · Dolphin · RetroArch** | Latest save / savestate timestamp and slot count |
+| **Custom Emulator (`"custom"`)** | User-configured local save folder(s) in `DATA/custom_emu_roots.json` (or `CONTINUE_EMU_CUSTOM_DIR`) matched by alphanumeric / 16-hex TitleID or game name |
 
-Override paths for portable installations via environment variables: `CONTINUE_EMU_RPCS3_DIR`, `CONTINUE_EMU_SHADPS4_DIR`, `CONTINUE_EMU_PPSSPP_DIR`, `CONTINUE_EMU_PCSX2_DIR`, `CONTINUE_EMU_DOLPHIN_DIR`, `CONTINUE_EMU_RETROARCH_DIR`.
+Override paths for portable installations via environment variables: `CONTINUE_EMU_RPCS3_DIR`, `CONTINUE_EMU_SHADPS4_DIR`, `CONTINUE_EMU_PPSSPP_DIR`, `CONTINUE_EMU_PCSX2_DIR`, `CONTINUE_EMU_DOLPHIN_DIR`, `CONTINUE_EMU_RETROARCH_DIR`, `CONTINUE_EMU_CUSTOM_DIR`.
+
+For any other emulator, place your save root folder(s) in `DATA/custom_emu_roots.json` and link the shortcut in `DATA/non_steam_links.json`:
+
+```json
+{ "roots": ["/path/to/your/emulator/saves"] }
+```
+
+```json
+{
+  "2900000105": {
+    "emulator": "custom",
+    "title_id": "A1B2C3D4E5F60001"
+  }
+}
+```
 
 ---
 
@@ -65,6 +81,11 @@ Any game with local trophies/achievements gets a clickable **Trophies** chip on 
 3. **shadPS4 (PS4) Native Trophies:** reads `Xml/TROP.XML` (grades, hidden flags, unlock timestamps) and `Icons/TROP*.PNG` (`CONTINUE_SHADPS4_TROPHY_DIR` override supported).
 4. **RetroAchievements (Strict Opt-In, OFF by default):** requires explicit `ra_enabled: true`, local credentials via `set_ra_credentials(username, api_key)` (stored locally in `DATA/ra_secret.json`, never exported in profile sync or LAN sync), and `ra_game_id` in `non_steam_links.json`. Cached locally for 15 minutes with failure backoff.
 
-### Optional Trophy Unlock Toast Sound (Opt-In, OFF by default)
+### Live In-Game Trophy Alerts & Settings (Deck + Windows PC)
 
-Enable `trophy_sound_enabled: true` to watch `DATA/trophies/*.log` for new unlocks and play Steam's own local `deck_ui_achievement_toast.wav` (or an optional user-placed `DATA/trophy_sound.wav`). Continue? bundles zero copyrighted audio files.
+Continue? monitors local trophy unlock sources in the background during gameplay — **Declarative Trophy Packs** (`DATA/trophies/<appid>.log` + `.json`), **RPCS3** (`TROPUSR.DAT` + localized `TROP_XX.SFM`), and **shadPS4** (`TROP.XML`) — and computes a real per-trophy diff so every newly earned trophy pops up automatically:
+
+- **Steam Deck (Game Mode):** uses Decky's native Gamescope toaster (floats above fullscreen games) with a dark-glass corner fallback in Steam UI.
+- **Windows PC:** uses a pure-stdlib Win32 click-through topmost non-focus-stealing overlay (`pc/trophy_toast_win.py`, never steals keyboard/gamepad/mouse focus) plus Steam UI fallback in Big Picture.
+- **Trophy Unlock Sound (OFF by default):** plays Steam's own local `deck_ui_achievement_toast.wav` (or an optional user-placed `DATA/trophy_sound.wav`). Continue? bundles zero copyrighted audio files.
+- **Settings UI (all 7 languages):** available directly in Steam Deck Quick Access Menu and PC Big Picture Settings (*Connections* tab) — toggle live trophy alerts (`trophy_toast_enabled`), toggle unlock sound (`trophy_sound_enabled`), click **Test trophy alert**, or configure opt-in RetroAchievements credentials (`ra_enabled`).

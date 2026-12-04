@@ -55,10 +55,11 @@ _PS2_SERIAL_RE = re.compile(
     re.IGNORECASE,
 )
 _BRACKET_ID6_RE = re.compile(r"\[([A-Z0-9]{6})\]")
+_HEX16_ID_RE = re.compile(r"\b([0-9A-Fa-f]{16})\b")
 _VALID_TITLE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{3,31}\Z")
 
 VALID_EMULATORS = frozenset({
-    "rpcs3", "shadps4", "ppsspp", "pcsx2", "dolphin", "retroarch",
+    "rpcs3", "shadps4", "ppsspp", "pcsx2", "dolphin", "retroarch", "custom",
 })
 
 # Normalized display titles -> built-in Continue? Steam AppIDs (public readers).
@@ -315,6 +316,12 @@ def extract_title_id(text: str, emulator: Optional[str] = None) -> Optional[str]
         m = _BRACKET_ID6_RE.search(text)
         if m:
             return m.group(1).upper()
+    if emulator in ("custom", None):
+        m = _HEX16_ID_RE.search(text)
+        if m:
+            cand = m.group(1).upper()
+            if cand != "0" * 16 and any(ch.isdigit() for ch in cand):
+                return cand
     return None
 
 

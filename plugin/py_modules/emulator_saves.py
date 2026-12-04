@@ -14,6 +14,7 @@ Privacy & security:
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import struct
@@ -29,6 +30,8 @@ _MAX_SFO_BYTES = 256 * 1024
 _MAX_SFO_ENTRIES = 256
 _MAX_DIR_SCAN = 256
 _MAX_FIELD_CHARS = 180
+_MAX_CUSTOM_ROOTS_BYTES = 64 * 1024
+_MAX_CUSTOM_ROOTS = 16
 _CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
 _EMU_DISPLAY_NAMES = {
@@ -38,6 +41,7 @@ _EMU_DISPLAY_NAMES = {
     "pcsx2": "PCSX2 (PS2)",
     "dolphin": "Dolphin",
     "retroarch": "RetroArch",
+    "custom": "Custom Emulator",
 }
 
 
@@ -102,14 +106,50 @@ def _home_dir() -> Path:
         return Path.home()
 
 
-def _emu_save_roots(emulator: str, roots_override: Optional[dict[str, list[Path]]] = None) -> list[Path]:
+def load_custom_emu_roots(data_dir: Optional[Path | str]) -> list[Path]:
+    """Read optional user-configured custom emulator save folders from DATA/custom_emu_roots.json."""
+    if data_dir is None:
+        return []
+    root = Path(data_dir)
+    cfg = root / "custom_emu_roots.json"
+    if _is_unsafe_path(cfg, root) or not cfg.is_file():
+        return []
+    try:
+        raw = json.loads(bounded_read_bytes(cfg, max_bytes=_MAX_CUSTOM_ROOTS_BYTES).decode("utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return []
+    entries = raw.get("roots") if isinstance(raw, dict) else raw
+    if not isinstance(entries, list):
+        return []
+    out: list[Path] = []
+    for item in entries[:_MAX_CUSTOM_ROOTS]:
+        if isinstance(item, str) and item.strip() and "\x00" not in item:
+            out.append(Path(item.strip()))
+        elif isinstance(item, dict) and isinstance(item.get("path"), str) and item["path"].strip() and "\x00" not in item["path"]:
+            out.append(Path(item["path"].strip()))
+    return out
+
+
+def _emu_save_roots(
+    emulator: str,
+    roots_override: Optional[dict[str, list[Path]]] = None,
+    *,
+    data_dir: Optional[Path | str] = None,
+) -> list[Path]:
     if roots_override and emulator in roots_override:
         return [Path(p) for p in roots_override[emulator]]
     env_key = f"CONTINUE_EMU_{emulator.upper()}_DIR"
     explicit = os.environ.get(env_key)
     candidates: list[Path] = []
     if explicit:
-        candidates.append(Path(explicit))
+        if emulator == "custom":
+            for part in explicit.split(os.pathsep):
+                if part.strip():
+                    candidates.append(Path(part.strip()))
+        else:
+            candidates.append(Path(explicit))
+    if emulator == "custom":
+        candidates.extend(load_custom_emu_roots(data_dir))
 
     home = _home_dir()
     appdata = Path(os.environ.get("APPDATA", "")) if os.environ.get("APPDATA") else None
@@ -319,16 +359,32 @@ def _read_timestamp_emulator(
                     continue
                 if entry.is_dir():
                     if tid_norm and entry.name.upper().replace("-", "") == tid_norm:
-                        try:
-                            for sub in list(entry.iterdir())[:64]:
-                                if _is_unsafe_path(sub, root) or not sub.is_file():
+                        sub_stack: list[tuple[Path, int]] = [(entry, 0)]
+                        sub_seen = 0
+                        while sub_stack and sub_seen < 64:
+                            scur, sdepth = sub_stack.pop()
+                            if sdepth > 2:
+                                continue
+                            try:
+                                children = sorted(scur.iterdir(), key=lambda p: p.name)[:64]
+                            except OSError:
+                                continue
+                            for sub in children:
+                                sub_seen += 1
+                                if sub_seen > 64:
+                                    break
+                                if _is_unsafe_path(sub, root):
                                     continue
-                                st = sub.stat()
-                                slot_count += 1
-                                if best_mtime is None or st.st_mtime > best_mtime:
-                                    best_mtime = st.st_mtime
-                        except OSError:
-                            pass
+                                if sub.is_dir():
+                                    sub_stack.append((sub, sdepth + 1))
+                                elif sub.is_file():
+                                    try:
+                                        st = sub.stat()
+                                    except OSError:
+                                        continue
+                                    slot_count += 1
+                                    if best_mtime is None or st.st_mtime > best_mtime:
+                                        best_mtime = st.st_mtime
                     else:
                         stack.append((entry, depth + 1))
                 elif entry.is_file():
@@ -376,13 +432,14 @@ def read_emulator_save(
     display_name: str = "",
     *,
     roots_override: Optional[dict[str, list[Path]]] = None,
+    data_dir: Optional[Path | str] = None,
 ) -> Optional[dict[str, Any]]:
     """Read local save metadata for a detected emulator shortcut. Never raises."""
     if not emulator or not isinstance(emulator, str):
         return None
     emu = emulator.strip().lower()
     try:
-        roots = _emu_save_roots(emu, roots_override=roots_override)
+        roots = _emu_save_roots(emu, roots_override=roots_override, data_dir=data_dir)
         if not roots:
             return None
         if emu in ("rpcs3", "shadps4", "ppsspp"):

@@ -869,6 +869,7 @@ class Plugin:
                         shortcut_info["emulator"],
                         title_id=shortcut_info.get("title_id"),
                         display_name=shortcut_info.get("display_name") or name or "",
+                        data_dir=DATA,
                     ),
                 )
             except Exception:
@@ -908,7 +909,7 @@ class Plugin:
         elif local and not local.get("error") and (local.get("facts") or local.get("detail")):
             card["facts"], card["source"] = local.get("facts") or [], "deck"
             if local.get("detail"):   # сейв есть, а место в нём не разобрано — не «Ещё не начата»
-                card["block"] = {"kicker": ui_i18n.t("has_save"), "title": "", "sub": "", "detail": local["detail"], "source": "deck"}
+                card["block"] = {"kicker": ui_i18n.t("has_save"), "title": "", "sub": local.get("sub") or "", "detail": local["detail"], "source": "deck"}
         if local and local.get("error"):
             card["deck_error"] = local["error"]
         if appid == 1778820 and not card["source"] and not card["block"] and not card["facts"]:

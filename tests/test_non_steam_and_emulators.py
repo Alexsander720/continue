@@ -267,6 +267,25 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
             self.assertEqual(res_psp["save"]["place"], "Tartarus Floor 42")
             self.assertNotIn(td, json.dumps(res_psp))
 
+            # Universal custom emulator root via DATA/custom_emu_roots.json and 16-hex TitleID extraction
+            import non_steam_resolver as nsr
+            self.assertEqual(nsr.extract_title_id("Game [A1B2C3D4E5F60001]", emulator="custom"), "A1B2C3D4E5F60001")
+            self.assertIsNone(nsr.extract_title_id("0000000000000000", emulator="custom"))
+            custom_data = root / "custom_data"
+            custom_data.mkdir()
+            custom_saves = root / "custom_root"
+            (custom_saves / "A1B2C3D4E5F60001" / "0").mkdir(parents=True)
+            (custom_saves / "A1B2C3D4E5F60001" / "0" / "slot1.bin").write_bytes(b"DATA")
+            (custom_data / "custom_emu_roots.json").write_text(json.dumps([str(custom_saves)]), encoding="utf-8")
+            res_custom = es.read_emulator_save("custom", title_id="A1B2C3D4E5F60001", data_dir=custom_data)
+            self.assertIsNotNone(res_custom)
+            self.assertEqual(res_custom["sub"], "Custom Emulator")
+            self.assertEqual(res_custom["save"]["progress"]["slot_count"], 1)
+            self.assertNotIn(td, json.dumps(res_custom))
+            # Corrupt custom_emu_roots.json fails closed
+            (custom_data / "custom_emu_roots.json").write_text("{bad json", encoding="utf-8")
+            self.assertEqual(es.load_custom_emu_roots(custom_data), [])
+
     def test_plugin_rpc_and_get_card_non_steam_routing(self):
         plugin_dir = ROOT / "plugin"
         if str(plugin_dir) not in sys.path:
@@ -315,6 +334,23 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                     self.assertEqual(card["progress_state"], "ready")
                     self.assertEqual(card["block"]["title"], "Shrine of Storms 4-1")
                     self.assertNotIn(td, json.dumps(card))
+
+                    # Universal "custom" emulator slot with 16-hex TitleID + DATA/custom_emu_roots.json
+                    custom_root = temporary / "custom_emu_saves"
+                    nested_save = custom_root / "user" / "A1B2C3D4E5F60001" / "slot0"
+                    nested_save.mkdir(parents=True)
+                    (nested_save / "progress.sav").write_bytes(b"SAVEDATA")
+                    (temporary / "custom_emu_roots.json").write_text(
+                        json.dumps({"roots": [str(custom_root)]}), encoding="utf-8"
+                    )
+                    saved_c = await plugin.set_non_steam_link(
+                        2900000105, {"emulator": "custom", "title_id": "A1B2C3D4E5F60001"}
+                    )
+                    self.assertTrue(saved_c["ok"])
+                    card_c = await plugin.get_card(2900000105, "Custom Title")
+                    self.assertEqual(card_c["progress_state"], "ready")
+                    self.assertEqual(card_c["block"]["sub"], "Custom Emulator")
+                    self.assertNotIn(td, json.dumps(card_c))
                     await plugin._unload()
 
                 asyncio.run(_exercise())
