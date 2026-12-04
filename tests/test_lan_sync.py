@@ -252,6 +252,59 @@ class LanSyncTests(unittest.TestCase):
             finally:
                 backend.close()
 
+    def test_udp_lan_discovery_qr_uri_and_no_pin_leak(self):
+        import socket
+        import shutil
+
+        # Pick an ephemeral free UDP port so tests never collide
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe_sock:
+            probe_sock.bind(("127.0.0.1", 0))
+            disc_port = probe_sock.getsockname()[1]
+
+        # continue-sync:// URI parses cleanly in validate_address
+        self.assertEqual(lan_sync.validate_address("continue-sync://127.0.0.1:54321"), ("127.0.0.1", 54321))
+        with self.assertRaises(ValueError):
+            lan_sync.validate_address("continue-sync://8.8.8.8:54321")
+
+        with tempfile.TemporaryDirectory(prefix="lan_disc_") as td:
+            sess = lan_sync.LanShareSession(
+                Path(td),
+                ttl_seconds=60,
+                bind_host="127.0.0.1",
+                display_host="127.0.0.1",
+                advertise=True,
+                discovery_port=disc_port,
+            )
+            try:
+                peers = lan_sync.discover_lan_peers(timeout=0.8, port=disc_port, targets=("127.0.0.1",))
+                self.assertEqual(len(peers), 1)
+                self.assertEqual(peers[0]["address"], sess.address)
+                self.assertIn(peers[0]["device"], ("Continue-PC", "Continue-Deck"))
+                # PIN must NEVER be leaked in UDP discovery replies
+                self.assertNotIn(sess.pin, json.dumps(peers))
+            finally:
+                sess.close()
+
+            # After close, responder stops answering
+            peers_after = lan_sync.discover_lan_peers(timeout=0.35, port=disc_port, targets=("127.0.0.1",))
+            self.assertEqual(peers_after, [])
+
+        # Verify pure-JS QR Version 3-L encoder in plugin/dist/index.js produces valid 29x29 matrix
+        node = shutil.which("node")
+        if node:
+            src = (ROOT / "plugin" / "dist" / "index.js").read_text(encoding="utf-8")
+            start = src.index("function buildQrV3L(")
+            end = src.index("function LanQrSvg(", start)
+            snippet = src[start:end] + """
+const mat = buildQrV3L("continue-sync://127.0.0.1:54321");
+if (mat.length !== 29 || mat.some(r => r.length !== 29 || r.some(c => c !== 0 && c !== 1))) process.exit(2);
+if (mat[0][0] !== 1 || mat[0][28] !== 1 || mat[28][0] !== 1 || mat[21][8] !== 1) process.exit(3);
+console.log("QR_OK");
+"""
+            proc = subprocess.run([node, "-e", snippet], capture_output=True, text=True, timeout=15)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("QR_OK", proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

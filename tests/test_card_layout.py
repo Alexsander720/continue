@@ -310,6 +310,28 @@ class CardLayoutTests(unittest.TestCase):
             with zipfile.ZipFile(archive) as zipped:
                 self.assertEqual(zipped.read(entry), target.read_bytes())
 
+    def test_layout_presets_preserve_custom_facts_and_validate(self):
+        cl.set_game_layout(self.root, 367520, {
+            'fact_order': ['geo', 'masks'],
+            'custom_facts': [{'label': 'Boss', 'value': 'Hornet'}],
+        })
+        compact = cl.apply_layout_preset(self.root, 367520, 'compact')
+        self.assertFalse(compact['sections']['objective'])
+        self.assertFalse(compact['sections']['screenshot'])
+        self.assertTrue(compact['sections']['place'])
+        self.assertEqual(compact['custom_facts'][0]['label'], 'Boss')
+        self.assertEqual(compact['fact_order'], ['geo', 'masks'])
+
+        story = cl.apply_layout_preset(self.root, 367520, 'story')
+        self.assertTrue(story['sections']['objective'])
+        self.assertFalse(story['sections']['achievements'])
+
+        comp = cl.apply_layout_preset(self.root, 367520, 'completionist')
+        self.assertTrue(all(comp['sections'].values()))
+
+        with self.assertRaises(ValueError):
+            cl.apply_layout_preset(self.root, 367520, 'nonexistent')
+
 
 if __name__ == '__main__':
     unittest.main()

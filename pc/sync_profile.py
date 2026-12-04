@@ -56,14 +56,19 @@ def main(argv=None) -> int:
     p_lrecv.add_argument("--dry-run", action="store_true", help="Preview merge counts without modifying local files")
     p_lrecv.add_argument("--data-dir", type=Path, help="Continue? runtime data directory")
 
+    p_ldisc = sub.add_parser("lan-discover", help="Discover active Continue? Wi-Fi LAN share peers via UDP")
+    p_ldisc.add_argument("--timeout", type=float, default=1.5, help="Scan duration in seconds (default: 1.5)")
+
     args = parser.parse_args(argv)
-    data_dir = args.data_dir or _default_data_dir()
+    data_dir = args.data_dir or _default_data_dir() if getattr(args, "data_dir", None) is not None else _default_data_dir()
 
     try:
         if args.command == "export":
             result = profile_sync.export_profile_file(data_dir, args.out, overwrite=args.overwrite)
         elif args.command == "import":
             result = profile_sync.import_profile_file(data_dir, args.profile, mode=args.mode, dry_run=args.dry_run)
+        elif args.command == "lan-discover":
+            result = {"ok": True, "peers": lan_sync.discover_lan_peers(timeout=args.timeout)}
         elif args.command == "lan-share":
             import time as _time
             sess = lan_sync.LanShareSession(data_dir, ttl_seconds=args.ttl)

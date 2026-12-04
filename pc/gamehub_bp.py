@@ -499,14 +499,14 @@ def build_bundle(config):
 
 
 class Backend:
-    PUBLIC = {'get_card_layout', 'set_card_layout', 'reset_card_layout', 'get_card', 'get_about', 'get_hltb', 'get_settings', 'set_setting', 'set_game_bg', 'get_power',
+    PUBLIC = {'get_card_layout', 'set_card_layout', 'reset_card_layout', 'apply_card_layout_preset', 'get_card', 'get_about', 'get_hltb', 'get_settings', 'set_setting', 'set_game_bg', 'get_power',
               'get_aliases', 'get_music_map', 'get_music_files', 'get_status', 'set_lang', 'get_media_status',
               'set_game_source', 'refresh_media', 'set_media_context', 'clear_media_cache', 'install_ytdlp',
               'check_update', 'apply_pc_update', 'pc_update_status', 'preview_tester_report', 'save_tester_report', 'ensure_blank_movie', 'get_protondb', 'get_theme',
               'get_card_fields', 'get_pc_media_status', 'media_job_status', 'update_music_loader',
               'get_resume_note', 'get_resume_entry', 'set_resume_note', 'get_universal_facts', 'get_universal_screenshot', 'collect_save_request_bundle',
               'export_profile', 'import_profile', 'export_profile_file', 'import_latest_profile',
-              'lan_share_start', 'lan_share_status', 'lan_share_stop', 'lan_receive_profile',
+              'lan_share_start', 'lan_share_status', 'lan_share_stop', 'lan_share_discover', 'lan_receive_profile',
               'get_non_steam_link', 'set_non_steam_link', 'get_trophies', 'set_ra_credentials',
               'refresh_tekken_wavu'}
 

@@ -1039,6 +1039,13 @@ class Plugin:
     async def reset_card_layout(self, appid):
         return card_layout.reset_game_layout(DATA, appid)
 
+    async def apply_card_layout_preset(self, appid, preset):
+        """Apply a 1-click card section layout preset ('compact', 'story', 'completionist')."""
+        aid = _appid(appid)
+        if aid is None:
+            raise ValueError("Invalid appid")
+        return card_layout.apply_layout_preset(DATA, aid, preset)
+
     async def export_profile(self):
         return profile_sync.export_profile(DATA)
 
@@ -1097,6 +1104,17 @@ class Plugin:
 
     async def lan_share_stop(self):
         return self._get_lan_sync().stop()
+
+    async def lan_share_discover(self, timeout=1.2):
+        """Discover active Continue? Wi-Fi LAN share peers via local UDP probe."""
+        try:
+            t_sec = float(timeout) if isinstance(timeout, (int, float)) and not isinstance(timeout, bool) and math.isfinite(timeout) else 1.2
+            peers = await asyncio.get_running_loop().run_in_executor(
+                None, lambda: lan_sync.discover_lan_peers(timeout=t_sec)
+            )
+            return {"ok": True, "peers": peers}
+        except (ValueError, TypeError, OverflowError, OSError):
+            return {"ok": False, "peers": [], "error": "discover_failed"}
 
     async def lan_receive_profile(self, address, pin, mode="merge", dry_run=True, expected_sha256=None):
         """Preview (dry_run=True) or apply a portable profile from a PIN-authenticated local LAN peer."""

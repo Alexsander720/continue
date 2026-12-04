@@ -242,3 +242,20 @@ def apply_card_layout(card, appid, data_dir, settings=None):
             ),
         )
     return result
+
+
+LAYOUT_PRESETS = {
+    "compact": {"place": True, "objective": False, "note": True, "screenshot": False, "achievements": True},
+    "story": {"place": True, "objective": True, "note": True, "screenshot": True, "achievements": False},
+    "completionist": {"place": True, "objective": True, "note": True, "screenshot": True, "achievements": True},
+}
+
+
+def apply_layout_preset(data_dir, appid, preset):
+    """Apply a named 1-click section layout preset while preserving custom facts and order."""
+    if not isinstance(preset, str) or preset not in LAYOUT_PRESETS:
+        raise ValueError("Invalid layout preset")
+    current = get_game_layout(data_dir, appid)
+    updated = dict(current)
+    updated["sections"] = dict(LAYOUT_PRESETS[preset])
+    return set_game_layout(data_dir, appid, updated)

@@ -29,6 +29,8 @@ from typing import Any, Dict, Optional, Tuple, Union
 import profile_sync
 
 PROTOCOL = "continue-lan-v1"
+DISCOVERY_MAGIC = "continue-lan-discover-v1"
+DISCOVERY_PORT = 47893
 DEFAULT_TTL_SECONDS = 180
 MAX_PIN_ATTEMPTS = 5
 NONCE_TTL_SECONDS = 30.0
@@ -36,6 +38,7 @@ MAX_ACTIVE_NONCES = 32
 MAX_CHALLENGE_BYTES = 4096
 MAX_REQUEST_BYTES = 4096
 MAX_RESPONSE_BYTES = profile_sync.MAX_PROFILE_BYTES + 8192
+MAX_DISCOVERED_PEERS = 16
 
 _PIN_DIGITS_RE = re.compile(r"^\d{6}$")
 _SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
@@ -60,6 +63,8 @@ def validate_address(address: Any) -> Tuple[str, int]:
     text = address.strip()
     if text.startswith("http://"):
         text = text[7:].rstrip("/")
+    elif text.startswith("continue-sync://"):
+        text = text[16:].rstrip("/")
     if ":" not in text or text.count(":") != 1:
         raise ValueError("invalid_address")
     host, port_s = text.split(":", 1)
@@ -147,6 +152,8 @@ class LanShareSession:
         ttl_seconds: int = DEFAULT_TTL_SECONDS,
         bind_host: str = "0.0.0.0",
         display_host: Optional[str] = None,
+        advertise: bool = True,
+        discovery_port: int = DISCOVERY_PORT,
     ) -> None:
         self.data_dir = Path(data_dir)
         if (
@@ -253,14 +260,76 @@ class LanShareSession:
         self.port = int(self._server.server_port)
         self.host = display_host or (bind_host if bind_host != "0.0.0.0" else detect_lan_ipv4())
         self.address = f"{self.host}:{self.port}"
+        self.device_label = "Continue-PC" if os.name == "nt" else "Continue-Deck"
+        self._disc_stop = threading.Event()
+        self._disc_sock: Optional[socket.socket] = None
+        self._disc_thread: Optional[threading.Thread] = None
 
         self._thread = threading.Thread(
             target=self._server.serve_forever, kwargs={"poll_interval": 0.05}, name="continue-lan-sync", daemon=True
         )
         self._thread.start()
+        if advertise and isinstance(discovery_port, int) and 1024 <= discovery_port <= 65535:
+            self._start_discovery_responder(bind_host, discovery_port)
         self._timer = threading.Timer(self.ttl_seconds, self.close)
         self._timer.daemon = True
         self._timer.start()
+
+    def _start_discovery_responder(self, bind_host: str, discovery_port: int) -> None:
+        """Listen for opt-in LAN UDP discovery probes ONLY while this share session is active.
+
+        Replies contain ONLY anonymous device class ('Continue-PC' / 'Continue-Deck'),
+        private IPv4:port, and remaining TTL — NEVER the PIN, hostname, username, or SteamID.
+        """
+        try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.bind((bind_host, discovery_port))
+            sock.settimeout(0.25)
+        except OSError:
+            return
+        self._disc_sock = sock
+
+        def _serve_udp() -> None:
+            try:
+                while not self._disc_stop.is_set():
+                    try:
+                        data, peer = sock.recvfrom(512)
+                    except socket.timeout:
+                        continue
+                    except OSError:
+                        break
+                    peer_ip = peer[0] if peer else ""
+                    if not _is_lan_ipv4(peer_ip):
+                        continue
+                    try:
+                        probe = json.loads(data.decode("utf-8"))
+                    except (UnicodeDecodeError, ValueError):
+                        continue
+                    if not isinstance(probe, dict) or probe.get("magic") != DISCOVERY_MAGIC:
+                        continue
+                    st = self.status()
+                    if not st.get("active"):
+                        break
+                    reply = json.dumps({
+                        "magic": DISCOVERY_MAGIC,
+                        "protocol": PROTOCOL,
+                        "address": self.address,
+                        "device": self.device_label,
+                        "expires_in": st["expires_in"],
+                    }, separators=(",", ":")).encode("utf-8")
+                    try:
+                        sock.sendto(reply, peer)
+                    except OSError:
+                        pass
+            finally:
+                try:
+                    sock.close()
+                except OSError:
+                    pass
+
+        self._disc_thread = threading.Thread(target=_serve_udp, name="continue-lan-disc", daemon=True)
+        self._disc_thread.start()
 
     def _issue_nonce(self) -> Tuple[Optional[str], Optional[str]]:
         now = time.monotonic()
@@ -342,6 +411,12 @@ class LanShareSession:
                 return
             self._closed = True
         try:
+            self._disc_stop.set()
+            if self._disc_sock is not None:
+                self._disc_sock.close()
+        except Exception:
+            pass
+        try:
             self._timer.cancel()
         except Exception:
             pass
@@ -350,6 +425,67 @@ class LanShareSession:
             self._server.server_close()
         except Exception:
             pass
+
+
+def discover_lan_peers(
+    timeout: float = 1.2,
+    *,
+    port: int = DISCOVERY_PORT,
+    targets: Optional[Tuple[str, ...]] = None,
+) -> list[Dict[str, Any]]:
+    """Discover active Continue? LAN share peers on the local Wi-Fi via UDP probe.
+
+    Validates every returned address strictly as private/loopback/link-local IPv4:port.
+    Never raises; returns [] if no peers respond or UDP is unavailable.
+    """
+    if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or not math.isfinite(timeout):
+        timeout = 1.2
+    budget = max(0.15, min(float(timeout), 3.0))
+    if not isinstance(port, int) or isinstance(port, bool) or not (1024 <= port <= 65535):
+        return []
+    probe = json.dumps({"magic": DISCOVERY_MAGIC}, separators=(",", ":")).encode("utf-8")
+    dests = targets if targets is not None else ("255.255.255.255", "127.0.0.1")
+    found: Dict[str, Dict[str, Any]] = {}
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            sock.settimeout(0.15)
+            for host in dests:
+                try:
+                    sock.sendto(probe, (host, port))
+                except OSError:
+                    continue
+            deadline = time.monotonic() + budget
+            while time.monotonic() < deadline and len(found) < MAX_DISCOVERED_PEERS:
+                try:
+                    raw, peer = sock.recvfrom(1024)
+                except socket.timeout:
+                    continue
+                except OSError:
+                    break
+                peer_ip = peer[0] if peer else ""
+                if not _is_lan_ipv4(peer_ip):
+                    continue
+                try:
+                    msg = json.loads(raw.decode("utf-8"))
+                except (UnicodeDecodeError, ValueError):
+                    continue
+                if not isinstance(msg, dict) or msg.get("magic") != DISCOVERY_MAGIC or msg.get("protocol") != PROTOCOL:
+                    continue
+                try:
+                    h, p = validate_address(msg.get("address"))
+                except ValueError:
+                    continue
+                clean_addr = f"{h}:{p}"
+                dev = str(msg.get("device") or "Continue")
+                if dev not in ("Continue-PC", "Continue-Deck"):
+                    dev = "Continue"
+                exp_raw = msg.get("expires_in", 0)
+                exp = max(0, min(int(exp_raw), 600)) if isinstance(exp_raw, int) and not isinstance(exp_raw, bool) else 0
+                found[clean_addr] = {"address": clean_addr, "device": dev, "expires_in": exp}
+    except OSError:
+        return []
+    return list(found.values())
 
 
 class LanSyncManager:
