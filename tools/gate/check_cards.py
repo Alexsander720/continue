@@ -83,20 +83,53 @@ def strings(value):
             yield from strings(item)
 
 
-def _stage_plaintext_words(stage_path: Path) -> set[str]:
-    """Bounded verbatim words present in the stage save file's own plaintext/URL-encoded text."""
+def _stage_verbatim_words(stage_path: Path, mode: str | None) -> set[str]:
+    """Strictly opt-in verbatim text extraction from structured plaintext save headers.
+
+    When mode is None (default for all games), returns an empty set so every displayed
+    word MUST come from generated tables/i18n. Only explicitly opted-in structured
+    formats (e.g. 'ds_dc_slot' for Death Stranding DC [Slot] INI) are permitted.
+    """
+    if not mode:
+        return set()
+    if mode != "ds_dc_slot":
+        raise ValueError(f"unsupported verbatim_save_text mode: {mode}")
     found: set[str] = set()
-    files = [stage_path] if stage_path.is_file() else sorted(p for p in stage_path.rglob("*") if p.is_file())[:32]
+    files = [stage_path] if stage_path.is_file() else sorted(p for p in stage_path.rglob("checkpoint.dat") if p.is_file())[:16]
     for fpath in files:
         try:
+            total_size = fpath.stat().st_size
             with fpath.open("rb") as fh:
-                raw = fh.read(65536)
+                hdr = fh.read(24)
+                if len(hdr) < 24:
+                    continue
+                sizes = []
+                for off in (0, 8, 16):
+                    tok = hdr[off : off + 8].split(b"\x00", 1)[0]
+                    if not tok or not tok.isdigit():
+                        sizes = []
+                        break
+                    sizes.append(int(tok.decode("ascii")))
+                if len(sizes) != 3:
+                    continue
+                meta_sz, png_sz, payload_sz = sizes
+                if meta_sz <= 0 or meta_sz > 65536 or 24 + meta_sz + png_sz + payload_sz != total_size:
+                    continue
+                raw_meta = fh.read(meta_sz)
         except OSError:
             continue
-        decoded = raw.decode("utf-8", errors="ignore")
-        for text in (decoded, urllib.parse.unquote(decoded) if "%" in decoded else ""):
-            if text:
-                found.update(word.casefold() for word in WORDS.findall(text))
+        in_slot = False
+        for line in raw_meta.decode("utf-8", errors="ignore").splitlines():
+            s = line.strip()
+            if s.startswith("[") and s.endswith("]"):
+                in_slot = s.casefold() == "[slot]"
+                continue
+            if not in_slot or "=" not in s:
+                continue
+            key, val = s.split("=", 1)
+            if key.strip().casefold() in {"title", "subtitle", "detail"}:
+                decoded = urllib.parse.unquote(val.strip())
+                found.update(word.casefold() for word in WORDS.findall(decoded))
     return found
 
 
@@ -136,6 +169,9 @@ def check_game(root: Path, slug: str, timeout: float, *, allow_missing_stages: b
     try:
         config = json.loads((folder / "stages.json").read_text(encoding="utf-8"))
         stages = config["stages"]
+        verbatim_mode = config.get("verbatim_save_text")
+        if verbatim_mode is not None and verbatim_mode != "ds_dc_slot":
+            return errors + [f"{slug}: unsupported verbatim_save_text mode: {verbatim_mode}"], []
         if not isinstance(stages, list) or len(stages) < 2:
             return errors + [f"{slug}: at least two ordered save stages are required"], []
         table_paths = list((root / "data").glob(f"{slug}*.json")) + list((folder / "data").glob("*.json"))
@@ -196,7 +232,7 @@ def check_game(root: Path, slug: str, timeout: float, *, allow_missing_stages: b
                     shutil.copytree(source, copied)
                 else:
                     shutil.copy2(source, copied)
-                stage_words = _stage_plaintext_words(copied)
+                stage_words = _stage_verbatim_words(copied, verbatim_mode)
                 result = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve()), "--worker", str(reader), str(copied), str(root)],
                                         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
                 response = json.loads(result.stdout)

@@ -317,7 +317,7 @@ def read(path):
             self.assertEqual(blocked.returncode, 1)
             self.assertIn("incomplete or blocked", blocked.stdout)
 
-    def test_gate_accepts_stage_verbatim_words_and_rejects_invented_words(self):
+    def test_gate_strict_tables_by_default_and_opt_in_ds_dc_slot_only(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             folder = root / "games" / "demo"
@@ -335,14 +335,54 @@ def read(path):
             (folder / "stages/0.json").write_text(json.dumps({"count": 1, "place": "KnotStationAlpha"}), encoding="utf-8")
             (folder / "stages/1.json").write_text(json.dumps({"count": 2, "place": "KnotStationBeta"}), encoding="utf-8")
             (folder / "stages.json").write_text(json.dumps({"stages": [{"path": "stages/0.json"}, {"path": "stages/1.json"}]}), encoding="utf-8")
-            ok = self.run_gate(root)
-            self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
-            # Reversing a word from the save produces an invented token absent from both tables and save
-            bad_src = reader_src.replace("save['place']", "save['place'][::-1]")
-            (folder / "reader.py").write_text(bad_src, encoding="utf-8")
-            bad = self.run_gate(root)
-            self.assertEqual(bad.returncode, 1, bad.stdout + bad.stderr)
-            self.assertIn("absent from generated tables", bad.stdout)
+            # Default game WITHOUT opt-in verbatim_save_text MUST reject un-tabled words from raw save bytes (VERIFY-R7 #3)
+            denied = self.run_gate(root)
+            self.assertEqual(denied.returncode, 1, denied.stdout + denied.stderr)
+            self.assertIn("absent from generated tables", denied.stdout)
+
+            # Unsupported verbatim_save_text mode rejected
+            (folder / "stages.json").write_text(json.dumps({"verbatim_save_text": "raw_any", "stages": [{"path": "stages/0.json"}, {"path": "stages/1.json"}]}), encoding="utf-8")
+            bad_mode = self.run_gate(root)
+            self.assertEqual(bad_mode.returncode, 1)
+            self.assertIn("unsupported verbatim_save_text", bad_mode.stdout)
+
+            # Opt-in ds_dc_slot extracts ONLY parsed [Slot] Title/SubTitle/Detail, NEVER trailing binary payload words
+            def _mk_ckpt(detail_val: str, payload: bytes) -> bytes:
+                meta = f"[Slot]\nTitle=Order\nSubTitle=Quick\nDetail={detail_val}\n".encode("utf-8")
+                hdr = f"{len(meta)}\0".encode("ascii").ljust(8, b"\0") + f"0\0".encode("ascii").ljust(8, b"\0") + f"{len(payload)}\0".encode("ascii").ljust(8, b"\0")
+                return hdr + meta + payload
+
+            ds_folder = root / "games" / "ds_demo"
+            (ds_folder / "stages/s0").mkdir(parents=True)
+            (ds_folder / "stages/s1").mkdir(parents=True)
+            (ds_folder / "stages/s0/checkpoint.dat").write_bytes(_mk_ckpt("CapitalKnotOne", b"HiddenPayloadWordAlpha"))
+            (ds_folder / "stages/s1/checkpoint.dat").write_bytes(_mk_ckpt("CapitalKnotTwo", b"HiddenPayloadWordBeta"))
+            (ds_folder / "stages.json").write_text(json.dumps({
+                "verbatim_save_text": "ds_dc_slot",
+                "stages": [{"path": "stages/s0"}, {"path": "stages/s1"}],
+            }), encoding="utf-8")
+            ds_reader = (
+                "from pathlib import Path\n"
+                "def read(path):\n"
+                "    raw = (Path(path) / 'checkpoint.dat').read_bytes()\n"
+                "    msz = int(raw[:8].split(b'\\0', 1)[0])\n"
+                "    meta = raw[24:24+msz].decode('utf-8')\n"
+                "    det = [l.split('=',1)[1] for l in meta.splitlines() if l.startswith('Detail=')][0]\n"
+                "    idx = 1 if det.endswith('One') else 2\n"
+                "    return {'place': det, 'chapter': None, 'objective': None,\n"
+                "            'progress': {'count': idx}, 'facts': [{'id': 'count', 'icon': 'gem', 'value': str(idx)}],\n"
+                "            'proven': ['count', 'place'], 'unproven': [], 'fact_sources': {'count': 'count'}}\n"
+            )
+            (ds_folder / "reader.py").write_text(ds_reader, encoding="utf-8")
+            ok_ds = self.run_gate(root, slug="ds_demo")
+            self.assertEqual(ok_ds.returncode, 0, ok_ds.stdout + ok_ds.stderr)
+
+            # Emitting a word from the binary payload (outside [Slot]) MUST be rejected even in ds_dc_slot mode
+            bad_ds = ds_reader.replace("'place': det", "'place': raw[24+msz:].decode('ascii')")
+            (ds_folder / "reader.py").write_text(bad_ds, encoding="utf-8")
+            rej_ds = self.run_gate(root, slug="ds_demo")
+            self.assertEqual(rej_ds.returncode, 1, rej_ds.stdout + rej_ds.stderr)
+            self.assertIn("absent from generated tables", rej_ds.stdout)
 
 
 class NewGameCliTests(unittest.TestCase):

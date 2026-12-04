@@ -1,5 +1,6 @@
 {
   "appid": 1850570,
+  "verbatim_save_text": "ds_dc_slot",
   "stages": [
     {
       "path": "stages/stage_01",

@@ -459,13 +459,11 @@ def read(path_or_dir: str | Path | None = None, *, language: str | None = None) 
     )
     fact_sources["playtime_seconds"] = "playtime_seconds"
 
-    unproven: list[str] = ["chapter", "episode_number", "encrypted_payload_stats"]
+    unproven: list[str] = ["chapter", "episode_number", "encrypted_payload_stats", "objective"]
     if selected["place"]:
         proven.append("place")
     else:
         unproven.append("place")
-    if not selected["objective"]:
-        unproven.append("objective")
 
     progress = {
         "order_id": selected["order_id"],
