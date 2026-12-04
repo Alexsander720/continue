@@ -1,6 +1,7 @@
 """Run every offline CI/build step. It never creates or uploads a GitHub Release."""
 from __future__ import annotations
 import argparse
+import ast
 import hashlib
 import json
 import os
@@ -30,6 +31,19 @@ def get_package_version(root: Path = ROOT) -> str:
     return version
 
 
+def _root_pytest_files(tests_dir: Path) -> list[str]:
+    """Discover top-level tests/test_*.py files defining standalone pytest functions (skipped by unittest discover)."""
+    found: list[str] = []
+    for path in sorted(tests_dir.glob("test_*.py")):
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except (OSError, SyntaxError):
+            continue
+        if any(isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_") for node in tree.body):
+            found.append(path.resolve().relative_to(ROOT).as_posix())
+    return found
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", default=None, help="Release version (defaults to plugin/package.json version)")
@@ -40,7 +54,8 @@ def main() -> int:
     run([sys.executable, "tools/scan_private.py"])
     run([sys.executable, "tools/check_links.py"])
     run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"])
-    pytest_cmd = [sys.executable, "-m", "pytest", "-q", "tests/pc", "tests/deck"]
+    root_pytest = _root_pytest_files(ROOT / "tests")
+    pytest_cmd = [sys.executable, "-m", "pytest", "-q", *root_pytest, "tests/pc", "tests/deck"]
     basetemp = args.basetemp or os.environ.get("CONTINUE_PYTEST_BASETEMP")
     if basetemp:
         pytest_cmd.extend(["--basetemp", Path(basetemp).as_posix() if os.name == "nt" else basetemp])

@@ -284,8 +284,8 @@ def test_build_requires_and_ships_reader(tmp_path, platform, prefix):
     target.unlink()
     with pytest.raises(ValueError, match='community_readers'):
         builder.build(tmp_path, '0.1.7')
-    target.write_text('# synthetic community reader\n', encoding='utf-8')
+    target.write_bytes(b'# synthetic community reader\r\n')
     archive, _ = builder.build(tmp_path, '0.1.7')
     with zipfile.ZipFile(archive) as zipped:
-        assert zipped.read(prefix+'py_modules/community_readers.py') == target.read_bytes()
+        assert zipped.read(prefix+'py_modules/community_readers.py') == b'# synthetic community reader\n'
         assert prefix+'py_modules/sfw.py' in zipped.namelist()
