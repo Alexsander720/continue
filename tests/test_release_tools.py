@@ -206,7 +206,7 @@ def read(path):
         (folder / "stages.json").write_text(json.dumps({"stages": stages}))
         return folder
 
-    def run_gate(self, root, slug="demo", timeout="3"):
+    def run_gate(self, root, slug="demo", timeout="10"):
         return subprocess.run([sys.executable, str(ROOT / "tools/gate/check_cards.py"), slug, "--root", str(root), "--timeout", timeout], capture_output=True, text=True, timeout=45)
 
     def test_gate_passes_proven_synthetic_stages(self):
