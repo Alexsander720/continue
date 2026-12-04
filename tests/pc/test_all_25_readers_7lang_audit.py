@@ -148,7 +148,7 @@ class LabelsParity(unittest.TestCase):
                     self.assertEqual(values['uk'], values['en'])
 
     def test_new_readers_produce_localized_non_cyrillic_labels(self):
-        from ddsaves import balatro, celeste, cyberpunk2077, dead_cells, ghost_of_tsushima, hades2
+        from ddsaves import balatro, celeste, cyberpunk2077, dead_cells, death_stranding_dc, ghost_of_tsushima, hades2
         import base64
         import struct
         _got_body = (
@@ -168,6 +168,7 @@ class LabelsParity(unittest.TestCase):
             (balatro, 'profile.jkr', b'return {career_stats={c_wins=5,c_rounds=120},high_scores={furthest_ante={amt=10}}}', 3),
             (ghost_of_tsushima, 'auto.sav', _got_sample, 4),
             (hades2, 'Profile1.sav', b'SGB1\x00\x00\x00\x00\x12\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\r\x00\x00\x00Location_Home\x0f\x00\x00\x00\x00\x00\x00\x00\x02\x00\x00\x00\x1a\x00\x00\x00)\x07\x00\x00\x00\x00\x01\x00\x00\x00\t\x00\x00\x00WeaponAxe', 5),
+            (death_stranding_dc, 'checkpoint.dat', b'209\x00\x00\x00\x00\x0024\x00\x00\x00\x00\x00\x0016\x00\x00\x00\x00\x00\x00[Slot]\nTitle=Order%20in%20Progress%3A%20No.%205%20%22Rare%20Metals%22%20-%2010%3A29%3A56\nSubTitle=DEATH%20STRANDING%20DIRECTOR%27S%20CUT%20-%20Checkpoint\nDetail=Head%20West!\nModificationTime=63790724771000000\n\x89PNG\r\n\x1a\n' + b'\x00' * 32, 5),
         ]
         with tempfile.TemporaryDirectory() as temporary:
             for module, filename, payload, count in fixtures:
@@ -183,9 +184,9 @@ class LabelsParity(unittest.TestCase):
 
 
 class ReadersImport(unittest.TestCase):
-    def test_all_36_public_readers_importable(self):
-        self.assertEqual(len(PUBLIC_READERS), 36,
-                         f"Expected 36 public readers, found {len(PUBLIC_READERS)}: {PUBLIC_READERS}")
+    def test_all_37_public_readers_importable(self):
+        self.assertEqual(len(PUBLIC_READERS), 37,
+                         f"Expected 37 public readers, found {len(PUBLIC_READERS)}: {PUBLIC_READERS}")
         for name in PUBLIC_READERS:
             with self.subTest(reader=name):
                 mod = importlib.import_module(f"ddsaves.{name}")

@@ -259,9 +259,9 @@ def test_real_runtime_modules_tables_and_icons_packaged(tmp_path, builder, prefi
                     ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
     tool = load_file('audit_real_' + builder, 'tools/' + builder + '.py')
     required = ['py_modules/' + name + '.py' for name in ('community_readers', 'sfw', 'tekken_wavu',
-                'card_layout', 'resume_notes', 'steam_local_facts', 'save_request_bundle', 'profile_sync')]
+                'card_layout', 'resume_notes', 'steam_local_facts', 'save_request_bundle', 'profile_sync', 'lan_sync')]
     manifest = json.loads((ROOT / 'tests/pc/r14_reader_icons.json').read_text(encoding='utf-8'))
-    assert len(manifest) == 36
+    assert len(manifest) == 37
     required += ['py_modules/ddsaves/' + row['slug'] + '.py' for row in manifest.values()]
     required += [path.relative_to(plugin).as_posix() for path in (plugin / 'py_modules/ddsaves/data').rglob('*.json')]
     required += [path.relative_to(plugin).as_posix() for path in (plugin / 'assets/game_icons').rglob('*.png')]

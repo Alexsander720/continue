@@ -188,6 +188,7 @@ READERS = {
     504230: _plain("celeste"),
     1091500: _plain("cyberpunk2077"),
     1313140: cult_of_the_lamb,
+    1850570: _plain("death_stranding_dc"),
 }
 
 

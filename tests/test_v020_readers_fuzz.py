@@ -33,6 +33,7 @@ from ddsaves import (
     cult_of_the_lamb,
     cyberpunk2077,
     dead_cells,
+    death_stranding_dc,
     dispatch,
     ghost_of_tsushima,
     hades,
@@ -126,7 +127,26 @@ def _shf_fuzz_seed() -> bytes:
     return b"GVAS" + struct.pack("<iii", 3, 522, 0) + struct.pack("<HHHI", 5, 4, 2, 0) + _fs("++NOCEDev") + struct.pack("<ii", 3, 0) + _fs("/Script/GameNoce.NoceSaveGame") + tp + lp + psr + _fs("None")
 
 
+def _dsdc_fuzz_seed() -> bytes:
+    meta = (
+        b"[Slot]\n"
+        b"Title=Order%20in%20Progress%3A%20No.%205%20%22Rare%20Metals%22%20-%2010%3A29%3A56\n"
+        b"SubTitle=DEATH%20STRANDING%20DIRECTOR%27S%20CUT%20-%20Checkpoint\n"
+        b"Detail=Head%20West!%0A%0ACapital%20Knot%20City\n"
+        b"ModificationTime=63790724771000000\n"
+    )
+    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+    pay = b"\xaa\xbb\xcc\xdd" * 4
+    pad8 = lambda n: str(n).encode("ascii").ljust(8, b"\x00")
+    return pad8(len(meta)) + pad8(len(png)) + pad8(len(pay)) + meta + png + pay
+
+
 VALID_SEEDS = {
+    "death_stranding_dc": (
+        death_stranding_dc,
+        "checkpoint.dat",
+        _dsdc_fuzz_seed(),
+    ),
     "balatro": (
         balatro,
         "profile.jkr",

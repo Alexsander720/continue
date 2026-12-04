@@ -1,0 +1,41 @@
+{
+  "appid": 1850570,
+  "stages": [
+    {
+      "path": "stages/stage_01",
+      "sha256": {
+        "quicksave5/checkpoint.dat": "c1655300969219d42b801640284657859b9bc6268267182b3ab65ff559b25bcf"
+      }
+    },
+    {
+      "path": "stages/stage_02",
+      "sha256": {
+        "manualsave0/checkpoint.dat": "85d596bcc1e2170d2957220508f1b884565e67daad43e8be5891a7e5ebbd0897"
+      }
+    },
+    {
+      "path": "stages/stage_03",
+      "sha256": {
+        "quicksave9/checkpoint.dat": "0ca72712f64a8c30519994130ac2230b6d40bf964f96742cc1f2abc19478fcff"
+      }
+    },
+    {
+      "path": "stages/stage_04",
+      "sha256": {
+        "autosave2/checkpoint.dat": "25fec7180cdc25be34a9bca0fd84fa4acdceb49b85cdf2a21696ef6d7baf2ad0"
+      }
+    },
+    {
+      "path": "stages/stage_05",
+      "sha256": {
+        "quicksave12/checkpoint.dat": "c8aea53887bfeb179b4953612de5381adb324e5fd69ad0fd1b1c5b5cfd37a6a6"
+      }
+    },
+    {
+      "path": "stages/stage_06",
+      "sha256": {
+        "quicksave14/checkpoint.dat": "f156fcad68b244d965b9ac8854aacc04640767462f9bc38d70c71f3eacf5dc15"
+      }
+    }
+  ]
+}

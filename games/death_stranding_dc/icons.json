@@ -1,0 +1,22 @@
+{
+  "order_id": {
+    "subject": "a Bridges delivery manifest tag with an order cargo barcode",
+    "reference": "active or recently completed Bridges order number from [Slot] Title"
+  },
+  "order_name": {
+    "subject": "a Bridges cargo parcel case with securing straps",
+    "reference": "verbatim localized order title recorded in [Slot] Title"
+  },
+  "order_status": {
+    "subject": "a Bridges cuff-link status indicator ring",
+    "reference": "order state (In progress / Completed) from [Slot] Title"
+  },
+  "save_slot_type": {
+    "subject": "a Q-pid chiral network terminal bookmark",
+    "reference": "save slot category (Checkpoint / Autosave / Manual save) from slot folder and [Slot] SubTitle"
+  },
+  "playtime_seconds": {
+    "subject": "a Timefall hourglass timer icon",
+    "reference": "elapsed playtime H:MM:SS recorded at the end of [Slot] Title"
+  }
+}

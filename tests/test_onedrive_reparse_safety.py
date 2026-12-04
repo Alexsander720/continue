@@ -61,6 +61,7 @@ def _legacy_mock_stat(mode: int = stat.S_IFDIR | 0o755):
         ("ddsaves.cult_of_the_lamb", "_unsafe_path"),
         ("ddsaves.cyberpunk2077", "_unsafe"),
         ("ddsaves.dead_cells", "_unsafe"),
+        ("ddsaves.death_stranding_dc", "_unsafe"),
         ("ddsaves.dispatch", "_unsafe"),
         ("ddsaves.ghost_of_tsushima", "_unsafe"),
         ("ddsaves.hades", "_unsafe"),

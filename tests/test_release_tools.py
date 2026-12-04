@@ -317,6 +317,33 @@ def read(path):
             self.assertEqual(blocked.returncode, 1)
             self.assertIn("incomplete or blocked", blocked.stdout)
 
+    def test_gate_accepts_stage_verbatim_words_and_rejects_invented_words(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            folder = root / "games" / "demo"
+            (folder / "stages").mkdir(parents=True)
+            reader_src = (
+                "import json\n"
+                "from pathlib import Path\n"
+                "def read(path):\n"
+                "    save = json.loads(Path(path).read_text(encoding='utf-8'))\n"
+                "    return {'place': save['place'], 'chapter': None, 'objective': None,\n"
+                "            'progress': {'count': save['count']}, 'facts': [{'id': 'count', 'icon': 'gem', 'value': str(save['count'])}],\n"
+                "            'proven': ['count', 'place'], 'unproven': [], 'fact_sources': {'count': 'count'}}\n"
+            )
+            (folder / "reader.py").write_text(reader_src, encoding="utf-8")
+            (folder / "stages/0.json").write_text(json.dumps({"count": 1, "place": "KnotStationAlpha"}), encoding="utf-8")
+            (folder / "stages/1.json").write_text(json.dumps({"count": 2, "place": "KnotStationBeta"}), encoding="utf-8")
+            (folder / "stages.json").write_text(json.dumps({"stages": [{"path": "stages/0.json"}, {"path": "stages/1.json"}]}), encoding="utf-8")
+            ok = self.run_gate(root)
+            self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+            # Reversing a word from the save produces an invented token absent from both tables and save
+            bad_src = reader_src.replace("save['place']", "save['place'][::-1]")
+            (folder / "reader.py").write_text(bad_src, encoding="utf-8")
+            bad = self.run_gate(root)
+            self.assertEqual(bad.returncode, 1, bad.stdout + bad.stderr)
+            self.assertIn("absent from generated tables", bad.stdout)
+
 
 class NewGameCliTests(unittest.TestCase):
     def test_supports_documented_flags_and_legacy_positional_cli(self):

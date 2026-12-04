@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.parse
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
@@ -80,6 +81,23 @@ def strings(value):
     elif isinstance(value, dict):
         for item in value.values():
             yield from strings(item)
+
+
+def _stage_plaintext_words(stage_path: Path) -> set[str]:
+    """Bounded verbatim words present in the stage save file's own plaintext/URL-encoded text."""
+    found: set[str] = set()
+    files = [stage_path] if stage_path.is_file() else sorted(p for p in stage_path.rglob("*") if p.is_file())[:32]
+    for fpath in files:
+        try:
+            with fpath.open("rb") as fh:
+                raw = fh.read(65536)
+        except OSError:
+            continue
+        decoded = raw.decode("utf-8", errors="ignore")
+        for text in (decoded, urllib.parse.unquote(decoded) if "%" in decoded else ""):
+            if text:
+                found.update(word.casefold() for word in WORDS.findall(text))
+    return found
 
 
 def worker(reader: Path, stage: Path, root: Path) -> int:
@@ -178,6 +196,7 @@ def check_game(root: Path, slug: str, timeout: float, *, allow_missing_stages: b
                     shutil.copytree(source, copied)
                 else:
                     shutil.copy2(source, copied)
+                stage_words = _stage_plaintext_words(copied)
                 result = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve()), "--worker", str(reader), str(copied), str(root)],
                                         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
                 response = json.loads(result.stdout)
@@ -206,7 +225,8 @@ def check_game(root: Path, slug: str, timeout: float, *, allow_missing_stages: b
             for text in displayed:
                 if isinstance(text, str):
                     for word in WORDS.findall(text):
-                        if word.casefold() not in words:
+                        cf = word.casefold()
+                        if cf not in words and cf not in stage_words:
                             errors.append(f"{slug}: displayed word absent from generated tables: {word}")
             cards.append(card)
         except subprocess.TimeoutExpired:

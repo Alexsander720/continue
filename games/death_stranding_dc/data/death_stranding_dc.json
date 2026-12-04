@@ -1,0 +1,119 @@
+{
+  "_format": "Continue? authored 7-language UI terms for DEATH STRANDING DIRECTOR'S CUT save header states.",
+  "status": {
+    "active": {
+      "en": "In progress",
+      "ru": "В процессе",
+      "uk": "У процесі",
+      "de": "Laufend",
+      "es": "En curso",
+      "pt-br": "Em andamento",
+      "zh-cn": "进行中"
+    },
+    "completed": {
+      "en": "Completed",
+      "ru": "Выполнен",
+      "uk": "Виконано",
+      "de": "Abgeschlossen",
+      "es": "Completado",
+      "pt-br": "Concluído",
+      "zh-cn": "已完成"
+    }
+  },
+  "slot_types": {
+    "autosave": {
+      "en": "Autosave",
+      "ru": "Автосохранение",
+      "uk": "Автозбереження",
+      "de": "Autom. Speichern",
+      "es": "Autoguardado",
+      "pt-br": "Salvamento automático",
+      "zh-cn": "自动保存"
+    },
+    "checkpoint": {
+      "en": "Checkpoint",
+      "ru": "Контрольная точка",
+      "uk": "Контрольна точка",
+      "de": "Kontrollpunkt",
+      "es": "Punto de control",
+      "pt-br": "Ponto de controle",
+      "zh-cn": "检查点"
+    },
+    "manual": {
+      "en": "Manual save",
+      "ru": "Ручное сохранение",
+      "uk": "Ручне збереження",
+      "de": "Manuelles Speichern",
+      "es": "Guardado manual",
+      "pt-br": "Salvamento manual",
+      "zh-cn": "手动保存"
+    }
+  },
+  "status_tokens": {
+    "completed": [
+      "completed",
+      "complete",
+      "выполнен",
+      "виконан",
+      "abgeschlossen",
+      "completado",
+      "concluído",
+      "concluido",
+      "已完成",
+      "完成",
+      "完了",
+      "terminé",
+      "completato"
+    ],
+    "active": [
+      "in progress",
+      "active",
+      "выполняем",
+      "актив",
+      "поточн",
+      "laufend",
+      "en curso",
+      "em andamento",
+      "进行中",
+      "進行中",
+      "受注",
+      "en cours",
+      "in corso"
+    ]
+  },
+  "slot_tokens": {
+    "autosave": [
+      "autosave",
+      "auto-save",
+      "auto save",
+      "автосохранение",
+      "автозбереження",
+      "automatisch",
+      "autoguardado",
+      "guardado automático",
+      "salvamento automático",
+      "自动保存",
+      "自動保存"
+    ],
+    "checkpoint": [
+      "checkpoint",
+      "quicksave",
+      "контрольная точка",
+      "контрольна точка",
+      "kontrollpunkt",
+      "punto de control",
+      "ponto de controle",
+      "检查点",
+      "檢查點"
+    ],
+    "manual": [
+      "manual",
+      "сохранение вручную",
+      "вручную",
+      "вручну",
+      "manuell",
+      "手动保存",
+      "手動保存"
+    ]
+  }
+}

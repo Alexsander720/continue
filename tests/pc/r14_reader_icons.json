@@ -1127,5 +1127,38 @@
     ],
     "stages": 5,
     "positive": 5
+  },
+  "1850570": {
+    "slug": "death_stranding_dc",
+    "reader_sha256": "49a62786614ce3329db19f0274456a13f3e39a3e4c6f53cea5eef3b6d751350d",
+    "facts": [
+      {
+        "id": "order_id",
+        "label": "Order",
+        "icon": "order"
+      },
+      {
+        "id": "order_name",
+        "label": "Delivery",
+        "icon": "order"
+      },
+      {
+        "id": "order_status",
+        "label": "Status",
+        "icon": "status"
+      },
+      {
+        "id": "save_slot_type",
+        "label": "Save type",
+        "icon": "episode"
+      },
+      {
+        "id": "playtime_seconds",
+        "label": "Play Time",
+        "icon": "time"
+      }
+    ],
+    "stages": 6,
+    "positive": 6
   }
 }

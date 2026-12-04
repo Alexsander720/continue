@@ -81,10 +81,10 @@ def _build_corpus(base: Path) -> list[tuple[str, Path | str]]:
     add("dat1_oob", b"1TAD" + struct.pack("<IIIIII", 1, 1, 0, 0x12345678, 0x7FFFFFF0, 0x7FFFFFF0), ("slot0.save", "autosave_0.sav"))
     add("nrbf_missing_hdr", b"BinaryCgs=||Cgs=", ("SallyFaceGameSave_0.save",))
     add("hades_trunc", b"SGB1" + struct.pack("<II", 17, 999999), ("Profile1.sav",))
-    add("ini_corrupt", b"[Sec\x00]\nk=v\n===\n\xff\xfe", ("save.ini", "slot0.sav"))
-    add("empty_file", b"", ("slot0.sav", "Profile1.sav", "profile.jkr", "0.celeste", "metadata.json"))
-    add("nul_bytes", b"\x00" * 1024, ("slot0.sav", "Profile1.sav", "user_0.dat"))
-    add("ff_bytes", b"\xff" * 1024, ("slot0.sav", "Profile1.sav", "user_0.dat"))
+    add("ini_corrupt", b"[Sec\x00]\nk=v\n===\n\xff\xfe", ("save.ini", "slot0.sav", "checkpoint.dat"))
+    add("empty_file", b"", ("slot0.sav", "Profile1.sav", "profile.jkr", "0.celeste", "metadata.json", "checkpoint.dat"))
+    add("nul_bytes", b"\x00" * 1024, ("slot0.sav", "Profile1.sav", "user_0.dat", "checkpoint.dat"))
+    add("ff_bytes", b"\xff" * 1024, ("slot0.sav", "Profile1.sav", "user_0.dat", "checkpoint.dat"))
 
     # Embedded NUL byte in path argument (must fail closed without ValueError)
     cases.append(("nul_path_str", str(base) + os.sep + "bad\x00save.sav"))
@@ -101,7 +101,7 @@ class ZeroBugsFuzzTests(unittest.TestCase):
             mod = importlib.import_module(f"ddsaves.{p.stem}")
             if callable(getattr(mod, "read", None)):
                 mods.append((p.stem, mod))
-        self.assertGreaterEqual(len(mods), 36)
+        self.assertGreaterEqual(len(mods), 37)
 
         failures: list[str] = []
         with tempfile.TemporaryDirectory(prefix="ZERO_BUGS_FUZZ_SENTINEL_") as td:
@@ -187,7 +187,7 @@ class ZeroBugsFuzzTests(unittest.TestCase):
             mod = importlib.import_module(f"ddsaves.{p.stem}")
             if callable(getattr(mod, "read", None)):
                 mods.append((p, mod))
-        self.assertGreaterEqual(len(mods), 36)
+        self.assertGreaterEqual(len(mods), 37)
 
         # 1. Dynamic PermissionError probe across all 36 readers
         orig_open = builtins.open
