@@ -152,6 +152,151 @@ class VerifyR4FixesTests(unittest.TestCase):
         self.assertIn("bad value", public_customization._safe_err(ValueError("bad value")))
         self.assertIn("bad update", public_update._safe_error_text(RuntimeError("bad update")))
 
+    def test_r5_bug3_nrbf_intersecting_cycles_depth_bypass_and_self_loop_bomb(self):
+        from ddsaves import _nrbf
+
+        # 1. PROBE_A1: intersecting cycles 1 -> (a=2, b=4), 2 -> 3 -> 4 -> 2
+        #    Branch b (1 -> 4 -> 2 -> 3 -> 4) MUST report {'__cycle__': 4}, NOT cached {'__cycle__': 2}!
+        r1 = _nrbf.Reader(b"")
+        r1.objects = {
+            1: {"a": {"__ref__": 2}, "b": {"__ref__": 4}},
+            2: {"n": {"__ref__": 3}},
+            3: {"n": {"__ref__": 4}},
+            4: {"n": {"__ref__": 2}},
+        }
+        out1 = r1.resolve({"__ref__": 1})
+        self.assertEqual(out1["a"]["n"]["n"]["n"], {"__cycle__": 2})
+        self.assertEqual(out1["b"]["n"]["n"]["n"], {"__cycle__": 4})
+
+        # 2. PROBE_A2: acyclic cached-chain stitching MUST NOT bypass _MAX_DEPTH = 64
+        #    Build a cached chain of height 25 and stitch 4 blocks -> depth 100 > 64.
+        r2 = _nrbf.Reader(b"")
+        # Chain 100..124 (25 dicts deep)
+        r2.objects[124] = {"leaf": 1}
+        for i in range(123, 99, -1):
+            r2.objects[i] = {"next": {"__ref__": i + 1}}
+        # Pre-warm cache for oid 100 at shallow depth, then attach it at depth 45 (45 + 25 = 70 > 64)
+        r2.objects[245] = {"tail": {"__ref__": 100}}
+        for i in range(244, 199, -1):
+            r2.objects[i] = {"next": {"__ref__": i + 1}}
+        r2.objects[1] = {"warm": {"__ref__": 100}, "deep": {"__ref__": 200}}
+        with self.assertRaises(ValueError) as ctx:
+            r2.resolve({"__ref__": 1})
+        self.assertIn("depth limit", str(ctx.exception))
+
+        # 3. PROBE_A3: 26-level self-loop diamond k -> (l=k+1, r=k+1, self=k) MUST finish in < 50 ms
+        r3 = _nrbf.Reader(b"")
+        r3.objects[26] = {"self": {"__ref__": 26}, "end": True}
+        for k in range(25, 0, -1):
+            r3.objects[k] = {"l": {"__ref__": k + 1}, "r": {"__ref__": k + 1}, "self": {"__ref__": k}}
+        t0 = time.perf_counter()
+        out3 = r3.resolve({"__ref__": 1})
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        self.assertLess(elapsed_ms, 50.0, f"Self-loop diamond took {elapsed_ms:.1f} ms")
+        self.assertEqual(out3["self"], {"__cycle__": 1})
+        self.assertEqual(out3["l"]["self"], {"__cycle__": 2})
+        self.assertEqual(out3["r"]["self"], {"__cycle__": 2})
+
+        # 4. 20-level diamond with 2-node cycles (k+1 -> k) must also resolve quickly and accurately
+        r4 = _nrbf.Reader(b"")
+        r4.objects[20] = {"up": {"__ref__": 19}, "v": 20}
+        for k in range(19, 1, -1):
+            r4.objects[k] = {"l": {"__ref__": k + 1}, "r": {"__ref__": k + 1}, "up": {"__ref__": k - 1}}
+        r4.objects[1] = {"l": {"__ref__": 2}, "r": {"__ref__": 2}}
+        t0 = time.perf_counter()
+        out4 = r4.resolve({"__ref__": 1})
+        self.assertLess((time.perf_counter() - t0) * 1000.0, 50.0)
+        self.assertEqual(out4["l"]["up"], {"__cycle__": 1})
+        self.assertEqual(out4["r"]["l"]["up"], {"__cycle__": 2})
+
+    def test_r5_bug5_sm2_dat1_selective_bounds_and_tail_validation(self):
+        import struct
+        from ddsaves import _sm2_dat1
+
+        NAMES_OFF = 16 + 12  # 16-byte header + 1x12-byte section entry
+
+        def _build_dat1(section_payload: bytes, names: bytes) -> bytes:
+            payload_off = (NAMES_OFF + len(names) + 3) & ~3
+            pad = b"\x00" * (payload_off - (NAMES_OFF + len(names)))
+            total = payload_off + len(section_payload)
+            hdr = struct.pack("<IIIHH", _sm2_dat1.MAGIC, 9, total, 1, 0)
+            entry = struct.pack("<III", 0x11223344, payload_off, len(section_payload))
+            return hdr + entry + names + pad + section_payload
+
+        def _make_obj(fields: list[tuple[int, tuple[int, int], bytes]], tail: bytes = b"") -> bytes:
+            cnt = len(fields)
+            descs = b"".join(struct.pack("<IHBB", 0, fl, 0, kd) for _, (fl, kd), _ in fields)
+            noffs = struct.pack(f"<{cnt}I", *(no for no, _, _ in fields)) if cnt else b""
+            body = descs + noffs
+            if len(body) & 3:
+                body += b"\x00" * (4 - (len(body) & 3))
+            body += b"".join(val for _, _, val in fields) + tail
+            return struct.pack("<IIII", 0, _sm2_dat1.OBJ_MARK, cnt, len(body)) + body
+
+        # 1. PROBE_B: OOB primitive array (4000 x u32 = 16000 B inside tiny object) before Systems
+        names = b"BadArr\x00Systems\x00"
+        oob_obj = _make_obj([(NAMES_OFF, ((4000 << 4) | 1, 2), b"\x00" * 4)])
+        bad_dat1 = _build_dat1(oob_obj, names)
+        with self.assertRaises(ValueError) as ctx_full:
+            _sm2_dat1.save_systems(bad_dat1)
+        with self.assertRaises(ValueError) as ctx_sel:
+            _sm2_dat1.save_systems(bad_dat1, only={"SaveFile"})
+        self.assertIn("truncated value", str(ctx_full.exception))
+        self.assertIn("truncated value", str(ctx_sel.exception))
+
+        # 2. Valid minimal DAT1 with Systems -> both full and selective return identical dict
+        names2 = b"Systems\x00Sys0\x00SaveName\x00SaveData\x00Obj\x00Val\x00"
+        off_systems = NAMES_OFF + 0
+        off_sys0 = NAMES_OFF + names2.index(b"Sys0\x00")
+        off_savename = NAMES_OFF + names2.index(b"SaveName\x00")
+        off_savedata = NAMES_OFF + names2.index(b"SaveData\x00")
+        off_obj = NAMES_OFF + names2.index(b"Obj\x00")
+        off_val = NAMES_OFF + names2.index(b"Val\x00")
+
+        def _ddl_str(s: str) -> bytes:
+            raw = s.encode("utf-8")
+            padded = ((len(raw) + 4) & ~3)
+            return struct.pack("<IIII", len(raw), 0, 0, 0) + raw + b"\x00" * (padded - len(raw))
+
+        inner_obj = _make_obj([(off_val, (1 << 4, 2), struct.pack("<I", 42))])
+        save_data_obj = _make_obj([(off_obj, (1 << 4, 13), inner_obj)])
+        sys0_entry = _make_obj([
+            (off_savename, (1 << 4, 10), _ddl_str("SaveFile")),
+            (off_savedata, (1 << 4, 13), save_data_obj),
+        ])
+        systems_obj = _make_obj([(off_sys0, (1 << 4, 13), sys0_entry)])
+        root_obj = _make_obj([(off_systems, (1 << 4, 13), systems_obj)])
+        good_dat1 = _build_dat1(root_obj, names2)
+        self.assertEqual(_sm2_dat1.save_systems(good_dat1), {"SaveFile": {"Val": 42}})
+        self.assertEqual(_sm2_dat1.save_systems(good_dat1, only={"SaveFile"}), {"SaveFile": {"Val": 42}})
+        self.assertEqual(_sm2_dat1.save_systems(good_dat1, only={"Other"}), {})
+
+        # 3. Nonzero DDL tail at root, Systems, and entry levels -> both full and selective MUST raise ValueError
+        bad_root = _build_dat1(_make_obj([(off_systems, (1 << 4, 13), systems_obj)], tail=b"\x01\x00\x00\x00"), names2)
+        bad_sys = _build_dat1(_make_obj([(off_systems, (1 << 4, 13), _make_obj([(off_sys0, (1 << 4, 13), sys0_entry)], tail=b"\x01\x00\x00\x00"))]), names2)
+        bad_ent_inner = _make_obj([
+            (off_savename, (1 << 4, 10), _ddl_str("SaveFile")),
+            (off_savedata, (1 << 4, 13), save_data_obj),
+        ], tail=b"\x01\x00\x00\x00")
+        bad_ent = _build_dat1(_make_obj([(off_systems, (1 << 4, 13), _make_obj([(off_sys0, (1 << 4, 13), bad_ent_inner)]))]), names2)
+        for blob in (bad_root, bad_sys, bad_ent):
+            with self.assertRaises(ValueError):
+                _sm2_dat1.save_systems(blob)
+            with self.assertRaises(ValueError):
+                _sm2_dat1.save_systems(blob, only={"SaveFile"})
+            with self.assertRaises(ValueError):
+                _sm2_dat1.save_systems(blob, only={"Other"})
+
+        # 4. Duplicate field name in Systems -> both full and selective raise ValueError
+        dup_sys = _build_dat1(_make_obj([(off_systems, (1 << 4, 13), _make_obj([
+            (off_sys0, (1 << 4, 13), sys0_entry),
+            (off_sys0, (1 << 4, 13), sys0_entry),
+        ]))]), names2)
+        with self.assertRaises(ValueError):
+            _sm2_dat1.save_systems(dup_sys)
+        with self.assertRaises(ValueError):
+            _sm2_dat1.save_systems(dup_sys, only={"SaveFile"})
+
 
 if __name__ == "__main__":
     unittest.main()

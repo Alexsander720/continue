@@ -6,7 +6,7 @@ import struct
 _I32 = struct.Struct('<i').unpack_from
 _HDR = struct.Struct('<iiii').unpack_from
 _MAX_DEPTH = 64
-_MAX_RESOLVE_NODES = 1_500_000
+_MAX_RESOLVE_NODES = 400_000
 _MAX_UNIQUE_OIDS = 500_000
 _EMPTY_SET = frozenset()
 _PRIM_FMTS = {1: '?', 2: 'B', 3: 'H', 6: 'd', 7: 'h', 8: 'i', 9: 'q', 10: 'b', 11: 'f', 12: 'q', 13: 'Q', 14: 'H', 15: 'I', 16: 'Q'}
@@ -260,30 +260,55 @@ class Reader:
         objects = self.objects
         if seen is None:
             seen = set()
-        # Context-aware memo: oid -> (ancestor_cycle_deps, resolved_value).
-        # An oid that does not cycle back onto itself can be safely reused whenever all
-        # ancestor oids that triggered {'__cycle__': a} inside it remain on the active stack.
+        # Context-aware memo: oid -> (ext_cycle_deps, expanded_oids_with_cycles, height, resolved_value).
+        # Theorem: resolve(oid, seen') == resolve(oid, seen) iff:
+        #   1) every ancestor that triggered {'__cycle__': a} inside oid is still in seen' (ext_deps <= seen'), AND
+        #   2) no oid expanded along any cyclic path inside oid is now in seen' (seen'.isdisjoint(c_vis)).
+        # Pure acyclic subgraphs have c_deps == empty and c_vis == empty (zero set overhead).
+        # Depth safety: height is the exact max container nesting depth of resolved_value, so
+        # depth + c_height <= _MAX_DEPTH strictly enforces _MAX_DEPTH even across cached chains.
         memo = {}
         unique_oids = set()
         nodes = [0]
 
-        def _res(x, depth):
-            if depth > _MAX_DEPTH:
+        def _merge_vis(acc, cv):
+            if not cv:
+                return acc
+            if not acc:
+                return cv
+            if type(acc) is set:
+                acc.update(cv)
+                return acc
+            if len(cv) > len(acc):
+                merged = set(cv)
+                merged.update(acc)
+                return merged
+            merged = set(acc)
+            merged.update(cv)
+            return merged
+
+        def _res(x, depth, count_node=True):
+            if depth > _MAX_DEPTH or len(seen) > _MAX_DEPTH:
                 raise ValueError('NRBF resolve depth limit')
-            nodes[0] += 1
-            if nodes[0] > _MAX_RESOLVE_NODES:
-                raise ValueError('NRBF resolve node limit')
+            if count_node:
+                nodes[0] += 1
+                if nodes[0] > _MAX_RESOLVE_NODES:
+                    raise ValueError('NRBF resolve node limit')
             tx = type(x)
             if tx is dict:
                 oid = x.get('__ref__')
                 if oid is not None:
                     if oid in seen:
-                        return {'__cycle__': oid}, frozenset((oid,))
+                        if depth + 1 > _MAX_DEPTH:
+                            raise ValueError('NRBF resolve depth limit')
+                        return {'__cycle__': oid}, frozenset((oid,)), _EMPTY_SET, 1
                     cached = memo.get(oid)
                     if cached is not None:
-                        c_deps, c_val = cached
-                        if not c_deps or c_deps <= seen:
-                            return c_val, c_deps
+                        c_deps, c_vis, c_height, c_val = cached
+                        if (not c_deps or c_deps <= seen) and (not c_vis or seen.isdisjoint(c_vis)):
+                            if depth + c_height > _MAX_DEPTH:
+                                raise ValueError('NRBF resolve depth limit')
+                            return c_val, c_deps, c_vis, c_height
                     target = objects.get(oid)
                     if target is None and oid not in objects:
                         raise ValueError('invalid NRBF reference')
@@ -292,43 +317,82 @@ class Reader:
                         raise ValueError('NRBF unique object limit')
                     seen.add(oid)
                     try:
-                        resolved, deps = _res(target, depth + 1)
+                        # Count logical target node once (ref + target share one logical node).
+                        resolved, deps, vis, h = _res(target, depth, False)
                     finally:
                         seen.remove(oid)
-                    if oid not in deps:
-                        memo[oid] = (deps, resolved)
-                        return resolved, deps
-                    # Self-cycle closed at oid: remove oid from propagated ancestor deps
-                    # and do not cache across unrelated traversal paths.
-                    return resolved, deps - frozenset((oid,))
+                    if depth + h > _MAX_DEPTH:
+                        raise ValueError('NRBF resolve depth limit')
+                    ext_deps = (deps - frozenset((oid,))) if oid in deps else deps
+                    if deps or vis:
+                        if not vis:
+                            node_vis = frozenset((oid,))
+                        elif oid in vis:
+                            node_vis = vis
+                        elif type(vis) is set:
+                            vis.add(oid)
+                            node_vis = vis
+                        else:
+                            node_vis = vis | frozenset((oid,))
+                    else:
+                        node_vis = _EMPTY_SET
+                    if len(node_vis) <= 8192:
+                        frozen_vis = node_vis if type(node_vis) is frozenset else frozenset(node_vis)
+                        memo[oid] = (ext_deps, frozen_vis, h, resolved)
+                        return resolved, ext_deps, frozen_vis, h
+                    return resolved, ext_deps, node_vis, h
+                if depth + 1 > _MAX_DEPTH:
+                    raise ValueError('NRBF resolve depth limit')
                 out = {}
                 deps = _EMPTY_SET
+                vis = _EMPTY_SET
+                max_h = 0
+                next_depth = depth + 1
                 for k, val in x.items():
                     tv = type(val)
                     if tv is dict or tv is list:
-                        rv, d = _res(val, depth + 1)
+                        rv, d, cv, ch = _res(val, next_depth, True)
                         out[k] = rv
                         if d:
                             deps = d if not deps else (deps | d)
+                        if cv:
+                            vis = _merge_vis(vis, cv)
+                        if ch > max_h:
+                            max_h = ch
                     else:
                         out[k] = val
-                return out, deps
+                height = 1 + max_h
+                if depth + height > _MAX_DEPTH:
+                    raise ValueError('NRBF resolve depth limit')
+                return out, deps, vis, height
             if tx is list:
+                if depth + 1 > _MAX_DEPTH:
+                    raise ValueError('NRBF resolve depth limit')
                 out_list = []
                 deps = _EMPTY_SET
+                vis = _EMPTY_SET
+                max_h = 0
+                next_depth = depth + 1
                 for val in x:
                     tv = type(val)
                     if tv is dict or tv is list:
-                        rv, d = _res(val, depth + 1)
+                        rv, d, cv, ch = _res(val, next_depth, True)
                         out_list.append(rv)
                         if d:
                             deps = d if not deps else (deps | d)
+                        if cv:
+                            vis = _merge_vis(vis, cv)
+                        if ch > max_h:
+                            max_h = ch
                     else:
                         out_list.append(val)
-                return out_list, deps
-            return x, _EMPTY_SET
+                height = 1 + max_h
+                if depth + height > _MAX_DEPTH:
+                    raise ValueError('NRBF resolve depth limit')
+                return out_list, deps, vis, height
+            return x, _EMPTY_SET, _EMPTY_SET, 0
 
-        return _res(v, 0)[0]
+        return _res(v, 0, True)[0]
 
 
 def decode(b):

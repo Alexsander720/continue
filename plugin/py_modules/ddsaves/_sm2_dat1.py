@@ -164,6 +164,8 @@ class Dat1:
         off, sz = self.sections[tag]
         bound = off + sz
         b = self.b
+        if off + 16 > bound:
+            raise ValueError("truncated serialized object")
         zero, mark, count, size = _OBJ_HDR(b, off)
         end, p = off + 16 + size, off + 16
         if zero or mark != OBJ_MARK or count > 1_000_000 or size < 12 * count or end > bound:
@@ -173,13 +175,22 @@ class Dat1:
         noffs = struct.unpack_from(f"<{count}I", b, p) if count else ()
         p = ((p + 4 * count) + 3) & ~3 if count else p
         out = {}
+        names_cache = self._names
+        seen_root = set()
+        found_systems = False
         for (_crc, flags, reserved, kind), noff in zip(desc, noffs):
-            nm = self.name(noff)
+            nm = names_cache.get(noff)
+            if nm is None:
+                nm = self.name(noff)
             n, is_arr = flags >> 4, bool(flags & 1)
-            if reserved or flags & 14 or (not is_arr and n != 1):
+            if nm in seen_root or reserved or flags & 14 or (not is_arr and n != 1):
                 raise ValueError("unknown DDL descriptor")
+            seen_root.add(nm)
             if nm == "Systems" and not is_arr and kind == 13:
+                found_systems = True
                 # Parse Systems container selectively per child system
+                if p + 16 > end:
+                    raise ValueError("truncated serialized object")
                 s_zero, s_mark, s_cnt, s_sz = _OBJ_HDR(b, p)
                 s_end, sp = p + 16 + s_sz, p + 16
                 if s_zero or s_mark != OBJ_MARK or s_cnt > 1_000_000 or s_sz < 12 * s_cnt or s_end > end:
@@ -188,10 +199,17 @@ class Dat1:
                 sp += 8 * s_cnt
                 s_noffs = struct.unpack_from(f"<{s_cnt}I", b, sp) if s_cnt else ()
                 sp = ((sp + 4 * s_cnt) + 3) & ~3 if s_cnt else sp
-                for (_sc, s_fl, s_res, s_kind), _snoff in zip(s_desc, s_noffs):
-                    if s_res or s_fl & 14 or (s_fl & 1) or (s_fl >> 4) != 1 or s_kind != 13:
+                seen_sys = set()
+                for (_sc, s_fl, s_res, s_kind), snoff in zip(s_desc, s_noffs):
+                    snm = names_cache.get(snoff)
+                    if snm is None:
+                        snm = self.name(snoff)
+                    if snm in seen_sys or s_res or s_fl & 14 or (s_fl & 1) or (s_fl >> 4) != 1 or s_kind != 13:
                         raise ValueError("unknown DDL descriptor")
+                    seen_sys.add(snm)
                     # Peek/parse single system entry: SaveName + SaveData
+                    if sp + 16 > s_end:
+                        raise ValueError("truncated serialized object")
                     e_zero, e_mark, e_cnt, e_sz = _OBJ_HDR(b, sp)
                     e_end, ep = sp + 16 + e_sz, sp + 16
                     if e_zero or e_mark != OBJ_MARK or e_cnt > 1_000_000 or e_sz < 12 * e_cnt or e_end > s_end:
@@ -203,10 +221,13 @@ class Dat1:
                     save_name = None
                     save_data = None
                     # Quick pre-check: if SaveName appears before SaveData (standard layout), skip SaveData in O(1)
-                    e_names = [self.name(no) for no in e_noffs]
-                    if "SaveName" in e_names and "SaveData" in e_names and e_names.index("SaveName") < e_names.index("SaveData"):
+                    e_names = [names_cache[no] if no in names_cache else self.name(no) for no in e_noffs]
+                    if len(set(e_names)) != len(e_names):
+                        raise ValueError("unknown DDL descriptor")
+                    has_arr = any(e_fl & 1 for (_ec, e_fl, _er, _ek) in e_desc)
+                    if not has_arr and "SaveName" in e_names and "SaveData" in e_names and e_names.index("SaveName") < e_names.index("SaveData"):
                         for (_ec, e_fl, e_res, e_kind), enm in zip(e_desc, e_names):
-                            if e_res or e_fl & 14 or (e_fl & 1) or (e_fl >> 4) != 1:
+                            if e_res or e_fl & 14 or (e_fl >> 4) != 1:
                                 raise ValueError("unknown DDL descriptor")
                             if enm == "SaveName":
                                 save_name, ep = self.node(e_kind, ep, e_end, 3)
@@ -219,6 +240,8 @@ class Dat1:
                                 ep = self._skip_obj(ep, e_end)
                             else:
                                 _, ep = self.node(e_kind, ep, e_end, 3)
+                        if ep > e_end or (ep < e_end and any(b[ep:e_end])):
+                            raise ValueError("unparsed nonzero DDL tail")
                     else:
                         entry, _ = self.obj(sp, s_end, 2)
                         save_name = entry.get("SaveName")
@@ -226,6 +249,8 @@ class Dat1:
                     if save_name in only and isinstance(save_data, dict) and "Obj" in save_data:
                         out[save_name] = save_data["Obj"]
                     sp = e_end
+                if sp > s_end or (sp < s_end and any(b[sp:s_end])):
+                    raise ValueError("unparsed nonzero DDL tail")
                 p = s_end
             elif not is_arr and kind == 13:
                 p = self._skip_obj(p, end)
@@ -238,12 +263,19 @@ class Dat1:
                     else:
                         spec = _PRIM.get(kind)
                         if spec is not None:
-                            p += spec[1] * n
+                            e = p + spec[1] * n
+                            if e > end:
+                                raise ValueError("truncated value")
+                            p = e
                         else:
                             for _ in range(n):
                                 _, p = self.node(kind, p, end, 1)
                 else:
                     _, p = self.node(kind, p, end, 1)
+        if p > end or (p < end and any(b[p:end])):
+            raise ValueError("unparsed nonzero DDL tail")
+        if not found_systems:
+            raise KeyError("Systems")
         return out
 
 
