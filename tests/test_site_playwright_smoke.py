@@ -144,6 +144,15 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
                     self.assertIsNone(page.evaluate("() => window.__xss ?? null"))
                     self.assertTrue(page.locator("#catalogEmpty").is_visible())
 
+                    # Interactive v0.2.0 Live Trophy Toast tile click check
+                    tbtn = page.locator("#v020TrophyBtn")
+                    self.assertEqual(tbtn.count(), 1, "#v020TrophyBtn missing from site/index.html")
+                    tbtn.scroll_into_view_if_needed()
+                    before_cnt = page.locator("#v020TrophyCount").inner_text()
+                    tbtn.click(timeout=3000)
+                    after_cnt = page.locator("#v020TrophyCount").inner_text()
+                    self.assertNotEqual(before_cnt, after_cnt, "#v020TrophyBtn did not increment trophy count")
+
                     # Byte-range HTTP 206 / 416 + NUL URL HTTP 400 smoke check on PreviewHandler (R6-Item 7)
                     import urllib.error
                     import urllib.request

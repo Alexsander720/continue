@@ -781,6 +781,26 @@ if (jsonCopy) jsonCopy.onclick = () => {
 };
 const sfwToggle = $("#sfwDemoToggle"), sfwScreen = $("#sfwScreen");
 if (sfwToggle && sfwScreen) sfwToggle.onchange = () => sfwScreen.classList.toggle("active", sfwToggle.checked);
+const v020TrophyBtn = $("#v020TrophyBtn"), v020TrophyToast = $("#v020TrophyToast"), v020TrophyCount = $("#v020TrophyCount"), v020TrophyName = $("#v020TrophyName"), v020TrophyGrade = $("#v020TrophyGrade");
+if (v020TrophyBtn && v020TrophyToast) {
+  const TROPHY_SAMPLES = [
+    { grade: "GOLD", cls: "tg-gold", en: "Relic Hunter", uk: "Мисливець за реліквіями", ru: "Охотник за реликвиями" },
+    { grade: "SILVER", cls: "tg-silver", en: "Untouchable Run", uk: "Бездоганний забіг", ru: "Без единого урона" },
+    { grade: "PLATINUM", cls: "tg-plat", en: "100% Master", uk: "Платина 100%", ru: "Платина 100%" },
+  ];
+  let trophyIdx = 0, trophyGot = 12;
+  v020TrophyBtn.onclick = () => {
+    trophyIdx = (trophyIdx + 1) % TROPHY_SAMPLES.length;
+    trophyGot = trophyGot >= 48 ? 12 : trophyGot + 1;
+    const item = TROPHY_SAMPLES[trophyIdx];
+    if (v020TrophyCount) v020TrophyCount.textContent = `${trophyGot} / 48`;
+    if (v020TrophyGrade) v020TrophyGrade.textContent = item.grade;
+    if (v020TrophyName) v020TrophyName.textContent = item[lang] || item.en;
+    v020TrophyToast.classList.remove("tg-gold", "tg-silver", "tg-plat", "pop");
+    void v020TrophyToast.offsetWidth;
+    v020TrophyToast.classList.add(item.cls, "pop");
+  };
+}
 
 // старт
 setDevice(device, false);

@@ -838,7 +838,7 @@ nav.top .wordmark .wm-q{animation:none}
 .cust-btn:hover{opacity:1!important;background:rgba(255,255,255,.12)!important}
 .cust-cnt{min-width:24px;text-align:center;font-variant-numeric:tabular-nums}
 /* ── v0.2.0 viz placeholders ── */
-.viz-cust,.viz-json,.viz-sfw,.viz-tekken,.viz-src{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;font-size:12.5px}
+.viz-cust,.viz-json,.viz-sfw,.viz-tekken,.viz-src,.viz-trophy,.viz-emu,.viz-lan{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;font-size:12.5px}
 /* customizer preview rows */
 .cust-prev{display:flex;flex-direction:column;gap:4px}
 .cp-row{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:5px;background:rgba(255,255,255,.05)}
@@ -881,3 +881,26 @@ nav.top .wordmark .wm-q{animation:none}
 .src-badge{font-size:11px;padding:3px 8px;border-radius:12px;background:rgba(255,255,255,.1);letter-spacing:.03em}
 .src-rec{background:rgba(220,60,60,.25);color:#f88;font-weight:600}
 .src-or{font-size:11px;opacity:.45}
+/* Live Trophy Toast demo tile */
+.trophy-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.trophy-stat{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--gold2);font-variant-numeric:tabular-nums}
+.trophy-btn{background:rgba(200,169,106,.16);border:1px solid rgba(200,169,106,.42);border-radius:6px;color:var(--gold2);cursor:pointer;font-size:11.5px;font-weight:600;padding:4px 10px;transition:background .15s,transform .15s}
+.trophy-btn:hover{background:rgba(200,169,106,.28);color:#fff}
+.trophy-toast{--tt-acc:#ffd27a;display:flex;align-items:center;gap:10px;background:rgba(13,18,25,.92);border:1px solid rgba(255,255,255,.14);border-left:4px solid var(--tt-acc);border-radius:7px;padding:8px 10px}
+.trophy-toast.tg-gold{--tt-acc:#ffd27a}
+.trophy-toast.tg-silver{--tt-acc:#d5dde8}
+.trophy-toast.tg-plat{--tt-acc:#b6d8ff}
+.trophy-toast.pop{animation:ttPop .32s ease-out}
+@keyframes ttPop{0%{transform:translateY(6px) scale(.98);opacity:.55}100%{transform:translateY(0) scale(1);opacity:1}}
+.tt-cup{width:32px;height:32px;border-radius:50%;flex:none;display:grid;place-items:center;background:rgba(255,255,255,.06);border:1.5px solid var(--tt-acc);color:var(--tt-acc)}
+.tt-txt{min-width:0;flex:1}
+.tt-hdr{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:9.5px;font-weight:700;letter-spacing:.07em;color:var(--tt-acc)}
+.tt-grade{opacity:.85}
+.tt-name{font-size:12.5px;font-weight:700;color:#fff;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Non-Steam/Emulators & LAN v2/Return Memory tiles */
+.emu-row,.lan-bar{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.emu-store{background:rgba(122,223,224,.14);color:#9be8ea}
+.emu-gold{background:rgba(200,169,106,.22);color:var(--gold2);font-weight:600}
+.emu-arrow{font-size:12px;opacity:.55}
+.lan-chip{background:rgba(255,255,255,.06);border-radius:6px;padding:6px 9px;font-size:11.5px;color:#dfe7f0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lan-ctl{color:var(--gold2);font-family:ui-monospace,Consolas,monospace;font-size:11px}
