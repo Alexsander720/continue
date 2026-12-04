@@ -28,6 +28,7 @@ MAX_SCAN_ENTRIES: int = 2048
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _MAX_TS: int = 4_102_444_800  # 2100-01-01 sanity upper bound
 _PROFILE_NAME_RE = re.compile(r"^continue-profile[A-Za-z0-9._-]*\.json$")
+_WIN_NAME_SURROGATE_BIT = 0x20000000
 _WIN_LINK_TAGS = frozenset(
     tag for tag in (
         getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C),
@@ -37,19 +38,22 @@ _WIN_LINK_TAGS = frozenset(
 
 
 def _is_link_or_junction(path: Path) -> bool:
-    """Return True for symlinks and NTFS mount-point junctions, NOT OneDrive cloud placeholders."""
+    """Return True for symlinks and Microsoft name-surrogate reparse tags, NOT OneDrive cloud placeholders."""
     try:
+        raw = os.fspath(path)
+        if (isinstance(raw, str) and "\x00" in raw) or (isinstance(raw, bytes) and b"\x00" in raw):
+            return True
         if path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction()):
             return True
         info = path.lstat()
     except FileNotFoundError:
         return False
-    except OSError:
+    except (OSError, ValueError, TypeError):
         return True
-    if stat.S_ISLNK(info.st_mode):
+    if stat.S_ISLNK(getattr(info, "st_mode", 0)):
         return True
     tag = getattr(info, "st_reparse_tag", 0)
-    return bool(tag and tag in _WIN_LINK_TAGS)
+    return bool(tag and (bool(tag & _WIN_NAME_SURROGATE_BIT) or (tag in _WIN_LINK_TAGS)))
 
 
 def _check_safe_path(path: Path, *, must_exist: bool = False) -> Path:

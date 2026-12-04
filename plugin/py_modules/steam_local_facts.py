@@ -275,7 +275,7 @@ def _stat_is_link(info) -> bool:
         return True
     tag = getattr(info, 'st_reparse_tag', 0)
     if tag:
-        return tag in _WIN_LINK_TAGS
+        return bool(tag & 0x20000000) or (tag in _WIN_LINK_TAGS)
     return bool(getattr(info, 'st_file_attributes', 0) & 0x400)
 
 

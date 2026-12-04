@@ -144,7 +144,7 @@ class MediaRuntime:
             return True
         tag = getattr(attrs, "st_reparse_tag", 0)
         if tag:
-            return tag in (
+            return bool(tag & 0x20000000) or tag in (
                 getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C),
                 getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003),
             )

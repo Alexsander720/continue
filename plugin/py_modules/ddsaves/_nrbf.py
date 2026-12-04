@@ -6,7 +6,9 @@ import struct
 _I32 = struct.Struct('<i').unpack_from
 _HDR = struct.Struct('<iiii').unpack_from
 _MAX_DEPTH = 64
-_MAX_RESOLVE_NODES = 200_000
+_MAX_RESOLVE_NODES = 1_500_000
+_MAX_UNIQUE_OIDS = 500_000
+_EMPTY_SET = frozenset()
 _PRIM_FMTS = {1: '?', 2: 'B', 3: 'H', 6: 'd', 7: 'h', 8: 'i', 9: 'q', 10: 'b', 11: 'f', 12: 'q', 13: 'Q', 14: 'H', 15: 'I', 16: 'Q'}
 _PRIMS = {
     k: (struct.Struct('<' + v).unpack_from, struct.calcsize('<' + v), v)
@@ -258,7 +260,11 @@ class Reader:
         objects = self.objects
         if seen is None:
             seen = set()
+        # Context-aware memo: oid -> (ancestor_cycle_deps, resolved_value).
+        # An oid that does not cycle back onto itself can be safely reused whenever all
+        # ancestor oids that triggered {'__cycle__': a} inside it remain on the active stack.
         memo = {}
+        unique_oids = set()
         nodes = [0]
 
         def _res(x, depth):
@@ -272,46 +278,55 @@ class Reader:
                 oid = x.get('__ref__')
                 if oid is not None:
                     if oid in seen:
-                        return {'__cycle__': oid}, True
-                    if oid in memo:
-                        return memo[oid], False
+                        return {'__cycle__': oid}, frozenset((oid,))
+                    cached = memo.get(oid)
+                    if cached is not None:
+                        c_deps, c_val = cached
+                        if not c_deps or c_deps <= seen:
+                            return c_val, c_deps
                     target = objects.get(oid)
                     if target is None and oid not in objects:
                         raise ValueError('invalid NRBF reference')
+                    unique_oids.add(oid)
+                    if len(unique_oids) > _MAX_UNIQUE_OIDS:
+                        raise ValueError('NRBF unique object limit')
                     seen.add(oid)
                     try:
-                        resolved, cyclic = _res(target, depth + 1)
+                        resolved, deps = _res(target, depth + 1)
                     finally:
                         seen.remove(oid)
-                    if not cyclic:
-                        memo[oid] = resolved
-                    return resolved, cyclic
+                    if oid not in deps:
+                        memo[oid] = (deps, resolved)
+                        return resolved, deps
+                    # Self-cycle closed at oid: remove oid from propagated ancestor deps
+                    # and do not cache across unrelated traversal paths.
+                    return resolved, deps - frozenset((oid,))
                 out = {}
-                any_cycle = False
+                deps = _EMPTY_SET
                 for k, val in x.items():
                     tv = type(val)
                     if tv is dict or tv is list:
-                        rv, cyc = _res(val, depth + 1)
+                        rv, d = _res(val, depth + 1)
                         out[k] = rv
-                        if cyc:
-                            any_cycle = True
+                        if d:
+                            deps = d if not deps else (deps | d)
                     else:
                         out[k] = val
-                return out, any_cycle
+                return out, deps
             if tx is list:
                 out_list = []
-                any_cycle = False
+                deps = _EMPTY_SET
                 for val in x:
                     tv = type(val)
                     if tv is dict or tv is list:
-                        rv, cyc = _res(val, depth + 1)
+                        rv, d = _res(val, depth + 1)
                         out_list.append(rv)
-                        if cyc:
-                            any_cycle = True
+                        if d:
+                            deps = d if not deps else (deps | d)
                     else:
                         out_list.append(val)
-                return out_list, any_cycle
-            return x, False
+                return out_list, deps
+            return x, _EMPTY_SET
 
         return _res(v, 0)[0]
 

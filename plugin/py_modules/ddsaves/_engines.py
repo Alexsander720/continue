@@ -49,6 +49,7 @@ def _limit(value, ceiling=HARD_MAX_BYTES):
     return value
 
 
+_WIN_NAME_SURROGATE_BIT = 0x20000000
 _WIN_LINK_TAGS = frozenset(
     tag for tag in (
         getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C),
@@ -60,18 +61,25 @@ _WIN_LINK_TAGS = frozenset(
 def _linked(info):
     if stat.S_ISLNK(getattr(info, "st_mode", 0)):
         return True
-    # Only reject actual NTFS symlinks/junctions; allow Windows OneDrive cloud placeholders (0x9000xxxx).
+    # Reject all Microsoft Name Surrogate reparse tags (bit 0x20000000: symlinks,
+    # junctions, WSL LX symlinks); allow Windows OneDrive cloud placeholders (0x9000xxxx).
     tag = getattr(info, "st_reparse_tag", 0)
     if tag:
-        return tag in _WIN_LINK_TAGS
+        return bool(tag & _WIN_NAME_SURROGATE_BIT) or (tag in _WIN_LINK_TAGS)
     return bool(getattr(info, "st_file_attributes", 0) & 0x400)
 
 
 def _checked_path(path):
     # Do not resolve(): it hides symlinks. Check each lexical component instead.
+    try:
+        raw = os.fspath(path)
+    except TypeError as exc:
+        raise UnsafePathError("invalid save path") from exc
+    if (isinstance(raw, str) and "\x00" in raw) or (isinstance(raw, bytes) and b"\x00" in raw):
+        raise UnsafePathError("NUL byte in save path is unsupported")
     if ".." in Path(path).parts:
         raise UnsafePathError("parent traversal in save path is unsupported")
-    path = Path(os.path.abspath(os.fspath(path)))
+    path = Path(os.path.abspath(raw))
     for component in [*reversed(path.parents), path]:
         if _linked(component.lstat()):
             raise UnsafePathError("linked save paths are unsupported")

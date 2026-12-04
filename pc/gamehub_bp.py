@@ -211,7 +211,7 @@ class MediaHandler(BaseHTTPRequestHandler):
             while p != root:
                 info = p.lstat()
                 tag = getattr(info, 'st_reparse_tag', 0)
-                is_link = (tag in (getattr(stat, 'IO_REPARSE_TAG_SYMLINK', 0xA000000C),
+                is_link = (bool(tag & 0x20000000) or tag in (getattr(stat, 'IO_REPARSE_TAG_SYMLINK', 0xA000000C),
                                    getattr(stat, 'IO_REPARSE_TAG_MOUNT_POINT', 0xA0000003))) if tag else bool(getattr(info, 'st_file_attributes', 0) & 0x400)
                 if p.is_symlink() or stat.S_ISLNK(getattr(info, 'st_mode', 0)) or is_link:
                     return None  # symlinks and NTFS junctions, OneDrive cloud-safe

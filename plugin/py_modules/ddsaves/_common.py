@@ -117,6 +117,7 @@ def empty(reason: str = "") -> Dict[str, Any]:
             "unproven": [], "observed_at": None, "reason": reason}
 
 
+_WIN_NAME_SURROGATE_BIT = 0x20000000
 _WIN_LINK_TAGS = frozenset(
     tag for tag in (
         getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C),
@@ -125,30 +126,54 @@ _WIN_LINK_TAGS = frozenset(
 )
 
 
+def _has_nul(path) -> bool:
+    try:
+        raw = os.fspath(path)
+    except TypeError:
+        return True
+    if isinstance(raw, str):
+        return "\x00" in raw
+    if isinstance(raw, bytes):
+        return b"\x00" in raw
+    return True
+
+
 def _stat_is_link(st) -> bool:
     if stat.S_ISLNK(getattr(st, "st_mode", 0)):
         return True
-    # Only reject actual symlinks and NTFS mount-point junctions; never reject
-    # Windows OneDrive cloud-placeholder reparse tags (0x9000xxxx) under Documents.
+    # Reject all Microsoft Name Surrogate reparse tags (0x20000000 bit: symlinks,
+    # NTFS junctions, WSL LX symlinks 0xA000001D), while allowing Windows OneDrive
+    # cloud placeholders (0x9000xxxx, which do not set bit 0x20000000).
     tag = getattr(st, "st_reparse_tag", 0)
     if tag:
-        return tag in _WIN_LINK_TAGS
+        return bool(tag & _WIN_NAME_SURROGATE_BIT) or (tag in _WIN_LINK_TAGS)
     # Synthetic tests without st_reparse_tag may mock st_file_attributes=0x400.
     return bool(getattr(st, "st_file_attributes", 0) & 0x400)
 
 
 def _is_link_or_reparse(path: Path) -> bool:
+    if _has_nul(path):
+        return True
     try:
         if path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction()):
             return True
         st = path.lstat()
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except (PermissionError, ValueError):
+        return True
     except OSError:
         return False
     return _stat_is_link(st)
 
 
 def _linked_path(path) -> bool:
-    p = Path(os.path.abspath(path))
+    if _has_nul(path):
+        return True
+    try:
+        p = Path(os.path.abspath(path))
+    except (OSError, ValueError, TypeError):
+        return True
     for part in (p, *p.parents):
         if _is_link_or_reparse(part):
             return True
@@ -156,8 +181,13 @@ def _linked_path(path) -> bool:
 
 
 def is_unsafe_path(path) -> bool:
-    """Reject parent traversal ('..') and symlink/junction ancestors (OneDrive cloud-safe)."""
-    raw = Path(path)
+    """Reject NUL bytes, parent traversal ('..'), access-denied ancestors, and symlink/name-surrogate links."""
+    if _has_nul(path):
+        return True
+    try:
+        raw = Path(path)
+    except (TypeError, ValueError):
+        return True
     if ".." in raw.parts:
         return True
     return _linked_path(raw)
@@ -205,7 +235,7 @@ def newest(paths: Iterable[Path]) -> Optional[Path]:
             if st.st_size > MAX_SAVE_BYTES:
                 continue
             mtime = st.st_mtime
-        except OSError:
+        except (OSError, ValueError):
             continue
         if best is None or mtime > best_mtime:
             best, best_mtime = p, mtime
@@ -700,7 +730,7 @@ def steam_libraries() -> List[Path]:
         vdf = root / "steamapps/libraryfolders.vdf"
         try:
             text = vdf.read_text(encoding="utf-8", errors="replace")
-        except OSError:
+        except (OSError, ValueError):
             continue
         for p in re.findall(r'"path"\s+"([^"\n]+)"', text):
             libs.append(Path(p.replace("\\\\", "\\")))
