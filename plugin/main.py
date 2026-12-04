@@ -1122,14 +1122,14 @@ class Plugin:
         try:
             self._write_settings(settings)
         except OSError as e:
-            return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+            return {"ok": False, "error": type(e).__name__}
         try:
             async with lock:
                 return await asyncio.get_running_loop().run_in_executor(
                     None, lambda: self._media().install_ytdlp(True, bool(force)))
         except Exception as e:
-            decky.logger.warning("yt-dlp install: %s", e)
-            return {"ok": False, "error": f"{type(e).__name__}: {e}"[:240]}
+            decky.logger.warning("yt-dlp install: %s", type(e).__name__)
+            return {"ok": False, "error": type(e).__name__ if isinstance(e, OSError) else f"{type(e).__name__}: {e}"[:240]}
 
     async def refresh_media(self, appid, name="", game_running=False, source=None, force=False):
         """Latest requested game wins; older waiters never start expensive work."""
@@ -1171,7 +1171,7 @@ class Plugin:
             except Exception as exc:
                 if seq != self._media_refresh_seq:
                     return {"ok": False, "deferred": "superseded"}
-                return {"ok": False, "error": f"{type(exc).__name__}: {exc}"[:240]}
+                return {"ok": False, "error": type(exc).__name__ if isinstance(exc, OSError) else f"{type(exc).__name__}: {exc}"[:240]}
             finally:
                 self._media_active_seq = None
 
@@ -1220,7 +1220,7 @@ class Plugin:
             try:
                 return await asyncio.get_running_loop().run_in_executor(None, self._media().clear)
             except Exception as exc:
-                return {"ok": False, "error": f"{type(exc).__name__}: {exc}"[:240]}
+                return {"ok": False, "error": type(exc).__name__ if isinstance(exc, OSError) else f"{type(exc).__name__}: {exc}"[:240]}
 
     async def collect_save_request_bundle(self, appid):
         """Explicit local export only; does not upload or modify save directories."""

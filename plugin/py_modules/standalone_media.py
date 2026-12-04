@@ -758,6 +758,12 @@ class MediaManager:
                 continue
         return out
 
+    @staticmethod
+    def _safe_error(exc):
+        if isinstance(exc, OSError):
+            return type(exc).__name__
+        return f"{type(exc).__name__}: {exc}"[:240]
+
     def status(self):
         files = []
         error = None
@@ -768,7 +774,7 @@ class MediaManager:
             tool = bool(self.locate_ytdlp())
         except OSError as exc:
             used, tool = 0, False
-            error = f"{type(exc).__name__}: {exc}"[:240]
+            error = self._safe_error(exc)
         games = {p.name.split("_", 1)[0] for p in files
                  if "_" in p.name and p.name.split("_", 1)[0].isdigit()}
         state = self._state()
@@ -790,7 +796,7 @@ class MediaManager:
         try:
             paths = list(self.media.iterdir()) if self.media.exists() else []
         except OSError as exc:
-            return {"ok": False, "error": f"{type(exc).__name__}: {exc}"[:240]}
+            return {"ok": False, "error": self._safe_error(exc)}
         if self.media.exists():
             for path in paths:
                 if not path.is_file():
@@ -818,7 +824,7 @@ class MediaManager:
         try:
             paths = list(self.media.iterdir())
         except OSError as exc:
-            return {"removed_games": 0, "bytes": 0, "error": f"{type(exc).__name__}: {exc}"[:240]}
+            return {"removed_games": 0, "bytes": 0, "error": self._safe_error(exc)}
         mtimes = {}
         for path in paths:
             if not path.is_file() or path.name.endswith(".part"):
@@ -1614,7 +1620,7 @@ class MediaManager:
         try:
             result = self.build_theme(appid, name, settings)
         except Exception as exc:
-            result = {"ok": False, "error": f"{type(exc).__name__}: {exc}"[:240]}
+            result = {"ok": False, "error": self._safe_error(exc)}
         # The installer may have changed checksum/update metadata during work.
         state = self._state()
         state.setdefault("theme_attempts", {})[str(appid)] = {"ok": bool(result.get("ok")), "at": self.now(), "error": result.get("error")}
@@ -1671,7 +1677,7 @@ class MediaManager:
                              "local_start": result.get("local_start", 0) if result.get("uncut") else 0,
                              "playback_seconds": result.get("playback_seconds", LOOP_SECONDS)}
         except Exception as exc:
-            result = {"ok": False, "source": source, "error": f"{type(exc).__name__}: {exc}"[:240]}
+            result = {"ok": False, "source": source, "error": self._safe_error(exc)}
             attempts[key] = {"ok": False, "at": self.now(), "error": result["error"], "source": source}
         latest = self._state()
         for state_key in ("yt_dlp", "theme_attempts"):
@@ -1681,5 +1687,5 @@ class MediaManager:
         try:
             result["cache"] = self.enforce_limit(settings.get("disk_limit_gb", 2))
         except OSError as exc:
-            result["cache_error"] = f"{type(exc).__name__}: {exc}"[:240]
+            result["cache_error"] = self._safe_error(exc)
         return result

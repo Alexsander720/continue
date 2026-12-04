@@ -244,7 +244,7 @@
   },
   "646570": {
     "slug": "slay_the_spire",
-    "reader_sha256": "dd53ba616ea5d4e1a0a5987e45bff6bf000daa4777c3b4455f80174220c7e5eb",
+    "reader_sha256": "0c5eb3352958980d91958e1c3f0e73c3a32dfbfbea1bb31894f8d7b833d7b7ef",
     "facts": [
       {
         "id": "act_floor",
@@ -1031,7 +1031,7 @@
   },
   "2592160": {
     "slug": "dispatch",
-    "reader_sha256": "b9112dae53962fdb3f1062113856ce51f0c95808e8305f856859b10b9dcdea0d",
+    "reader_sha256": "7df28226269813c439b24218cc76e828d07b4eecd10c468923c8f3013cbb97a0",
     "facts": [
       {
         "id": "episodes",

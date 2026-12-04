@@ -26,7 +26,8 @@ def main() -> int:
         card = module.read(None)
         payload = json.dumps(card, ensure_ascii=False, default=str, allow_nan=False).encode("utf-8")
     except Exception as error:  # the reader's failure is reported, never the traceback of the host
-        payload = json.dumps({"error": f"{type(error).__name__}: {error}"[:300]}).encode("ascii")
+        msg = type(error).__name__ if isinstance(error, OSError) else f"{type(error).__name__}: {error}"[:300]
+        payload = json.dumps({"error": msg}).encode("ascii")
     if len(payload) > MAX_OUTPUT:
         payload = b'{"error":"reader output exceeds the sandbox limit"}'
     sys.stdout.buffer.write(payload)

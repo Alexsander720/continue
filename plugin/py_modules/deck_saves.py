@@ -222,6 +222,6 @@ def read(appid, data_dir):
     try:
         return fn(data_dir)
     except Exception as e:  # битый сейв не должен ронять страницу игры
-        return {"error": f"{type(e).__name__}: {e}"}
+        return {"error": type(e).__name__ if isinstance(e, OSError) else f"{type(e).__name__}: {e}"}
     finally:
         _CURRENT.appid = previous

@@ -9,6 +9,7 @@ import math
 import os
 from pathlib import Path
 import re
+import stat
 import struct
 
 from ddsaves import gvas
@@ -116,23 +117,29 @@ def _folder_slots(folder: Path) -> list[tuple[tuple[int, int, int], Path]]:
     seen_entries = 0
     for cur in subfolders:
         active_name, slot_times = _read_index_meta(cur)
-        with os.scandir(cur) as it:
-            for entry in it:
-                seen_entries += 1
-                if seen_entries > MAX_DIR_ENTRIES:
-                    raise SaveFormatError("directory entry bound")
-                if not _SLOT_RE.fullmatch(entry.name):
-                    continue
-                cand = Path(entry.path)
-                if _unsafe(cand):
-                    continue
-                st = cand.stat(follow_symlinks=False)
-                if not os.path.isfile(cand) or st.st_size > MAX_BYTES or st.st_size < 32:
-                    continue
-                low = entry.name.lower()
-                is_active = 1 if (active_name and low == active_name) else 0
-                ticks = slot_times.get(low, 0)
-                ranked.append(((is_active, ticks, st.st_mtime_ns), cand))
+        try:
+            with os.scandir(cur) as it:
+                for entry in it:
+                    seen_entries += 1
+                    if seen_entries > MAX_DIR_ENTRIES:
+                        raise SaveFormatError("directory entry bound")
+                    if not _SLOT_RE.fullmatch(entry.name):
+                        continue
+                    cand = Path(entry.path)
+                    if _unsafe(cand):
+                        continue
+                    try:
+                        st = cand.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    if not stat.S_ISREG(st.st_mode) or st.st_size > MAX_BYTES or st.st_size < 32:
+                        continue
+                    low = entry.name.lower()
+                    is_active = 1 if (active_name and low == active_name) else 0
+                    ticks = slot_times.get(low, 0)
+                    ranked.append(((is_active, ticks, st.st_mtime_ns), cand))
+        except OSError:
+            continue
     ranked.sort(key=lambda item: item[0], reverse=True)
     return ranked
 

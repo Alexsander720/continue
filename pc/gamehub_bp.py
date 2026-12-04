@@ -843,18 +843,26 @@ class Backend:
             json.dumps(result, allow_nan=False)
             return result
         if hasattr(self, 'preferences') and method in self.preferences.METHODS:
-            return self.preferences.call(method, args)
+            result = self.preferences.call(method, args)
+            json.dumps(result, allow_nan=False)
+            return result
         if hasattr(self, 'visuals') and method in self.visuals.METHODS:
-            return self.visuals.call(method, args)
+            result = self.visuals.call(method, args)
+            json.dumps(result, allow_nan=False)
+            return result
         if hasattr(self, 'themes') and method in self.themes.METHODS:
             with self.theme_gate:
-                return self.themes.call(method, args)
+                result = self.themes.call(method, args)
+            json.dumps(result, allow_nan=False)
+            return result
         # External metadata and background media must not hold the settings
         # ordering lock for their whole network timeout.
         independent = {'refresh_tekken_wavu', 'get_about', 'get_hltb', 'get_protondb', 'check_update', 'refresh_media', 'set_media_context', 'get_pc_media_status', 'media_job_status', 'get_resume_note', 'get_universal_facts'}
         from contextlib import nullcontext
         with nullcontext() if method in independent else self.gate:
-            if method in ('get_card','get_card_fields') and hasattr(self,'preferences'):
+            if method in ('get_card', 'get_card_fields') and hasattr(self, 'preferences'):
+                if not args:
+                    raise ValueError('AppID is required')
                 self.plugin._pc_display_snapshot = self.preferences.get_card_preferences(args[0])['effective']
             future = asyncio.run_coroutine_threadsafe(getattr(self.plugin, method)(*args), self.loop)
             try:

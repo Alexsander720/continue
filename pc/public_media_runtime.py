@@ -519,7 +519,7 @@ class MediaRuntime:
             return {
                 "ok": False,
                 "tools": self._tools_dict(),
-                "reason": f"Failed to load media runtime metadata: {e}",
+                "reason": f"Failed to load media runtime metadata: {type(e).__name__ if isinstance(e, OSError) else e}",
             }
 
         allowed_hosts = {'nodejs.org','github.com','objects.githubusercontent.com','release-assets.githubusercontent.com'}

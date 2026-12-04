@@ -72,10 +72,16 @@ def find(path_or_dir=None):
         if not root.is_dir():
             continue
         saves, prefs = _paths(root)
-        markers = list(saves.glob("*.autosave")) + [p for p in prefs.glob("*STSData*") if not p.name.endswith(".backUp")]
+        try:
+            markers = list(saves.glob("*.autosave")) + [p for p in prefs.glob("*STSData*") if not p.name.endswith(".backUp")]
+        except OSError:
+            continue
         marker = newest(markers)
         if marker:
-            found.append((marker.stat().st_mtime, root))
+            try:
+                found.append((marker.stat().st_mtime, root))
+            except OSError:
+                continue
     return max(found, key=lambda x: x[0])[1] if found else None
 
 

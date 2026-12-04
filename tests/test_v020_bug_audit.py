@@ -373,3 +373,73 @@ def test_site_catalog_matches_all_public_readers_and_docs():
         text = (ROOT / name).read_text(encoding='utf-8')
         assert '36' in text and 'Hades II' in text and 'Stardew Valley' in text and 'Dead Cells' in text
         assert 'TEKKEN 8' in text and 'Community' in text and 'Universal' in text
+
+
+def test_oserror_sanitization_no_path_leak_in_media_and_deck_saves(tmp_path, monkeypatch):
+    import deck_saves
+    import standalone_media
+
+    secret = tmp_path / "SECRET_PROFILE_DIR" / "private.dat"
+    err = PermissionError(13, "Permission denied", str(secret))
+    assert "SECRET_PROFILE_DIR" not in standalone_media.MediaManager._safe_error(err)
+    assert standalone_media.MediaManager._safe_error(err) == "PermissionError"
+    assert "bad input" in standalone_media.MediaManager._safe_error(ValueError("bad input"))
+
+    def _boom(_data_dir):
+        raise err
+
+    monkeypatch.setitem(deck_saves.READERS, 999999999, _boom)
+    res = deck_saves.read(999999999, str(tmp_path))
+    assert res == {"error": "PermissionError"}
+
+
+def test_backend_get_card_empty_args_raises_value_error(tmp_path):
+    bp = load_file("audit_bp_empty_args", "pc/gamehub_bp.py")
+    orig_read_json = bp.read_json
+    bp.read_json = lambda p: {"channel": "public", "version": "0.1.7"} if Path(p).name == "RELEASE.json" else orig_read_json(p)
+    try:
+        cfg = bp.Config(ROOT, root=tmp_path)
+    finally:
+        bp.read_json = orig_read_json
+    backend = bp.Backend(cfg)
+    try:
+        for method in ("get_card", "get_card_fields"):
+            with pytest.raises(ValueError):
+                backend.call(method, [])
+    finally:
+        backend.close()
+
+
+def test_dispatch_and_slay_the_spire_tolerate_oserror_during_scan(tmp_path, monkeypatch):
+    from ddsaves import dispatch, slay_the_spire
+
+    # dispatch._folder_slots must skip unreadable dirs instead of crashing
+    locked_dir = tmp_path / "locked_dispatch"
+    locked_dir.mkdir()
+    orig_scandir = dispatch.os.scandir
+
+    def _fail_scandir(p):
+        if Path(p) == locked_dir:
+            raise PermissionError("access denied")
+        return orig_scandir(p)
+
+    monkeypatch.setattr(dispatch.os, "scandir", _fail_scandir)
+    assert dispatch._folder_slots(locked_dir) == []
+
+    # slay_the_spire.find() must skip markers whose stat() races with deletion
+    sts_dir = tmp_path / "sts_root"
+    (sts_dir / "saves").mkdir(parents=True)
+    autosave = sts_dir / "saves" / "IRONCLAD.autosave"
+    autosave.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(slay_the_spire, "deck_home", lambda: tmp_path / "no_home")
+    monkeypatch.setattr(slay_the_spire, "game_dirs", lambda _name: [sts_dir])
+    monkeypatch.setattr(slay_the_spire, "proton_user", lambda _aid: [])
+    orig_stat = Path.stat
+
+    def _fail_stat(self, *args, **kwargs):
+        if self == autosave:
+            raise FileNotFoundError("vanished")
+        return orig_stat(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", _fail_stat)
+    assert slay_the_spire.find() is None

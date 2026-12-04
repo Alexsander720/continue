@@ -815,7 +815,7 @@ class PCMediaManager(MediaManager):
                 "playback_seconds": (result or {}).get("playback_seconds", LOOP_SECONDS),
             }
         except Exception as exc:
-            result = {"ok": False, "source": effective_source, "error": f"{type(exc).__name__}: {exc}"[:240]}
+            result = {"ok": False, "source": effective_source, "error": type(exc).__name__ if isinstance(exc, OSError) else f"{type(exc).__name__}: {exc}"[:240]}
             attempts[key] = {"ok": False, "at": self.now(), "error": result["error"], "source": effective_source}
 
         latest = self._state()
@@ -827,6 +827,6 @@ class PCMediaManager(MediaManager):
         try:
             result["cache"] = self.enforce_limit(settings.get("disk_limit_gb", PC_DEFAULT_DISK_BUDGET_GB))
         except OSError as exc:
-            result["cache_error"] = f"{type(exc).__name__}: {exc}"[:240]
+            result["cache_error"] = type(exc).__name__
 
         return result
