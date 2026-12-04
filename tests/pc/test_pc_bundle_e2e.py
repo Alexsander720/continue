@@ -169,7 +169,7 @@ sandbox.window.webpackChunksteamui.push = ([, , fn]) => fn(reqFn);
 const tailIdx = bundleCode.lastIndexOf('})();');
 if (tailIdx < 0) throw new Error('Expected IIFE closing })();');
 const instrumented = bundleCode.slice(0, tailIdx)
-  + '\n;window.__E2E__ = { I18N, PC_SETTINGS_TEXT, PC_SETTINGS_CSS, __pcSettingsStyle, psText, t, NoteEditor, ProfileSyncControls, UpdateRow, CardLayoutEditor, CustomCardFactEditor, TekkenWavuSettings, sourceListeners, LANGUAGE };\n'
+  + '\n;window.__E2E__ = { I18N, PC_SETTINGS_TEXT, PC_SETTINGS_CSS, __pcSettingsStyle, psText, t, NoteEditor, ProfileSyncControls, UpdateRow, CardLayoutEditor, CustomCardFactEditor, TekkenWavuSettings, ArtPicker, sourceListeners, LANGUAGE };\n'
   + bundleCode.slice(tailIdx);
 vm.runInNewContext(instrumented, sandbox);
 
@@ -464,6 +464,66 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   if (!E.__pcSettingsStyle.includes('.continue-pc-row{flex:1;width:100%')) {
     throw new Error('__pcSettingsStyle .continue-pc-row must stretch full width (flex:1;width:100%)');
   }
+  if (!E.__pcSettingsStyle.includes('.continue-pc-control[aria-disabled="true"]')) {
+    throw new Error('__pcSettingsStyle missing disabled control style (R6-Bug 4)');
+  }
+
+  // 7. R6-Bug 4: disabled DFL.ButtonItem / ToggleField / DropdownItem set aria-disabled=true and block activation
+  let fired = 0;
+  const disBtn = expandStateless(React.createElement(sandbox.window.DFL.ButtonItem, { disabled: true, onClick: () => { fired++; } }, 'X'));
+  const disBtnCtrl = findAll(disBtn, n => n.props?.role === 'button')[0];
+  if (!disBtnCtrl || disBtnCtrl.props['aria-disabled'] !== true || disBtnCtrl.props.onClick !== undefined) {
+    throw new Error('Disabled ButtonItem must set aria-disabled=true and omit onClick');
+  }
+  const disDd = expandStateless(React.createElement(sandbox.window.DFL.DropdownItem, {
+    disabled: true, label: 'L', selectedOption: 'a', rgOptions: [{ data: 'a', label: 'A' }, { data: 'b', label: 'B' }], onChange: () => { fired++; }
+  }));
+  const disDdCtrl = findAll(disDd, n => n.props?.role === 'button')[0];
+  if (!disDdCtrl || disDdCtrl.props['aria-disabled'] !== true || disDdCtrl.props.onClick !== undefined) {
+    throw new Error('Disabled DropdownItem must set aria-disabled=true and block onChange');
+  }
+  if (fired !== 0) throw new Error('Disabled control callback fired');
+
+  // 8. R6-Bug 6: UpdateRow stops polling pc_update_status cleanly on unmount
+  let unmountPolls = 0;
+  rpcHandler = (method) => {
+    if (method === 'check_update') return { platform: 'pc', available: true, current: '0.1.7', latest: '0.2.0', dev: false, error: null };
+    if (method === 'apply_pc_update') return { pending: true, ok: false };
+    if (method === 'pc_update_status') { unmountPolls++; return { pending: true, ok: false }; }
+    return {};
+  };
+  resetHooks();
+  renderTree(E.UpdateRow, {});
+  await flush();
+  const uuTree = expandStateless(renderTree(E.UpdateRow, {}));
+  const uuBtn = findAll(uuTree, n => n.props?.role === 'button')[0];
+  const installPromise = uuBtn.props.onClick();
+  await flush();
+  unmountHooks();
+  const pollsAtUnmount = unmountPolls;
+  await installPromise;
+  await flush();
+  if (unmountPolls > pollsAtUnmount + 1) {
+    throw new Error(`UpdateRow kept polling after unmount: ${pollsAtUnmount} -> ${unmountPolls}`);
+  }
+
+  // 9. R6-Bug 3: ArtPicker setup_required renders .gh-art-key-row, .gh-art-inw, .gh-art-in + dark/gpfocus styles
+  rpcHandler = (method) => method === 'sgdb_list' ? { setup_required: true, items: [] } : {};
+  resetHooks();
+  renderTree(E.ArtPicker, { appid: 413150, name: 'Stardew Valley', closeModal() {} });
+  await flush();
+  const apTree = renderTree(E.ArtPicker, { appid: 413150, name: 'Stardew Valley', closeModal() {} });
+  const apStyle = findAll(apTree, n => n.type === 'style').map(textOf).join('\n');
+  if (!apStyle.includes('.gh-art-key-row') || !apStyle.includes('.gh-art-inw.gpfocus') || !apStyle.includes('.gh-art-in{')) {
+    throw new Error('ArtPicker <style> missing .gh-art-key-row / .gh-art-inw.gpfocus / .gh-art-in rules');
+  }
+  const apRow = findAll(apTree, n => n.props?.className === 'gh-art-key-row');
+  const apInWrap = findAll(apTree, n => n.props?.className === 'gh-art-inw');
+  const apInput = findAll(apTree, n => n.type === 'input' && n.props?.className === 'gh-art-in');
+  if (apRow.length !== 1 || apInWrap.length !== 1 || apInput.length !== 1) {
+    throw new Error(`ArtPicker setup_required structure mismatch: row=${apRow.length} wrap=${apInWrap.length} input=${apInput.length}`);
+  }
+  unmountHooks();
 
   console.log('PC_BUNDLE_E2E_OK');
   process.exit(0);

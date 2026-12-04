@@ -248,12 +248,17 @@ function ArtPicker({ appid, name, closeModal }) {
 .gh-art-it.gpfocus,.gh-art-it:hover{outline-color:#fff}
 .gh-art-it.busy::after{content:"${t('pc_applying')}";position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.6);font-size:15px}
 .gh-art-msg{padding:24px 6px;color:#aeb9c6;font-size:16px}
+.gh-art-key-row{display:flex;gap:10px;margin-bottom:14px;align-items:center}
+.gh-art-inw{flex:1;border-radius:6px}
+.gh-art-inw.gpfocus{outline:2px solid #fff;outline-offset:2px}
+.gh-art-in{width:100%;box-sizing:border-box;padding:8px 12px;border-radius:6px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#e8edf3;font-size:15px}
+.gh-art-in:focus{outline:2px solid #fff;outline-offset:1px;background:rgba(255,255,255,.14)}
 `),
     h("div", { className: "gh-art" },
       h("h2", null, t('pc_art') + ': ' + (name || appid)),
-      st.setup_required ? h(F, { className: 'gh-mu-row', 'flow-children': 'row' },
-        h(F, { onActivate: () => keyRef.current?.focus(), onClick: () => keyRef.current?.focus() },
-          h('input', { ref: keyRef, type: 'password', autoComplete: 'off', value: key, placeholder: t('pc_key_setup'), 'aria-label': t('pc_key_setup'), onChange: e => setKey(e.target.value) })),
+      st.setup_required ? h(F, { className: 'gh-art-key-row', 'flow-children': 'row' },
+        h(F, { className: 'gh-art-inw', onActivate: () => keyRef.current?.focus(), onClick: () => keyRef.current?.focus() },
+          h('input', { ref: keyRef, className: 'gh-art-in', type: 'password', autoComplete: 'off', value: key, placeholder: t('pc_key_setup'), 'aria-label': t('pc_key_setup'), onChange: e => setKey(e.target.value) })),
         h(F, { className: 'gh-art-reset', onActivate: () => saveKey(), onClick: () => saveKey() }, t('pc_key_save'))) : null,
       h(F, { className: "gh-art-tabs", "flow-children": "row" },
         ...ART_TABS.map(tabBtn),

@@ -3480,7 +3480,12 @@ function UpdateRow() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [prepared, setPrepared] = useState(false);
-  useEffect(() => { call("check_update", false).then(setU).catch(() => {}); }, []);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    call("check_update", false).then(v => { if (mounted.current) setU(v); }).catch(() => {});
+    return () => { mounted.current = false; };
+  }, []);
   if (!u || u.dev) return null;   // рабочая копия владельца: обновлений нет
   const install = async () => {
     if (busy || prepared) return;
@@ -3490,20 +3495,26 @@ function UpdateRow() {
       if (u.platform === "pc") {
         setNotice(t("update_installing"));
         let result = await call("apply_pc_update");
-        while (result?.pending) {
+        for (let attempt = 0; attempt < 600 && mounted.current && result?.pending; attempt++) {
           await new Promise(resolve => setTimeout(resolve, 500));
+          if (!mounted.current) return;
           result = await call("pc_update_status");
         }
-        if (!result?.ok) throw new Error("PC update failed");
+        if (!mounted.current) return;
+        if (result?.pending || !result?.ok) throw new Error("PC update failed");
         setPrepared(true); setNotice(t("update_restart"));
       } else {
         await window.DeckyBackend.call("utilities/install_plugin", u.url, manifest.name, u.latest, u.sha256, 2);
       }
     }
-    catch (e) { setNotice(t("update_failed")); log("update", e); }
-    setBusy(false);
+    catch (e) { if (mounted.current) setNotice(t("update_failed")); log("update", e); }
+    if (mounted.current) setBusy(false);
   };
-  const recheck = async () => { setBusy(true); try { setU(await call("check_update", true)); } catch {} setBusy(false); };
+  const recheck = async () => {
+    setBusy(true);
+    try { const next = await call("check_update", true); if (mounted.current) setU(next); } catch {}
+    if (mounted.current) setBusy(false);
+  };
   return h(DFL.PanelSectionRow, null, u.available && !u.error
     ? h(DFL.ButtonItem, { layout: "below", disabled: busy || prepared, onClick: install,
         description: t("version_now", u.current) + (u.notes ? " · " + firstLine(u.notes) : "") }, u.platform === "pc" ? t("install_update") + " · " + u.latest : t("update_to", u.latest))

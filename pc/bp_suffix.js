@@ -131,12 +131,13 @@ const __pcSettingsStyle = `
 .continue-pc-settings{width:100%;max-height:78vh;overflow:auto;color:#e8edf3;padding:12px;font-family:Arial,sans-serif}
 .continue-pc-row{flex:1;width:100%;box-sizing:border-box;margin:8px 0;padding:8px;border-bottom:1px solid #34414d;overflow-wrap:anywhere}
 .continue-pc-control{display:block;width:100%;box-sizing:border-box;padding:10px;background:#354454;border-radius:5px;cursor:pointer;color:#fff}
+.continue-pc-control[aria-disabled="true"]{opacity:.5;cursor:default}
 .continue-pc-control.gpfocus,.continue-pc-control:focus{outline:3px solid #fff;outline-offset:-3px;background:#526e85}
 .continue-pc-description{font-size:12px;line-height:1.5;color:#bac7d4;margin-top:5px}
 `;
 const F = DFL.Focusable;
 const control = (props, text, activate) => h(F, { className: 'continue-pc-control', role: 'button', tabIndex: 0,
-  'aria-label': props.label, onActivate: activate, onClick: activate, onCancelButton: props.onCancelButton }, text);
+  'aria-disabled': !!props.disabled, 'aria-label': props.label, onActivate: activate, onClick: activate, onCancelButton: props.onCancelButton }, text);
 DFL.PanelSection = p => h('section', null, p.title ? h('h3', null, p.title) : null, p.children);
 DFL.PanelSectionRow = p => h('div', { className: 'continue-pc-row' }, p.children);
 DFL.ButtonItem = p => h('div', null, control(p, p.children, p.disabled ? undefined : p.onClick), p.description ? h('div', { className: 'continue-pc-description' }, p.description) : null);
@@ -164,7 +165,7 @@ DFL.TextField = function PcTextField(p) {
 };
 DFL.DropdownItem = p => {
   const index = Math.max(0, p.rgOptions.findIndex(o => o.data === p.selectedOption));
-  return h('div', null, control(p, p.label + ': ' + p.rgOptions[index]?.label + ' ›', () => p.onChange?.(p.rgOptions[(index + 1) % p.rgOptions.length])), p.description ? h('div', { className: 'continue-pc-description' }, p.description) : null);
+  return h('div', null, control(p, p.label + ': ' + p.rgOptions[index]?.label + ' ›', p.disabled ? undefined : () => p.onChange?.(p.rgOptions[(index + 1) % p.rgOptions.length])), p.description ? h('div', { className: 'continue-pc-description' }, p.description) : null);
 };
 function openPcSettings(section='start') {
   const win = window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance;
