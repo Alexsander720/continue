@@ -208,6 +208,50 @@ class LanSyncTests(unittest.TestCase):
             finally:
                 backend.close()
 
+    def test_nonfinite_ttl_and_handler_socket_timeout(self):
+        import gamehub_bp
+        import socket
+
+        with tempfile.TemporaryDirectory(prefix="lan_r6_bug2_") as td:
+            root = Path(td)
+            # 1. Direct LanShareSession handles non-finite ttl without OverflowError
+            for bad_ttl in (float("inf"), float("-inf"), float("nan"), True, "bad"):
+                sess = lan_sync.LanShareSession(root, ttl_seconds=bad_ttl, bind_host="127.0.0.1", display_host="127.0.0.1")
+                try:
+                    self.assertEqual(sess.ttl_seconds, lan_sync.DEFAULT_TTL_SECONDS)
+                    self.assertEqual(sess._server.RequestHandlerClass.timeout, 5)
+                finally:
+                    sess.close()
+
+            # 2. Idle TCP client does not hang session teardown
+            sess = lan_sync.LanShareSession(root, ttl_seconds=30, bind_host="127.0.0.1", display_host="127.0.0.1")
+            idle_sock = None
+            try:
+                idle_sock = socket.create_connection(("127.0.0.1", sess.port), timeout=2)
+                st = sess.status()
+                self.assertTrue(st["active"])
+            finally:
+                if idle_sock is not None:
+                    idle_sock.close()
+                sess.close()
+
+            # 3. Backend.call("lan_share_start", [float("inf")]) does NOT raise OverflowError
+            orig_read_json = gamehub_bp.read_json
+            gamehub_bp.read_json = lambda p: {"channel": "public", "version": "0.1.7"} if Path(p).name == "RELEASE.json" else orig_read_json(p)
+            try:
+                cfg = gamehub_bp.Config(ROOT, root=root)
+            finally:
+                gamehub_bp.read_json = orig_read_json
+            backend = gamehub_bp.Backend(cfg)
+            try:
+                for val in (float("inf"), float("nan"), None, "bad"):
+                    res = backend.call("lan_share_start", [val])
+                    self.assertTrue(res["ok"] and res["active"])
+                    json.dumps(res, allow_nan=False)
+                backend.call("lan_share_stop", [])
+            finally:
+                backend.close()
+
 
 if __name__ == "__main__":
     unittest.main()

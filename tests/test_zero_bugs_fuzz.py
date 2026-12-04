@@ -165,6 +165,23 @@ class ZeroBugsFuzzTests(unittest.TestCase):
                             self.fail(f"RPC path leak in {mname}: {res.get('error')!r}")
                     except (ValueError, TypeError) as exc:
                         self.assertNotIn(sentinel, str(exc))
+                # Fuzz EVERY offline-safe public RPC in Backend.PUBLIC (catches OverflowError / uncaught crashes)
+                skip_side_effect = {
+                    "check_update", "apply_pc_update", "install_ytdlp", "refresh_tekken_wavu", "get_hltb",
+                    "save_tester_report", "export_profile_file", "import_latest_profile",
+                    "collect_save_request_bundle", "ensure_blank_movie", "update_music_loader",
+                }
+                single_hostile = [[], [None], [float("inf")], [float("nan")], ["a\x00b"], ["../x"], [{}]]
+                for mname in sorted(gamehub_bp.Backend.PUBLIC - skip_side_effect):
+                    for args in single_hostile:
+                        try:
+                            res = backend.call(mname, args)
+                            json.dumps(res, allow_nan=False)
+                            if isinstance(res, dict) and sentinel in str(res.get("error", "")):
+                                self.fail(f"RPC path leak in {mname}: {res.get('error')!r}")
+                        except (ValueError, TypeError) as exc:
+                            self.assertNotIn(sentinel, str(exc))
+                backend.call("lan_share_stop", [])
                 # Settings and profile export remain strict JSON after hostile mutations
                 for probe in ("get_settings", "export_profile", "get_status"):
                     json.dumps(backend.call(probe, []), allow_nan=False)

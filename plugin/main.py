@@ -4,7 +4,7 @@
 Деке (deck_saves) + HLTB. Всё читается с диска, поэтому работает без ПК и без интернета;
 сеть нужна только чтобы один раз узнать HLTB новой игры.
 """
-import asyncio, glob, hashlib, html, json, os, re, ssl, time, urllib.request
+import asyncio, glob, hashlib, html, json, math, os, re, ssl, time, urllib.request
 import tempfile
 import threading
 import urllib.parse
@@ -997,11 +997,18 @@ class Plugin:
     async def lan_share_start(self, ttl_seconds=180):
         """Start an opt-in temporary PIN-authenticated local Wi-Fi profile share."""
         try:
-            ttl = int(ttl_seconds) if isinstance(ttl_seconds, (int, float)) and not isinstance(ttl_seconds, bool) else 180
+            if (
+                isinstance(ttl_seconds, (int, float))
+                and not isinstance(ttl_seconds, bool)
+                and math.isfinite(ttl_seconds)
+            ):
+                ttl = int(ttl_seconds)
+            else:
+                ttl = 180
             return await asyncio.get_running_loop().run_in_executor(
                 None, lambda: self._get_lan_sync().start(DATA, ttl_seconds=ttl)
             )
-        except (ValueError, OSError):
+        except (ValueError, TypeError, OverflowError, OSError):
             return {"ok": False, "active": False, "error": "share_failed"}
 
     async def lan_share_status(self):
@@ -1025,7 +1032,7 @@ class Plugin:
                     expected_sha256=sha,
                 ),
             )
-        except (ValueError, OSError):
+        except (ValueError, TypeError, OverflowError, OSError):
             return {"ok": False, "error": "import_failed"}
 
     async def get_resume_note(self, appid):

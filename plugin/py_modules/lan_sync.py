@@ -13,6 +13,7 @@ import hashlib
 import hmac
 import ipaddress
 import json
+import math
 import os
 import re
 import secrets
@@ -148,7 +149,14 @@ class LanShareSession:
         display_host: Optional[str] = None,
     ) -> None:
         self.data_dir = Path(data_dir)
-        self.ttl_seconds = max(15, min(int(ttl_seconds), 600))
+        if (
+            isinstance(ttl_seconds, (int, float))
+            and not isinstance(ttl_seconds, bool)
+            and math.isfinite(ttl_seconds)
+        ):
+            self.ttl_seconds = max(15, min(int(ttl_seconds), 600))
+        else:
+            self.ttl_seconds = DEFAULT_TTL_SECONDS
         self.snapshot = profile_sync.export_profile(self.data_dir)
         self.snapshot_bytes = _canonical_json_bytes(self.snapshot)
         self.sha256 = hashlib.sha256(self.snapshot_bytes).hexdigest()
@@ -168,6 +176,11 @@ class LanShareSession:
 
         class _Handler(BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
+            timeout = 5
+
+            def setup(self):
+                self.request.settimeout(self.timeout)
+                super().setup()
 
             def log_message(self, fmt, *args):
                 pass
@@ -241,7 +254,9 @@ class LanShareSession:
         self.host = display_host or (bind_host if bind_host != "0.0.0.0" else detect_lan_ipv4())
         self.address = f"{self.host}:{self.port}"
 
-        self._thread = threading.Thread(target=self._server.serve_forever, name="continue-lan-sync", daemon=True)
+        self._thread = threading.Thread(
+            target=self._server.serve_forever, kwargs={"poll_interval": 0.05}, name="continue-lan-sync", daemon=True
+        )
         self._thread.start()
         self._timer = threading.Timer(self.ttl_seconds, self.close)
         self._timer.daemon = True
