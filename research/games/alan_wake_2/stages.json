@@ -1,0 +1,21 @@
+{
+  "game": "alan_wake_2",
+  "appid": 2167188643,
+  "note": "1 real public benchmark save slot verified; 2+ sequential playthrough stages needed before graduation.",
+  "stages": [
+    {
+      "id": "stage_01_markbench_slot03",
+      "source": "https://github.com/LTTLabsOSS/markbench-tests (games/alan_wake_2/aw2-savegame-slot-03)",
+      "files": [
+        {
+          "name": "header.chunk",
+          "sha256": "19f3002bc5810de75f8ee4a846c713181dca8164894bce4320bf7775d6c038d4"
+        },
+        {
+          "name": "persistent.chunk",
+          "sha256": "db51e19192321d0eccd6f9f3d6f9295181d29e97f42361a2cf38068900e475c7"
+        }
+      ]
+    }
+  ]
+}
