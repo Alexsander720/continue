@@ -14,10 +14,10 @@ import configparser
 import os
 from pathlib import Path
 import re
+import stat
 import urllib.parse
 
-from ddsaves._common import LANGUAGES, empty, finish, is_unsafe_path, lang, proton_user, table
-from ddsaves._engines import bounded_read_bytes
+from ddsaves._common import LANGUAGES, _stat_is_link, empty, finish, is_unsafe_path, lang, proton_user, table
 
 APPID = 1850570
 MAX_BYTES = 16 * 1024 * 1024
@@ -82,17 +82,25 @@ def _default_dirs() -> list[Path]:
     return out
 
 
+def _leaf_unsafe(path: Path) -> bool:
+    try:
+        st = path.lstat()
+    except OSError:
+        return True
+    return _stat_is_link(st)
+
+
 def _iter_checkpoints(root: Path) -> list[Path]:
-    """Bounded discovery (depth <= 2) of checkpoint.dat inside root."""
+    """Bounded discovery (depth <= 2) of checkpoint.dat inside already-verified safe root."""
     if _unsafe(root) or not root.is_dir():
         return []
     found: list[Path] = []
     direct = root / "checkpoint.dat"
-    if not _unsafe(direct) and direct.is_file():
+    if not _leaf_unsafe(direct) and direct.is_file():
         found.append(direct)
 
     def _scan_dir(folder: Path, depth: int) -> None:
-        if depth > 2 or _unsafe(folder):
+        if depth > 2:
             return
         try:
             with os.scandir(folder) as it:
@@ -101,12 +109,16 @@ def _iter_checkpoints(root: Path) -> list[Path]:
                         break
                     if entry.is_symlink():
                         continue
-                    p = Path(entry.path)
-                    if _unsafe(p):
+                    try:
+                        est = entry.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    if _stat_is_link(est):
                         continue
                     if entry.is_dir(follow_symlinks=False):
+                        p = Path(entry.path)
                         cand = p / "checkpoint.dat"
-                        if not _unsafe(cand) and cand.is_file():
+                        if not _leaf_unsafe(cand) and cand.is_file():
                             found.append(cand)
                         elif depth < 2:
                             _scan_dir(p, depth + 1)
@@ -117,12 +129,12 @@ def _iter_checkpoints(root: Path) -> list[Path]:
     return found
 
 
-def _parse_header(data: bytes) -> tuple[int, int, int] | None:
-    if len(data) < 24:
+def _parse_header(prefix: bytes, total_size: int) -> tuple[int, int, int] | None:
+    if len(prefix) < 24:
         return None
     sizes: list[int] = []
     for off in (0, 8, 16):
-        chunk = data[off : off + 8].split(b"\x00", 1)[0]
+        chunk = prefix[off : off + 8].split(b"\x00", 1)[0]
         if not chunk or not chunk.isdigit():
             return None
         try:
@@ -135,10 +147,13 @@ def _parse_header(data: bytes) -> tuple[int, int, int] | None:
     meta_sz, png_sz, payload_sz = sizes
     if meta_sz == 0 or meta_sz > MAX_META_BYTES:
         return None
-    if 24 + meta_sz + png_sz + payload_sz != len(data):
+    if 24 + meta_sz + png_sz + payload_sz != total_size:
+        return None
+    need = 24 + meta_sz + (len(PNG_MAGIC) if png_sz >= len(PNG_MAGIC) else 0)
+    if len(prefix) < need:
         return None
     if png_sz >= len(PNG_MAGIC):
-        if data[24 + meta_sz : 24 + meta_sz + len(PNG_MAGIC)] != PNG_MAGIC:
+        if prefix[24 + meta_sz : 24 + meta_sz + len(PNG_MAGIC)] != PNG_MAGIC:
             return None
     return meta_sz, png_sz, payload_sz
 
@@ -213,19 +228,40 @@ def _ticks_to_epoch(ticks: int) -> float | None:
     return None
 
 
-def _parse_checkpoint(path: Path, cfg: dict) -> dict | None:
-    if _unsafe(path) or not path.is_file():
+def _parse_checkpoint(path: Path, cfg: dict, *, ancestor_verified: bool = False) -> dict | None:
+    if ( _leaf_unsafe(path) if ancestor_verified else _unsafe(path) ):
         return None
     try:
-        data = bounded_read_bytes(path, max_bytes=MAX_BYTES)
-    except Exception:
+        st = path.lstat()
+    except OSError:
         return None
-    hdr = _parse_header(data)
+    if _stat_is_link(st) or not stat.S_ISREG(st.st_mode):
+        return None
+    total_size = st.st_size
+    if total_size < 24 or total_size > MAX_BYTES:
+        return None
+    try:
+        with path.open("rb") as fh:
+            hdr24 = fh.read(24)
+            if len(hdr24) < 24:
+                return None
+            # Quick pre-parse of meta_sz so we read ONLY header + [Slot] + 8-byte PNG magic (~1 KiB, not 130 KiB)
+            m_chunk = hdr24[0:8].split(b"\x00", 1)[0]
+            if not m_chunk or not m_chunk.isdigit():
+                return None
+            meta_sz_est = int(m_chunk.decode("ascii"))
+            if meta_sz_est <= 0 or meta_sz_est > MAX_META_BYTES:
+                return None
+            rest = fh.read(meta_sz_est + len(PNG_MAGIC))
+            prefix = hdr24 + rest
+    except OSError:
+        return None
+    hdr = _parse_header(prefix, total_size)
     if hdr is None:
         return None
     meta_sz, png_sz, payload_sz = hdr
     try:
-        meta_text = data[24 : 24 + meta_sz].decode("utf-8")
+        meta_text = prefix[24 : 24 + meta_sz].decode("utf-8")
     except UnicodeDecodeError:
         return None
     if "[Slot]" not in meta_text:
@@ -264,10 +300,7 @@ def _parse_checkpoint(path: Path, cfg: dict) -> dict | None:
     if mod_raw.isdigit():
         mod_ticks = int(mod_raw)
 
-    try:
-        mtime = float(path.stat().st_mtime)
-    except OSError:
-        mtime = 0.0
+    mtime = float(st.st_mtime)
     observed_at = _ticks_to_epoch(mod_ticks) or (mtime if mtime > 0 else None)
 
     lines = detail.replace("\r\n", "\n").split("\n")
@@ -328,7 +361,7 @@ def _select_best(path_or_dir: str | Path | None, cfg: dict) -> dict | None:
         if key in seen_paths:
             continue
         seen_paths.add(key)
-        parsed = _parse_checkpoint(cand, cfg)
+        parsed = _parse_checkpoint(cand, cfg, ancestor_verified=True)
         if parsed is not None:
             rank = (
                 int(parsed["modification_time_ticks"]),
