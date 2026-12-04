@@ -1132,6 +1132,13 @@ Object.assign(I18N.de, {sfw_mode:"SFW-Modus (Spiele ab 18 ausblenden)",universal
 Object.assign(I18N.es, {sfw_mode:"Modo SFW (ocultar juegos para mayores de 18)",universal_clip_label:"Clip de Steam",universal_recording_markers:"{0} marcadores de grabación",universal_recording_clips:"{0} clips"});
 Object.assign(I18N["pt-br"], {sfw_mode:"Modo SFW (ocultar jogos para maiores de 18)",universal_clip_label:"Clipe do Steam",universal_recording_markers:"{0} marcadores de gravação",universal_recording_clips:"{0} clipes"});
 Object.assign(I18N["zh-cn"], {sfw_mode:"SFW 模式（隐藏 18+ 游戏）",universal_clip_label:"Steam 录屏片段",universal_recording_markers:"{0} 个录屏标记",universal_recording_clips:"{0} 个片段"});
+Object.assign(I18N.en, {profile_sync_title:"Profile sync (PC ↔ Deck)",profile_sync_desc:"Export or merge personal notes and card layouts via Desktop/Downloads. Saves, Steam IDs, and tokens are never included.",profile_export:"Export profile JSON",profile_import:"Import latest profile (merge)",profile_import_confirm:"Apply merge",profile_exported:"Saved to {0}/{1} ({2} notes, {3} layouts).",profile_preview:"Ready to merge {0}/{1}: {2} notes, {3} layouts to add/update.",profile_imported:"Merged {0} notes and {1} layouts.",profile_not_found:"No continue-profile*.json found in Desktop or Downloads.",profile_failed:"Could not sync profile. Check Desktop/Downloads and JSON file."});
+Object.assign(I18N.ru, {profile_sync_title:"Синхронизация профиля (ПК ↔ Deck)",profile_sync_desc:"Экспорт и слияние личных заметок и раскладок карточек через Desktop/Downloads. Сейвы, Steam ID и ключи не включаются.",profile_export:"Экспортировать профиль (JSON)",profile_import:"Импортировать свежий профиль (слияние)",profile_import_confirm:"Применить слияние",profile_exported:"Сохранено в {0}/{1} (заметок: {2}, раскладок: {3}).",profile_preview:"Готово к слиянию {0}/{1}: заметок — {2}, раскладок — {3} (добавить/обновить).",profile_imported:"Объединено: заметок — {0}, раскладок — {1}.",profile_not_found:"Файл continue-profile*.json не найден в Desktop или Downloads.",profile_failed:"Не удалось синхронизировать профиль. Проверь Desktop/Downloads и JSON-файл."});
+Object.assign(I18N.uk, {profile_sync_title:"Синхронізація профілю (ПК ↔ Deck)",profile_sync_desc:"Експорт і злиття особистих нотаток та розкладок карток через Desktop/Downloads. Збереження, Steam ID і ключі не додаються.",profile_export:"Експортувати профіль (JSON)",profile_import:"Імпортувати найсвіжіший профіль (злиття)",profile_import_confirm:"Застосувати злиття",profile_exported:"Збережено в {0}/{1} (нотаток: {2}, розкладок: {3}).",profile_preview:"Готово до злиття {0}/{1}: нотаток — {2}, розкладок — {3} (додати/оновити).",profile_imported:"Об’єднано: нотаток — {0}, розкладок — {1}.",profile_not_found:"Файл continue-profile*.json не знайдено в Desktop або Downloads.",profile_failed:"Не вдалося синхронізувати профіль. Перевір Desktop/Downloads і JSON-файл."});
+Object.assign(I18N.de, {profile_sync_title:"Profil-Sync (PC ↔ Deck)",profile_sync_desc:"Exportiert oder führt Notizen und Kartenlayouts über Desktop/Downloads zusammen. Spielstände, Steam-IDs und Schlüssel werden nie enthalten.",profile_export:"Profil exportieren (JSON)",profile_import:"Neuestes Profil importieren (zusammenführen)",profile_import_confirm:"Zusammenführen anwenden",profile_exported:"Gespeichert unter {0}/{1} ({2} Notizen, {3} Layouts).",profile_preview:"Bereit zum Zusammenführen von {0}/{1}: {2} Notizen, {3} Layouts hinzufügen/aktualisieren.",profile_imported:"{0} Notizen und {1} Layouts zusammengeführt.",profile_not_found:"Keine continue-profile*.json auf Desktop oder in Downloads gefunden.",profile_failed:"Profil-Sync fehlgeschlagen. Prüfe Desktop/Downloads und die JSON-Datei."});
+Object.assign(I18N.es, {profile_sync_title:"Sincronizar perfil (PC ↔ Deck)",profile_sync_desc:"Exporta o fusiona notas personales y diseños de tarjetas vía Desktop/Downloads. Nunca incluye guardados, Steam ID ni claves.",profile_export:"Exportar perfil (JSON)",profile_import:"Importar perfil más reciente (fusionar)",profile_import_confirm:"Aplicar fusión",profile_exported:"Guardado en {0}/{1} ({2} notas, {3} diseños).",profile_preview:"Listo para fusionar {0}/{1}: {2} notas, {3} diseños por añadir/actualizar.",profile_imported:"Se fusionaron {0} notas y {1} diseños.",profile_not_found:"No se encontró continue-profile*.json en Desktop ni en Downloads.",profile_failed:"No se pudo sincronizar el perfil. Revisa Desktop/Downloads y el archivo JSON."});
+Object.assign(I18N["pt-br"], {profile_sync_title:"Sincronizar perfil (PC ↔ Deck)",profile_sync_desc:"Exporta ou mescla notas pessoais e layouts de cartões via Desktop/Downloads. Saves, Steam IDs e chaves nunca são incluídos.",profile_export:"Exportar perfil (JSON)",profile_import:"Importar perfil mais recente (mesclar)",profile_import_confirm:"Aplicar mesclagem",profile_exported:"Salvo em {0}/{1} ({2} notas, {3} layouts).",profile_preview:"Pronto para mesclar {0}/{1}: {2} notas, {3} layouts para adicionar/atualizar.",profile_imported:"{0} notas e {1} layouts mesclados.",profile_not_found:"Nenhum continue-profile*.json encontrado em Desktop ou Downloads.",profile_failed:"Não foi possível sincronizar o perfil. Verifique Desktop/Downloads e o arquivo JSON."});
+Object.assign(I18N["zh-cn"], {profile_sync_title:"配置同步（PC ↔ Deck）",profile_sync_desc:"通过 Desktop/Downloads 导出或合并个人备注与卡片布局。绝不包含存档、Steam ID 或密钥。",profile_export:"导出配置 (JSON)",profile_import:"导入最新配置（合并）",profile_import_confirm:"确认合并",profile_exported:"已保存至 {0}/{1}（{2} 条备注，{3} 个布局）。",profile_preview:"准备合并 {0}/{1}：新增/更新 {2} 条备注、{3} 个布局。",profile_imported:"已合并 {0} 条备注和 {1} 个布局。",profile_not_found:"在 Desktop 或 Downloads 中未找到 continue-profile*.json。",profile_failed:"配置同步失败，请检查 Desktop/Downloads 和 JSON 文件。"});
 // I18N_END
 Object.assign(I18N["en"], {"sh2_vital_fine":"Fine","sh2_vital_caution":"Caution","sh2_vital_danger":"Danger","sh2_vital_critical":"Critical","sh2_vital_unknown":"Unknown","sh2_condition_label":"Condition","sh2_dossier_label":"Survival Dossier","sh2_vitals_tab":"Vitals & Combat","sh2_pocket_tab":"Pocket & Archive","sh2_diff_unknown":"—","sh2_health_label":"Health","sh2_drinks_label":"Drinks","sh2_syringes_label":"Syringes","sh2_combat_diff_label":"Combat diff.","sh2_puzzle_diff_label":"Puzzle diff.","sh2_weapons_label":"Weapons","sh2_ammo_label":"Loose ammo","sh2_pocket_label":"Pocket","sh2_photos_label":"Polaroids","sh2_memos_label":"Memos","sh2_maps_label":"Maps","sh2_glimpses_label":"Glimpses","sh2_kills_label":"Kills","sh2_distance_label":"Distance"});
 Object.assign(I18N["ru"], {"sh2_vital_fine":"Норма","sh2_vital_caution":"Осторожно","sh2_vital_danger":"Опасно","sh2_vital_critical":"Критично","sh2_vital_unknown":"Неизвестно","sh2_condition_label":"Состояние","sh2_dossier_label":"Досье выжившего","sh2_vitals_tab":"Состояние и бой","sh2_pocket_tab":"Карманы и архив","sh2_diff_unknown":"—","sh2_health_label":"Здоровье","sh2_drinks_label":"Напитки","sh2_syringes_label":"Шприцы","sh2_combat_diff_label":"Боевой","sh2_puzzle_diff_label":"Загадки","sh2_weapons_label":"Оружие","sh2_ammo_label":"Патроны","sh2_pocket_label":"Карманы","sh2_photos_label":"Поляроиды","sh2_memos_label":"Записки","sh2_maps_label":"Карты","sh2_glimpses_label":"Взгляды","sh2_kills_label":"Убийства","sh2_distance_label":"Путь"});
@@ -3126,6 +3133,114 @@ function CollectSaveBundle({ appid: selectedAppId } = {}) {
 }
 // END SAVE REQUEST UX
 
+// BEGIN PROFILE SYNC UX
+function safeProfileName(name) {
+  return /^continue-profile[A-Za-z0-9._-]*\.json$/.test(name || "") ? name : "continue-profile.json";
+}
+function safeProfileLoc(loc) {
+  return loc === "Desktop" || loc === "Downloads" ? loc : "Downloads";
+}
+function safeCount(n) {
+  return Number.isSafeInteger(n) && n >= 0 ? n : 0;
+}
+function ProfileSyncControls({ pcStyle = false } = {}) {
+  useLanguage();
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const [isErr, setIsErr] = useState(false);
+  const [preview, setPreview] = useState(null);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+
+  const doExport = async () => {
+    if (busy) return;
+    setBusy(true); setPreview(null); setStatus(""); setIsErr(false);
+    try {
+      const r = await call("export_profile_file");
+      if (!mounted.current) return;
+      if (r?.ok) {
+        setStatus(t("profile_exported", safeProfileLoc(r.location), safeProfileName(r.filename),
+          safeCount(r.notes_count), safeCount(r.layouts_count)));
+      } else {
+        setIsErr(true); setStatus(t("profile_failed"));
+      }
+    } catch {
+      if (mounted.current) { setIsErr(true); setStatus(t("profile_failed")); }
+    } finally { if (mounted.current) setBusy(false); }
+  };
+
+  const doPreviewImport = async () => {
+    if (busy) return;
+    setBusy(true); setPreview(null); setStatus(""); setIsErr(false);
+    try {
+      const r = await call("import_latest_profile", "merge", true);
+      if (!mounted.current) return;
+      if (r?.ok) {
+        const notesDelta = safeCount(r.notes_added) + safeCount(r.notes_updated);
+        const layoutsDelta = safeCount(r.layouts_added) + safeCount(r.layouts_updated);
+        setPreview(r);
+        setStatus(t("profile_preview", safeProfileLoc(r.location), safeProfileName(r.filename), notesDelta, layoutsDelta));
+      } else if (r?.error === "not_found") {
+        setIsErr(true); setStatus(t("profile_not_found"));
+      } else {
+        setIsErr(true); setStatus(t("profile_failed"));
+      }
+    } catch {
+      if (mounted.current) { setIsErr(true); setStatus(t("profile_failed")); }
+    } finally { if (mounted.current) setBusy(false); }
+  };
+
+  const doConfirmImport = async () => {
+    if (busy) return;
+    setBusy(true); setStatus(""); setIsErr(false);
+    try {
+      const r = await call("import_latest_profile", "merge", false);
+      if (!mounted.current) return;
+      setPreview(null);
+      if (r?.ok) {
+        const notesDelta = safeCount(r.notes_added) + safeCount(r.notes_updated);
+        const layoutsDelta = safeCount(r.layouts_added) + safeCount(r.layouts_updated);
+        setStatus(t("profile_imported", notesDelta, layoutsDelta));
+      } else if (r?.error === "not_found") {
+        setIsErr(true); setStatus(t("profile_not_found"));
+      } else {
+        setIsErr(true); setStatus(t("profile_failed"));
+      }
+    } catch {
+      if (mounted.current) { setPreview(null); setIsErr(true); setStatus(t("profile_failed")); }
+    } finally { if (mounted.current) setBusy(false); }
+  };
+
+  if (pcStyle) {
+    const mkBtn = (label, fn, primary = false) => h(DFL.Focusable, {
+      className: "cps-btn" + (primary ? " primary" : ""), role: "button", tabIndex: 0,
+      "aria-disabled": !!busy, onClick: busy ? undefined : fn, onActivate: busy ? undefined : fn
+    }, label);
+    return h("div", { className: "cps-row choices" },
+      h("div", { className: "cps-label" }, t("profile_sync_title"), h("small", null, t("profile_sync_desc"))),
+      h(DFL.Focusable, { className: "cps-choices", "flow-children": "row" },
+        mkBtn(t("profile_export"), doExport),
+        mkBtn(t("profile_import"), doPreviewImport)),
+      preview ? h(DFL.Focusable, { className: "cps-choices", "flow-children": "row" },
+        mkBtn(t("profile_import_confirm"), doConfirmImport, true),
+        mkBtn(t("dialog_cancel"), () => { setPreview(null); setStatus(""); setIsErr(false); })) : null,
+      status ? h("div", { className: "cps-status" + (isErr ? " error" : ""), role: isErr ? "alert" : "status" }, status) : null);
+  }
+
+  return h(React.Fragment, null,
+    h(DFL.PanelSectionRow, null, h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: doExport,
+      description: t("profile_sync_desc") }, t("profile_export"))),
+    h(DFL.PanelSectionRow, null, h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: doPreviewImport },
+      t("profile_import"))),
+    preview ? h(DFL.PanelSectionRow, null, h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: doConfirmImport },
+      t("profile_import_confirm"))) : null,
+    preview ? h(DFL.PanelSectionRow, null, h(DFL.ButtonItem, { layout: "below", disabled: busy,
+      onClick: () => { setPreview(null); setStatus(""); setIsErr(false); } }, t("dialog_cancel"))) : null,
+    status ? h(DFL.PanelSectionRow, null, h("div", { role: isErr ? "alert" : "status",
+      style: { fontSize: "12px", lineHeight: "1.4", color: isErr ? "#f0a890" : "#b8c2cc" } }, status)) : null);
+}
+// END PROFILE SYNC UX
+
 // Заметка «где остановился» (universal card): редактор в QAP для текущей игры.
 function NoteEditor() {
   useLanguage();
@@ -3708,6 +3823,7 @@ function QamContent() {
     s?.standalone ? h(DFL.PanelSectionRow, null, h(DFL.ButtonItem, { layout: "below", onClick: clearCache }, t("clear_cache"))) : null,
     s?.standalone ? h(DFL.PanelSectionRow, null, h(DFL.ButtonItem, { layout: "below", onClick: collectReport, disabled: reportBusy,
       description: t("report_description") }, t(reportBusy ? "report_busy" : "report_collect"))) : null,
+    s ? h(ProfileSyncControls) : null,
     s && IS_LINUX ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("pdb_page"), description: t("pdb_page_desc"),
       checked: s.pdb_button !== false, onChange: v => { pdbPrefs.pdb_button = v; upd("pdb_button", v); } })) : null,
     s && IS_LINUX ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("pdb_tiles"), description: t("pdb_tiles_desc"),

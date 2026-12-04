@@ -147,13 +147,13 @@ Object.assign(PC_SETTINGS_TEXT["de"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "
 Object.assign(PC_SETTINGS_TEXT["es"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "Tarjeta clasificatoria de TEKKEN 8 (Wavu Wank)", "tekken_wavu_id": "ID de Tekken", "tekken_wavu_privacy": "Opcional: consulta el sitio público wank.wavu.wiki con tu ID de Tekken (caché de 30 min)", "tekken_wavu_refresh": "Actualizar tarjeta clasificatoria", "tekken_wavu_source": "Wavu Wank (repeticiones clasificatorias)", "tekken_wavu_stale": "Datos en caché; actualización no disponible", "tekken_wavu_unavailable": "Datos de repeticiones clasificatorias no disponibles"});
 Object.assign(PC_SETTINGS_TEXT["pt-br"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "Cartão ranqueado de TEKKEN 8 (Wavu Wank)", "tekken_wavu_id": "ID de Tekken", "tekken_wavu_privacy": "Opcional: consulta o site público wank.wavu.wiki com seu ID de Tekken (cache de 30 min)", "tekken_wavu_refresh": "Atualizar cartão ranqueado", "tekken_wavu_source": "Wavu Wank (replays ranqueados)", "tekken_wavu_stale": "Dados em cache; atualização indisponível", "tekken_wavu_unavailable": "Dados de replays ranqueados indisponíveis"});
 Object.assign(PC_SETTINGS_TEXT["zh-cn"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "TEKKEN 8 排名卡片（Wavu Wank）", "tekken_wavu_id": "Tekken ID", "tekken_wavu_privacy": "自愿启用：使用你的 Tekken ID 查询公开的 wank.wavu.wiki（缓存 30 分钟）", "tekken_wavu_refresh": "刷新排名卡片", "tekken_wavu_source": "Wavu Wank（排名赛回放）", "tekken_wavu_stale": "缓存数据；暂时无法刷新", "tekken_wavu_unavailable": "排名赛回放数据不可用"});
-Object.assign(PC_SETTINGS_TEXT.en,{sfw_mode:'SFW mode (hide 18+ games)',sfw_hide_game:'Hide this game in SFW mode'});
-Object.assign(PC_SETTINGS_TEXT.ru,{sfw_mode:'SFW-режим (скрывать игры 18+)',sfw_hide_game:'Скрывать эту игру в SFW-режиме'});
-Object.assign(PC_SETTINGS_TEXT.uk,{sfw_mode:'SFW-режим (приховувати ігри 18+)',sfw_hide_game:'Приховувати цю гру в SFW-режимі'});
-Object.assign(PC_SETTINGS_TEXT.de,{sfw_mode:'SFW-Modus (Spiele ab 18 ausblenden)',sfw_hide_game:'Dieses Spiel im SFW-Modus ausblenden'});
-Object.assign(PC_SETTINGS_TEXT.es,{sfw_mode:'Modo SFW (ocultar juegos para mayores de 18)',sfw_hide_game:'Ocultar este juego en modo SFW'});
-Object.assign(PC_SETTINGS_TEXT['pt-br'],{sfw_mode:'Modo SFW (ocultar jogos para maiores de 18)',sfw_hide_game:'Ocultar este jogo no modo SFW'});
-Object.assign(PC_SETTINGS_TEXT['zh-cn'],{sfw_mode:'SFW 模式（隐藏 18+ 游戏）',sfw_hide_game:'在 SFW 模式下隐藏此游戏'});
+Object.assign(PC_SETTINGS_TEXT.en,{sfw_mode:'SFW mode (hide 18+ games)',sfw_hide_game:'Hide this game in SFW mode',media_tools_download:'Initial setup also downloads the media tools: '});
+Object.assign(PC_SETTINGS_TEXT.ru,{sfw_mode:'SFW-режим (скрывать игры 18+)',sfw_hide_game:'Скрывать эту игру в SFW-режиме',media_tools_download:'При первой настройке также загрузим инструменты обработки: '});
+Object.assign(PC_SETTINGS_TEXT.uk,{sfw_mode:'SFW-режим (приховувати ігри 18+)',sfw_hide_game:'Приховувати цю гру в SFW-режимі',media_tools_download:'Під час першого налаштування також завантажимо інструменти обробки: '});
+Object.assign(PC_SETTINGS_TEXT.de,{sfw_mode:'SFW-Modus (Spiele ab 18 ausblenden)',sfw_hide_game:'Dieses Spiel im SFW-Modus ausblenden',media_tools_download:'Die Ersteinrichtung lädt zusätzlich die Medien-Tools herunter: '});
+Object.assign(PC_SETTINGS_TEXT.es,{sfw_mode:'Modo SFW (ocultar juegos para mayores de 18)',sfw_hide_game:'Ocultar este juego en modo SFW',media_tools_download:'La configuración inicial también descarga las herramientas multimedia: '});
+Object.assign(PC_SETTINGS_TEXT['pt-br'],{sfw_mode:'Modo SFW (ocultar jogos para maiores de 18)',sfw_hide_game:'Ocultar este jogo no modo SFW',media_tools_download:'A configuração inicial também baixa as ferramentas de mídia: '});
+Object.assign(PC_SETTINGS_TEXT['zh-cn'],{sfw_mode:'SFW 模式（隐藏 18+ 游戏）',sfw_hide_game:'在 SFW 模式下隐藏此游戏',media_tools_download:'首次设置还会下载媒体处理工具：'});
 function pcControllerChoices() {
   return [['owner',psText('custom')],['native',psText('steam')],['xbox',psText('pad_xbox')],['playstation',psText('pad_sense')],['dualshock',psText('pad_shock')],['steam',psText('pad_deck')],['steam_controller',psText('pad_controller')]];
 }
@@ -256,7 +256,7 @@ function PcSettings({closeModal, initialSection='start', initialScope='global'})
   };
   let content=null;
   if(consent)content=h(React.Fragment,null,h('h2',null,psText('consent_title')),note(psText(consent==='music'?'consent_music':'consent_video')),
-    status?.runtime?.download_bytes>0?note(({en:'Initial setup also downloads the media tools: ',ru:'При первой настройке также загрузим инструменты обработки: ',uk:'Під час першого налаштування також завантажимо інструменти обробки: '}[LANGUAGE]||'')+Math.ceil(status.runtime.download_bytes/1048576)+' MB.'):null,
+    status?.runtime?.download_bytes>0?note(psText('media_tools_download')+Math.ceil(status.runtime.download_bytes/1048576)+' MB.'):null,
     h(DFL.Focusable,{className:'cps-choices','flow-children':'row'},B(psText('allow'),()=>run(async()=>{
     const purpose=consent;setConsent(null);
     if(purpose==='music')return enablePcMusic();
@@ -292,6 +292,7 @@ function PcSettings({closeModal, initialSection='start', initialScope='global'})
     toggle(psText('installed'),!!s.home_installed_first,v=>update('home_installed_first',v)),
     toggle(psText('sfw_mode'),s.sfw_mode===true,v=>update('sfw_mode',v)),
     appid?toggle(psText('sfw_hide_game'),(s.sfw_hidden_appids||[]).some(id=>String(id)===String(appid)),v=>update('sfw_hidden_appids',v?[...new Set([...(s.sfw_hidden_appids||[]),appid])]:(s.sfw_hidden_appids||[]).filter(id=>String(id)!==String(appid)))):null,
+    typeof ProfileSyncControls==='function'?h(ProfileSyncControls,{pcStyle:true}):null,
     h('div',{className:'cps-row'},h(UpdateRow)));
   else if(section==='appearance')content=h(React.Fragment,null,h('h2',null,psText('appearance')),
     toggle(psText('rounded'),!!themes.find(x=>x.name==='Round')?.active,v=>run(async()=>setThemes(await call('themes_set','Round',null,v)))),

@@ -474,7 +474,7 @@ class Backend:
               'check_update', 'apply_pc_update', 'pc_update_status', 'preview_tester_report', 'save_tester_report', 'ensure_blank_movie', 'get_protondb', 'get_theme',
               'get_card_fields', 'get_pc_media_status', 'media_job_status', 'update_music_loader',
               'get_resume_note', 'get_resume_entry', 'set_resume_note', 'get_universal_facts', 'get_universal_screenshot', 'collect_save_request_bundle',
-              'export_profile', 'import_profile',
+              'export_profile', 'import_profile', 'export_profile_file', 'import_latest_profile',
               'refresh_tekken_wavu'}
 
     def __init__(self, config):

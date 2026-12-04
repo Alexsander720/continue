@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -208,12 +209,132 @@ class ProfileSyncTests(unittest.TestCase):
             self.assertEqual(imp["notes_added"], 1)
             self.assertEqual(ResumeNotes(str(dst / "resume_notes.json")).get("2592160"), "Episode 3 choice")
 
+    def test_default_exchange_export_and_import_roundtrip(self):
+        with tempfile.TemporaryDirectory(prefix="ps_exch_") as td:
+            root = Path(td)
+            home = root / "home"
+            (home / "Desktop").mkdir(parents=True)
+            (home / "Downloads").mkdir(parents=True)
+            pc_data = root / "pc_data"
+            deck_data = root / "deck_data"
+            pc_data.mkdir()
+            deck_data.mkdir()
+
+            # Empty Desktop/Downloads -> not_found without path leak
+            empty = profile_sync.import_latest_profile_from_downloads(deck_data, home=home, dry_run=True)
+            self.assertFalse(empty["ok"])
+            self.assertEqual(empty["error"], "not_found")
+            self.assertNotIn(root.name, json.dumps(empty))
+
+            # Populate PC data and export to default dir (Desktop)
+            ResumeNotes(str(pc_data / "resume_notes.json")).set_entry("2124490", "Blue Creek Apt", "R2 = swing")
+            card_layout.set_game_layout(pc_data, 2124490, {"hidden_facts": ["playtime"]})
+            exp1 = profile_sync.export_profile_to_downloads(pc_data, home=home)
+            self.assertTrue(exp1["ok"])
+            self.assertEqual(exp1["location"], "Desktop")
+            self.assertRegex(exp1["filename"], r"^continue-profile-\d{8}-\d{6}\.json$")
+            self.assertEqual(exp1["notes_count"], 1)
+            self.assertEqual(exp1["layouts_count"], 1)
+            self.assertNotIn(root.name, json.dumps(exp1))
+
+            # Second rapid export must not fail on same-second collision
+            exp2 = profile_sync.export_profile_to_downloads(pc_data, home=home)
+            self.assertTrue(exp2["ok"])
+            self.assertNotEqual(exp1["filename"], exp2["filename"])
+
+            # Put an unrelated file and a newer profile in Downloads -> picks newest matching profile
+            (home / "Downloads" / "other.json").write_text('{"schema":1}', encoding="utf-8")
+            newer_file = home / "Downloads" / "continue-profile-99991231-235959.json"
+            newer_payload = {
+                "schema": 1,
+                "product": "Continue?",
+                "exported_at": 1700000000,
+                "resume_notes": {"2124490": {"note": "Brookhaven Hospital", "controls": "L1 = map", "updated_at": 9000}},
+                "card_layout": {"2124490": {"hidden_facts": ["deaths"]}},
+            }
+            newer_file.write_text(json.dumps(newer_payload), encoding="utf-8")
+            future_ns = time.time_ns() + 10_000_000_000
+            os.utime(newer_file, ns=(future_ns, future_ns))
+
+            # Preview (dry_run=True) must NOT mutate deck_data
+            prev = profile_sync.import_latest_profile_from_downloads(deck_data, home=home, mode="merge", dry_run=True)
+            self.assertTrue(prev["ok"])
+            self.assertTrue(prev["dry_run"])
+            self.assertEqual(prev["location"], "Downloads")
+            self.assertEqual(prev["filename"], newer_file.name)
+            self.assertEqual(prev["notes_added"], 1)
+            self.assertEqual(prev["layouts_added"], 1)
+            self.assertNotIn(root.name, json.dumps(prev))
+            self.assertIsNone(ResumeNotes(str(deck_data / "resume_notes.json")).get("2124490"))
+
+            # Apply merge
+            applied = profile_sync.import_latest_profile_from_downloads(deck_data, home=home, mode="merge", dry_run=False)
+            self.assertTrue(applied["ok"])
+            self.assertFalse(applied["dry_run"])
+            self.assertEqual(ResumeNotes(str(deck_data / "resume_notes.json")).get("2124490"), "Brookhaven Hospital")
+            self.assertEqual(card_layout.get_game_layout(deck_data, 2124490)["hidden_facts"], ["deaths"])
+
+    def test_onedrive_cloud_reparse_allowed_while_junction_rejected(self):
+        from unittest import mock
+
+        class _FakeStat:
+            def __init__(self, mode, attrs, tag):
+                self.st_mode = mode
+                self.st_file_attributes = attrs
+                self.st_reparse_tag = tag
+
+        fake_path = Path("C:/Users/example/OneDrive/Desktop") if os.name == "nt" else Path("/tmp/fake")
+        # OneDrive cloud placeholder reparse point (0x9000001A) -> allowed!
+        cloud_st = _FakeStat(0o040755, 0x400, 0x9000001A)
+        with mock.patch.object(Path, "is_symlink", return_value=False), \
+             mock.patch.object(Path, "is_junction", return_value=False, create=True), \
+             mock.patch.object(Path, "lstat", return_value=cloud_st):
+            self.assertFalse(profile_sync._is_link_or_junction(fake_path))
+
+        # NTFS mount-point junction (0xA0000003) -> rejected!
+        junc_st = _FakeStat(0o040755, 0x400, 0xA0000003)
+        with mock.patch.object(Path, "is_symlink", return_value=False), \
+             mock.patch.object(Path, "is_junction", return_value=False, create=True), \
+             mock.patch.object(Path, "lstat", return_value=junc_st):
+            self.assertTrue(profile_sync._is_link_or_junction(fake_path))
+
     def test_backend_public_and_allowlist_exposure(self):
         spec = importlib.util.spec_from_file_location("gamehub_bp_test", ROOT / "pc" / "gamehub_bp.py")
         bp = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(bp)
-        self.assertIn("export_profile", bp.Backend.PUBLIC)
-        self.assertIn("import_profile", bp.Backend.PUBLIC)
+        for name in ("export_profile", "import_profile", "export_profile_file", "import_latest_profile"):
+            self.assertIn(name, bp.Backend.PUBLIC)
+
+    def test_profile_sync_ui_helpers_and_component_syntax(self):
+        js_test = r"""
+const fs = require('fs');
+const vm = require('vm');
+const path = require('path');
+const src = fs.readFileSync(path.join(process.argv[1], 'plugin/dist/index.js'), 'utf8');
+const chunk = src.slice(src.indexOf('// BEGIN PROFILE SYNC UX'), src.indexOf('// END PROFILE SYNC UX'));
+const ctx = {
+  React: { Fragment: 'Fragment' },
+  h: (type, props, ...children) => ({ type, props, children }),
+  useLanguage: () => 'en',
+  useState: init => [init, () => {}],
+  useEffect: () => {},
+  useRef: v => ({ current: v }),
+  t: (k, ...a) => `${k}:${a.join(',')}`,
+  DFL: { PanelSectionRow: 'Row', ButtonItem: 'Btn', Focusable: 'Focus' },
+  call: async () => ({ ok: true }),
+};
+vm.runInNewContext(chunk + '\nthis.safeProfileName = safeProfileName; this.safeProfileLoc = safeProfileLoc; this.ProfileSyncControls = ProfileSyncControls;', ctx);
+if (ctx.safeProfileName('continue-profile-20261204-150000.json') !== 'continue-profile-20261204-150000.json') throw new Error('valid name rejected');
+if (ctx.safeProfileName('../etc/passwd') !== 'continue-profile.json') throw new Error('path traversal not sanitized');
+if (ctx.safeProfileLoc('Desktop') !== 'Desktop' || ctx.safeProfileLoc('C:\\Users\\secret') !== 'Downloads') throw new Error('loc not sanitized');
+const deckTree = ctx.ProfileSyncControls({ pcStyle: false });
+const pcTree = ctx.ProfileSyncControls({ pcStyle: true });
+if (!deckTree || !pcTree) throw new Error('component render failed');
+console.log('PROFILE_SYNC_UI_OK');
+"""
+        proc = subprocess.run(["node", "-e", js_test, str(ROOT)], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("PROFILE_SYNC_UI_OK", proc.stdout)
 
 
 if __name__ == "__main__":

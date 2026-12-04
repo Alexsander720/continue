@@ -949,6 +949,26 @@ class Plugin:
     async def import_profile(self, payload, mode="merge", dry_run=False):
         return profile_sync.import_profile(DATA, payload, mode=mode, dry_run=bool(dry_run))
 
+    async def export_profile_file(self):
+        """Export portable notes + card layouts JSON to Desktop/Downloads without leaking paths."""
+        try:
+            return await asyncio.get_running_loop().run_in_executor(
+                None, profile_sync.export_profile_to_downloads, DATA)
+        except (ValueError, FileExistsError, OSError):
+            return {"ok": False, "error": "export_failed"}
+
+    async def import_latest_profile(self, mode="merge", dry_run=True):
+        """Preview (dry_run=True) or apply latest continue-profile*.json from Desktop/Downloads."""
+        try:
+            return await asyncio.get_running_loop().run_in_executor(
+                None,
+                lambda: profile_sync.import_latest_profile_from_downloads(
+                    DATA, mode=mode, dry_run=bool(dry_run)
+                ),
+            )
+        except (ValueError, FileNotFoundError, OSError):
+            return {"ok": False, "error": "import_failed"}
+
     async def get_resume_note(self, appid):
         appid = _appid(appid)
         if appid is None:

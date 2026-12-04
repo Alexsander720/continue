@@ -10,11 +10,13 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import stat
+import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Any, Dict, Union
+from typing import Any, Dict, List, Tuple, Union
 
 import card_layout
 import resume_notes as rn
@@ -22,18 +24,38 @@ import resume_notes as rn
 SCHEMA_VERSION: int = 1
 MAX_PROFILE_BYTES: int = 2 * 1024 * 1024  # 2 MiB hard cap
 MAX_GAMES: int = 500
+MAX_SCAN_ENTRIES: int = 64
 _MAX_TS: int = 4_102_444_800  # 2100-01-01 sanity upper bound
+_PROFILE_NAME_RE = re.compile(r"^continue-profile[A-Za-z0-9._-]*\.json$")
+_WIN_LINK_TAGS = frozenset(
+    tag for tag in (
+        getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C),
+        getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003),
+    ) if tag
+)
+
+
+def _is_link_or_junction(path: Path) -> bool:
+    """Return True for symlinks and NTFS mount-point junctions, NOT OneDrive cloud placeholders."""
+    try:
+        if path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction()):
+            return True
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+    if stat.S_ISLNK(info.st_mode):
+        return True
+    tag = getattr(info, "st_reparse_tag", 0)
+    return bool(tag and tag in _WIN_LINK_TAGS)
 
 
 def _check_safe_path(path: Path, *, must_exist: bool = False) -> Path:
-    """Reject symlinks and Windows reparse points (junctions) on path and ancestors."""
+    """Reject symlinks and NTFS mount-point junctions on path and ancestors."""
     resolved_like = Path(os.path.abspath(os.fspath(path)))
     for candidate in (resolved_like, *resolved_like.parents):
-        try:
-            info = candidate.lstat()
-        except FileNotFoundError:
-            continue
-        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+        if _is_link_or_junction(candidate):
             raise ValueError("Unsafe symlink or reparse point in path")
     if resolved_like.exists():
         if not stat.S_ISREG(resolved_like.stat().st_mode):
@@ -41,6 +63,18 @@ def _check_safe_path(path: Path, *, must_exist: bool = False) -> Path:
     elif must_exist:
         raise FileNotFoundError("Profile file not found")
     return resolved_like
+
+
+def _check_safe_dir(path: Path) -> bool:
+    """Return True if path is an existing directory with no symlink/junction ancestors."""
+    resolved_like = Path(os.path.abspath(os.fspath(path)))
+    for candidate in (resolved_like, *resolved_like.parents):
+        if _is_link_or_junction(candidate):
+            return False
+    try:
+        return stat.S_ISDIR(resolved_like.stat().st_mode)
+    except OSError:
+        return False
 
 
 def _atomic_write_bytes(path: Path, data: bytes) -> None:
@@ -405,3 +439,130 @@ def import_profile_file(
     if len(raw) > MAX_PROFILE_BYTES:
         raise ValueError("Profile file too large")
     return import_profile(data_dir, raw, mode=mode, dry_run=dry_run)
+
+
+def _default_home() -> Path:
+    if sys.platform == "win32":
+        return Path.home()
+    try:
+        from ddsaves._common import deck_home
+        return Path(deck_home())
+    except Exception:
+        return Path.home()
+
+
+def _is_actual_home(home: Path) -> bool:
+    try:
+        return os.path.normcase(os.path.abspath(home)) == os.path.normcase(os.path.abspath(Path.home()))
+    except OSError:
+        return False
+
+
+def default_exchange_dirs(home: Union[str, os.PathLike, None] = None) -> List[Tuple[str, Path]]:
+    """Return safe, existing Desktop/Downloads candidates as (label, Path) pairs."""
+    base = Path(home) if home is not None else _default_home()
+    raw_candidates: List[Tuple[str, Path]] = [("Desktop", base / "Desktop")]
+    if sys.platform == "win32":
+        try:
+            from tester_report import windows_known_folder
+            for label, guid in (
+                ("Desktop", "B4BFCC3A-DB2C-424C-B029-7FE99A87C641"),
+                ("Downloads", "374DE290-123F-4565-9164-39C4925E467B"),
+            ):
+                try:
+                    folder = windows_known_folder(guid)
+                    if folder and (_is_actual_home(base) or folder.is_relative_to(base)):
+                        raw_candidates.append((label, folder))
+                except (OSError, AttributeError, ValueError):
+                    pass
+        except ImportError:
+            pass
+    raw_candidates.append(("Downloads", base / "Downloads"))
+
+    result: List[Tuple[str, Path]] = []
+    seen: set[str] = set()
+    for label, candidate in raw_candidates:
+        norm = os.path.normcase(os.path.abspath(os.fspath(candidate)))
+        if norm in seen:
+            continue
+        seen.add(norm)
+        if _check_safe_dir(candidate):
+            result.append((label, candidate))
+    return result
+
+
+def export_profile_to_downloads(
+    data_dir: Union[str, os.PathLike],
+    *,
+    home: Union[str, os.PathLike, None] = None,
+) -> Dict[str, Any]:
+    """Export portable profile JSON into Desktop or Downloads. Never returns full paths."""
+    target_dir: Path | None = None
+    target_label = "Downloads"
+    for label, directory in default_exchange_dirs(home=home):
+        if os.access(directory, os.W_OK):
+            target_dir = directory
+            target_label = label
+            break
+    if target_dir is None:
+        raise ValueError("No writable Desktop or Downloads directory")
+
+    stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime())
+    candidate = target_dir / f"continue-profile-{stamp}.json"
+    if candidate.exists():
+        for suffix in range(2, 100):
+            alt = target_dir / f"continue-profile-{stamp}-{suffix}.json"
+            if not alt.exists():
+                candidate = alt
+                break
+    summary = export_profile_file(data_dir, candidate, overwrite=False)
+    summary["location"] = target_label
+    return summary
+
+
+def import_latest_profile_from_downloads(
+    data_dir: Union[str, os.PathLike],
+    *,
+    mode: str = "merge",
+    dry_run: bool = True,
+    home: Union[str, os.PathLike, None] = None,
+) -> Dict[str, Any]:
+    """Find newest safe continue-profile*.json in Desktop/Downloads and preview or import it."""
+    if mode not in ("merge", "replace"):
+        raise ValueError("Invalid mode: expected 'merge' or 'replace'")
+
+    best: Tuple[int, str, str, Path] | None = None
+    for label, directory in default_exchange_dirs(home=home):
+        matched = 0
+        try:
+            with os.scandir(directory) as entries:
+                for entry in entries:
+                    if not _PROFILE_NAME_RE.match(entry.name):
+                        continue
+                    matched += 1
+                    if matched > MAX_SCAN_ENTRIES:
+                        break
+                    try:
+                        if entry.is_symlink() or not entry.is_file(follow_symlinks=False):
+                            continue
+                        st = entry.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    if getattr(st, "st_reparse_tag", 0) in _WIN_LINK_TAGS:
+                        continue
+                    if st.st_size <= 0 or st.st_size > MAX_PROFILE_BYTES:
+                        continue
+                    key = (st.st_mtime_ns, entry.name)
+                    if best is None or key > (best[0], best[1]):
+                        best = (st.st_mtime_ns, entry.name, label, Path(entry.path))
+        except OSError:
+            continue
+
+    if best is None:
+        return {"ok": False, "error": "not_found"}
+
+    _, filename, location, path = best
+    summary = import_profile_file(data_dir, path, mode=mode, dry_run=dry_run)
+    summary["filename"] = filename
+    summary["location"] = location
+    return summary
