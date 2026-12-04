@@ -428,7 +428,12 @@ def build_bundle(config):
     achievement_row = '  if (ach) facts.push({ icon: card.ach_icon || "trophy", label: t("achievements"), value: `${ach.got} / ${ach.total} · ${Math.round(ach.got * 100 / ach.total)}%` });'
     if body.count(achievement_row) != 1:
         raise ValueError('Expected single native achievement fact row')
-    body = body.replace(achievement_row, achievement_row.replace('if (ach)', 'if (ach && card.display?.achievements !== false)') + '\n  if (ach?.latest && card.display?.latest_achievement !== false) facts.push({icon: ach.latest.icon, label: t("last_achievement"), value: ach.latest.name});')
+    body = body.replace(
+        achievement_row,
+        achievement_row.replace('if (ach)', 'if (ach && card.display?.achievements !== false)')
+        + '\n  if ((ach?.latest || card.universal?.last_achievement_name) && card.display?.latest_achievement !== false) '
+        + 'facts.push({icon: ach?.latest ? ach.latest.icon : "trophy", label: t("last_achievement"), value: ach?.latest ? ach.latest.name : card.universal.last_achievement_name});',
+    )
     for original, replacement in [
         ('usePlayBarHltb(rootRef, card && !sfwHidden ? pbItems : []);', 'usePcPlaytimeVisibility(rootRef, !sfwHidden && card?.display?.playtime === false);\n  usePlayBarHltb(rootRef, card && !sfwHidden && card.display?.playtime !== false ? pbItems : []);'),
         ('  const detail = block.title ? (lead || "") : lead;', '  const detail = card.display?.description === false ? "" : (block.title ? (lead || "") : lead);'),

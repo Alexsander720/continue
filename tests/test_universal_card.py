@@ -755,5 +755,201 @@ class ResumeNotesEntryTests(unittest.TestCase):
         self.assertEqual(n.get("42"), "legacy")
 
 
+# ─── Offline Steam Binary VDF Achievements Tests ─────────────────────────────
+
+def _pack_bvdf(obj: dict) -> bytes:
+    """Serialize a nested dict into Valve Binary KeyValues v1 bytes for synthetic testing."""
+    import struct as _st
+
+    parts = []
+    for key, val in obj.items():
+        kb = str(key).encode("utf-8") + b"\x00"
+        if isinstance(val, dict):
+            parts.append(b"\x00" + kb + _pack_bvdf(val))
+        elif isinstance(val, str):
+            parts.append(b"\x01" + kb + val.encode("utf-8") + b"\x00")
+        elif isinstance(val, int):
+            parts.append(b"\x02" + kb + _st.pack("<I", val & 0xFFFFFFFF))
+        elif isinstance(val, float):
+            parts.append(b"\x03" + kb + _st.pack("<f", val))
+        else:
+            raise TypeError(type(val))
+    parts.append(b"\x08")
+    return b"".join(parts)
+
+
+class LocalAchievementsTests(unittest.TestCase):
+    def setUp(self):
+        _setup_sys_path()
+        import steam_local_facts as slf
+        self.slf = slf
+
+    def _build_fixture(self, root: Path, appid: int = 1030300, uid: int = 987654321):
+        stats_dir = root / "appcache" / "stats"
+        stats_dir.mkdir(parents=True, exist_ok=True)
+        (root / "userdata").mkdir(parents=True, exist_ok=True)
+        schema = {
+            str(appid): {
+                "stats": {
+                    "1": {
+                        "bits": {
+                            "0": {
+                                "display": {
+                                    "name": {
+                                        "english": "First Boss",
+                                        "russian": "Первый босс",
+                                        "ukrainian": "Перший бос",
+                                        "german": "Erster Boss",
+                                        "spanish": "Primer jefe",
+                                        "brazilian": "Primeiro chefe",
+                                        "schinese": "首个首领",
+                                    }
+                                }
+                            },
+                            "1": {
+                                "display": {
+                                    "name": {
+                                        "english": "Lace Defeated",
+                                        "russian": "Лейс побеждена",
+                                        "german": "Lace besiegt",
+                                        "spanish": "Lace derrotada",
+                                        "brazilian": "Lace derrotada",
+                                        "schinese": "击败蕾丝",
+                                    }
+                                }
+                            },
+                            "2": {
+                                "display": {
+                                    "name": {"english": "Secret Ending"}
+                                }
+                            },
+                        }
+                    }
+                }
+            }
+        }
+        user = {
+            "cache": {
+                "crc": 123456,
+                "1": {
+                    "data": 0b11,  # bits 0 and 1 unlocked; bit 2 locked
+                    "AchievementTimes": {
+                        "0": 1700001000,
+                        "1": 1700009000,
+                        "2": 1700099999,  # stale timestamp on locked bit must be ignored
+                    },
+                },
+            }
+        }
+        (stats_dir / f"UserGameStatsSchema_{appid}.bin").write_bytes(_pack_bvdf(schema))
+        (stats_dir / f"UserGameStats_{uid}_{appid}.bin").write_bytes(_pack_bvdf(user))
+        return root / "userdata"
+
+    def test_bvdf_roundtrip_and_bounds(self):
+        raw = _pack_bvdf({"a": {"b": "hello", "n": 42, "f": 1.5}})
+        parsed = self.slf._parse_bvdf(raw)
+        self.assertEqual(parsed["a"]["b"], "hello")
+        self.assertEqual(parsed["a"]["n"], 42)
+        self.assertAlmostEqual(parsed["a"]["f"], 1.5, places=4)
+        # Truncated / unknown tag / depth / node-cap fail closed
+        with self.assertRaises(ValueError):
+            self.slf._parse_bvdf(b"\x01key\x00unterminated")
+        with self.assertRaises(ValueError):
+            self.slf._parse_bvdf(b"\x7fbad\x00")
+        with self.assertRaises(ValueError):
+            self.slf._parse_bvdf(_pack_bvdf({"a": {"b": {"c": 1}}}), max_depth=1)
+        with self.assertRaises(ValueError):
+            self.slf._parse_bvdf(raw, max_nodes=2)
+
+    def test_achievements_decoded_7_langs_and_uk_fallback_to_en(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ud = self._build_fixture(Path(tmpdir))
+            with mock.patch.object(self.slf, "_steam_userdata_dirs", lambda: [ud]):
+                # Bit 1 (ts=1700009000) is latest; bit 2 is locked so ignored
+                for code, expected in (
+                    ("en", "Lace Defeated"),
+                    ("ru", "Лейс побеждена"),
+                    ("uk", "Lace Defeated"),  # bit 1 has no Ukrainian -> falls back to EN, never RU!
+                    ("de", "Lace besiegt"),
+                    ("es", "Lace derrotada"),
+                    ("pt-br", "Lace derrotada"),
+                    ("zh-cn", "击败蕾丝"),
+                ):
+                    facts = self.slf.get_facts(1030300, language=code)
+                    self.assertEqual(facts.get("achievements_unlocked"), 2)
+                    self.assertEqual(facts.get("achievements_total"), 3)
+                    self.assertEqual(facts.get("last_achievement_name"), expected, f"lang={code}")
+                    self.assertEqual(facts.get("last_achievement_ts"), 1700009000)
+
+    def test_empty_stub_zero_unlocked_omitted(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            ud = self._build_fixture(root, appid=1030300, uid=111)
+            # Overwrite user stats with empty 0-unlocked stub
+            stub = _pack_bvdf({"cache": {"crc": 0, "Pending": 0}})
+            (root / "appcache/stats/UserGameStats_111_1030300.bin").write_bytes(stub)
+            with mock.patch.object(self.slf, "_steam_userdata_dirs", lambda: [ud]):
+                facts = self.slf.get_facts(1030300)
+            self.assertNotIn("achievements_unlocked", facts)
+            self.assertNotIn("last_achievement_name", facts)
+
+    def test_privacy_no_accountid_or_path_in_facts(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ud = self._build_fixture(Path(tmpdir), appid=1030300, uid=778697619)
+            with mock.patch.object(self.slf, "_steam_userdata_dirs", lambda: [ud]):
+                facts = self.slf.get_facts(1030300, language="en")
+            blob = json.dumps(facts)
+            self.assertNotIn("778697619", blob)
+            self.assertNotIn(Path(tmpdir).name, blob)
+
+    def test_oversized_and_control_char_sanitization(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            ud = self._build_fixture(root, appid=4242, uid=555)
+            # Control chars + >160 chars in title are stripped/capped
+            long_name = "Boss\x07\x0b\n " + ("A" * 220)
+            schema = {"4242": {"stats": {"1": {"bits": {"0": {"display": {"name": {"english": long_name}}}}}}}}
+            user = {"cache": {"1": {"data": 1, "AchievementTimes": {"0": 1700000100}}}}
+            (root / "appcache/stats/UserGameStatsSchema_4242.bin").write_bytes(_pack_bvdf(schema))
+            (root / "appcache/stats/UserGameStats_555_4242.bin").write_bytes(_pack_bvdf(user))
+            with mock.patch.object(self.slf, "_steam_userdata_dirs", lambda: [ud]):
+                facts = self.slf.get_facts(4242, language="en")
+            nm = facts.get("last_achievement_name", "")
+            self.assertEqual(len(nm), 160)
+            self.assertNotIn("\x07", nm)
+            self.assertNotIn("\n", nm)
+            self.assertEqual(self.slf._pick_ach_name("Hi\x00\x01There", "en"), "HiThere")
+            # Oversized schema rejected cleanly
+            orig_max = self.slf._MAX_STATS_SCHEMA_BYTES
+            self.slf._MAX_STATS_SCHEMA_BYTES = 8
+            try:
+                with mock.patch.object(self.slf, "_steam_userdata_dirs", lambda: [ud]):
+                    facts2 = self.slf.get_facts(4242, language="en")
+                self.assertNotIn("achievements_unlocked", facts2)
+            finally:
+                self.slf._MAX_STATS_SCHEMA_BYTES = orig_max
+
+    def test_card_layout_hides_universal_achievements_when_disabled(self):
+        import card_layout
+        with tempfile.TemporaryDirectory() as tmpdir:
+            card_layout.set_game_layout(tmpdir, 1030300, {"sections": {"achievements": False}})
+            card = {
+                "appid": 1030300,
+                "facts": [],
+                "universal": {
+                    "last_played_text": "today",
+                    "achievements_unlocked": 5,
+                    "achievements_total": 40,
+                    "last_achievement_name": "Lace Defeated",
+                    "last_achievement_ts": 1700009000,
+                    "last_achievement_text": "today",
+                },
+            }
+            out = card_layout.apply_card_layout(card, 1030300, tmpdir, {})
+            self.assertIsNone(out["universal"]["achievements_unlocked"])
+            self.assertIsNone(out["universal"]["last_achievement_name"])
+            self.assertEqual(out["universal"]["last_played_text"], "today")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,7 @@
-"""Read-only Steam local facts: last-played timestamp, playtime, screenshots.
+"""Read-only Steam local facts: last-played timestamp, playtime, screenshots, achievements.
 
-Reads localconfig.vdf and the Steam screenshot directory.
+Reads localconfig.vdf, the Steam screenshot directory, and local offline
+Steam Binary VDF achievement caches (appcache/stats/UserGameStats*.bin).
 Works on Linux/SteamOS and Windows.  Pure Python stdlib only.
 Never raises, never reads the network.
 Privacy: SteamID and OS username are never returned or logged.
@@ -9,7 +10,9 @@ from __future__ import annotations
 
 import base64
 import os
+import re
 import stat
+import struct
 import sys
 import time
 from pathlib import Path
@@ -22,8 +25,25 @@ _MAX_SCREENSHOT_BYTES: int = 8 * 1024 * 1024   # 8 MiB hard cap
 _JPEG_MAGIC = b"\xff\xd8\xff"
 _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
-_MAX_VDF_BYTES: int = 16 * 1024 * 1024   # 16 MiB safety cap
-_MAX_SCREENSHOT_SCAN: int = 500           # limit on dir entries scanned per game
+_MAX_VDF_BYTES: int = 16 * 1024 * 1024         # 16 MiB safety cap
+_MAX_SCREENSHOT_SCAN: int = 500                # limit on dir entries scanned per game
+_MAX_STATS_SCHEMA_BYTES: int = 6 * 1024 * 1024 # 6 MiB safety cap for UserGameStatsSchema
+_MAX_USER_STATS_BYTES: int = 512 * 1024        # 512 KiB safety cap for UserGameStats_<uid>
+_MAX_USER_STATS_SCAN: int = 32                 # max matching UserGameStats files per stats dir
+_MAX_BVDF_DEPTH: int = 16
+_MAX_BVDF_NODES: int = 150_000
+_MAX_ACH_NAME_CHARS: int = 160
+_CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
+
+_SCHEMA_LANG_MAP = {
+    "en": ("english",),
+    "ru": ("russian", "english"),
+    "uk": ("ukrainian", "english"),
+    "de": ("german", "english"),
+    "es": ("spanish", "latam", "LATAM", "english"),
+    "pt-br": ("brazilian", "portuguese", "english"),
+    "zh-cn": ("schinese", "sc_schinese", "english"),
+}
 
 
 # ─── Steam root discovery ───────────────────────────────────────────────────
@@ -254,19 +274,250 @@ def _ancestor_has_symlink(path: Path, stop: Path) -> bool:
     return False
 
 
+# ─── Bounded Valve Binary KeyValues (appcache/stats/*.bin) parser ────────────
+
+def _parse_bvdf(
+    data: bytes,
+    *,
+    max_depth: int = _MAX_BVDF_DEPTH,
+    max_nodes: int = _MAX_BVDF_NODES,
+) -> dict:
+    """Parse Steam Binary KeyValues v1 into nested dicts. Strict bounds; raises ValueError on corrupt input."""
+    pos = 0
+    n = len(data)
+    nodes = 0
+
+    def _cstr() -> str:
+        nonlocal pos
+        end = data.find(0, pos)
+        if end < 0:
+            raise ValueError("unterminated cstr")
+        s = data[pos:end].decode("utf-8", errors="replace")
+        pos = end + 1
+        return s
+
+    def _node(depth: int) -> dict:
+        nonlocal pos, nodes
+        if depth > max_depth:
+            raise ValueError("max_depth exceeded")
+        out: dict = {}
+        while pos < n:
+            tag = data[pos]
+            pos += 1
+            if tag in (8, 11):
+                return out
+            nodes += 1
+            if nodes > max_nodes:
+                raise ValueError("max_nodes exceeded")
+            key = _cstr()
+            if tag == 0:
+                out[key] = _node(depth + 1)
+            elif tag == 1:
+                out[key] = _cstr()
+            elif tag in (2, 4, 6):
+                if pos + 4 > n:
+                    raise ValueError("truncated u32")
+                out[key] = struct.unpack_from("<I", data, pos)[0]
+                pos += 4
+            elif tag == 3:
+                if pos + 4 > n:
+                    raise ValueError("truncated f32")
+                out[key] = struct.unpack_from("<f", data, pos)[0]
+                pos += 4
+            elif tag == 5:
+                end = pos
+                while end + 1 < n and (data[end] != 0 or data[end + 1] != 0):
+                    end += 2
+                if end + 1 >= n:
+                    raise ValueError("unterminated wstring")
+                out[key] = data[pos:end].decode("utf-16-le", errors="replace")
+                pos = end + 2
+            elif tag == 7:
+                if pos + 8 > n:
+                    raise ValueError("truncated u64")
+                out[key] = struct.unpack_from("<Q", data, pos)[0]
+                pos += 8
+            else:
+                raise ValueError(f"unknown bvdf tag {tag}")
+        return out
+
+    return _node(0)
+
+
+def _active_lang(language: Optional[str] = None) -> str:
+    raw = (language or os.environ.get("CONTINUE_LANG") or "en").strip().lower()
+    return raw if raw in _SCHEMA_LANG_MAP else "en"
+
+
+def _pick_ach_name(name_node: object, language: str) -> str:
+    if isinstance(name_node, str):
+        raw = name_node
+    elif isinstance(name_node, dict):
+        raw = ""
+        for key in _SCHEMA_LANG_MAP.get(language, ("english",)):
+            val = name_node.get(key)
+            if isinstance(val, str) and val.strip():
+                raw = val
+                break
+        if not raw:
+            for val in name_node.values():
+                if isinstance(val, str) and val.strip():
+                    raw = val
+                    break
+    else:
+        return ""
+    return _CTRL_RE.sub("", raw).strip()[:_MAX_ACH_NAME_CHARS]
+
+
+def _steam_stats_dirs() -> list:
+    """Return existing, non-symlink Steam appcache/stats directories paired with _steam_userdata_dirs()."""
+    out: list = []
+    seen: set = set()
+    for userdata in _steam_userdata_dirs():
+        steam_root = userdata.parent
+        stats_dir = steam_root / "appcache" / "stats"
+        key = str(stats_dir)
+        if key in seen:
+            continue
+        seen.add(key)
+        if stats_dir.is_symlink() or not stats_dir.is_dir():
+            continue
+        if _ancestor_has_symlink(stats_dir, steam_root):
+            continue
+        out.append((steam_root, stats_dir))
+    return out
+
+
+def _read_local_achievements(appid: int, language: Optional[str] = None) -> dict:
+    """
+    Read offline Steam achievement progress and latest unlocked achievement from
+    appcache/stats/UserGameStatsSchema_<appid>.bin + UserGameStats_<uid>_<appid>.bin.
+    Never exposes SteamID/accountid, filesystem paths, or OS username. Never raises.
+    """
+    appid_str = str(appid)
+    lg = _active_lang(language)
+    user_re = re.compile(r"UserGameStats_[0-9]{1,12}_" + re.escape(appid_str) + r"\.bin\Z")
+    best: Optional[Tuple[Tuple[int, int, float], dict]] = None
+
+    for steam_root, stats_dir in _steam_stats_dirs():
+        schema_path = stats_dir / f"UserGameStatsSchema_{appid_str}.bin"
+        if schema_path.is_symlink() or not schema_path.is_file():
+            continue
+        if _ancestor_has_symlink(schema_path, steam_root):
+            continue
+        try:
+            schema_bytes = bounded_read_bytes(schema_path, max_bytes=_MAX_STATS_SCHEMA_BYTES)
+            schema = _parse_bvdf(schema_bytes)
+        except Exception:
+            continue
+
+        app_schema = schema.get(appid_str)
+        stats_schema = app_schema.get("stats") if isinstance(app_schema, dict) else None
+        if not isinstance(stats_schema, dict):
+            continue
+
+        ach_map: dict = {}
+        for sid, sdef in stats_schema.items():
+            if not isinstance(sdef, dict):
+                continue
+            bits = sdef.get("bits")
+            if not isinstance(bits, dict):
+                continue
+            for bid, bdef in bits.items():
+                if isinstance(bdef, dict):
+                    ach_map[(str(sid), str(bid))] = bdef
+        total = len(ach_map)
+        if total <= 0:
+            continue
+
+        scanned = 0
+        try:
+            entries = list(stats_dir.iterdir())
+        except (OSError, PermissionError):
+            continue
+
+        for entry in entries:
+            if not user_re.fullmatch(entry.name):
+                continue
+            scanned += 1
+            if scanned > _MAX_USER_STATS_SCAN:
+                break
+            if entry.is_symlink() or not entry.is_file():
+                continue
+            if _ancestor_has_symlink(entry, steam_root):
+                continue
+            try:
+                mtime = entry.stat().st_mtime
+                user_bytes = bounded_read_bytes(entry, max_bytes=_MAX_USER_STATS_BYTES)
+                user_vdf = _parse_bvdf(user_bytes)
+            except Exception:
+                continue
+
+            cache = user_vdf.get("cache")
+            if not isinstance(cache, dict):
+                continue
+
+            unlocked_count = 0
+            latest_ts = 0
+            latest_name = ""
+            for sid, snode in cache.items():
+                if not isinstance(snode, dict):
+                    continue
+                mask = snode.get("data")
+                if not isinstance(mask, int):
+                    continue
+                times = snode.get("AchievementTimes")
+                if not isinstance(times, dict):
+                    times = {}
+                for bit_i in range(32):
+                    key = (str(sid), str(bit_i))
+                    if key not in ach_map:
+                        continue
+                    if not (mask & (1 << bit_i)):
+                        continue
+                    unlocked_count += 1
+                    ts_raw = times.get(str(bit_i))
+                    ts = int(ts_raw) if isinstance(ts_raw, int) and ts_raw > 0 else 0
+                    disp = ach_map[key].get("display")
+                    title = _pick_ach_name(disp.get("name") if isinstance(disp, dict) else None, lg)
+                    if title and (ts > latest_ts or (ts == latest_ts and not latest_name)):
+                        latest_ts = ts
+                        latest_name = title
+
+            if unlocked_count <= 0:
+                continue
+            payload: dict = {
+                "achievements_unlocked": unlocked_count,
+                "achievements_total": total,
+            }
+            if latest_name:
+                payload["last_achievement_name"] = latest_name
+                if latest_ts > 0:
+                    payload["last_achievement_ts"] = latest_ts
+            rank = (latest_ts, unlocked_count, float(mtime))
+            if best is None or rank > best[0]:
+                best = (rank, payload)
+
+    return best[1] if best is not None else {}
+
+
 # ─── Public API ──────────────────────────────────────────────────────────────
 
-def get_facts(appid: int) -> dict:
+def get_facts(appid: int, *, language: Optional[str] = None) -> dict:
     """
     Return a dict of local Steam facts for appid.  Never raises.
 
     Keys (all optional — omitted when not found):
-      last_played_ts (int)     Unix timestamp of the last play session.
-      playtime_minutes (int)   Total minutes played.
-      has_screenshot (bool)    True if at least one screenshot exists.
-      screenshot_mtime (float) mtime of the most recent screenshot.
-      screenshot_path (str)    Absolute path to screenshot — for local
-                               serving only, never shown in the UI.
+      last_played_ts (int)         Unix timestamp of the last play session.
+      playtime_minutes (int)       Total minutes played.
+      has_screenshot (bool)        True if at least one screenshot exists.
+      screenshot_mtime (float)     mtime of the most recent screenshot.
+      screenshot_path (str)        Absolute path to screenshot — for local
+                                   serving only, never shown in the UI.
+      achievements_unlocked (int)  Offline unlocked achievements count (> 0).
+      achievements_total (int)     Total achievements defined in Steam schema.
+      last_achievement_name (str)  Localized title of the latest unlocked achievement.
+      last_achievement_ts (int)    Unix timestamp of the latest unlocked achievement.
 
     SteamID and OS username are never included in any returned value.
     """
@@ -288,6 +539,12 @@ def get_facts(appid: int) -> dict:
             result["has_screenshot"] = True
             result["screenshot_mtime"] = mtime
             result["screenshot_path"] = str(path)
+    except Exception:
+        pass
+    try:
+        ach = _read_local_achievements(appid, language=language)
+        if ach:
+            result.update(ach)
     except Exception:
         pass
     return result

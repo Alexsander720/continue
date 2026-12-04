@@ -2309,6 +2309,10 @@ function GameHubPanel({ appid }) {
   const facts = [];
   if (card.layout_sections?.achievements !== false) {
   if (ach) facts.push({ icon: card.ach_icon || "trophy", label: t("achievements"), value: `${ach.got} / ${ach.total} · ${Math.round(ach.got * 100 / ach.total)}%` });
+  if (!ach && card.universal?.achievements_total > 0 && card.universal?.achievements_unlocked > 0 && card.display?.achievements !== false)
+    facts.push({ icon: card.ach_icon || "trophy", label: t("achievements"), value: `${card.universal.achievements_unlocked} / ${card.universal.achievements_total} · ${Math.round(card.universal.achievements_unlocked * 100 / card.universal.achievements_total)}%` });
+  if (!ach?.latest && card.universal?.last_achievement_name && card.display?.latest_achievement !== false && (!block.title && !(card.facts || []).length) && !facts.some(f => f.label === t("last_achievement")))
+    facts.push({ icon: "trophy", label: t("last_achievement"), value: card.universal.last_achievement_name });
   }
   // The backend layout owns chip visibility, including playtime and custom text.
   facts.push(...(card.facts || []));

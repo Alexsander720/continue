@@ -847,6 +847,15 @@ class Plugin:
                 if ufacts.get("playtime_minutes"):
                     universal["playtime_minutes"] = ufacts["playtime_minutes"]
                     universal["playtime_text"] = steam_local_facts.format_playtime(ufacts["playtime_minutes"])
+                if ufacts.get("achievements_unlocked") and ufacts.get("achievements_total"):
+                    universal["achievements_unlocked"] = ufacts["achievements_unlocked"]
+                    universal["achievements_total"] = ufacts["achievements_total"]
+                if ufacts.get("last_achievement_name"):
+                    universal["last_achievement_name"] = ufacts["last_achievement_name"]
+                    if ufacts.get("last_achievement_ts"):
+                        universal["last_achievement_ts"] = ufacts["last_achievement_ts"]
+                        universal["last_achievement_text"] = steam_local_facts.format_relative_time(
+                            ufacts["last_achievement_ts"])
                 if ufacts.get("has_screenshot"):
                     universal["has_screenshot"] = True
                     if settings.get("universal_screenshot", True):
@@ -965,6 +974,15 @@ class Plugin:
             if facts.get("playtime_minutes"):
                 result["playtime_minutes"] = facts["playtime_minutes"]
                 result["playtime_text"] = steam_local_facts.format_playtime(facts["playtime_minutes"])
+            if facts.get("achievements_unlocked") and facts.get("achievements_total"):
+                result["achievements_unlocked"] = facts["achievements_unlocked"]
+                result["achievements_total"] = facts["achievements_total"]
+            if facts.get("last_achievement_name"):
+                result["last_achievement_name"] = facts["last_achievement_name"]
+                if facts.get("last_achievement_ts"):
+                    result["last_achievement_ts"] = facts["last_achievement_ts"]
+                    result["last_achievement_text"] = steam_local_facts.format_relative_time(
+                        facts["last_achievement_ts"])
             if facts.get("has_screenshot"):
                 result["has_screenshot"] = True
             settings = await self.get_settings()

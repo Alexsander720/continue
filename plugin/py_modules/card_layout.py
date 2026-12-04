@@ -213,4 +213,15 @@ def apply_card_layout(card, appid, data_dir, settings=None):
         clear(result, ("screenshot", "latest_screenshot"))
         clear(result.get("media"), ("shot",))
         clear(result.get("universal"), ("screenshot_data_url", "has_screenshot", "screenshot_mtime"))
+    if not sections["achievements"]:
+        clear(
+            result.get("universal"),
+            (
+                "achievements_unlocked",
+                "achievements_total",
+                "last_achievement_name",
+                "last_achievement_ts",
+                "last_achievement_text",
+            ),
+        )
     return result
