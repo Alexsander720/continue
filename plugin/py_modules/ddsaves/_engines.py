@@ -49,9 +49,22 @@ def _limit(value, ceiling=HARD_MAX_BYTES):
     return value
 
 
+_WIN_LINK_TAGS = frozenset(
+    tag for tag in (
+        getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C),
+        getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003),
+    ) if tag
+)
+
+
 def _linked(info):
-    return stat.S_ISLNK(info.st_mode) or bool(
-        getattr(info, "st_file_attributes", 0) & 0x400)  # Windows reparse point
+    if stat.S_ISLNK(info.st_mode):
+        return True
+    # Only reject actual NTFS symlinks/junctions; allow Windows OneDrive cloud placeholders (0x9000xxxx).
+    tag = getattr(info, "st_reparse_tag", 0)
+    if tag:
+        return tag in _WIN_LINK_TAGS
+    return bool(getattr(info, "st_file_attributes", 0) & 0x400)
 
 
 def _checked_path(path):

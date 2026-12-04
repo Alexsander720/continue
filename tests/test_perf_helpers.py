@@ -175,7 +175,47 @@ class CommonPerfHelpersTests(unittest.TestCase):
         # NTFS symlink tag -> rejected
         self.assertTrue(_common._stat_is_link(types.SimpleNamespace(st_mode=stat.S_IFREG | 0o644, st_reparse_tag=0xA000000C)))
         # Windows OneDrive Files On-Demand cloud placeholder -> allowed
-        self.assertFalse(_common._stat_is_link(types.SimpleNamespace(st_mode=stat.S_IFREG | 0o644, st_reparse_tag=0x9000101A)))
+        self.assertFalse(_common._stat_is_link(types.SimpleNamespace(st_mode=stat.S_IFREG | 0o644, st_reparse_tag=0x9000101A, st_file_attributes=0x400)))
+        # Legacy synthetic mock without st_reparse_tag -> still rejected
+        self.assertTrue(_common._stat_is_link(types.SimpleNamespace(st_mode=stat.S_IFDIR | 0o755, st_file_attributes=0x400)))
+
+    def test_engines_linked_and_common_is_unsafe_path(self):
+        import stat
+        import types
+        from ddsaves import _engines
+
+        self.assertFalse(_engines._linked(types.SimpleNamespace(st_mode=stat.S_IFREG | 0o644, st_reparse_tag=0x9000101A, st_file_attributes=0x400)))
+        self.assertTrue(_engines._linked(types.SimpleNamespace(st_mode=stat.S_IFDIR | 0o755, st_reparse_tag=0xA0000003, st_file_attributes=0x400)))
+        self.assertTrue(_engines._linked(types.SimpleNamespace(st_mode=stat.S_IFDIR | 0o755, st_file_attributes=0x400)))
+
+        with tempfile.TemporaryDirectory(prefix="unsafe_t_") as td:
+            regular = Path(td) / "save.dat"
+            regular.write_bytes(b"ok")
+            self.assertFalse(_common.is_unsafe_path(regular))
+            self.assertTrue(_common.is_unsafe_path(Path(td) / ".." / "save.dat"))
+
+    def test_discovery_ttl_cache_invalidates_on_env_change(self):
+        with tempfile.TemporaryDirectory(prefix="disc_t_") as td:
+            home_a = Path(td) / "home_a"
+            home_b = Path(td) / "home_b"
+            (home_a / "Documents").mkdir(parents=True)
+            (home_b / "Documents").mkdir(parents=True)
+            orig_docs_cache = _common._DOCS_CACHE
+            try:
+                _common._DOCS_CACHE = None
+                with mock.patch.dict(os.environ, {"USERPROFILE": str(home_a)}, clear=False):
+                    first = _common.documents_dirs()
+                    second = _common.documents_dirs()
+                    self.assertIn(home_a / "Documents", first)
+                    self.assertEqual(second, first)
+                    self.assertIsNot(first, second)  # returned copy protects cache
+                    self.assertIsNotNone(_common._DOCS_CACHE)
+                with mock.patch.dict(os.environ, {"USERPROFILE": str(home_b)}, clear=False):
+                    third = _common.documents_dirs()
+                    self.assertIn(home_b / "Documents", third)
+                    self.assertNotIn(home_a / "Documents", third)
+            finally:
+                _common._DOCS_CACHE = orig_docs_cache
 
 
 if __name__ == "__main__":

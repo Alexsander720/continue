@@ -131,7 +131,10 @@ def _stat_is_link(st) -> bool:
     # Only reject actual symlinks and NTFS mount-point junctions; never reject
     # Windows OneDrive cloud-placeholder reparse tags (0x9000xxxx) under Documents.
     tag = getattr(st, "st_reparse_tag", 0)
-    return bool(tag and tag in _WIN_LINK_TAGS)
+    if tag:
+        return tag in _WIN_LINK_TAGS
+    # Synthetic tests without st_reparse_tag may mock st_file_attributes=0x400.
+    return bool(getattr(st, "st_file_attributes", 0) & 0x400)
 
 
 def _is_link_or_reparse(path: Path) -> bool:
@@ -150,6 +153,14 @@ def _linked_path(path) -> bool:
         if _is_link_or_reparse(part):
             return True
     return False
+
+
+def is_unsafe_path(path) -> bool:
+    """Reject parent traversal ('..') and symlink/junction ancestors (OneDrive cloud-safe)."""
+    raw = Path(path)
+    if ".." in raw.parts:
+        return True
+    return _linked_path(raw)
 
 
 def read_prefix(path, size: int) -> bytes:
@@ -624,8 +635,28 @@ def _uniq(paths: Iterable[Path]) -> List[Path]:
     return out
 
 
+_STEAM_ROOTS_CACHE: Optional[tuple] = None
+
+
+def _steam_env_key() -> tuple:
+    return (
+        os.name,
+        os.environ.get("CONTINUE_HOME"),
+        os.environ.get("DECKY_USER_HOME"),
+        os.environ.get("SUDO_USER"),
+        os.environ.get("HOME"),
+        os.environ.get("ProgramFiles(x86)"),
+        os.environ.get("SystemDrive"),
+    )
+
+
 def steam_roots() -> List[Path]:
     """Папки установки Steam: на Windows — из реестра (SteamPath) и Program Files, на Linux/Деке — ~/.local/share/Steam."""
+    global _STEAM_ROOTS_CACHE
+    env_key = _steam_env_key()
+    now = time.monotonic()
+    if _STEAM_ROOTS_CACHE is not None and _STEAM_ROOTS_CACHE[0] == env_key and (now - _STEAM_ROOTS_CACHE[1]) < 30.0:
+        return list(_STEAM_ROOTS_CACHE[2])
     out: List[Path] = []
     if os.name == "nt":
         try:
@@ -645,20 +676,25 @@ def steam_roots() -> List[Path]:
     else:
         h = deck_home()
         out += [h / ".local/share/Steam", h / ".steam/steam"]
-    return _uniq(p for p in out if (p / "steamapps").is_dir())
+    result = _uniq(p for p in out if (p / "steamapps").is_dir())
+    if result:
+        _STEAM_ROOTS_CACHE = (env_key, now, tuple(result))
+    return result
 
 
 _LIBS: Optional[List[Path]] = None
 _LIBS_AT: float = 0.0
+_LIBS_ENV_KEY: Optional[tuple] = None
 
 
 def steam_libraries() -> List[Path]:
     """Все библиотеки Steam (корни с папкой steamapps): основная + из libraryfolders.vdf — другие диски на ПК,
     microSD и внешние диски на Деке (/run/media/...). Кэш на процесс (60 с); пустой результат не кэшируем."""
-    global _LIBS, _LIBS_AT
+    global _LIBS, _LIBS_AT, _LIBS_ENV_KEY
+    env_key = _steam_env_key()
     now = time.monotonic()
-    if _LIBS and (now - _LIBS_AT) < 60.0:
-        return _LIBS
+    if _LIBS and _LIBS_ENV_KEY == env_key and (now - _LIBS_AT) < 60.0:
+        return list(_LIBS)
     libs: List[Path] = list(steam_roots())
     for root in list(libs):
         vdf = root / "steamapps/libraryfolders.vdf"
@@ -675,7 +711,8 @@ def steam_libraries() -> List[Path]:
     if result:
         _LIBS = result
         _LIBS_AT = now
-    return result
+        _LIBS_ENV_KEY = env_key
+    return list(result)
 
 
 def game_dirs(installdir: str) -> List[Path]:
@@ -727,9 +764,22 @@ def proton_user(appid: int) -> List[Path]:
     return _uniq(out)
 
 
+_DOCS_CACHE: Optional[tuple] = None
+
+
 def documents_dirs() -> List[Path]:
     r"""Настоящие «Документы» Windows: у владельца это OneDrive\Документы (реестр User Shell Folders → Personal),
     а не %USERPROFILE%\Documents — по нему не находились сейвы NieR/Spider-Man 2/Alan Wake (03.10.2026)."""
+    global _DOCS_CACHE
+    env_key = (
+        os.name,
+        os.environ.get("USERPROFILE"),
+        os.environ.get("OneDrive"),
+        os.environ.get("OneDriveConsumer"),
+    )
+    now = time.monotonic()
+    if _DOCS_CACHE is not None and _DOCS_CACHE[0] == env_key and (now - _DOCS_CACHE[1]) < 30.0:
+        return list(_DOCS_CACHE[2])
     out: List[Path] = []
     if os.name == "nt":
         try:
@@ -746,4 +796,6 @@ def documents_dirs() -> List[Path]:
         if str(p).lower() not in seen:
             seen.add(str(p).lower())
             uniq.append(p)
+    if uniq:
+        _DOCS_CACHE = (env_key, now, tuple(uniq))
     return uniq

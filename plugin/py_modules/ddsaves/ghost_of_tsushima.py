@@ -10,7 +10,9 @@ from pathlib import Path
 import re
 import struct
 
-from ddsaves._common import LANGUAGES, documents_dirs, empty, finish, lang, newest, proton_user, table
+from ddsaves._common import (
+    LANGUAGES, _is_link_or_reparse, documents_dirs, empty, finish, is_unsafe_path, lang, newest, proton_user, table,
+)
 from ddsaves._engines import SaveFormatError, bounded_read_bytes
 
 APPID = 2215430
@@ -24,18 +26,7 @@ _KATANA_SIG = b"\x0b\x00\x00\x00SwordKatana"
 
 
 def _unsafe(path: Path) -> bool:
-    raw = Path(path)
-    if ".." in raw.parts:
-        return True
-    resolved = Path(os.path.abspath(raw))
-    for part in (resolved, *resolved.parents):
-        try:
-            info = part.lstat()
-            if part.is_symlink() or getattr(info, "st_file_attributes", 0) & 0x400:
-                return True
-        except FileNotFoundError:
-            continue
-    return False
+    return is_unsafe_path(path)
 
 
 def _default_dirs() -> list[Path]:
@@ -46,7 +37,7 @@ def _default_dirs() -> list[Path]:
             for count, sub in enumerate(base.iterdir()):
                 if count >= 256:
                     break
-                if not _unsafe(sub) and sub.is_dir():
+                if not _is_link_or_reparse(sub) and sub.is_dir():
                     roots.append(sub)
     for user in proton_user(APPID):
         base = user / "Documents/Ghost of Tsushima DIRECTOR'S CUT"
@@ -54,7 +45,7 @@ def _default_dirs() -> list[Path]:
             for count, sub in enumerate(base.iterdir()):
                 if count >= 256:
                     break
-                if not _unsafe(sub) and sub.is_dir():
+                if not _is_link_or_reparse(sub) and sub.is_dir():
                     roots.append(sub)
     return roots
 
@@ -78,7 +69,7 @@ def find(path_or_dir=None) -> Path | None:
         for count, item in enumerate(folder.iterdir()):
             if count >= 4096:
                 raise SaveFormatError("directory entry bound")
-            if _SLOT_NAME.fullmatch(item.name) and not _unsafe(item) and item.is_file():
+            if _SLOT_NAME.fullmatch(item.name) and not _is_link_or_reparse(item) and item.is_file():
                 candidates.append(item)
     return newest(candidates)
 
