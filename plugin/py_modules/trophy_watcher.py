@@ -1,9 +1,21 @@
-"""Optional local trophy unlock sound watcher (stdlib-only, zero bundled audio).
+"""Live local trophy unlock watcher, diff engine, toast queue & Steam sound player.
 
-Watches local trophy unlock files (DATA/trophies/*.log, RPCS3 TROPUSR.DAT,
-shadPS4 TROP.XML) when opt-in ``trophy_sound_enabled`` is True and plays
-Steam's own local achievement toast sound (or an optional user-placed
-``DATA/trophy_sound.wav``). Never raises, stops cleanly on unload.
+Monitors local trophy unlock sources during gameplay (stdlib-only, zero bundled
+copyrighted audio):
+  1. Declarative Trophy Packs: DATA/trophies/<appid>.log + <appid>.json
+  2. RPCS3 (PS3): TROPUSR.DAT + localized TROP_XX.SFM / TROPCONF.SFM + TROP*.PNG
+  3. shadPS4 (PS4): Xml/TROP.XML + Icons/TROP*.PNG
+
+On each newly unlocked trophy:
+  - Enqueues a sanitized toast payload (id, game_title, name, desc, grade,
+    source, optional verified icon_data_url, unlocked_at) into a bounded FIFO
+    queue polled by Steam Deck Game Mode / PC Big Picture UI (`poll_trophy_toasts`).
+  - Plays Steam's own local `deck_ui_achievement_toast.wav` (or optional user
+    `DATA/trophy_sound.wav`) when `sound_enabled` is True.
+  - On Windows PC, displays a click-through topmost non-focus-stealing Win32
+    overlay toast (`pc/trophy_toast_win.py`) when `toast_enabled` is True.
+
+Never raises, never exposes filesystem paths/usernames/SteamIDs, stops cleanly.
 """
 from __future__ import annotations
 
@@ -12,10 +24,42 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
+from collections import deque
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
+from ddsaves._engines import bounded_read_bytes
+import local_trophies as lt
 from non_steam_resolver import _is_unsafe_path
+
+_MAX_PENDING_TOASTS = 32
+_TOAST_TTL_SEC = 60.0
+_MAX_WATCHED_DIRS = 128
+
+_HEADER_I18N = {
+    "en": "Trophy Unlocked",
+    "ru": "Трофей получен",
+    "uk": "Трофей отримано",
+    "de": "Trophäe freigeschaltet",
+    "es": "Trofeo desbloqueado",
+    "pt-br": "Troféu conquistado",
+    "zh-cn": "奖杯已解锁",
+}
+_TEST_TOAST_I18N = {
+    "en": ("First Steps", "In-game trophy alerts are ready."),
+    "ru": ("Первые шаги", "Уведомления о трофеях во время игры работают."),
+    "uk": ("Перші кроки", "Сповіщення про трофеї під час гри працюють."),
+    "de": ("Erste Schritte", "Trophäen-Benachrichtigungen im Spiel sind bereit."),
+    "es": ("Primeros pasos", "Las alertas de trofeos en juego están listas."),
+    "pt-br": ("Primeiros passos", "Alertas de troféus no jogo estão prontos."),
+    "zh-cn": ("初出茅庐", "游戏内奖杯提示已就绪。"),
+}
+
+
+def _active_lang(language: Optional[str] = None) -> str:
+    code = (language or os.environ.get("CONTINUE_LANG") or "en").strip().lower()
+    return code if code in _HEADER_I18N else "en"
 
 
 def find_steam_toast_sound(data_dir: Optional[Path | str] = None) -> Optional[Path]:
@@ -67,72 +111,376 @@ def play_sound_file(path: Path) -> bool:
     return False
 
 
+def _load_win_toast_module():
+    try:
+        import trophy_toast_win
+        return trophy_toast_win
+    except ImportError:
+        pass
+    try:
+        import importlib.util
+        cand = Path(__file__).resolve().parents[2] / "pc" / "trophy_toast_win.py"
+        if not cand.is_file() or _is_unsafe_path(cand):
+            return None
+        spec = importlib.util.spec_from_file_location("trophy_toast_win", cand)
+        if spec is None or spec.loader is None:
+            return None
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        sys.modules.setdefault("trophy_toast_win", mod)
+        return mod
+    except Exception:
+        return None
+
+
+def _default_win_toast(event: dict[str, Any], header: str) -> bool:
+    if sys.platform != "win32":
+        return False
+    try:
+        mod = _load_win_toast_module()
+        if mod is None:
+            return False
+        return mod.show_windows_toast(
+            event.get("name") or "",
+            event.get("desc") or "",
+            header=header,
+            grade=event.get("grade") or "achievement",
+        )
+    except Exception:
+        return False
+
+
 class TrophyWatcher:
-    """Background daemon polling local trophy unlock files for growth/updates."""
+    """Background daemon diffing local trophy unlock files and emitting rich toast events."""
 
     def __init__(
         self,
         data_dir: Path | str,
         *,
         extra_files: Optional[list[Path]] = None,
+        rpcs3_roots: Optional[list[Path]] = None,
+        shadps4_roots: Optional[list[Path]] = None,
+        sound_enabled: bool = True,
+        toast_enabled: bool = True,
+        win_overlay_enabled: bool = True,
         on_unlock: Optional[Callable[[list[str]], None]] = None,
+        on_toast: Optional[Callable[[dict[str, Any]], None]] = None,
         play_fn: Optional[Callable[[Path], bool]] = None,
+        win_toast_fn: Optional[Callable[[dict[str, Any], str], bool]] = None,
         poll_interval: float = 0.5,
     ):
         self.data_dir = Path(data_dir)
         self.extra_files = [Path(p) for p in (extra_files or [])]
+        self._rpcs3_roots = rpcs3_roots
+        self._shadps4_roots = shadps4_roots
+        self.sound_enabled = bool(sound_enabled)
+        self.toast_enabled = bool(toast_enabled)
+        self.win_overlay_enabled = bool(win_overlay_enabled)
         self.on_unlock = on_unlock
+        self.on_toast = on_toast
         self.play_fn = play_fn or play_sound_file
+        self.win_toast_fn = win_toast_fn or _default_win_toast
         self.poll_interval = max(0.1, float(poll_interval))
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
         self._lock = threading.Lock()
+        self._toasts: deque[tuple[float, dict[str, Any]]] = deque(maxlen=_MAX_PENDING_TOASTS)
 
-    def _snapshot(self) -> dict[str, tuple[int, int]]:
-        snap: dict[str, tuple[int, int]] = {}
+    def configure(
+        self,
+        *,
+        sound_enabled: Optional[bool] = None,
+        toast_enabled: Optional[bool] = None,
+        win_overlay_enabled: Optional[bool] = None,
+    ) -> None:
+        with self._lock:
+            if sound_enabled is not None:
+                self.sound_enabled = bool(sound_enabled)
+            if toast_enabled is not None:
+                self.toast_enabled = bool(toast_enabled)
+            if win_overlay_enabled is not None:
+                self.win_overlay_enabled = bool(win_overlay_enabled)
+
+    def _enqueue_toast(self, event: dict[str, Any], *, play_audio: bool = True, show_win: bool = True) -> None:
+        lg = _active_lang()
+        header = _HEADER_I18N.get(lg, _HEADER_I18N["en"])
+        clean_event = {
+            "id": str(event.get("id") or "")[:32],
+            "game_title": str(event.get("game_title") or "")[:120],
+            "name": str(event.get("name") or "")[:140],
+            "desc": str(event.get("desc") or "")[:240],
+            "grade": str(event.get("grade") or "achievement"),
+            "source": str(event.get("source") or "pack"),
+            "header": header,
+            "unlocked_at": int(event.get("unlocked_at") or time.time()),
+        }
+        if isinstance(event.get("icon_data_url"), str) and event["icon_data_url"].startswith("data:image/"):
+            clean_event["icon_data_url"] = event["icon_data_url"]
+        with self._lock:
+            want_toast = self.toast_enabled
+            want_sound = self.sound_enabled
+            want_win = self.win_overlay_enabled
+            if want_toast:
+                self._toasts.append((time.monotonic(), clean_event))
+        if play_audio and want_sound:
+            sound = find_steam_toast_sound(self.data_dir)
+            if sound is not None:
+                try:
+                    self.play_fn(sound)
+                except Exception:
+                    pass
+        if show_win and want_toast and want_win:
+            try:
+                self.win_toast_fn(clean_event, header)
+            except Exception:
+                pass
+        if self.on_toast is not None:
+            try:
+                self.on_toast(clean_event)
+            except Exception:
+                pass
+
+    def pop_toasts(self) -> list[dict[str, Any]]:
+        """Drain all non-expired pending trophy toast events."""
+        now = time.monotonic()
+        out: list[dict[str, Any]] = []
+        with self._lock:
+            while self._toasts:
+                ts, ev = self._toasts.popleft()
+                if now - ts <= _TOAST_TTL_SEC:
+                    out.append(ev)
+        return out
+
+    def emit_test_toast(
+        self,
+        *,
+        language: Optional[str] = None,
+        force_sound: bool = True,
+        force_win: bool = True,
+        enqueue: bool = True,
+    ) -> dict[str, Any]:
+        """Emit a localized sample trophy toast for settings verification."""
+        lg = _active_lang(language)
+        name, desc = _TEST_TOAST_I18N.get(lg, _TEST_TOAST_I18N["en"])
+        header = _HEADER_I18N.get(lg, _HEADER_I18N["en"])
+        ev = {
+            "id": "test_trophy",
+            "game_title": "Continue?",
+            "name": name,
+            "desc": desc,
+            "grade": "gold",
+            "source": "test",
+            "header": header,
+            "unlocked_at": int(time.time()),
+        }
+        if enqueue:
+            with self._lock:
+                self._toasts.append((time.monotonic(), ev))
+        if force_sound:
+            sound = find_steam_toast_sound(self.data_dir)
+            if sound is not None:
+                try:
+                    self.play_fn(sound)
+                except Exception:
+                    pass
+        if force_win:
+            try:
+                self.win_toast_fn(ev, header)
+            except Exception:
+                pass
+        if self.on_toast is not None:
+            try:
+                self.on_toast(ev)
+            except Exception:
+                pass
+        return ev
+
+    # ─── Snapshotting & real per-trophy diffing ──────────────────────────────
+
+    def _scan_files(self) -> dict[str, tuple[str, int, int, Path]]:
+        """Return {path_key: (kind, size, mtime_ns, root)} for all watched trophy files."""
+        snap: dict[str, tuple[str, int, int, Path]] = {}
+
+        # 1. Local trophy packs: DATA/trophies/*.log
         tdir = self.data_dir / "trophies"
         if not _is_unsafe_path(tdir, self.data_dir) and tdir.is_dir():
             try:
-                for p in list(tdir.iterdir())[:128]:
+                for p in list(tdir.iterdir())[:_MAX_WATCHED_DIRS]:
                     if p.suffix.lower() == ".log" and not _is_unsafe_path(p, self.data_dir) and p.is_file():
                         st = p.stat()
-                        snap[str(p)] = (st.st_size, int(st.st_mtime_ns))
+                        snap[str(p)] = ("pack_log", st.st_size, int(st.st_mtime_ns), self.data_dir)
             except OSError:
                 pass
+
+        # 2. RPCS3 TROPUSR.DAT
+        for root in lt._rpcs3_trophy_roots(self._rpcs3_roots):
+            try:
+                for folder in list(root.iterdir())[:_MAX_WATCHED_DIRS]:
+                    if _is_unsafe_path(folder, root) or not folder.is_dir():
+                        continue
+                    usr = folder / "TROPUSR.DAT"
+                    if not _is_unsafe_path(usr, root) and usr.is_file():
+                        st = usr.stat()
+                        snap[str(usr)] = ("rpcs3_usr", st.st_size, int(st.st_mtime_ns), root)
+            except OSError:
+                continue
+
+        # 3. shadPS4 Xml/TROP.XML
+        for root in lt._shadps4_trophy_roots(self._shadps4_roots):
+            try:
+                for folder in list(root.iterdir())[:_MAX_WATCHED_DIRS]:
+                    if _is_unsafe_path(folder, root) or not folder.is_dir():
+                        continue
+                    for rel in (
+                        Path("trophyfiles/trophy00/Xml/TROP.XML"),
+                        Path("trophy00/Xml/TROP.XML"),
+                        Path("Xml/TROP.XML"),
+                        Path("TROP.XML"),
+                    ):
+                        cand = folder / rel
+                        if not _is_unsafe_path(cand, root) and cand.is_file():
+                            st = cand.stat()
+                            snap[str(cand)] = ("shadps4_xml", st.st_size, int(st.st_mtime_ns), root)
+                            break
+            except OSError:
+                continue
+
+        # 4. Optional explicit extra files
         for p in self.extra_files[:64]:
             if not _is_unsafe_path(p) and p.is_file():
                 try:
                     st = p.stat()
-                    snap[str(p)] = (st.st_size, int(st.st_mtime_ns))
+                    snap[str(p)] = ("extra", st.st_size, int(st.st_mtime_ns), p.parent)
                 except OSError:
                     pass
+
         return snap
 
+    def _read_unlocked_ids(self, path_str: str, kind: str) -> set[str]:
+        p = Path(path_str)
+        try:
+            if kind == "pack_log":
+                return set(lt.parse_unlock_log(bounded_read_bytes(p, max_bytes=lt._MAX_LOG_BYTES)).keys())
+            if kind == "rpcs3_usr":
+                return {str(tid) for tid in lt.parse_rpcs3_tropusr(bounded_read_bytes(p, max_bytes=lt._MAX_TROPUSR_BYTES))}
+            if kind == "shadps4_xml":
+                _title, items = lt._parse_trophy_xml(bounded_read_bytes(p, max_bytes=lt._MAX_XML_BYTES))
+                return {str(int(it["id"]) if str(it["id"]).isdigit() else it["id"]) for it in items if it.get("unlocked")}
+        except (OSError, ValueError):
+            pass
+        return set()
+
+    def _resolve_new_events(self, path_str: str, kind: str, root: Path, new_ids: set[str]) -> list[dict[str, Any]]:
+        if not new_ids:
+            return []
+        p = Path(path_str)
+        events: list[dict[str, Any]] = []
+        lg = _active_lang()
+        try:
+            if kind == "pack_log":
+                stem = p.stem
+                pack = lt.read_local_trophy_pack(self.data_dir, stem, language=lg, include_items=True) if stem.isdigit() else None
+                if pack:
+                    by_id = {str(it["id"]): it for it in pack.get("items") or []}
+                    for tid in sorted(new_ids):
+                        it = by_id.get(tid)
+                        if it:
+                            events.append({
+                                "id": tid,
+                                "game_title": pack.get("title") or "",
+                                "name": it.get("name") or f"Trophy #{tid}",
+                                "desc": it.get("desc") or "",
+                                "grade": it.get("grade") or "achievement",
+                                "source": "pack",
+                                "icon_data_url": it.get("icon_data_url"),
+                                "unlocked_at": it.get("unlock_time") or int(time.time()),
+                            })
+                        else:
+                            events.append({"id": tid, "name": f"Trophy #{tid}", "desc": "", "grade": "achievement", "source": "pack"})
+                else:
+                    for tid in sorted(new_ids):
+                        events.append({"id": tid, "name": f"Trophy #{tid}", "desc": "", "grade": "achievement", "source": "pack"})
+            elif kind == "rpcs3_usr":
+                folder = p.parent
+                res = lt.read_rpcs3_trophies(title_id=folder.name, language=lg, include_items=True, roots_override=[root])
+                if res:
+                    by_id = {str(it["id"]): it for it in res.get("items") or []}
+                    for tid in sorted(new_ids):
+                        it = by_id.get(tid)
+                        if it:
+                            events.append({
+                                "id": tid,
+                                "game_title": res.get("title") or "",
+                                "name": it.get("name") or f"Trophy #{tid}",
+                                "desc": it.get("desc") or "",
+                                "grade": it.get("grade") or "bronze",
+                                "source": "rpcs3",
+                                "icon_data_url": it.get("icon_data_url"),
+                                "unlocked_at": it.get("unlock_time") or int(time.time()),
+                            })
+            elif kind == "shadps4_xml":
+                # Find the top folder under root
+                rel = p.relative_to(root)
+                top_folder = rel.parts[0] if rel.parts else p.parent.name
+                res = lt.read_shadps4_trophies(title_id=top_folder, language=lg, include_items=True, roots_override=[root])
+                if res:
+                    by_id = {str(it["id"]): it for it in res.get("items") or []}
+                    for tid in sorted(new_ids):
+                        it = by_id.get(tid)
+                        if it:
+                            events.append({
+                                "id": tid,
+                                "game_title": res.get("title") or "",
+                                "name": it.get("name") or f"Trophy #{tid}",
+                                "desc": it.get("desc") or "",
+                                "grade": it.get("grade") or "bronze",
+                                "source": "shadps4",
+                                "icon_data_url": it.get("icon_data_url"),
+                                "unlocked_at": it.get("unlock_time") or int(time.time()),
+                            })
+        except Exception:
+            pass
+        return events
+
     def _loop(self) -> None:
-        seen = self._snapshot()
+        seen_files = self._scan_files()
+        seen_ids: dict[str, set[str]] = {
+            k: self._read_unlocked_ids(k, info[0]) for k, info in seen_files.items()
+        }
         while not self._stop.is_set():
             if self._stop.wait(self.poll_interval):
                 break
-            now = self._snapshot()
-            changed = [
-                Path(k).name
-                for k, (sz, mt) in now.items()
-                if k in seen and (sz > seen[k][0] or (sz == seen[k][0] and mt > seen[k][1]))
-                or (k not in seen and sz > 0)
-            ]
-            seen = now
-            if changed:
-                sound = find_steam_toast_sound(self.data_dir)
-                if sound is not None:
-                    try:
-                        self.play_fn(sound)
-                    except Exception:
-                        pass
-                if self.on_unlock is not None:
-                    try:
-                        self.on_unlock(changed)
-                    except Exception:
-                        pass
+            now_files = self._scan_files()
+            changed_names: list[str] = []
+            for path_str, (kind, sz, mt, root) in now_files.items():
+                prev = seen_files.get(path_str)
+                is_new_file = prev is None and sz > 0
+                is_updated = prev is not None and (sz != prev[1] or mt != prev[2])
+                if not (is_new_file or is_updated):
+                    continue
+                old_set = seen_ids.get(path_str, set())
+                new_set = self._read_unlocked_ids(path_str, kind)
+                seen_ids[path_str] = new_set
+                delta = new_set - old_set
+                if delta:
+                    changed_names.append(Path(path_str).name)
+                    events = self._resolve_new_events(path_str, kind, root, delta)
+                    # Cap burst per tick to avoid flooding on bulk import
+                    for idx, ev in enumerate(events[:5]):
+                        self._enqueue_toast(ev, play_audio=(idx == 0), show_win=(idx == 0))
+                elif kind == "extra" and (is_new_file or (prev is not None and sz > prev[1])):
+                    changed_names.append(Path(path_str).name)
+                    self._enqueue_toast(
+                        {"id": "unlock", "name": _HEADER_I18N.get(_active_lang(), "Trophy Unlocked"), "desc": "", "grade": "achievement", "source": "extra"},
+                        play_audio=True,
+                        show_win=True,
+                    )
+            seen_files = now_files
+            if changed_names and self.on_unlock is not None:
+                try:
+                    self.on_unlock(changed_names)
+                except Exception:
+                    pass
 
     def start(self) -> bool:
         with self._lock:

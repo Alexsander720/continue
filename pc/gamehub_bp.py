@@ -508,6 +508,7 @@ class Backend:
               'export_profile', 'import_profile', 'export_profile_file', 'import_latest_profile',
               'lan_share_start', 'lan_share_status', 'lan_share_stop', 'lan_share_discover', 'lan_receive_profile',
               'get_non_steam_link', 'set_non_steam_link', 'get_trophies', 'set_ra_credentials', 'import_community_reader',
+              'poll_trophy_toasts', 'test_trophy_toast',
               'refresh_tekken_wavu'}
 
     def __init__(self, config):

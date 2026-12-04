@@ -1,0 +1,321 @@
+"""Tests for live in-game trophy toasts: diff engine (pack/RPCS3/shadPS4), RPCs, Win32 overlay & UI."""
+from __future__ import annotations
+
+import asyncio
+import importlib.util
+import json
+import logging
+import os
+import struct
+import sys
+import tempfile
+import threading
+import time
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+PY_MODS = ROOT / "plugin" / "py_modules"
+PC_DIR = ROOT / "pc"
+for p in (str(PY_MODS), str(PC_DIR)):
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+_MINI_PNG = (
+    b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+    b"\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\nIDATx\x9cc\x00\x01"
+    b"\x00\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
+)
+
+
+def _build_tropusr(entries: list[tuple[int, bool, int]]) -> bytes:
+    header = bytearray(64)
+    header[0:4] = b"\x81\x8f\x54\xad"
+    header[4:8] = struct.pack(">I", 1)
+    body = bytearray()
+    for seq, (tid, unlocked, unix_ts) in enumerate(entries):
+        rec = bytearray(96)
+        struct.pack_into(">I", rec, 0, tid)
+        struct.pack_into(">I", rec, 16, 1 if unlocked else 0)
+        greg_us = (unix_ts + 62135596800) * 1_000_000 if unlocked and unix_ts > 0 else 0
+        struct.pack_into(">Q", rec, 24, greg_us)
+        body.extend(struct.pack(">IIII", 6, 96, seq, 0))
+        body.extend(rec)
+    return bytes(header + body)
+
+
+def _wait_until(pred, timeout: float = 2.5) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if pred():
+            return True
+        time.sleep(0.04)
+    return pred()
+
+
+class LiveTrophyToastTests(unittest.TestCase):
+    def test_pack_log_diff_emits_only_newly_unlocked_with_icon_and_callbacks(self):
+        import trophy_watcher as tw
+
+        with tempfile.TemporaryDirectory(prefix="toast_pack_") as td:
+            data = Path(td)
+            tdir = data / "trophies"
+            (tdir / "3100001").mkdir(parents=True)
+            (tdir / "3100001" / "t2.png").write_bytes(_MINI_PNG)
+            (tdir / "3100001.json").write_text(json.dumps({
+                "title": {"en": "Uncharted 1", "ru": "Uncharted 1"},
+                "items": [
+                    {"id": "1", "name": {"en": "Old Trophy"}, "desc": {"en": "Already unlocked"}, "grade": "bronze"},
+                    {"id": "2", "name": {"en": "Relic Hunter", "ru": "Охотник за реликвиями"},
+                     "desc": {"en": "Find the Strange Relic", "ru": "Найти странную реликвию"},
+                     "grade": "gold", "icon": "t2.png"},
+                ],
+            }), encoding="utf-8")
+            (tdir / "3100001.log").write_text("1\t1730000000\n", encoding="utf-8")
+            (data / "trophy_sound.wav").write_bytes(b"RIFF\x24\x00\x00\x00WAVEfmt ")
+
+            played: list[Path] = []
+            win_shown: list[tuple[dict, str]] = []
+            seen_toasts: list[dict] = []
+            ev_sig = threading.Event()
+
+            def _on_toast(ev):
+                seen_toasts.append(ev)
+                ev_sig.set()
+
+            with mock.patch.dict(os.environ, {"CONTINUE_LANG": "ru"}):
+                watcher = tw.TrophyWatcher(
+                    data,
+                    rpcs3_roots=[],
+                    shadps4_roots=[],
+                    sound_enabled=True,
+                    toast_enabled=True,
+                    win_overlay_enabled=True,
+                    on_toast=_on_toast,
+                    play_fn=lambda p: (played.append(p), True)[1],
+                    win_toast_fn=lambda ev, hdr: (win_shown.append((ev, hdr)), True)[1],
+                    poll_interval=0.1,
+                )
+                self.assertTrue(watcher.start())
+                try:
+                    time.sleep(0.25)
+                    # Existing unlock must NOT trigger a toast
+                    self.assertEqual(watcher.pop_toasts(), [])
+                    self.assertEqual(played, [])
+                    self.assertEqual(win_shown, [])
+
+                    # Append new trophy #2
+                    with open(tdir / "3100001.log", "a", encoding="utf-8") as fh:
+                        fh.write("2\t1731000000\n")
+
+                    self.assertTrue(ev_sig.wait(timeout=2.5))
+                    queued = watcher.pop_toasts()
+                    self.assertEqual(len(queued), 1)
+                    toast = queued[0]
+                    self.assertEqual(toast["id"], "2")
+                    self.assertEqual(toast["name"], "Охотник за реликвиями")
+                    self.assertEqual(toast["desc"], "Найти странную реликвию")
+                    self.assertEqual(toast["grade"], "gold")
+                    self.assertEqual(toast["source"], "pack")
+                    self.assertEqual(toast["header"], "Трофей получен")
+                    self.assertTrue(toast["icon_data_url"].startswith("data:image/png;base64,"))
+                    self.assertEqual(len(played), 1)
+                    self.assertEqual(len(win_shown), 1)
+                    self.assertNotIn(td, json.dumps(toast))
+                    # Second pop is drained
+                    self.assertEqual(watcher.pop_toasts(), [])
+                finally:
+                    watcher.stop()
+                    self.assertFalse(watcher.active)
+
+    def test_rpcs3_tropusr_and_shadps4_xml_live_diff(self):
+        import trophy_watcher as tw
+
+        with tempfile.TemporaryDirectory(prefix="toast_emu_") as td:
+            root = Path(td)
+            data = root / "data"
+            data.mkdir()
+
+            # RPCS3 setup
+            rpcs3_root = root / "rpcs3_trophies"
+            npwr = rpcs3_root / "NPWR00777_00"
+            npwr.mkdir(parents=True)
+            (npwr / "TROPCONF.SFM").write_text(
+                '<trophyconf><title-name>PS3 Game</title-name>'
+                '<trophy id="000" hidden="no" ttype="B"><name>Intro</name><detail>Start</detail></trophy>'
+                '<trophy id="001" hidden="no" ttype="S"><name>Tower Knight</name><detail>Defeat boss</detail></trophy>'
+                '</trophyconf>',
+                encoding="utf-8",
+            )
+            (npwr / "TROP_08.SFM").write_text(
+                '<trophyconf><title-name>PS3 Game</title-name>'
+                '<trophy id="000" hidden="no" ttype="B"><name>Вступление</name><detail>Начало</detail></trophy>'
+                '<trophy id="001" hidden="no" ttype="S"><name>Рыцарь Башни</name><detail>Победить босса</detail></trophy>'
+                '</trophyconf>',
+                encoding="utf-8",
+            )
+            (npwr / "TROP001.PNG").write_bytes(_MINI_PNG)
+            (npwr / "TROPUSR.DAT").write_bytes(_build_tropusr([(0, True, 1730000000), (1, False, 0)]))
+
+            # shadPS4 setup
+            ps4_root = root / "ps4_trophies"
+            ps4_base = ps4_root / "CUSA09999" / "trophyfiles" / "trophy00"
+            (ps4_base / "Xml").mkdir(parents=True)
+            (ps4_base / "Icons").mkdir(parents=True)
+            (ps4_base / "Icons" / "TROP001.PNG").write_bytes(_MINI_PNG)
+            xml_path = ps4_base / "Xml" / "TROP.XML"
+            xml_path.write_text(
+                '<trophyconf><title-name>PS4 Game</title-name>'
+                '<trophy id="000" hidden="no" ttype="B" unlocked="true" timestamp="1730000000"><name>Boot</name><detail>Started</detail></trophy>'
+                '<trophy id="001" hidden="no" ttype="G" unlocked="false"><name>Platinum Hunt</name><detail>Clear arena</detail></trophy>'
+                '</trophyconf>',
+                encoding="utf-8",
+            )
+
+            got: list[dict] = []
+            with mock.patch.dict(os.environ, {"CONTINUE_LANG": "ru"}):
+                watcher = tw.TrophyWatcher(
+                    data,
+                    rpcs3_roots=[rpcs3_root],
+                    shadps4_roots=[ps4_root],
+                    sound_enabled=False,
+                    toast_enabled=True,
+                    win_overlay_enabled=False,
+                    on_toast=lambda ev: got.append(ev),
+                    poll_interval=0.1,
+                )
+                watcher.start()
+                try:
+                    time.sleep(0.25)
+                    self.assertEqual(got, [])
+
+                    # Unlock RPCS3 trophy #1 and shadPS4 trophy #1
+                    (npwr / "TROPUSR.DAT").write_bytes(_build_tropusr([(0, True, 1730000000), (1, True, 1732000000)]))
+                    xml_path.write_text(
+                        '<trophyconf><title-name>PS4 Game</title-name>'
+                        '<trophy id="000" hidden="no" ttype="B" unlocked="true" timestamp="1730000000"><name>Boot</name><detail>Started</detail></trophy>'
+                        '<trophy id="001" hidden="no" ttype="G" unlocked="true" timestamp="1732000001"><name>Platinum Hunt</name><detail>Clear arena</detail></trophy>'
+                        '</trophyconf>',
+                        encoding="utf-8",
+                    )
+
+                    self.assertTrue(_wait_until(lambda: len(got) >= 2, timeout=3.0))
+                    by_src = {ev["source"]: ev for ev in watcher.pop_toasts()}
+                    self.assertIn("rpcs3", by_src)
+                    self.assertEqual(by_src["rpcs3"]["name"], "Рыцарь Башни")
+                    self.assertEqual(by_src["rpcs3"]["grade"], "silver")
+                    self.assertTrue(by_src["rpcs3"]["icon_data_url"].startswith("data:image/png;base64,"))
+
+                    self.assertIn("shadps4", by_src)
+                    self.assertEqual(by_src["shadps4"]["name"], "Platinum Hunt")
+                    self.assertEqual(by_src["shadps4"]["grade"], "gold")
+                    self.assertTrue(by_src["shadps4"]["icon_data_url"].startswith("data:image/png;base64,"))
+                finally:
+                    watcher.stop()
+
+    def test_emit_test_toast_seven_languages_and_configure(self):
+        import trophy_watcher as tw
+
+        with tempfile.TemporaryDirectory(prefix="toast_i18n_") as td:
+            watcher = tw.TrophyWatcher(td, rpcs3_roots=[], shadps4_roots=[], sound_enabled=False, win_overlay_enabled=False)
+            for lang in ("en", "ru", "uk", "de", "es", "pt-br", "zh-cn"):
+                ev = watcher.emit_test_toast(language=lang, force_sound=False, force_win=False, enqueue=True)
+                self.assertEqual(ev["grade"], "gold")
+                self.assertTrue(ev["name"])
+                self.assertTrue(ev["header"])
+            drained = watcher.pop_toasts()
+            self.assertEqual(len(drained), 7)
+            watcher.configure(sound_enabled=True, toast_enabled=False, win_overlay_enabled=False)
+            self.assertTrue(watcher.sound_enabled)
+            self.assertFalse(watcher.toast_enabled)
+
+    def test_plugin_rpcs_poll_and_test_trophy_toast(self):
+        with tempfile.TemporaryDirectory(prefix="toast_rpc_") as td:
+            data = Path(td)
+            fake_decky = types.SimpleNamespace(
+                DECKY_PLUGIN_RUNTIME_DIR=str(data),
+                DECKY_PLUGIN_SETTINGS_DIR=str(data),
+                DECKY_PLUGIN_DIR=str(ROOT / "plugin"),
+                logger=logging.getLogger("test_toast_rpc"),
+            )
+            fake_hltb = types.SimpleNamespace(HLTB=lambda *a, **k: None)
+            with mock.patch.dict(sys.modules, {"decky": fake_decky, "hltb": fake_hltb}):
+                spec = importlib.util.spec_from_file_location("test_main_toast_rpc", ROOT / "plugin" / "main.py")
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                plugin = mod.Plugin()
+                with mock.patch.dict(os.environ, {"CONTINUE_NO_WIN_TOAST": "1", "CONTINUE_LANG": "en"}):
+                    asyncio.run(plugin._main())
+                    try:
+                        s = asyncio.run(plugin.get_settings())
+                        self.assertTrue(s["trophy_toast_enabled"])
+                        self.assertFalse(s["trophy_sound_enabled"])
+
+                        # Test toast returns localized payload and does not double-enqueue into poll_trophy_toasts
+                        res = asyncio.run(plugin.test_trophy_toast())
+                        self.assertTrue(res["ok"])
+                        self.assertEqual(res["toast"]["id"], "test_trophy")
+                        self.assertEqual(asyncio.run(plugin.poll_trophy_toasts()), [])
+
+                        # Manually enqueue an event and verify poll_trophy_toasts drains it
+                        plugin._trophy_watcher._enqueue_toast(
+                            {"id": "42", "name": "Boss Clear", "desc": "Nice!", "grade": "platinum", "source": "pack"},
+                            play_audio=False, show_win=False,
+                        )
+                        polled = asyncio.run(plugin.poll_trophy_toasts())
+                        self.assertEqual(len(polled), 1)
+                        self.assertEqual(polled[0]["name"], "Boss Clear")
+                        self.assertEqual(asyncio.run(plugin.poll_trophy_toasts()), [])
+
+                        # Disabling both toast & sound stops background watcher cleanly
+                        asyncio.run(plugin.set_setting("trophy_toast_enabled", False))
+                        self.assertIsNone(plugin._trophy_watcher)
+                    finally:
+                        asyncio.run(plugin._unload())
+
+    def test_win32_toast_module_guards_and_smoke(self):
+        import trophy_toast_win as ttw
+
+        with mock.patch.dict(os.environ, {"CONTINUE_NO_WIN_TOAST": "1"}):
+            self.assertFalse(ttw.show_windows_toast("Test", "Desc"))
+        with mock.patch.dict(os.environ, {"CONTINUE_NO_WIN_TOAST": "0"}):
+            self.assertFalse(ttw.show_windows_toast("", "Desc"))
+            self.assertFalse(ttw.show_windows_toast("\x00\x07\n", "Desc"))
+        for g in ("platinum", "gold", "silver", "bronze", "achievement", "unknown"):
+            self.assertIsInstance(ttw._colorref_for_grade(g), int)
+        # Live Win32 smoke on local Windows workstation (skipped in headless CI)
+        if sys.platform == "win32" and not os.environ.get("CI") and os.environ.get("CONTINUE_NO_WIN_TOAST") != "1":
+            self.assertTrue(
+                ttw.show_windows_toast(
+                    "Smoke Trophy",
+                    "Win32 overlay verified",
+                    header="Trophy Unlocked",
+                    grade="platinum",
+                    duration_sec=0.3,
+                    blocking=True,
+                )
+            )
+
+    def test_frontend_and_pc_wiring_security(self):
+        idx = (ROOT / "plugin" / "dist" / "index.js").read_text(encoding="utf-8")
+        seg = idx[idx.index("function showDomTrophyToast("):idx.index("const SH2_ECG_CSS")]
+        self.assertNotIn("innerHTML", seg)
+        self.assertNotIn("eval(", seg)
+        self.assertIn("poll_trophy_toasts", seg)
+        self.assertIn("test_trophy_toast", seg)
+        self.assertIn("trophy_toast_enabled", seg)
+        self.assertIn("trophy_sound_enabled", seg)
+        self.assertIn("ra_enabled", seg)
+
+        bp_js = (ROOT / "pc" / "bp_public_settings.js").read_text(encoding="utf-8")
+        self.assertIn("TrophySettingsControls", bp_js)
+
+        bp_py = (ROOT / "pc" / "gamehub_bp.py").read_text(encoding="utf-8")
+        self.assertIn("'poll_trophy_toasts'", bp_py)
+        self.assertIn("'test_trophy_toast'", bp_py)
+
+
+if __name__ == "__main__":
+    unittest.main()

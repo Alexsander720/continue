@@ -306,6 +306,7 @@ function PcSettings({closeModal, initialSection='start', initialScope='global'})
     toggle(psText('movie'),movie,v=>run(async()=>setMovie(await setStartupMovie(v)))),
     h('div',{className:'cps-row'},h('div',{className:'cps-label'},psText('advanced'),h('small',null,psText('advanced_detail'))),B(psText('settings'),openThemes)));
   else if(section==='connections')content=h(React.Fragment,null,h('h2',null,psText('connections')),
+    typeof TrophySettingsControls==='function'?h(TrophySettingsControls,{settings:s,update,pcStyle:true}):null,
     h(TekkenWavuSettings,{settings:s,update,text:psText}),
     h('h3',null,psText('artwork')),note(psText('artwork_detail')),h('div',{className:'cps-status'},psText(keyState?.configured?'key_ready':'key_missing')),
     h('div',{className:'cps-choices'},B(psText('api_page'),()=>DFL.Navigation.NavigateToExternalWeb('https://www.steamgriddb.com/profile/preferences/api')),

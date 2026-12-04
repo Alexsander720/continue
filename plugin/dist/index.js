@@ -1167,6 +1167,13 @@ Object.assign(I18N["de"], {universal_next_achievement:"Als Nächstes: {0}",unive
 Object.assign(I18N["es"], {universal_next_achievement:"Siguiente: {0}",universal_auto_controls:"Steam Input: {0}"});
 Object.assign(I18N["pt-br"], {universal_next_achievement:"Próxima: {0}",universal_auto_controls:"Steam Input: {0}"});
 Object.assign(I18N["zh-cn"], {universal_next_achievement:"下一个：{0}",universal_auto_controls:"Steam Input：{0}"});
+Object.assign(I18N["en"], {trophy_alerts_title:"Trophies & Achievements (Non-Steam / Emulators)",trophy_toast_enabled:"In-game trophy alerts",trophy_sound_enabled:"Trophy unlock sound (Steam chime)",trophy_test_btn:"Test trophy alert",trophy_test_sent:"Test trophy alert sent",ra_toggle_label:"RetroAchievements (opt-in)",ra_user_label:"RetroAchievements username",ra_key_label:"RetroAchievements Web API key",ra_saved_msg:"RetroAchievements credentials saved",ra_err_msg:"Check username and API key"});
+Object.assign(I18N["ru"], {trophy_alerts_title:"Трофеи и достижения (Non-Steam / эмуляторы)",trophy_toast_enabled:"Уведомления о трофеях во время игры",trophy_sound_enabled:"Звук трофея (родной звук Steam)",trophy_test_btn:"Проверить уведомление",trophy_test_sent:"Тестовый трофей отправлен",ra_toggle_label:"RetroAchievements (по желанию)",ra_user_label:"Имя пользователя RetroAchievements",ra_key_label:"Web API ключ RetroAchievements",ra_saved_msg:"Ключ RetroAchievements сохранён",ra_err_msg:"Проверьте логин и API-ключ"});
+Object.assign(I18N["uk"], {trophy_alerts_title:"Трофеї та досягнення (Non-Steam / емулятори)",trophy_toast_enabled:"Сповіщення про трофеї під час гри",trophy_sound_enabled:"Звук трофею (рідний звук Steam)",trophy_test_btn:"Перевірити сповіщення",trophy_test_sent:"Тестовий трофей надіслано",ra_toggle_label:"RetroAchievements (за бажанням)",ra_user_label:"Ім'я користувача RetroAchievements",ra_key_label:"Web API ключ RetroAchievements",ra_saved_msg:"Ключ RetroAchievements збережено",ra_err_msg:"Перевірте логін та API-ключ"});
+Object.assign(I18N["de"], {trophy_alerts_title:"Trophäen & Erfolge (Non-Steam / Emulatoren)",trophy_toast_enabled:"Trophäen-Hinweise im Spiel",trophy_sound_enabled:"Trophäen-Sound (Steam-Ton)",trophy_test_btn:"Hinweis testen",trophy_test_sent:"Test-Trophäe gesendet",ra_toggle_label:"RetroAchievements (Opt-in)",ra_user_label:"RetroAchievements-Benutzername",ra_key_label:"RetroAchievements-Web-API-Schlüssel",ra_saved_msg:"RetroAchievements-Daten gespeichert",ra_err_msg:"Benutzername und API-Schlüssel prüfen"});
+Object.assign(I18N["es"], {trophy_alerts_title:"Trofeos y logros (Non-Steam / emuladores)",trophy_toast_enabled:"Alertas de trofeos en juego",trophy_sound_enabled:"Sonido de trofeo (sonido de Steam)",trophy_test_btn:"Probar alerta",trophy_test_sent:"Alerta de prueba enviada",ra_toggle_label:"RetroAchievements (opcional)",ra_user_label:"Usuario de RetroAchievements",ra_key_label:"Clave API web de RetroAchievements",ra_saved_msg:"Credenciales de RetroAchievements guardadas",ra_err_msg:"Comprueba el usuario y la clave API"});
+Object.assign(I18N["pt-br"], {trophy_alerts_title:"Troféus e conquistas (Non-Steam / emuladores)",trophy_toast_enabled:"Alertas de troféu no jogo",trophy_sound_enabled:"Som de troféu (som do Steam)",trophy_test_btn:"Testar alerta",trophy_test_sent:"Alerta de teste enviado",ra_toggle_label:"RetroAchievements (opcional)",ra_user_label:"Usuário do RetroAchievements",ra_key_label:"Chave API Web do RetroAchievements",ra_saved_msg:"Credenciais do RetroAchievements salvas",ra_err_msg:"Verifique usuário e chave API"});
+Object.assign(I18N["zh-cn"], {trophy_alerts_title:"奖杯与成就（非 Steam / 模拟器）",trophy_toast_enabled:"游戏内奖杯弹窗提醒",trophy_sound_enabled:"奖杯解锁提示音（Steam 原声）",trophy_test_btn:"测试奖杯提醒",trophy_test_sent:"已发送测试奖杯提醒",ra_toggle_label:"RetroAchievements（可选开启）",ra_user_label:"RetroAchievements 用户名",ra_key_label:"RetroAchievements Web API 密钥",ra_saved_msg:"RetroAchievements 凭据已保存",ra_err_msg:"请检查用户名和 API 密钥"});
 // I18N_END
 Object.assign(I18N["en"], {"sh2_vital_fine":"Fine","sh2_vital_caution":"Caution","sh2_vital_danger":"Danger","sh2_vital_critical":"Critical","sh2_vital_unknown":"Unknown","sh2_condition_label":"Condition","sh2_dossier_label":"Survival Dossier","sh2_vitals_tab":"Vitals & Combat","sh2_pocket_tab":"Pocket & Archive","sh2_diff_unknown":"—","sh2_health_label":"Health","sh2_drinks_label":"Drinks","sh2_syringes_label":"Syringes","sh2_combat_diff_label":"Combat diff.","sh2_puzzle_diff_label":"Puzzle diff.","sh2_weapons_label":"Weapons","sh2_ammo_label":"Loose ammo","sh2_pocket_label":"Pocket","sh2_photos_label":"Polaroids","sh2_memos_label":"Memos","sh2_maps_label":"Maps","sh2_glimpses_label":"Glimpses","sh2_kills_label":"Kills","sh2_distance_label":"Distance"});
 Object.assign(I18N["ru"], {"sh2_vital_fine":"Норма","sh2_vital_caution":"Осторожно","sh2_vital_danger":"Опасно","sh2_vital_critical":"Критично","sh2_vital_unknown":"Неизвестно","sh2_condition_label":"Состояние","sh2_dossier_label":"Досье выжившего","sh2_vitals_tab":"Состояние и бой","sh2_pocket_tab":"Карманы и архив","sh2_diff_unknown":"—","sh2_health_label":"Здоровье","sh2_drinks_label":"Напитки","sh2_syringes_label":"Шприцы","sh2_combat_diff_label":"Боевой","sh2_puzzle_diff_label":"Загадки","sh2_weapons_label":"Оружие","sh2_ammo_label":"Патроны","sh2_pocket_label":"Карманы","sh2_photos_label":"Поляроиды","sh2_memos_label":"Записки","sh2_maps_label":"Карты","sh2_glimpses_label":"Взгляды","sh2_kills_label":"Убийства","sh2_distance_label":"Путь"});
@@ -2168,6 +2175,157 @@ function TrophyPill({ summary, appid, name }) {
         h("div", { className: "gh-fl" }, t("trophies_label")),
         h("div", { className: "gh-fv" }, `${summary.unlocked} / ${summary.total} · ${pct}%`))),
     open ? h(TrophyModal, { appid, name, summary, onClose: () => setOpen(false) }) : null);
+}
+
+// Live in-game trophy toast dispatcher: Decky Gamescope toaster on SteamOS + DOM corner fallback in Steam UI.
+function showDomTrophyToast(ev) {
+  try {
+    const win = window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow || window;
+    const doc = win?.document || document;
+    if (!doc?.body) return;
+    let host = doc.getElementById("continue-trophy-toast-host");
+    if (!host) {
+      host = doc.createElement("div");
+      host.id = "continue-trophy-toast-host";
+      Object.assign(host.style, {
+        position: "fixed", right: "24px", bottom: "24px", zIndex: "9999",
+        display: "flex", flexDirection: "column", gap: "8px", pointerEvents: "none", maxWidth: "380px",
+      });
+      doc.body.appendChild(host);
+    }
+    const accent = TROPHY_GRADE_COLORS[ev?.grade] || TROPHY_GRADE_COLORS.achievement;
+    const card = doc.createElement("div");
+    Object.assign(card.style, {
+      background: "rgba(13,18,25,.95)", border: "1px solid rgba(255,255,255,.16)",
+      borderLeft: `5px solid ${accent}`, borderRadius: "8px", padding: "11px 14px",
+      color: "#f1f5f9", fontFamily: "'Motiva Sans','Segoe UI',Arial,sans-serif",
+      display: "flex", alignItems: "center", gap: "11px",
+      boxShadow: "0 10px 28px rgba(0,0,0,.55)", opacity: "0", transform: "translateY(10px)",
+      transition: "opacity .24s ease, transform .24s ease",
+    });
+    if (typeof ev?.icon_data_url === "string" && ev.icon_data_url.startsWith("data:image/")) {
+      const img = doc.createElement("img");
+      img.src = ev.icon_data_url;
+      img.alt = "";
+      Object.assign(img.style, { width: "42px", height: "42px", borderRadius: "6px", objectFit: "cover", flex: "none" });
+      card.appendChild(img);
+    }
+    const textWrap = doc.createElement("div");
+    Object.assign(textWrap.style, { minWidth: "0", flex: "1" });
+    const hdr = doc.createElement("div");
+    hdr.textContent = String(ev?.header || t("trophies_label")).toUpperCase();
+    Object.assign(hdr.style, { fontSize: "10px", fontWeight: "700", letterSpacing: ".08em", color: accent });
+    const ttl = doc.createElement("div");
+    ttl.textContent = String(ev?.name || "");
+    Object.assign(ttl.style, { fontSize: "14px", fontWeight: "700", marginTop: "2px", color: "#fff", wordBreak: "break-word" });
+    textWrap.appendChild(hdr);
+    textWrap.appendChild(ttl);
+    if (ev?.desc) {
+      const sub = doc.createElement("div");
+      sub.textContent = String(ev.desc);
+      Object.assign(sub.style, { fontSize: "12px", color: "#a5b4c4", marginTop: "2px", wordBreak: "break-word" });
+      textWrap.appendChild(sub);
+    }
+    card.appendChild(textWrap);
+    while (host.children.length >= 4) host.firstChild?.remove?.();
+    host.appendChild(card);
+    win.requestAnimationFrame?.(() => { card.style.opacity = "1"; card.style.transform = "translateY(0)"; });
+    win.setTimeout?.(() => {
+      card.style.opacity = "0"; card.style.transform = "translateY(8px)";
+      win.setTimeout?.(() => { try { card.remove(); } catch {} }, 280);
+    }, 4400);
+  } catch {}
+}
+function dispatchLiveTrophyToast(ev) {
+  if (!ev || !ev.name) return;
+  let shownNative = false;
+  try {
+    const deckyToast = (typeof DFL !== "undefined" && DFL?.toaster?.toast)
+      || window.__DECKY_SECRET_INTERNALS?.toaster?.toast
+      || window.toaster?.toast;
+    if (typeof deckyToast === "function") {
+      deckyToast({
+        title: String(ev.name),
+        body: String(ev.desc || ev.header || ""),
+        duration: 4500,
+        sound: -1,
+      });
+      shownNative = true;
+    }
+  } catch {}
+  if (!shownNative) showDomTrophyToast(ev);
+}
+function startTrophyToastPoller() {
+  let alive = true;
+  let inFlight = false;
+  const tick = async () => {
+    if (!alive || inFlight || pluginSettings?.trophy_toast_enabled === false) return;
+    inFlight = true;
+    try {
+      const list = await call("poll_trophy_toasts");
+      if (alive && Array.isArray(list) && list.length) {
+        list.forEach(dispatchLiveTrophyToast);
+        sourceListeners.forEach(f => { try { f(null); } catch {} });
+      }
+    } catch {} finally { inFlight = false; }
+  };
+  const id = setInterval(tick, 1500);
+  return () => { alive = false; clearInterval(id); };
+}
+
+function TrophySettingsControls({ settings, update, pcStyle = false }) {
+  useLanguage();
+  const [raUser, setRaUser] = useState("");
+  const [raKey, setRaKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const [isErr, setIsErr] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const sendTest = async () => {
+    if (busy) return;
+    setBusy(true); setStatus(""); setIsErr(false);
+    try {
+      const r = await call("test_trophy_toast");
+      if (!mounted.current) return;
+      if (r?.ok) {
+        if (r.toast) dispatchLiveTrophyToast(r.toast);
+        setStatus(t("trophy_test_sent"));
+      } else { setIsErr(true); setStatus(t("trophies_error")); }
+    } catch { if (mounted.current) { setIsErr(true); setStatus(t("trophies_error")); } }
+    finally { if (mounted.current) setBusy(false); }
+  };
+  const saveRa = async () => {
+    if (busy) return;
+    setBusy(true); setStatus(""); setIsErr(false);
+    try {
+      const r = await call("set_ra_credentials", raUser.trim(), raKey.trim());
+      if (!mounted.current) return;
+      if (r?.ok) { setRaKey(""); setStatus(t("ra_saved_msg")); }
+      else { setIsErr(true); setStatus(t("ra_err_msg")); }
+    } catch { if (mounted.current) { setIsErr(true); setStatus(t("ra_err_msg")); } }
+    finally { if (mounted.current) setBusy(false); }
+  };
+  const field = (label, val, setVal, isSecret = false) => h(DFL.TextField || "input", {
+    label, "aria-label": label, placeholder: label, value: val, maxLength: 64,
+    type: isSecret ? "password" : "text", bIsPassword: isSecret, disabled: busy,
+    autoComplete: "off", spellCheck: false,
+    onChange: e => setVal(typeof e === "string" ? e : e?.target?.value || ""),
+  });
+  return h("div", { className: "gh-trophy-settings", style: { padding: pcStyle ? "10px 0" : "4px 0" } },
+    h("h3", null, t("trophy_alerts_title")),
+    h(DFL.ToggleField, { label: t("trophy_toast_enabled"), checked: settings.trophy_toast_enabled !== false,
+      disabled: busy, onChange: v => update("trophy_toast_enabled", v) }),
+    h(DFL.ToggleField, { label: t("trophy_sound_enabled"), checked: settings.trophy_sound_enabled === true,
+      disabled: busy, onChange: v => update("trophy_sound_enabled", v) }),
+    h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: sendTest }, t("trophy_test_btn")),
+    h(DFL.ToggleField, { label: t("ra_toggle_label"), checked: settings.ra_enabled === true,
+      disabled: busy, onChange: v => update("ra_enabled", v) }),
+    settings.ra_enabled === true ? h(React.Fragment, null,
+      field(t("ra_user_label"), raUser, setRaUser, false),
+      field(t("ra_key_label"), raKey, setRaKey, true),
+      h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: saveRa }, t("resume_note_save"))) : null,
+    status ? h("div", { role: isErr ? "alert" : "status", style: { fontSize: "12px", marginTop: "6px", color: isErr ? "#f0a890" : "#b8d0e8" } }, status) : null);
 }
 
 const SH2_ECG_CSS = `@keyframes sh2EcgPulse{from{stroke-dashoffset:120}to{stroke-dashoffset:0}}.sh2-ecg-wrap{display:flex;align-items:center;gap:9px;cursor:pointer;pointer-events:auto;border-radius:6px}.sh2-ecg-focused,.sh2-dos-focused{outline:2px solid rgba(255,255,255,.78);outline-offset:2px;background:rgba(255,255,255,.12)!important}.sh2-ecg-svg path{stroke-dasharray:120;animation:sh2EcgPulse 1.8s linear infinite}.sh2-ecg-critical .sh2-ecg-svg path{animation-duration:.7s;filter:drop-shadow(0 0 3px #dc2c2c)}.sh2-dos-overlay{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:8900;display:flex;align-items:center;justify-content:center;pointer-events:auto}.sh2-dos-box{background:#0d1117;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:18px 22px;min-width:300px;max-width:460px;max-height:76vh;overflow-y:auto;color:#e4e9ef;font-size:13px;position:relative}.sh2-dos-tabs{display:flex;gap:4px;margin-bottom:14px}.sh2-dos-tab{flex:1;padding:6px 10px;border:1px solid rgba(255,255,255,.12);border-radius:4px;background:rgba(255,255,255,.05);color:#9aa5b1;cursor:pointer;text-align:center;font-size:12px;pointer-events:auto}.sh2-dos-tab.sh2-active{background:rgba(255,255,255,.14);color:#e4e9ef;border-color:rgba(255,255,255,.22)}.sh2-dos-row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06)}.sh2-dos-row:last-child{border-bottom:0}.sh2-dos-lbl{color:#8fa0b0}.sh2-dos-val{font-weight:600;text-align:right;max-width:60%}.sh2-dos-sec{margin-top:12px;margin-bottom:4px;font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:#5a6a7a}.sh2-dos-close{position:absolute;top:10px;right:14px;background:none;border:none;color:#8fa0b0;font-size:20px;cursor:pointer;pointer-events:auto;line-height:1;padding:2px 6px;border-radius:4px}.sh2-dos-title{font-size:14px;font-weight:700;margin-bottom:12px;padding-right:28px}`;
@@ -4267,6 +4425,7 @@ function QamContent() {
     s?.standalone ? h(DFL.PanelSectionRow, null, h(DFL.ButtonItem, { layout: "below", onClick: collectReport, disabled: reportBusy,
       description: t("report_description") }, t(reportBusy ? "report_busy" : "report_collect"))) : null,
     s ? h(ProfileSyncControls) : null,
+    s ? h(TrophySettingsControls, { settings: s, update: upd }) : null,
     s && IS_LINUX ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("pdb_page"), description: t("pdb_page_desc"),
       checked: s.pdb_button !== false, onChange: v => { pdbPrefs.pdb_button = v; upd("pdb_button", v); } })) : null,
     s && IS_LINUX ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("pdb_tiles"), description: t("pdb_tiles_desc"),
@@ -4423,6 +4582,7 @@ var index = DFL.definePlugin(() => {
   const unpatchButtons = patchAppButtons();
   const unpatchLibTab = patchLibraryDefaultTab();
   const unpatchPdb = patchLibraryPdb();
+  const stopTrophyPoller = startTrophyToastPoller();
   let unBright = () => {};
   call("get_aliases").then(m => { if (mounted) aliasMap = m || {}; }).catch(() => {});
   // язык названий из игр = язык Steam (ddsaves: нет строки на нём — английский, потом русский)
@@ -4447,6 +4607,7 @@ var index = DFL.definePlugin(() => {
       routerHook.removePatch("/library/app/:appid", appPatch);
       unpatchLibTab();
       unpatchPdb();
+      stopTrophyPoller();
       unBright();
       unpatchButtons();
       unpatchPadBat();

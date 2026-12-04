@@ -42,14 +42,14 @@ def _sh2_strip_icons(obj):
     return obj
 DEFAULTS = {"hide_duplicate_playtime": False, "max_visible_facts": 0, "library_tabs": False, "home_installed_first": True, "home_live": True, "home_music": True, "live_bg": "always", "hub_music": True, "game_bg": {}, "brightness_bar": True,
             "hide_launch_notice": True, "music_provider": "continue", "sfw_mode": False, "sfw_hidden_appids": [],
-            "tekken_wavu_enabled": False, "tekken_id": "", "ra_enabled": False, "trophy_sound_enabled": False}
+            "tekken_wavu_enabled": False, "tekken_id": "", "ra_enabled": False, "trophy_sound_enabled": False, "trophy_toast_enabled": True}
 STANDALONE_DEFAULTS = {"library_tabs": False, "standalone": True, "preset": "light", "bg_source": "steam", "game_source": {},
                        "disk_limit_gb": 2, "youtube_consent": False, "recording_enabled": False,
                        "theme_music_consent": False, "home_music": False, "hub_music": False,
                        "home_installed_first": False, "hide_launch_notice": False, "music_provider": "auto",
                        "universal_steam_facts": True, "universal_screenshot": True,
                        "sfw_mode": False, "sfw_hidden_appids": [], "tekken_wavu_enabled": False, "tekken_id": "",
-                       "ra_enabled": False, "trophy_sound_enabled": False}
+                       "ra_enabled": False, "trophy_sound_enabled": False, "trophy_toast_enabled": True}
 BG_MODES = ("auto", "trailer", "gameplay", "image", "steam")
 BG_SOURCES = ("steam", "youtube", "recording")
 
@@ -114,17 +114,24 @@ class Plugin:
         import reader_sandbox
         decky.logger.info("Continue?: reader sandbox %s", reader_sandbox.status())
         self._trophy_watcher = None
-        if s.get("trophy_sound_enabled") is True:
-            self._sync_trophy_watcher(True)
+        self._sync_trophy_watcher(s)
 
-    def _sync_trophy_watcher(self, enabled):
+    def _sync_trophy_watcher(self, settings):
         try:
             import trophy_watcher
+            want_toast = settings.get("trophy_toast_enabled", True) is not False
+            want_sound = settings.get("trophy_sound_enabled") is True
             cur = getattr(self, "_trophy_watcher", None)
-            if enabled:
+            if want_toast or want_sound:
                 if cur is None:
-                    cur = trophy_watcher.TrophyWatcher(DATA)
+                    cur = trophy_watcher.TrophyWatcher(
+                        DATA,
+                        sound_enabled=want_sound,
+                        toast_enabled=want_toast,
+                    )
                     self._trophy_watcher = cur
+                else:
+                    cur.configure(sound_enabled=want_sound, toast_enabled=want_toast)
                 cur.start()
             elif cur is not None:
                 cur.stop()
@@ -193,6 +200,7 @@ class Plugin:
         settings["tekken_id"] = tekken_wavu.normalize_polaris_id(settings.get("tekken_id")) or ""
         settings["ra_enabled"] = settings.get("ra_enabled") is True
         settings["trophy_sound_enabled"] = settings.get("trophy_sound_enabled") is True
+        settings["trophy_toast_enabled"] = settings.get("trophy_toast_enabled", True) is not False
         try:
             import local_trophies
             ra_user, ra_key = local_trophies.load_ra_credentials(DATA)
@@ -252,8 +260,8 @@ class Plugin:
         except OSError as e:
             decky.logger.warning("settings: %s", type(e).__name__)
             s["write_error"] = e.strerror or type(e).__name__
-        if key == "trophy_sound_enabled":
-            self._sync_trophy_watcher(bool(value))
+        if key in ("trophy_sound_enabled", "trophy_toast_enabled"):
+            self._sync_trophy_watcher(s)
         return s
 
     @staticmethod
@@ -262,7 +270,7 @@ class Plugin:
             return False
         if key == "max_visible_facts":
             return type(value) is int and value in (0, 3, 5)
-        if key in ("hide_duplicate_playtime", "tekken_wavu_enabled", "ra_enabled", "trophy_sound_enabled"):
+        if key in ("hide_duplicate_playtime", "tekken_wavu_enabled", "ra_enabled", "trophy_sound_enabled", "trophy_toast_enabled"):
             return type(value) is bool
         if key == "tekken_id":
             return (isinstance(value, str) and len(value) <= 24
@@ -1215,6 +1223,41 @@ class Plugin:
             return {"ok": True, **data}
         except (ValueError, TypeError, OSError):
             return {"ok": False, "error": "read_failed"}
+
+    async def poll_trophy_toasts(self):
+        """Return and drain any pending live trophy unlock toast events."""
+        tw = getattr(self, "_trophy_watcher", None)
+        if tw is None:
+            return []
+        try:
+            return tw.pop_toasts()
+        except Exception:
+            return []
+
+    async def test_trophy_toast(self):
+        """Emit a localized test trophy toast (and sound/overlay according to settings)."""
+        try:
+            import trophy_watcher
+            s = await self.get_settings()
+            tw = getattr(self, "_trophy_watcher", None)
+            if tw is None:
+                tw = trophy_watcher.TrophyWatcher(
+                    DATA,
+                    sound_enabled=s.get("trophy_sound_enabled") is True,
+                    toast_enabled=s.get("trophy_toast_enabled", True) is not False,
+                )
+                self._trophy_watcher = tw
+            ev = await asyncio.get_running_loop().run_in_executor(
+                None,
+                lambda: tw.emit_test_toast(
+                    force_sound=s.get("trophy_sound_enabled") is True,
+                    force_win=s.get("trophy_toast_enabled", True) is not False,
+                    enqueue=False,
+                ),
+            )
+            return {"ok": True, "toast": ev}
+        except Exception:
+            return {"ok": False, "error": "toast_failed"}
 
     async def set_ra_credentials(self, username="", api_key=""):
         """Store or clear opt-in RetroAchievements credentials locally (never exported)."""
