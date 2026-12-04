@@ -56,6 +56,13 @@
       "charm_slots": "Espaços de amuleto",
       "supplies": "Suprimentos",
       "flowers": "Flores"
+    },
+    "dispatch": {
+      "episodes": "Episódios",
+      "shifts": "Turnos",
+      "branch_rating": "Avaliação",
+      "dispatches": "Chamados",
+      "hacks": "Hacks"
     }
   },
   "ui": {

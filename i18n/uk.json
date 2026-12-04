@@ -56,6 +56,13 @@
       "charm_slots": "Комірки оберегів",
       "supplies": "Припаси",
       "flowers": "Квіти"
+    },
+    "dispatch": {
+      "episodes": "Епізоди",
+      "shifts": "Зміни",
+      "branch_rating": "Рейтинг філії",
+      "dispatches": "Виклики",
+      "hacks": "Злами"
     }
   },
   "ui": {

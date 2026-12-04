@@ -32,11 +32,34 @@ from ddsaves import (
     cult_of_the_lamb,
     cyberpunk2077,
     dead_cells,
+    dispatch,
     ghost_of_tsushima,
     hades,
     hades2,
     stardew_valley,
 )
+
+
+def _dispatch_fuzz_seed() -> bytes:
+    def _fs(s: str) -> bytes:
+        return struct.pack("<i", 0) if not s else struct.pack("<i", len(s) + 1) + s.encode("utf-8") + b"\x00"
+    sgp = _fs("BranchRating") + _fs("FloatProperty") + struct.pack("<iiBf", 4, 0, 0, 4.0)
+    mb = struct.pack("<ii", 0, 2) + _fs("EShiftName::Shift_1") + _fs("None") + _fs("EShiftName::Shift_2") + _fs("None")
+    sgp += _fs("SavedShiftStats") + _fs("MapProperty") + struct.pack("<ii", len(mb), 0) + _fs("EnumProperty") + _fs("StructProperty") + b"\x00" + mb + _fs("None")
+    arr = struct.pack("<i", len(sgp)) + sgp
+    cs = _fs("Data") + _fs("ArrayProperty") + struct.pack("<ii", len(arr), 0) + _fs("ByteProperty") + b"\x00" + arr + _fs("None")
+    kv = struct.pack("<ii", 0, 1) + _fs("SGP_Main") + cs
+    sp = _fs("KeyDataPairs") + _fs("MapProperty") + struct.pack("<ii", len(kv), 0) + _fs("StrProperty") + _fs("StructProperty") + b"\x00" + kv + _fs("None")
+    eh = _fs("SceneSnapshots") + _fs("StructProperty") + struct.pack("<ii", len(sp), 0) + _fs("AdHocSceneSnapshotV2") + b"\x00" * 17
+    sb = struct.pack("<i", 1) + eh + sp
+    gb = struct.pack("<ii", 0, 2) + _fs("PlayerChoices.Episode1") + _fs("None") + _fs("PlayerChoices.Episode2") + _fs("None")
+    return (
+        b"GVAS" + struct.pack("<ii", 2, 522) + struct.pack("<HHHI", 4, 27, 2, 0) + _fs("++UE4+Release-4.27")
+        + struct.pack("<ii", 3, 0) + _fs("/Script/AdHocSaveGame.AdHocSaveGameV2")
+        + _fs("SceneSnapshots") + _fs("ArrayProperty") + struct.pack("<ii", len(sb), 0) + _fs("StructProperty") + b"\x00" + sb
+        + _fs("GlobalDataSection") + _fs("MapProperty") + struct.pack("<ii", len(gb), 0) + _fs("StrProperty") + _fs("StructProperty") + b"\x00" + gb
+        + _fs("None")
+    )
 
 
 def _got_fuzz_seed() -> bytes:
@@ -63,6 +86,11 @@ VALID_SEEDS = {
         ghost_of_tsushima,
         "auto.sav",
         _got_fuzz_seed(),
+    ),
+    "dispatch": (
+        dispatch,
+        "SaveSlot0.sav",
+        _dispatch_fuzz_seed(),
     ),
     "celeste": (
         celeste,

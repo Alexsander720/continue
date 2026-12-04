@@ -54,6 +54,7 @@ function applyLang() {
   musicLabel();
   viewNote();
   renderPreset(currentPreset, false);
+  if (typeof updateSwitcherLabels === "function") updateSwitcherLabels();
   renderChips(); renderPower(); renderFaq(); renderCatalog(); fillDonate(); startLocale(); guideLinks();
   renderGame(cur, { soft: true });
   restartTerm();
@@ -119,7 +120,8 @@ function setBg(g) {
   const background = $(".s-bg");
   if (g.bg === "none") {
     svids.forEach(v => { v.pause(); v.classList.remove("on"); v.removeAttribute("src"); v.load(); });
-    background.style.backgroundImage = "none";
+    const acc = g.accent || "#7ab8d9";
+    background.style.backgroundImage = `radial-gradient(ellipse at 74% 26%, color-mix(in srgb, ${acc} 26%, transparent), transparent 68%), linear-gradient(160deg, #151b26 0%, #0b0e14 100%)`;
     return;
   }
   background.style.backgroundImage = `url("${media(g, "poster.jpg")}")`;
@@ -270,10 +272,10 @@ function renderGame(i, opt = {}) {
     p.querySelector(".gh-fl").textContent = L(g.people.l);
     p.querySelector(".gh-fv").textContent = g.people.value;
     const row = p.querySelector(".gh-pp-row");
-    g.people.list.forEach(([key, en, ru], k) => {
+    g.people.list.forEach(([key, en, ru, uk], k) => {
       const pp = document.createElement("div"); pp.className = "gh-pp";
       pp.innerHTML = `<img src="${media(g, "p_" + key + ".png")}" alt=""><span></span>`;
-      pp.querySelector("span").textContent = lang === "ru" ? ru : en;
+      pp.querySelector("span").textContent = lang === "ru" ? ru : (lang === "uk" ? (uk || ru || en) : en);
       pp.style.animationDelay = ((opt.soft ? 0 : 1100) + k * 70) + "ms"; pp.classList.add("in");
       row.append(pp);
     });
@@ -354,9 +356,17 @@ function fitPanel() {
 }
 
 // обложки
-const _gname = g => typeof g.name === "object" ? (g.name.en || "") : (g.name || "");
+const _gname = g => typeof g.name === "object" ? (L(g.name) || g.name.en || "") : (g.name || "");
 const _coverShort = g => _gname(g).replace(/\s*\(.*\)/, "");
-$("#switcher").innerHTML = GAMES.map((g, i) => `<button class="cover" data-i="${i}" aria-label="${_gname(g)}">${g.cover === false || g.bg === "none" ? `<div class="cover-placeholder" aria-hidden="true">${_coverShort(g)}</div>` : `<img src="${media(g, "cover.jpg")}" alt="" loading="lazy">`}<span class="nm">${_gname(g)}</span></button>`).join("");
+$("#switcher").innerHTML = GAMES.map((g, i) => `<button class="cover" data-i="${i}" aria-label="${_gname(g)}">${g.cover === false || g.bg === "none" ? `<div class="cover-placeholder" style="--g-acc:${g.accent || '#c8a96a'}" aria-hidden="true">${_coverShort(g)}</div>` : `<img src="${media(g, "cover.jpg")}" alt="" loading="lazy">`}<span class="nm">${_gname(g)}</span></button>`).join("");
+function updateSwitcherLabels() {
+  $$(".cover").forEach((c, i) => {
+    const g = GAMES[i]; if (!g) return;
+    c.setAttribute("aria-label", _gname(g));
+    const nm = c.querySelector(".nm"); if (nm) nm.textContent = _gname(g);
+    const ph = c.querySelector(".cover-placeholder"); if (ph) ph.textContent = _coverShort(g);
+  });
+}
 $$(".cover").forEach(c => c.onclick = () => { if (+c.dataset.i !== cur) renderGame(+c.dataset.i); });
 const move = d => renderGame((cur + d + GAMES.length) % GAMES.length);
 $$("[data-demo-step]").forEach(b => b.onclick = () => { move(+b.dataset.demoStep); scrollSelectedCover(); });
@@ -479,7 +489,7 @@ async function saveLoop() {
       for (let s = 0; s < 3; s++) { resolveLine.textContent = out + "▓▒░"[s]; await sleep(18); }
       out += ch; resolveLine.textContent = out;
     }
-    resolveSub.textContent = tx.sub ? `${tx.sub} · ${g.name}` : g.name;
+    const gLabel = L(g.name); resolveSub.textContent = tx.sub ? `${tx.sub} · ${gLabel}` : gLabel;
     await sleep(2800); resolveLine.textContent = "";
   }
 }
@@ -516,7 +526,7 @@ function renderCatalog() {
   const matches = CATALOG.filter(c => (catalogFilter === "all" || c.status === catalogFilter) && c.name.toLocaleLowerCase().includes(query));
   $("#catalog").innerHTML = matches.map(c => `
     <article class="game ${c.status}">
-      ${c.cover === false ? `<div class="game-cover-placeholder" aria-hidden="true">${c.name.slice(0, 1)}</div>` : `<img src="media/${c.id}/cover.jpg" alt="" loading="lazy">`}
+      ${c.cover === false ? `<div class="game-cover-placeholder" style="--g-acc:${c.accent || '#c8a96a'}" aria-hidden="true">${c.name.slice(0, 1)}</div>` : `<img src="media/${c.id}/cover.jpg" alt="" loading="lazy">`}
       <div class="g-body">
         <h3>${c.name}</h3>
         <span class="g-status">${c.status === "proven" ? "✓ " : ""}${T("cat." + c.status)}</span>

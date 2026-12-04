@@ -1269,6 +1269,51 @@
       "es": "Flores",
       "pt-br": "Flores",
       "zh-cn": "花朵"
+    },
+    "episodes": {
+      "en": "Episodes",
+      "ru": "Эпизоды",
+      "uk": "Епізоди",
+      "de": "Episoden",
+      "es": "Episodios",
+      "pt-br": "Episódios",
+      "zh-cn": "剧集"
+    },
+    "shifts": {
+      "en": "Shifts",
+      "ru": "Смены",
+      "uk": "Зміни",
+      "de": "Schichten",
+      "es": "Turnos",
+      "pt-br": "Turnos",
+      "zh-cn": "班次"
+    },
+    "branch_rating": {
+      "en": "Branch Rating",
+      "ru": "Рейтинг филиала",
+      "uk": "Рейтинг філії",
+      "de": "Filialbewertung",
+      "es": "Valoración",
+      "pt-br": "Avaliação",
+      "zh-cn": "分部评分"
+    },
+    "dispatches": {
+      "en": "Dispatches",
+      "ru": "Вызовы",
+      "uk": "Виклики",
+      "de": "Einsätze",
+      "es": "Despachos",
+      "pt-br": "Chamados",
+      "zh-cn": "派遣成功"
+    },
+    "hacks": {
+      "en": "Hacks",
+      "ru": "Взломы",
+      "uk": "Злами",
+      "de": "Hacks",
+      "es": "Hackeos",
+      "pt-br": "Hacks",
+      "zh-cn": "黑客入侵"
     }
   },
   "legacy": {

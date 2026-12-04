@@ -56,6 +56,13 @@
       "charm_slots": "Charm Slots",
       "supplies": "Supplies",
       "flowers": "Flowers"
+    },
+    "dispatch": {
+      "episodes": "Episodes",
+      "shifts": "Shifts",
+      "branch_rating": "Branch Rating",
+      "dispatches": "Dispatches",
+      "hacks": "Hacks"
     }
   },
   "ui": {

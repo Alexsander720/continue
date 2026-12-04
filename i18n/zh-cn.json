@@ -56,6 +56,13 @@
       "charm_slots": "护符槽",
       "supplies": "物资",
       "flowers": "花朵"
+    },
+    "dispatch": {
+      "episodes": "剧集",
+      "shifts": "班次",
+      "branch_rating": "分部评分",
+      "dispatches": "派遣成功",
+      "hacks": "黑客入侵"
     }
   },
   "ui": {

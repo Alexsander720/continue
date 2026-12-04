@@ -1028,5 +1028,38 @@
     ],
     "stages": 7,
     "positive": 7
+  },
+  "2592160": {
+    "slug": "dispatch",
+    "reader_sha256": "2ecec938191a23bf570837513e5784e3e61357981e4296bac148ea4b8c1b3dd0",
+    "facts": [
+      {
+        "id": "episodes",
+        "label": "Episodes",
+        "icon": "episodes"
+      },
+      {
+        "id": "shifts",
+        "label": "Shifts",
+        "icon": "shifts"
+      },
+      {
+        "id": "branch_rating",
+        "label": "Branch Rating",
+        "icon": "branch_rating"
+      },
+      {
+        "id": "dispatches",
+        "label": "Dispatches",
+        "icon": "dispatches"
+      },
+      {
+        "id": "hacks",
+        "label": "Hacks",
+        "icon": "hacks"
+      }
+    ],
+    "stages": 4,
+    "positive": 4
   }
 }

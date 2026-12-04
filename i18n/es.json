@@ -56,6 +56,13 @@
       "charm_slots": "Ranuras de amuleto",
       "supplies": "Suministros",
       "flowers": "Flores"
+    },
+    "dispatch": {
+      "episodes": "Episodios",
+      "shifts": "Turnos",
+      "branch_rating": "Valoración",
+      "dispatches": "Despachos",
+      "hacks": "Hackeos"
     }
   },
   "ui": {

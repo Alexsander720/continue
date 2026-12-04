@@ -1,0 +1,22 @@
+{
+  "episodes": {
+    "subject": "a clapperboard with a lightning bolt emblem",
+    "reference": "Dispatch episodic superhero drama progression (8 episodes)"
+  },
+  "shifts": {
+    "subject": "an emergency dispatcher headset with boom microphone",
+    "reference": "SDN dispatcher shift console in Dispatch (13 shifts)"
+  },
+  "branch_rating": {
+    "subject": "a five-pointed superhero agency star emblem badge",
+    "reference": "SDN branch star rating (up to 5.0 stars)"
+  },
+  "dispatches": {
+    "subject": "a radar map pin emitting emergency signal waves",
+    "reference": "city emergency incident calls passed by dispatched heroes"
+  },
+  "hacks": {
+    "subject": "a digital security lock inside a hexagonal circuit node",
+    "reference": "terminal hacking mini-game levels completed by Robert"
+  }
+}

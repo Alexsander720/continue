@@ -39,6 +39,9 @@ def test_decorative_games_deliver_identical_static_vectors_on_pc_deck_and_owner(
         elif app == '2215430':
             # Ghost of Tsushima DIRECTOR'S CUT graduated in v0.2.0 with 4 authored icons
             assert {'katana_level', 'charm_slots', 'supplies', 'flowers'} <= set(result['icons'])
+        elif app == '2592160':
+            # Dispatch graduated in v0.2.0 with 5 authored icons
+            assert {'episodes', 'shifts', 'branch_rating', 'dispatches', 'hacks'} <= set(result['icons'])
         else:
             assert result['icons'] == {}
 

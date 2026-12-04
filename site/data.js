@@ -53,8 +53,8 @@ const GAMES = [
       { icon: "achievements.png", l: { en: "Achievements", uk: "Досягнення", ru: "Достижения" }, value: "1 / 29" },
     ],
     people: { l: { en: "Alive now", uk: "Живі зараз", ru: "Живы сейчас" }, value: "8 / 8", list: [
-      ["chris", "Chris", "Крис"], ["ashley", "Ashley", "Эшли"], ["emily", "Emily", "Эмили"], ["matt", "Matt", "Мэтт"],
-      ["mike", "Mike", "Майк"], ["jessica", "Jessica", "Джессика"], ["sam", "Sam", "Сэм"], ["josh", "Josh", "Джош"],
+      ["chris", "Chris", "Крис", "Кріс"], ["ashley", "Ashley", "Эшли", "Ешлі"], ["emily", "Emily", "Эмили", "Емілі"], ["matt", "Matt", "Мэтт", "Метт"],
+      ["mike", "Mike", "Майк", "Майк"], ["jessica", "Jessica", "Джессика", "Джессіка"], ["sam", "Sam", "Сэм", "Сем"], ["josh", "Josh", "Джош", "Джош"],
     ] },
   },
   {
@@ -760,6 +760,25 @@ const GAMES = [
     "ru": { "kicker": "Где остановился", "title": "Эпизод 5 · Воспоминания и сны", "sub": "остановить культ" }
   },
   {
+    "id": "2592160",
+    "name": "Dispatch",
+    "accent": "#88d2c6",
+    "bg": "none",
+    "cover": false,
+    "logo": false,
+    "facts": [
+      { "icon": "episodes.png", "l": { "en": "Episodes", "uk": "Епізоди", "ru": "Эпизоды" }, "value": "6 / 8" },
+      { "icon": "shifts.png", "l": { "en": "Shifts", "uk": "Зміни", "ru": "Смены" }, "value": "9 / 13" },
+      { "icon": "branch_rating.png", "l": { "en": "Branch Rating", "uk": "Рейтинг філії", "ru": "Рейтинг филиала" }, "value": "4.22 / 5" },
+      { "icon": "dispatches.png", "l": { "en": "Dispatches", "uk": "Виклики", "ru": "Вызовы" }, "value": "128 / 165" },
+      { "icon": "hacks.png", "l": { "en": "Hacks", "uk": "Злами", "ru": "Взломы" }, "value": "8" }
+    ],
+    "snapshot": { "kind": "community", "date": "2025-11-08", "author": "FANIS WEST" },
+    "en": { "kicker": "Has a save" },
+    "uk": { "kicker": "Є збереження" },
+    "ru": { "kicker": "Есть сохранение" }
+  },
+  {
     "id": "1313140",
     "name": "Cult of the Lamb",
     "accent": "#c48fb0",
@@ -767,8 +786,8 @@ const GAMES = [
     "cover": false,
     "logo": false,
     "facts": [
-      { "glyph": "book", "l": { "en": "Day", "uk": "День", "ru": "День" }, "value": "42" },
-      { "glyph": "heart", "l": { "en": "Followers", "uk": "Послідовники", "ru": "Последователи" }, "value": "17" }
+      { "icon": "day.png", "l": { "en": "Day", "uk": "День", "ru": "День" }, "value": "42" },
+      { "icon": "followers.png", "l": { "en": "Followers", "uk": "Послідовники", "ru": "Последователи" }, "value": "17" }
     ],
     "snapshot": { "kind": "owner", "date": "2026-12-02" },
     "en": { "kicker": "Where you left off", "title": "The Lamb's Lands", "sub": "Build the Temple" },
@@ -807,9 +826,13 @@ const GAMES = [
             "note": "Reached the final boss on 2nd attempt — keep spamming dodge",
             "controls": "LT — aim · RT — shoot · Y — dodge" },
     "ru": { "kicker": "Где остановился", "title": "Любая игра без настройки",
-            "sub": "последний запуск · наиграно · скриншот" },
+            "sub": "последний запуск · наиграно · скриншот",
+            "note": "Дошёл до финального босса со 2-й попытки — не жадничать с уклонением",
+            "controls": "LT — прицел · RT — выстрел · Y — перекат" },
     "uk": { "kicker": "Де зупинився", "title": "Будь-яка гра без налаштувань",
-            "sub": "останній запуск · зіграно · скриншот" },
+            "sub": "останній запуск · зіграно · скриншот",
+            "note": "Дійшов до фінального боса з 2-ї спроби — вчасно тиснути ухилення",
+            "controls": "LT — приціл · RT — постріл · Y — перекат" },
     "facts": [],
     "snapshot": null
   }
@@ -824,19 +847,20 @@ const LOCALES = [
 
 // Каталог публичной альфы. Поля соответствуют committed golden-эталонам.
 const CATALOG = [
-  { id: "2379780", name: "Balatro", status: "proven", cover: false, f: ["facts", "icons"] },
-  { id: "2215430", name: "Ghost of Tsushima DIRECTOR'S CUT", status: "proven", cover: false, f: ["facts", "icons"] },
-  { id: "1145350", name: "Hades II", status: "proven", cover: false, f: ["place", "facts", "icons"] },
-  { id: "1145360", name: "Hades", status: "proven", cover: false, f: ["facts", "icons"] },
-  { id: "413150", name: "Stardew Valley", status: "proven", cover: false, f: ["place", "facts", "icons"] },
-  { id: "588650", name: "Dead Cells", status: "proven", cover: false, f: ["facts", "icons"] },
-  { id: "504230", name: "Celeste", status: "proven", cover: false, f: ["place", "facts", "icons"] },
-  { id: "1091500", name: "Cyberpunk 2077", status: "proven", cover: false, f: ["facts", "icons"] },
-  { id: "108710", name: "Alan Wake", status: "proven", cover: false, f: ["place", "chapter", "facts"] },
+  { id: "2592160", name: "Dispatch", accent: "#88d2c6", status: "proven", cover: false, f: ["facts", "icons"] },
+  { id: "2379780", name: "Balatro", accent: "#e85d4a", status: "proven", cover: false, f: ["facts", "icons"] },
+  { id: "2215430", name: "Ghost of Tsushima DIRECTOR'S CUT", accent: "#d4553d", status: "proven", cover: false, f: ["facts", "icons"] },
+  { id: "1145350", name: "Hades II", accent: "#78d2a6", status: "proven", cover: false, f: ["place", "facts", "icons"] },
+  { id: "1145360", name: "Hades", accent: "#e0623c", status: "proven", cover: false, f: ["facts", "icons"] },
+  { id: "413150", name: "Stardew Valley", accent: "#e8b84b", status: "proven", cover: false, f: ["place", "facts", "icons"] },
+  { id: "588650", name: "Dead Cells", accent: "#dc4c68", status: "proven", cover: false, f: ["facts", "icons"] },
+  { id: "504230", name: "Celeste", accent: "#78a8ec", status: "proven", cover: false, f: ["place", "facts", "icons"] },
+  { id: "1091500", name: "Cyberpunk 2077", accent: "#f2dc38", status: "proven", cover: false, f: ["facts", "icons"] },
+  { id: "108710", name: "Alan Wake", accent: "#8faec4", status: "proven", cover: false, f: ["place", "chapter", "facts"] },
   { id: "1903340", name: "Clair Obscur: Expedition 33", status: "proven", f: ["place", "chapter", "objective", "facts"] },
-  { id: "1313140", name: "Cult of the Lamb", status: "proven", cover: false, f: ["facts", "icons"] },
+  { id: "1313140", name: "Cult of the Lamb", accent: "#c48fb0", status: "proven", cover: false, f: ["facts", "icons"] },
   { id: "2322010", name: "God of War Ragnarök", status: "proven", f: ["place", "objective", "facts", "icons", "rec"] },
-  { id: "4358690", name: "Graveyard Keeper 2", status: "check", cover: false, author: "@Guacam-Ole", f: ["facts"], facts: ["gk2.day", "gk2.grave", "gk2.church", "gk2.happy"] },
+  { id: "4358690", name: "Graveyard Keeper 2", accent: "#9c82bf", status: "check", cover: false, author: "@Guacam-Ole", f: ["facts"], facts: ["gk2.day", "gk2.grave", "gk2.church", "gk2.happy"] },
   { id: "990080", name: "Hogwarts Legacy", status: "pc", reason: "PC only: Oodle saves require native ooz, absent from Decky Python", f: ["deck_unavailable"] },
   { id: "367520", name: "Hollow Knight", status: "proven", f: ["place", "facts", "icons"] },
   { id: "2420110", name: "Horizon Forbidden West", status: "proven", f: ["place", "chapter", "facts"] },
@@ -855,7 +879,7 @@ const CATALOG = [
   { id: "646570", name: "Slay the Spire", status: "proven", f: ["place", "facts", "icons"] },
   { id: "2531310", name: "The Last of Us Part II Remastered", status: "proven", f: ["facts"] },
   { id: "391540", name: "UNDERTALE", status: "proven", f: ["place", "facts"] },
-  { id: "1659420", name: "Uncharted: Legacy of Thieves Collection", status: "proven", cover: false, f: ["chapter", "facts"] },
+  { id: "1659420", name: "Uncharted: Legacy of Thieves Collection", accent: "#c89a54", status: "proven", cover: false, f: ["chapter", "facts"] },
   { id: "2172010", name: "Until Dawn", status: "proven", f: ["place", "chapter", "facts", "icons", "people"] },
 ];
 

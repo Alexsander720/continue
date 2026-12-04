@@ -183,9 +183,9 @@ class LabelsParity(unittest.TestCase):
 
 
 class ReadersImport(unittest.TestCase):
-    def test_all_33_public_readers_importable(self):
-        self.assertEqual(len(PUBLIC_READERS), 33,
-                         f"Expected 33 public readers, found {len(PUBLIC_READERS)}: {PUBLIC_READERS}")
+    def test_all_34_public_readers_importable(self):
+        self.assertEqual(len(PUBLIC_READERS), 34,
+                         f"Expected 34 public readers, found {len(PUBLIC_READERS)}: {PUBLIC_READERS}")
         for name in PUBLIC_READERS:
             with self.subTest(reader=name):
                 mod = importlib.import_module(f"ddsaves.{name}")

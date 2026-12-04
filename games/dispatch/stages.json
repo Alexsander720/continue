@@ -1,0 +1,43 @@
+{
+  "appid": 2592160,
+  "stages": [
+    {
+      "path": "stages/stage_01",
+      "sha256": {
+        "Index.sav": "98388bb86335fe56cf169990c2f6f15ba1abce9baf6b358022acba7ef7e66058",
+        "SaveSlot0.sav": "ad1fe3452dec04c8a1b23fe79c7730a9c02df76f5a4068c3eebe87269883c38b"
+      }
+    },
+    {
+      "path": "stages/stage_02",
+      "sha256": {
+        "Index.sav": "c34985631e2b2feb7712a9e983780257cca8ebc8cf2587d7245177cc89ad4901",
+        "SaveSlot2.sav": "b0bad3916034d6d305319fba1a2d8d9889df9ded372da8d167040fee30ca2c8e"
+      }
+    },
+    {
+      "path": "stages/stage_03",
+      "sha256": {
+        "Index.sav": "b2ab53b441bbb8f2e006ea53ae4bb83a0c6695c0bdcafdfca8695206628bb880",
+        "SaveSlot1.sav": "a08476a2f2a5907820f162841e6c74e6617d6f6d2d89e5031b87c5ff4365cd5f"
+      }
+    },
+    {
+      "path": "stages/stage_04",
+      "sha256": {
+        "Index.sav": "d14525e3d13a1f275adc1945e4b50cb0f6dae60b39f859432feb6f27b8833d07",
+        "SaveSlot3.sav": "3ad33d4f6dff8433d26811ffae2b35b53c788234941199dccb01fb2890658045"
+      }
+    }
+  ],
+  "cross_checks": [
+    {
+      "path": "stages/crosscheck_hero",
+      "sha256": {
+        "Index.sav": "38eb0f923625feff73eb0dc7ed6a03b363856ec450905390347eeaffb1d27f19",
+        "SaveSlot0.sav": "1dc8205af82660284e31786930bc3c1a5ceb1a6708150a08a4ebd3757ebefba5"
+      },
+      "note": "Independent Hero-branch 100% completion save (SaveSlot0.sav); excluded from sequential primary proof"
+    }
+  ]
+}

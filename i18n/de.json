@@ -56,6 +56,13 @@
       "charm_slots": "Talisman-Plätze",
       "supplies": "Vorräte",
       "flowers": "Blumen"
+    },
+    "dispatch": {
+      "episodes": "Episoden",
+      "shifts": "Schichten",
+      "branch_rating": "Filialbewertung",
+      "dispatches": "Einsätze",
+      "hacks": "Hacks"
     }
   },
   "ui": {

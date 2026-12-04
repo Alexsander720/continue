@@ -56,6 +56,13 @@
       "charm_slots": "Ячейки оберегов",
       "supplies": "Припасы",
       "flowers": "Цветы"
+    },
+    "dispatch": {
+      "episodes": "Эпизоды",
+      "shifts": "Смены",
+      "branch_rating": "Рейтинг филиала",
+      "dispatches": "Вызовы",
+      "hacks": "Взломы"
     }
   },
   "ui": {
