@@ -9,7 +9,7 @@ updates have separate write paths; they are not part of save parsing.
 
 [`deck_saves.py`](../plugin/py_modules/deck_saves.py) dispatches an AppID to a
 reader through [`reader_sandbox.py`](../plugin/py_modules/reader_sandbox.py).
-There are 25 shipped public reader modules. Registry entries for alternate
+There are 37 shipped public reader modules. Registry entries for alternate
 AppIDs or absent modules do not add shipped readers.
 
 On SteamOS/Linux, when bubblewrap and a system Python are available, each card
@@ -210,3 +210,33 @@ An already sent request may complete. The local ID and parsed cache are excluded
 from tester report settings; raw responses and player handles are never retained.
 All four packaged icons are original authored silhouettes.
 [Setup, cache removal and limitations](tekken-wavu.md).
+
+## Opt-in local Wi-Fi LAN sync (`lan_sync.py`)
+
+Local LAN profile sync is off until the user explicitly starts a temporary
+one-time share session (180 s TTL, private/loopback/link-local IPv4 only,
+cross-site `Origin`/`Sec-Fetch-Site` rejected with 403, 5-attempt lockout,
+total per-request wall-clock deadline against slowloris/drip-feed clients).
+
+Protocol `continue-lan-v2` runs an ephemeral 2048-bit MODP Group 14
+Diffie-Hellman exchange mixed with `PBKDF2-HMAC-SHA256` (100,000 iterations)
+over the 6-digit PIN and both nonces. Both peers authenticate each other before
+any profile data is accepted, and the profile JSON is encrypted with a SHA-256
+CTR stream authenticated by HMAC-SHA256 (Encrypt-then-MAC). Passive Wi-Fi
+sniffers cannot decrypt profile notes or offline-crack the PIN; against an
+active on-LAN MITM attacker who intercepts the HTTP exchange, mutual
+authentication prevents injecting forged profiles without the PIN and PBKDF2
+slows offline guessing by 100,000x (far exceeding the 180 s session TTL). UDP
+discovery replies never include the PIN and are accepted only when the
+advertised host IP equals the UDP packet's sender IP. Only Resume Notes and
+Card Layouts are transferred — never SteamIDs, saves, API keys, or local paths.
+
+## Opt-in RetroAchievements (`local_trophies.py`)
+
+RetroAchievements is strictly disabled by default (`ra_enabled: false`). No
+network request is sent unless the user explicitly enables `ra_enabled`,
+stores local credentials via `set_ra_credentials` (saved locally in
+`DATA/ra_secret.json`, never exported in profile or LAN sync), and links a
+numeric `ra_game_id` in `DATA/non_steam_links.json`. Requests go only to
+`https://retroachievements.org/API/` with redirects blocked, bounded responses,
+and a 15-minute local cache with failure backoff.

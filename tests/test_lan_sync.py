@@ -140,23 +140,44 @@ class LanSyncTests(unittest.TestCase):
                 opener = lan_sync._lan_opener()
 
                 # Cross-site browser Origin header rejected with 403
-                req_csrf = urllib.request.Request(f"{base}/continue-lan/v1/challenge", headers={"Origin": "https://evil.example"})
+                req_csrf = urllib.request.Request(f"{base}/continue-lan/v2/challenge", headers={"Origin": "https://evil.example"})
                 with self.assertRaises(urllib.error.HTTPError) as ctx:
                     opener.open(req_csrf, timeout=3)
                 self.assertEqual(ctx.exception.code, 403)
                 ctx.exception.close()
 
-                # Nonce replay rejected (single-use)
-                with opener.open(f"{base}/continue-lan/v1/challenge", timeout=3) as r:
-                    nonce = json.loads(r.read().decode())["nonce"]
-                proof = lan_sync._compute_proof(sess.pin, nonce)
-                body = json.dumps({"nonce": nonce, "proof": proof, "preview": True}).encode()
-                with opener.open(urllib.request.Request(f"{base}/continue-lan/v1/profile", data=body, method="POST"), timeout=3) as r:
-                    self.assertEqual(r.status, 200)
-                with self.assertRaises(urllib.error.HTTPError) as ctx_rep:
-                    opener.open(urllib.request.Request(f"{base}/continue-lan/v1/profile", data=body, method="POST"), timeout=3)
-                self.assertEqual(ctx_rep.exception.code, 403)
-                ctx_rep.exception.close()
+                # Nonce replay rejected (single-use) AND wire response is encrypted (no plaintext note leaked)
+                ResumeNotes(str(src / "resume_notes.json")).set_entry("413150", "TOP_SECRET_LAN_NOTE_TEXT", "RB=parry")
+                sess_enc = lan_sync.LanShareSession(src, ttl_seconds=60, bind_host="127.0.0.1", display_host="127.0.0.1", advertise=False)
+                try:
+                    base_enc = f"http://{sess_enc.address}"
+                    with opener.open(f"{base_enc}/continue-lan/v2/challenge", timeout=3) as r:
+                        ch = json.loads(r.read().decode())
+                    nonce = ch["nonce"]
+                    s_pub = int(ch["dh_pub"], 16)
+                    c_nonce = "a1b2c3d4e5f60708a1b2c3d4e5f60708"
+                    c_priv, c_pub = lan_sync._dh_keypair()
+                    shared = pow(s_pub, c_priv, lan_sync._DH_P)
+                    k_c2s, _k_s2c, _k_enc, _k_mac = lan_sync._derive_session_keys(
+                        sess_enc.pin, nonce, c_nonce, c_pub, s_pub, shared
+                    )
+                    proof = lan_sync._client_proof(k_c2s, nonce, c_nonce)
+                    body = json.dumps({
+                        "nonce": nonce, "client_nonce": c_nonce,
+                        "dh_pub": f"{c_pub:x}", "proof": proof, "preview": True,
+                    }).encode()
+                    with opener.open(urllib.request.Request(f"{base_enc}/continue-lan/v2/profile", data=body, method="POST"), timeout=5) as r:
+                        self.assertEqual(r.status, 200)
+                        raw_resp = r.read().decode("utf-8")
+                        self.assertNotIn("TOP_SECRET_LAN_NOTE_TEXT", raw_resp)
+                        self.assertIn('"ciphertext"', raw_resp)
+                        self.assertIn('"server_proof"', raw_resp)
+                    with self.assertRaises(urllib.error.HTTPError) as ctx_rep:
+                        opener.open(urllib.request.Request(f"{base_enc}/continue-lan/v2/profile", data=body, method="POST"), timeout=3)
+                    self.assertEqual(ctx_rep.exception.code, 403)
+                    ctx_rep.exception.close()
+                finally:
+                    sess_enc.close()
 
                 # Brute-force lockout after MAX_PIN_ATTEMPTS wrong proofs
                 wrong_pin = "000000" if sess.pin != "000000" else "999999"
@@ -252,23 +273,20 @@ class LanSyncTests(unittest.TestCase):
             finally:
                 backend.close()
 
-    def test_udp_lan_discovery_qr_uri_and_no_pin_leak(self):
+    def test_udp_lan_discovery_anti_spoofing_mitm_and_drip_feed_deadline(self):
         import socket
-        import shutil
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
 
         # Pick an ephemeral free UDP port so tests never collide
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe_sock:
             probe_sock.bind(("127.0.0.1", 0))
             disc_port = probe_sock.getsockname()[1]
 
-        # continue-sync:// URI parses cleanly in validate_address
-        self.assertEqual(lan_sync.validate_address("continue-sync://127.0.0.1:54321"), ("127.0.0.1", 54321))
-        with self.assertRaises(ValueError):
-            lan_sync.validate_address("continue-sync://8.8.8.8:54321")
-
         with tempfile.TemporaryDirectory(prefix="lan_disc_") as td:
+            root = Path(td)
             sess = lan_sync.LanShareSession(
-                Path(td),
+                root,
                 ttl_seconds=60,
                 bind_host="127.0.0.1",
                 display_host="127.0.0.1",
@@ -289,21 +307,124 @@ class LanSyncTests(unittest.TestCase):
             peers_after = lan_sync.discover_lan_peers(timeout=0.35, port=disc_port, targets=("127.0.0.1",))
             self.assertEqual(peers_after, [])
 
-        # Verify pure-JS QR Version 3-L encoder in plugin/dist/index.js produces valid 29x29 matrix
-        node = shutil.which("node")
-        if node:
-            src = (ROOT / "plugin" / "dist" / "index.js").read_text(encoding="utf-8")
-            start = src.index("function buildQrV3L(")
-            end = src.index("function LanQrSvg(", start)
-            snippet = src[start:end] + """
-const mat = buildQrV3L("continue-sync://127.0.0.1:54321");
-if (mat.length !== 29 || mat.some(r => r.length !== 29 || r.some(c => c !== 0 && c !== 1))) process.exit(2);
-if (mat[0][0] !== 1 || mat[0][28] !== 1 || mat[28][0] !== 1 || mat[21][8] !== 1) process.exit(3);
-console.log("QR_OK");
-"""
-            proc = subprocess.run([node, "-e", snippet], capture_output=True, text=True, timeout=15)
-            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-            self.assertIn("QR_OK", proc.stdout)
+            # VERIFY-R7 #4(a): UDP discovery MUST reject spoofed address where advertised host != UDP peer_ip
+            spoof_ip = ".".join(("10", "99", "99", "99"))
+            spoof_stop = threading.Event()
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sp_sock:
+                sp_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                sp_sock.bind(("127.0.0.1", 0))
+                sp_port = sp_sock.getsockname()[1]
+                sp_sock.settimeout(0.1)
+
+                def _spoof_responder():
+                    while not spoof_stop.is_set():
+                        try:
+                            _d, peer = sp_sock.recvfrom(512)
+                        except OSError:
+                            continue
+                        reply = json.dumps({
+                            "magic": lan_sync.DISCOVERY_MAGIC,
+                            "protocol": lan_sync.PROTOCOL,
+                            "address": f"{spoof_ip}:54321",
+                            "device": "Continue-PC",
+                            "expires_in": 120,
+                        }).encode("utf-8")
+                        sp_sock.sendto(reply, peer)
+
+                t = threading.Thread(target=_spoof_responder, daemon=True)
+                t.start()
+                try:
+                    spoofed_peers = lan_sync.discover_lan_peers(timeout=0.45, port=sp_port, targets=("127.0.0.1",))
+                    self.assertEqual(spoofed_peers, [])
+                finally:
+                    spoof_stop.set()
+                    t.join(timeout=1.0)
+
+            # VERIFY-R7 #4(b): Active MITM server without PIN cannot forge server_proof or inject fake profile
+            _fake_priv, fake_pub = lan_sync._dh_keypair()
+
+            class _FakeMitmHandler(BaseHTTPRequestHandler):
+                def log_message(self, fmt, *args):
+                    pass
+
+                def _send(self, code, obj):
+                    raw = json.dumps(obj).encode("utf-8")
+                    self.send_response(code)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(raw)))
+                    self.end_headers()
+                    self.wfile.write(raw)
+
+                def do_GET(self):
+                    self._send(200, {
+                        "ok": True, "protocol": lan_sync.PROTOCOL,
+                        "nonce": "11223344556677881122334455667788",
+                        "dh_pub": f"{fake_pub:x}",
+                    })
+
+                def do_POST(self):
+                    n = int(self.headers.get("Content-Length", "0"))
+                    _ = self.rfile.read(n)
+                    # MITM has wrong PIN -> sends bogus server_proof/mac
+                    self._send(200, {
+                        "ok": True, "protocol": lan_sync.PROTOCOL,
+                        "sha256": "0" * 64,
+                        "ciphertext": "e30=",
+                        "mac": "0" * 64,
+                        "server_proof": "0" * 64,
+                    })
+
+            mitm_srv = HTTPServer(("127.0.0.1", 0), _FakeMitmHandler)
+            mitm_port = mitm_srv.server_port
+            mitm_t = threading.Thread(target=mitm_srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+            mitm_t.start()
+            dst_mitm = root / "dst_mitm"
+            dst_mitm.mkdir()
+            try:
+                res_mitm = lan_sync.receive_profile_from_lan(dst_mitm, f"127.0.0.1:{mitm_port}", "123456", dry_run=False)
+                self.assertFalse(res_mitm["ok"])
+                self.assertEqual(res_mitm["error"], "auth_failed")
+                self.assertFalse((dst_mitm / "resume_notes.json").exists())
+            finally:
+                mitm_srv.shutdown()
+                mitm_srv.server_close()
+
+            # VERIFY-R7 #8(b): Slowloris 1-byte drip-feed terminates within total request_deadline
+            drip_sess = lan_sync.LanShareSession(
+                root, ttl_seconds=30, bind_host="127.0.0.1", display_host="127.0.0.1",
+                advertise=False, request_deadline=0.8,
+            )
+            try:
+                t0 = time.monotonic()
+                with socket.create_connection(("127.0.0.1", drip_sess.port), timeout=2.0) as s:
+                    s.settimeout(0.5)
+                    closed = False
+                    for ch in b"GET /continue-lan/v2/challenge HTTP/1.1\r\nHost: x\r\n\r\n":
+                        try:
+                            s.sendall(bytes([ch]))
+                        except OSError:
+                            closed = True
+                            break
+                        time.sleep(0.15)
+                        if time.monotonic() - t0 > 2.2:
+                            break
+                    if not closed:
+                        try:
+                            data = s.recv(64)
+                            closed = (data == b"")
+                        except OSError:
+                            closed = True
+                elapsed = time.monotonic() - t0
+                self.assertTrue(closed, "Drip-feed connection was not terminated by request_deadline")
+                self.assertLess(elapsed, 2.5)
+            finally:
+                drip_sess.close()
+
+        # VERIFY-R7 #7: Unused QR gimmick removed from plugin/dist/index.js
+        idx_src = (ROOT / "plugin" / "dist" / "index.js").read_text(encoding="utf-8")
+        self.assertNotIn("function LanQrSvg(", idx_src)
+        self.assertNotIn("function buildQrV3L(", idx_src)
+        self.assertIn("lan_share_discover", idx_src)
 
 
 if __name__ == "__main__":

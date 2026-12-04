@@ -1153,13 +1153,13 @@ Object.assign(I18N["de"], {trophies_label:"Trophäen",trophies_earned:"Freigesch
 Object.assign(I18N["es"], {trophies_label:"Trofeos",trophies_earned:"Obtenidos",trophies_locked:"Pendientes",trophies_hidden:"Trofeo oculto",trophies_show_hidden:"Mostrar ocultos",trophies_hide_hidden:"Ocultar spoilers",trophies_empty:"Aún no hay trofeos desbloqueados",trophies_loading:"Cargando trofeos…",trophies_error:"No se pudieron cargar los trofeos",trophy_platinum:"Platino",trophy_gold:"Oro",trophy_silver:"Plata",trophy_bronze:"Bronce"});
 Object.assign(I18N["pt-br"], {trophies_label:"Troféus",trophies_earned:"Conquistados",trophies_locked:"Bloqueados",trophies_hidden:"Troféu oculto",trophies_show_hidden:"Mostrar ocultos",trophies_hide_hidden:"Ocultar spoilers",trophies_empty:"Nenhum troféu conquistado ainda",trophies_loading:"Carregando troféus…",trophies_error:"Não foi possível carregar os troféus",trophy_platinum:"Platina",trophy_gold:"Ouro",trophy_silver:"Prata",trophy_bronze:"Bronze"});
 Object.assign(I18N["zh-cn"], {trophies_label:"奖杯",trophies_earned:"已获得",trophies_locked:"未获得",trophies_hidden:"隐藏奖杯",trophies_show_hidden:"显示隐藏",trophies_hide_hidden:"隐藏剧透",trophies_empty:"尚未解锁任何奖杯",trophies_loading:"正在加载奖杯…",trophies_error:"无法加载奖杯列表",trophy_platinum:"白金",trophy_gold:"黄金",trophy_silver:"白银",trophy_bronze:"青铜"});
-Object.assign(I18N["en"], {lan_scan_btn:"Scan LAN",lan_scan_none:"No sharing Continue? device found on Wi-Fi.",lan_qr_hint:"Address QR (PIN stays private)",card_preset_compact:"Compact",card_preset_story:"Story focus",card_preset_completionist:"Completionist"});
-Object.assign(I18N["ru"], {lan_scan_btn:"Найти в Wi-Fi",lan_scan_none:"В локальной Wi-Fi сети не найдено активной раздачи Continue?.",lan_qr_hint:"QR адреса (PIN не зашит)",card_preset_compact:"Компактный",card_preset_story:"Фокус на сюжете",card_preset_completionist:"На 100%"});
-Object.assign(I18N["uk"], {lan_scan_btn:"Знайти в Wi-Fi",lan_scan_none:"У локальній Wi-Fi мережі не знайдено активної роздачі Continue?.",lan_qr_hint:"QR адреси (PIN не зашитий)",card_preset_compact:"Компактний",card_preset_story:"Фокус на сюжеті",card_preset_completionist:"На 100%"});
-Object.assign(I18N["de"], {lan_scan_btn:"WLAN scannen",lan_scan_none:"Kein teilendes Continue?-Gerät im WLAN gefunden.",lan_qr_hint:"Adress-QR (PIN bleibt privat)",card_preset_compact:"Kompakt",card_preset_story:"Story-Fokus",card_preset_completionist:"Komplett"});
-Object.assign(I18N["es"], {lan_scan_btn:"Buscar en Wi-Fi",lan_scan_none:"No se encontró ningún dispositivo Continue? compartiendo en Wi-Fi.",lan_qr_hint:"QR de dirección (el PIN es privado)",card_preset_compact:"Compacto",card_preset_story:"Enfoque historia",card_preset_completionist:"100%"});
-Object.assign(I18N["pt-br"], {lan_scan_btn:"Buscar no Wi-Fi",lan_scan_none:"Nenhum dispositivo Continue? compartilhando no Wi-Fi.",lan_qr_hint:"QR do endereço (PIN privado)",card_preset_compact:"Compacto",card_preset_story:"Foco na história",card_preset_completionist:"100%"});
-Object.assign(I18N["zh-cn"], {lan_scan_btn:"扫描局域网",lan_scan_none:"未在局域网中找到正在分享的 Continue? 设备。",lan_qr_hint:"地址二维码（不含 PIN）",card_preset_compact:"精简",card_preset_story:"剧情优先",card_preset_completionist:"全收集"});
+Object.assign(I18N["en"], {lan_scan_btn:"Scan LAN",lan_scan_none:"No sharing Continue? device found on Wi-Fi.",card_preset_compact:"Compact",card_preset_story:"Story focus",card_preset_completionist:"Completionist"});
+Object.assign(I18N["ru"], {lan_scan_btn:"Найти в Wi-Fi",lan_scan_none:"В локальной Wi-Fi сети не найдено активной раздачи Continue?.",card_preset_compact:"Компактный",card_preset_story:"Фокус на сюжете",card_preset_completionist:"На 100%"});
+Object.assign(I18N["uk"], {lan_scan_btn:"Знайти в Wi-Fi",lan_scan_none:"У локальній Wi-Fi мережі не знайдено активної роздачі Continue?.",card_preset_compact:"Компактний",card_preset_story:"Фокус на сюжете",card_preset_completionist:"На 100%"});
+Object.assign(I18N["de"], {lan_scan_btn:"WLAN scannen",lan_scan_none:"Kein teilendes Continue?-Gerät im WLAN gefunden.",card_preset_compact:"Kompakt",card_preset_story:"Story-Fokus",card_preset_completionist:"Komplett"});
+Object.assign(I18N["es"], {lan_scan_btn:"Buscar en Wi-Fi",lan_scan_none:"No se encontró ningún dispositivo Continue? compartiendo en Wi-Fi.",card_preset_compact:"Compacto",card_preset_story:"Enfoque historia",card_preset_completionist:"100%"});
+Object.assign(I18N["pt-br"], {lan_scan_btn:"Buscar no Wi-Fi",lan_scan_none:"Nenhum dispositivo Continue? compartilhando no Wi-Fi.",card_preset_compact:"Compacto",card_preset_story:"Foco na história",card_preset_completionist:"100%"});
+Object.assign(I18N["zh-cn"], {lan_scan_btn:"扫描局域网",lan_scan_none:"未在局域网中找到正在分享的 Continue? 设备。",card_preset_compact:"精简",card_preset_story:"剧情优先",card_preset_completionist:"全收集"});
 Object.assign(I18N["en"], {universal_next_achievement:"Next: {0}",universal_auto_controls:"Steam Input: {0}"});
 Object.assign(I18N["ru"], {universal_next_achievement:"Дальше: {0}",universal_auto_controls:"Steam Input: {0}"});
 Object.assign(I18N["uk"], {universal_next_achievement:"Далі: {0}",universal_auto_controls:"Steam Input: {0}"});
@@ -3455,83 +3455,6 @@ function lanErrText(code) {
   if (code === "profile_changed") return t("profile_changed");
   return t("profile_failed");
 }
-// Pure-JS ISO/IEC 18004 QR Version 3-L (29x29, up to 53 UTF-8 bytes) for LAN address pairing (PIN never encoded).
-function buildQrV3L(text) {
-  const bytes = Array.from(new TextEncoder().encode(String(text || ""))).slice(0, 53);
-  const bits = [];
-  const push = (v, n) => { for (let i = n - 1; i >= 0; i--) bits.push((v >> i) & 1); };
-  push(4, 4); push(bytes.length, 8);
-  for (const b of bytes) push(b, 8);
-  push(0, Math.min(4, 440 - bits.length));
-  while (bits.length % 8) bits.push(0);
-  const data = [];
-  for (let i = 0; i < bits.length; i += 8) {
-    let v = 0; for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j]; data.push(v);
-  }
-  for (let p = 0; data.length < 55; p++) data.push(p % 2 ? 0x11 : 0xec);
-  const gfMul = (a, b) => { let r = 0; for (let i = 0; i < 8; i++) { if (b & 1) r ^= a; const hi = a & 0x80; a = (a << 1) & 0xff; if (hi) a ^= 0x1d; b >>= 1; } return r; };
-  let gen = [1], alpha = 1;
-  for (let i = 0; i < 15; i++) {
-    const next = new Array(gen.length + 1).fill(0);
-    for (let j = 0; j < gen.length; j++) { next[j] ^= gen[j]; next[j + 1] ^= gfMul(gen[j], alpha); }
-    gen = next; alpha = gfMul(alpha, 2);
-  }
-  const ecc = new Array(15).fill(0);
-  for (const b of data) {
-    const f = b ^ ecc.shift(); ecc.push(0);
-    for (let j = 0; j < 15; j++) ecc[j] ^= gfMul(gen[j + 1], f);
-  }
-  const code = data.concat(ecc), N = 29;
-  const mat = Array.from({ length: N }, () => new Array(N).fill(null));
-  const set = (r, c, v) => { if (r >= 0 && r < N && c >= 0 && c < N) mat[r][c] = v ? 1 : 0; };
-  const finder = (r0, c0) => {
-    for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) {
-      const inside = r >= 0 && r <= 6 && c >= 0 && c <= 6;
-      const dark = inside && (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4));
-      set(r0 + r, c0 + c, dark);
-    }
-  };
-  finder(0, 0); finder(0, 22); finder(22, 0);
-  for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) set(22 + r, 22 + c, Math.max(Math.abs(r), Math.abs(c)) !== 1);
-  for (let i = 8; i <= 20; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
-  set(21, 8, 1);
-  const fmt = 0x77c4; // ECC-L, mask 0
-  const f1 = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
-  const f2 = [[28,8],[27,8],[26,8],[25,8],[24,8],[23,8],[22,8],[8,21],[8,22],[8,23],[8,24],[8,25],[8,26],[8,27],[8,28]];
-  for (let i = 0; i < 15; i++) {
-    const bit = (fmt >> (14 - i)) & 1;
-    set(f1[i][0], f1[i][1], bit); set(f2[i][0], f2[i][1], bit);
-  }
-  let bi = 0;
-  for (let right = N - 1; right >= 1; right -= 2) {
-    if (right === 6) right = 5;
-    const up = ((right + 1) & 2) === 0;
-    for (let step = 0; step < N; step++) {
-      const r = up ? N - 1 - step : step;
-      for (let dx = 0; dx < 2; dx++) {
-        const c = right - dx;
-        if (mat[r][c] !== null) continue;
-        const bit = bi < code.length * 8 ? (code[bi >> 3] >> (7 - (bi & 7))) & 1 : 0;
-        bi++;
-        mat[r][c] = bit ^ (((r + c) & 1) === 0 ? 1 : 0);
-      }
-    }
-  }
-  return mat;
-}
-function LanQrSvg({ address }) {
-  const clean = safeLanAddr(address);
-  if (!clean) return null;
-  const mat = buildQrV3L("continue-sync://" + clean);
-  let d = "";
-  for (let r = 0; r < mat.length; r++) for (let c = 0; c < mat.length; c++) if (mat[r][c]) d += `M${c + 2},${r + 2}h1v1h-1z`;
-  return h("div", { style: { display: "inline-flex", flexDirection: "column", alignItems: "center", gap: "4px", marginTop: "6px" } },
-    h("svg", { width: 108, height: 108, viewBox: "0 0 33 33", role: "img", "aria-label": t("lan_qr_hint"),
-      style: { background: "#fff", borderRadius: "6px", display: "block" } },
-      h("rect", { width: 33, height: 33, fill: "#fff" }),
-      h("path", { d, fill: "#0b1016" })),
-    h("span", { style: { fontSize: "10px", color: "#9fb0c2" } }, t("lan_qr_hint")));
-}
 function ProfileSyncControls({ pcStyle = false } = {}) {
   useLanguage();
   const [busy, setBusy] = useState(false);
@@ -3716,8 +3639,7 @@ function ProfileSyncControls({ pcStyle = false } = {}) {
         lanShare?.active ? mkBtn(t("lan_stop"), doLanStop) : mkBtn(t("lan_share"), doLanStart),
         mkBtn(t("lan_receive"), () => { setLanOpen(o => !o); setLanPreview(null); })),
       lanShare?.active ? h("div", { className: "cps-status", role: "status" },
-        h("div", null, t("lan_sharing_info", safeLanAddr(lanShare.address), safeLanPin(lanShare.pin), safeCount(lanShare.expires_in))),
-        h(LanQrSvg, { address: lanShare.address })) : null,
+        h("div", null, t("lan_sharing_info", safeLanAddr(lanShare.address), safeLanPin(lanShare.pin), safeCount(lanShare.expires_in)))) : null,
       lanOpen ? h("div", { style: { marginTop: "10px" } },
         h(DFL.Focusable, { className: "cps-choices", "flow-children": "row", style: { marginBottom: "8px" } },
           mkBtn(t("lan_scan_btn"), doLanDiscover),
@@ -3742,8 +3664,7 @@ function ProfileSyncControls({ pcStyle = false } = {}) {
     h(DFL.PanelSectionRow, null, h(DFL.ButtonItem, { layout: "below", disabled: busy,
       onClick: lanShare?.active ? doLanStop : doLanStart }, lanShare?.active ? t("lan_stop") : t("lan_share"))),
     lanShare?.active ? h(DFL.PanelSectionRow, null, h("div", { role: "status", style: { fontSize: "12px", lineHeight: "1.4", color: "#cfe0f0" } },
-      h("div", null, t("lan_sharing_info", safeLanAddr(lanShare.address), safeLanPin(lanShare.pin), safeCount(lanShare.expires_in))),
-      h(LanQrSvg, { address: lanShare.address }))) : null,
+      h("div", null, t("lan_sharing_info", safeLanAddr(lanShare.address), safeLanPin(lanShare.pin), safeCount(lanShare.expires_in))))) : null,
     h(DFL.PanelSectionRow, null, h(DFL.ButtonItem, { layout: "below", disabled: busy,
       onClick: () => { setLanOpen(o => !o); setLanPreview(null); } }, t("lan_receive"))),
     lanOpen ? h(React.Fragment, null,
