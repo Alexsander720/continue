@@ -78,6 +78,9 @@ I18N = {
         "controls_label": "Управление / подсказки",
         "controls_placeholder": "LT/RT — прицел/выстрел…",
         "universal_screenshot_label": "Скриншоты Steam",
+        "emu_platform_label": "Эмулятор",
+        "emu_save_slots_label": "Сохранений",
+        "emu_save_detail_label": "Детали сейва",
     },
     "en": {
         "months": ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"),
@@ -144,6 +147,9 @@ I18N = {
         "controls_label": "Controls / keybinds",
         "controls_placeholder": "LT/RT — aim/fire…",
         "universal_screenshot_label": "Steam screenshots",
+        "emu_platform_label": "Emulator",
+        "emu_save_slots_label": "Saves",
+        "emu_save_detail_label": "Save detail",
     },
     "uk": {
         "months": ("січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"),
@@ -210,6 +216,9 @@ I18N = {
         "controls_label": "Управління / підказки",
         "controls_placeholder": "LT/RT — приціл/стріл…",
         "universal_screenshot_label": "Скриншоти Steam",
+        "emu_platform_label": "Емулятор",
+        "emu_save_slots_label": "Збережень",
+        "emu_save_detail_label": "Деталі сейву",
     },
     "de": {
         "months": ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"),
@@ -276,6 +285,9 @@ I18N = {
         "controls_label": "Steuerung / Tasten",
         "controls_placeholder": "LT/RT — Zielen/Schießen…",
         "universal_screenshot_label": "Steam-Screenshots",
+        "emu_platform_label": "Emulator",
+        "emu_save_slots_label": "Spielstände",
+        "emu_save_detail_label": "Speicherdetails",
     },
     "es": {
         "months": ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"),
@@ -342,6 +354,9 @@ I18N = {
         "controls_label": "Controles / teclas",
         "controls_placeholder": "LT/RT — apuntar/disparar…",
         "universal_screenshot_label": "Capturas de Steam",
+        "emu_platform_label": "Emulador",
+        "emu_save_slots_label": "Partidas",
+        "emu_save_detail_label": "Detalle",
     },
     "pt-br": {
         "months": ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"),
@@ -408,6 +423,9 @@ I18N = {
         "controls_label": "Controles / teclas",
         "controls_placeholder": "LT/RT — mirar/atirar…",
         "universal_screenshot_label": "Capturas do Steam",
+        "emu_platform_label": "Emulador",
+        "emu_save_slots_label": "Saves",
+        "emu_save_detail_label": "Detalhes do save",
     },
     "zh-cn": {
         "months": ("1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"),
@@ -474,6 +492,9 @@ I18N = {
         "controls_label": "操控 / 按键",
         "controls_placeholder": "LT/RT — 瞄准/射击…",
         "universal_screenshot_label": "Steam 截图",
+        "emu_platform_label": "模拟器",
+        "emu_save_slots_label": "存档数",
+        "emu_save_detail_label": "存档详情",
     },
 }
 

@@ -1,0 +1,333 @@
+"""Unit, integration, and security tests for Non-Steam shortcut resolver and emulator save readers."""
+from __future__ import annotations
+
+import asyncio
+import importlib.util
+import json
+import logging
+import os
+import struct
+import sys
+import tempfile
+import time
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+PY_MODS = ROOT / "plugin" / "py_modules"
+if str(PY_MODS) not in sys.path:
+    sys.path.insert(0, str(PY_MODS))
+
+
+def _build_bvdf_shortcuts(items: list[dict]) -> bytes:
+    """Construct a valid Steam binary shortcuts.vdf payload."""
+    out = bytearray()
+    out.append(0x00)
+    out.extend(b"shortcuts\x00")
+    for idx, item in enumerate(items):
+        out.append(0x00)
+        out.extend(str(idx).encode("ascii") + b"\x00")
+        for k, v in item.items():
+            if isinstance(v, int):
+                out.append(0x02)
+                out.extend(k.encode("utf-8") + b"\x00")
+                out.extend(struct.pack("<I", v & 0xFFFFFFFF))
+            elif isinstance(v, str):
+                out.append(0x01)
+                out.extend(k.encode("utf-8") + b"\x00")
+                out.extend(v.encode("utf-8") + b"\x00")
+            elif isinstance(v, list):
+                out.append(0x00)
+                out.extend(k.encode("utf-8") + b"\x00")
+                for ti, tv in enumerate(v):
+                    out.append(0x01)
+                    out.extend(str(ti).encode("ascii") + b"\x00")
+                    out.extend(tv.encode("utf-8") + b"\x00")
+                out.append(0x08)
+        out.append(0x08)
+    out.append(0x08)
+    out.append(0x08)
+    return bytes(out)
+
+
+def _build_param_sfo(fields: dict[str, str | int]) -> bytes:
+    """Construct a valid Sony PARAM.SFO binary buffer."""
+    items = sorted(fields.items())
+    header_size = 20
+    index_size = len(items) * 16
+    keys_buf = bytearray()
+    data_buf = bytearray()
+    index_entries = []
+    for key, val in items:
+        k_off = len(keys_buf)
+        keys_buf.extend(key.encode("ascii") + b"\x00")
+        d_off = len(data_buf)
+        if isinstance(val, int):
+            d_fmt = 0x0404
+            raw = struct.pack("<I", val & 0xFFFFFFFF)
+            d_len = 4
+            d_max = 4
+        else:
+            d_fmt = 0x0204
+            raw = val.encode("utf-8") + b"\x00"
+            d_len = len(raw)
+            d_max = ((d_len + 3) // 4) * 4
+            raw = raw.ljust(d_max, b"\x00")
+        data_buf.extend(raw)
+        index_entries.append((k_off, d_fmt, d_len, d_max, d_off))
+    key_table_start = header_size + index_size
+    while (key_table_start + len(keys_buf)) % 4 != 0:
+        keys_buf.append(0)
+    data_table_start = key_table_start + len(keys_buf)
+    out = bytearray()
+    out.extend(b"\x00PSF")
+    out.extend(struct.pack("<IIII", 0x00000101, key_table_start, data_table_start, len(items)))
+    for entry in index_entries:
+        out.extend(struct.pack("<HHIII", *entry))
+    out.extend(keys_buf)
+    out.extend(data_buf)
+    return bytes(out)
+
+
+class NonSteamAndEmulatorsTests(unittest.TestCase):
+    def test_shortcuts_vdf_parser_and_malformed_guards(self):
+        import non_steam_resolver as nsr
+
+        raw = _build_bvdf_shortcuts([
+            {
+                "appid": 2167188643,
+                "AppName": "DEATH STRANDING DIRECTOR'S CUT (Epic)",
+                "Exe": '"/fake/secret_user/EpicGamesLauncher.exe"',
+                "LaunchOptions": "com.epicgames.launcher://apps/test",
+                "tags": ["Epic"],
+            },
+            {
+                "appid": 3100000001,
+                "AppName": "Demon's Souls",
+                "Exe": '"/opt/rpcs3/rpcs3.AppImage"',
+                "LaunchOptions": "--no-gui /roms/ps3/BLUS30443/PS3_GAME/USRDIR/EBOOT.BIN",
+                "tags": ["PS3"],
+            },
+        ])
+        entries = nsr.parse_shortcuts_vdf(raw)
+        self.assertEqual(len(entries), 2)
+        self.assertEqual(entries[0]["appid"], 2167188643)
+        self.assertEqual(entries[1]["appid"], 3100000001)
+
+        # Malformed / truncated / oversized inputs fail closed cleanly
+        for bad in (b"", b"\x00\x01", b"\xff" * 64, b"\x00a\x00" * 50, b"x" * (5 * 1024 * 1024)):
+            self.assertEqual(nsr.parse_shortcuts_vdf(bad), [])
+
+    def test_resolve_non_steam_epic_gog_and_emulators_no_path_leak(self):
+        import non_steam_resolver as nsr
+
+        with tempfile.TemporaryDirectory(prefix="nsr_test_") as td:
+            ud = Path(td) / "userdata"
+            cfg = ud / "12345678" / "config"
+            cfg.mkdir(parents=True)
+            vdf = _build_bvdf_shortcuts([
+                {
+                    "appid": 2900000001,
+                    "AppName": "Cyberpunk 2077 (GOG)",
+                    "Exe": '"/opt/secret_alice/GOG/Cyberpunk/bin/Cyberpunk2077.exe"',
+                    "LaunchOptions": "--gog-galaxy",
+                    "tags": ["GOG"],
+                },
+                {
+                    "appid": 2900000002,
+                    "AppName": "Uncharted: Drake's Fortune",
+                    "Exe": '"/opt/secret_alice/emulators/shadPS4.exe"',
+                    "LaunchOptions": "/opt/secret_alice/roms/CUSA02344/eboot.bin",
+                    "tags": ["PS4"],
+                },
+                {
+                    "appid": 2900000003,
+                    "AppName": "Shadow of the Colossus",
+                    "Exe": '"/opt/secret_alice/PCSX2/pcsx2-qt.exe"',
+                    "LaunchOptions": "/roms/SLUS-21287.iso",
+                    "tags": ["PS2"],
+                },
+            ])
+            (cfg / "shortcuts.vdf").write_bytes(vdf)
+
+            known = {1091500, 1850570, 367520}
+            cp = nsr.resolve_shortcut(2900000001, userdata_dirs=[ud], known_reader_appids=known)
+            self.assertTrue(cp["is_non_steam"])
+            self.assertEqual(cp["matched_reader_appid"], 1091500)
+            self.assertEqual(cp["store"], "gog")
+            self.assertIsNone(cp["emulator"])
+            self.assertNotIn("secret_alice", json.dumps(cp))
+            self.assertNotIn("12345678", json.dumps(cp))
+
+            ps4 = nsr.resolve_shortcut(2900000002, userdata_dirs=[ud], known_reader_appids=known)
+            self.assertTrue(ps4["is_non_steam"])
+            self.assertEqual(ps4["emulator"], "shadps4")
+            self.assertEqual(ps4["title_id"], "CUSA02344")
+            self.assertIsNone(ps4["matched_reader_appid"])
+            self.assertNotIn("secret_alice", json.dumps(ps4))
+
+            ps2 = nsr.resolve_shortcut(2900000003, userdata_dirs=[ud], known_reader_appids=known)
+            self.assertEqual(ps2["emulator"], "pcsx2")
+            self.assertEqual(ps2["title_id"], "SLUS-21287")
+            self.assertNotIn("secret_alice", json.dumps(ps2))
+
+    def test_user_links_atomic_persistence_and_validation(self):
+        import non_steam_resolver as nsr
+
+        with tempfile.TemporaryDirectory(prefix="nsr_links_") as td:
+            data_dir = Path(td)
+            res = nsr.set_user_link(
+                data_dir, 2167188643,
+                {"reader_appid": 1850570, "emulator": "rpcs3", "title_id": "BLUS30443", "ra_game_id": 1234},
+            )
+            self.assertTrue(res["ok"])
+            loaded = nsr.load_user_links(data_dir)
+            self.assertEqual(loaded["2167188643"]["title_id"], "BLUS30443")
+            self.assertEqual(loaded["2167188643"]["ra_game_id"], 1234)
+
+            # Invalid inputs rejected
+            with self.assertRaises(ValueError):
+                nsr.set_user_link(data_dir, 2167188643, {"emulator": "../evil"})
+            with self.assertRaises(ValueError):
+                nsr.set_user_link(data_dir, 2167188643, {"title_id": "../../etc/passwd"})
+            with self.assertRaises(ValueError):
+                nsr.set_user_link(data_dir, -1, {"emulator": "rpcs3"})
+
+            # Clear removes entry cleanly
+            nsr.set_user_link(data_dir, 2167188643, None)
+            self.assertEqual(nsr.load_user_links(data_dir), {})
+
+    def test_param_sfo_and_emulator_save_readers(self):
+        import emulator_saves as es
+
+        # Corrupt inputs fail closed
+        for bad in (b"", b"NOPE" * 10, b"\x00PSF" + b"\xff" * 40):
+            self.assertEqual(es.parse_param_sfo(bad), {})
+
+        sfo = _build_param_sfo({
+            "TITLE": "Demon's Souls",
+            "SUB_TITLE": "Boletarian Palace 1-2",
+            "DETAIL": "Soul Level 24 · Playtime 08:15",
+            "PARENTAL_LEVEL": 7,
+        })
+        parsed = es.parse_param_sfo(sfo)
+        self.assertEqual(parsed["TITLE"], "Demon's Souls")
+        self.assertEqual(parsed["SUB_TITLE"], "Boletarian Palace 1-2")
+        self.assertEqual(parsed["PARENTAL_LEVEL"], 7)
+
+        with tempfile.TemporaryDirectory(prefix="emu_saves_") as td:
+            root = Path(td)
+            # RPCS3 save slot
+            rpcs3_dir = root / "rpcs3"
+            slot = rpcs3_dir / "BLUS30443-AUTOSAVE"
+            slot.mkdir(parents=True)
+            (slot / "PARAM.SFO").write_bytes(sfo)
+
+            res = es.read_emulator_save("rpcs3", title_id="BLUS30443", roots_override={"rpcs3": [rpcs3_dir]})
+            self.assertIsNotNone(res)
+            self.assertEqual(res["save"]["place"], "Boletarian Palace 1-2")
+            self.assertEqual(res["sub"], "RPCS3 (PS3)")
+            self.assertNotIn(td, json.dumps(res))
+
+            # shadPS4 nested sce_sys/param.sfo
+            ps4_dir = root / "shadps4"
+            ps4_slot = ps4_dir / "CUSA02344" / "save01" / "sce_sys"
+            ps4_slot.mkdir(parents=True)
+            (ps4_slot / "param.sfo").write_bytes(_build_param_sfo({
+                "TITLE": "Uncharted 2",
+                "SUB_TITLE": "Chapter 6: Desperate Times",
+                "DETAIL": "Treasures: 18/100",
+            }))
+            res_ps4 = es.read_emulator_save("shadps4", title_id="CUSA02344", roots_override={"shadps4": [ps4_dir]})
+            self.assertIsNotNone(res_ps4)
+            self.assertEqual(res_ps4["save"]["place"], "Chapter 6: Desperate Times")
+            self.assertNotIn(td, json.dumps(res_ps4))
+
+            # PCSX2 savestate by PS2 serial
+            ps2_dir = root / "pcsx2"
+            ps2_dir.mkdir(parents=True)
+            (ps2_dir / "SLUS-21287 (01234567).01.p2s").write_bytes(b"PCSX2STATE")
+            res_ps2 = es.read_emulator_save("pcsx2", title_id="SLUS-21287", roots_override={"pcsx2": [ps2_dir]})
+            self.assertIsNotNone(res_ps2)
+            self.assertEqual(res_ps2["save"]["progress"]["slot_count"], 1)
+            self.assertNotIn(td, json.dumps(res_ps2))
+
+            # PPSSPP PARAM.SFO
+            psp_dir = root / "ppsspp" / "ULUS105660000"
+            psp_dir.mkdir(parents=True)
+            (psp_dir / "PARAM.SFO").write_bytes(_build_param_sfo({
+                "TITLE": "Persona 3 Portable",
+                "SAVEDATA_TITLE": "Tartarus Floor 42",
+                "DETAIL": "Day 06/18",
+            }))
+            res_psp = es.read_emulator_save("ppsspp", title_id="ULUS10566", roots_override={"ppsspp": [root / "ppsspp"]})
+            self.assertIsNotNone(res_psp)
+            self.assertEqual(res_psp["save"]["place"], "Tartarus Floor 42")
+            self.assertNotIn(td, json.dumps(res_psp))
+
+    def test_plugin_rpc_and_get_card_non_steam_routing(self):
+        plugin_dir = ROOT / "plugin"
+        if str(plugin_dir) not in sys.path:
+            sys.path.insert(0, str(plugin_dir))
+
+        with tempfile.TemporaryDirectory(prefix="nsr_plugin_") as td:
+            temporary = Path(td)
+            decky = types.ModuleType("decky")
+            decky.DECKY_PLUGIN_RUNTIME_DIR = str(temporary)
+            decky.logger = logging.getLogger("test-nsr-plugin")
+            aiohttp = types.ModuleType("aiohttp")
+            aiohttp.ClientSession = lambda *a, **k: (_ for _ in ()).throw(OSError("offline"))
+            aiohttp.ClientTimeout = lambda *a, **k: None
+            old_decky = sys.modules.get("decky")
+            old_aiohttp = sys.modules.get("aiohttp")
+            sys.modules["decky"] = decky
+            sys.modules["aiohttp"] = aiohttp
+            try:
+                spec = importlib.util.spec_from_file_location("test_nsr_main", plugin_dir / "main.py")
+                main_mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(main_mod)
+                main_mod.DATA = str(temporary)
+                plugin = main_mod.Plugin()
+
+                async def _exercise():
+                    await plugin._main()
+                    bad = await plugin.set_non_steam_link("bad", {"emulator": "rpcs3"})
+                    self.assertFalse(bad["ok"])
+                    saved = await plugin.set_non_steam_link(2900000099, {"emulator": "rpcs3", "title_id": "BLUS30443"})
+                    self.assertTrue(saved["ok"])
+                    got = await plugin.get_non_steam_link(2900000099, "Demon's Souls")
+                    self.assertTrue(got["ok"])
+                    self.assertEqual(got["resolved"]["emulator"], "rpcs3")
+                    self.assertEqual(got["resolved"]["title_id"], "BLUS30443")
+
+                    rpcs3_dir = temporary / "rpcs3_saves"
+                    slot = rpcs3_dir / "BLUS30443-SLOT0"
+                    slot.mkdir(parents=True)
+                    (slot / "PARAM.SFO").write_bytes(_build_param_sfo({
+                        "TITLE": "Demon's Souls",
+                        "SUB_TITLE": "Shrine of Storms 4-1",
+                        "DETAIL": "SL 35",
+                    }))
+                    with mock.patch.dict(os.environ, {"CONTINUE_EMU_RPCS3_DIR": str(rpcs3_dir)}):
+                        card = await plugin.get_card(2900000099, "Demon's Souls")
+                    self.assertEqual(card["progress_state"], "ready")
+                    self.assertEqual(card["block"]["title"], "Shrine of Storms 4-1")
+                    self.assertNotIn(td, json.dumps(card))
+                    await plugin._unload()
+
+                asyncio.run(_exercise())
+            finally:
+                if old_decky is None:
+                    sys.modules.pop("decky", None)
+                else:
+                    sys.modules["decky"] = old_decky
+                if old_aiohttp is None:
+                    sys.modules.pop("aiohttp", None)
+                else:
+                    sys.modules["aiohttp"] = old_aiohttp
+
+
+if __name__ == "__main__":
+    unittest.main()

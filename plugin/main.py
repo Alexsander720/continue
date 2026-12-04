@@ -801,7 +801,37 @@ class Plugin:
                     "standalone": self._is_standalone()}
         hub = None if self._is_standalone() else (self._hub_index().get("cards") or {}).get(str(appid))
         save_id = int((hub or {}).get("alias_of") or appid)   # копия с ПК — сейв тот же, что у своего ярлыка
+        shortcut_info = None
+        if save_id not in deck_saves.READERS:
+            try:
+                import non_steam_resolver
+                shortcut_info = await asyncio.get_running_loop().run_in_executor(
+                    None,
+                    lambda: non_steam_resolver.resolve_shortcut(
+                        appid,
+                        name=name or (hub or {}).get("name") or "",
+                        data_dir=DATA,
+                        known_reader_appids=set(deck_saves.READERS),
+                    ),
+                )
+                if shortcut_info.get("matched_reader_appid"):
+                    save_id = int(shortcut_info["matched_reader_appid"])
+            except Exception:
+                shortcut_info = None
         local = await self._read_card_save(save_id)
+        if local is None and shortcut_info and shortcut_info.get("emulator"):
+            try:
+                import emulator_saves
+                local = await asyncio.get_running_loop().run_in_executor(
+                    None,
+                    lambda: emulator_saves.read_emulator_save(
+                        shortcut_info["emulator"],
+                        title_id=shortcut_info.get("title_id"),
+                        display_name=shortcut_info.get("display_name") or name or "",
+                    ),
+                )
+            except Exception:
+                local = None
         card = {"appid": appid, "name": name or (hub or {}).get("name"), "block": None, "facts": [],
                 "media": dict((hub or {}).get("media") or {}), "accent": (hub or {}).get("accent"), "source": None,
                 "adult_game": adult}
@@ -1034,6 +1064,40 @@ class Plugin:
             )
         except (ValueError, TypeError, OverflowError, OSError):
             return {"ok": False, "error": "import_failed"}
+
+    async def get_non_steam_link(self, appid, name=""):
+        """Return resolved Non-Steam / emulator metadata and any user-configured link."""
+        aid = _appid(appid)
+        if aid is None:
+            return {"ok": False, "error": "invalid_appid"}
+        try:
+            import non_steam_resolver
+            nm = name if isinstance(name, str) else ""
+            resolved = await asyncio.get_running_loop().run_in_executor(
+                None,
+                lambda: non_steam_resolver.resolve_shortcut(
+                    aid, name=nm, data_dir=DATA, known_reader_appids=set(deck_saves.READERS)
+                ),
+            )
+            link = non_steam_resolver.load_user_links(DATA).get(str(aid), {})
+            return {"ok": True, "appid": aid, "resolved": resolved, "link": link}
+        except (ValueError, TypeError, OSError):
+            return {"ok": False, "error": "resolve_failed"}
+
+    async def set_non_steam_link(self, appid, link=None):
+        """Save or clear a user-configured Non-Steam reader / emulator / TitleID link."""
+        aid = _appid(appid)
+        if aid is None:
+            return {"ok": False, "error": "invalid_appid"}
+        if link is not None and not isinstance(link, dict):
+            return {"ok": False, "error": "invalid_link"}
+        try:
+            import non_steam_resolver
+            return await asyncio.get_running_loop().run_in_executor(
+                None, lambda: non_steam_resolver.set_user_link(DATA, aid, link)
+            )
+        except (ValueError, TypeError, OSError):
+            return {"ok": False, "error": "save_failed"}
 
     async def get_resume_note(self, appid):
         appid = _appid(appid)
