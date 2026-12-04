@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import struct
 
-from ddsaves._common import LANGUAGES, empty, finish, labels, lang, newest, proton_user, table
+from ddsaves._common import LANGUAGES, empty, finish, is_unsafe_path, labels, lang, newest, proton_user, table
 from ddsaves._engines import _open_regular
 
 APPID = 1145360
@@ -17,15 +17,7 @@ _FIELDS = ("runs", "darkness", "heat")
 
 
 def _unsafe(path):
-    p = Path(os.path.abspath(path))
-    for part in (p, *p.parents):
-        try:
-            info = part.lstat()
-            if part.is_symlink() or getattr(info, "st_file_attributes", 0) & 0x400:
-                return True
-        except FileNotFoundError:
-            continue
-    return False
+    return is_unsafe_path(path)
 
 
 def _folders():

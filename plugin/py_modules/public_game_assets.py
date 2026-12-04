@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import stat
 from pathlib import Path
 from typing import Any, Dict
 
@@ -635,8 +636,25 @@ def _safe_rel(rel, appid):
     return str(appid) + "/" + name
 
 
+_WIN_LINK_TAGS = frozenset(
+    tag for tag in (
+        getattr(stat, 'IO_REPARSE_TAG_SYMLINK', 0xA000000C),
+        getattr(stat, 'IO_REPARSE_TAG_MOUNT_POINT', 0xA0000003),
+    ) if tag
+)
+
+
+def _stat_is_link(st):
+    if stat.S_ISLNK(getattr(st, 'st_mode', 0)):
+        return True
+    tag = getattr(st, 'st_reparse_tag', 0)
+    if tag:
+        return tag in _WIN_LINK_TAGS
+    return bool(getattr(st, 'st_file_attributes', 0) & 0x400)
+
+
 def _inside_regular(path, root):
-    """Reject every reparse point below the supplied root, including parents."""
+    """Reject symlinks and NTFS junctions below root while allowing OneDrive cloud placeholders."""
     root, path = Path(root).absolute(), Path(path).absolute()
     try:
         path.relative_to(root)
@@ -644,7 +662,7 @@ def _inside_regular(path, root):
         while True:
             if probe.exists() or probe.is_symlink():
                 st = probe.lstat()
-                if probe.is_symlink() or getattr(st, 'st_file_attributes', 0) & 0x400:
+                if probe.is_symlink() or _stat_is_link(st):
                     return False
             if probe == root:
                 return True

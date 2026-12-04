@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import struct
 import zlib
-from ddsaves._common import LANGUAGES, empty, finish, game_dirs, labels, lang, newest, steam_userdata
+from ddsaves._common import LANGUAGES, empty, finish, game_dirs, is_unsafe_path, labels, lang, newest, steam_userdata
 from ddsaves._engines import bounded_read_bytes
 
 APPID = 588650
@@ -201,18 +201,7 @@ def _decode(raw):
 
 
 def _unsafe(path):
-    path = Path(path)
-    if ".." in path.parts:
-        return True
-    path = Path(os.path.abspath(path))
-    for part in (path, *path.parents):
-        try:
-            info = part.lstat()
-            if part.is_symlink() or getattr(info, "st_file_attributes", 0) & 0x400:
-                return True
-        except FileNotFoundError:
-            continue
-    return False
+    return is_unsafe_path(path)
 
 
 def find(path_or_dir=None):

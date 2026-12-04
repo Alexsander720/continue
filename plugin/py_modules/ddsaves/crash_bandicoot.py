@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 import struct
 
-from ddsaves._common import LANGUAGES, empty, finish, lang, proton_user, steam_userdata, table
+from ddsaves._common import LANGUAGES, empty, finish, is_unsafe_path, lang, proton_user, steam_userdata, table
 from ddsaves._engines import bounded_read_bytes
 
 APPID = 731490
@@ -24,20 +24,7 @@ _EXCLUDED = frozenset({"alchemyxsave_options.sav", "options.sav", "graphicsoptio
 
 
 def _unsafe(path: Path) -> bool:
-    raw = Path(path)
-    if ".." in raw.parts:
-        return True
-    for candidate in (raw, Path(os.path.abspath(raw))):
-        for part in (candidate, *candidate.parents):
-            try:
-                info = part.lstat()
-                if part.is_symlink() or getattr(info, "st_file_attributes", 0) & 0x400:
-                    return True
-            except FileNotFoundError:
-                continue
-            except OSError:
-                return True
-    return False
+    return is_unsafe_path(path)
 
 
 def _default_dirs() -> list[Path]:

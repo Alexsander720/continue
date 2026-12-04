@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 import zlib
 
-from ddsaves._common import LANGUAGES, empty, finish, lang, newest, proton_user, table
+from ddsaves._common import LANGUAGES, empty, finish, is_unsafe_path, lang, newest, proton_user, table
 from ddsaves._engines import SaveFormatError, bounded_read_bytes
 
 APPID = 2379780
@@ -226,18 +226,7 @@ def decode_jkr(raw: bytes) -> dict:
 
 
 def _unsafe(path: Path) -> bool:
-    raw = Path(path)
-    if ".." in raw.parts:
-        return True
-    resolved = Path(os.path.abspath(raw))
-    for part in (resolved, *resolved.parents):
-        try:
-            info = part.lstat()
-            if part.is_symlink() or getattr(info, "st_file_attributes", 0) & 0x400:
-                return True
-        except FileNotFoundError:
-            continue
-    return False
+    return is_unsafe_path(path)
 
 
 def _select_profile(folder: Path) -> Path | None:

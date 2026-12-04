@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import pyexpat
 
-from ddsaves._common import LANGUAGES, deck_home, empty, finish, labels, lang, newest, proton_user, table
+from ddsaves._common import LANGUAGES, deck_home, empty, finish, is_unsafe_path, labels, lang, newest, proton_user, table
 from ddsaves._engines import bounded_read_bytes
 
 APPID = 413150
@@ -17,15 +17,7 @@ _SEASONS = {"spring": 0, "summer": 1, "fall": 2, "winter": 3}
 
 
 def _unsafe(path):
-    p = Path(os.path.abspath(path))
-    for part in (p, *p.parents):
-        try:
-            info = part.lstat()
-            if part.is_symlink() or getattr(info, "st_file_attributes", 0) & 0x400:
-                return True
-        except FileNotFoundError:
-            continue
-    return False
+    return is_unsafe_path(path)
 
 
 def _folders():

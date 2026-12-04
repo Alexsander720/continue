@@ -138,6 +138,18 @@ class MediaRuntime:
         self._allowed_cache = (now, allowed)
         return allowed and not self._cancelled.is_set()
 
+    @staticmethod
+    def _stat_is_link(attrs):
+        if stat.S_ISLNK(getattr(attrs, "st_mode", 0)):
+            return True
+        tag = getattr(attrs, "st_reparse_tag", 0)
+        if tag:
+            return tag in (
+                getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C),
+                getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003),
+            )
+        return bool(getattr(attrs, "st_file_attributes", 0) & 0x400)
+
     def _safe_path(self, path):
         try:
             target = Path(os.path.abspath(os.fspath(path)))
@@ -147,7 +159,7 @@ class MediaRuntime:
                     attrs = parent.lstat()
                 except FileNotFoundError:
                     continue
-                if stat.S_ISLNK(attrs.st_mode) or getattr(attrs, "st_file_attributes", 0) & 0x400:
+                if self._stat_is_link(attrs):
                     return False
                 if parent==self.data_root:break
             return True

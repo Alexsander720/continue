@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 import re
 
-from ddsaves._common import LANGUAGES, deck_home, empty, finish, game_dirs, lang, newest, table
+from ddsaves._common import LANGUAGES, deck_home, empty, finish, game_dirs, is_unsafe_path, lang, newest, table
 from ddsaves._engines import bounded_read_bytes, SaveFormatError
 
 APPID = 504230
@@ -20,16 +20,7 @@ _FIELDS = {"strawberries": "TotalStrawberries", "deaths": "TotalDeaths", "play_s
 
 
 def _unsafe(path):
-    if ".." in Path(path).parts:
-        return True
-    for part in (path, *path.parents):
-        try:
-            info = part.lstat()
-            if part.is_symlink() or getattr(info, "st_file_attributes", 0) & 0x400:
-                return True
-        except FileNotFoundError:
-            continue
-    return False
+    return is_unsafe_path(path)
 
 
 def find(path_or_dir=None):

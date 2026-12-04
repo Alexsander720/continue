@@ -10,6 +10,15 @@ import threading
 NAMES=('yt-dlp','yt-dlp.previous','yt-dlp.download.part','yt-dlp.transaction.old','yt-dlp.transaction.json')
 
 
+_WIN_LINK_TAGS=(getattr(stat,'IO_REPARSE_TAG_SYMLINK',0xA000000C),getattr(stat,'IO_REPARSE_TAG_MOUNT_POINT',0xA0000003))
+
+
+def _stat_is_link(attrs):
+    if stat.S_ISLNK(getattr(attrs,'st_mode',0)):return True
+    tag=getattr(attrs,'st_reparse_tag',0)
+    return (tag in _WIN_LINK_TAGS) if tag else bool(getattr(attrs,'st_file_attributes',0)&0x400)
+
+
 def safe(m):
     root=Path(os.path.abspath(m.data))
     for p in [m.state_path,*[m.bin/n for n in NAMES]]:
@@ -17,7 +26,7 @@ def safe(m):
         for parent in (p,*p.parents):
             if parent.exists() or parent.is_symlink():
                 attrs=parent.lstat()
-                if stat.S_ISLNK(attrs.st_mode) or getattr(attrs,'st_file_attributes',0)&0x400:raise ValueError('unsafe loader path')
+                if _stat_is_link(attrs):raise ValueError('unsafe loader path')
             if parent==root:break
 
 

@@ -20,6 +20,7 @@ import re
 import secrets
 import shutil
 import socket
+import stat
 import sys
 import threading
 import time
@@ -209,8 +210,11 @@ class MediaHandler(BaseHTTPRequestHandler):
             p = candidate
             while p != root:
                 info = p.lstat()
-                if p.is_symlink() or getattr(info, 'st_file_attributes', 0) & 0x400:
-                    return None  # all reparse points, including Windows junctions
+                tag = getattr(info, 'st_reparse_tag', 0)
+                is_link = (tag in (getattr(stat, 'IO_REPARSE_TAG_SYMLINK', 0xA000000C),
+                                   getattr(stat, 'IO_REPARSE_TAG_MOUNT_POINT', 0xA0000003))) if tag else bool(getattr(info, 'st_file_attributes', 0) & 0x400)
+                if p.is_symlink() or stat.S_ISLNK(getattr(info, 'st_mode', 0)) or is_link:
+                    return None  # symlinks and NTFS junctions, OneDrive cloud-safe
                 p = p.parent
             resolved = candidate.resolve(strict=True)
             if root not in resolved.parents or resolved.suffix.lower() not in MEDIA_TYPES or not resolved.is_file():

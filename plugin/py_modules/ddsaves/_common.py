@@ -126,7 +126,7 @@ _WIN_LINK_TAGS = frozenset(
 
 
 def _stat_is_link(st) -> bool:
-    if stat.S_ISLNK(st.st_mode):
+    if stat.S_ISLNK(getattr(st, "st_mode", 0)):
         return True
     # Only reject actual symlinks and NTFS mount-point junctions; never reject
     # Windows OneDrive cloud-placeholder reparse tags (0x9000xxxx) under Documents.
@@ -141,7 +141,7 @@ def _is_link_or_reparse(path: Path) -> bool:
     try:
         if path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction()):
             return True
-        st = os.lstat(path)
+        st = path.lstat()
     except OSError:
         return False
     return _stat_is_link(st)
@@ -197,7 +197,7 @@ def newest(paths: Iterable[Path]) -> Optional[Path]:
                 continue
             if abs_p.is_symlink() or (hasattr(abs_p, "is_junction") and abs_p.is_junction()):
                 continue
-            st = os.lstat(abs_p)
+            st = abs_p.lstat()
             if _stat_is_link(st):
                 continue
             if not stat.S_ISREG(st.st_mode):

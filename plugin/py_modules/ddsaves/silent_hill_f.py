@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 
 from ddsaves import gvas
-from ddsaves._common import LANGUAGES, empty, finish, lang, proton_user, table
+from ddsaves._common import LANGUAGES, empty, finish, is_unsafe_path, lang, proton_user, table
 from ddsaves._engines import bounded_read_bytes
 
 APPID = 2947440
@@ -28,20 +28,7 @@ _TABLE_PATH = Path(__file__).resolve().parent / "data/silent_hill_f.json"
 
 
 def _unsafe(path: Path) -> bool:
-    raw = Path(path)
-    if ".." in raw.parts:
-        return True
-    for candidate in (raw, Path(os.path.abspath(raw))):
-        for part in (candidate, *candidate.parents):
-            try:
-                info = part.lstat()
-                if part.is_symlink() or getattr(info, "st_file_attributes", 0) & 0x400:
-                    return True
-            except FileNotFoundError:
-                continue
-            except OSError:
-                return True
-    return False
+    return is_unsafe_path(path)
 
 
 def _pick_i18n(leaf: object, language: str) -> str | None:

@@ -119,12 +119,26 @@ def _marker(app):
     return marker["version"]
 
 
+_WIN_LINK_TAGS = frozenset(
+    tag for tag in (
+        getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C),
+        getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003),
+    ) if tag
+)
+
+
 def _is_link(path):
     if path.is_symlink():
         return True
     try:
-        # Junctions are reparse points but are not reported as symlinks.
-        return bool(getattr(path.lstat(), "st_file_attributes", 0) & 0x400)
+        # Reject NTFS junctions/symlinks; allow Windows OneDrive cloud placeholders (0x9000xxxx).
+        info = path.lstat()
+        if stat.S_ISLNK(getattr(info, "st_mode", 0)):
+            return True
+        tag = getattr(info, "st_reparse_tag", 0)
+        if tag:
+            return tag in _WIN_LINK_TAGS
+        return bool(getattr(info, "st_file_attributes", 0) & 0x400)
     except FileNotFoundError:
         return False
 

@@ -55,13 +55,30 @@ def _appid(value):
     return str(int(value))
 
 
+_WIN_LINK_TAGS = frozenset(
+    tag for tag in (
+        getattr(stat, 'IO_REPARSE_TAG_SYMLINK', 0xA000000C),
+        getattr(stat, 'IO_REPARSE_TAG_MOUNT_POINT', 0xA0000003),
+    ) if tag
+)
+
+
+def _stat_is_link(info):
+    if stat.S_ISLNK(getattr(info, 'st_mode', 0)):
+        return True
+    tag = getattr(info, 'st_reparse_tag', 0)
+    if tag:
+        return tag in _WIN_LINK_TAGS
+    return bool(getattr(info, 'st_file_attributes', 0) & 0x400)
+
+
 def _safe(path):
-    """Refuse every symlink/reparse ancestor, including Windows junctions."""
+    """Refuse symlinks and NTFS junction ancestors while allowing OneDrive cloud placeholders."""
     path = Path(os.path.abspath(path))
     try:
         for part in (path, *path.parents):
             info = part.lstat()
-            if stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+            if _stat_is_link(info):
                 return False
         return True
     except OSError:

@@ -58,7 +58,7 @@ _WIN_LINK_TAGS = frozenset(
 
 
 def _linked(info):
-    if stat.S_ISLNK(info.st_mode):
+    if stat.S_ISLNK(getattr(info, "st_mode", 0)):
         return True
     # Only reject actual NTFS symlinks/junctions; allow Windows OneDrive cloud placeholders (0x9000xxxx).
     tag = getattr(info, "st_reparse_tag", 0)

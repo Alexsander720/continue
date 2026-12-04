@@ -814,7 +814,7 @@
   },
   "1313140": {
     "slug": "cult_of_the_lamb",
-    "reader_sha256": "6ec539e3b6b99c5c27e2eb22d856e0258ee0f6b546a6457adad7ad9e5f741592",
+    "reader_sha256": "e2e17af5591f8cf462459945e7235db717919c86c3deba76fbdcabe2ebd7ce28",
     "facts": [
       {
         "id": "day",
@@ -837,7 +837,7 @@
   },
   "504230": {
     "slug": "celeste",
-    "reader_sha256": "359003a7ab8219d86b56ece7cf059b747ce306865f397f8ae57d99d1020a780b",
+    "reader_sha256": "903316b3992600cc0c1438ff3056fce62874e80ddf11be65d6e041f39ef35fe0",
     "facts": [
       {
         "id": "strawberries",
@@ -855,7 +855,7 @@
   },
   "1091500": {
     "slug": "cyberpunk2077",
-    "reader_sha256": "83d67dcef0d6a61b77bb7b1a1e0e25b2ca743b5a30a6029b380c43085b0ca43b",
+    "reader_sha256": "4659e691ea5a0991cdb2a7a23a15ca8465b733ba8a24cbc7f7e88dea20b192ac",
     "facts": [
       {
         "id": "level",
@@ -878,7 +878,7 @@
   },
   "1145360": {
     "slug": "hades",
-    "reader_sha256": "8e7aa0bd3cd175e6cccd06dfa58eb8f588f7b3e23f0480d866e42fde91eff683",
+    "reader_sha256": "6ac68fdbac0f918b18e08938e30e5caa81265494ffcb91635ac4cba2c66c0aac",
     "facts": [
       {
         "id": "runs",
@@ -901,7 +901,7 @@
   },
   "413150": {
     "slug": "stardew_valley",
-    "reader_sha256": "fbe95cb359fd90f2b3047342fe8f5508c68839bf9e612b09f512e19d3acd08a0",
+    "reader_sha256": "54ec9805ee56ff780d8effe215c8344aad3e9a1a59869f6d60f5fc4631d8ac60",
     "facts": [
       {
         "id": "day",
@@ -919,7 +919,7 @@
   },
   "588650": {
     "slug": "dead_cells",
-    "reader_sha256": "cf5c12fac0213a8f1ad4b55e40a79381231d436071b413f81626df7c324299ac",
+    "reader_sha256": "40036d3872b81f9866ddf28001c8d7c3c00cc8c80e0ec7283d5f8e5e87e6b54c",
     "facts": [
       {
         "id": "runs",
@@ -942,7 +942,7 @@
   },
   "1145350": {
     "slug": "hades2",
-    "reader_sha256": "446e5768ecba6458251f501c6399d8291a8e89eaa8f916aeca169d9d301a80cf",
+    "reader_sha256": "295f215fd6efeabc9c1e17b7a3d83383fa2d1d78aec7635d370972b91bff6377",
     "facts": [
       {
         "id": "runs",
@@ -975,7 +975,7 @@
   },
   "2379780": {
     "slug": "balatro",
-    "reader_sha256": "a9b405ce99dc7638e2b630971c7f04c493922d63bc175793480d3de5453a7679",
+    "reader_sha256": "97e9b371efae9449c718f0ab42af76ba4cb981438979562be4c1291f4a1a8cce",
     "facts": [
       {
         "id": "wins",
@@ -1031,7 +1031,7 @@
   },
   "2592160": {
     "slug": "dispatch",
-    "reader_sha256": "4982ec8832d2e7505cebfea1fe40e29000d729c25dd83de27893b0bc91aff117",
+    "reader_sha256": "b9112dae53962fdb3f1062113856ce51f0c95808e8305f856859b10b9dcdea0d",
     "facts": [
       {
         "id": "episodes",
@@ -1064,7 +1064,7 @@
   },
   "2947440": {
     "slug": "silent_hill_f",
-    "reader_sha256": "0e916f3b20c9110d2001d21c9581585b36152dade56498e7ec02e63f5814331f",
+    "reader_sha256": "da17dd5e58fe3d7e44600f9676b42d2bff82d09cfc8c4cc58a205a2fde9764e3",
     "facts": [
       {
         "id": "story_chapter",
@@ -1097,7 +1097,7 @@
   },
   "731490": {
     "slug": "crash_bandicoot",
-    "reader_sha256": "ac0c7904df871d8175c3d3d3a9b503ed141310691c875b7bdf63397a9ef975a7",
+    "reader_sha256": "337bc40d28d9462f3891d2574d856178bc48f7bee3048bd93c3a02488001870b",
     "facts": [
       {
         "id": "completion",

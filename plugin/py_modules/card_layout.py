@@ -69,6 +69,23 @@ def sanitize_layout(raw):
     return result
 
 
+_WIN_LINK_TAGS = frozenset(
+    tag for tag in (
+        getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C),
+        getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003),
+    ) if tag
+)
+
+
+def _stat_is_link(info) -> bool:
+    if stat.S_ISLNK(getattr(info, "st_mode", 0)):
+        return True
+    tag = getattr(info, "st_reparse_tag", 0)
+    if tag:
+        return tag in _WIN_LINK_TAGS
+    return bool(getattr(info, "st_file_attributes", 0) & 0x400)
+
+
 def _path(data_dir):
     root = Path(os.path.abspath(os.fspath(data_dir)))
     path = root / "card_layout.json"
@@ -77,7 +94,7 @@ def _path(data_dir):
             info = candidate.lstat()
         except FileNotFoundError:
             continue
-        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+        if _stat_is_link(info):
             raise ValueError("Unsafe layout path")
     if path.exists() and not stat.S_ISREG(path.stat().st_mode):
         raise ValueError("Layout must be a regular file")

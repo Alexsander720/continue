@@ -9,7 +9,7 @@ import math
 import os
 from pathlib import Path
 
-from ddsaves._common import LANGUAGES, empty, finish, lang, newest, proton_user, table
+from ddsaves._common import LANGUAGES, empty, finish, is_unsafe_path, lang, newest, proton_user, table
 from ddsaves._engines import bounded_read_bytes, parse_json_safe, SaveFormatError
 
 APPID = 1091500
@@ -19,16 +19,7 @@ _FIELDS = {"level": "level", "street_cred": "streetCred", "finished_quests": "fi
 
 
 def _unsafe(path):
-    if ".." in Path(path).parts:
-        return True
-    for part in (path, *path.parents):
-        try:
-            info = part.lstat()
-            if part.is_symlink() or getattr(info, "st_file_attributes", 0) & 0x400:
-                return True
-        except FileNotFoundError:
-            continue
-    return False
+    return is_unsafe_path(path)
 
 
 def _folders():

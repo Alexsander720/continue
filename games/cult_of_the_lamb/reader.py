@@ -15,7 +15,7 @@ import re
 import struct
 
 from ddsaves._common import (
-    _linked_path, empty, finish, lang, newest, proton_user, read_bytes, table,
+    empty, finish, is_unsafe_path, lang, newest, proton_user, read_bytes, table,
 )
 
 APPID = 1313140
@@ -263,17 +263,8 @@ def decode_payload(data, *, limit=MAX_BYTES):
 
 
 def _unsafe_path(path):
-    """Reject symlinks and all reparse ancestors, including on Python 3.10/3.11."""
-    p = Path(os.path.abspath(path))
-    if _linked_path(p):
-        return True
-    for part in (p, *p.parents):
-        try:
-            if getattr(part.lstat(), "st_file_attributes", 0) & 0x400:
-                return True
-        except FileNotFoundError:
-            continue
-    return False
+    """Reject symlinks and NTFS junction ancestors while allowing OneDrive cloud placeholders."""
+    return is_unsafe_path(path)
 
 
 def _candidate_dirs():
