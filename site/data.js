@@ -889,6 +889,7 @@ const LOCALES = [
 
 // Каталог публичной альфы. Поля соответствуют committed golden-эталонам.
 const CATALOG = [
+  { id: "1850570", name: "DEATH STRANDING DIRECTOR'S CUT", accent: "#d9b46c", status: "proven", cover: false, f: ["place", "objective", "facts", "icons"] },
   { id: "2947440", name: "SILENT HILL f", accent: "#c93b4b", status: "proven", cover: false, f: ["place", "objective", "facts", "icons"] },
   { id: "731490", name: "Crash Bandicoot™ N. Sane Trilogy", accent: "#f0aa55", status: "proven", cover: false, f: ["facts", "icons"] },
   { id: "2592160", name: "Dispatch", accent: "#88d2c6", status: "proven", cover: false, f: ["facts", "icons"] },
@@ -1018,7 +1019,7 @@ const STR = {
     "pw.hours": "h",
     "nav.games": "Games",
     "cat.kicker": "Supported games", "cat.h2": "Games that already know where you stopped.",
-    "cat.p": "36 built-in save readers, including SILENT HILL f, Crash Bandicoot, Dispatch, Balatro, Ghost of Tsushima, Hades II and Cyberpunk 2077; opt-in TEKKEN 8 (Wavu); Community JSON readers; per-game field customizer, Universal Card (offline Steam achievements & Game Recording clips), Resume Notes & PC↔Deck profile sync.",
+    "cat.p": "37 built-in save readers, including DEATH STRANDING DIRECTOR'S CUT, SILENT HILL f, Crash Bandicoot, Dispatch, Balatro, Ghost of Tsushima, Hades II and Cyberpunk 2077; opt-in TEKKEN 8 (Wavu); 6 starter Community JSON templates; per-game field customizer, Universal Card (offline Steam achievements & Game Recording clips), Resume Notes & PC↔Deck file/Wi-Fi LAN PIN sync.",
     "cat.pc": "PC only · unavailable on Deck", "ft.deck_unavailable": "Oodle saves require native ooz; Decky Python has no decoder", "cat.proven": "golden-checked", "cat.check": "fixture unavailable",
     "ft.place": "where you left off", "ft.objective": "current objective", "ft.facts": "facts", "ft.icons": "icons",
     "ft.people": "who is alive", "ft.rec": "your gameplay", "ft.uk": "Ukrainian names",
@@ -1211,7 +1212,7 @@ const STR = {
     "pw.hours": "год",
     "nav.games": "Ігри",
     "cat.kicker": "Підтримувані ігри", "cat.h2": "Ігри, які вже знають, де ти зупинився.",
-    "cat.p": "36 вбудованих читачів, зокрема SILENT HILL f, Crash Bandicoot, Dispatch, Balatro, Ghost of Tsushima, Hades II та Cyberpunk 2077; необов’язкова TEKKEN 8 (Wavu); читачі Community JSON; конструктор полів, універсальна картка (офлайн-досягнення та кліпи Steam), нотатки Resume і синхронізація профілю ПК↔Deck.",
+    "cat.p": "37 вбудованих читачів, зокрема DEATH STRANDING DIRECTOR'S CUT, SILENT HILL f, Crash Bandicoot, Dispatch, Balatro, Ghost of Tsushima, Hades II та Cyberpunk 2077; необов’язкова TEKKEN 8 (Wavu); 6 стартових шаблонів Community JSON; конструктор полів, універсальна картка (офлайн-досягнення та кліпи Steam), нотатки Resume і синхронізація профілю ПК↔Deck файлом або Wi-Fi LAN PIN.",
     "cat.pc": "Лише ПК · недоступно на Deck", "ft.deck_unavailable": "Збереження Oodle потребують нативного ooz; у Python Decky немає декодера", "cat.proven": "перевірено golden", "cat.check": "немає фікстури",
     "ft.place": "де зупинився", "ft.objective": "поточна ціль", "ft.facts": "факти", "ft.icons": "значки",
     "ft.people": "хто живий", "ft.rec": "твій геймплей", "ft.uk": "назви українською",
@@ -1403,7 +1404,7 @@ const STR = {
     "pw.hours": "ч",
     "nav.games": "Игры",
     "cat.kicker": "Поддерживаемые игры", "cat.h2": "Игры, которые уже знают, где ты остановился.",
-    "cat.p": "36 встроенных читателей, включая SILENT HILL f, Crash Bandicoot, Dispatch, Balatro, Ghost of Tsushima, Hades II и Cyberpunk 2077; опциональная TEKKEN 8 (Wavu); читатели Community JSON; конструктор полей, универсальная карточка (офлайн-достижения и клипы Steam), заметки Resume и синхронизация профиля ПК↔Deck.",
+    "cat.p": "37 встроенных читателей, включая DEATH STRANDING DIRECTOR'S CUT, SILENT HILL f, Crash Bandicoot, Dispatch, Balatro, Ghost of Tsushima, Hades II и Cyberpunk 2077; опциональная TEKKEN 8 (Wavu); 6 стартовых шаблонов Community JSON; конструктор полей, универсальная карточка (офлайн-достижения и клипы Steam), заметки Resume и синхронизация профиля ПК↔Deck файлом или Wi-Fi LAN PIN.",
     "cat.pc": "Только ПК · недоступно на Deck", "ft.deck_unavailable": "Сейвы Oodle требуют нативного ooz; в Python Decky нет декодера", "cat.proven": "проверено golden", "cat.check": "нет фикстуры",
     "ft.place": "где остановился", "ft.objective": "текущая цель", "ft.facts": "факты", "ft.icons": "значки",
     "ft.people": "кто жив", "ft.rec": "твой геймплей", "ft.uk": "названия по-украински",

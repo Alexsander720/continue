@@ -32,10 +32,13 @@ class ThirtyReadersTests(unittest.TestCase):
     def _count_entries(self):
         return len(re.findall(r'\{\s*id:', self._catalog))
 
-    def test_catalog_has_at_least_36_entries(self):
+    def test_catalog_has_at_least_37_entries(self):
         count = self._count_entries()
-        self.assertGreaterEqual(count, 36,
-                                f"CATALOG must have ≥ 36 entries (found {count})")
+        self.assertGreaterEqual(count, 37,
+                                f"CATALOG must have ≥ 37 entries (found {count})")
+
+    def test_death_stranding_dc_1850570(self):
+        self.assertIn("1850570", self._catalog, "DEATH STRANDING DIRECTOR'S CUT (1850570) must be in CATALOG")
 
     def test_balatro_2379780(self):
         self.assertIn("2379780", self._catalog, "Balatro (2379780) must be in CATALOG")

@@ -366,12 +366,12 @@ def test_site_catalog_matches_all_public_readers_and_docs():
     source = (ROOT / 'site/data.js').read_text(encoding='utf-8')
     catalog = source.split('const CATALOG = [', 1)[1].split('];', 1)[0]
     ids = re.findall(r'id: "(\d+)"', catalog)
-    assert len(ids) == len(set(ids)) == 36
-    for appid in ('588650', '1145360', '1145350', '2379780', '2215430', '2592160', '413150', '504230', '1091500', '1313140', '2947440', '731490'):
+    assert len(ids) == len(set(ids)) == 37
+    for appid in ('588650', '1145360', '1145350', '2379780', '2215430', '2592160', '413150', '504230', '1091500', '1313140', '2947440', '731490', '1850570'):
         assert appid in ids
     for name in ('README.md', 'README.ru.md', 'README.uk.md', 'docs/ROADMAP.md'):
         text = (ROOT / name).read_text(encoding='utf-8')
-        assert '36' in text and 'Hades II' in text and 'Stardew Valley' in text and 'Dead Cells' in text
+        assert '37' in text and 'Hades II' in text and 'Stardew Valley' in text and 'Dead Cells' in text and 'DEATH STRANDING' in text
         assert 'TEKKEN 8' in text and 'Community' in text and 'Universal' in text
 
 

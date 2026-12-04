@@ -121,7 +121,7 @@ The plugin reads saves and never writes them. Its display is based on the last s
 
 The fields below come from the committed golden snapshots. Values that are absent in a fixture are not invented.
 
-The v0.2.0 tree includes **36 built-in save readers + opt-in TEKKEN 8 (Wavu) + Community JSON readers + Universal Card for any Steam game**. Resume Notes, per-game card field customization and controls reminders work for any game.
+The v0.2.0 tree includes **37 built-in save readers + opt-in TEKKEN 8 (Wavu) + Community JSON readers (with 6 starter 7-language templates) + Universal Card for any Steam game**. Resume Notes, per-game card field customization and controls reminders work for any game.
 
 |   | Game | Proven fields shown by the golden snapshots |
 | :-: |---|---|
@@ -130,6 +130,7 @@ The v0.2.0 tree includes **36 built-in save readers + opt-in TEKKEN 8 (Wavu) + C
 | — | Cult of the Lamb | day count, followers, play time (stdlib AES-128-CBC + LZ4 + MessagePack, 7 languages) |
 | — | Celeste (`504230`) | official area and B/C-side; strawberries, deaths (2 sequential public stages) |
 | — | Cyberpunk 2077 (`1091500`) | level, street cred, finished quests (5 sequential public stages; metadata only) |
+| — | DEATH STRANDING DIRECTOR'S CUT (`1850570`) | verbatim facility location & active task from `[Slot]`; order number, verbatim delivery title, status, save slot type (`Checkpoint`/`Autosave`/`Manual`), playtime (6 sequential `checkpoint.dat` stages; plaintext header only) |
 | — | Balatro (`2379780`) | wins, best Ante, rounds, discovered collection items (3 sequential public stages + local cross-check; non-executing `.jkr` Lua parser) |
 | — | Ghost of Tsushima DIRECTOR'S CUT (`2215430`) | Sakai Katana tier, unlocked Charm Slots (`X / 6`), Supplies, Flowers (7 sequential playthrough stages) |
 | — | SILENT HILL f (`2947440`) | localized area and active objective from `Game.locres`; story chapter, collected documents (`X / 229`), notebook entries (`X / 279`), Omamori charms (`X / 41`), cleared endings (`X / 5`) (5 sequential `GVAS` stages) |
@@ -173,13 +174,13 @@ Alice: Madness Returns is not registered: the available material did not prove a
 
 The plugin interface is translated into English, Ukrainian, Russian, German, Spanish, Brazilian Portuguese, and Simplified Chinese (following Steam's language automatically). Reader output is more conservative: names must be demonstrated by the save or by localized game files. This means a field can remain in English when the installed game data does not contain a proven localized string. Uncharted is such a case: the archive marked `uke` contains English, so its Ukrainian reader output intentionally uses verified English chapter text.
 
-All 36 public save readers have been audited across all 7 interface languages: EN, DE, ES, PT-BR and ZH-CN output is verified Cyrillic-free — no Cyrillic characters leak into non-Cyrillic language output from any reader.
+All 37 public save readers have been audited across all 7 interface languages: EN, DE, ES, PT-BR and ZH-CN output is verified Cyrillic-free — no Cyrillic characters leak into non-Cyrillic language output from any reader.
 
 <a id="install"></a>
 
 ## Install, update, and remove
 
-**Steam Deck:** download `continue-deck-0.1.7.zip` and its matching `.sha256` from the [latest release](https://github.com/Alexsander720/continue/releases/latest). Do not unpack the ZIP. Continue? is distributed directly via GitHub Releases rather than the Decky Store (the store does not accept LLM-assisted code; see [Decky Store notes](docs/decky-store-checklist.md)). Install the ZIP or its direct asset URL through **Decky → Settings → Developer → Install from URL/ZIP**. Keep the checksum next to the ZIP when distributing a release. Installation, recovery, updates and removal are covered in the [Steam Deck guide](docs/install-deck.md).
+**Steam Deck:** download `continue-deck-0.1.7.zip` and its matching `.sha256` from the [latest release](https://github.com/Alexsander720/continue/releases/latest) (or run the verified 1-command installer `bash deck/install_deck.sh` / `deck/Install-Continue.desktop` in Desktop Mode — verifies SHA-256, guards against zip-slip/symlinks, keeps an atomic rollback, and restarts Decky's `plugin_loader.service`). Do not unpack the ZIP manually when using Decky. Continue? is distributed directly via GitHub Releases rather than the Decky Store (the store does not accept LLM-assisted code; see [Decky Store notes](docs/decky-store-checklist.md)). Install the ZIP or its direct asset URL through **Decky → Settings → Developer → Install from URL/ZIP**. Keep the checksum next to the ZIP when distributing a release. Installation, recovery, updates and removal are covered in the [Steam Deck guide](docs/install-deck.md).
 
 In Decky’s plugin list the name is **Continue** (Decky cannot load a plugin name containing `?`); inside the interface it is **Continue?**.
 
@@ -191,8 +192,9 @@ In Decky’s plugin list the name is **Continue** (Decky cannot load a plugin na
 
 You can carry your **Resume Notes**, **Controls Reminders**, and per-game **Card Layouts** (hidden facts, chip order, custom manual counters) between Windows/Linux Big Picture and Steam Deck without any cloud account:
 
-- **In the UI (Quick Access on Deck / Settings on PC):** open **Profile sync** → **Export profile** to write a clean `continue-profile-YYYYMMDD-HHMMSS.json` file to Desktop or Downloads. Copy that file to the other device's Desktop/Downloads and click **Import latest** — Continue? previews exact note and card-layout counts before applying a SHA-256-pinned timestamp merge.
-- **CLI (optional):** run `python pc/sync_profile.py export --out profile.json` and `python pc/sync_profile.py import profile.json --dry-run` (remove `--dry-run` to merge; pass `--mode replace` to overwrite).
+- **File sync in the UI (Quick Access on Deck / Settings on PC):** open **Profile sync** → **Export profile** to write a clean `continue-profile-YYYYMMDD-HHMMSS.json` file to Desktop or Downloads. Copy that file to the other device's Desktop/Downloads and click **Import latest** — Continue? previews exact note and card-layout counts before applying a SHA-256-pinned timestamp merge.
+- **Opt-in local Wi-Fi LAN PIN sync (PC ↔ Deck):** click **Share over Wi-Fi** on one device to start a temporary single-use local HTTP endpoint (180 s TTL, 6-digit PIN, HMAC-SHA256 challenge-response — the PIN is never sent over the wire, private RFC1918/loopback IPv4 only, 5-attempt lockout, auto-shuts down after one transfer). On the other device enter `IP:port` + PIN to preview and merge.
+- **CLI (optional):** run `python pc/sync_profile.py export --out profile.json`, `python pc/sync_profile.py import profile.json --dry-run`, or `python pc/sync_profile.py lan-share` / `lan-receive <IP:port> --pin <6-digit>`.
 - **Privacy:** exported profiles contain only your notes and card-layout preferences — never Steam IDs, save files, local paths, media caches, or credentials.
 
 <a id="report"></a>
@@ -213,7 +215,7 @@ The website is a curated demonstration, not a Steam connection:
 python tools/preview.py
 ```
 
-Open <http://127.0.0.1:8811/>. No Steam account or installed game is needed. The interactive examples are fixed snapshots; the supported-reader catalog contains 36 public-alpha games.
+Open <http://127.0.0.1:8811/>. No Steam account or installed game is needed. The interactive examples are fixed snapshots; the supported-reader catalog contains 37 public-alpha games.
 
 <a id="evidence"></a>
 
