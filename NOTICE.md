@@ -44,7 +44,7 @@ game owners' rights; the program license does not grant rights in the underlying
   archives. Their game text remains the property of the respective rights holders, outside the code
   license; removal requests can be submitted through the project issue tracker. Personal saves and
   full extracted localization archives are not distributed. There is no blanket 160-character limit.
-  The selected Inscryption, Nine Sols, Life is Strange 2, Life is Strange: Double Exposure, Sally Face, SILENT HILL 2, SILENT HILL f and Marvel's Spider-Man 2
+  The selected Alan Wake, Inscryption, Nine Sols, Life is Strange 2, Life is Strange: Double Exposure, Sally Face, SILENT HILL 2, SILENT HILL f and Marvel's Spider-Man 2
   tables also include source-backed German, Spanish, Brazilian Portuguese and
   Simplified Chinese card strings. Their `_source` records identify the installed
   asset/member paths and SHA-256 hashes; `tools/refresh_reader_i18n.py` reproduces

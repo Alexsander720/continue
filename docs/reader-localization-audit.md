@@ -10,6 +10,7 @@ is included. Runtime readers still require only the standard library.
 
 | Game | Source / result |
 | --- | --- |
+| Alan Wake | `localization/{de,es}/ep999-{000,002,003}-{de,es}.{bin,rmdp}`, `locale/{de,es}/string_table.bin`. Added `de` and `es` to 24 episode/level leaves (`episodes.json`) and 9 collectible labels (`collectibles.json`). Existing `en`/`ru` retained; `uk`, `pt-br`, and `zh-cn` fall back to English (no official `uk`/`pt-br`/`zh-cn` Simplified Chinese archive present). |
 | Inscryption | `Inscryption_Data/resources.assets`, TextAsset CSVs. Added `de`, `es`, `pt-br`, `zh-cn` to 287 existing leaves: cards, challenges, statistics, mode and regions. Existing `en`/`ru` retained. No Ukrainian TextAsset; `uk` falls back to English. One existing unlocalized internal card keeps its English fallback. |
 | Sally Face | `Sally Face_Data/resources.assets`, serialized SpeechManager and its language list. Added `de`, `es`, `pt-br`, `zh-cn` to 171 leaves: five episodes, objectives, inventory, and matching achievement text. No Ukrainian language; `uk` falls back to English. |
 | SILENT HILL 2 | `SHProto/Content/Paks/SHProto-Windows.pak`, `SHProto/Content/Localization/Game/{de,es-ES,pt-BR,zh-Hans}/Game.locres`. Added `de`, `es`, `pt-br`, `zh-cn`; retained existing `en`, `ru`, `uk`. Missing individual official entries use English. |
@@ -22,8 +23,8 @@ is included. Runtime readers still require only the standard library.
 | Life is Strange 2 | Directory contains only an install VDF; episode localization PAKs are absent. No upgrade. |
 | God of War Ragnarök | Installed `exec/wad/pc_le/r_lang_*.wad` includes English, Russian, German, Spanish, Brazilian Portuguese and Simplified Chinese, but no Ukrainian WAD. The public reader has no runtime JSON table: it reads the title from the save header and uses existing inline panel labels. Adding a new table and save-title-ID lookup would be a separate reader feature; no new game strings were invented here. |
 
-The remaining public inventory readers have no matching game installation in
-either library: Alan Wake, Hollow Knight, Undertale, Little Nightmares (including
+The remaining public inventory readers had no matching base installation in
+either library during the initial sweep: Hollow Knight, Undertale, Little Nightmares (including
 the alternate app ID), NieR:Automata, Little Nightmares II, Hogwarts Legacy,
 Uncharted: Legacy of Thieves, Nine Sols, Life is Strange: Double Exposure,
 Horizon Forbidden West, The Last of Us Part II, and Graveyard Keeper 2.
@@ -70,6 +71,7 @@ Install authoring-only dependencies `UnityPy`, `pyooz` (module `ooz`), and `lz4`
 in your extraction environment. Pass the root directory of your own game:
 
 ```console
+python tools/refresh_reader_i18n.py alan_wake --game-root <game-directory> --write
 python tools/refresh_reader_i18n.py inscryption --game-root <game-directory> --write
 python tools/refresh_reader_i18n.py sally_face --game-root <game-directory> --write
 python tools/refresh_reader_i18n.py silent_hill_2 --game-root <game-directory> --write

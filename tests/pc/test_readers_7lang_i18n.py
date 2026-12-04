@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "plugin/py_modules"))
-from ddsaves import _common, inscryption, sally_face, silent_hill_2, spider_man_2
+from ddsaves import _common, alan_wake, inscryption, sally_face, silent_hill_2, spider_man_2
 
 LANGUAGES = ("en", "ru", "uk", "de", "es", "pt-br", "zh-cn")
 NON_CYRILLIC = ("en", "de", "es", "pt-br", "zh-cn")
@@ -162,3 +162,31 @@ class ReaderLocalizationTests(unittest.TestCase):
                         text = sally_face._achievement_text(row, description)
                         self.assertTrue(text)
                         self.assert_no_cyrillic(text, code)
+
+    def test_alan_wake_official_de_es_and_fallback(self):
+        import struct as _st
+        lvl = b"main:level_01"
+        aws = b"\x00" * 8 + _st.pack("<I", len(lvl)) + lvl + b"\x00" * 64
+        cfg = b"\x00\x00" + _st.pack("<I", 7) + b"THERMOS" + bytes([2, 1, 2]) + b"\x00\x00"
+        with tempfile.TemporaryDirectory() as directory:
+            d = Path(directory)
+            (d / "savegame.aws").write_bytes(aws)
+            (d / "config").write_bytes(cfg)
+            alan_wake._DATA = None
+            expected_ch = {
+                "en": "Episode 1: Nightmare",
+                "ru": "Эпизод 1. Кошмар",
+                "de": "Folge 1: Albtraum",
+                "es": "Episodio 1: Pesadilla",
+                "uk": "Episode 1: Nightmare",
+                "pt-br": "Episode 1: Nightmare",
+                "zh-cn": "Episode 1: Nightmare",
+                "unknown": "Episode 1: Nightmare",
+            }
+            for code, ch in expected_ch.items():
+                with self.subTest(language=code), patch.dict(os.environ, CONTINUE_LANG=code):
+                    card = alan_wake.read(d)
+                    self.assertEqual(card["chapter"], ch)
+                    self.assertTrue(card["place"])
+                    self.assertTrue(card["facts"])
+                    self.assert_no_cyrillic(card, code)

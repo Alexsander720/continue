@@ -514,9 +514,132 @@ def life_is_strange_2(root, write):
         table.finish(write)
 
 
+def _read_remedy_string_tables(game_root: Path, code: str) -> tuple[dict[str, str], list[dict]]:
+    """Read Remedy RMDP v2 (.bin + .rmdp) locale/<code >/string_table.bin strictly read-only."""
+    merged: dict[str, str] = {}
+    records: list[dict] = []
+    base = game_root / ("data" if code == "en" else f"localization/{code}")
+    for num in ("000", "002", "003"):
+        bin_p = base / f"ep999-{num}-{code}.bin"
+        rmdp_p = base / f"ep999-{num}-{code}.rmdp"
+        if not bin_p.is_file() or not rmdp_p.is_file():
+            continue
+        raw_bin = bin_p.read_bytes()
+        endian = ">" if raw_bin[0] == 1 else "<"
+        ver, num_folders, num_files = struct.unpack_from(endian + "III", raw_bin, 1)
+        if ver != 2:
+            raise ValueError(f"Unsupported Remedy package version {ver}: {bin_p.name}")
+        name_size = struct.unpack_from(">I", raw_bin, 13)[0]
+        pos = 17 + 8 + 120
+        name_base = len(raw_bin) - name_size
+
+        def _name(off: int) -> str:
+            if off in (0xFFFFFFFF, 0xFFFFFFFFFFFFFFFF):
+                return ""
+            end = raw_bin.find(b"\x00", name_base + off)
+            return raw_bin[name_base + off : end].decode("latin1", errors="replace")
+
+        folder_names, prev_ids = [], []
+        for _ in range(num_folders):
+            _crc, _nn, prev_id, _pad, name_off, _nl, _nf = struct.unpack_from(endian + "IIIIIII", raw_bin, pos)
+            pos += 28
+            folder_names.append(_name(name_off))
+            prev_ids.append(prev_id)
+        folders = []
+        for i in range(num_folders):
+            nm, pid = folder_names[i], prev_ids[i]
+            while pid not in (0xFFFFFFFF, 0xFFFFFFFFFFFFFFFF):
+                if folder_names[pid]:
+                    nm = folder_names[pid] + "/" + nm
+                pid = prev_ids[pid]
+            folders.append(nm)
+
+        bin_sha = file_sha256(bin_p)
+        rmdp_sha = file_sha256(rmdp_p)
+        with rmdp_p.open("rb") as rf:
+            for _ in range(num_files):
+                _nc, _nf, prev_id, _fl, name_off, offset, size, _dc = struct.unpack_from(endian + "IIIIIQQI", raw_bin, pos)
+                pos += 40
+                nm = _name(name_off)
+                folder = folders[prev_id] if prev_id < len(folders) else ""
+                full_name = f"{folder}/{nm}" if folder else nm
+                if "string_table.bin" not in full_name:
+                    continue
+                rf.seek(offset)
+                st_bytes = rf.read(size)
+                spos = 4
+                count = struct.unpack_from("<I", st_bytes, 0)[0]
+                for _ in range(count):
+                    klen = struct.unpack_from("<I", st_bytes, spos)[0]
+                    spos += 4
+                    key = st_bytes[spos : spos + klen].decode("ascii", errors="replace")
+                    spos += klen
+                    vlen = struct.unpack_from("<I", st_bytes, spos)[0]
+                    spos += 4
+                    val = st_bytes[spos : spos + vlen * 2].decode("utf-16-le", errors="replace")
+                    spos += vlen * 2
+                    merged[key] = val
+                records.append(
+                    {
+                        "file": rmdp_p.relative_to(game_root).as_posix(),
+                        "sha256": rmdp_sha,
+                        "index_file": bin_p.relative_to(game_root).as_posix(),
+                        "index_sha256": bin_sha,
+                        "member": full_name,
+                        "resource_sha256": sha256(st_bytes),
+                    }
+                )
+    return merged, records
+
+
+def alan_wake(root, write):
+    loc_by_code = {}
+    res_meta = {}
+    for code in ("de", "es"):
+        strings, recs = _read_remedy_string_tables(root, code)
+        if not strings or not recs:
+            raise ValueError(f"Missing Alan Wake {code} string_table.bin under {root}")
+        loc_by_code[code] = strings
+        res_meta[code] = recs[-1]
+
+    # 1. episodes.json (episodes[] + levels{})
+    ep_table = Table("alan_wake/episodes")
+    ep_res = {code: ep_table.resource(**meta) for code, meta in res_meta.items()}
+    ep_data = ep_table.doc["data"]
+    for idx, ep in enumerate(ep_data["episodes"]):
+        ep_key = ep["key"]
+        for code, strings in loc_by_code.items():
+            if ep_key in strings:
+                ep_table.add(f"/data/episodes/{idx}", ep, code, strings[ep_key], ep_res[code], ep_key)
+        for lidx, lvl in enumerate(ep.get("levels") or []):
+            lkey = lvl["key"]
+            for code, strings in loc_by_code.items():
+                if lkey in strings:
+                    ep_table.add(f"/data/episodes/{idx}/levels/{lidx}", lvl, code, strings[lkey], ep_res[code], lkey)
+    for lid, info in ep_data["levels"].items():
+        ekey, lkey = info["episode_key"], info["level_key"]
+        for code, strings in loc_by_code.items():
+            if ekey in strings:
+                ep_table.add(f"/data/levels/{esc(lid)}", info, f"episode_{code}", strings[ekey], ep_res[code], ekey)
+            if lkey in strings:
+                ep_table.add(f"/data/levels/{esc(lid)}", info, f"level_{code}", strings[lkey], ep_res[code], lkey)
+    ep_table.finish(write)
+
+    # 2. collectibles.json (strip trailing ':' to match existing en/ru format)
+    col_table = Table("alan_wake/collectibles")
+    col_res = {code: col_table.resource(**meta) for code, meta in res_meta.items()}
+    for item_id, item in col_table.doc["data"]["items"].items():
+        ckey = item["key"]
+        for code, strings in loc_by_code.items():
+            if ckey in strings:
+                clean = strings[ckey].rstrip(":： ").strip()
+                col_table.add(f"/data/items/{esc(item_id)}", item, code, clean, col_res[code], ckey)
+    col_table.finish(write)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("game", choices=("inscryption", "sally_face", "silent_hill_2", "spider_man_2", "nine_sols", "life_is_strange_double_exposure", "life_is_strange_2"))
+    parser.add_argument("game", choices=("inscryption", "sally_face", "silent_hill_2", "spider_man_2", "nine_sols", "life_is_strange_double_exposure", "life_is_strange_2", "alan_wake"))
     parser.add_argument("--game-root", type=Path, required=True)
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()

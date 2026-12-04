@@ -150,8 +150,8 @@ def _read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
                 collectibles[k] = len(ids)
 
     lvl_info = data["levels"].get(level_id, {})
-    place = select({"ru": lvl_info.get("level_ru"), "en": lvl_info.get("level_en")})
-    chapter = select({"ru": lvl_info.get("episode_ru"), "en": lvl_info.get("episode_en")})
+    place = select({c: lvl_info.get(f"level_{c}") for c in ("ru", "en", "uk", "de", "es", "pt-br", "zh-cn") if lvl_info.get(f"level_{c}")})
+    chapter = select({c: lvl_info.get(f"episode_{c}") for c in ("ru", "en", "uk", "de", "es", "pt-br", "zh-cn") if lvl_info.get(f"episode_{c}")})
     place_key = level_id if lvl_info else None
     chapter_key = lvl_info.get("episode_key")
 
@@ -173,7 +173,7 @@ def _read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
         if count is None:
             continue
         definition = data["collectibles"][record]
-        name = select({"ru": definition.get("ru"), "en": definition.get("en")}) or record
+        name = select({c: definition.get(c) for c in ("ru", "en", "uk", "de", "es", "pt-br", "zh-cn") if definition.get(c)}) or record
         F.sfact(field, icon, ui("profile_counter", name=name), f"{count}/{definition['total']}")
         proven.append(field)
 
