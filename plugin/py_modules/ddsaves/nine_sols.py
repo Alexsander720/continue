@@ -115,6 +115,47 @@ def count(flags, cls, field):
     return matched, total
 
 
+_FLAG_SPECS = (
+    ("JadeData", "jades", "acquired"),
+    ("SkillNodeData", "skills", "acquired"),
+    ("EncyclopediaItem", "encyclopedia", "acquired"),
+    ("TeleportPointData", "teleports", "unlocked"),
+)
+_FLAG_BY_SUFFIX = {cls: (prefix, field) for cls, prefix, field in _FLAG_SPECS}
+_FLAG_LENS = frozenset(32 + len(cls) for cls, _, _ in _FLAG_SPECS)
+
+
+def _scan_flags(flags):
+    """Single-pass scan over flags dict for counts, equipped jades, map_log, and seal_collection."""
+    hex_match = _HEX32_RE.match
+    counts = {prefix: [0, 0] for _, prefix, _ in _FLAG_SPECS}
+    jades_equipped = 0
+    map_log = {}
+    seal_collection = {}
+    by_suffix = _FLAG_BY_SUFFIX
+    valid_lens = _FLAG_LENS
+    for k, v in flags.items():
+        if type(k) is not str:
+            continue
+        lk = len(k)
+        if lk in valid_lens and type(v) is dict:
+            spec = by_suffix.get(k[32:])
+            if spec is not None and hex_match(k):
+                prefix, field = spec
+                c = counts[prefix]
+                c[1] += 1
+                if v.get(field) is True:
+                    c[0] += 1
+                if prefix == "jades" and v.get("equipped") is True:
+                    jades_equipped += 1
+                continue
+        if k.endswith("GameLevelMapLog"):
+            map_log[k] = v
+        elif k.endswith("ItemDataCollection"):
+            seal_collection[k] = v
+    return counts, jades_equipped, map_log, seal_collection
+
+
 def read(path_or_dir=None):
     T = localize(globals()["T"])
     path = find(path_or_dir)
@@ -135,6 +176,7 @@ def read(path_or_dir=None):
     jades_on_names = [name for key, name in T.get("jades", {}).items() if isinstance(flags.get(key), dict) and flags[key].get("equipped") is True]
     tp_path = meta.get("lastTeleportPointPath")
     last_node = T.get("teleports", {}).get(tp_path) if isinstance(tp_path, str) else None
+    counts, jades_equipped, map_log, seal_collection = _scan_flags(flags)
     progress = {"seals": seals, "seals_count": len(seals), "seals_total": len(T["seals"]), "seal_flags": seal_flags,
                 "last_sol": None, "level": level, "active_gameplay_seconds": play,
                 "gold": meta.get("gold"), "deaths": meta.get("deathCount"), "meta": meta,
@@ -142,12 +184,14 @@ def read(path_or_dir=None):
                 "ending": None, "new_game_plus": meta.get("secondTimePlay"),
                 "at_scene_guid": meta.get("atSceneGuid"), "last_teleport_guid": meta.get("lastTeleportPointPath"),
                 "game_mode": meta.get("gameMode"),
-                "map_log": {k: v for k, v in flags.items() if isinstance(k, str) and k.endswith("GameLevelMapLog")},
-                "seal_collection": {k: v for k, v in flags.items() if isinstance(k, str) and k.endswith("ItemDataCollection")}}
-    for cls, prefix, field in [("JadeData", "jades", "acquired"), ("SkillNodeData", "skills", "acquired"), ("EncyclopediaItem", "encyclopedia", "acquired"), ("TeleportPointData", "teleports", "unlocked")]:
-        progress[prefix + "_count"], progress[prefix + "_records"] = count(flags, cls, field)
-        progress[prefix + "_total"] = progress[prefix + "_records"]
-    progress["jades_equipped"] = count(flags, "JadeData", "equipped")[0]
+                "map_log": map_log,
+                "seal_collection": seal_collection}
+    for _, prefix, _ in _FLAG_SPECS:
+        matched, total = counts[prefix]
+        progress[prefix + "_count"] = matched
+        progress[prefix + "_records"] = total
+        progress[prefix + "_total"] = total
+    progress["jades_equipped"] = jades_equipped
     facts = [fact("sun", "Печати Солов", f"{len(seals)} / {len(T['seals'])}")]
     if seals:
         facts.append(fact("sun", "Полученные печати", ", ".join(seals)))

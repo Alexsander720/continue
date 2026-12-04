@@ -92,12 +92,33 @@ class CommonPerfHelpersTests(unittest.TestCase):
             bad_suffix: {"acquired": True},
         }
         self.assertEqual(nine_sols.count(flags, "JadeData", "acquired"), (1, 2))
+        counts, jades_eq, map_log, seal_col = nine_sols._scan_flags({
+            **flags,
+            good_a: {"acquired": True, "equipped": True},
+            "abcGameLevelMapLog": {"v": 1},
+            "xyzItemDataCollection": {"s": 2},
+        })
+        self.assertEqual(tuple(counts["jades"]), (1, 2))
+        self.assertEqual(jades_eq, 1)
+        self.assertEqual(map_log, {"abcGameLevelMapLog": {"v": 1}})
+        self.assertEqual(seal_col, {"xyzItemDataCollection": {"s": 2}})
 
-    def test_nrbf_truncated_rejected(self):
+    def test_nrbf_truncated_rejected_and_bulk_primitive_array(self):
         with self.assertRaises(ValueError):
             _nrbf.decode(b"NotBinary")
         with self.assertRaises(ValueError):
             _nrbf.Reader(b"\x00\x01\x02").record()
+        # typ=15 ArraySinglePrimitive: oid=1, len=4, prim=8 (int32), [10, -20, 30, 40]
+        raw = bytes([15]) + struct.pack("<iiB4i", 1, 4, 8, 10, -20, 30, 40)
+        r = _nrbf.Reader(raw)
+        self.assertEqual(r.record(), [10, -20, 30, 40])
+        # typ=15 ArraySinglePrimitive bytes (prim=2)
+        raw_b = bytes([15]) + struct.pack("<iiB", 2, 3, 2) + b"\x01\x02\xff"
+        self.assertEqual(_nrbf.Reader(raw_b).record(), [1, 2, 255])
+        # Cycle resolution stays bounded
+        cyc = _nrbf.Reader(b"")
+        cyc.objects[1] = {"self": {"__ref__": 1}, "val": 7}
+        self.assertEqual(cyc.resolve({"__ref__": 1}), {"self": {"__cycle__": 1}, "val": 7})
 
     def test_read_bytes_error_never_leaks_filesystem_path(self):
         with tempfile.TemporaryDirectory(prefix="PRIVATE_USER_DIR_") as td:

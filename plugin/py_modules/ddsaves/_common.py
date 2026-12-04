@@ -281,8 +281,72 @@ def msgpack_unpack(b: bytes) -> Any:
     i8, i16, i32, i64 = _MP_I8, _MP_I16, _MP_I32, _MP_I64
     f32, f64 = _MP_F32, _MP_F64
 
-    def _key(k):
-        return k if not isinstance(k, (list, dict)) else json.dumps(k)
+    def _read_map(n: int, d: int):
+        nonlocal pos
+        if d > max_depth:
+            raise ValueError("msgpack: превышена глубина")
+        out = {}
+        for _ in range(n):
+            if pos >= data_len:
+                raise ValueError("msgpack: обрезанные данные")
+            tk = data[pos]
+            if 0xA0 <= tk <= 0xBF:
+                ln = tk & 0x1F
+                end = pos + 1 + ln
+                if end > data_len:
+                    raise ValueError("msgpack: обрезанные данные")
+                k = data[pos + 1:end].decode("utf-8", "replace")
+                pos = end
+            elif tk == 0xD9:
+                if pos + 1 >= data_len:
+                    raise ValueError("msgpack: обрезанные данные")
+                ln = data[pos + 1]
+                end = pos + 2 + ln
+                if end > data_len:
+                    raise ValueError("msgpack: недопустимый размер str")
+                k = data[pos + 2:end].decode("utf-8", "replace")
+                pos = end
+            else:
+                k = obj(d)
+                if type(k) is list or type(k) is dict:
+                    k = json.dumps(k)
+            if pos >= data_len:
+                raise ValueError("msgpack: обрезанные данные")
+            tv = data[pos]
+            if tv <= 0x7F:
+                pos += 1
+                out[k] = tv
+            elif tv == 0xC3:
+                pos += 1
+                out[k] = True
+            elif tv == 0xC2:
+                pos += 1
+                out[k] = False
+            elif tv == 0xC0:
+                pos += 1
+                out[k] = None
+            elif tv >= 0xE0:
+                pos += 1
+                out[k] = tv - 0x100
+            elif 0xA0 <= tv <= 0xBF:
+                ln = tv & 0x1F
+                end = pos + 1 + ln
+                if end > data_len:
+                    raise ValueError("msgpack: обрезанные данные")
+                out[k] = data[pos + 1:end].decode("utf-8", "replace")
+                pos = end
+            elif tv == 0xD9:
+                if pos + 1 >= data_len:
+                    raise ValueError("msgpack: обрезанные данные")
+                ln = data[pos + 1]
+                end = pos + 2 + ln
+                if end > data_len:
+                    raise ValueError("msgpack: недопустимый размер str")
+                out[k] = data[pos + 2:end].decode("utf-8", "replace")
+                pos = end
+            else:
+                out[k] = obj(d)
+        return out
 
     def obj(depth: int = 0):
         nonlocal pos
@@ -305,8 +369,7 @@ def msgpack_unpack(b: bytes) -> Any:
             pos = end
             return s
         if 0x80 <= t <= 0x8F:
-            d = depth + 1
-            return {_key(obj(d)): obj(d) for _ in range(t & 0x0F)}
+            return _read_map(t & 0x0F, depth + 1)
         if 0x90 <= t <= 0x9F:
             d = depth + 1
             return [obj(d) for _ in range(t & 0x0F)]
@@ -437,8 +500,7 @@ def msgpack_unpack(b: bytes) -> Any:
                 pos += 4
             if n > max_items or n > data_len - pos:
                 raise ValueError("msgpack: недопустимый размер map")
-            d = depth + 1
-            return {_key(obj(d)): obj(d) for _ in range(n)}
+            return _read_map(n, depth + 1)
         if t in (0xC4, 0xC5, 0xC6):
             sz = 1 << (t - 0xC4)
             if pos + sz > data_len:

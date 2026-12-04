@@ -407,7 +407,7 @@
   },
   "1809540": {
     "slug": "nine_sols",
-    "reader_sha256": "c2bec43f735cb091d73d18596a672d64b3fa6e429b12206b63b80030fc006845",
+    "reader_sha256": "d332d1ae5a67d4678dcf5fb18c5a62c94da9d03dec65b543ba50a3b5cc23ccfc",
     "facts": [
       {
         "id": "seals",
