@@ -1,0 +1,70 @@
+# Non-Steam Games, Emulators & Universal Local Trophies
+
+Continue? works beyond official Steam AppIDs — supporting Non-Steam PC store copies (Epic Games, GOG, Heroic, Lutris), classic console emulators (RPCS3, shadPS4, PPSSPP, PCSX2, Dolphin, RetroArch), and a full gamepad-navigable **Local Trophies / Achievements** system on both **Steam Deck** and **Windows/Linux PC Big Picture**.
+
+All discovery is **read-only and 100% offline by default**. Filesystem paths, OS usernames, SteamIDs, and launch command lines are never exposed in cards, API replies, or diagnostic reports.
+
+---
+
+## 1. Non-Steam PC Games (Epic / GOG / Heroic / Lutris)
+
+When you add a PC game from Epic Games Store, GOG, Heroic, or Lutris as a Non-Steam shortcut in Steam, Steam assigns a random 32-bit shortcut AppID. Continue? reads your local `userdata/<uid>/config/shortcuts.vdf` (strictly read-only, bounded) and automatically matches the shortcut title to any of the **37 built-in Continue? save readers** — giving your Non-Steam copy the full save card and white silhouette icons automatically.
+
+You can also override or link any shortcut explicitly via `DATA/non_steam_links.json` (or the `set_non_steam_link` RPC):
+
+```json
+{
+  "2900000001": {
+    "reader_appid": 1091500
+  }
+}
+```
+
+---
+
+## 2. Emulator Save Metadata Readers
+
+When a Non-Steam shortcut launches an emulator (for example via EmuDeck / Steam ROM Manager or manual PC shortcuts), Continue? detects the emulator and extracts strict console serials (`BLUS30443`, `CUSA02344`, `ULUS10566`, `SLUS-21287`, `[ID6]`) without exposing ROM paths:
+
+| Emulator | Save Metadata Read |
+| --- | --- |
+| **RPCS3 (PS3)** | Sony `PARAM.SFO` binary parser (`TITLE`, `SUB_TITLE`, `DETAIL`, slot count, save date) |
+| **shadPS4 (PS4)** | Sony `param.sfo` under `user/savedata/1/<CUSA*>/` (`SUB_TITLE`, `DETAIL`, slot count, save date) |
+| **PPSSPP (PSP)** | Sony `PARAM.SFO` under `PSP/SAVEDATA/<GAMEID*>/` (`SAVEDATA_TITLE`, `DETAIL`, slot count, save date) |
+| **PCSX2 (PS2) · Dolphin · RetroArch** | Latest save / savestate timestamp and slot count |
+
+Override paths for portable installations via environment variables: `CONTINUE_EMU_RPCS3_DIR`, `CONTINUE_EMU_SHADPS4_DIR`, `CONTINUE_EMU_PPSSPP_DIR`, `CONTINUE_EMU_PCSX2_DIR`, `CONTINUE_EMU_DOLPHIN_DIR`, `CONTINUE_EMU_RETROARCH_DIR`.
+
+---
+
+## 3. Universal Local Trophies / Achievements & Gamepad Modal
+
+Any game with local trophies/achievements gets a clickable **Trophies** chip on its game page. Clicking or pressing **A** opens a full-screen, gamepad-navigable **Trophies Modal** (in all 7 UI languages) featuring:
+- Total progress bar (`unlocked / total · %`)
+- Platinum / Gold / Silver / Bronze grade breakdown (when graded)
+- **Earned** (newest first with unlock dates) & **Locked** tabs
+- **Show / Hide Hidden** spoiler toggle for hidden trophies
+
+### Supported Trophy Sources (Priority Order)
+
+1. **Declarative Local Trophy Pack (`DATA/trophies/<appid>.json` + optional `<appid>.log`):**
+   Drop a UTF-8 JSON file into `<data_dir>/trophies/<appid>.json` (and optional icons in `<data_dir>/trophies/<appid>/TROP000.PNG`). Any external port, mod, or launcher bridge can record live unlocks simply by appending `<id> <unix_timestamp>` lines to `<data_dir>/trophies/<appid>.log`:
+
+   ```json
+   {
+     "title": {"en": "Example Adventure", "ru": "Пример приключения"},
+     "items": [
+       {"id": 0, "grade": "platinum", "hidden": false, "name": "Platinum", "desc": "Unlock every trophy"},
+       {"id": 1, "grade": "bronze", "hidden": false, "name": "First Step", "desc": "Finish Chapter 1", "icon": "TROP001.PNG"},
+       {"id": 2, "grade": "silver", "hidden": true, "name": "Secret Boss", "desc": "Defeat the hidden boss"}
+     ]
+   }
+   ```
+
+2. **RPCS3 (PS3) Native Trophies:** reads localized `TROP_XX.SFM` / `TROPCONF.SFM`, binary `TROPUSR.DAT` unlock records & timestamps, and `TROP*.PNG` icons (`CONTINUE_RPCS3_TROPHY_DIR` override supported).
+3. **shadPS4 (PS4) Native Trophies:** reads `Xml/TROP.XML` (grades, hidden flags, unlock timestamps) and `Icons/TROP*.PNG` (`CONTINUE_SHADPS4_TROPHY_DIR` override supported).
+4. **RetroAchievements (Strict Opt-In, OFF by default):** requires explicit `ra_enabled: true`, local credentials via `set_ra_credentials(username, api_key)` (stored locally in `DATA/ra_secret.json`, never exported in profile sync or LAN sync), and `ra_game_id` in `non_steam_links.json`. Cached locally for 15 minutes with failure backoff.
+
+### Optional Trophy Unlock Toast Sound (Opt-In, OFF by default)
+
+Enable `trophy_sound_enabled: true` to watch `DATA/trophies/*.log` for new unlocks and play Steam's own local `deck_ui_achievement_toast.wav` (or an optional user-placed `DATA/trophy_sound.wav`). Continue? bundles zero copyrighted audio files.

@@ -139,12 +139,10 @@ _STORE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 def _stat_is_reparse_link(st: os.stat_result) -> bool:
     if stat.S_ISLNK(st.st_mode):
         return True
-    attrs = getattr(st, "st_file_attributes", 0)
-    if attrs & 0x400:
-        tag = getattr(st, "st_reparse_tag", 0)
-        if tag == 0 or (tag & 0x20000000):
-            return True
-    return False
+    tag = getattr(st, "st_reparse_tag", 0)
+    if tag:
+        return bool(tag & 0x20000000)
+    return bool(getattr(st, "st_file_attributes", 0) & 0x400)
 
 
 def _is_unsafe_path(path: Path, stop_at: Optional[Path] = None) -> bool:

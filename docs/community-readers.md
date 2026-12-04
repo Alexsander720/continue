@@ -4,9 +4,15 @@ Add a local reader without installing Python code or waiting for a release. Put 
 
 The appid must contain ASCII digits only, with no leading zero, in the range 1–4294967295. Built-in readers always take precedence, even if their save is missing or their reader fails. Community definitions cannot replace them. Invalid definitions or missing/unsupported saves produce no community card.
 
-## Starter templates & validator CLI
+## Starter templates, Save Inspector & validator CLI
 
-Six ready-to-adapt, 7-language templates covering all 4 supported formats (`json`, `ini`, `xml`, `regex`) live in [`examples/community_readers/`](../examples/community_readers/README.md). Validate any custom definition (and preview the card against a save copy) before launching Steam:
+Six ready-to-adapt, 7-language templates covering all 4 supported formats (`json`, `ini`, `xml`, `regex`) live in [`examples/community_readers/`](../examples/community_readers/README.md). To auto-generate a reader from two saves taken at different stages of a playthrough (supports `json`, `ini`, `xml`, `sqlite`, and Unreal Engine `gvas`), run:
+
+```bash
+python tools/inspect_save.py save_stage1.json save_stage2.json --root documents --path MyGame/save.json --out 999999.json
+```
+
+Validate any custom definition (and preview the card against a save copy) before launching Steam, or import `<appid>.json` directly from Downloads/Desktop via `import_community_reader`:
 
 ```bash
 python tools/validate_community_reader.py path/to/<appid>.json --save path/to/save_copy

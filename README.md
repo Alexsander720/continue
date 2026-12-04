@@ -32,7 +32,7 @@ Continue? turns a static Steam game page on **Steam Deck** (Decky Loader) and **
 
 Continue? never launches games in the background: progress comes from your local save, read-only, and the animated background comes from your Steam Game Recording or the game's Steam trailer.
 
-Add your own [community JSON reader](docs/community-readers.md) without third-party Python code. Optional SFW mode hides Continue?'s card, video and music for known adult games while keeping Steam's static banner.
+Add your own [community JSON reader](docs/community-readers.md) without third-party Python code (or auto-generate one from two saves with `tools/inspect_save.py`). Continue? also supports [Non-Steam PC games, console emulators & Universal Local Trophies](docs/non-steam-and-trophies.md) (RPCS3, shadPS4, PPSSPP, PCSX2, Dolphin, RetroArch, local trophy packs, and opt-in RetroAchievements). Optional SFW mode hides Continue?'s card, video and music for known adult games while keeping Steam's static banner.
 
 <details>
 <summary>On this page</summary>
@@ -193,8 +193,8 @@ In Decky’s plugin list the name is **Continue** (Decky cannot load a plugin na
 You can carry your **Resume Notes**, **Controls Reminders**, and per-game **Card Layouts** (hidden facts, chip order, custom manual counters) between Windows/Linux Big Picture and Steam Deck without any cloud account:
 
 - **File sync in the UI (Quick Access on Deck / Settings on PC):** open **Profile sync** → **Export profile** to write a clean `continue-profile-YYYYMMDD-HHMMSS.json` file to Desktop or Downloads. Copy that file to the other device's Desktop/Downloads and click **Import latest** — Continue? previews exact note and card-layout counts before applying a SHA-256-pinned timestamp merge.
-- **Opt-in local Wi-Fi LAN PIN sync (PC ↔ Deck):** click **Share over Wi-Fi** on one device to start a temporary single-use local HTTP endpoint (180 s TTL, 6-digit PIN, HMAC-SHA256 challenge-response — the PIN is never sent over the wire, private RFC1918/loopback IPv4 only, 5-attempt lockout, auto-shuts down after one transfer). On the other device enter `IP:port` + PIN to preview and merge.
-- **CLI (optional):** run `python pc/sync_profile.py export --out profile.json`, `python pc/sync_profile.py import profile.json --dry-run`, or `python pc/sync_profile.py lan-share` / `lan-receive <IP:port> --pin <6-digit>`.
+- **Opt-in local Wi-Fi LAN PIN sync (PC ↔ Deck):** click **Share over Wi-Fi** on one device to start a temporary single-use local HTTP endpoint (180 s TTL, 6-digit PIN, HMAC-SHA256 challenge-response — the PIN is never sent over the wire, private RFC1918/loopback IPv4 only, 5-attempt lockout, auto-shuts down after one transfer) with an address-only QR code and optional local UDP discovery. On the other device click **Scan LAN** (or enter `IP:port`) + PIN to preview and merge.
+- **CLI (optional):** run `python pc/sync_profile.py export --out profile.json`, `python pc/sync_profile.py import profile.json --dry-run`, or `python pc/sync_profile.py lan-share` / `lan-discover` / `lan-receive <IP:port> --pin <6-digit>`.
 - **Privacy:** exported profiles contain only your notes and card-layout preferences — never Steam IDs, save files, local paths, media caches, or credentials.
 
 <a id="report"></a>

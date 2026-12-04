@@ -32,7 +32,7 @@ Continue? перетворює статичну сторінку гри на **S
 
 Continue? ніколи не запускає ігри у фоні: прогрес береться з вашого локального збереження лише для читання, а анімоване тло — з вашого запису Steam Game Recording або трейлера гри у Steam.
 
-Додайте власний [JSON-читач спільноти](docs/community-readers.md) без стороннього Python-коду. Необов’язковий SFW-режим приховує картку, відео та музику Continue? для відомих ігор 18+, зберігаючи статичний банер Steam.
+Додайте власний [JSON-читач спільноти](docs/community-readers.md) без стороннього Python-коду (або згенеруйте його з двох збережень через `tools/inspect_save.py`). Continue? також підтримує [Non-Steam ігри, емулятори та універсальні локальні трофеї](docs/non-steam-and-trophies.md) (RPCS3, shadPS4, PPSSPP, PCSX2, Dolphin, RetroArch, локальні пакети трофеїв і opt-in RetroAchievements). Необов’язковий SFW-режим приховує картку, відео та музику Continue? для відомих ігор 18+, зберігаючи статичний банер Steam.
 
 <details>
 <summary>На цій сторінці</summary>
