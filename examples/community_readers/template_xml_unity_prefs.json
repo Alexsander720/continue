@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "format": "xml",
+  "root": "appdata",
+  "path": "ExampleStudio/SaveSlot1.xml",
+  "place": {
+    "path": "SaveGame/World/CurrentArea"
+  },
+  "facts": [
+    {
+      "id": "level",
+      "label": {
+        "en": "Level",
+        "ru": "Уровень",
+        "uk": "Рівень",
+        "de": "Stufe",
+        "es": "Nivel",
+        "pt-br": "Nível",
+        "zh-cn": "等级"
+      },
+      "path": "SaveGame/Player/Level"
+    },
+    {
+      "id": "collectibles",
+      "label": {
+        "en": "Collectibles",
+        "ru": "Находки",
+        "uk": "Знахідки",
+        "de": "Sammelobjekte",
+        "es": "Coleccionables",
+        "pt-br": "Colecionáveis",
+        "zh-cn": "收集品"
+      },
+      "path": "SaveGame/Progress/RelicsFound"
+    },
+    {
+      "id": "playtime_hours",
+      "label": {
+        "en": "In this save",
+        "ru": "В этом сейве",
+        "uk": "У цьому сейві",
+        "de": "In diesem Spielstand",
+        "es": "En este guardado",
+        "pt-br": "Neste save",
+        "zh-cn": "此存档时长"
+      },
+      "path": "SaveGame/Meta/Hours",
+      "suffix": {
+        "en": " h",
+        "ru": " ч",
+        "uk": " год",
+        "de": " Std.",
+        "es": " h",
+        "pt-br": " h",
+        "zh-cn": " 小时"
+      }
+    }
+  ]
+}

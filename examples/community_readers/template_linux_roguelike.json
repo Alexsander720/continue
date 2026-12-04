@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "format": "json",
+  "root": "linux_data",
+  "path": "example_roguelike/run_state.json",
+  "place": {
+    "path": "run.zone"
+  },
+  "facts": [
+    {
+      "id": "runs",
+      "label": {
+        "en": "Runs",
+        "ru": "Забеги",
+        "uk": "Забіги",
+        "de": "Durchläufe",
+        "es": "Partidas",
+        "pt-br": "Tentativas",
+        "zh-cn": "局数"
+      },
+      "path": "stats.total_runs"
+    },
+    {
+      "id": "wins",
+      "label": {
+        "en": "Wins",
+        "ru": "Победы",
+        "uk": "Перемоги",
+        "de": "Siege",
+        "es": "Victorias",
+        "pt-br": "Vitórias",
+        "zh-cn": "胜利"
+      },
+      "path": "stats.wins"
+    },
+    {
+      "id": "best_floor",
+      "label": {
+        "en": "Best floor",
+        "ru": "Макс. этаж",
+        "uk": "Макс. поверх",
+        "de": "Höchste Ebene",
+        "es": "Mejor piso",
+        "pt-br": "Melhor andar",
+        "zh-cn": "最高层数"
+      },
+      "path": "stats.best_floor",
+      "prefix": "#"
+    }
+  ]
+}

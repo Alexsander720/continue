@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "format": "json",
+  "root": "documents",
+  "path": "ExampleRPG/save_slot_0.json",
+  "place": {
+    "path": "world.region",
+    "map": {
+      "starting_village": {
+        "en": "Starting Village",
+        "ru": "Стартовая деревня",
+        "uk": "Стартове село",
+        "de": "Startdorf",
+        "es": "Aldea inicial",
+        "pt-br": "Vila inicial",
+        "zh-cn": "起始村庄"
+      },
+      "iron_citadel": {
+        "en": "Iron Citadel",
+        "ru": "Железная цитадель",
+        "uk": "Залізна цитадель",
+        "de": "Eiserne Zitadelle",
+        "es": "Ciudadela de hierro",
+        "pt-br": "Cidadela de Ferro",
+        "zh-cn": "钢铁要塞"
+      }
+    }
+  },
+  "objective": {
+    "path": "quest.active_title"
+  },
+  "facts": [
+    {
+      "id": "level",
+      "label": {
+        "en": "Level",
+        "ru": "Уровень",
+        "uk": "Рівень",
+        "de": "Stufe",
+        "es": "Nivel",
+        "pt-br": "Nível",
+        "zh-cn": "等级"
+      },
+      "path": "player.level"
+    },
+    {
+      "id": "gold",
+      "label": {
+        "en": "Gold",
+        "ru": "Золото",
+        "uk": "Золото",
+        "de": "Gold",
+        "es": "Oro",
+        "pt-br": "Ouro",
+        "zh-cn": "金币"
+      },
+      "path": "player.gold"
+    },
+    {
+      "id": "chapter",
+      "label": {
+        "en": "Chapter",
+        "ru": "Глава",
+        "uk": "Розділ",
+        "de": "Kapitel",
+        "es": "Capítulo",
+        "pt-br": "Capítulo",
+        "zh-cn": "章节"
+      },
+      "path": "story.chapter"
+    }
+  ]
+}

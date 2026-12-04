@@ -289,3 +289,58 @@ def test_build_requires_and_ships_reader(tmp_path, platform, prefix):
     with zipfile.ZipFile(archive) as zipped:
         assert zipped.read(prefix+'py_modules/community_readers.py') == b'# synthetic community reader\n'
         assert prefix+'py_modules/sfw.py' in zipped.namelist()
+
+
+def test_starter_example_templates_all_valid_7lang_and_cli_validator(tmp_path):
+    import subprocess
+    import community_readers
+    ex_dir = ROOT / 'examples' / 'community_readers'
+    templates = sorted(ex_dir.glob('*.json'))
+    assert len(templates) >= 6
+
+    samples = {
+        'template_json_rpg.json': json.dumps({
+            'world': {'region': 'iron_citadel'},
+            'quest': {'active_title': 'Defeat the Warden'},
+            'player': {'level': 14, 'gold': 520},
+            'story': {'chapter': 3},
+        }).encode('utf-8'),
+        'template_json_steam_cloud.json': json.dumps({
+            'campaign': {'biome': 'glacier', 'day': 19, 'percent': 68},
+        }).encode('utf-8'),
+        'template_ini_gamemaker.json': b'[Save]\nroom=rm_forest\nobjective=Find the key\nchapter=2\n[Stats]\ndeaths=4\n',
+        'template_xml_unity_prefs.json': (
+            b'<SaveGame><World><CurrentArea>Sky Spire</CurrentArea></World>'
+            b'<Player><Level>9</Level></Player>'
+            b'<Progress><RelicsFound>12</RelicsFound></Progress>'
+            b'<Meta><Hours>15</Hours></Meta></SaveGame>'
+        ),
+        'template_regex_text_log.json': b'zone=Northern Outpost\nrank=7\nscore=9400\n',
+        'template_linux_roguelike.json': json.dumps({
+            'run': {'zone': 'Crypt'},
+            'stats': {'total_runs': 21, 'wins': 3, 'best_floor': 12},
+        }).encode('utf-8'),
+    }
+
+    validator = ROOT / 'tools' / 'validate_community_reader.py'
+    for tpl in templates:
+        spec = json.loads(tpl.read_text(encoding='utf-8'))
+        community_readers._schema(spec)
+        # Every fact label must ship all 7 languages
+        for fact in spec.get('facts', []):
+            assert isinstance(fact['label'], dict), tpl.name
+            assert set(fact['label']) == community_readers.LANGS, f'{tpl.name} fact {fact["id"]} missing langs'
+        sample_bytes = samples[tpl.name]
+        sample_file = tmp_path / (tpl.stem + '.sav')
+        sample_file.write_bytes(sample_bytes)
+        for lang in ('en', 'ru', 'uk', 'de', 'es', 'pt-br', 'zh-cn'):
+            proc = subprocess.run(
+                [sys.executable, '-B', str(validator), str(tpl), '--save', str(sample_file), '--lang', lang],
+                capture_output=True, text=True, timeout=15,
+            )
+            assert proc.returncode == 0, f'{tpl.name} ({lang}): {proc.stderr}'
+            out = json.loads(proc.stdout)
+            assert out['ok'] is True
+            card = out['card']
+            assert card is not None and len(card['facts']) >= 2, f'{tpl.name} ({lang}): {card}'
+            assert card.get('place'), f'{tpl.name} ({lang}) missing place: {card}'

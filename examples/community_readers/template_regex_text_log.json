@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "format": "regex",
+  "root": "saved_games",
+  "path": "ExampleTactics/campaign.txt",
+  "place": {
+    "pattern": "zone=([A-Za-z0-9_ -]+)"
+  },
+  "facts": [
+    {
+      "id": "level",
+      "label": {
+        "en": "Rank",
+        "ru": "Ранг",
+        "uk": "Ранг",
+        "de": "Rang",
+        "es": "Rango",
+        "pt-br": "Ranque",
+        "zh-cn": "等级"
+      },
+      "pattern": "rank=([0-9]+)"
+    },
+    {
+      "id": "score",
+      "label": {
+        "en": "Score",
+        "ru": "Очки",
+        "uk": "Очки",
+        "de": "Punkte",
+        "es": "Puntuación",
+        "pt-br": "Pontuação",
+        "zh-cn": "分数"
+      },
+      "pattern": "score=([0-9]+)"
+    }
+  ]
+}

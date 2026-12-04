@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "format": "ini",
+  "root": "localappdata",
+  "path": "ExampleGameMaker/savedata.ini",
+  "place": {
+    "path": "Save.room",
+    "map": {
+      "rm_asylum": {
+        "en": "Asylum Corridor",
+        "ru": "Коридор лечебницы",
+        "uk": "Коридор лікарні",
+        "de": "Anstaltsflur",
+        "es": "Pasillo del asilo",
+        "pt-br": "Corredor do asilo",
+        "zh-cn": "疗养院走廊"
+      },
+      "rm_forest": {
+        "en": "Deep Forest",
+        "ru": "Глухой лес",
+        "uk": "Глухий ліс",
+        "de": "Tiefer Wald",
+        "es": "Bosque profundo",
+        "pt-br": "Floresta profunda",
+        "zh-cn": "幽深森林"
+      }
+    }
+  },
+  "objective": {
+    "path": "Save.objective"
+  },
+  "facts": [
+    {
+      "id": "chapter",
+      "label": {
+        "en": "Chapter",
+        "ru": "Глава",
+        "uk": "Розділ",
+        "de": "Kapitel",
+        "es": "Capítulo",
+        "pt-br": "Capítulo",
+        "zh-cn": "章节"
+      },
+      "path": "Save.chapter"
+    },
+    {
+      "id": "deaths",
+      "label": {
+        "en": "Deaths",
+        "ru": "Смертей",
+        "uk": "Смертей",
+        "de": "Tode",
+        "es": "Muertes",
+        "pt-br": "Mortes",
+        "zh-cn": "死亡次数"
+      },
+      "path": "Stats.deaths"
+    }
+  ]
+}

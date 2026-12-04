@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "format": "json",
+  "root": "remote",
+  "path": "profile.json",
+  "place": {
+    "path": "campaign.biome",
+    "map": {
+      "meadow": {
+        "en": "Sunlit Meadow",
+        "ru": "Солнечный луг",
+        "uk": "Сонячний луг",
+        "de": "Sonnenwiese",
+        "es": "Pradera soleada",
+        "pt-br": "Prado ensolarado",
+        "zh-cn": "阳光草地"
+      },
+      "glacier": {
+        "en": "Frozen Peak",
+        "ru": "Ледяной пик",
+        "uk": "Крижаний пік",
+        "de": "Eisgipfel",
+        "es": "Cumbre helada",
+        "pt-br": "Pico gelado",
+        "zh-cn": "冰封之巅"
+      }
+    }
+  },
+  "facts": [
+    {
+      "id": "day",
+      "label": {
+        "en": "Day",
+        "ru": "День",
+        "uk": "День",
+        "de": "Tag",
+        "es": "Día",
+        "pt-br": "Dia",
+        "zh-cn": "天数"
+      },
+      "path": "campaign.day"
+    },
+    {
+      "id": "completion",
+      "label": {
+        "en": "Progress",
+        "ru": "Прогресс",
+        "uk": "Прогрес",
+        "de": "Fortschritt",
+        "es": "Progreso",
+        "pt-br": "Progresso",
+        "zh-cn": "进度"
+      },
+      "path": "campaign.percent",
+      "suffix": "%"
+    }
+  ]
+}
