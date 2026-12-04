@@ -13,6 +13,12 @@ if __package__ in (None, ''):
 from safe_data import checked_directory, snapshot, write_table
 from xnb import string_dictionary
 
+def _is_reparse_link(info):
+    tag = getattr(info, "st_reparse_tag", 0)
+    if tag:
+        return bool(tag & 0x20000000) or tag in (0xA000000C, 0xA0000003)
+    return bool(getattr(info, "st_file_attributes", 0) & 0x400)
+
 SOURCES = {'en': '', 'ru': 'ru-RU', 'de': 'de-DE', 'es': 'es-ES',
            'pt-br': 'pt-BR', 'zh-cn': 'zh-CN'}
 FAMILIES = ('UI', 'Locations', 'StringsFromCSFiles', '1_6_Strings')
@@ -58,7 +64,7 @@ def write_runtime(extracted, destination, game_files=None):
         raise ValueError('output must be outside game files')
     for part in (destination, *destination.parents):
         if part.exists() or part.is_symlink():
-            if part.is_symlink() or getattr(part.lstat(), 'st_file_attributes', 0) & 0x400:
+            if part.is_symlink() or _is_reparse_link(part.lstat()):
                 raise ValueError('linked output')
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(json.dumps(runtime_subset(extracted), ensure_ascii=False, indent=2)+'\n', encoding='utf-8')

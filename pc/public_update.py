@@ -134,19 +134,24 @@ def _safe_error_text(error, limit=300):
 
 
 def _is_link(path):
-    if path.is_symlink():
-        return True
     try:
-        # Reject NTFS junctions/symlinks; allow Windows OneDrive cloud placeholders (0x9000xxxx).
-        info = path.lstat()
-        if stat.S_ISLNK(getattr(info, "st_mode", 0)):
+        raw = os.fspath(path)
+        if (isinstance(raw, str) and "\x00" in raw) or (isinstance(raw, bytes) and b"\x00" in raw):
             return True
-        tag = getattr(info, "st_reparse_tag", 0)
-        if tag:
-            return bool(tag & 0x20000000) or (tag in _WIN_LINK_TAGS)
-        return bool(getattr(info, "st_file_attributes", 0) & 0x400)
+        if path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction()):
+            return True
+        # Reject NTFS junctions/symlinks/WSL LX links; allow Windows OneDrive cloud placeholders (0x9000xxxx).
+        info = path.lstat()
     except FileNotFoundError:
         return False
+    except (OSError, ValueError, TypeError):
+        return True
+    if stat.S_ISLNK(getattr(info, "st_mode", 0)):
+        return True
+    tag = getattr(info, "st_reparse_tag", 0)
+    if tag:
+        return bool(tag & 0x20000000) or (tag in _WIN_LINK_TAGS)
+    return bool(getattr(info, "st_file_attributes", 0) & 0x400)
 
 
 def pid_alive(pid):

@@ -160,3 +160,106 @@ def test_deck_media_runtime_and_pc_update_and_gamehub_bp_onedrive_policy(tmp_pat
 
     monkeypatch.setattr(Path, "lstat", lambda p: _junction_stat() if p == media_dir else orig_lstat(p))
     assert gamehub_bp.MediaHandler.resolve(handler) is None
+
+
+def _wsl_lx_symlink_stat(mode: int = stat.S_IFREG | 0o644):
+    return types.SimpleNamespace(
+        st_mode=mode,
+        st_file_attributes=0x400,
+        st_reparse_tag=0xA000001D,  # IO_REPARSE_TAG_LX_SYMLINK (name surrogate bit 0x20000000 set)
+        st_size=512,
+        st_mtime_ns=9_999_999_999_999_999_999,
+    )
+
+
+def test_r5_bug2_wsl_lx_symlink_and_permission_error_in_profile_sync_and_pc_modules(tmp_path, monkeypatch):
+    import profile_sync
+    import public_customization
+    import public_media_runtime
+    import public_update
+
+    # 1. pc/public_customization, pc/public_media_runtime, pc/public_update:
+    #    allow OneDrive (0x9000xxxx), reject WSL LX symlink (0xA000001D) and fail-closed on PermissionError
+    probe = tmp_path / "sync_probe"
+    probe.mkdir()
+    orig_lstat = Path.lstat
+    for fn in (
+        public_customization._is_link_or_junction,
+        public_media_runtime._is_link_or_junction,
+        public_update._is_link,
+    ):
+        monkeypatch.setattr(Path, "lstat", lambda p: _cloud_stat() if p == probe else orig_lstat(p))
+        assert fn(probe) is False
+        monkeypatch.setattr(Path, "lstat", lambda p: _wsl_lx_symlink_stat() if p == probe else orig_lstat(p))
+        assert fn(probe) is True
+
+        def _deny(p, _orig=orig_lstat):
+            if p == probe:
+                raise PermissionError(13, "Access denied", str(p))
+            return _orig(p)
+
+        monkeypatch.setattr(Path, "lstat", _deny)
+        assert fn(probe) is True
+
+    # 2. profile_sync: newer WSL LX symlink in Downloads must NOT shadow or crash import of a valid older profile
+    monkeypatch.setattr(Path, "lstat", orig_lstat)
+    src_data = tmp_path / "src_data"
+    dst_data = tmp_path / "dst_data"
+    downloads = tmp_path / "Downloads"
+    src_data.mkdir()
+    dst_data.mkdir()
+    downloads.mkdir()
+
+    from resume_notes import ResumeNotes
+    ResumeNotes(str(src_data / "resume_notes.json")).set_entry("413150", "Valid backup", "A=jump")
+    valid_export = downloads / "continue-profile-20261204-120000.json"
+    profile_sync.export_profile_file(src_data, valid_export)
+
+    lx_shadow = downloads / "continue-profile-20261204-235959.json"
+    lx_shadow.write_text("{}", encoding="utf-8")
+
+    monkeypatch.setattr(
+        Path,
+        "lstat",
+        lambda p: _wsl_lx_symlink_stat() if p == lx_shadow else orig_lstat(p),
+    )
+    res = profile_sync.import_latest_profile_from_downloads(
+        dst_data, home=tmp_path, dry_run=True
+    )
+    assert res["ok"] is True, res
+    assert res["filename"] == valid_export.name
+    assert res["notes_added"] == 1
+
+    # 3. profile_sync TOCTOU fallback: if ranked[0] turns unreadable/invalid right at open, fall back to ranked[1]
+    monkeypatch.setattr(Path, "lstat", orig_lstat)
+    bad_newer = downloads / "continue-profile-20261204-235958.json"
+    bad_newer.write_text("{corrupt json", encoding="utf-8")
+    res2 = profile_sync.import_latest_profile_from_downloads(
+        dst_data, home=tmp_path, dry_run=True
+    )
+    assert res2["ok"] is True, res2
+    assert res2["filename"] == valid_export.name
+
+
+def test_r5_bug2_and_item7_repo_wide_no_raw_0x400_or_missing_name_surrogate_bit():
+    import re
+
+    violations = []
+    for p in sorted(ROOT.rglob("*.py")):
+        if any(part in {".git", "dist", "cache", "__pycache__", "tests"} for part in p.parts):
+            continue
+        if p.name.startswith("test_"):
+            continue
+        txt = p.read_text(encoding="utf-8", errors="replace")
+        lines = txt.splitlines()
+        for idx, line in enumerate(lines):
+            if re.search(r"0x0*400\b|FILE_ATTRIBUTE_REPARSE_POINT", line):
+                ctx = "\n".join(lines[max(0, idx - 6) : min(len(lines), idx + 2)])
+                is_zip_attr = "external_attr" in line or "flags & 0x400" in line
+                if "0x20000000" not in ctx and not is_zip_attr:
+                    violations.append(f"raw 0x400 without 0x20000000 guard: {p.relative_to(ROOT)}:{idx + 1}")
+            if re.search(r"\bin\s+_WIN_LINK_TAGS\b", line):
+                ctx = "\n".join(lines[max(0, idx - 2) : min(len(lines), idx + 2)])
+                if "0x20000000" not in ctx and "_WIN_NAME_SURROGATE_BIT" not in ctx:
+                    violations.append(f"_WIN_LINK_TAGS check without 0x20000000: {p.relative_to(ROOT)}:{idx + 1}")
+    assert violations == [], "\n".join(violations)

@@ -577,7 +577,8 @@ def import_latest_profile_from_downloads(
                 continue
             if not stat.S_ISREG(st.st_mode):
                 continue
-            if getattr(st, "st_reparse_tag", 0) in _WIN_LINK_TAGS:
+            tag = getattr(st, "st_reparse_tag", 0)
+            if tag and (bool(tag & _WIN_NAME_SURROGATE_BIT) or (tag in _WIN_LINK_TAGS)):
                 continue
             if st.st_size <= 0 or st.st_size > MAX_PROFILE_BYTES:
                 continue
@@ -602,8 +603,12 @@ def import_latest_profile_from_downloads(
                 return summary
         return {"ok": False, "error": "profile_changed"}
 
-    _, filename, location, path = ranked[0]
-    summary = import_profile_file(data_dir, path, mode=mode, dry_run=dry_run)
-    summary["filename"] = filename
-    summary["location"] = location
-    return summary
+    for _, filename, location, path in ranked[:16]:
+        try:
+            summary = import_profile_file(data_dir, path, mode=mode, dry_run=dry_run)
+        except (OSError, ValueError):
+            continue
+        summary["filename"] = filename
+        summary["location"] = location
+        return summary
+    return {"ok": False, "error": "not_found"}

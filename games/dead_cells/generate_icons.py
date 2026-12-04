@@ -5,6 +5,12 @@ from pathlib import Path
 import struct
 import zlib
 
+def _is_reparse_link(info):
+    tag = getattr(info, "st_reparse_tag", 0)
+    if tag:
+        return bool(tag & 0x20000000) or tag in (0xA000000C, 0xA0000003)
+    return bool(getattr(info, "st_file_attributes", 0) & 0x400)
+
 SIZE = 256
 SCALE = 4
 
@@ -64,12 +70,12 @@ def main():
     args=parser.parse_args()
     for part in (args.output,*args.output.parents):
         if part.exists() or part.is_symlink():
-            if part.is_symlink() or getattr(part.lstat(),'st_file_attributes',0)&0x400:
+            if part.is_symlink() or _is_reparse_link(part.lstat()):
                 raise ValueError('linked output')
     for name in ('runs', 'cells_earned', 'gold_earned'):
         target=args.output/(name+'.png')
         if target.exists() or target.is_symlink():
-            if target.is_symlink() or getattr(target.lstat(),'st_file_attributes',0)&0x400:
+            if target.is_symlink() or _is_reparse_link(target.lstat()):
                 raise ValueError('linked output')
     args.output.mkdir(parents=True,exist_ok=True)
     for name,predicate in (('runs',runs),('cells_earned',cells_earned),('gold_earned',gold_earned)):

@@ -13,6 +13,12 @@ from pathlib import Path
 import stat
 import tempfile
 
+def _is_reparse_link(info):
+    tag = getattr(info, "st_reparse_tag", 0)
+    if tag:
+        return bool(tag & 0x20000000) or tag in (0xA000000C, 0xA0000003)
+    return bool(getattr(info, "st_file_attributes", 0) & 0x400)
+
 APPID = 2989180
 MAX_BYTES = 64 * 1024 * 1024
 SAMPLE_BYTES = 200_000
@@ -28,8 +34,7 @@ def checked_path(path) -> Path:
     for part in (candidate, *candidate.parents):
         info = part.lstat()
         if (stat.S_ISLNK(info.st_mode)
-                or getattr(info, "st_file_attributes", 0)
-                & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)):
+                or _is_reparse_link(info)):
             raise ValueError("linked path")
     return candidate
 

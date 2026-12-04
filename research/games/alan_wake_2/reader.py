@@ -16,6 +16,12 @@ import struct
 from ddsaves._common import LANGUAGES, lang, table
 from ddsaves._engines import SaveFormatError, bounded_read_bytes
 
+def _is_reparse_link(info):
+    tag = getattr(info, "st_reparse_tag", 0)
+    if tag:
+        return bool(tag & 0x20000000) or tag in (0xA000000C, 0xA0000003)
+    return bool(getattr(info, "st_file_attributes", 0) & 0x400)
+
 APPID = 2167188643
 MAX_HEADER_BYTES = 64 * 1024
 MAX_PERSISTENT_BYTES = 16 * 1024 * 1024
@@ -49,7 +55,7 @@ def _unsafe(path: Path) -> bool:
     for part in (resolved, *resolved.parents):
         try:
             info = part.lstat()
-            if part.is_symlink() or getattr(info, "st_file_attributes", 0) & 0x400:
+            if part.is_symlink() or _is_reparse_link(info):
                 return True
         except FileNotFoundError:
             continue

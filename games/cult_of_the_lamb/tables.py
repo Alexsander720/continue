@@ -11,6 +11,12 @@ import json
 from pathlib import Path
 import struct
 
+def _is_reparse_link(info):
+    tag = getattr(info, "st_reparse_tag", 0)
+    if tag:
+        return bool(tag & 0x20000000) or tag in (0xA000000C, 0xA0000003)
+    return bool(getattr(info, "st_file_attributes", 0) & 0x400)
+
 LANGUAGES = ("en", "ru", "uk", "de", "es", "pt-br", "zh-cn")
 TERMS = {"day": "UI/Day", "followers": "Inventory/FOLLOWERS", "play_seconds": "UI/Generic/Playtime"}
 MAX_BYTES = 64 * 1024 * 1024
@@ -46,7 +52,7 @@ class Cursor:
 
 
 def bounded(path):
-    if any(p.is_symlink() or (getattr(p.lstat(), "st_file_attributes", 0) & 0x400) for p in (path, *path.parents)):
+    if any(p.is_symlink() or _is_reparse_link(p.lstat()) for p in (path, *path.parents)):
         raise ValueError("linked game source")
     if path.stat().st_size > MAX_BYTES:
         raise ValueError("game source size bound")

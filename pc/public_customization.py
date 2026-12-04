@@ -331,15 +331,22 @@ _WIN_LINK_TAGS = frozenset(
 
 
 def _is_link_or_junction(path: Path) -> bool:
-    if path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction()):
-        return True
     try:
+        raw = os.fspath(path)
+        if (isinstance(raw, str) and "\x00" in raw) or (isinstance(raw, bytes) and b"\x00" in raw):
+            return True
+        if path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction()):
+            return True
         st = path.lstat()
     except FileNotFoundError:
         return False
+    except (OSError, ValueError, TypeError):
+        return True
+    if stat.S_ISLNK(getattr(st, "st_mode", 0)):
+        return True
     tag = getattr(st, "st_reparse_tag", 0)
     if tag:
-        return tag in _WIN_LINK_TAGS
+        return bool(tag & 0x20000000) or (tag in _WIN_LINK_TAGS)
     return bool(getattr(st, "st_file_attributes", 0) & 0x400)
 
 

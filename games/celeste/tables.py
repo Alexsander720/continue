@@ -9,6 +9,12 @@ import json
 from pathlib import Path
 import sys
 
+def _is_reparse_link(info):
+    tag = getattr(info, "st_reparse_tag", 0)
+    if tag:
+        return bool(tag & 0x20000000) or tag in (0xA000000C, 0xA0000003)
+    return bool(getattr(info, "st_file_attributes", 0) & 0x400)
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'plugin/py_modules'))
 try:
     from .safe_data import checked_directory, snapshot, SaveFormatError
@@ -112,7 +118,7 @@ def main():
     if output.resolve().is_relative_to(source):
         parser.error('output must be outside the game install')
     for part in (output, *output.parents):
-        if part.exists() and (part.is_symlink() or getattr(part.lstat(), 'st_file_attributes', 0) & 0x400):
+        if part.exists() and (part.is_symlink() or _is_reparse_link(part.lstat())):
             parser.error('linked output')
     result = generate(source)
     output.parent.mkdir(parents=True, exist_ok=True)

@@ -15,6 +15,12 @@ import zlib
 from collections import Counter
 from pathlib import Path
 
+def _is_reparse_link(info):
+    tag = getattr(info, "st_reparse_tag", 0)
+    if tag:
+        return bool(tag & 0x20000000) or tag in (0xA000000C, 0xA0000003)
+    return bool(getattr(info, "st_file_attributes", 0) & 0x400)
+
 try:
     from ddsaves._common import deck_home, newest, proton_user
 except ModuleNotFoundError:
@@ -40,7 +46,7 @@ def guarded_path(path) -> Path:
     candidate = Path(os.path.abspath(raw))
     for part in (candidate, *candidate.parents):
         info = part.lstat()
-        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+        if stat.S_ISLNK(info.st_mode) or _is_reparse_link(info):
             raise OSError("linked input is unsupported")
     return candidate
 

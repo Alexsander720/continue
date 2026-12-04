@@ -11,6 +11,12 @@ from pathlib import Path, PureWindowsPath
 import stat
 import tempfile
 
+def _is_reparse_link(info):
+    tag = getattr(info, "st_reparse_tag", 0)
+    if tag:
+        return bool(tag & 0x20000000) or tag in (0xA000000C, 0xA0000003)
+    return bool(getattr(info, "st_file_attributes", 0) & 0x400)
+
 APPID = 3884860
 MAX_BYTES = 64 * 1024 * 1024
 MAX_CANDIDATES = 1024
@@ -29,7 +35,7 @@ def guarded_path(path):
             info = component.lstat()
         except FileNotFoundError:
             continue
-        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+        if stat.S_ISLNK(info.st_mode) or _is_reparse_link(info):
             raise ValueError("linked_path")
     return target
 

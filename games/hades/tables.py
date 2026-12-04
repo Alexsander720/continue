@@ -10,6 +10,12 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'plugin/py_modules'))
 from ddsaves._engines import bounded_read_bytes
 
+def _is_reparse_link(info):
+    tag = getattr(info, "st_reparse_tag", 0)
+    if tag:
+        return bool(tag & 0x20000000) or tag in (0xA000000C, 0xA0000003)
+    return bool(getattr(info, "st_file_attributes", 0) & 0x400)
+
 SOURCES = {'en':'en', 'ru':'ru', 'de':'de', 'es':'es', 'pt-br':'pt-BR', 'zh-cn':'zh-CN'}
 LOCATIONS = ('Location_Home','Location_Tartarus','Location_Asphodel','Location_Elysium',
              'Location_Styx','Location_Surface','Location_Surface_Alt','Location_Challenge','Location_Secret')
@@ -47,7 +53,7 @@ def write_runtime(data, output, game_dir=None):
         raise ValueError('output must be outside game files')
     for part in (output,*output.parents):
         if part.exists() or part.is_symlink():
-            if part.is_symlink() or getattr(part.lstat(),'st_file_attributes',0)&0x400:
+            if part.is_symlink() or _is_reparse_link(part.lstat()):
                 raise ValueError('linked output')
     output.parent.mkdir(parents=True,exist_ok=True)
     output.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
