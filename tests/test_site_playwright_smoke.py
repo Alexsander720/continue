@@ -42,6 +42,10 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
 
         pc_settings_css = _extract_js_template_const(ROOT / "pc" / "bp_public_settings.js", "PC_SETTINGS_CSS")
         pc_suffix_css = _extract_js_template_const(ROOT / "pc" / "bp_suffix.js", "__pcSettingsStyle")
+        ctrl_src = (ROOT / "pc" / "bp_public_controls.js").read_text(encoding="utf-8")
+        art_m = re.search(r'h\("style",\s*null,\s*`([\s\S]*?)`\)', ctrl_src)
+        self.assertIsNotNone(art_m, "Could not extract ArtPicker <style> CSS")
+        art_picker_css = art_m.group(1).replace('${t(\'pc_applying\')}', "Applying...")
 
         try:
             with sync_playwright() as p:
@@ -113,23 +117,25 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
 
                     self.assertEqual(preset_clicks, 27)
 
-                    # 1b. 4K viewport + Deck/PC & Stock/Continue toggles + PreviewHandler Range 206/416
+                    # 1b. 4K viewport + real Deck/PC & Stock/Continue toggles + real #catalogSearch XSS + Range/NUL HTTP checks
                     page.set_viewport_size({"width": 3840, "height": 2160})
                     page.goto(f"http://127.0.0.1:{port}/?lang=en", wait_until="networkidle")
                     ov4k = page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
                     self.assertLessEqual(ov4k, 1, f"4K horizontal overflow {ov4k}px")
-                    for sel in ("#viewStock", "#viewContinue", "#modePc", "#modeDeck"):
+                    for sel in ("#viewStock", "#viewContinue", 'button[data-dev="pc"]', 'button[data-dev="deck"]'):
                         loc = page.locator(sel)
-                        if loc.count() > 0 and loc.first.is_visible():
-                            loc.first.click(timeout=3000)
+                        self.assertEqual(loc.count(), 1, f"Expected live selector {sel} in site/index.html")
+                        loc.click(timeout=3000)
+                        self.assertEqual(loc.get_attribute("aria-pressed"), "true", f"{sel} did not toggle aria-pressed")
 
-                    # Search XSS smoke check
-                    search = page.locator("#gameSearch")
-                    if search.count() > 0:
-                        search.fill('<img src=x onerror="window.__xss=1">')
-                        self.assertIsNone(page.evaluate("() => window.__xss ?? null"))
+                    # Real #catalogSearch XSS smoke check (R6-Bug 5)
+                    search = page.locator("#catalogSearch")
+                    self.assertEqual(search.count(), 1, "#catalogSearch missing from site/index.html")
+                    search.fill('<img src=x onerror="window.__xss=1">')
+                    self.assertIsNone(page.evaluate("() => window.__xss ?? null"))
+                    self.assertTrue(page.locator("#catalogEmpty").is_visible())
 
-                    # Byte-range HTTP 206 / 416 smoke check on PreviewHandler
+                    # Byte-range HTTP 206 / 416 + NUL URL HTTP 400 smoke check on PreviewHandler (R6-Item 7)
                     import urllib.error
                     import urllib.request
                     r206_req = urllib.request.Request(f"http://127.0.0.1:{port}/index.html", headers={"Range": "bytes=0-127"})
@@ -140,16 +146,22 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
                     with self.assertRaises(urllib.error.HTTPError) as ctx416:
                         urllib.request.urlopen(r416_req, timeout=5)
                     self.assertEqual(ctx416.exception.code, 416)
+                    ctx416.exception.close()
+                    with self.assertRaises(urllib.error.HTTPError) as ctx400:
+                        urllib.request.urlopen(f"http://127.0.0.1:{port}/%00", timeout=5)
+                    self.assertEqual(ctx400.exception.code, 400)
+                    ctx400.exception.close()
 
                     self.assertEqual(console_errors, [], f"Console errors: {console_errors}")
                     self.assertEqual(page_errors, [], f"Page errors: {page_errors}")
                     self.assertEqual(http_errors, [], f"HTTP errors: {http_errors}")
 
-                    # 2. PcSettings CSS/DOM checks: NoteEditor focus ring (R4-3), gamepad .gpfocus (R5-4), UpdateRow width (R5-1)
+                    # 2. PcSettings & ArtPicker CSS/DOM checks: NoteEditor focus ring, gamepad .gpfocus,
+                    #    UpdateRow width, disabled controls (R6-Bug 4), ArtPicker password input (R6-Bug 3)
                     pc_page = context.new_page()
                     pc_page.set_viewport_size({"width": 1280, "height": 800})
                     pc_page.set_content(
-                        f"""<!doctype html><html><head><style>{pc_settings_css}\n{pc_suffix_css}</style></head>
+                        f"""<!doctype html><html><head><style>{pc_settings_css}\n{pc_suffix_css}\n{art_picker_css}</style></head>
                         <body style="margin:0;background:#101820">
                           <div class="cps" style="width:1040px">
                             <div class="cps-layout">
@@ -167,8 +179,17 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
                                 </div>
                                 <div id="uRow" class="continue-pc-row">
                                   <div id="uCtrl" class="continue-pc-control" role="button">Install update · 0.2.0</div>
+                                  <div id="uDis" class="continue-pc-control" role="button" aria-disabled="true">Disabled</div>
                                 </div>
                               </div>
+                            </div>
+                          </div>
+                          <div class="gh-art" style="width:900px">
+                            <div id="artRow" class="gh-art-key-row">
+                              <div id="artWrap" class="gh-art-inw gpfocus">
+                                <input id="artIn" class="gh-art-in" type="password" value="secret" />
+                              </div>
+                              <div class="gh-art-reset">Save</div>
                             </div>
                           </div>
                         </body></html>""",
@@ -221,6 +242,33 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
                     self.assertEqual(gp["iwOutline"], "solid 2px")
                     self.assertEqual(gp["inBg"], "rgba(255, 255, 255, 0.14)")
                     self.assertGreater(gp["uWidth"], 700.0, f"UpdateRow control too narrow: {gp['uWidth']}px")
+
+                    # R6-Bug 3 (ArtPicker dark password input + gpfocus) & R6-Bug 4 (disabled control style)
+                    art_and_dis = pc_page.evaluate(
+                        """() => {
+                            const dis = getComputedStyle(document.getElementById('uDis'));
+                            const row = getComputedStyle(document.getElementById('artRow'));
+                            const wrap = getComputedStyle(document.getElementById('artWrap'));
+                            const inp = getComputedStyle(document.getElementById('artIn'));
+                            const inpRect = document.getElementById('artIn').getBoundingClientRect();
+                            return {
+                                disOpacity: dis.opacity,
+                                disCursor: dis.cursor,
+                                artRowDisplay: row.display,
+                                artWrapOutline: wrap.outlineStyle + ' ' + wrap.outlineWidth,
+                                artInBg: inp.backgroundColor,
+                                artInColor: inp.color,
+                                artInWidth: inpRect.width,
+                            };
+                        }"""
+                    )
+                    self.assertEqual(art_and_dis["disOpacity"], "0.5")
+                    self.assertEqual(art_and_dis["disCursor"], "default")
+                    self.assertEqual(art_and_dis["artRowDisplay"], "flex")
+                    self.assertEqual(art_and_dis["artWrapOutline"], "solid 2px")
+                    self.assertEqual(art_and_dis["artInBg"], "rgba(255, 255, 255, 0.08)")
+                    self.assertEqual(art_and_dis["artInColor"], "rgb(232, 237, 243)")
+                    self.assertGreater(art_and_dis["artInWidth"], 500.0)
                 finally:
                     browser.close()
         finally:

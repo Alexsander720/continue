@@ -65,6 +65,19 @@ def _is_link_or_junction(path: Path) -> bool:
     return bool(getattr(st, "st_file_attributes", 0) & 0x400)
 
 
+_PATH_TOKEN_RE = re.compile(r"[A-Za-z]:\\[^\s'\",;)]+|/(?:Users|home|tmp|var|etc|mnt|opt|srv|root)[^\s'\",;)]*")
+
+
+def _safe_err(exc: Exception, data_root: Optional[Path] = None, limit: int = 160) -> str:
+    if isinstance(exc, OSError):
+        return f"{type(exc).__name__}: {exc.strerror or 'I/O error'}"
+    text = str(exc)
+    if data_root is not None:
+        text = text.replace(str(data_root), "<DATA>")
+    text = _PATH_TOKEN_RE.sub("<PATH>", text)
+    return f"{type(exc).__name__}: {text[:limit]}"
+
+
 def _safe_download_url(url, allowed_hosts):
     try:
         parsed=urllib.parse.urlsplit(url)
@@ -385,10 +398,9 @@ class MediaRuntime:
                 return True, "Download verified"
 
         except OSError as e:
-            return False, f"Download failed: {type(e).__name__}: {e.strerror or 'I/O error'}"
+            return False, f"Download failed: {_safe_err(e, self.data_root)}"
         except Exception as e:
-            msg = str(e).replace(str(self.data_root), "<DATA>")
-            return False, f"Download failed: {type(e).__name__}: {msg}"
+            return False, f"Download failed: {_safe_err(e, self.data_root)}"
 
     def _extract_bounded_files(
         self,
@@ -483,10 +495,9 @@ class MediaRuntime:
                 return True, extracted_hashes, "Extraction successful"
 
         except OSError as e:
-            return False, {}, f"Extraction failed: {type(e).__name__}: {e.strerror or 'I/O error'}"
+            return False, {}, f"Extraction failed: {_safe_err(e, self.data_root)}"
         except Exception as e:
-            msg = str(e).replace(str(self.data_root), "<DATA>")
-            return False, {}, f"Extraction failed: {type(e).__name__}: {msg}"
+            return False, {}, f"Extraction failed: {_safe_err(e, self.data_root)}"
 
     def prepare(self, consent: bool = False) -> Dict[str, Any]:
         if consent is not True:

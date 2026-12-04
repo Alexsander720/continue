@@ -298,16 +298,55 @@ class ZeroBugsFuzzTests(unittest.TestCase):
             finally:
                 cust.close()
 
+            # 2b. R6-Item 8: _ag_it_takes_two_reader corrupt save & public_media_runtime._safe_err never leak paths
+            from ddsaves import _ag_it_takes_two_reader
+            import public_media_runtime
+
+            bad_nuts = base / "SaveData.Nuts"
+            bad_nuts.write_bytes(b"{corrupt json")
+            itt_res = _ag_it_takes_two_reader.read_save(bad_nuts)
+            self.assertFalse(itt_res.get("has_save"))
+            self.assertNotIn("path", itt_res)
+            self.assertNotIn(sentinel, json.dumps(itt_res, default=str))
+
+            outside_path = "\\".join(["X:", "Users", "secret_user", "AppData", "Local", "Temp", "cert.pem"])
+            pmr_msg = public_media_runtime._safe_err(RuntimeError(f"bad cert at {outside_path}"), base)
+            self.assertNotIn("secret_user", pmr_msg)
+            self.assertNotIn("cert.pem", pmr_msg)
+            pmr_os = public_media_runtime._safe_err(PermissionError(13, "Denied", secret_file), base)
+            self.assertNotIn(sentinel, pmr_os)
+            self.assertNotIn("private_token.dat", pmr_os)
+
         self.assertEqual(leaks, [], "\n".join(leaks[:20]))
 
-        # 3. Static AST guard: no reader formats raw exception without isinstance(..., OSError)
+        # 3. Static AST guard: no ddsaves reader/helper (including _*.py) formats an OSError/Exception without OSError guard
         ast_violations: list[str] = []
-        for p, _mod in mods:
+        ast_targets = [p for p, _mod in mods] + [
+            p for p in sorted(dds_dir.glob("_*.py"))
+            if p.name not in ("__init__.py", "_engines.py")
+        ]
+        safe_only_exc = {"ValueError", "TypeError", "KeyError", "IndexError", "UnicodeDecodeError", "struct.error", "JSONDecodeError"}
+        def _handler_can_catch_oserror(exc_node) -> bool:
+            if exc_node is None:
+                return True
+            elts = exc_node.elts if isinstance(exc_node, ast.Tuple) else [exc_node]
+            for el in elts:
+                if isinstance(el, ast.Name):
+                    name = el.id
+                elif isinstance(el, ast.Attribute) and isinstance(el.value, ast.Name):
+                    name = f"{el.value.id}.{el.attr}"
+                else:
+                    return True
+                if name not in safe_only_exc:
+                    return True
+            return False
+
+        for p in ast_targets:
             txt = p.read_text(encoding="utf-8", errors="replace")
             tree = ast.parse(txt, filename=str(p))
             lines = txt.splitlines()
             for node in ast.walk(tree):
-                if isinstance(node, ast.ExceptHandler) and node.name:
+                if isinstance(node, ast.ExceptHandler) and node.name and _handler_can_catch_oserror(node.type):
                     ename = node.name
                     for sub in ast.walk(node):
                         is_fmt = isinstance(sub, ast.FormattedValue) and isinstance(sub.value, ast.Name) and sub.value.id == ename

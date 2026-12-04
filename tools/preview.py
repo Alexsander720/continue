@@ -3,7 +3,7 @@ import argparse
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import re
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 REPO = Path(__file__).resolve().parents[1]
 SITE = REPO / "site"
@@ -25,6 +25,10 @@ class PreviewHandler(SimpleHTTPRequestHandler):
 
     def send_head(self):
         self.byte_range = None
+        raw_path = urlsplit(self.path).path
+        if "\x00" in raw_path or "\x00" in unquote(raw_path):
+            self.send_error(400, "Invalid path")
+            return None
         match = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
         target = Path(self.translate_path(self.path))
         if self.command != "GET" or not match or not any(match.groups()) or not target.is_file():

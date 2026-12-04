@@ -14,7 +14,7 @@ import os
 from pathlib import Path
 import sys
 from typing import Any, Dict, List, Optional, Union
-from ._common import localize
+from ._common import is_unsafe_path, localize, read_text
 
 ROOT = Path(__file__).resolve().parents[2]
 DUMP_PATH = Path(__file__).resolve().parent / "data" / "it_takes_two" / "chapters_ru.json"
@@ -59,35 +59,47 @@ def default_dirs() -> List[Path]:
 
 def find_save(path_or_dir: Optional[Union[Path, str]] = None) -> Optional[Path]:
     if path_or_dir:
-        p = Path(path_or_dir)
+        try:
+            p = Path(path_or_dir)
+        except (TypeError, ValueError):
+            return None
+        if is_unsafe_path(p):
+            return None
         if p.is_file():
             return p
         if p.is_dir():
             cand = p / "SaveData.Nuts"
-            if cand.is_file():
+            if not is_unsafe_path(cand) and cand.is_file():
                 return cand
-            for f in sorted(p.glob("*.Nuts"), key=lambda x: x.stat().st_mtime, reverse=True):
-                if f.name.lower() == "savedata.nuts":
-                    return f
+            safe_nuts = []
+            for f in p.glob("*.Nuts"):
+                if f.name.lower() == "savedata.nuts" and not is_unsafe_path(f):
+                    try:
+                        safe_nuts.append((f.stat().st_mtime, f))
+                    except OSError:
+                        continue
+            if safe_nuts:
+                safe_nuts.sort(key=lambda item: item[0], reverse=True)
+                return safe_nuts[0][1]
         return None
 
     for d in default_dirs():
         cand = d / "SaveData.Nuts"
-        if cand.is_file():
+        if not is_unsafe_path(cand) and cand.is_file():
             return cand
     return None
 
 
 def read_save(path_or_dir: Optional[Union[Path, str]] = None) -> Dict[str, Any]:
     save_file = find_save(path_or_dir)
-    if not save_file or not save_file.is_file():
+    if not save_file or is_unsafe_path(save_file) or not save_file.is_file():
         return {"has_save": False}
 
     try:
-        raw_text = save_file.read_text(encoding="utf-8")
+        raw_text = read_text(save_file, encoding="utf-8")
         raw = json.loads(raw_text)
     except Exception as e:
-        return {"has_save": False, "error": type(e).__name__ if isinstance(e, OSError) else str(e), "path": str(save_file)}
+        return {"has_save": False, "error": type(e).__name__ if isinstance(e, OSError) else str(e)}
 
     dump_data = _load_dump()
     by_key = dump_data.get("by_key", {})

@@ -18,7 +18,7 @@ from pathlib import Path
 import re
 import sys
 from typing import Any, Dict, List, Optional, Union
-from ._common import localize
+from ._common import is_unsafe_path, localize, read_bytes
 
 ROOT = Path(__file__).resolve().parents[2]
 DUMP_PATH = Path(__file__).resolve().parent / "data" / "life_is_strange_double_exposure" / "scenes_ru.json"
@@ -58,49 +58,70 @@ def default_dirs() -> List[Path]:
 
 def find_save(path_or_dir: Optional[Union[Path, str]] = None) -> Optional[Path]:
     if path_or_dir:
-        p = Path(path_or_dir)
+        try:
+            p = Path(path_or_dir)
+        except (TypeError, ValueError):
+            return None
+        if is_unsafe_path(p):
+            return None
         if p.is_file():
             if p.name.endswith("_header.sav"):
                 return p
             header_cand = p.parent / f"{p.stem}_header.sav"
-            if header_cand.is_file():
+            if not is_unsafe_path(header_cand) and header_cand.is_file():
                 return header_cand
             return p
         if p.is_dir():
             for name in ["SaveSlot_1_header.sav", "SaveSlot_2_header.sav", "SaveSlot_1.sav"]:
                 cand = p / name
-                if cand.is_file():
+                if not is_unsafe_path(cand) and cand.is_file():
                     return cand
-            for f in sorted(p.glob("*.sav"), key=lambda x: x.stat().st_mtime, reverse=True):
-                return f
+            safe_savs = []
+            for f in p.glob("*.sav"):
+                if not is_unsafe_path(f):
+                    try:
+                        safe_savs.append((f.stat().st_mtime, f))
+                    except OSError:
+                        continue
+            if safe_savs:
+                safe_savs.sort(key=lambda item: item[0], reverse=True)
+                return safe_savs[0][1]
         return None
 
     for d in default_dirs():
         cand = d / "SaveSlot_1_header.sav"
-        if cand.is_file():
+        if not is_unsafe_path(cand) and cand.is_file():
             return cand
     return None
 
 
 def read_save(path_or_dir: Optional[Union[Path, str]] = None) -> Dict[str, Any]:
     target = find_save(path_or_dir)
-    if not target or not target.is_file():
+    if not target or is_unsafe_path(target) or not target.is_file():
         return {"has_save": False}
 
     save_dir = target.parent
     base_stem = target.stem.replace("_header", "").replace("_backup", "")
     header_file = save_dir / f"{base_stem}_header.sav"
-    if not header_file.is_file():
+    if is_unsafe_path(header_file) or not header_file.is_file():
         header_file = target
 
     main_save_file = save_dir / f"{base_stem}.sav"
     photo_file = save_dir / f"PhotoSave_{base_stem.split('_')[-1] if '_' in base_stem else '1'}.sav"
-    if not photo_file.is_file():
+    if is_unsafe_path(photo_file) or not photo_file.is_file():
         photo_file = save_dir / "PhotoSave_1.sav"
 
-    header_raw = header_file.read_bytes() if header_file.is_file() else b""
-    main_raw = main_save_file.read_bytes() if main_save_file.is_file() else b""
-    photo_raw = photo_file.read_bytes() if photo_file.is_file() else b""
+    def _safe_rb(f: Path) -> bytes:
+        if is_unsafe_path(f) or not f.is_file():
+            return b""
+        try:
+            return read_bytes(f)
+        except (OSError, ValueError):
+            return b""
+
+    header_raw = _safe_rb(header_file)
+    main_raw = _safe_rb(main_save_file)
+    photo_raw = _safe_rb(photo_file)
 
     # Parse header
     ep_match = re.search(rb"EP[0-9]+", header_raw)
