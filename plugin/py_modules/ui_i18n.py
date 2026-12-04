@@ -203,7 +203,7 @@ I18N = {
         "steam_last_played_days": "{n} дн. тому",
         "steam_last_played_months": "{n} міс. тому",
         "steam_playtime_hours": "{h} год",
-        "resume_note_label": "Мій нотаток",
+        "resume_note_label": "Моя нотатка",
         "resume_note_placeholder": "На чому зупинився…",
         "resume_note_save": "Зберегти",
         "resume_note_clear": "Видалити",

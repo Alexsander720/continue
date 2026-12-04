@@ -309,7 +309,7 @@ section{padding:120px 5vw;position:relative}
 .sync span{width:6px;height:6px;border-radius:50%;background:var(--gold2);animation:dots 1.4s infinite}
 .sync span:nth-child(2){animation-delay:.2s}.sync span:nth-child(3){animation-delay:.4s}
 @keyframes dots{0%,100%{opacity:.2}50%{opacity:1}}
-.viz-preset{flex-direction:column;align-items:stretch;justify-content:center;padding:12px 16px;gap:10px}
+.viz-preset{height:auto;min-height:160px;overflow:visible;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:12px 16px;gap:10px}
 .seg{position:relative;display:grid;grid-template-columns:repeat(3,1fr);background:rgba(255,255,255,.06);border-radius:8px;padding:3px}
 .seg button{position:relative;z-index:1;font:600 12.5px/1 var(--sans);padding:8px 0;color:var(--mute);transition:color .25s}
 .seg button.on{color:#111}
