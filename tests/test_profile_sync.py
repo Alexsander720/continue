@@ -283,7 +283,7 @@ class ProfileSyncTests(unittest.TestCase):
                 self.st_file_attributes = attrs
                 self.st_reparse_tag = tag
 
-        fake_path = Path("C:/Users/example/OneDrive/Desktop") if os.name == "nt" else Path("/tmp/fake")
+        fake_path = Path("fake_onedrive_desktop")
         # OneDrive cloud placeholder reparse point (0x9000001A) -> allowed!
         cloud_st = _FakeStat(0o040755, 0x400, 0x9000001A)
         with mock.patch.object(Path, "is_symlink", return_value=False), \
@@ -326,7 +326,7 @@ const ctx = {
 vm.runInNewContext(chunk + '\nthis.safeProfileName = safeProfileName; this.safeProfileLoc = safeProfileLoc; this.ProfileSyncControls = ProfileSyncControls;', ctx);
 if (ctx.safeProfileName('continue-profile-20261204-150000.json') !== 'continue-profile-20261204-150000.json') throw new Error('valid name rejected');
 if (ctx.safeProfileName('../etc/passwd') !== 'continue-profile.json') throw new Error('path traversal not sanitized');
-if (ctx.safeProfileLoc('Desktop') !== 'Desktop' || ctx.safeProfileLoc('C:\\Users\\secret') !== 'Downloads') throw new Error('loc not sanitized');
+if (ctx.safeProfileLoc('Desktop') !== 'Desktop' || ctx.safeProfileLoc('/private/secret') !== 'Downloads') throw new Error('loc not sanitized');
 const deckTree = ctx.ProfileSyncControls({ pcStyle: false });
 const pcTree = ctx.ProfileSyncControls({ pcStyle: true });
 if (!deckTree || !pcTree) throw new Error('component render failed');

@@ -682,12 +682,12 @@ def test_download_error_never_leaks_local_data_root(tmp_path, sample_zips):
     assert "SECRET_USER_PROFILE_DIR" not in msg
 
 
-def test_is_link_or_junction_allows_onedrive_cloud_reparse(monkeypatch):
+def test_is_link_or_junction_allows_onedrive_cloud_reparse(tmp_path, monkeypatch):
     import stat as stat_mod
     import types
     import public_media_runtime as pmr
 
-    p = Path("C:/Users/example/OneDrive") if os.name == "nt" else Path("/tmp/onedrive")
+    p = tmp_path / "OneDrive"
     cloud_st = types.SimpleNamespace(st_mode=stat_mod.S_IFDIR | 0o755, st_file_attributes=0x400, st_reparse_tag=0x9000101A)
     monkeypatch.setattr(Path, "is_symlink", lambda self: False)
     monkeypatch.setattr(Path, "is_junction", lambda self: False, raising=False)
