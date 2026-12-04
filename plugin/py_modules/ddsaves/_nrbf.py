@@ -8,6 +8,7 @@ _HDR = struct.Struct('<iiii').unpack_from
 _MAX_DEPTH = 64
 _MAX_RESOLVE_NODES = 400_000
 _MAX_UNIQUE_OIDS = 500_000
+_MAX_EXPANDED_NODES = 1_000_000
 _EMPTY_SET = frozenset()
 _PRIM_FMTS = {1: '?', 2: 'B', 3: 'H', 6: 'd', 7: 'h', 8: 'i', 9: 'q', 10: 'b', 11: 'f', 12: 'q', 13: 'Q', 14: 'H', 15: 'I', 16: 'Q'}
 _PRIMS = {
@@ -260,16 +261,18 @@ class Reader:
         objects = self.objects
         if seen is None:
             seen = set()
-        # Context-aware memo: oid -> (ext_cycle_deps, expanded_oids_with_cycles, height, resolved_value).
+        # Context-aware memo: oid -> (ext_cycle_deps, expanded_oids_with_cycles, height, tree_size, resolved_value).
         # Theorem: resolve(oid, seen') == resolve(oid, seen) iff:
         #   1) every ancestor that triggered {'__cycle__': a} inside oid is still in seen' (ext_deps <= seen'), AND
         #   2) no oid expanded along any cyclic path inside oid is now in seen' (seen'.isdisjoint(c_vis)).
         # Pure acyclic subgraphs have c_deps == empty and c_vis == empty (zero set overhead).
-        # Depth safety: height is the exact max container nesting depth of resolved_value, so
-        # depth + c_height <= _MAX_DEPTH strictly enforces _MAX_DEPTH even across cached chains.
+        # Depth & size safety: height enforces depth + c_height <= _MAX_DEPTH, and tree_size enforces
+        # expanded_nodes <= _MAX_EXPANDED_NODES even across memoized DAG hits so callers (e.g. json.dumps)
+        # can never hit exponential blowup / MemoryError.
         memo = {}
         unique_oids = set()
         nodes = [0]
+        expanded = [0]
 
         def _merge_vis(acc, cv):
             if not cv:
@@ -301,14 +304,20 @@ class Reader:
                     if oid in seen:
                         if depth + 1 > _MAX_DEPTH:
                             raise ValueError('NRBF resolve depth limit')
-                        return {'__cycle__': oid}, frozenset((oid,)), _EMPTY_SET, 1
+                        expanded[0] += 1
+                        if expanded[0] > _MAX_EXPANDED_NODES:
+                            raise ValueError('NRBF expanded tree size limit')
+                        return {'__cycle__': oid}, frozenset((oid,)), _EMPTY_SET, 1, 1
                     cached = memo.get(oid)
                     if cached is not None:
-                        c_deps, c_vis, c_height, c_val = cached
+                        c_deps, c_vis, c_height, c_size, c_val = cached
                         if (not c_deps or c_deps <= seen) and (not c_vis or seen.isdisjoint(c_vis)):
                             if depth + c_height > _MAX_DEPTH:
                                 raise ValueError('NRBF resolve depth limit')
-                            return c_val, c_deps, c_vis, c_height
+                            expanded[0] += c_size
+                            if expanded[0] > _MAX_EXPANDED_NODES:
+                                raise ValueError('NRBF expanded tree size limit')
+                            return c_val, c_deps, c_vis, c_height, c_size
                     target = objects.get(oid)
                     if target is None and oid not in objects:
                         raise ValueError('invalid NRBF reference')
@@ -318,7 +327,7 @@ class Reader:
                     seen.add(oid)
                     try:
                         # Count logical target node once (ref + target share one logical node).
-                        resolved, deps, vis, h = _res(target, depth, False)
+                        resolved, deps, vis, h, sz = _res(target, depth, False)
                     finally:
                         seen.remove(oid)
                     if depth + h > _MAX_DEPTH:
@@ -338,21 +347,26 @@ class Reader:
                         node_vis = _EMPTY_SET
                     if len(node_vis) <= 8192:
                         frozen_vis = node_vis if type(node_vis) is frozenset else frozenset(node_vis)
-                        memo[oid] = (ext_deps, frozen_vis, h, resolved)
-                        return resolved, ext_deps, frozen_vis, h
-                    return resolved, ext_deps, node_vis, h
+                        memo[oid] = (ext_deps, frozen_vis, h, sz, resolved)
+                        return resolved, ext_deps, frozen_vis, h, sz
+                    return resolved, ext_deps, node_vis, h, sz
                 if depth + 1 > _MAX_DEPTH:
                     raise ValueError('NRBF resolve depth limit')
+                expanded[0] += 1
+                if expanded[0] > _MAX_EXPANDED_NODES:
+                    raise ValueError('NRBF expanded tree size limit')
                 out = {}
                 deps = _EMPTY_SET
                 vis = _EMPTY_SET
                 max_h = 0
+                tree_sz = 1
                 next_depth = depth + 1
                 for k, val in x.items():
                     tv = type(val)
                     if tv is dict or tv is list:
-                        rv, d, cv, ch = _res(val, next_depth, True)
+                        rv, d, cv, ch, cs = _res(val, next_depth, True)
                         out[k] = rv
+                        tree_sz += cs
                         if d:
                             deps = d if not deps else (deps | d)
                         if cv:
@@ -361,23 +375,32 @@ class Reader:
                             max_h = ch
                     else:
                         out[k] = val
+                        tree_sz += 1
+                        expanded[0] += 1
+                        if expanded[0] > _MAX_EXPANDED_NODES:
+                            raise ValueError('NRBF expanded tree size limit')
                 height = 1 + max_h
                 if depth + height > _MAX_DEPTH:
                     raise ValueError('NRBF resolve depth limit')
-                return out, deps, vis, height
+                return out, deps, vis, height, tree_sz
             if tx is list:
                 if depth + 1 > _MAX_DEPTH:
                     raise ValueError('NRBF resolve depth limit')
+                expanded[0] += 1
+                if expanded[0] > _MAX_EXPANDED_NODES:
+                    raise ValueError('NRBF expanded tree size limit')
                 out_list = []
                 deps = _EMPTY_SET
                 vis = _EMPTY_SET
                 max_h = 0
+                tree_sz = 1
                 next_depth = depth + 1
                 for val in x:
                     tv = type(val)
                     if tv is dict or tv is list:
-                        rv, d, cv, ch = _res(val, next_depth, True)
+                        rv, d, cv, ch, cs = _res(val, next_depth, True)
                         out_list.append(rv)
+                        tree_sz += cs
                         if d:
                             deps = d if not deps else (deps | d)
                         if cv:
@@ -386,11 +409,18 @@ class Reader:
                             max_h = ch
                     else:
                         out_list.append(val)
+                        tree_sz += 1
+                        expanded[0] += 1
+                        if expanded[0] > _MAX_EXPANDED_NODES:
+                            raise ValueError('NRBF expanded tree size limit')
                 height = 1 + max_h
                 if depth + height > _MAX_DEPTH:
                     raise ValueError('NRBF resolve depth limit')
-                return out_list, deps, vis, height
-            return x, _EMPTY_SET, _EMPTY_SET, 0
+                return out_list, deps, vis, height, tree_sz
+            expanded[0] += 1
+            if expanded[0] > _MAX_EXPANDED_NODES:
+                raise ValueError('NRBF expanded tree size limit')
+            return x, _EMPTY_SET, _EMPTY_SET, 0, 1
 
         return _res(v, 0, True)[0]
 
@@ -405,4 +435,4 @@ def decode(b):
     if any(r.b[r.p:]):raise ValueError('NRBF nonzero residual bytes')
     if r.root is None or r.root not in r.objects:
         raise ValueError('NRBF missing root object')
-    return r.resolve(r.objects[r.root])
+    return r.resolve({'__ref__': r.root})

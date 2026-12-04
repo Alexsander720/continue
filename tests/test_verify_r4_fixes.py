@@ -105,16 +105,27 @@ class VerifyR4FixesTests(unittest.TestCase):
     def test_r4_7_nrbf_diamond_backref_and_large_legal_graphs(self):
         from ddsaves import _nrbf
 
-        # 1. 28-level diamond with back-reference to root (0) -> O(N), < 200 ms
+        # 1. 28-level exponential diamond with back-reference to root (0) -> rejected fast (< 50 ms)
+        #    by expanded tree size cap (R6-Bug 1), while a bounded 10-level diamond resolves & serializes
         r = _nrbf.Reader(b"")
         r.objects[28] = {"back": {"__ref__": 0}, "leaf": 7}
         for k in range(27, 0, -1):
             r.objects[k] = [{"__ref__": k + 1}, {"__ref__": k + 1}]
         r.objects[0] = {"start": {"__ref__": 1}}
         t0 = time.perf_counter()
-        out = r.resolve({"__ref__": 0})
-        self.assertLess((time.perf_counter() - t0) * 1000, 200.0)
+        with self.assertRaises(ValueError) as ctx_dag:
+            r.resolve({"__ref__": 0})
+        self.assertLess((time.perf_counter() - t0) * 1000, 50.0)
+        self.assertIn("tree size limit", str(ctx_dag.exception))
+
+        r_ok = _nrbf.Reader(b"")
+        r_ok.objects[10] = {"back": {"__ref__": 0}, "leaf": 7}
+        for k in range(9, 0, -1):
+            r_ok.objects[k] = [{"__ref__": k + 1}, {"__ref__": k + 1}]
+        r_ok.objects[0] = {"start": {"__ref__": 1}}
+        out = r_ok.resolve({"__ref__": 0})
         self.assertIsInstance(out["start"], list)
+        self.assertEqual(out["start"][0][0][0][0][0][0][0][0][0]["back"], {"__cycle__": 0})
 
         # 2. 40,000 child objects with parent -> root (oid=1) must succeed cleanly
         r2 = _nrbf.Reader(b"")
@@ -184,23 +195,37 @@ class VerifyR4FixesTests(unittest.TestCase):
             r2.resolve({"__ref__": 1})
         self.assertIn("depth limit", str(ctx.exception))
 
-        # 3. PROBE_A3: 26-level self-loop diamond k -> (l=k+1, r=k+1, self=k) MUST finish in < 50 ms
-        r3 = _nrbf.Reader(b"")
-        r3.objects[26] = {"self": {"__ref__": 26}, "end": True}
-        for k in range(25, 0, -1):
-            r3.objects[k] = {"l": {"__ref__": k + 1}, "r": {"__ref__": k + 1}, "self": {"__ref__": k}}
+        # 3. Bounded 12-level self-loop diamond resolves fast, accurately, and is JSON-serializable
+        r3_ok = _nrbf.Reader(b"")
+        r3_ok.objects[12] = {"self": {"__ref__": 12}, "end": True}
+        for k in range(11, 0, -1):
+            r3_ok.objects[k] = {"l": {"__ref__": k + 1}, "r": {"__ref__": k + 1}, "self": {"__ref__": k}}
         t0 = time.perf_counter()
-        out3 = r3.resolve({"__ref__": 1})
-        elapsed_ms = (time.perf_counter() - t0) * 1000.0
-        self.assertLess(elapsed_ms, 50.0, f"Self-loop diamond took {elapsed_ms:.1f} ms")
+        out3 = r3_ok.resolve({"__ref__": 1})
+        self.assertLess((time.perf_counter() - t0) * 1000.0, 50.0)
         self.assertEqual(out3["self"], {"__cycle__": 1})
         self.assertEqual(out3["l"]["self"], {"__cycle__": 2})
         self.assertEqual(out3["r"]["self"], {"__cycle__": 2})
+        import json
+        serialized = json.dumps(out3)
+        self.assertGreater(len(serialized), 1000)
 
-        # 4. 20-level diamond with 2-node cycles (k+1 -> k) must also resolve quickly and accurately
+        # 4. Exponential 26-level self-loop DAG bomb (2^26 logical nodes) MUST reject fast (< 50 ms)
+        #    with expanded tree size limit so json.dumps/deepcopy can never MemoryError (R6-Bug 1)
+        r3_bomb = _nrbf.Reader(b"")
+        r3_bomb.objects[26] = {"self": {"__ref__": 26}, "end": True}
+        for k in range(25, 0, -1):
+            r3_bomb.objects[k] = {"l": {"__ref__": k + 1}, "r": {"__ref__": k + 1}, "self": {"__ref__": k}}
+        t0 = time.perf_counter()
+        with self.assertRaises(ValueError) as ctx_bomb:
+            r3_bomb.resolve({"__ref__": 1})
+        self.assertLess((time.perf_counter() - t0) * 1000.0, 50.0)
+        self.assertIn("tree size limit", str(ctx_bomb.exception))
+
+        # 5. Bounded 12-level diamond with 2-node cycles resolves accurately and fast
         r4 = _nrbf.Reader(b"")
-        r4.objects[20] = {"up": {"__ref__": 19}, "v": 20}
-        for k in range(19, 1, -1):
+        r4.objects[12] = {"up": {"__ref__": 11}, "v": 12}
+        for k in range(11, 1, -1):
             r4.objects[k] = {"l": {"__ref__": k + 1}, "r": {"__ref__": k + 1}, "up": {"__ref__": k - 1}}
         r4.objects[1] = {"l": {"__ref__": 2}, "r": {"__ref__": 2}}
         t0 = time.perf_counter()
@@ -208,6 +233,25 @@ class VerifyR4FixesTests(unittest.TestCase):
         self.assertLess((time.perf_counter() - t0) * 1000.0, 50.0)
         self.assertEqual(out4["l"]["up"], {"__cycle__": 1})
         self.assertEqual(out4["r"]["l"]["up"], {"__cycle__": 2})
+
+        # 6. Binary _nrbf.decode() registers r.root in seen so root self-cycle returns {'__cycle__': 1}
+        #    at the very first hop (R6-Bug 1)
+        import base64, struct
+        def _lstr(s: str) -> bytes:
+            b = s.encode("utf-8")
+            return bytes([len(b)]) + b
+        # SerializedStreamHeader (0): root=1, header=-1, major=1, minor=0
+        # SystemClassWithMembersAndTypes (4): oid=1, name="Node", members=["s"], types=[Object(2)]
+        # MemberReference (9): idref=1 (root self-reference!)
+        # MessageEnd (11)
+        stream = (
+            b"\x00" + struct.pack("<iiii", 1, -1, 1, 0)
+            + b"\x04" + struct.pack("<i", 1) + _lstr("Node") + struct.pack("<i", 1) + _lstr("s") + b"\x02"
+            + b"\x09" + struct.pack("<i", 1)
+            + b"\x0b"
+        )
+        decoded_root = _nrbf.decode(b"Binary" + base64.b64encode(stream))
+        self.assertEqual(decoded_root["s"], {"__cycle__": 1})
 
     def test_r5_bug5_sm2_dat1_selective_bounds_and_tail_validation(self):
         import struct
