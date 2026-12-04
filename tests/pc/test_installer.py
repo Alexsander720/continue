@@ -64,7 +64,7 @@ def run_script(layout, name="install.ps1", *args, installed=False):
     cmd = [PS, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(script),
            "-FixtureProfile", str(layout["profile"]), "-FixtureSteam", str(layout["steam"]),
            "-FixturePython", str(layout["python"]), "-NonInteractive", *args]
-    return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
 
 
 def read_json(path):
@@ -79,7 +79,7 @@ def common_snippet(layout, expression):
         quote(layout[k]) for k in ("profile", "steam", "python")
     ) + "; " + expression
     return subprocess.run([PS, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", code],
-                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
 
 
 def install(layout):

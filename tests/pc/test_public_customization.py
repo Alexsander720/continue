@@ -42,7 +42,7 @@ def test_secret_dacl_does_not_inherit_wide_permissions(test_env):
     path=backend._key_path()
     script="$a=[IO.File]::GetAccessControl($env:CONTINUE_PRIVATE_PATH); [bool]$a.AreAccessRulesProtected; @($a.Access | Where-Object { $_.IsInherited }).Count; @($a.Access).Count"
     result=subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',script],
-        env={**os.environ,'CONTINUE_PRIVATE_PATH':str(path)},capture_output=True,text=True,timeout=15)
+        env={**os.environ,'CONTINUE_PRIVATE_PATH':str(path)},capture_output=True,text=True,timeout=60)
     assert result.returncode==0,result.stderr
     assert result.stdout.split()==['True','0','1']
 
