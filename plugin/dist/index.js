@@ -3257,6 +3257,8 @@ function NoteEditor({ appid: explicitAppid = null, pcStyle = false, text = t } =
   const [draftNote, setDraftNote] = useState("");
   const [draftControls, setDraftControls] = useState("");
   const [busy, setBusy] = useState(false);
+  const noteRef = useRef(null);
+  const controlsRef = useRef(null);
   useEffect(() => {
     let alive = true;
     if (!targetAppid) { setEntry(undefined); setEditing(false); return; }
@@ -3295,6 +3297,7 @@ function NoteEditor({ appid: explicitAppid = null, pcStyle = false, text = t } =
       sourceListeners.forEach(f => { try { f(targetAppid); } catch {} });
     } catch {} finally { setBusy(false); }
   };
+  const FocusWrap = DFL.Focusable || "div";
   if (pcStyle) {
     const mkBtn = (label, fn, primary = false) => h(DFL.Focusable, {
       className: "cps-btn" + (primary ? " primary" : ""), role: "button", tabIndex: 0,
@@ -3303,11 +3306,15 @@ function NoteEditor({ appid: explicitAppid = null, pcStyle = false, text = t } =
     return h("div", { className: "cps-row choices" },
       h("div", { className: "cps-label" }, text("resume_notes"), h("small", null, text("resume_notes_detail"))),
       editing ? h(React.Fragment, null,
-        h("textarea", { value: draftNote, onChange: e => setDraftNote(e.target.value), maxLength: 240,
-          placeholder: text("note_placeholder"), rows: 3, style: { ...pcTextareaStyle, marginTop: "10px" } }),
+        h(FocusWrap, { className: "cps-ta-wrap", tabIndex: 0, style: { marginTop: "10px" },
+          onActivate: () => noteRef.current?.focus(), onClick: () => noteRef.current?.focus() },
+          h("textarea", { ref: noteRef, value: draftNote, onChange: e => setDraftNote(e.target.value), maxLength: 240,
+            placeholder: text("note_placeholder"), rows: 3, style: pcTextareaStyle })),
         h("small", { style: { marginTop: "8px", marginBottom: "4px" } }, text("controls_label")),
-        h("textarea", { value: draftControls, onChange: e => setDraftControls(e.target.value), maxLength: 160,
-          placeholder: text("controls_placeholder"), rows: 2, style: pcTextareaStyle }),
+        h(FocusWrap, { className: "cps-ta-wrap", tabIndex: 0,
+          onActivate: () => controlsRef.current?.focus(), onClick: () => controlsRef.current?.focus() },
+          h("textarea", { ref: controlsRef, value: draftControls, onChange: e => setDraftControls(e.target.value), maxLength: 160,
+            placeholder: text("controls_placeholder"), rows: 2, style: pcTextareaStyle })),
         h(DFL.Focusable, { className: "cps-choices", "flow-children": "row" },
           mkBtn(text("note_save"), save, true),
           mkBtn(text("cancel"), () => setEditing(false))))
@@ -3321,12 +3328,14 @@ function NoteEditor({ appid: explicitAppid = null, pcStyle = false, text = t } =
   return h(DFL.PanelSection, { title: t("resume_note_label") },
     editing ? h(React.Fragment, null,
       h(DFL.PanelSectionRow, null,
-        h("textarea", { value: draftNote, onChange: e => setDraftNote(e.target.value), maxLength: 240,
-          placeholder: t("resume_note_placeholder"), rows: 3, style: textareaStyle })),
+        h(FocusWrap, { onActivate: () => noteRef.current?.focus(), onClick: () => noteRef.current?.focus() },
+          h("textarea", { ref: noteRef, value: draftNote, onChange: e => setDraftNote(e.target.value), maxLength: 240,
+            placeholder: t("resume_note_placeholder"), rows: 3, style: textareaStyle }))),
       h(DFL.PanelSectionRow, null,
         h("div", { style: { fontSize: "11px", color: "#8fa0b0", marginBottom: "4px" } }, t("controls_label")),
-        h("textarea", { value: draftControls, onChange: e => setDraftControls(e.target.value), maxLength: 160,
-          placeholder: t("controls_placeholder"), rows: 2, style: textareaStyle })),
+        h(FocusWrap, { onActivate: () => controlsRef.current?.focus(), onClick: () => controlsRef.current?.focus() },
+          h("textarea", { ref: controlsRef, value: draftControls, onChange: e => setDraftControls(e.target.value), maxLength: 160,
+            placeholder: t("controls_placeholder"), rows: 2, style: textareaStyle }))),
       h(DFL.PanelSectionRow, null, h("div", { style: { display: "flex", gap: "8px" } },
         h(DFL.ButtonItem, { disabled: busy, onClick: save }, t("resume_note_save")),
         h(DFL.ButtonItem, { disabled: busy, onClick: () => setEditing(false) }, t("dialog_cancel")))))

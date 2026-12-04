@@ -150,7 +150,8 @@ const sandbox = {
   MutationObserver: class { observe() {} disconnect() {} },
   CustomEvent: class { constructor(t, d) { this.type = t; this.detail = d?.detail; } },
   console,
-  setTimeout,
+  // Accelerate 500ms polling sleep inside UpdateRow without slowing E2E tests
+  setTimeout: (fn, ms, ...args) => setTimeout(fn, Math.min(Number(ms) || 0, 10), ...args),
   clearTimeout,
   setInterval: () => 0,
   clearInterval() {},
@@ -168,7 +169,7 @@ sandbox.window.webpackChunksteamui.push = ([, , fn]) => fn(reqFn);
 const tailIdx = bundleCode.lastIndexOf('})();');
 if (tailIdx < 0) throw new Error('Expected IIFE closing })();');
 const instrumented = bundleCode.slice(0, tailIdx)
-  + '\n;window.__E2E__ = { I18N, PC_SETTINGS_TEXT, psText, t, NoteEditor, ProfileSyncControls, sourceListeners, LANGUAGE };\n'
+  + '\n;window.__E2E__ = { I18N, PC_SETTINGS_TEXT, PC_SETTINGS_CSS, __pcSettingsStyle, psText, t, NoteEditor, ProfileSyncControls, UpdateRow, CardLayoutEditor, TekkenWavuSettings, sourceListeners, LANGUAGE };\n'
   + bundleCode.slice(tailIdx);
 vm.runInNewContext(instrumented, sandbox);
 
@@ -224,15 +225,22 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
     throw new Error('Expected initial ["Add note"], got ' + JSON.stringify(initialLabels));
   }
 
-  // Click "Add note" -> enters editing mode with two textareas and NO inline outline:none/background
+  // Click "Add note" -> enters editing mode with two textareas wrapped in DFL.Focusable and NO inline outline:none/background
   btns[0].props.onClick();
   tree = renderTree(E.NoteEditor, { appid: 413150, pcStyle: true, text: k => E.PC_SETTINGS_TEXT.en[k] || k });
+  const taWraps = findAll(tree, n => n.type === sandbox.window.DFL.Focusable && n.props?.className === 'cps-ta-wrap');
+  if (taWraps.length !== 2) throw new Error('Expected 2 DFL.Focusable .cps-ta-wrap wrappers in NoteEditor, got ' + taWraps.length);
   const textareas = findAll(tree, n => n.type === 'textarea');
   if (textareas.length !== 2) throw new Error('Expected 2 textareas in edit mode');
-  for (const ta of textareas) {
+  for (let idx = 0; idx < 2; idx++) {
+    const ta = textareas[idx];
     if (ta.props.style?.outline !== undefined || ta.props.style?.background !== undefined) {
       throw new Error('pcStyle textarea must not set inline outline/background: ' + JSON.stringify(ta.props.style));
     }
+    let focused = false;
+    ta.props.ref.current = { focus() { focused = true; } };
+    taWraps[idx].props.onActivate();
+    if (!focused) throw new Error('NoteEditor DFL.Focusable onActivate did not focus textarea #' + idx);
   }
   textareas[0].props.onChange({ target: { value: 'Boss 3' } });
   textareas[1].props.onChange({ target: { value: 'RB=parry' } });
@@ -291,6 +299,81 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   if (!listenerEvents.includes(null)) throw new Error('Profile import did not fire sourceListeners(null)');
   unmountHooks();
   E.sourceListeners.delete(listener);
+
+  // 5. UpdateRow PC 1-click self-update E2E (R5 Bug 1): must invoke apply_pc_update -> pc_update_status -> update_restart
+  function expandStateless(node) {
+    if (!node || typeof node !== 'object') return node;
+    if (typeof node.type === 'function' && node.type !== fakeFocusable && node.type !== sandbox.window.DFL.TextField) {
+      return expandStateless(node.type({ ...node.props, children: node.children?.length === 1 ? node.children[0] : node.children }));
+    }
+    return { ...node, children: (node.children || []).map(expandStateless) };
+  }
+  const updateCalls = [];
+  let statusPolls = 0;
+  rpcHandler = (method, args) => {
+    updateCalls.push([method, args]);
+    if (method === 'check_update') {
+      return { platform: 'pc', available: true, current: '0.1.7', latest: '0.2.0', dev: false, error: null, notes: '1-click updater' };
+    }
+    if (method === 'apply_pc_update') return { pending: true, ok: false };
+    if (method === 'pc_update_status') {
+      statusPolls += 1;
+      return statusPolls < 2 ? { pending: true, ok: false } : { pending: false, ok: true };
+    }
+    return {};
+  };
+  resetHooks();
+  renderTree(E.UpdateRow, {});
+  await flush();
+  let uTree = expandStateless(renderTree(E.UpdateRow, {}));
+  const uBtns = findAll(uTree, n => n.props?.role === 'button');
+  if (uBtns.length !== 1 || !textOf(uBtns[0]).includes('0.2.0') || !textOf(uBtns[0]).includes(E.t('install_update'))) {
+    throw new Error('UpdateRow PC must show install_update button, got: ' + JSON.stringify(uBtns.map(textOf)));
+  }
+  await uBtns[0].props.onClick();
+  await flush();
+  await flush();
+  if (!updateCalls.some(c => c[0] === 'apply_pc_update')) {
+    throw new Error('UpdateRow click did not call apply_pc_update: ' + JSON.stringify(updateCalls));
+  }
+  if (statusPolls < 2) {
+    throw new Error('UpdateRow did not poll pc_update_status until pending=false, polls=' + statusPolls);
+  }
+  uTree = expandStateless(renderTree(E.UpdateRow, {}));
+  const uStatus = findAll(uTree, n => n.props?.role === 'status')[0];
+  if (!uStatus || textOf(uStatus) !== E.t('update_restart')) {
+    throw new Error('Expected update_restart status after apply_pc_update, got: ' + (uStatus ? textOf(uStatus) : 'none'));
+  }
+  unmountHooks();
+
+  // 6. DFL.TextField + gamepad focusability for CardLayoutEditor & TekkenWavuSettings (R5 Bug 4)
+  if (typeof sandbox.window.DFL.TextField !== 'function') {
+    throw new Error('DFL.TextField must be defined on PC for gamepad focusability');
+  }
+  resetHooks();
+  const tfTree = renderTree(sandbox.window.DFL.TextField, { label: 'Tekken ID', value: '1234', onChange() {} });
+  const tfWrap = findAll(tfTree, n => n.type === fakeFocusable && n.props?.className === 'cps-input-wrap')[0];
+  const tfInput = findAll(tfTree, n => n.type === 'input')[0];
+  if (!tfWrap || !tfInput) throw new Error('DFL.TextField must render <input> inside DFL.Focusable .cps-input-wrap');
+  let tfFocused = false;
+  tfInput.props.ref.current = { focus() { tfFocused = true; } };
+  tfWrap.props.onActivate();
+  if (!tfFocused) throw new Error('DFL.TextField DFL.Focusable onActivate did not focus <input>');
+  unmountHooks();
+
+  resetHooks();
+  const twTree = renderTree(E.TekkenWavuSettings, { settings: { tekken_id: '', tekken_wavu_enabled: false }, update: async () => {}, text: E.psText });
+  const twFields = findAll(twTree, n => n.type === sandbox.window.DFL.TextField);
+  if (twFields.length !== 1) throw new Error('TekkenWavuSettings must render DFL.TextField, got ' + twFields.length);
+  unmountHooks();
+
+  if (!E.PC_SETTINGS_CSS.includes('.cps-ta-wrap.gpfocus') || !E.PC_SETTINGS_CSS.includes('.cps-input-wrap.gpfocus')) {
+    throw new Error('PC_SETTINGS_CSS missing .gpfocus rules for .cps-ta-wrap / .cps-input-wrap');
+  }
+  if (!E.__pcSettingsStyle.includes('.continue-pc-row{flex:1;width:100%')) {
+    throw new Error('__pcSettingsStyle .continue-pc-row must stretch full width (flex:1;width:100%)');
+  }
+
   console.log('PC_BUNDLE_E2E_OK');
   process.exit(0);
 })().catch(err => { console.error(err); process.exit(1); });

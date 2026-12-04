@@ -123,21 +123,13 @@ usePlaybackGate = function (videoRef, enabled) {
 
 // Reuse the production settings component through Steam's controller focusables.
 // Startup-movie control lives in the Themes window on PC.
+// UpdateRow from plugin/dist/index.js handles PC 1-click self-update (apply_pc_update + pc_update_status).
 StartupMovieToggle = () => null;
-UpdateRow = function () {
-  useLanguage();
-  const [update, setUpdate] = useState(null);
-  useEffect(() => { call('check_update', false).then(setUpdate).catch(() => {}); }, []);
-  return h(DFL.PanelSectionRow, null, h(DFL.ButtonItem, {
-    onClick: () => call('check_update', true).then(setUpdate).catch(() => {}),
-    description: update?.available ? t('update_to', update.latest) : t('update_offline')
-  }, t('version_check', update?.current || '…')));
-};
 
 const __pcSettingsStyle = `
 .DialogContent:has(.continue-pc-settings){width:min(700px,90vw)!important;max-height:90vh!important}
 .continue-pc-settings{width:100%;max-height:78vh;overflow:auto;color:#e8edf3;padding:12px;font-family:Arial,sans-serif}
-.continue-pc-row{margin:8px 0;padding:8px;border-bottom:1px solid #34414d;overflow-wrap:anywhere}
+.continue-pc-row{flex:1;width:100%;box-sizing:border-box;margin:8px 0;padding:8px;border-bottom:1px solid #34414d;overflow-wrap:anywhere}
 .continue-pc-control{display:block;width:100%;box-sizing:border-box;padding:10px;background:#354454;border-radius:5px;cursor:pointer;color:#fff}
 .continue-pc-control.gpfocus,.continue-pc-control:focus{outline:3px solid #fff;outline-offset:-3px;background:#526e85}
 .continue-pc-description{font-size:12px;line-height:1.5;color:#bac7d4;margin-top:5px}
@@ -149,6 +141,27 @@ DFL.PanelSection = p => h('section', null, p.title ? h('h3', null, p.title) : nu
 DFL.PanelSectionRow = p => h('div', { className: 'continue-pc-row' }, p.children);
 DFL.ButtonItem = p => h('div', null, control(p, p.children, p.disabled ? undefined : p.onClick), p.description ? h('div', { className: 'continue-pc-description' }, p.description) : null);
 DFL.ToggleField = p => h('div', null, control(p, p.label + ': ' + (p.checked ? '✓' : '○'), p.disabled ? undefined : () => p.onChange?.(!p.checked)), p.description ? h('div', { className: 'continue-pc-description' }, p.description) : null);
+DFL.TextField = function PcTextField(p) {
+  const ref = useRef(null);
+  const focus = () => { if (!p.disabled && ref.current) ref.current.focus(); };
+  return h('div', { className: 'cps-field' },
+    p.label ? h('div', { className: 'cps-field-label' }, p.label) : null,
+    h(F, { className: 'cps-input-wrap', tabIndex: p.disabled ? -1 : 0, onActivate: focus, onClick: focus },
+      h('input', {
+        ref,
+        type: p.bIsPassword ? 'password' : (p.type || 'text'),
+        value: p.value ?? '',
+        placeholder: p.placeholder,
+        'aria-label': p['aria-label'] || p.label,
+        maxLength: p.maxLength,
+        disabled: !!p.disabled,
+        autoComplete: p.autoComplete,
+        spellCheck: p.spellCheck,
+        style: p.style,
+        onChange: p.onChange,
+      })),
+    p.description ? h('div', { className: 'continue-pc-description' }, p.description) : null);
+};
 DFL.DropdownItem = p => {
   const index = Math.max(0, p.rgOptions.findIndex(o => o.data === p.selectedOption));
   return h('div', null, control(p, p.label + ': ' + p.rgOptions[index]?.label + ' ›', () => p.onChange?.(p.rgOptions[(index + 1) % p.rgOptions.length])), p.description ? h('div', { className: 'continue-pc-description' }, p.description) : null);

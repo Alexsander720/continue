@@ -111,6 +111,7 @@ const PC_SETTINGS_CSS = `
 .cps-nav .cps-btn{display:flex;justify-content:flex-start;margin-bottom:6px}.cps-nav .cps-btn.selected{border-left:3px solid #dae8f7}
 .cps-row{display:flex;gap:20px;align-items:center;padding:16px 0;border-bottom:1px solid rgba(255,255,255,.08)}.cps-label{flex:1;min-width:0}.cps-row .cps-btn{flex-shrink:0}.cps-row.choices{display:block}.cps-choices{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.cps-choices .cps-btn{min-width:60px}.cps-scope{margin-bottom:20px}.cps-scope .cps-btn{flex:1}.cps-pill{padding:7px 11px;border:1px solid #45627b;border-radius:4px;font-size:13px;color:#c8dbed}.cps-status{margin:16px 0;padding:12px 16px;background:#223448;border-left:3px solid #83a7c8;color:#d4e2ef}.cps-status.error{border-color:#dda78d}.cps-footer{padding:14px 28px;border-top:1px solid #34414d;display:flex;align-items:center;gap:20px}.cps-footer small{flex:1;margin:0}
 .cps input[type="text"],.cps input[type="password"],.cps input:not([type]),.cps textarea{width:100%;box-sizing:border-box;padding:9px 12px;border-radius:5px;border:1px solid #4a6070;background:rgba(255,255,255,.08);color:#e8edf3;font:14px/1.3 "Motiva Sans",Arial,sans-serif}.cps input:focus,.cps textarea:focus{outline:2px solid #fff;background:rgba(255,255,255,.14)}
+.cps .cps-field{margin:10px 0}.cps .cps-field-label{font-size:13px;color:#aebfd0;margin-bottom:5px}.cps .cps-input-wrap,.cps .cps-ta-wrap{display:block;width:100%;box-sizing:border-box;border-radius:5px}.cps .cps-input-wrap.gpfocus,.cps .cps-ta-wrap.gpfocus{outline:2px solid #fff;outline-offset:2px;background:rgba(255,255,255,.08)}.cps .cps-input-wrap.gpfocus input,.cps .cps-ta-wrap.gpfocus textarea{background:rgba(255,255,255,.14)}
 @media(max-width:800px){.cps-layout{grid-template-columns:160px minmax(0,1fr)}.cps-content{padding:18px}.cps-header{padding:18px}.cps-row{gap:10px}.cps-choices .cps-btn{min-width:40px}}
 `;
 Object.assign(PC_SETTINGS_TEXT.en,{gb:'GB',glyph_detail:'Choose the button symbols manually. Steam default follows Steam Input.',glyph_preview:'Button symbols preview',pads_detail:'Changes the icon style. Support information still comes from Steam.'});
@@ -296,7 +297,7 @@ function PcSettings({closeModal, initialSection='start', initialScope='global'})
     toggle(psText('sfw_mode'),s.sfw_mode===true,v=>update('sfw_mode',v)),
     appid?toggle(psText('sfw_hide_game'),(s.sfw_hidden_appids||[]).some(id=>String(id)===String(appid)),v=>update('sfw_hidden_appids',v?[...new Set([...(s.sfw_hidden_appids||[]),appid])]:(s.sfw_hidden_appids||[]).filter(id=>String(id)!==String(appid)))):null,
     typeof ProfileSyncControls==='function'?h(ProfileSyncControls,{pcStyle:true}):null,
-    h('div',{className:'cps-row'},h(UpdateRow)));
+    h(UpdateRow));
   else if(section==='appearance')content=h(React.Fragment,null,h('h2',null,psText('appearance')),
     toggle(psText('rounded'),!!themes.find(x=>x.name==='Round')?.active,v=>run(async()=>setThemes(await call('themes_set','Round',null,v)))),
     choices(psText('glyphs'),s.pc_glyphs||'owner',pcControllerChoices(),v=>update('pc_glyphs',v),psText('glyph_detail')),
