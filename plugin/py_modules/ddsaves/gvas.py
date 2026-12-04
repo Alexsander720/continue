@@ -1,14 +1,15 @@
 """Читатель Unreal GVAS (SaveGame) без внешних пакетов: UE4, UE5 и UE 5.4+ (полные имена типов в тегах).
 
-read(bytes) -> {"header": {...}, "class": str, "props": {имя: значение}}
+read(bytes, only=None) -> {"header": {...}, "class": str, "props": {имя: значение}}
 Значения: числа/строки/bool; структуры — dict; массивы — list; map — список пар [ключ, значение].
 Неизвестное/нераспознанное значение пропускается по размеру из тега (тег всегда несёт размер),
 поэтому один странный тип не ломает разбор остального.
 """
 from __future__ import annotations
 
+import re
 import struct
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Collection, Dict, List, Optional, Tuple
 
 COMPLETE_TYPE_NAME = 1012  # EUnrealEngineObjectUE5Version::PROPERTY_TAG_COMPLETE_TYPE_NAME
 MAX_TYPE_DEPTH = 32
@@ -16,48 +17,78 @@ MAX_TYPE_CHILDREN = 16
 MAX_ARRAY_ITEMS = 1_000_000
 MAX_STRING_BYTES = 64 * 1024 * 1024
 
+_UNWRAP_RE = re.compile(r"_\d+(_[0-9A-F]{32})?$")
+_RECORD_RE = re.compile(rb"(.{4})([A-Za-z][A-Za-z0-9_]{2,63})\x00(.{4})\x00", re.S)
+
+_I32 = struct.Struct("<i").unpack_from
+_U32 = struct.Struct("<I").unpack_from
+_I64 = struct.Struct("<q").unpack_from
+_U64 = struct.Struct("<Q").unpack_from
+_I16 = struct.Struct("<h").unpack_from
+_I8 = struct.Struct("<b").unpack_from
+_F32 = struct.Struct("<f").unpack_from
+_F64 = struct.Struct("<d").unpack_from
+_HDR_ENG = struct.Struct("<HHH").unpack_from
+
 # структуры, которые пишутся двоично (а не списком свойств): имя → (формат struct, размер)
 NATIVE = {
     "Vector": "<3d", "Rotator": "<3d", "Quat": "<4d", "Vector2D": "<2d", "Vector4": "<4d",
     "LinearColor": "<4f", "Color": "<4B", "IntPoint": "<2i", "IntVector": "<3i",
     "DateTime": "<q", "Timespan": "<q", "Guid": "<16s",
 }
+_NATIVE_STRUCT = {k: (struct.Struct(fmt).unpack_from, struct.calcsize(fmt)) for k, fmt in NATIVE.items()}
+_ARRAY_PACK = {
+    "IntProperty": ("i", 4),
+    "UInt32Property": ("I", 4),
+    "FloatProperty": ("f", 4),
+    "Int64Property": ("q", 8),
+    "UInt64Property": ("Q", 8),
+    "DoubleProperty": ("d", 8),
+    "Int16Property": ("h", 2),
+    "Int8Property": ("b", 1),
+}
 
 
 class Reader:
+    __slots__ = ("b", "p", "ue5", "_n")
+
     def __init__(self, b: bytes, ue5: int = 0):
-        self.b, self.p, self.ue5 = b, 0, ue5
+        self.b, self.p, self.ue5, self._n = b, 0, ue5, len(b)
 
     def i32(self):
-        try:
-            v = struct.unpack_from("<i", self.b, self.p)[0]
-        except struct.error as e:
-            raise ValueError(f"gvas: обрезок i32 на {self.p} ({e})")
-        self.p += 4
-        return v
+        p = self.p
+        if p + 4 > self._n:
+            raise ValueError(f"gvas: обрезок i32 на {p}")
+        self.p = p + 4
+        return _I32(self.b, p)[0]
 
     def u8(self):
-        if self.p >= len(self.b):
-            raise ValueError(f"gvas: обрезок u8 на {self.p}")
-        v = self.b[self.p]
-        self.p += 1
-        return v
+        p = self.p
+        if p >= self._n:
+            raise ValueError(f"gvas: обрезок u8 на {p}")
+        self.p = p + 1
+        return self.b[p]
 
     def fstr(self) -> str:
-        n = self.i32()
+        p = self.p
+        if p + 4 > self._n:
+            raise ValueError(f"gvas: обрезок i32 на {p}")
+        n = _I32(self.b, p)[0]
+        p += 4
         if n == 0:
+            self.p = p
             return ""
         if n < 0:
             need = -n * 2
-            if need > MAX_STRING_BYTES or self.p + need > len(self.b):
+            if need > MAX_STRING_BYTES or p + need > self._n:
                 raise ValueError(f"gvas: недопустимая длина строки {n}")
-            s = self.b[self.p:self.p + need - 2].decode("utf-16-le", "replace")
-            self.p += need
+            s = self.b[p:p + need - 2].decode("utf-16-le", "replace")
+            self.p = p + need
             return s
-        if n > MAX_STRING_BYTES + 1 or self.p + n > len(self.b):
+        if n > MAX_STRING_BYTES + 1 or p + n > self._n:
             raise ValueError(f"gvas: недопустимая длина строки {n}")
-        s = self.b[self.p:self.p + n - 1].decode("utf-8", "replace")
-        self.p += n
+        s = self.b[p:p + n - 1].decode("utf-8", "replace")
+        self.p = p + n
         return s
 
     # ── тип свойства ──
@@ -69,10 +100,12 @@ class Reader:
         n = self.i32()
         if n < 0 or n > MAX_TYPE_CHILDREN:
             raise ValueError(f"gvas: недопустимое число детей {n}")
+        if n == 0:
+            return [name]
         return [name] + [self.type_tree(_depth + 1) for _ in range(n)]
 
     def _skip(self, n: int):
-        if n < 0 or self.p + n > len(self.b):
+        if n < 0 or self.p + n > self._n:
             raise ValueError(f"gvas: обрезок пропуска {n} на {self.p}")
         self.p += n
 
@@ -85,9 +118,10 @@ class Reader:
             tree = self.type_tree()
             t["tree"] = tree
             t["type"] = tree[0]
-            t["size"] = self.i32()
-            if t["size"] < 0:
-                raise ValueError(f"gvas: отрицательный размер {t['size']}")
+            sz = self.i32()
+            if sz < 0:
+                raise ValueError(f"gvas: отрицательный размер {sz}")
+            t["size"] = sz
             flags = self.u8()
             if flags & 0x01:
                 t["index"] = self.i32()
@@ -99,21 +133,20 @@ class Reader:
                     self._skip(2)
             t["bool"] = bool(flags & 0x10)
         else:
-            t["type"] = self.fstr()
-            t["size"] = self.i32()
-            if t["size"] < 0:
-                raise ValueError(f"gvas: отрицательный размер {t['size']}")
+            ty = self.fstr()
+            t["type"] = ty
+            sz = self.i32()
+            if sz < 0:
+                raise ValueError(f"gvas: отрицательный размер {sz}")
+            t["size"] = sz
             t["index"] = self.i32()
-            ty = t["type"]
             if ty == "StructProperty":
                 t["tree"] = [ty, [self.fstr()]]
                 self._skip(16)
             elif ty == "BoolProperty":
                 t["bool"] = bool(self.u8())
                 t["tree"] = [ty]
-            elif ty in ("ByteProperty", "EnumProperty"):
-                t["tree"] = [ty, [self.fstr()]]
-            elif ty in ("ArrayProperty", "SetProperty"):
+            elif ty in ("ByteProperty", "EnumProperty", "ArrayProperty", "SetProperty"):
                 t["tree"] = [ty, [self.fstr()]]
             elif ty == "MapProperty":
                 t["tree"] = [ty, [self.fstr()], [self.fstr()]]
@@ -124,19 +157,36 @@ class Reader:
         return t
 
     # ── значения ──
-    def props(self, end: Optional[int] = None) -> Dict[str, Any]:
+    def props(self, end: Optional[int] = None, only: Any = None) -> Dict[str, Any]:
         out: Dict[str, Any] = {}
+        only_map = only if isinstance(only, dict) else None
         while end is None or self.p < end:
             t = self.tag()
             if t is None:
                 break
             start = self.p
+            size = t["size"]
+            sub_only = None
+            if only is not None:
+                name = t["name"]
+                if name in only:
+                    sub_only = only_map[name] if only_map is not None else None
+                else:
+                    base = _UNWRAP_RE.sub("", name) if "_" in name else name
+                    if base in only:
+                        sub_only = only_map[base] if only_map is not None else None
+                    else:
+                        if start + size > self._n:
+                            raise ValueError(f"gvas: обрезок пропуска {size} на {start}")
+                        self.p = start + size
+                        continue
             try:
-                v = self.value(t["tree"], t["size"], t)
+                v = self.value(t["tree"], size, t, False, sub_only)
             except Exception:
                 v = None
-            self.p = start + t["size"]
-            key = t["name"] if "index" not in t or not t.get("index") else f"{t['name']}[{t['index']}]"
+            self.p = start + size
+            idx = t.get("index")
+            key = f"{t['name']}[{idx}]" if idx else t["name"]
             out[key] = v
         return out
 
@@ -145,52 +195,54 @@ class Reader:
             return tree[1][0]
         return ""
 
-    def value(self, tree, size: int, t: Optional[dict] = None, in_container: bool = False):
+    def value(self, tree, size: int, t: Optional[dict] = None, in_container: bool = False, only: Any = None):
         ty = tree[0]
         if ty == "BoolProperty":
             return bool(t.get("bool")) if (t and not in_container) else bool(self.u8())
         if ty == "IntProperty":
             return self.i32()
-        if ty in ("UInt32Property",):
-            try:
-                v = struct.unpack_from("<I", self.b, self.p)[0]
-            except struct.error as e:
-                raise ValueError(f"gvas: обрезок UInt32 на {self.p} ({e})")
-            self.p += 4; return v
-        if ty in ("Int64Property",):
-            try:
-                v = struct.unpack_from("<q", self.b, self.p)[0]
-            except struct.error as e:
-                raise ValueError(f"gvas: обрезок Int64 на {self.p} ({e})")
-            self.p += 8; return v
-        if ty in ("UInt64Property",):
-            try:
-                v = struct.unpack_from("<Q", self.b, self.p)[0]
-            except struct.error as e:
-                raise ValueError(f"gvas: обрезок UInt64 на {self.p} ({e})")
-            self.p += 8; return v
+        if ty == "UInt32Property":
+            p = self.p
+            if p + 4 > self._n:
+                raise ValueError(f"gvas: обрезок UInt32 на {p}")
+            self.p = p + 4
+            return _U32(self.b, p)[0]
+        if ty == "Int64Property":
+            p = self.p
+            if p + 8 > self._n:
+                raise ValueError(f"gvas: обрезок Int64 на {p}")
+            self.p = p + 8
+            return _I64(self.b, p)[0]
+        if ty == "UInt64Property":
+            p = self.p
+            if p + 8 > self._n:
+                raise ValueError(f"gvas: обрезок UInt64 на {p}")
+            self.p = p + 8
+            return _U64(self.b, p)[0]
         if ty == "Int16Property":
-            try:
-                v = struct.unpack_from("<h", self.b, self.p)[0]
-            except struct.error as e:
-                raise ValueError(f"gvas: обрезок Int16 на {self.p} ({e})")
-            self.p += 2; return v
+            p = self.p
+            if p + 2 > self._n:
+                raise ValueError(f"gvas: обрезок Int16 на {p}")
+            self.p = p + 2
+            return _I16(self.b, p)[0]
         if ty == "Int8Property":
-            if self.p >= len(self.b):
-                raise ValueError(f"gvas: обрезок Int8 на {self.p}")
-            v = struct.unpack_from("<b", self.b, self.p)[0]; self.p += 1; return v
+            p = self.p
+            if p >= self._n:
+                raise ValueError(f"gvas: обрезок Int8 на {p}")
+            self.p = p + 1
+            return _I8(self.b, p)[0]
         if ty == "FloatProperty":
-            try:
-                v = struct.unpack_from("<f", self.b, self.p)[0]
-            except struct.error as e:
-                raise ValueError(f"gvas: обрезок Float на {self.p} ({e})")
-            self.p += 4; return v
+            p = self.p
+            if p + 4 > self._n:
+                raise ValueError(f"gvas: обрезок Float на {p}")
+            self.p = p + 4
+            return _F32(self.b, p)[0]
         if ty == "DoubleProperty":
-            try:
-                v = struct.unpack_from("<d", self.b, self.p)[0]
-            except struct.error as e:
-                raise ValueError(f"gvas: обрезок Double на {self.p} ({e})")
-            self.p += 8; return v
+            p = self.p
+            if p + 8 > self._n:
+                raise ValueError(f"gvas: обрезок Double на {p}")
+            self.p = p + 8
+            return _F64(self.b, p)[0]
         if ty in ("StrProperty", "NameProperty", "ObjectProperty", "SoftObjectProperty", "EnumProperty"):
             s = self.fstr()
             if ty == "SoftObjectProperty":
@@ -207,20 +259,21 @@ class Reader:
             return self.text()
         if ty == "StructProperty":
             sname = self.struct_name(tree)
-            if sname in NATIVE:
-                fmt = NATIVE[sname]
-                try:
-                    v = struct.unpack_from(fmt, self.b, self.p)
-                except struct.error as e:
-                    raise ValueError(f"gvas: обрезок {sname} на {self.p} ({e})")
-                self.p += struct.calcsize(fmt)
+            native = _NATIVE_STRUCT.get(sname)
+            if native is not None:
+                unpack_fn, nsz = native
+                p = self.p
+                if p + nsz > self._n:
+                    raise ValueError(f"gvas: обрезок {sname} на {p}")
+                v = unpack_fn(self.b, p)
+                self.p = p + nsz
                 return v[0] if len(v) == 1 else list(v)
-            return self.props(self.p + size if (size and not in_container) else None)
+            return self.props(self.p + size if (size and not in_container) else None, only=only)
         if ty in ("ArrayProperty", "SetProperty"):
             if ty == "SetProperty":
                 self.i32()
             n = self.i32()
-            if n < 0 or n > MAX_ARRAY_ITEMS or n > len(self.b) - self.p:
+            if n < 0 or n > MAX_ARRAY_ITEMS or n > self._n - self.p:
                 raise ValueError(f"gvas: недопустимое число элементов {n}")
             inner = tree[1] if len(tree) > 1 else ["?"]
             if self.ue5 < COMPLETE_TYPE_NAME and inner[0] == "StructProperty" and ty == "ArrayProperty":
@@ -229,11 +282,34 @@ class Reader:
                 sname = self.fstr()
                 self._skip(16 + 1)
                 inner = ["StructProperty", [sname]]
+            ity = inner[0]
+            if ity == "ByteProperty":
+                enum = inner[1][0] if (len(inner) > 1 and inner[1]) else ""
+                if not enum or enum == "None":
+                    p = self.p
+                    if p + n > self._n:
+                        raise ValueError(f"gvas: обрезок ByteProperty[{n}] на {p}")
+                    self.p = p + n
+                    return list(self.b[p:p + n])
+            elif ity == "BoolProperty":
+                p = self.p
+                if p + n > self._n:
+                    raise ValueError(f"gvas: обрезок BoolProperty[{n}] на {p}")
+                self.p = p + n
+                return [bool(x) for x in self.b[p:p + n]]
+            elif ity in _ARRAY_PACK:
+                code, item_sz = _ARRAY_PACK[ity]
+                need = n * item_sz
+                p = self.p
+                if p + need > self._n:
+                    raise ValueError(f"gvas: обрезок {ity}[{n}] на {p}")
+                self.p = p + need
+                return list(struct.unpack_from(f"<{n}{code}", self.b, p))
             return [self.value(inner, 0, None, True) for _ in range(n)]
         if ty == "MapProperty":
             self.i32()  # удалённые
             n = self.i32()
-            if n < 0 or n > MAX_ARRAY_ITEMS or n > len(self.b) - self.p:
+            if n < 0 or n > MAX_ARRAY_ITEMS or n > self._n - self.p:
                 raise ValueError(f"gvas: недопустимое число пар {n}")
             kt = tree[1] if len(tree) > 1 else ["?"]
             vt = tree[2] if len(tree) > 2 else ["?"]
@@ -241,14 +317,11 @@ class Reader:
         raise ValueError(ty)
 
     def text(self):
-        try:
-            flags = struct.unpack_from("<I", self.b, self.p)[0]
-        except struct.error as e:
-            raise ValueError(f"gvas: обрезок FText на {self.p} ({e})")
-        self.p += 4
-        if self.p >= len(self.b):
-            raise ValueError(f"gvas: обрезок FText на {self.p}")
-        ht = self.b[self.p]; self.p += 1
+        p = self.p
+        if p + 5 > self._n:
+            raise ValueError(f"gvas: обрезок FText на {p}")
+        ht = self.b[p + 4]
+        self.p = p + 5
         if ht == 0xFF:  # None
             if self.i32():
                 return self.fstr()
@@ -261,7 +334,7 @@ class Reader:
         raise ValueError(f"FText history {ht}")
 
 
-def read(b: bytes) -> Dict[str, Any]:
+def read(b: bytes, *, only: Any = None) -> Dict[str, Any]:
     if b[:4] != b"GVAS":
         raise ValueError("не GVAS")
     try:
@@ -270,39 +343,34 @@ def read(b: bytes) -> Dict[str, Any]:
         h: Dict[str, Any] = {"save_version": r.i32(), "ue4": r.i32()}
         if h["save_version"] >= 3:
             h["ue5"] = r.i32()
-        try:
-            h["engine"] = struct.unpack_from("<HHH", b, r.p)
-        except struct.error as e:
-            raise ValueError(f"gvas: обрезок заголовка ({e})")
-        r.p += 6 + 4
+        if r.p + 10 > r._n:
+            raise ValueError("gvas: обрезок заголовка")
+        h["engine"] = _HDR_ENG(b, r.p)
+        r.p += 10
         h["branch"] = r.fstr()
         h["custom_format"] = r.i32()
         n = r.i32()
-        if n < 0 or n > MAX_ARRAY_ITEMS or r.p + n * 20 > len(b):
+        if n < 0 or n > MAX_ARRAY_ITEMS or r.p + n * 20 > r._n:
             raise ValueError(f"gvas: недопустимое число custom_format {n}")
         r.p += n * 20
         cls = r.fstr()
         r.ue5 = h.get("ue5", 0)
         # UE 5.4+ (ue5 >= 1012) пишет после класса ещё байт (флаги сериализации) — пропускаем, если там 0
-        if r.ue5 >= COMPLETE_TYPE_NAME and r.p < len(b) and b[r.p] == 0:
-            if r.p + 5 > len(b):
+        if r.ue5 >= COMPLETE_TYPE_NAME and r.p < r._n and b[r.p] == 0:
+            if r.p + 5 > r._n:
                 raise ValueError("gvas: обрезок флагов сериализации")
-            try:
-                marker = struct.unpack_from("<i", b, r.p + 1)[0]
-            except struct.error as e:
-                raise ValueError(f"gvas: обрезок флагов сериализации ({e})")
+            marker = _I32(b, r.p + 1)[0]
             if 0 < marker < 256:
                 r.p += 1
-        return {"header": h, "class": cls, "props": r.props()}
+        return {"header": h, "class": cls, "props": r.props(only=only)}
     except (IndexError, struct.error) as e:
         raise ValueError(f"gvas: обрезанные данные ({e})")
 
 
 def unwrap(v):
     """Убрать суффиксы «_0», «_12_GUID» в ключах для удобства (QuestStatuses_0 → QuestStatuses)."""
-    import re
     if isinstance(v, dict):
-        return {re.sub(r"_\d+(_[0-9A-F]{32})?$", "", k): unwrap(x) for k, x in v.items()}
+        return {(_UNWRAP_RE.sub("", k) if "_" in k else k): unwrap(x) for k, x in v.items()}
     if isinstance(v, list):
         return [unwrap(x) for x in v]
     return v
@@ -311,27 +379,23 @@ def unwrap(v):
 def records(b: bytes) -> Dict[str, Any]:
     """Свои контейнеры поверх GVAS (REANIMAL SaveSystem: пустой корень «None», затем записи
     FString имя, int32 размер, u8 флаг, список свойств). Ищем такие записи и разбираем каждую."""
-    import re
     if b[:4] != b"GVAS":
         raise ValueError("не GVAS")
     head = read(b)
     r = Reader(b, head["header"].get("ue5", 0))
     out: Dict[str, Any] = {}
-    for m in re.finditer(rb"(.{4})([A-Za-z][A-Za-z0-9_]{2,63})\x00(.{4})\x00", b, re.S):
-        L = struct.unpack("<i", m.group(1))[0]
-        size = struct.unpack("<i", m.group(3))[0]
-        name = m.group(2).decode()
-        if L != len(name) + 1 or not (0 < size <= len(b) - m.end()) or name in out:
+    for m in _RECORD_RE.finditer(b):
+        nlen = _I32(m.group(1), 0)[0]
+        if nlen != len(m.group(2)) + 1:
+            continue
+        size = _I32(m.group(3), 0)[0]
+        if not 0 < size < len(b) - m.end() + 1:
             continue
         r.p = m.end()
         try:
-            t0 = r.p
-            nm = r.fstr()
-            ty = r.fstr()
-            if not ty.endswith("Property"):
-                continue
-            r.p = t0
-            out[name] = r.props(m.end() + size)
+            props = r.props(m.end() + size)
         except Exception:
             continue
+        if props:
+            out[m.group(2).decode("ascii")] = props
     return out

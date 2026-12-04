@@ -635,7 +635,7 @@
   },
   "2172010": {
     "slug": "until_dawn",
-    "reader_sha256": "787d11c42f02b62a2c9c5a7b6343aa2a44d3aea37f43dcbd601c51deb3c68c84",
+    "reader_sha256": "87e4312045c9a1d5d1c8406ceefd2c216c83301af136c3966fcd02e95225c281",
     "facts": [
       {
         "id": "totems",
@@ -1064,7 +1064,7 @@
   },
   "2947440": {
     "slug": "silent_hill_f",
-    "reader_sha256": "0b94d5e849a5d8b8f77a6c0ee0b2fb82f566b17c2ad2a5e7e0a96e68da50fd39",
+    "reader_sha256": "0e916f3b20c9110d2001d21c9581585b36152dade56498e7ec02e63f5814331f",
     "facts": [
       {
         "id": "story_chapter",

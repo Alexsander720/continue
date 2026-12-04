@@ -44,11 +44,21 @@ def read(path_or_dir=None):
         return empty(f'Сохранение Until Dawn не прочитано: {e}')
 
 
+_ONLY_PROPS = {
+    'GameSaveVersionData': None,
+    'LevelData': None,
+    'SaveTimeStamp': None,
+    'bHasCompletedGame': None,
+    'GlobalStateSaveData': frozenset({'StateBools'}),
+    'GameSaveData': frozenset({'TotemTracker', 'ClueTracker', 'ButterflyTracker'}),
+}
+
+
 def _read(path_or_dir=None):
     T = localize(globals()["T"])
     path = find(path_or_dir)
     if path is None: return empty('Сохранение Until Dawn не найдено')
-    p = gvas.unwrap(gvas.read(read_bytes(path))['props'])
+    p = gvas.unwrap(gvas.read(read_bytes(path), only=_ONLY_PROPS)['props'])
     g = p.get('GameSaveData') or {}; level = p.get('LevelData') or {}
     if not all(k in g for k in ('TotemTracker','ClueTracker','ButterflyTracker')):
         return empty('Файл не содержит сюжетное сохранение Until Dawn')

@@ -163,12 +163,25 @@ def _parse_system_endings(sys_path: Path | None) -> int | None:
     return None
 
 
+_SLOT_PROPS = frozenset(
+    {
+        "GameProgressTag",
+        "LocationName",
+        "PlayerStateRecord",
+        "EndingClearedBit",
+        "GameplayTime",
+        "SaveDate",
+        "ManualSaveCount",
+    }
+)
+
+
 def _parse_slot(path: Path, sys_path: Path | None, language: str) -> dict | None:
     if _unsafe(path) or not path.is_file():
         return None
     try:
         raw = bounded_read_bytes(path, max_bytes=MAX_BYTES)
-        parsed = gvas.read(raw)
+        parsed = gvas.read(raw, only=_SLOT_PROPS)
     except Exception:
         return None
     if "NoceSaveGame" not in str(parsed.get("class") or ""):
