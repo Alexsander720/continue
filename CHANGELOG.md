@@ -7,8 +7,14 @@ All notable public changes are recorded here. Continue? follows semantic version
 ### Added
 
 - **12 new built-in save readers** (bringing the public catalog to **36** built-in readers): **SILENT HILL f** (`2947440`), **Crash Bandicoot™ N. Sane Trilogy** (`731490`), **Dispatch** (`2592160`), **Balatro** (`2379780`), **Ghost of Tsushima DIRECTOR'S CUT** (`2215430`), **Hades II** (`1145350`), **Hades** (`1145360`), **Cyberpunk 2077** (`1091500`), **Cult of the Lamb** (`1313140`), **Stardew Valley** (`413150`), **Dead Cells** (`588650`), and **Celeste** (`504230`).
-- **Universal Card** for any Steam game (editable Resume Notes and Controls Reminder), **per-game Card Layout Customizer**, **Community JSON readers**, **opt-in TEKKEN 8 (Wavu)** live stats, and **SILENT HILL 2** live ECG & Survival Dossier.
+- **Universal Card** for any Steam game (editable Resume Notes, Controls Reminder, local screenshot preview, and **offline Steam Binary VDF achievement count + localized latest unlocked achievement** from `appcache/stats/UserGameStats*.bin` — giving milestone context even offline or on encrypted-save games), **per-game Card Layout Customizer**, **Community JSON readers**, **opt-in TEKKEN 8 (Wavu)** live stats, and **SILENT HILL 2** live ECG & Survival Dossier.
+- Expanded source-backed official multi-language game string tables via `tools/refresh_reader_i18n.py`: **Nine Sols** (7/7), **Life is Strange 2** (`de/es/pt-br/zh-cn`), **Life is Strange: Double Exposure** (`de/es/pt-br/zh-cn`), and **Alan Wake** (`de/es` from Remedy RMDP archives).
 - Bespoke 256×256 pure-white silhouette icons across all newly graduated readers and upgraded icon sets for *Cult of the Lamb*, *Graveyard Keeper 2*, *Death Stranding*, and *Life is Strange: Double Exposure*.
+
+### Changed & Fixed
+
+- **25×–38× faster Unreal Engine `GVAS` parsing (`ddsaves/gvas.py`):** C-speed bulk primitive array decoding, pre-compiled struct/regex helpers, and nested `only=` property skipping drop *Until Dawn* (`9.9 MB` save) from `~1.5 s` to `~60 ms` and *SILENT HILL f* (`6.5 MB` save) from `~1.3 s` to `~35 ms`, avoiding the 2 s UI deadline on Steam Deck.
+- **`tools/new_game.py`:** aligned CLI flags (`--appid`, `--name`, `--root`) with `docs/add-a-game.md` while keeping positional AppID compatibility and updating the generated `tables.py` template to all 7 languages.
 
 ## 0.1.7 — 2026-12-01
 
