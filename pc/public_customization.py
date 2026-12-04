@@ -50,6 +50,12 @@ ALLOWED_SGDB_API = "https://www.steamgriddb.com/api/v2"
 SGDB_API_HOST = "www.steamgriddb.com"
 SGDB_API_PREFIX = "/api/v2/"
 
+
+def _safe_err(exc: BaseException, limit: int = 200) -> str:
+    if isinstance(exc, OSError):
+        return (exc.strerror or type(exc).__name__)[:limit]
+    return str(exc)[:limit]
+
 ALLOWED_CDN_HOSTS = {
     "cdn2.steamgriddb.com",
     "cdn.steamgriddb.com",
@@ -1032,7 +1038,7 @@ class PublicCustomization:
         except Exception as exc:
             with self._job_lock:
                 if job_id in self._jobs:
-                    self._jobs[job_id] = {"done": True, "result": [], "error": str(exc)[:200]}
+                    self._jobs[job_id] = {"done": True, "result": [], "error": _safe_err(exc)}
             return
         # Budget / cancellation guard via shared API when available.
         try:
@@ -1042,7 +1048,7 @@ class PublicCustomization:
         except Exception as exc:
             with self._job_lock:
                 if job_id in self._jobs:
-                    self._jobs[job_id] = {"done": True, "result": [], "error": str(exc)[:200]}
+                    self._jobs[job_id] = {"done": True, "result": [], "error": _safe_err(exc)}
             return
         try:
             check_space = getattr(media, "_check_space", None)
@@ -1051,7 +1057,7 @@ class PublicCustomization:
         except Exception as exc:
             with self._job_lock:
                 if job_id in self._jobs:
-                    self._jobs[job_id] = {"done": True, "result": [], "error": str(exc)[:200]}
+                    self._jobs[job_id] = {"done": True, "result": [], "error": _safe_err(exc)}
             return
         if _valid_ytdlp(media) is None:
             with self._job_lock:
@@ -1134,7 +1140,7 @@ class PublicCustomization:
         except Exception as exc:
             with self._job_lock:
                 if job_id in self._jobs:
-                    self._jobs[job_id] = {"done": True, "result": [], "error": str(exc)[:200]}
+                    self._jobs[job_id] = {"done": True, "result": [], "error": _safe_err(exc)}
 
     def _delete_theme_files(self, appid_int: int) -> None:
         """Delete only this game's theme files; never touch other apps."""
@@ -1313,7 +1319,7 @@ class PublicCustomization:
         except Exception as exc:
             with self._job_lock:
                 if job_id in self._jobs:
-                    self._jobs[job_id] = {"done": True, "result": None, "error": str(exc)[:200]}
+                    self._jobs[job_id] = {"done": True, "result": None, "error": _safe_err(exc)}
             return
         try:
             checkpoint = getattr(media, "_checkpoint", None)
@@ -1322,7 +1328,7 @@ class PublicCustomization:
         except Exception as exc:
             with self._job_lock:
                 if job_id in self._jobs:
-                    self._jobs[job_id] = {"done": True, "result": None, "error": str(exc)[:200]}
+                    self._jobs[job_id] = {"done": True, "result": None, "error": _safe_err(exc)}
             return
         try:
             check_space = getattr(media, "_check_space", None)
@@ -1331,7 +1337,7 @@ class PublicCustomization:
         except Exception as exc:
             with self._job_lock:
                 if job_id in self._jobs:
-                    self._jobs[job_id] = {"done": True, "result": None, "error": str(exc)[:200]}
+                    self._jobs[job_id] = {"done": True, "result": None, "error": _safe_err(exc)}
             return
         if _valid_ytdlp(media) is None:
             with self._job_lock:
@@ -1389,4 +1395,4 @@ class PublicCustomization:
         except Exception as exc:
             with self._job_lock:
                 if job_id in self._jobs:
-                    self._jobs[job_id] = {"done": True, "result": None, "error": str(exc)[:200]}
+                    self._jobs[job_id] = {"done": True, "result": None, "error": _safe_err(exc)}

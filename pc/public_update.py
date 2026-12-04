@@ -127,6 +127,12 @@ _WIN_LINK_TAGS = frozenset(
 )
 
 
+def _safe_error_text(error, limit=300):
+    if isinstance(error, OSError):
+        return (error.strerror or type(error).__name__)[:limit]
+    return str(error)[:limit]
+
+
 def _is_link(path):
     if path.is_symlink():
         return True
@@ -538,7 +544,7 @@ class PublicUpdater:
                 except Exception as error:
                     recovery = self._recover(stop, start, health)
                     return {"ok": False, "version": current, "rolled_back": recovery.get("rolled_back", False),
-                        "error": str(error)[:300]}
+                        "error": _safe_error_text(error, 300)}
                 journal["state"] = "confirmed"
                 _write_json(self.journal, journal)
                 self._remove(backup)
@@ -606,7 +612,7 @@ def main(argv=None):
             except Exception:
                 pass
         _write_json(updater.root / "update-result.json", {"at": updater.clock(), "ok": False,
-            "error": str(error)[:300], "restarted_previous": previous})
+            "error": _safe_error_text(error, 300), "restarted_previous": previous})
         return 1
 
 

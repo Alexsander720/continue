@@ -134,6 +134,24 @@ class VerifyR4FixesTests(unittest.TestCase):
         self.assertEqual(len(out3), 210000)
         self.assertEqual(out3[-1], {"v": 210001})
 
+    def test_pc_error_sanitizers_never_leak_oserror_paths(self):
+        pc_dir = ROOT / "pc"
+        if str(pc_dir) not in sys.path:
+            sys.path.insert(0, str(pc_dir))
+        import public_customization
+        import public_update
+
+        with tempfile.TemporaryDirectory(prefix="SECRET_PRIVATE_ROOT_") as td:
+            err = PermissionError(13, "Permission denied", str(Path(td) / "file.bin"))
+            c_msg = public_customization._safe_err(err)
+            u_msg = public_update._safe_error_text(err)
+            self.assertNotIn("SECRET_PRIVATE_ROOT_", c_msg)
+            self.assertNotIn("file.bin", c_msg)
+            self.assertNotIn("SECRET_PRIVATE_ROOT_", u_msg)
+            self.assertNotIn("file.bin", u_msg)
+        self.assertIn("bad value", public_customization._safe_err(ValueError("bad value")))
+        self.assertIn("bad update", public_update._safe_error_text(RuntimeError("bad update")))
+
 
 if __name__ == "__main__":
     unittest.main()

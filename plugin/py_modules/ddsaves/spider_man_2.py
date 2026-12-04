@@ -77,12 +77,17 @@ def ru(t):
     return (t or {}).get("ru") or None
 
 
+_NEEDED_SYSTEMS = frozenset({
+    "ObjectiveSystem", "CollectibleSystemGame", "HeroSystem", "SaveFile", "DifficultySystem",
+})
+
+
 def read(path_or_dir=None):
     path = find(path_or_dir)
     if path is None:
         return {**empty("Сохранение Spider-Man 2 не найдено"), "proven": [], "fact_sources": {}}
     try:
-        S = save_systems(read_bytes(path))
+        S = save_systems(read_bytes(path), only=_NEEDED_SYSTEMS)
     except (ValueError, KeyError, IndexError, UnicodeError, OSError, struct.error) as e:
         return finish({**empty(f"Spider-Man 2: неизвестный формат сохранения ({type(e).__name__})"),
                        "proven": [], "fact_sources": {}}, path)

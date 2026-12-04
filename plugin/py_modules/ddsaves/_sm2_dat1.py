@@ -150,14 +150,119 @@ class Dat1:
         raise ValueError(f"unsupported DDL kind {kind}")
 
 
-def save_systems(blob: bytes) -> dict:
-    """{SaveName: SaveData.Obj} for every system in every section of a SM2 save."""
+    def _skip_obj(self, offset: int, bound: int) -> int:
+        if offset + 16 > bound:
+            raise ValueError("truncated serialized object")
+        zero, mark, count, size = _OBJ_HDR(self.b, offset)
+        end = offset + 16 + size
+        if zero or mark != OBJ_MARK or count > 1_000_000 or size < 12 * count or end > bound:
+            raise ValueError("invalid serialized object")
+        return end
+
+    def _section_systems(self, tag: int, only: frozenset[str]) -> dict:
+        """Fast selective reader for root['Systems']: skips SaveData of unneeded systems in O(1)."""
+        off, sz = self.sections[tag]
+        bound = off + sz
+        b = self.b
+        zero, mark, count, size = _OBJ_HDR(b, off)
+        end, p = off + 16 + size, off + 16
+        if zero or mark != OBJ_MARK or count > 1_000_000 or size < 12 * count or end > bound:
+            raise ValueError("invalid serialized object")
+        desc = [_DESC(b, p + 8 * i) for i in range(count)]
+        p += 8 * count
+        noffs = struct.unpack_from(f"<{count}I", b, p) if count else ()
+        p = ((p + 4 * count) + 3) & ~3 if count else p
+        out = {}
+        for (_crc, flags, reserved, kind), noff in zip(desc, noffs):
+            nm = self.name(noff)
+            n, is_arr = flags >> 4, bool(flags & 1)
+            if reserved or flags & 14 or (not is_arr and n != 1):
+                raise ValueError("unknown DDL descriptor")
+            if nm == "Systems" and not is_arr and kind == 13:
+                # Parse Systems container selectively per child system
+                s_zero, s_mark, s_cnt, s_sz = _OBJ_HDR(b, p)
+                s_end, sp = p + 16 + s_sz, p + 16
+                if s_zero or s_mark != OBJ_MARK or s_cnt > 1_000_000 or s_sz < 12 * s_cnt or s_end > end:
+                    raise ValueError("invalid serialized object")
+                s_desc = [_DESC(b, sp + 8 * i) for i in range(s_cnt)]
+                sp += 8 * s_cnt
+                s_noffs = struct.unpack_from(f"<{s_cnt}I", b, sp) if s_cnt else ()
+                sp = ((sp + 4 * s_cnt) + 3) & ~3 if s_cnt else sp
+                for (_sc, s_fl, s_res, s_kind), _snoff in zip(s_desc, s_noffs):
+                    if s_res or s_fl & 14 or (s_fl & 1) or (s_fl >> 4) != 1 or s_kind != 13:
+                        raise ValueError("unknown DDL descriptor")
+                    # Peek/parse single system entry: SaveName + SaveData
+                    e_zero, e_mark, e_cnt, e_sz = _OBJ_HDR(b, sp)
+                    e_end, ep = sp + 16 + e_sz, sp + 16
+                    if e_zero or e_mark != OBJ_MARK or e_cnt > 1_000_000 or e_sz < 12 * e_cnt or e_end > s_end:
+                        raise ValueError("invalid serialized object")
+                    e_desc = [_DESC(b, ep + 8 * i) for i in range(e_cnt)]
+                    ep += 8 * e_cnt
+                    e_noffs = struct.unpack_from(f"<{e_cnt}I", b, ep) if e_cnt else ()
+                    ep = ((ep + 4 * e_cnt) + 3) & ~3 if e_cnt else ep
+                    save_name = None
+                    save_data = None
+                    # Quick pre-check: if SaveName appears before SaveData (standard layout), skip SaveData in O(1)
+                    e_names = [self.name(no) for no in e_noffs]
+                    if "SaveName" in e_names and "SaveData" in e_names and e_names.index("SaveName") < e_names.index("SaveData"):
+                        for (_ec, e_fl, e_res, e_kind), enm in zip(e_desc, e_names):
+                            if e_res or e_fl & 14 or (e_fl & 1) or (e_fl >> 4) != 1:
+                                raise ValueError("unknown DDL descriptor")
+                            if enm == "SaveName":
+                                save_name, ep = self.node(e_kind, ep, e_end, 3)
+                            elif enm == "SaveData" and e_kind == 13:
+                                if save_name in only:
+                                    save_data, ep = self.obj(ep, e_end, 3)
+                                else:
+                                    ep = self._skip_obj(ep, e_end)
+                            elif e_kind == 13 and save_name not in only:
+                                ep = self._skip_obj(ep, e_end)
+                            else:
+                                _, ep = self.node(e_kind, ep, e_end, 3)
+                    else:
+                        entry, _ = self.obj(sp, s_end, 2)
+                        save_name = entry.get("SaveName")
+                        save_data = entry.get("SaveData") if save_name in only else None
+                    if save_name in only and isinstance(save_data, dict) and "Obj" in save_data:
+                        out[save_name] = save_data["Obj"]
+                    sp = e_end
+                p = s_end
+            elif not is_arr and kind == 13:
+                p = self._skip_obj(p, end)
+            else:
+                if is_arr:
+                    if n == 0:
+                        if p + 1 > end or b[p] != 0:
+                            raise ValueError("nonzero empty array")
+                        p += 1
+                    else:
+                        spec = _PRIM.get(kind)
+                        if spec is not None:
+                            p += spec[1] * n
+                        else:
+                            for _ in range(n):
+                                _, p = self.node(kind, p, end, 1)
+                else:
+                    _, p = self.node(kind, p, end, 1)
+        return out
+
+
+def save_systems(blob: bytes, *, only: frozenset[str] | set[str] | tuple[str, ...] | None = None) -> dict:
+    """{SaveName: SaveData.Obj} for systems in every section of a SM2 save.
+
+    When `only` is supplied, SaveData subtrees of unneeded systems are validated by
+    their 16-byte header and skipped in O(1) without allocating Python dicts.
+    """
     d = Dat1(blob)
     if d.type != 9:
         raise ValueError("not a SM2 save DAT1")
+    wanted = frozenset(only) if only is not None else None
     out = {}
     for tag in d.sections:
-        root = d.section(tag)
-        for s in root["Systems"].values():
-            out[s["SaveName"]] = s["SaveData"]["Obj"]
+        if wanted is not None:
+            out.update(d._section_systems(tag, wanted))
+        else:
+            root = d.section(tag)
+            for s in root["Systems"].values():
+                out[s["SaveName"]] = s["SaveData"]["Obj"]
     return out
