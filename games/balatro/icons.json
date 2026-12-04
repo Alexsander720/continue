@@ -1,0 +1,18 @@
+{
+  "wins": {
+    "subject": "a champion trophy cup with a spade cutout",
+    "reference": "career statistics wins"
+  },
+  "ante": {
+    "subject": "a three-pointed crown with a diamond cutout",
+    "reference": "high scores furthest ante"
+  },
+  "rounds": {
+    "subject": "a grooved casino poker chip with a club cutout",
+    "reference": "career statistics rounds"
+  },
+  "discovered": {
+    "subject": "two fanned playing cards with a jester star cutout",
+    "reference": "collection discovered items"
+  }
+}

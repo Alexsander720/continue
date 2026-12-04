@@ -44,6 +44,18 @@
       "arcana": "Arcana",
       "fear": "Fear",
       "kudos": "Kudos"
+    },
+    "balatro": {
+      "wins": "Wins",
+      "ante": "Best Ante",
+      "rounds": "Rounds",
+      "discovered": "Discovered"
+    },
+    "ghost_of_tsushima": {
+      "katana_level": "Katana",
+      "charm_slots": "Charm Slots",
+      "supplies": "Supplies",
+      "flowers": "Flowers"
     }
   },
   "ui": {

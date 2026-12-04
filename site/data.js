@@ -824,6 +824,8 @@ const LOCALES = [
 
 // Каталог публичной альфы. Поля соответствуют committed golden-эталонам.
 const CATALOG = [
+  { id: "2379780", name: "Balatro", status: "proven", cover: false, f: ["facts", "icons"] },
+  { id: "2215430", name: "Ghost of Tsushima DIRECTOR'S CUT", status: "proven", cover: false, f: ["facts", "icons"] },
   { id: "1145350", name: "Hades II", status: "proven", cover: false, f: ["place", "facts", "icons"] },
   { id: "1145360", name: "Hades", status: "proven", cover: false, f: ["facts", "icons"] },
   { id: "413150", name: "Stardew Valley", status: "proven", cover: false, f: ["place", "facts", "icons"] },

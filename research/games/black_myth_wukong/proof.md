@@ -113,3 +113,7 @@ Cards gate: FAILED (1 failures)
 The gate exits early on absent stages, before semantic proof checks. This is an
 honest blocked result, not release acceptance. No shared runtime files, root
 data tables, labels, totals or integration were changed.
+
+## Multi-cycle envelope cross-check (2026-12-04)
+
+Cross-checking five sequential public `ArchiveSaveFile.*.sav` stages confirmed that the unencrypted outer Protobuf header (`outer[1]`) exposes only `header_field_4` (save sequence counter) and `header_field_5` / `header_field_6` (Unix timestamps), while all gameplay progression (`Level`, `Sparks`, `Will`, `Chapter`) resides inside the obfuscated/encrypted `outer[2]` byte stream, which Continue? intentionally never decrypts.

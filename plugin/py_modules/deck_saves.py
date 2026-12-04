@@ -178,6 +178,8 @@ READERS = {
     4358690: graveyard_keeper_2,
     1145360: _plain("hades"),
     1145350: _plain("hades2"),
+    2379780: _plain("balatro"),
+    2215430: _plain("ghost_of_tsushima"),
     588650: _plain("dead_cells"),
     413150: _plain("stardew_valley"),
     504230: _plain("celeste"),

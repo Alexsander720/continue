@@ -120,7 +120,7 @@ The plugin reads saves and never writes them. Its display is based on the last s
 
 The fields below come from the committed golden snapshots. Values that are absent in a fixture are not invented.
 
-The v0.2.0 tree includes **31 built-in save readers + opt-in TEKKEN 8 (Wavu) + Community JSON readers + Universal Card for any Steam game**. Resume Notes, per-game card field customization and controls reminders work for any game.
+The v0.2.0 tree includes **33 built-in save readers + opt-in TEKKEN 8 (Wavu) + Community JSON readers + Universal Card for any Steam game**. Resume Notes, per-game card field customization and controls reminders work for any game.
 
 |   | Game | Proven fields shown by the golden snapshots |
 | :-: |---|---|
@@ -129,6 +129,8 @@ The v0.2.0 tree includes **31 built-in save readers + opt-in TEKKEN 8 (Wavu) + C
 | — | Cult of the Lamb | day count, followers, play time (stdlib AES-128-CBC + LZ4 + MessagePack, 7 languages) |
 | — | Celeste (`504230`) | official area and B/C-side; strawberries, deaths (2 sequential public stages) |
 | — | Cyberpunk 2077 (`1091500`) | level, street cred, finished quests (5 sequential public stages; metadata only) |
+| — | Balatro (`2379780`) | wins, best Ante, rounds, discovered collection items (3 sequential public stages + local cross-check; non-executing `.jkr` Lua parser) |
+| — | Ghost of Tsushima DIRECTOR'S CUT (`2215430`) | Sakai Katana tier, unlocked Charm Slots (`X / 6`), Supplies, Flowers (7 sequential playthrough stages) |
 | — | Hades (`1145360`) | runs, allocated Darkness, active Heat (7 sequential public stages; header only) |
 | — | Hades II (`1145350`) | region across Crossroads, Underworld, Surface & Chaos; runs, equipped Nocturnal Arm, Arcana grasp, Oath of the Unseen Fear, Kudos (7 sequential public stages; all 7 official languages) |
 | — | Stardew Valley (`413150`) | season/day, gold (2 consecutive days; SaveGameInfo metadata) |
@@ -167,7 +169,7 @@ Alice: Madness Returns is not registered: the available material did not prove a
 
 The plugin interface is translated into English, Ukrainian, Russian, German, Spanish, Brazilian Portuguese, and Simplified Chinese (following Steam's language automatically). Reader output is more conservative: names must be demonstrated by the save or by localized game files. This means a field can remain in English when the installed game data does not contain a proven localized string. Uncharted is such a case: the archive marked `uke` contains English, so its Ukrainian reader output intentionally uses verified English chapter text.
 
-All 31 public save readers have been audited across all 7 interface languages: EN, DE, ES, PT-BR and ZH-CN output is verified Cyrillic-free — no Cyrillic characters leak into non-Cyrillic language output from any reader.
+All 33 public save readers have been audited across all 7 interface languages: EN, DE, ES, PT-BR and ZH-CN output is verified Cyrillic-free — no Cyrillic characters leak into non-Cyrillic language output from any reader.
 
 <a id="install"></a>
 
@@ -197,7 +199,7 @@ The website is a curated demonstration, not a Steam connection:
 python tools/preview.py
 ```
 
-Open <http://127.0.0.1:8811/>. No Steam account or installed game is needed. The interactive examples are fixed snapshots; the supported-reader catalog contains 31 public-alpha games.
+Open <http://127.0.0.1:8811/>. No Steam account or installed game is needed. The interactive examples are fixed snapshots; the supported-reader catalog contains 33 public-alpha games.
 
 <a id="evidence"></a>
 

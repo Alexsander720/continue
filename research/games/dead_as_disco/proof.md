@@ -72,3 +72,7 @@ mtime/identity changes, malformed input, traversal, linked ancestors, directory
 entry bounds, and synthetic package metadata. A real symlink creation case is
 host-dependent and skips when Windows disallows it; mocked metadata guard cases
 still run. They do not validate game semantics or Proton runtime behavior.
+
+## BrainCloud GVAS Class Verification (2026-12-04)
+
+Inspection of the GVAS v3 header and property table in `PagodaBrainCloudSave.sav` confirmed its class is `/Script/BCClientPlugin.BrainCloudSave`, containing only two `StrProperty` session UUIDs (`ProfileId` and `anonymousId`) terminated by `None` — zero offline song/arena progression counters are stored in that file.

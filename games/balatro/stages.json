@@ -1,0 +1,40 @@
+{
+  "appid": 2379780,
+  "stages": [
+    {
+      "path": "stages/stage_01",
+      "sha256": {
+        "settings.jkr": "7cadef1d7944b98bb5fa7b7f10c631a1b038f816eff902dbdd18a7dc5a6f036b",
+        "1/profile.jkr": "ae39250e12e5695da8e38db8104ea9a0de6dbbf5b5ccd81d4e2c76d62579bc4e",
+        "1/meta.jkr": "47b44dcdb05ffeb9860fd68e326d2b83d96d7dfb6dc6cb6be5269524a0ae6183"
+      }
+    },
+    {
+      "path": "stages/stage_02",
+      "sha256": {
+        "settings.jkr": "ffe0721f1f659119cafc54047125cc9b761ed1983495d7b0f721f4e74b4c5859",
+        "1/profile.jkr": "13a9bae7a2e3b60f77cc8ab0aa96cf6ccb69fb6fe320439da12cc88118032f8b",
+        "1/meta.jkr": "38715e1dda3f1f7519246a8cbfca8a58bd25a0e7875ffd547cc1004aebb4829b"
+      }
+    },
+    {
+      "path": "stages/stage_03",
+      "sha256": {
+        "settings.jkr": "65d24e5ea6e161e22d3aceae99a77af04e950d8da7bf738ae8734f03aa56e42d",
+        "1/profile.jkr": "bf0bcc5ceca50e43bb9dfe49856ed732d1f7fafcf81a9411cea34c9ba53528ce",
+        "1/meta.jkr": "f67f5ae8d077d644e0da830e1c9419b7afd32e3c266b7b02db5cd6e40540b79f"
+      }
+    }
+  ],
+  "cross_checks": [
+    {
+      "path": "stages/crosscheck_owner",
+      "sha256": {
+        "settings.jkr": "6ea76cc2b2e1ccfef664e0be3f8fb6cab341d37dfe79474721136db77dfbb454",
+        "1/profile.jkr": "39ac7baa58b620e72dee7188dc374a827710ddb589d8a94a3b7a9ad4517d3b10",
+        "1/meta.jkr": "7999c4d8f5c2fb09db4c238a6bedde662afd3313b0e8861db6a45b42d47961e6"
+      },
+      "note": "Separate owner playthrough (30 wins, 4522 rounds); excluded from sequential primary proof"
+    }
+  ]
+}

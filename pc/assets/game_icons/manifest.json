@@ -332,5 +332,17 @@
     "arcana": "1145350/arcana.png",
     "fear": "1145350/fear.png",
     "kudos": "1145350/kudos.png"
+  },
+  "2379780": {
+    "wins": "2379780/wins.png",
+    "ante": "2379780/ante.png",
+    "rounds": "2379780/rounds.png",
+    "discovered": "2379780/discovered.png"
+  },
+  "2215430": {
+    "katana_level": "2215430/katana_level.png",
+    "charm_slots": "2215430/charm_slots.png",
+    "supplies": "2215430/supplies.png",
+    "flowers": "2215430/flowers.png"
   }
 }

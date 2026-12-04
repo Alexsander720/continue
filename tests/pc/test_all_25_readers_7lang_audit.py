@@ -1,10 +1,10 @@
-"""Comprehensive 7-language audit for all 31 public readers and _labels.json.
+"""Comprehensive 7-language audit for all 33 public readers and _labels.json.
 
 Verifies:
   1. _labels.json has 100% 7-language key parity; en/de/es/pt-br/zh-cn are
      Cyrillic-free; every value is non-empty.
   2. cult_of_the_lamb.json labels table has the same guarantees.
-  3. All 31 public reader modules (.py files in ddsaves/ not starting with _)
+  3. All 33 public reader modules (.py files in ddsaves/ not starting with _)
      can be imported.
   4. Each reader's read() returns a dict with the standard keys when called
      with a nonexistent path (no crash, no exception leaking as an error).
@@ -148,12 +148,25 @@ class LabelsParity(unittest.TestCase):
                     self.assertEqual(values['uk'], values['en'])
 
     def test_new_readers_produce_localized_non_cyrillic_labels(self):
-        from ddsaves import celeste, cyberpunk2077, dead_cells, hades2
+        from ddsaves import balatro, celeste, cyberpunk2077, dead_cells, ghost_of_tsushima, hades2
         import base64
+        import struct
+        _got_body = (
+            b'\x00' * 512
+            + b'\x04\x00\x00\x00\x07\x00\x00\x00Izuhara\x00\x08\x00\x00\x00Toyotama\x00\x09\x00\x00\x00Kamiagata\x00\x03\x00\x00\x00Iki\x00'
+            + b'\x00' * 256
+            + b''.join(b'\t\x00\x00\x00ArmorAcc' + str(i).encode() + b'\x03\x00\x00\x00Nil\x01' for i in range(1, 7))
+            + b'\x0b\x00\x00\x00SwordKatana\xff\xff\xff\xff\xff\xff\xff\xff\x04\x00\x00\x00\x03\x00\x00\x00Nil\x00\x00'
+            + b'\x08\x00\x00\x00Supplies\x01\x00\x00\x00d\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff\xff\xff'
+            + b'\x07\x00\x00\x00Flowers\x01\x00\x00\x00\x0c\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff\xff\xff'
+        )
+        _got_sample = struct.pack('<II', 334, 8 + len(_got_body)) + _got_body
         fixtures = [
             (dead_cells, 'user_0.dat', base64.b64decode('3q3OEQEwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMjAxOC0wOC0wNk8AAAB4nFvCwMDA4hERzMgaWpxaxMDQ+PXaFi4QM7gksaSYgTEseWoZQ17DC2YGBkYW9tLi1CLPFKGk/OLioNK8VMfkksyyxJLUFC6QBFgHCyMjG0J/w0uQPlbWotK8Yp7k1JycYtfEorzUFO70/JwUCJMPJOecn1uQk1qSmsLKCAIN7deEGBiY2Bv2MzAwNBheYUAADiQ2AOtWNJE='), 3),
             (celeste, '0.celeste', b'<SaveData><TotalStrawberries>7</TotalStrawberries><TotalDeaths>407</TotalDeaths><Time>70622590000</Time><LastArea ID="3" Mode="Normal"/></SaveData>', 2),
             (cyberpunk2077, 'metadata.9.json', b'{"Data":{"metadata":{"level":20,"streetCred":35,"finishedQuests":"a b c","playTime":73030}}}', 3),
+            (balatro, 'profile.jkr', b'return {career_stats={c_wins=5,c_rounds=120},high_scores={furthest_ante={amt=10}}}', 3),
+            (ghost_of_tsushima, 'auto.sav', _got_sample, 4),
             (hades2, 'Profile1.sav', b'SGB1\x00\x00\x00\x00\x12\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\r\x00\x00\x00Location_Home\x0f\x00\x00\x00\x00\x00\x00\x00\x02\x00\x00\x00\x1a\x00\x00\x00)\x07\x00\x00\x00\x00\x01\x00\x00\x00\t\x00\x00\x00WeaponAxe', 5),
         ]
         with tempfile.TemporaryDirectory() as temporary:
@@ -170,9 +183,9 @@ class LabelsParity(unittest.TestCase):
 
 
 class ReadersImport(unittest.TestCase):
-    def test_all_31_public_readers_importable(self):
-        self.assertEqual(len(PUBLIC_READERS), 31,
-                         f"Expected 31 public readers, found {len(PUBLIC_READERS)}: {PUBLIC_READERS}")
+    def test_all_33_public_readers_importable(self):
+        self.assertEqual(len(PUBLIC_READERS), 33,
+                         f"Expected 33 public readers, found {len(PUBLIC_READERS)}: {PUBLIC_READERS}")
         for name in PUBLIC_READERS:
             with self.subTest(reader=name):
                 mod = importlib.import_module(f"ddsaves.{name}")

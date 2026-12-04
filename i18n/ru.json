@@ -44,6 +44,18 @@
       "arcana": "Арканы",
       "fear": "Страх",
       "kudos": "Почёт"
+    },
+    "balatro": {
+      "wins": "Победы",
+      "ante": "Макс. анте",
+      "rounds": "Раунды",
+      "discovered": "Открыто"
+    },
+    "ghost_of_tsushima": {
+      "katana_level": "Катана",
+      "charm_slots": "Ячейки оберегов",
+      "supplies": "Припасы",
+      "flowers": "Цветы"
     }
   },
   "ui": {

@@ -44,6 +44,18 @@
       "arcana": "Arkana",
       "fear": "Furcht",
       "kudos": "Kudos"
+    },
+    "balatro": {
+      "wins": "Siege",
+      "ante": "Höchster Ante",
+      "rounds": "Runden",
+      "discovered": "Entdeckt"
+    },
+    "ghost_of_tsushima": {
+      "katana_level": "Katana",
+      "charm_slots": "Talisman-Plätze",
+      "supplies": "Vorräte",
+      "flowers": "Blumen"
     }
   },
   "ui": {

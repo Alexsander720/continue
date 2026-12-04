@@ -44,6 +44,18 @@
       "arcana": "Arcanos",
       "fear": "Medo",
       "kudos": "Prestígio"
+    },
+    "balatro": {
+      "wins": "Vitórias",
+      "ante": "Melhor aposta",
+      "rounds": "Rodadas",
+      "discovered": "Descobertos"
+    },
+    "ghost_of_tsushima": {
+      "katana_level": "Katana",
+      "charm_slots": "Espaços de amuleto",
+      "supplies": "Suprimentos",
+      "flowers": "Flores"
     }
   },
   "ui": {

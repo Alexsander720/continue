@@ -27,17 +27,43 @@ import community_readers
 import sfw
 import tekken_wavu
 from ddsaves import (
+    balatro,
     celeste,
     cult_of_the_lamb,
     cyberpunk2077,
     dead_cells,
+    ghost_of_tsushima,
     hades,
     hades2,
     stardew_valley,
 )
 
 
+def _got_fuzz_seed() -> bytes:
+    body = bytearray(512)
+    body.extend(b"\x04\x00\x00\x00\x07\x00\x00\x00Izuhara\x00\x08\x00\x00\x00Toyotama\x00\x09\x00\x00\x00Kamiagata\x00\x03\x00\x00\x00Iki\x00")
+    body.extend(b"\x00" * 256)
+    for i in range(1, 7):
+        key = f"ArmorAcc{i}".encode("ascii")
+        body.extend(struct.pack("<I", len(key)) + key + b"\x03\x00\x00\x00Nil\x01")
+    body.extend(b"\x0b\x00\x00\x00SwordKatana" + b"\xff" * 8 + struct.pack("<I", 4) + b"\x03\x00\x00\x00Nil\x00\x00")
+    for name, qty in (("Supplies", 450), ("Flowers", 15)):
+        nb = name.encode("ascii")
+        body.extend(struct.pack("<I", len(nb)) + nb + struct.pack("<5I", 1, qty, 0, 0, 0xFFFFFFFF))
+    return struct.pack("<II", 334, 8 + len(body)) + bytes(body)
+
+
 VALID_SEEDS = {
+    "balatro": (
+        balatro,
+        "profile.jkr",
+        b'return {["career_stats"]={["c_wins"]=5,["c_rounds"]=140},["high_scores"]={["furthest_ante"]={["amt"]=11}}}',
+    ),
+    "ghost_of_tsushima": (
+        ghost_of_tsushima,
+        "auto.sav",
+        _got_fuzz_seed(),
+    ),
     "celeste": (
         celeste,
         "0.celeste",

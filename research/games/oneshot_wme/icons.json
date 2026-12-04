@@ -1,0 +1,18 @@
+{
+  "items": {
+    "subject": "a glowing glass lightbulb held upright",
+    "reference": "Sun lightbulb inventory icon"
+  },
+  "friends": {
+    "subject": "a small pixel-style contact card silhouette",
+    "reference": "World Machine Friends app"
+  },
+  "wallpapers": {
+    "subject": "a desktop monitor frame with a mountain horizon",
+    "reference": "World Machine Wallpapers app"
+  },
+  "themes": {
+    "subject": "a paint palette square window header",
+    "reference": "World Machine Themes app"
+  }
+}

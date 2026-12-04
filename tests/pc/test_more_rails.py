@@ -36,6 +36,9 @@ def test_decorative_games_deliver_identical_static_vectors_on_pc_deck_and_owner(
         if app == '1778820':
             # TEKKEN 8 graduated in v0.2.0 with 4 authored opt-in Wavu card icons
             assert {'tekken_rank', 'tekken_power', 'tekken_rating', 'tekken_matches'} <= set(result['icons'])
+        elif app == '2215430':
+            # Ghost of Tsushima DIRECTOR'S CUT graduated in v0.2.0 with 4 authored icons
+            assert {'katana_level', 'charm_slots', 'supplies', 'flowers'} <= set(result['icons'])
         else:
             assert result['icons'] == {}
 

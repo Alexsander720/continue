@@ -44,6 +44,18 @@
       "arcana": "阿卡那",
       "fear": "恐惧",
       "kudos": "声望"
+    },
+    "balatro": {
+      "wins": "胜场",
+      "ante": "最高底注",
+      "rounds": "回合",
+      "discovered": "已发现"
+    },
+    "ghost_of_tsushima": {
+      "katana_level": "武士刀",
+      "charm_slots": "护符槽",
+      "supplies": "物资",
+      "flowers": "花朵"
     }
   },
   "ui": {

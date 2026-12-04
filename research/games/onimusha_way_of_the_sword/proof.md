@@ -70,3 +70,12 @@ mtime/identity changes, malformed input, traversal, linked ancestors, directory
 entry bounds, and synthetic package metadata. A real symlink creation case is
 host-dependent and skips when Windows disallows it; mocked metadata guard cases
 still run. They do not validate game semantics or Proton runtime behavior.
+
+## Deep `.rdata` & RE Engine `DSSS` Encryption Boundary (2026-12-04)
+
+Full memory-mapped inspection of `OnimushaWotS.exe` (603,245,984 bytes) established the exact RE Engine save subsystem and encryption boundary:
+
+- `@0x9858600` (UTF-16LE): `./win64_save` — confirms Steam Cloud save directory `Steam/userdata/<account>/2638890/remote/win64_save/`.
+- `@0xbeb4ceb` (ASCII): slot identifiers `DATA000` through `DATA017` (`data000.bin` .. `data017.bin`).
+- `@0x95fff30`..`@0x969040d`: `via.storage.saveService`, `via.storage.saveService.SaveSlot`, and `via.storage.saveService.SaveServiceSerializeManager`.
+- `@0x5066a4b` & `@0x5066b65`: inline `DSSS` 4-byte container header checks — confirming Capcom's encrypted `DSSS` save container format alongside encrypted `KPKA` v4.2 PAK flags (`0x0028`). Per `AGENTS.md` ("Do not break or bypass encryption or DRM"), this title stops cleanly at the `DSSS` encryption boundary.

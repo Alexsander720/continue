@@ -479,8 +479,8 @@
       "zh-cn": "已解锁进阶"
     },
     "wins": {
-      "ru": "Побед",
       "en": "Wins",
+      "ru": "Победы",
       "uk": "Перемоги",
       "de": "Siege",
       "es": "Victorias",
@@ -1206,6 +1206,69 @@
       "es": "Prestigio",
       "pt-br": "Prestígio",
       "zh-cn": "声望"
+    },
+    "ante": {
+      "en": "Best Ante",
+      "ru": "Макс. анте",
+      "uk": "Макс. анте",
+      "de": "Höchster Ante",
+      "es": "Mejor apuesta",
+      "pt-br": "Melhor aposta",
+      "zh-cn": "最高底注"
+    },
+    "rounds": {
+      "en": "Rounds",
+      "ru": "Раунды",
+      "uk": "Раунди",
+      "de": "Runden",
+      "es": "Rondas",
+      "pt-br": "Rodadas",
+      "zh-cn": "回合"
+    },
+    "discovered": {
+      "en": "Discovered",
+      "ru": "Открыто",
+      "uk": "Відкрито",
+      "de": "Entdeckt",
+      "es": "Descubiertos",
+      "pt-br": "Descobertos",
+      "zh-cn": "已发现"
+    },
+    "katana_level": {
+      "en": "Katana",
+      "ru": "Катана",
+      "uk": "Катана",
+      "de": "Katana",
+      "es": "Katana",
+      "pt-br": "Katana",
+      "zh-cn": "武士刀"
+    },
+    "charm_slots": {
+      "en": "Charm Slots",
+      "ru": "Ячейки оберегов",
+      "uk": "Комірки оберегів",
+      "de": "Talisman-Plätze",
+      "es": "Ranuras de amuleto",
+      "pt-br": "Espaços de amuleto",
+      "zh-cn": "护符槽"
+    },
+    "supplies": {
+      "en": "Supplies",
+      "ru": "Припасы",
+      "uk": "Припаси",
+      "de": "Vorräte",
+      "es": "Suministros",
+      "pt-br": "Suprimentos",
+      "zh-cn": "物资"
+    },
+    "flowers": {
+      "en": "Flowers",
+      "ru": "Цветы",
+      "uk": "Квіти",
+      "de": "Blumen",
+      "es": "Flores",
+      "pt-br": "Flores",
+      "zh-cn": "花朵"
     }
   },
   "legacy": {

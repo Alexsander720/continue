@@ -1,0 +1,18 @@
+{
+  "katana_level": {
+    "subject": "a curved Japanese samurai katana sword",
+    "reference": "Sakai Katana upgrade tier"
+  },
+  "charm_slots": {
+    "subject": "a Japanese omamori charm pouch with ginkgo cutout",
+    "reference": "unlocked Inari charm slots"
+  },
+  "supplies": {
+    "subject": "a rope-tied bundle of rolled cloth supplies",
+    "reference": "Supplies crafting currency"
+  },
+  "flowers": {
+    "subject": "a five-petal sakura cherry blossom",
+    "reference": "Flowers dye merchant currency"
+  }
+}
