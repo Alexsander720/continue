@@ -198,7 +198,8 @@ section{padding:120px 5vw;position:relative}
 .screen.pc .gh-fact .gh-glyph{width:36px;height:36px}
 .screen.pc .gh-fl{font:400 11.5px/1.2 Georgia,var(--serif);letter-spacing:.14em}
 .screen.pc .gh-fv{font-size:21px}
-.screen.pc .gh-factbar:has(.gh-people){flex-wrap:wrap;row-gap:16px}
+.screen.pc .gh-factbar:has(.gh-people),.screen.pc .gh-factbar:has(.gh-fact-editable){flex-wrap:wrap;row-gap:16px}
+.screen.pc .gh-fact-editable{white-space:normal;max-width:44%}
 .screen.pc .gh-people+.gh-fact{border-left:0;padding-left:0}
 .screen.pc .gh-pp img{width:60px;height:60px}
 .screen.pc .gh-pp span{font-size:11px}
@@ -441,6 +442,7 @@ footer{padding:60px 5vw 70px;text-align:center;border-top:1px solid var(--line);
 .f-legal{color:var(--dim);font-size:13px;max-width:620px}
 
 /* ── responsive ───────────────────────────── */
+.cards2>*,.cards3>*,.grid>*{min-width:0}
 @media (max-width:1060px){
   nav.top .links{gap:16px;font-size:13.5px}
   .grid{grid-template-columns:1fr 1fr}

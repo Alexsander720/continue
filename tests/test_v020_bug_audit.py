@@ -259,9 +259,9 @@ def test_real_runtime_modules_tables_and_icons_packaged(tmp_path, builder, prefi
                     ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
     tool = load_file('audit_real_' + builder, 'tools/' + builder + '.py')
     required = ['py_modules/' + name + '.py' for name in ('community_readers', 'sfw', 'tekken_wavu',
-                'card_layout', 'resume_notes', 'steam_local_facts', 'save_request_bundle')]
+                'card_layout', 'resume_notes', 'steam_local_facts', 'save_request_bundle', 'profile_sync')]
     manifest = json.loads((ROOT / 'tests/pc/r14_reader_icons.json').read_text(encoding='utf-8'))
-    assert len(manifest) == 34
+    assert len(manifest) == 36
     required += ['py_modules/ddsaves/' + row['slug'] + '.py' for row in manifest.values()]
     required += [path.relative_to(plugin).as_posix() for path in (plugin / 'py_modules/ddsaves/data').rglob('*.json')]
     required += [path.relative_to(plugin).as_posix() for path in (plugin / 'assets/game_icons').rglob('*.png')]
@@ -366,10 +366,10 @@ def test_site_catalog_matches_all_public_readers_and_docs():
     source = (ROOT / 'site/data.js').read_text(encoding='utf-8')
     catalog = source.split('const CATALOG = [', 1)[1].split('];', 1)[0]
     ids = re.findall(r'id: "(\d+)"', catalog)
-    assert len(ids) == len(set(ids)) == 34
-    for appid in ('588650', '1145360', '1145350', '2379780', '2215430', '2592160', '2592160', '413150', '504230', '1091500', '1313140'):
+    assert len(ids) == len(set(ids)) == 36
+    for appid in ('588650', '1145360', '1145350', '2379780', '2215430', '2592160', '413150', '504230', '1091500', '1313140', '2947440', '731490'):
         assert appid in ids
     for name in ('README.md', 'README.ru.md', 'README.uk.md', 'docs/ROADMAP.md'):
         text = (ROOT / name).read_text(encoding='utf-8')
-        assert '34' in text and 'Hades II' in text and 'Stardew Valley' in text and 'Dead Cells' in text
+        assert '36' in text and 'Hades II' in text and 'Stardew Valley' in text and 'Dead Cells' in text
         assert 'TEKKEN 8' in text and 'Community' in text and 'Universal' in text

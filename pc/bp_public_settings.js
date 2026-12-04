@@ -110,6 +110,7 @@ const PC_SETTINGS_CSS = `
 .cps-btn[aria-disabled=true]{opacity:.5;cursor:default}.cps-btn.gpfocus,.cps-btn:focus,.cps-btn:focus-within,.cps-btn:hover{outline:2px solid #fff;outline-offset:-2px;background:#e8edf3!important;color:#101820!important}.cps-btn.selected{background:#334c63;border-color:#64839d}.cps-btn.primary{background:linear-gradient(135deg,#eef4fb,#cadbf0);color:#101820!important;font-weight:600}
 .cps-nav .cps-btn{display:flex;justify-content:flex-start;margin-bottom:6px}.cps-nav .cps-btn.selected{border-left:3px solid #dae8f7}
 .cps-row{display:flex;gap:20px;align-items:center;padding:16px 0;border-bottom:1px solid rgba(255,255,255,.08)}.cps-label{flex:1;min-width:0}.cps-row .cps-btn{flex-shrink:0}.cps-row.choices{display:block}.cps-choices{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.cps-choices .cps-btn{min-width:60px}.cps-scope{margin-bottom:20px}.cps-scope .cps-btn{flex:1}.cps-pill{padding:7px 11px;border:1px solid #45627b;border-radius:4px;font-size:13px;color:#c8dbed}.cps-status{margin:16px 0;padding:12px 16px;background:#223448;border-left:3px solid #83a7c8;color:#d4e2ef}.cps-status.error{border-color:#dda78d}.cps-footer{padding:14px 28px;border-top:1px solid #34414d;display:flex;align-items:center;gap:20px}.cps-footer small{flex:1;margin:0}
+.cps input[type="text"],.cps input:not([type]){width:100%;box-sizing:border-box;padding:9px 12px;border-radius:5px;border:1px solid #4a6070;background:rgba(255,255,255,.08);color:#e8edf3;font:14px/1.3 "Motiva Sans",Arial,sans-serif}.cps input:focus{outline:2px solid #fff;background:rgba(255,255,255,.14)}
 @media(max-width:800px){.cps-layout{grid-template-columns:160px minmax(0,1fr)}.cps-content{padding:18px}.cps-header{padding:18px}.cps-row{gap:10px}.cps-choices .cps-btn{min-width:40px}}
 `;
 Object.assign(PC_SETTINGS_TEXT.en,{gb:'GB',glyph_detail:'Choose the button symbols manually. Steam default follows Steam Input.',glyph_preview:'Button symbols preview',pads_detail:'Changes the icon style. Support information still comes from Steam.'});
@@ -307,7 +308,7 @@ function PcSettings({closeModal, initialSection='start', initialScope='global'})
     h('div',{className:'cps-choices'},B(psText('api_page'),()=>DFL.Navigation.NavigateToExternalWeb('https://www.steamgriddb.com/profile/preferences/api')),
       B(psText('art_picker'),()=>openArtPicker(appid||0),{disabled:!appid})),
     h('h3',null,psText('translation')),note(psText('translation_detail')),h('small',null,psText('gemini_detail')));
-  return h(DFL.ModalRoot,{closeModal,onCancel:closeModal,bAllowFullSize:true},h('style',null,PC_SETTINGS_CSS),
+  return h(DFL.ModalRoot,{closeModal,onCancel:closeModal,bAllowFullSize:true},h('style',null,PC_SETTINGS_CSS+'\n'+(typeof __pcSettingsStyle==='string'?__pcSettingsStyle:'')),
     h(DFL.Focusable,{className:'cps','flow-children':'column',onCancelButton:closeModal},
       h('div',{className:'cps-header'},h('div',{className:'cps-brand'},'Continue?'),h('div',{className:'cps-sub'},psText('settings'))),
       h(DFL.Focusable,{className:'cps-layout','flow-children':'row'},

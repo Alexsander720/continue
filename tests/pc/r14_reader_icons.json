@@ -300,7 +300,7 @@
   },
   "990080": {
     "slug": "hogwarts_legacy",
-    "reader_sha256": "dc37822aabf218f64458bcddafb5794863fa92d0fb530aae2432e76835e429eb",
+    "reader_sha256": "8aa212028225cafa2dd838bb3a1fcccc15f18d16e208b15b9c51fd1b5ae414ed",
     "facts": [
       {
         "id": "level",
@@ -748,7 +748,7 @@
   },
   "2651280": {
     "slug": "spider_man_2",
-    "reader_sha256": "36222b861021be1394fc2e7ae93778157743aceb34c47daf87ab2ee76b4f2826",
+    "reader_sha256": "0420fca4d32358580204f1b611d76c118551d3ddc3d1a0f338b1e806396214e6",
     "facts": [
       {
         "id": "game_percent",

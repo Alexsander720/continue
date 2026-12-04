@@ -153,19 +153,19 @@ def read(path_or_dir=None):
             holder = data["inventory_definitions"][item]["StorageLocation"]
             return connection.execute("SELECT coalesce(sum(Count),0) FROM InventoryDynamic WHERE CharacterID='Player0' AND ItemID=? AND HolderID=?", (item, holder)).fetchone()[0]
         levels = [int(row[0][len("Progression_PlayerLevel"):]) for row in connection.execute("SELECT LockID FROM LocksDynamic WHERE LockID LIKE 'Progression_PlayerLevel%'")
-                  if row[0][len("Progression_PlayerLevel"):].isdigit()]
+                  if isinstance(row[0], str) and row[0][len("Progression_PlayerLevel"):].isdigit()]
         level = max(levels) if levels else None
         if level is not None and str(level) not in data["experience_levels"]:
             level = None
         house_id = misc("Player", "HouseID")
-        house = data["houses"].get(house_id.casefold()) if house_id else None
-        focus = [row[0] for row in connection.execute("SELECT Text1 FROM MissionDynamic WHERE Type='FocusMission'") if row[0]]
+        house = data["houses"].get(house_id.casefold()) if isinstance(house_id, str) and house_id else None
+        focus = [row[0] for row in connection.execute("SELECT Text1 FROM MissionDynamic WHERE Type='FocusMission'") if isinstance(row[0], str) and row[0]]
         focus_id = focus[0] if len(focus) == 1 else None
-        focus_title = data["missions"].get(focus_id.casefold(), {}).get("title") if focus_id else None
+        focus_title = data["missions"].get(focus_id.casefold(), {}).get("title") if isinstance(focus_id, str) and focus_id else None
         focus_rows = [dict(row) for row in connection.execute("SELECT * FROM MissionDynamic WHERE Type='Main' AND MissionID=?", (focus_id,))] if focus_id else []
         sgl_map, sgl_action = _read_save_game_list_entry(path)
         locations = data.get("locations") or {}
-        place = locations.get(sgl_map.casefold()) if sgl_map else None
+        place = locations.get(sgl_map.casefold()) if isinstance(sgl_map, str) and sgl_map else None
         objective = focus_title if isinstance(focus_title, str) and focus_title.strip() else None
         solved = data["interactive_state"]["EInteractiveState::Solved"]
         merlin = connection.execute("SELECT count(DISTINCT SphinxPuzzleGUID) FROM SphinxPuzzleDynamic WHERE EInteractiveState=?", (solved,)).fetchone()[0]
@@ -201,7 +201,7 @@ def read(path_or_dir=None):
         return finish({"place": place, "chapter": None, "objective": objective, "progress": progress, "facts": facts,
                        "proven": sorted(proven), "unproven": sorted(unproven),
                        "nonmonotonic": {"gold_knuts": "Spendable inventory currency", "healing_potions": "Consumable inventory"}}, path)
-    except (ValueError, OSError, sqlite3.Error, KeyError, ImportError, RuntimeError) as error:
+    except (ValueError, OSError, sqlite3.Error, KeyError, ImportError, RuntimeError, TypeError, AttributeError) as error:
         out = empty(str(error)); out["unproven"] = ["save_decode"]
         return finish(out, path)
     finally:

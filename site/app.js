@@ -418,7 +418,7 @@ $("#demoPause").onclick = () => {
 
 new IntersectionObserver(es => es.forEach(e => demoVisible = e.isIntersecting), { threshold: .3 }).observe(dev);
 addEventListener("keydown", e => {
-  if (!$("#tourModal").hidden || (!demoVisible && !demoDialog.open) || (e.target.closest && e.target.closest("input,textarea"))) return;
+  if (!$("#tourModal").hidden || (!demoVisible && !demoDialog.open) || e.target?.isContentEditable || (e.target?.closest && e.target.closest("input,textarea,[contenteditable='true']"))) return;
   if (e.key === "ArrowRight") { move(1); scrollSelectedCover(); e.preventDefault(); }
   if (e.key === "ArrowLeft") { move(-1); scrollSelectedCover(); e.preventDefault(); }
 });
@@ -525,7 +525,7 @@ function renderCatalog() {
   const query = catalogQuery.trim().toLocaleLowerCase();
   const hasDemo = id => GAMES.some(g => g.id === id);
   const matchesFilter = c => catalogFilter === "all" ? true : (catalogFilter === "demo" ? hasDemo(c.id) : c.status === catalogFilter);
-  const matchesQuery = c => !query || c.name.toLocaleLowerCase().includes(query) || c.id.includes(query) || c.f.some(k => T("ft." + k).toLocaleLowerCase().includes(query));
+  const matchesQuery = c => !query || c.name.toLocaleLowerCase().includes(query) || c.id.includes(query) || c.f.some(k => T("ft." + k).toLocaleLowerCase().includes(query)) || (c.facts || []).some(k => T(k).toLocaleLowerCase().includes(query));
   const matches = CATALOG.filter(c => matchesFilter(c) && matchesQuery(c));
   $("#catalog").innerHTML = matches.map(c => `
     <article class="game ${c.status}">
@@ -608,10 +608,10 @@ function fillDonate() {
     el.onclick = () => {
       if (el.dataset.qr) $("#cryptoQr").src = el.dataset.qr;
       if (!v) return;
-      navigator.clipboard.writeText(v.replace(/\s/g, "")).then(() => {
+      navigator.clipboard?.writeText?.(v.replace(/\s/g, "")).then(() => {
         const s = el.querySelector("span"); s.textContent = T("sup.copied"); el.classList.add("copied");
         setTimeout(() => { s.textContent = v; el.classList.remove("copied"); }, 1400);
-      });
+      }).catch(() => {});
     };
     if (el.dataset.qr) el.onmouseenter = () => { $("#cryptoQr").src = el.dataset.qr; };
   });

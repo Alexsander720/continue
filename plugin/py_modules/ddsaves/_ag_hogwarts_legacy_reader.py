@@ -37,16 +37,9 @@ def _load_strings() -> dict:
 
 def decompress_gvas_sqlite(sav_path: str | Path) -> bytes:
     data = read_bytes(Path(sav_path))
-    pos = 0
-    found: list[int] = []
-    while True:
-        pos = data.find(CHUNK_MAGIC, pos)
-        if pos == -1:
-            break
-        found.append(pos)
-        pos += 4
-
-    if not found:
+    data_len = len(data)
+    pos = data.find(CHUNK_MAGIC)
+    if pos == -1:
         # Check if already raw sqlite
         sql_pos = data.find(SQLITE_HEADER)
         if sql_pos != -1:
@@ -54,21 +47,30 @@ def decompress_gvas_sqlite(sav_path: str | Path) -> bytes:
         raise ValueError("No compressed chunks or SQLite header found")
 
     full_stream = bytearray()
-    for chunk_pos in found:
-        if chunk_pos + 48 > len(data):
-            break
-        tag, blk_sz, comp_sz, uncomp_sz = struct.unpack("<QQQQ", data[chunk_pos : chunk_pos + 32])
-        c_sz, u_sz = struct.unpack("<QQ", data[chunk_pos + 32 : chunk_pos + 48])
-        if c_sz == 0 or chunk_pos + 48 + c_sz > len(data):
+    while pos != -1 and pos + 48 <= data_len:
+        tag, blk_sz, comp_sz, uncomp_sz = struct.unpack_from("<QQQQ", data, pos)
+        c_sz, u_sz = struct.unpack_from("<QQ", data, pos + 32)
+        if c_sz == 0 or pos + 48 + c_sz > data_len or comp_sz != c_sz or uncomp_sz != u_sz:
+            # Skip false-positive magic inside surrounding bytes before stream starts;
+            # once chunks have started, advance cleanly past this candidate.
+            if not full_stream:
+                pos = data.find(CHUNK_MAGIC, pos + 4)
+                continue
             break
         if u_sz == 0 or u_sz > _MAX_CHUNK_BYTES or len(full_stream) + u_sz > _MAX_STREAM_BYTES:
             raise ValueError("Oodle chunk exceeds decompressed size limit")
-        payload = data[chunk_pos + 48 : chunk_pos + 48 + c_sz]
+        payload = data[pos + 48 : pos + 48 + c_sz]
         try:
             decomp = ooz.decompress(payload, u_sz)
         except (RuntimeError, ValueError, OSError, MemoryError, OverflowError):
             raise ValueError("Oodle chunk decompression failed") from None
         full_stream.extend(decomp)
+        # Advance strictly past this chunk's compressed payload (never scan inside Oodle data)
+        next_pos = pos + 48 + c_sz
+        if next_pos + 4 <= data_len and data[next_pos : next_pos + 4] == CHUNK_MAGIC:
+            pos = next_pos
+        else:
+            pos = data.find(CHUNK_MAGIC, next_pos)
 
     sql_pos = full_stream.find(SQLITE_HEADER)
     if sql_pos == -1:

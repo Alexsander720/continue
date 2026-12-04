@@ -324,6 +324,15 @@ class Plugin:
         return {appid: path for appid, path in files.items() if not self._adult_game(appid, settings, cache)}
 
     @staticmethod
+    def _ssl():
+        try:  # у Python внутри Decky нет системных сертификатов — берём certifi, иначе системный бандл/хранилище ОС
+            import certifi
+            return ssl.create_default_context(cafile=certifi.where())
+        except Exception:
+            cafile = "/etc/ssl/certs/ca-certificates.crt"
+            return ssl.create_default_context(cafile=cafile if os.path.isfile(cafile) else None)
+
+    @staticmethod
     def _fetch_about(appid, language="ru"):
         store_language = {
             "ru": "russian",
@@ -337,11 +346,7 @@ class Plugin:
         url = (f"https://store.steampowered.com/api/appdetails?appids={appid}&l={store_language}"
                "&filters=basic,genres,developers,release_date,content_descriptors")
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        try:  # у Python внутри Decky нет системных сертификатов — берём certifi или файл ОС
-            import certifi
-            ctx = ssl.create_default_context(cafile=certifi.where())
-        except Exception:
-            ctx = ssl.create_default_context(cafile="/etc/ssl/certs/ca-certificates.crt")
+        ctx = Plugin._ssl()
         with urllib.request.urlopen(req, timeout=8, context=ctx) as response:
             d = json.loads(response.read(1024 * 1024 + 1).decode("utf-8"))
         node = (d.get(str(appid)) or {})
@@ -394,11 +399,7 @@ class Plugin:
     def _fetch_protondb(appid):
         url = f"https://www.protondb.com/api/v1/reports/summaries/{appid}.json"
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 GameHubDeck"})
-        try:
-            import certifi
-            ctx = ssl.create_default_context(cafile=certifi.where())
-        except Exception:
-            ctx = ssl.create_default_context(cafile="/etc/ssl/certs/ca-certificates.crt")
+        ctx = Plugin._ssl()
         try:
             with urllib.request.urlopen(req, timeout=8, context=ctx) as response:
                 d = json.loads(response.read(1024 * 1024 + 1).decode("utf-8"))
@@ -445,13 +446,23 @@ class Plugin:
         ru = self._translate(appid, got["short"])
         return {**got, "short": ru, "translated": True} if ru else got
 
+    @staticmethod
+    def _is_non_cjk(text):
+        letters = [c for c in text or "" if c.isalpha()]
+        if len(letters) < 20:
+            return False
+        return sum(1 for c in letters if "\u4e00" <= c <= "\u9fff") < 0.1 * len(letters)
+
     async def get_about(self, appid):
         r = await self._get_about_raw(appid)
         if self._is_standalone():
             # Public builds have no owner's PC translation queue.  Steam's own
             # localized text is shown as-is; an English fallback is marked so
             # the frontend can say that it is the original description.
-            if r and ui_i18n.lang() in ("ru", "uk") and self._is_english(r.get("short", "")):
+            cur_lang = ui_i18n.lang()
+            short = (r or {}).get("short", "")
+            if r and ((cur_lang in ("ru", "uk") and self._is_english(short))
+                      or (cur_lang == "zh-cn" and self._is_non_cjk(short))):
                 r = {**r, "original_language": True, "translated": False}
             return r
         # The existing PC-assisted English -> Russian translation is part of
@@ -1268,14 +1279,6 @@ class Plugin:
 
     # ───── обновления (08.10): GitHub Releases раз в сутки; ставит сам Decky (диалог + проверка sha256) ─────
     REPO = "Alexsander720/continue"
-
-    @staticmethod
-    def _ssl():
-        try:  # у Python внутри Decky нет системных сертификатов
-            import certifi
-            return ssl.create_default_context(cafile=certifi.where())
-        except Exception:
-            return ssl.create_default_context(cafile="/etc/ssl/certs/ca-certificates.crt")
 
     @staticmethod
     def _version_tuple(v):

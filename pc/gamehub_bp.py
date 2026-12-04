@@ -219,10 +219,31 @@ class MediaHandler(BaseHTTPRequestHandler):
         except (OSError, ValueError):
             return None
 
+    def _is_cross_site_post(self):
+        """Reject cross-site browser POSTs (CSRF) while allowing Steam loopback and local CLI clients."""
+        fetch_site = (self.headers.get('Sec-Fetch-Site') or '').strip().lower()
+        if fetch_site == 'cross-site':
+            return True
+        origin = (self.headers.get('Origin') or '').strip().lower()
+        if origin:
+            port = self.server.server_port
+            allowed_origins = {
+                'https://steamloopback.host',
+                'http://steamloopback.host',
+                f'http://127.0.0.1:{port}',
+                f'http://localhost:{port}',
+            }
+            if origin not in allowed_origins:
+                return True
+        return False
+
     def _card_layout_request(self, post=False, body=True):
         match = re.fullmatch(r'/api/card_layout/([^/]+)(/reset)?', self.path.split('?', 1)[0])
         if not match:
             return False
+        if not hasattr(self.server, 'backend'):
+            self.send_error(503)
+            return True
         try:
             import card_layout
             appid = card_layout.validate_appid(match.group(1))
@@ -240,11 +261,14 @@ class MediaHandler(BaseHTTPRequestHandler):
                 if match.group(2):
                     method = 'reset_card_layout'
                 else:
-                    args.append(json.loads(payload.decode('utf-8')))
+                    parsed = json.loads(payload.decode('utf-8'))
+                    if not isinstance(parsed, dict):
+                        raise ValueError('Expected a card_layout object')
+                    args.append(parsed)
                     method = 'set_card_layout'
             result = self.server.backend.call(method, args)
             raw = json.dumps(result).encode('utf-8')
-        except (ValueError, TypeError, OSError, UnicodeError):
+        except (ValueError, TypeError, OSError, UnicodeError, RecursionError):
             self.send_error(400)
             return True
         self.send_response(200)
@@ -256,6 +280,9 @@ class MediaHandler(BaseHTTPRequestHandler):
         return True
 
     def do_POST(self):
+        if MediaHandler._is_cross_site_post(self):
+            self.send_error(403, 'Cross-site POST rejected')
+            return
         if self._card_layout_request(post=True):
             return
 
@@ -269,7 +296,7 @@ class MediaHandler(BaseHTTPRequestHandler):
         if m and hasattr(self.server, 'notes'):
             try:
                 length = int(self.headers.get('Content-Length') or 0)
-                if length > 4096:
+                if length < 0 or length > 4096:
                     self.send_error(413)
                     return
                 body = self.rfile.read(length) if length > 0 else b''
@@ -280,7 +307,7 @@ class MediaHandler(BaseHTTPRequestHandler):
                 controls = data.get('controls', '')
                 if not isinstance(note, str) or not isinstance(controls, str):
                     raise ValueError('Note and controls must be strings')
-            except (ValueError, KeyError, UnicodeDecodeError, OverflowError):
+            except (ValueError, KeyError, UnicodeDecodeError, OverflowError, RecursionError):
                 self.send_error(400)
                 return
             try:
@@ -538,9 +565,11 @@ class Backend:
                     for fact in card.get('facts') or []:
                         if str(fact.get('icon') or '').startswith('img:'):
                             continue
-                        if fact.get('label') == main.ui_i18n.t('label_progress'):
+                        if fact.get('label') == main.ui_i18n.t('label_progress') or fact.get('id') in ('progress', 'game_percent', 'completion'):
                             fact['icon'] = 'trend'
-                        elif fact.get('label') == 'Прокачка':
+                        elif fact.get('id') in ('upgrades', 'loadout') or fact.get('label') in (
+                            'Прокачка', 'Upgrades', 'Покращення', 'Verbesserungen', 'Mejoras', 'Melhorias', '升级'
+                        ):
                             fact['icon'] = 'backpack'
                 can_continue = bool(isinstance(card,dict) and (card.get('block') or {}).get('title'))
                 preferences = self._pc_display_snapshot

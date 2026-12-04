@@ -92,7 +92,7 @@ class Dat1:
                 raise ValueError("unknown DDL descriptor")
             if is_arr:
                 if n == 0:
-                    if b[p] != 0:
+                    if p + 1 > end or b[p] != 0:
                         raise ValueError("nonzero empty array")
                     out[nm], p = [], p + 1
                     continue
@@ -131,11 +131,15 @@ class Dat1:
                 raise ValueError("truncated type9")
             return b[p:e].hex(), e
         if kind in (15, 19):
+            if p + 1 > bound:
+                raise ValueError("truncated bool/null")
             v = b[p]
             if v not in (0, 1) or (kind == 19 and v):
                 raise ValueError("invalid bool/null")
             return (bool(v) if kind == 15 else None), p + 1
         if kind == 10:
+            if p + 16 > bound:
+                raise ValueError("truncated string")
             ln = _U32(b, p)[0]
             e = p + 16 + ((ln + 4) & ~3)
             if ln > 1_000_000 or e > bound or b[p + 16 + ln] != 0:
