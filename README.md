@@ -191,7 +191,7 @@ In Decky’s plugin list the name is **Continue** (Decky cannot load a plugin na
 
 You can carry your **Resume Notes**, **Controls Reminders**, and per-game **Card Layouts** (hidden facts, chip order, custom manual counters) between Windows/Linux Big Picture and Steam Deck without any cloud account:
 
-- **In the UI (Quick Access on Deck / Settings on PC):** open **Profile sync** → **Export profile** to write a clean `continue-profile-YYYYMMDD-HHMMSS.json` file to Desktop or Downloads. Copy that file to the other device's Desktop/Downloads and click **Import latest** — Continue? previews exact counts (`notes`, `layouts`, conflicts) before applying a timestamp-based merge.
+- **In the UI (Quick Access on Deck / Settings on PC):** open **Profile sync** → **Export profile** to write a clean `continue-profile-YYYYMMDD-HHMMSS.json` file to Desktop or Downloads. Copy that file to the other device's Desktop/Downloads and click **Import latest** — Continue? previews exact note and card-layout counts before applying a SHA-256-pinned timestamp merge.
 - **CLI (optional):** run `python pc/sync_profile.py export --out profile.json` and `python pc/sync_profile.py import profile.json --dry-run` (remove `--dry-run` to merge; pass `--mode replace` to overwrite).
 - **Privacy:** exported profiles contain only your notes and card-layout preferences — never Steam IDs, save files, local paths, media caches, or credentials.
 
