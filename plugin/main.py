@@ -18,6 +18,7 @@ import steam_local_facts
 import ui_i18n
 import tekken_wavu
 import card_layout
+import profile_sync
 from sfw import is_adult_game, valid_appid
 from hltb import HLTB
 from resume_notes import ResumeNotes
@@ -933,6 +934,12 @@ class Plugin:
 
     async def reset_card_layout(self, appid):
         return card_layout.reset_game_layout(DATA, appid)
+
+    async def export_profile(self):
+        return profile_sync.export_profile(DATA)
+
+    async def import_profile(self, payload, mode="merge", dry_run=False):
+        return profile_sync.import_profile(DATA, payload, mode=mode, dry_run=bool(dry_run))
 
     async def get_resume_note(self, appid):
         appid = _appid(appid)

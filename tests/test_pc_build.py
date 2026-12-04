@@ -14,7 +14,7 @@ PC_ALLOWLIST = (
     "bp_prelude.js",
     "bp_suffix.js",
     "gamehub_bp.py",
-    "collect_save.py", "install_linux.sh",
+    "collect_save.py", "sync_profile.py", "install_linux.sh",
     "hltb_stdlib.py",
     "install.ps1",
     "pc_cdp.py",
