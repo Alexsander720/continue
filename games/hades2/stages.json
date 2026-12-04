@@ -1,0 +1,54 @@
+{
+  "appid": 1145350,
+  "stages": [
+    {
+      "path": "stages/stage_01_runs4",
+      "sha256": {
+        "Profile1.sav": "ab4974564e714da6a075bf6050c7038f17527fc36375324b452dbc71bd1e4d91",
+        "Profile1_Temp.sav": "8a07f16d8680738f8ab588ee6a557cdc50c7535c0488b31a8e1f6d4ff95ab656"
+      }
+    },
+    {
+      "path": "stages/stage_02_runs15",
+      "sha256": {
+        "Profile1.sav": "6580843185d718d80baee2512f148209a33d87cb7aea6e84275bca29b7b19ed2",
+        "Profile1_Temp.sav": "31da37cdd58f63220a6e0854065d8789b6c8ad1624d6cd2dd6ad02b912204a29"
+      }
+    },
+    {
+      "path": "stages/stage_03_runs27",
+      "sha256": {
+        "Profile1.sav": "067f8bdedf493731f567767ac8cc1be19897fc5d451a373e491ab5ed22f2b057",
+        "Profile1_Temp.sav": "f2005dc0784b0ddcb7417ab9421b0aa0fb93ddcdb73138c8a87c8cb719f602aa"
+      }
+    },
+    {
+      "path": "stages/stage_04_runs35",
+      "sha256": {
+        "Profile1.sav": "dc95867cdf0e09861319fa5e79ef2d7f15c25559f22a81feac8cf93d4cd8f96f",
+        "Profile1_Temp.sav": "69f287d04e4b7b79b8f5dff25186048770cc40b1b43a809e69c4ee05a581628c"
+      }
+    },
+    {
+      "path": "stages/stage_05_runs44",
+      "sha256": {
+        "Profile1.sav": "8a777c6bc98f0cee41da64b96ea0d1787d22d65279f01097e4496460d733a824",
+        "Profile1_Temp.sav": "0eb7acab9892ff682263a2a321aff028a0d9d237074450ebd6ae54ef12ca023d"
+      }
+    },
+    {
+      "path": "stages/stage_06_runs74",
+      "sha256": {
+        "Profile1.sav": "0d3a1684aba6935ba09241822b1e77be8bc139f15ca0e13dd9dded83350dc13a",
+        "Profile1_Temp.sav": "f3c3e357c4678419f5252fc0957d56c4cd48919235a6e2994a13056d75d487a3"
+      }
+    },
+    {
+      "path": "stages/stage_07_runs88",
+      "sha256": {
+        "Profile1.sav": "8d9289ec189c63003fd3e26e98ef36c28c0aca769acea4b72d2ec1cc9cd0f939",
+        "Profile1_Temp.sav": "b509cdb3e43b8950b00ec89ce1dee39c26e348a701dd4c12510e75eaad8203e0"
+      }
+    }
+  ]
+}

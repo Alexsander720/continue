@@ -147,14 +147,22 @@ class Sh2EcgDossierTests(unittest.TestCase):
             async def _settings_sfw():
                 return {**mod.DEFAULTS, "sfw_mode": True, "sfw_hidden_appids": [2124490]}
 
-            # Normal SH2 card gets sanitized sh2_dossier
+            # Normal SH2 card gets sanitized sh2_dossier + available_facts sh2_ecg toggle
             plugin.get_settings = _settings_default
             card = asyncio.run(plugin.get_card(2124490, "SILENT HILL 2"))
             self.assertIn("sh2_dossier", card)
             self.assertEqual(card["sh2_dossier"]["health"], 100)
+            self.assertTrue(any(f.get("id") == "sh2_ecg" and not f.get("hidden") for f in card.get("available_facts", [])))
             self.assertNotIn("icon_rel", json.dumps(card["sh2_dossier"]))
             self.assertNotIn("icon_hi", json.dumps(card["sh2_dossier"]))
             self.assertNotIn("drinks_icon_rel", json.dumps(card["sh2_dossier"]))
+
+            # Hiding sh2_ecg via Per-Game Card Customizer suppresses sh2_dossier while keeping available_facts entry
+            asyncio.run(plugin.set_card_layout(2124490, {"hidden_facts": ["sh2_ecg"]}))
+            hidden_card = asyncio.run(plugin.get_card(2124490, "SILENT HILL 2"))
+            self.assertNotIn("sh2_dossier", hidden_card)
+            self.assertTrue(any(f.get("id") == "sh2_ecg" and f.get("hidden") for f in hidden_card.get("available_facts", [])))
+            asyncio.run(plugin.reset_card_layout(2124490))
 
             # SFW hidden suppresses sh2_dossier
             plugin.get_settings = _settings_sfw

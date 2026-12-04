@@ -325,5 +325,12 @@
     "runs": "588650/runs.png",
     "cells_earned": "588650/cells_earned.png",
     "gold_earned": "588650/gold_earned.png"
+  },
+  "1145350": {
+    "runs": "1145350/runs.png",
+    "weapon": "1145350/weapon.png",
+    "arcana": "1145350/arcana.png",
+    "fear": "1145350/fear.png",
+    "kudos": "1145350/kudos.png"
   }
 }

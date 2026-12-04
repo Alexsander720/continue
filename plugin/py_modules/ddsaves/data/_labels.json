@@ -1170,6 +1170,42 @@
       "es": "Oro obtenido",
       "pt-br": "Ouro obtido",
       "zh-cn": "获得金币"
+    },
+    "weapon": {
+      "en": "Weapon",
+      "ru": "Оружие",
+      "uk": "Зброя",
+      "de": "Waffe",
+      "es": "Arma",
+      "pt-br": "Arma",
+      "zh-cn": "武器"
+    },
+    "arcana": {
+      "en": "Arcana",
+      "ru": "Арканы",
+      "uk": "Аркани",
+      "de": "Arkana",
+      "es": "Arcanos",
+      "pt-br": "Arcanos",
+      "zh-cn": "阿卡那"
+    },
+    "fear": {
+      "en": "Fear",
+      "ru": "Страх",
+      "uk": "Страх",
+      "de": "Furcht",
+      "es": "Miedo",
+      "pt-br": "Medo",
+      "zh-cn": "恐惧"
+    },
+    "kudos": {
+      "en": "Kudos",
+      "ru": "Почёт",
+      "uk": "Престиж",
+      "de": "Kudos",
+      "es": "Prestigio",
+      "pt-br": "Prestígio",
+      "zh-cn": "声望"
     }
   },
   "legacy": {

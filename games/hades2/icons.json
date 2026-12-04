@@ -1,0 +1,22 @@
+{
+  "runs": {
+    "subject": "a crescent moon framed by laurel leaves",
+    "reference": "night attempt emblem, geometric white silhouette"
+  },
+  "weapon": {
+    "subject": "a nocturnal witch staff topped with a crescent blade",
+    "reference": "original geometric nocturnal arm silhouette; no copied artwork"
+  },
+  "arcana": {
+    "subject": "an ornate upright tarot card with a central star",
+    "reference": "original geometric arcana card silhouette"
+  },
+  "fear": {
+    "subject": "a horned skull wreathed in sharp flames",
+    "reference": "original geometric oath of the unseen flame-skull silhouette"
+  },
+  "kudos": {
+    "subject": "a faceted emblem badge crowned by a small star",
+    "reference": "original geometric prestige emblem silhouette"
+  }
+}

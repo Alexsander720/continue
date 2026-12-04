@@ -939,5 +939,38 @@
     ],
     "stages": 7,
     "positive": 7
+  },
+  "1145350": {
+    "slug": "hades2",
+    "reader_sha256": "446e5768ecba6458251f501c6399d8291a8e89eaa8f916aeca169d9d301a80cf",
+    "facts": [
+      {
+        "id": "runs",
+        "label": "Runs",
+        "icon": "runs"
+      },
+      {
+        "id": "weapon",
+        "label": "Weapon",
+        "icon": "weapon"
+      },
+      {
+        "id": "arcana",
+        "label": "Arcana",
+        "icon": "arcana"
+      },
+      {
+        "id": "fear",
+        "label": "Fear",
+        "icon": "fear"
+      },
+      {
+        "id": "kudos",
+        "label": "Kudos",
+        "icon": "kudos"
+      }
+    ],
+    "stages": 7,
+    "positive": 7
   }
 }

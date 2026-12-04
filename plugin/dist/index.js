@@ -2033,7 +2033,7 @@ function sh2FmtDur(secs) {
   const hrs = Math.floor(secs / 3600), mins = Math.floor((secs % 3600) / 60);
   return hrs + ":" + String(mins).padStart(2, "0");
 }
-const SH2_ECG_CSS = `@keyframes sh2EcgPulse{from{stroke-dashoffset:120}to{stroke-dashoffset:0}}.sh2-ecg-wrap{display:flex;align-items:center;gap:9px;cursor:pointer;pointer-events:auto}.sh2-ecg-svg path{stroke-dasharray:120;animation:sh2EcgPulse 1.8s linear infinite}.sh2-ecg-critical .sh2-ecg-svg path{animation-duration:.7s;filter:drop-shadow(0 0 3px #dc2c2c)}.sh2-dos-overlay{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:8900;display:flex;align-items:center;justify-content:center;pointer-events:auto}.sh2-dos-box{background:#0d1117;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:18px 22px;min-width:300px;max-width:460px;max-height:76vh;overflow-y:auto;color:#e4e9ef;font-size:13px;position:relative}.sh2-dos-tabs{display:flex;gap:2px;margin-bottom:14px}.sh2-dos-tab{flex:1;padding:6px 10px;border:1px solid rgba(255,255,255,.12);border-radius:4px;background:rgba(255,255,255,.05);color:#9aa5b1;cursor:pointer;text-align:center;font-size:12px;pointer-events:auto}.sh2-dos-tab.sh2-active{background:rgba(255,255,255,.14);color:#e4e9ef;border-color:rgba(255,255,255,.22)}.sh2-dos-row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06)}.sh2-dos-row:last-child{border-bottom:0}.sh2-dos-lbl{color:#8fa0b0}.sh2-dos-val{font-weight:600;text-align:right;max-width:60%}.sh2-dos-sec{margin-top:12px;margin-bottom:4px;font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:#5a6a7a}.sh2-dos-close{position:absolute;top:10px;right:14px;background:none;border:none;color:#8fa0b0;font-size:20px;cursor:pointer;pointer-events:auto;line-height:1;padding:0 2px}.sh2-dos-title{font-size:14px;font-weight:700;margin-bottom:12px;padding-right:24px}`;
+const SH2_ECG_CSS = `@keyframes sh2EcgPulse{from{stroke-dashoffset:120}to{stroke-dashoffset:0}}.sh2-ecg-wrap{display:flex;align-items:center;gap:9px;cursor:pointer;pointer-events:auto;border-radius:6px}.sh2-ecg-focused,.sh2-dos-focused{outline:2px solid rgba(255,255,255,.78);outline-offset:2px;background:rgba(255,255,255,.12)!important}.sh2-ecg-svg path{stroke-dasharray:120;animation:sh2EcgPulse 1.8s linear infinite}.sh2-ecg-critical .sh2-ecg-svg path{animation-duration:.7s;filter:drop-shadow(0 0 3px #dc2c2c)}.sh2-dos-overlay{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:8900;display:flex;align-items:center;justify-content:center;pointer-events:auto}.sh2-dos-box{background:#0d1117;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:18px 22px;min-width:300px;max-width:460px;max-height:76vh;overflow-y:auto;color:#e4e9ef;font-size:13px;position:relative}.sh2-dos-tabs{display:flex;gap:4px;margin-bottom:14px}.sh2-dos-tab{flex:1;padding:6px 10px;border:1px solid rgba(255,255,255,.12);border-radius:4px;background:rgba(255,255,255,.05);color:#9aa5b1;cursor:pointer;text-align:center;font-size:12px;pointer-events:auto}.sh2-dos-tab.sh2-active{background:rgba(255,255,255,.14);color:#e4e9ef;border-color:rgba(255,255,255,.22)}.sh2-dos-row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06)}.sh2-dos-row:last-child{border-bottom:0}.sh2-dos-lbl{color:#8fa0b0}.sh2-dos-val{font-weight:600;text-align:right;max-width:60%}.sh2-dos-sec{margin-top:12px;margin-bottom:4px;font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:#5a6a7a}.sh2-dos-close{position:absolute;top:10px;right:14px;background:none;border:none;color:#8fa0b0;font-size:20px;cursor:pointer;pointer-events:auto;line-height:1;padding:2px 6px;border-radius:4px}.sh2-dos-title{font-size:14px;font-weight:700;margin-bottom:12px;padding-right:28px}`;
 function Sh2EcgSvg({ hp }) {
   const { color } = sh2VitalMeta(hp);
   return h("svg", { className: "sh2-ecg-svg", width: 66, height: 28, viewBox: "0 0 66 28", fill: "none" },
@@ -2046,15 +2046,19 @@ function Sh2DossierModal({ dossier, onClose }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+  const FocusEl = (typeof DFL !== "undefined" && DFL?.Focusable) || "div";
   const dos = dossier || {};
   const vm = sh2VitalMeta(dos.health);
   return h("div", { className: "sh2-dos-overlay", onClick: onClose },
-    h("div", { className: "sh2-dos-box", onClick: e => e.stopPropagation() },
-      h("button", { className: "sh2-dos-close", onClick: onClose, "aria-label": "Close" }, "×"),
+    h(FocusEl, { className: "sh2-dos-box", "flow-children": "column", onCancel: onClose, onClick: e => e.stopPropagation() },
+      h(FocusEl, { className: "sh2-dos-close", role: "button", tabIndex: 0, focusClassName: "sh2-dos-focused",
+        onActivate: onClose, onCancel: onClose, onClick: onClose, "aria-label": "Close" }, "×"),
       h("div", { className: "sh2-dos-title" }, t("sh2_dossier_label")),
-      h("div", { className: "sh2-dos-tabs" },
-        h("div", { className: "sh2-dos-tab" + (tab === 0 ? " sh2-active" : ""), onClick: () => setTab(0) }, t("sh2_vitals_tab")),
-        h("div", { className: "sh2-dos-tab" + (tab === 1 ? " sh2-active" : ""), onClick: () => setTab(1) }, t("sh2_pocket_tab"))
+      h(FocusEl, { className: "sh2-dos-tabs", "flow-children": "row" },
+        h(FocusEl, { className: "sh2-dos-tab" + (tab === 0 ? " sh2-active" : ""), role: "tab", tabIndex: 0,
+          focusClassName: "sh2-dos-focused", onActivate: () => setTab(0), onCancel: onClose, onClick: () => setTab(0) }, t("sh2_vitals_tab")),
+        h(FocusEl, { className: "sh2-dos-tab" + (tab === 1 ? " sh2-active" : ""), role: "tab", tabIndex: 0,
+          focusClassName: "sh2-dos-focused", onActivate: () => setTab(1), onCancel: onClose, onClick: () => setTab(1) }, t("sh2_pocket_tab"))
       ),
       tab === 0
         ? h("div", null,
@@ -2124,11 +2128,13 @@ function Sh2DossierModal({ dossier, onClose }) {
 }
 function Sh2EcgPill({ dossier }) {
   const [open, setOpen] = useState(false);
+  const FocusEl = (typeof DFL !== "undefined" && DFL?.Focusable) || "div";
   const vm = sh2VitalMeta(dossier?.health);
   const isCrit = dossier?.health != null && dossier.health > 0 && dossier.health <= 15;
   return h("div", { style: { display: "contents" } },
-    h("div", { className: "gh-fact sh2-ecg-wrap" + (isCrit ? " sh2-ecg-critical" : ""),
-        onClick: () => setOpen(true), tabIndex: 0,
+    h(FocusEl, { className: "gh-fact sh2-ecg-wrap" + (isCrit ? " sh2-ecg-critical" : ""),
+        role: "button", focusClassName: "sh2-ecg-focused",
+        onActivate: () => setOpen(true), onClick: () => setOpen(true), tabIndex: 0,
         onKeyDown: e => { if (e.key === "Enter" || e.key === " ") setOpen(true); } },
       h(Sh2EcgSvg, { hp: dossier?.health }),
       h("div", null,

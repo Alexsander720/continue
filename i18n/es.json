@@ -37,6 +37,13 @@
       "graveyard_quality": "Cementerio",
       "church_quality": "Iglesia",
       "happiness": "Felicidad"
+    },
+    "hades2": {
+      "runs": "Intentos",
+      "weapon": "Arma",
+      "arcana": "Arcanos",
+      "fear": "Miedo",
+      "kudos": "Prestigio"
     }
   },
   "ui": {

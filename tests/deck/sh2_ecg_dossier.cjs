@@ -83,9 +83,27 @@ walk(tab1, n => {
 });
 assert.strictEqual(sawMary, true, "Pocket tab must render pocket items");
 
-// 4. Sh2EcgPill renders health percentage + vital label
+// 4. Sh2EcgPill renders health percentage + vital label and supports gamepad DFL.Focusable
 stateVals = [false]; stateIdx = 0;
 const pill = Sh2EcgPill({ dossier: sampleDossier });
 assert(JSON.stringify(pill).includes("85%"));
+
+// 5. Gamepad DFL.Focusable onActivate + onCancel (B button) verification
+ctx.DFL = { Focusable: "FocusableMock" };
+stateVals = [false]; stateIdx = 0;
+const gpadPill = Sh2EcgPill({ dossier: sampleDossier });
+const focusNode = gpadPill.children[0];
+assert.strictEqual(focusNode.tag, "FocusableMock", "Sh2EcgPill must use DFL.Focusable when present");
+assert.strictEqual(typeof focusNode.props.onActivate, "function");
+focusNode.props.onActivate();
+assert.strictEqual(stateVals[0], true, "Gamepad A (onActivate) must open Sh2DossierModal");
+
+let gpadClosed = false;
+stateVals = [0]; stateIdx = 0;
+const gpadModal = Sh2DossierModal({ dossier: sampleDossier, onClose: () => { gpadClosed = true; } });
+const modalBox = gpadModal.children[0];
+assert.strictEqual(modalBox.tag, "FocusableMock");
+modalBox.props.onCancel();
+assert.strictEqual(gpadClosed, true, "Gamepad B (onCancel) must close Sh2DossierModal");
 
 console.log("sh2_ecg_dossier.cjs: OK");

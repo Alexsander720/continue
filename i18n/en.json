@@ -37,6 +37,13 @@
       "day": "Day",
       "gold": "Gold",
       "play_seconds": "Play Time"
+    },
+    "hades2": {
+      "runs": "Runs",
+      "weapon": "Weapon",
+      "arcana": "Arcana",
+      "fear": "Fear",
+      "kudos": "Kudos"
     }
   },
   "ui": {

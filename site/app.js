@@ -44,7 +44,8 @@ function gameText(g) {
 /* ── язык ───────────────────────────────────── */
 function applyLang() {
   document.documentElement.lang = lang;
-  $$("[data-i18n]").forEach(el => { el.innerHTML = T(el.dataset.i18n).replace("{n}", GAMES.length); });
+  const snapCount = GAMES.filter(g => !g.customizer && !g.universal_demo).length;
+  $$("[data-i18n]").forEach(el => { el.innerHTML = T(el.dataset.i18n).replace("{n}", snapCount); });
   $$("[data-i18n-aria]").forEach(el => el.setAttribute("aria-label", T(el.dataset.i18nAria)));
   $$("[data-i18n-placeholder]").forEach(el => el.setAttribute("placeholder", T(el.dataset.i18nPlaceholder)));
   $$(".lang button").forEach(b => { b.classList.toggle("on", b.dataset.lang === lang); b.setAttribute("aria-pressed", b.dataset.lang === lang); });
@@ -76,7 +77,7 @@ addEventListener("scroll", updateNav, { passive: true }); updateNav();
 
 /* ── герой: неподвижный размытый кадр текущей игры; движется только экран устройства ── */
 const heroStill = $("#heroStill");
-function setHeroPoster(g) { if (g.bg === "none") { heroStill.style.removeProperty("--hero-poster"); return; } heroStill.style.setProperty("--hero-poster", `url("${media(g, "poster.jpg")}")`); }
+function setHeroPoster(g) { if (g.bg === "none" || g.cover === false) { heroStill.style.removeProperty("--hero-poster"); return; } heroStill.style.setProperty("--hero-poster", `url("${media(g, "poster.jpg")}")`); }
 const goDemo = () => $("#demo").scrollIntoView({ behavior: "smooth" });
 $("#arcade").onclick = goDemo;
 $("#arcade").onkeydown = e => { if (e.key === "Enter" || e.key === " ") goDemo(); };
@@ -116,10 +117,14 @@ let sFlip = 0, demoVisible = false, bgRequest = 0;
 function setBg(g) {
   const request = ++bgRequest;
   const background = $(".s-bg");
-  background.style.backgroundImage = `url("${media(g, "poster.jpg")}")`;
-  if (g.bg === "art" || g.bg === "none") {
+  if (g.bg === "none") {
     svids.forEach(v => { v.pause(); v.classList.remove("on"); v.removeAttribute("src"); v.load(); });
-    if (g.bg === "none") background.style.backgroundImage = "none";
+    background.style.backgroundImage = "none";
+    return;
+  }
+  background.style.backgroundImage = `url("${media(g, "poster.jpg")}")`;
+  if (g.bg === "art") {
+    svids.forEach(v => { v.pause(); v.classList.remove("on"); v.removeAttribute("src"); v.load(); });
     return;
   }
   const nxt = svids[sFlip ^ 1], prev = svids[sFlip];
@@ -220,13 +225,25 @@ function renderGame(i, opt = {}) {
   $("#expandedGameName").textContent = displayName;
   document.documentElement.style.setProperty("--accent", g.accent);
   setHeroPoster(g);
-  const stLogo = $("#stLogo");
-  if (!stLogo.src.includes(`/${g.id}/`)) { stLogo.src = media(g, "logo.png"); stLogo.alt = displayName; }
+  const stLogo = $("#stLogo"), stWord = $("#stWordmark"), hasLogo = g.logo !== false && g.bg !== "none";
+  if (hasLogo) {
+    stLogo.hidden = false; if (stWord) stWord.hidden = true;
+    if (!stLogo.src.includes(`/${g.id}/`)) { stLogo.src = media(g, "logo.png"); stLogo.alt = displayName; }
+  } else {
+    stLogo.hidden = true; stLogo.removeAttribute("src");
+    if (stWord) { stWord.hidden = false; stWord.textContent = displayName; }
+  }
   if (!opt.soft && !opt.keepBg) { setBg(g); screen.classList.remove("fade"); void screen.offsetWidth; screen.classList.add("fade"); }
 
-  const logo = $("#ghLogo");
+  const logo = $("#ghLogo"), word = $("#ghWordmark");
   logo.onload = fitPanel;   // высота логотипа известна только после загрузки — пересчитать раскладку
-  if (!opt.soft || !logo.src.includes(`/${g.id}/`)) { logo.classList.remove("in"); logo.src = media(g, "logo.png"); logo.alt = displayName; void logo.offsetWidth; logo.classList.add("in"); }
+  if (hasLogo) {
+    logo.hidden = false; if (word) word.hidden = true;
+    if (!opt.soft || !logo.src.includes(`/${g.id}/`)) { logo.classList.remove("in"); logo.src = media(g, "logo.png"); logo.alt = displayName; void logo.offsetWidth; logo.classList.add("in"); }
+  } else {
+    logo.hidden = true; logo.classList.remove("in"); logo.removeAttribute("src");
+    if (word) { word.hidden = false; word.textContent = displayName; }
+  }
   $("#ghPanel").classList.toggle("no-title", !tx.title);
   $("#ghKicker").textContent = tx.kicker || "";
   $("#ghSub").textContent = tx.sub || "";
@@ -338,7 +355,8 @@ function fitPanel() {
 
 // обложки
 const _gname = g => typeof g.name === "object" ? (g.name.en || "") : (g.name || "");
-$("#switcher").innerHTML = GAMES.map((g, i) => `<button class="cover" data-i="${i}" aria-label="${_gname(g)}"><img src="${media(g, "cover.jpg")}" alt="" loading="lazy"><span class="nm">${_gname(g)}</span></button>`).join("");
+const _coverShort = g => _gname(g).replace(/\s*\(.*\)/, "");
+$("#switcher").innerHTML = GAMES.map((g, i) => `<button class="cover" data-i="${i}" aria-label="${_gname(g)}">${g.cover === false || g.bg === "none" ? `<div class="cover-placeholder" aria-hidden="true">${_coverShort(g)}</div>` : `<img src="${media(g, "cover.jpg")}" alt="" loading="lazy">`}<span class="nm">${_gname(g)}</span></button>`).join("");
 $$(".cover").forEach(c => c.onclick = () => { if (+c.dataset.i !== cur) renderGame(+c.dataset.i); });
 const move = d => renderGame((cur + d + GAMES.length) % GAMES.length);
 $$("[data-demo-step]").forEach(b => b.onclick = () => { move(+b.dataset.demoStep); scrollSelectedCover(); });

@@ -5,7 +5,9 @@ ROOT=Path(__file__).resolve().parents[2]
 PACK=ROOT/'pc/assets/game_icons'
 def test_public_portraits_and_exact_owner_raven(tmp_path):
     m=validate_manifest(PACK)
-    assert len(m)==28
+    deck_m=validate_manifest(ROOT/'plugin/assets/game_icons')
+    assert len(m)==37
+    assert m==deck_m
     for name in ['Sam','Mike','Jessica','Emily','Matt','Ashley','Chris','Josh']:
         assert (PACK/m['2172010']['person:'+name]).is_file()
     raven=PACK/m['2322010']['raven']
@@ -14,4 +16,4 @@ def test_public_portraits_and_exact_owner_raven(tmp_path):
     assert (PACK/m['2322010']['silver']).is_file()
     assert (PACK/m['541570']['achievements']).is_file()
     seed_game_icons(PACK,tmp_path)
-    assert len(json.loads((tmp_path/'icons/manifest.json').read_text(encoding='utf-8')))==28
+    assert len(json.loads((tmp_path/'icons/manifest.json').read_text(encoding='utf-8')))==37

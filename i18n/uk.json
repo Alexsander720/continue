@@ -37,6 +37,13 @@
       "graveyard_quality": "Кладовище",
       "church_quality": "Церква",
       "happiness": "Щастя"
+    },
+    "hades2": {
+      "runs": "Забіги",
+      "weapon": "Зброя",
+      "arcana": "Аркани",
+      "fear": "Страх",
+      "kudos": "Престиж"
     }
   },
   "ui": {

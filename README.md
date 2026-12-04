@@ -120,17 +120,18 @@ The plugin reads saves and never writes them. Its display is based on the last s
 
 The fields below come from the committed golden snapshots. Values that are absent in a fixture are not invented.
 
-The v0.2.0 tree includes **30 built-in save readers + opt-in TEKKEN 8 (Wavu) + Community JSON readers + Universal Card for any Steam game**. Resume Notes, per-game card field customization and controls reminders work for any game.
+The v0.2.0 tree includes **31 built-in save readers + opt-in TEKKEN 8 (Wavu) + Community JSON readers + Universal Card for any Steam game**. Resume Notes, per-game card field customization and controls reminders work for any game.
 
 |   | Game | Proven fields shown by the golden snapshots |
 | :-: |---|---|
 | — | Alan Wake | place, chapter; coffee thermoses, chests, can pyramids, TV and radio shows, signs |
 | <img src="site/media/1903340/cover.jpg" width="40" alt=""> | Clair Obscur: Expedition 33 | place, chapter, objective; party levels, story progress, save time |
 | — | Cult of the Lamb | day count, followers, play time (stdlib AES-128-CBC + LZ4 + MessagePack, 7 languages) |
-| — | Celeste | official area and B/C-side; strawberries, deaths, play time (2 sequential public stages) |
-| — | Cyberpunk 2077 | level, street cred, finished-quest tokens, play time (5 sequential public stages; metadata only) |
+| — | Celeste (`504230`) | official area and B/C-side; strawberries, deaths (2 sequential public stages) |
+| — | Cyberpunk 2077 (`1091500`) | level, street cred, finished quests (5 sequential public stages; metadata only) |
 | — | Hades (`1145360`) | runs, allocated Darkness, active Heat (7 sequential public stages; header only) |
-| — | Stardew Valley (`413150`) | season/day, gold, play time (2 consecutive days; SaveGameInfo metadata) |
+| — | Hades II (`1145350`) | region across Crossroads, Underworld, Surface & Chaos; runs, equipped Nocturnal Arm, Arcana grasp, Oath of the Unseen Fear, Kudos (7 sequential public stages; all 7 official languages) |
+| — | Stardew Valley (`413150`) | season/day, gold (2 consecutive days; SaveGameInfo metadata) |
 | — | Dead Cells (`588650`) | runs, lifetime cells earned, lifetime gold earned (7 consecutive `user_0.dat` stages) |
 | <img src="site/media/2322010/cover.jpg" width="40" alt=""> | God of War Ragnarök† | place, objective; hacksilver, play time, Nornir Chests, and Nine Realms favors (including journal Odin's Ravens) |
 | — | Graveyard Keeper 2 | day, graveyard quality, church quality and town happiness (community reader by `@Guacam-Ole`) |
@@ -147,7 +148,7 @@ The v0.2.0 tree includes **30 built-in save readers + opt-in TEKKEN 8 (Wavu) + C
 | <img src="site/media/1809540/cover.jpg" width="40" alt=""> | Nine Sols | place; time, level, deaths, seals, skills, jades and encyclopedia progress |
 | <img src="site/media/2129530/cover.jpg" width="40" alt=""> | REANIMAL | place, chapter; chapter number, gameplay time, finds, masks and posters |
 | <img src="site/media/541570/cover.jpg" width="40" alt=""> | Sally Face | episode, current objective; pocket inventory with icons and remaining episode achievements |
-| <img src="site/media/2124490/cover.jpg" width="40" alt=""> | SILENT HILL 2 | place; vitals, drinks & syringes, arsenal & ammo, pocket items with icons, Strange Photos, Glimpses of the Past, memos and kills |
+| <img src="site/media/2124490/cover.jpg" width="40" alt=""> | SILENT HILL 2 | place; live SVG ECG vital monitor & 2-tab Survival Dossier (drinks & syringes, arsenal & ammo, pocket items, Strange Photos, Glimpses of the Past, memos, maps and kills) |
 | <img src="site/media/646570/cover.jpg" width="40" alt=""> | Slay the Spire | act/floor, character, ascension, wins, HP and gold |
 | <img src="site/media/2531310/cover.jpg" width="40" alt=""> | The Last of Us Part II Remastered† | reader included; no local fixture was available for this golden run |
 | <img src="site/media/391540/cover.jpg" width="40" alt=""> | UNDERTALE | area; LV, HP, G, time, kills, weapons and armor |
@@ -166,7 +167,7 @@ Alice: Madness Returns is not registered: the available material did not prove a
 
 The plugin interface is translated into English, Ukrainian, Russian, German, Spanish, Brazilian Portuguese, and Simplified Chinese (following Steam's language automatically). Reader output is more conservative: names must be demonstrated by the save or by localized game files. This means a field can remain in English when the installed game data does not contain a proven localized string. Uncharted is such a case: the archive marked `uke` contains English, so its Ukrainian reader output intentionally uses verified English chapter text.
 
-All 30 public save readers have been audited across all 7 interface languages: EN, DE, ES, PT-BR and ZH-CN output is verified Cyrillic-free — no Cyrillic characters leak into non-Cyrillic language output from any reader.
+All 31 public save readers have been audited across all 7 interface languages: EN, DE, ES, PT-BR and ZH-CN output is verified Cyrillic-free — no Cyrillic characters leak into non-Cyrillic language output from any reader.
 
 <a id="install"></a>
 
@@ -196,7 +197,7 @@ The website is a curated demonstration, not a Steam connection:
 python tools/preview.py
 ```
 
-Open <http://127.0.0.1:8811/>. No Steam account or installed game is needed. The 20 interactive examples are fixed snapshots; the supported-reader catalog contains 30 public-alpha games.
+Open <http://127.0.0.1:8811/>. No Steam account or installed game is needed. The interactive examples are fixed snapshots; the supported-reader catalog contains 31 public-alpha games.
 
 <a id="evidence"></a>
 

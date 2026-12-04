@@ -32,7 +32,12 @@ def test_decorative_games_deliver_identical_static_vectors_on_pc_deck_and_owner(
         assert b'<text' not in raw and b'<image' not in raw
         result = owner.payload(ROOT, app)
         assert result and result['rail'] == images[0]['rail']
-        assert result['accent'] == pc[app]['accent'] and result['icons'] == {}
+        assert result['accent'] == pc[app]['accent']
+        if app == '1778820':
+            # TEKKEN 8 graduated in v0.2.0 with 4 authored opt-in Wavu card icons
+            assert {'tekken_rank', 'tekken_power', 'tekken_rating', 'tekken_matches'} <= set(result['icons'])
+        else:
+            assert result['icons'] == {}
 
 def test_owner_visual_metadata_does_not_enable_unpublished_icons_or_readers(tmp_path):
     sys.path.insert(0, str(ROOT / 'pc'))

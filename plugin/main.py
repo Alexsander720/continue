@@ -879,7 +879,22 @@ class Plugin:
             if local and not local.get('error'):
                 _raw_dos = (local.get('save') or {}).get('progress', {}).get('sh2_dossier')
                 if isinstance(_raw_dos, dict):
-                    result['sh2_dossier'] = _sh2_strip_icons(_raw_dos)
+                    try:
+                        _sh2_hidden = 'sh2_ecg' in card_layout.get_game_layout(DATA, appid).get('hidden_facts', [])
+                    except Exception:
+                        _sh2_hidden = False
+                    _hp = _raw_dos.get('health')
+                    _avail = list(result.get('available_facts') or [])
+                    _avail.append({
+                        'id': 'sh2_ecg',
+                        'label': ui_i18n.t('sh2_condition_label'),
+                        'value': f'{_hp}%' if _hp is not None else '',
+                        'hidden': _sh2_hidden,
+                        'custom': False,
+                    })
+                    result['available_facts'] = _avail
+                    if not _sh2_hidden:
+                        result['sh2_dossier'] = _sh2_strip_icons(_raw_dos)
         return result
 
     async def get_card_layout(self, appid):

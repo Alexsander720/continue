@@ -37,6 +37,13 @@
       "graveyard_quality": "墓地",
       "church_quality": "教堂",
       "happiness": "幸福度"
+    },
+    "hades2": {
+      "runs": "逃脱尝试",
+      "weapon": "武器",
+      "arcana": "阿卡那",
+      "fear": "恐惧",
+      "kudos": "声望"
     }
   },
   "ui": {

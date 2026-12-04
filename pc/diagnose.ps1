@@ -179,17 +179,33 @@ function Test-ContinueLoopbackTcp([int]$Port, [int]$TimeoutMs = 1000) {
     }
 }
 
+$script:ContinueNetstatCache = $null
+
 function Get-ContinuePortOwnerName([int]$Port) {
     # Returns process basename only (never path, command line, or user).
+    # Uses a single cached read-only netstat snapshot instead of slow WMI/CIM Get-NetTCPConnection.
     try {
-        $cmd = Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue
-        if (-not $cmd) { return 'unavailable' }
-        $conns = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
-        if ($conns.Count -eq 0) { return 'none' }
+        if ($null -eq $script:ContinueNetstatCache) {
+            $map = @{}
+            foreach ($line in @(& netstat.exe -ano -p tcp 2>$null)) {
+                if ($line -match '^\s*TCP\s+\S+:(\d+)\s+\S+\s+LISTENING\s+(\d+)\s*$') {
+                    $p = [int]$Matches[1]
+                    $pidVal = [int]$Matches[2]
+                    if (-not $map.ContainsKey($p)) {
+                        $map[$p] = New-Object System.Collections.Generic.List[int]
+                    }
+                    if (-not $map[$p].Contains($pidVal)) {
+                        $map[$p].Add($pidVal)
+                    }
+                }
+            }
+            $script:ContinueNetstatCache = $map
+        }
+        if (-not $script:ContinueNetstatCache.ContainsKey($Port)) { return 'none' }
         $names = New-Object System.Collections.Generic.List[string]
-        foreach ($c in $conns) {
-            if ($c.OwningProcess -gt 0) {
-                $proc = Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue
+        foreach ($owningPid in $script:ContinueNetstatCache[$Port]) {
+            if ($owningPid -gt 0) {
+                $proc = Get-Process -Id $owningPid -ErrorAction SilentlyContinue
                 $name = if ($proc) { [string]$proc.ProcessName } else { 'unknown' }
                 if (-not $names.Contains($name)) { $names.Add($name) }
             }
@@ -387,7 +403,7 @@ function Get-ContinueLiveSnapshot([int]$TailLines) {
     }
 
     # CEF port 127.0.0.1:8080
-    $cdpTcp = Test-ContinueLoopbackTcp 8080 1000
+    $cdpTcp = Test-ContinueLoopbackTcp 8080 400
     $cdpState = 'closed'
     $cdpSharedCtx = $false
     $cdpTargetCount = 0
@@ -406,10 +422,10 @@ function Get-ContinueLiveSnapshot([int]$TailLines) {
             } catch { }
         }
     }
-    $cdpOwner = Get-ContinuePortOwnerName 8080
+    $cdpOwner = if ($cdpTcp) { Get-ContinuePortOwnerName 8080 } else { 'none' }
 
     # Media/control port 127.0.0.1:<controlPort>
-    $mediaTcp = Test-ContinueLoopbackTcp $controlPort 1000
+    $mediaTcp = Test-ContinueLoopbackTcp $controlPort 400
     $mediaState = 'closed'
     $mediaVersion = 'none'
     if ($mediaTcp) {
@@ -425,7 +441,7 @@ function Get-ContinueLiveSnapshot([int]$TailLines) {
             } catch { }
         }
     }
-    $mediaOwner = Get-ContinuePortOwnerName $controlPort
+    $mediaOwner = if ($mediaTcp) { Get-ContinuePortOwnerName $controlPort } else { 'none' }
 
     $portsInfo = [ordered]@{
         cdp_port = 8080

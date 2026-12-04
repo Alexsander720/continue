@@ -37,6 +37,13 @@
       "graveyard_quality": "Friedhof",
       "church_quality": "Kirche",
       "happiness": "Zufriedenheit"
+    },
+    "hades2": {
+      "runs": "Versuche",
+      "weapon": "Waffe",
+      "arcana": "Arkana",
+      "fear": "Furcht",
+      "kudos": "Kudos"
     }
   },
   "ui": {
