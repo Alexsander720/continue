@@ -61,6 +61,16 @@ def localize(value):
 
 
 _LABELS = None
+_TABLE_CACHE: Dict[str, tuple] = {}
+_MP_U16 = struct.Struct(">H").unpack_from
+_MP_U32 = struct.Struct(">I").unpack_from
+_MP_U64 = struct.Struct(">Q").unpack_from
+_MP_I8 = struct.Struct(">b").unpack_from
+_MP_I16 = struct.Struct(">h").unpack_from
+_MP_I32 = struct.Struct(">i").unpack_from
+_MP_I64 = struct.Struct(">q").unpack_from
+_MP_F32 = struct.Struct(">f").unpack_from
+_MP_F64 = struct.Struct(">d").unpack_from
 
 
 def labels():
@@ -91,7 +101,14 @@ def table(slug: str) -> Dict[str, Any]:
         target.relative_to(DATA.resolve())
     except ValueError:
         raise ValueError(f"table: недопустимый slug {slug!r}")
-    return json.loads(target.read_text(encoding="utf-8"))
+    st = target.stat()
+    cache_key = str(target)
+    cached = _TABLE_CACHE.get(cache_key)
+    if cached is not None and cached[0] == st.st_mtime_ns and cached[1] == st.st_size:
+        return cached[2]
+    parsed = json.loads(target.read_text(encoding="utf-8"))
+    _TABLE_CACHE[cache_key] = (st.st_mtime_ns, st.st_size, parsed)
+    return parsed
 
 
 def empty(reason: str = "") -> Dict[str, Any]:
@@ -151,11 +168,26 @@ def read_bytes(path) -> bytes:
     size = p.stat().st_size
     if size > MAX_SAVE_BYTES:
         raise ValueError(f"read_bytes: сейв больше 64 MiB: {p}")
-    with p.open('rb') as stream:
-        data = stream.read(MAX_SAVE_BYTES + 1)
-    if len(data) > MAX_SAVE_BYTES:
+    with p.open("rb") as stream:
+        if size <= 1024 * 1024:
+            # Avoid allocating a 64 MiB BufferedReader buffer on small saves while still catching TOCTOU growth.
+            data = stream.read(size + 1)
+            if len(data) <= size:
+                return data
+            parts = [data]
+            total = len(data)
+        else:
+            parts = []
+            total = 0
+        while total <= MAX_SAVE_BYTES:
+            chunk = stream.read(min(1024 * 1024, MAX_SAVE_BYTES + 1 - total))
+            if not chunk:
+                break
+            parts.append(chunk)
+            total += len(chunk)
+    if total > MAX_SAVE_BYTES:
         raise ValueError(f"read_bytes: сейв больше 64 MiB: {p}")
-    return data
+    return b"".join(parts)
 
 
 def num(v) -> str:
@@ -199,24 +231,23 @@ def msgpack_unpack(b: bytes) -> Any:
     if not isinstance(b, (bytes, bytearray)):
         raise ValueError("msgpack: ожидаются байты")
     data = bytes(b)
+    data_len = len(data)
     pos = 0
+    max_depth = _MSGPACK_MAX_DEPTH
+    max_items = _MSGPACK_MAX_ITEMS
+    max_save = MAX_SAVE_BYTES
+    u16, u32, u64 = _MP_U16, _MP_U32, _MP_U64
+    i8, i16, i32, i64 = _MP_I8, _MP_I16, _MP_I32, _MP_I64
+    f32, f64 = _MP_F32, _MP_F64
 
-    def need(n: int):
-        if n < 0 or pos + n > len(data):
-            raise ValueError("msgpack: обрезанные данные")
-
-    def rd(n: int) -> bytes:
-        nonlocal pos
-        need(n)
-        v = data[pos:pos + n]
-        pos += n
-        return v
+    def _key(k):
+        return k if not isinstance(k, (list, dict)) else json.dumps(k)
 
     def obj(depth: int = 0):
         nonlocal pos
-        if depth > _MSGPACK_MAX_DEPTH:
+        if depth > max_depth:
             raise ValueError("msgpack: превышена глубина")
-        if pos >= len(data):
+        if pos >= data_len:
             raise ValueError("msgpack: обрезанные данные")
         t = data[pos]
         pos += 1
@@ -224,59 +255,182 @@ def msgpack_unpack(b: bytes) -> Any:
             return t
         if t >= 0xE0:
             return t - 0x100
-        if 0x80 <= t <= 0x8F:
-            return {_key(obj(depth + 1)): obj(depth + 1) for _ in range(t & 0x0F)}
-        if 0x90 <= t <= 0x9F:
-            return [obj(depth + 1) for _ in range(t & 0x0F)]
         if 0xA0 <= t <= 0xBF:
-            return rd(t & 0x1F).decode("utf-8", "replace")
+            n = t & 0x1F
+            end = pos + n
+            if end > data_len:
+                raise ValueError("msgpack: обрезанные данные")
+            s = data[pos:end].decode("utf-8", "replace")
+            pos = end
+            return s
+        if 0x80 <= t <= 0x8F:
+            d = depth + 1
+            return {_key(obj(d)): obj(d) for _ in range(t & 0x0F)}
+        if 0x90 <= t <= 0x9F:
+            d = depth + 1
+            return [obj(d) for _ in range(t & 0x0F)]
         if t == 0xC0:
             return None
         if t == 0xC2:
             return False
         if t == 0xC3:
             return True
-        if t in (0xC4, 0xC5, 0xC6):
-            n = struct.unpack(">" + "BHI"[t - 0xC4], rd(1 << (t - 0xC4)))[0]
-            if n > MAX_SAVE_BYTES or n > len(data) - pos:
-                raise ValueError("msgpack: недопустимый размер bin")
-            return rd(n)
-        if t in (0xC7, 0xC8, 0xC9):
-            n = struct.unpack(">" + "BHI"[t - 0xC7], rd(1 << (t - 0xC7)))[0]
-            rd(1)
-            if n > MAX_SAVE_BYTES or n > len(data) - pos:
-                raise ValueError("msgpack: недопустимый размер ext")
-            return rd(n)
-        if t == 0xCA:
-            return struct.unpack(">f", rd(4))[0]
-        if t == 0xCB:
-            return struct.unpack(">d", rd(8))[0]
-        if 0xCC <= t <= 0xCF:
-            return int.from_bytes(rd(1 << (t - 0xCC)), "big")
-        if 0xD0 <= t <= 0xD3:
-            return int.from_bytes(rd(1 << (t - 0xD0)), "big", signed=True)
-        if 0xD4 <= t <= 0xD8:
-            rd(1)
-            return rd(1 << (t - 0xD4))
-        if t in (0xD9, 0xDA, 0xDB):
-            n = int.from_bytes(rd(1 << (t - 0xD9)), "big")
-            if n > MAX_SAVE_BYTES or n > len(data) - pos:
+        if t == 0xD9:
+            if pos >= data_len:
+                raise ValueError("msgpack: обрезанные данные")
+            n = data[pos]
+            pos += 1
+            end = pos + n
+            if n > max_save or end > data_len:
                 raise ValueError("msgpack: недопустимый размер str")
-            return rd(n).decode("utf-8", "replace")
+            s = data[pos:end].decode("utf-8", "replace")
+            pos = end
+            return s
+        if t == 0xDA:
+            if pos + 2 > data_len:
+                raise ValueError("msgpack: обрезанные данные")
+            n = u16(data, pos)[0]
+            pos += 2
+            end = pos + n
+            if n > max_save or end > data_len:
+                raise ValueError("msgpack: недопустимый размер str")
+            s = data[pos:end].decode("utf-8", "replace")
+            pos = end
+            return s
+        if t == 0xDB:
+            if pos + 4 > data_len:
+                raise ValueError("msgpack: обрезанные данные")
+            n = u32(data, pos)[0]
+            pos += 4
+            end = pos + n
+            if n > max_save or end > data_len:
+                raise ValueError("msgpack: недопустимый размер str")
+            s = data[pos:end].decode("utf-8", "replace")
+            pos = end
+            return s
+        if t == 0xCA:
+            if pos + 4 > data_len:
+                raise ValueError("msgpack: обрезанные данные")
+            v = f32(data, pos)[0]
+            pos += 4
+            return v
+        if t == 0xCB:
+            if pos + 8 > data_len:
+                raise ValueError("msgpack: обрезанные данные")
+            v = f64(data, pos)[0]
+            pos += 8
+            return v
+        if t == 0xCC:
+            if pos >= data_len:
+                raise ValueError("msgpack: обрезанные данные")
+            v = data[pos]
+            pos += 1
+            return v
+        if t == 0xCD:
+            if pos + 2 > data_len:
+                raise ValueError("msgpack: обрезанные данные")
+            v = u16(data, pos)[0]
+            pos += 2
+            return v
+        if t == 0xCE:
+            if pos + 4 > data_len:
+                raise ValueError("msgpack: обрезанные данные")
+            v = u32(data, pos)[0]
+            pos += 4
+            return v
+        if t == 0xCF:
+            if pos + 8 > data_len:
+                raise ValueError("msgpack: обрезанные данные")
+            v = u64(data, pos)[0]
+            pos += 8
+            return v
+        if t == 0xD0:
+            if pos >= data_len:
+                raise ValueError("msgpack: обрезанные данные")
+            v = i8(data, pos)[0]
+            pos += 1
+            return v
+        if t == 0xD1:
+            if pos + 2 > data_len:
+                raise ValueError("msgpack: обрезанные данные")
+            v = i16(data, pos)[0]
+            pos += 2
+            return v
+        if t == 0xD2:
+            if pos + 4 > data_len:
+                raise ValueError("msgpack: обрезанные данные")
+            v = i32(data, pos)[0]
+            pos += 4
+            return v
+        if t == 0xD3:
+            if pos + 8 > data_len:
+                raise ValueError("msgpack: обрезанные данные")
+            v = i64(data, pos)[0]
+            pos += 8
+            return v
         if t in (0xDC, 0xDD):
-            n = int.from_bytes(rd(2 if t == 0xDC else 4), "big")
-            if n > _MSGPACK_MAX_ITEMS or n > len(data) - pos:
+            if t == 0xDC:
+                if pos + 2 > data_len:
+                    raise ValueError("msgpack: обрезанные данные")
+                n = u16(data, pos)[0]
+                pos += 2
+            else:
+                if pos + 4 > data_len:
+                    raise ValueError("msgpack: обрезанные данные")
+                n = u32(data, pos)[0]
+                pos += 4
+            if n > max_items or n > data_len - pos:
                 raise ValueError("msgpack: недопустимый размер array")
-            return [obj(depth + 1) for _ in range(n)]
+            d = depth + 1
+            return [obj(d) for _ in range(n)]
         if t in (0xDE, 0xDF):
-            n = int.from_bytes(rd(2 if t == 0xDE else 4), "big")
-            if n > _MSGPACK_MAX_ITEMS or n > len(data) - pos:
+            if t == 0xDE:
+                if pos + 2 > data_len:
+                    raise ValueError("msgpack: обрезанные данные")
+                n = u16(data, pos)[0]
+                pos += 2
+            else:
+                if pos + 4 > data_len:
+                    raise ValueError("msgpack: обрезанные данные")
+                n = u32(data, pos)[0]
+                pos += 4
+            if n > max_items or n > data_len - pos:
                 raise ValueError("msgpack: недопустимый размер map")
-            return {_key(obj(depth + 1)): obj(depth + 1) for _ in range(n)}
+            d = depth + 1
+            return {_key(obj(d)): obj(d) for _ in range(n)}
+        if t in (0xC4, 0xC5, 0xC6):
+            sz = 1 << (t - 0xC4)
+            if pos + sz > data_len:
+                raise ValueError("msgpack: обрезанные данные")
+            n = data[pos] if sz == 1 else (u16(data, pos)[0] if sz == 2 else u32(data, pos)[0])
+            pos += sz
+            end = pos + n
+            if n > max_save or end > data_len:
+                raise ValueError("msgpack: недопустимый размер bin")
+            v = data[pos:end]
+            pos = end
+            return v
+        if t in (0xC7, 0xC8, 0xC9):
+            sz = 1 << (t - 0xC7)
+            if pos + sz + 1 > data_len:
+                raise ValueError("msgpack: обрезанные данные")
+            n = data[pos] if sz == 1 else (u16(data, pos)[0] if sz == 2 else u32(data, pos)[0])
+            pos += sz + 1
+            end = pos + n
+            if n > max_save or end > data_len:
+                raise ValueError("msgpack: недопустимый размер ext")
+            v = data[pos:end]
+            pos = end
+            return v
+        if 0xD4 <= t <= 0xD8:
+            sz = 1 << (t - 0xD4)
+            if pos + 1 + sz > data_len:
+                raise ValueError("msgpack: обрезанные данные")
+            pos += 1
+            v = data[pos:pos + sz]
+            pos += sz
+            return v
         raise ValueError(f"msgpack: неизвестный тип 0x{t:02x}")
-
-    def _key(k):
-        return k if not isinstance(k, (list, dict)) else json.dumps(k)
 
     try:
         return obj()

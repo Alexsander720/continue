@@ -93,9 +93,26 @@ def unpack(path):
     return meta, top[2]
 
 
+_HEX32_RE = re.compile(r"[0-9a-f]{32}")
+
+
 def count(flags, cls, field):
-    rows = [v for k, v in flags.items() if isinstance(k, str) and re.fullmatch(r"[0-9a-f]{32}" + cls, k) and isinstance(v, dict)]
-    return sum(v.get(field) is True for v in rows), len(rows)
+    expected_len = 32 + len(cls)
+    hex_match = _HEX32_RE.match
+    matched = 0
+    total = 0
+    for k, v in flags.items():
+        if (
+            isinstance(k, str)
+            and len(k) == expected_len
+            and k.endswith(cls)
+            and isinstance(v, dict)
+            and hex_match(k)
+        ):
+            total += 1
+            if v.get(field) is True:
+                matched += 1
+    return matched, total
 
 
 def read(path_or_dir=None):
