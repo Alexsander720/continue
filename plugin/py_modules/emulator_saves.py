@@ -671,6 +671,7 @@ def _read_sfo_emulator(
 
 
 _WII_SYSTEM_EXTS = frozenset({".tmd", ".tik", ".app", ".cert"})
+_SAVE_SECONDARY_EXT_RE = re.compile(r"\.(?:state\d*|sav|srm|rtc|mcr|mcd|gci|ps2|p2s|s\d{1,2})\Z", re.IGNORECASE)
 
 
 def _is_wii_nand_title_dir(emulator: str, entry: Path) -> bool:
@@ -760,7 +761,8 @@ def _read_timestamp_emulator(
                     if title_id_matches(entry.name, title_id, is_file=True):
                         rank = 3
                     else:
-                        rank = title_match_rank(entry.stem, display_name)
+                        stem = _SAVE_SECONDARY_EXT_RE.sub("", entry.stem)
+                        rank = title_match_rank(stem, display_name)
                     if rank > 0:
                         fkey = _path_key(entry)
                         if fkey in seen_files:

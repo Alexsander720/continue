@@ -683,6 +683,16 @@ class MediaRuntime:
             with open(temp_manifest, "w", encoding="utf-8") as f:
                 json.dump(manifest_data, f, indent=2)
                 f.flush();os.fsync(f.fileno())
-            temp_manifest.replace(self.manifest_path)
+            last_err = None
+            for attempt in range(8):
+                try:
+                    os.replace(temp_manifest, self.manifest_path)
+                    last_err = None
+                    break
+                except PermissionError as exc:
+                    last_err = exc
+                    time.sleep(0.015 * (attempt + 1))
+            if last_err is not None:
+                raise last_err
         finally:
             temp_manifest.unlink(missing_ok=True)

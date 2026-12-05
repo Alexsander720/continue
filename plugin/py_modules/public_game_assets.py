@@ -21,6 +21,7 @@ import json
 import os
 import re
 import stat
+import time
 from pathlib import Path
 from typing import Any, Dict
 
@@ -791,7 +792,17 @@ def seed_game_icons(packaged_asset_root, data_root):
                     if not _inside_regular(tmp, dest):
                         continue
                     tmp.write_bytes(data)
-                    os.replace(str(tmp), str(dst))
+                    last_err: OSError | None = None
+                    for attempt in range(8):
+                        try:
+                            os.replace(str(tmp), str(dst))
+                            last_err = None
+                            break
+                        except PermissionError as exc:
+                            last_err = exc
+                            time.sleep(0.015 * (attempt + 1))
+                    if last_err is not None:
+                        raise last_err
                     copied += 1
                 finally:
                     try:
@@ -825,7 +836,17 @@ def seed_game_icons(packaged_asset_root, data_root):
             raise ValueError('Unsafe icon manifest destination')
         tmp_man.write_text(json.dumps(ordered, ensure_ascii=False, indent=1, sort_keys=True),
                            encoding="utf-8")
-        os.replace(str(tmp_man), str(dest_man))
+        last_err_man: OSError | None = None
+        for attempt in range(8):
+            try:
+                os.replace(str(tmp_man), str(dest_man))
+                last_err_man = None
+                break
+            except PermissionError as exc:
+                last_err_man = exc
+                time.sleep(0.015 * (attempt + 1))
+        if last_err_man is not None:
+            raise last_err_man
     except OSError:
         pass
     finally:

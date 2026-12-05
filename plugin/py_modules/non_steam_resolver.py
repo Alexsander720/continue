@@ -230,8 +230,10 @@ _EDITION_SINGLE_QUALIFIERS = frozenset({
     "ps3", "ps4", "ps2", "psp", "pc", "epic", "gog", "heroic", "lutris",
 })
 _BRACKETED_TAG_TOKENS = frozenset({
-    "world", "usa", "eur", "europe", "jpn", "japan", "asia", "kor", "korea", "aus", "pal", "ntsc",
-    "en", "fr", "de", "es", "it", "ru", "uk", "ja", "pt", "zh", "ko", "nl", "sv", "no", "da", "fi", "pl",
+    "world", "usa", "us", "eur", "eu", "europe", "jpn", "jp", "japan", "asia", "kor", "kr", "korea",
+    "aus", "au", "gb", "ca", "br", "tw", "hk", "cn", "mx", "latam", "419", "pal", "ntsc",
+    "en", "fr", "de", "es", "it", "ru", "uk", "ja", "pt", "zh", "ko", "nl", "sv", "se", "no", "da", "dk",
+    "fi", "pl", "gr", "el", "tr", "cs", "hu", "ro", "th", "vi", "id", "ar", "he", "hans", "hant",
     "rev", "v1", "v2", "ps3", "ps4", "ps2", "psp", "pc", "epic", "gog", "heroic", "lutris", "non", "steam",
 })
 _BRACKET_GROUP_RE = re.compile(r"\s*(?:\(([^()]{1,48})\)|\[([^\[\]]{1,48})\])")

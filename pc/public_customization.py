@@ -678,7 +678,17 @@ class PublicCustomization:
             with temp.open('x',encoding='utf-8') as stream:
                 self._private_permissions(temp)
                 stream.write(clean_key+'\n');stream.flush();os.fsync(stream.fileno())
-            os.replace(temp,path)
+            last_err: OSError | None = None
+            for attempt in range(8):
+                try:
+                    os.replace(temp, path)
+                    last_err = None
+                    break
+                except PermissionError as exc:
+                    last_err = exc
+                    time.sleep(0.015 * (attempt + 1))
+            if last_err is not None:
+                raise last_err
         finally:temp.unlink(missing_ok=True)
         return {"configured": bool(clean_key)}
 

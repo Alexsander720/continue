@@ -374,15 +374,21 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                 ("Fez [Europe]", "Fez"),
                 ("Rez (Japan)", "Rez"),
                 ("Gex (USA) (v1.02)", "Gex"),
+                # Regression (VERIFY-R13 #8a): No-Intro hyphenated/2-letter region & script tags
+                ("Celeste (En,Fr,De,Es,It,Pt-BR,Ru,Ja,Zh-Hans)", "Celeste"),
+                ("Doom (US)", "Doom"),
+                ("Rez (EU)", "Rez"),
+                ("Myst (AU)", "Myst"),
             ):
                 self.assertEqual(nsr.title_match_rank(a, b), 1, f"Expected edition match: {a!r} vs {b!r}")
-            # End-to-end custom emulator save lookup for 4-char ROM filename "Doom (USA).srm" (VERIFY-R12 #2)
+            # End-to-end custom emulator save lookup for 4-char ROM filename "Doom (USA).srm" & ".state.auto" (VERIFY-R12 #2 & R13 #8a)
             doom_dir = root / "doom_roms"
             doom_dir.mkdir()
             (doom_dir / "Doom (USA).srm").write_bytes(b"DOOMSAVE")
+            (doom_dir / "Doom (USA).state.auto").write_bytes(b"DOOMSTATE")
             doom_res = es.read_emulator_save("custom", display_name="Doom", roots_override={"custom": [doom_dir]})
             self.assertIsNotNone(doom_res)
-            self.assertEqual(doom_res["save"]["progress"]["slot_count"], 1)
+            self.assertEqual(doom_res["save"]["progress"]["slot_count"], 2)
 
             # Regression (VERIFY-R9 #2 & VERIFY-R10 #1): real Dolphin GC/Wii roots WITHOUT roots_override,
             # deep Wii/title/00010000/<hex_tid>/data/banner.bin, StateSaves 4-char stem & AB_C rejection.
