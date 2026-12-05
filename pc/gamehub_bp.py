@@ -361,7 +361,8 @@ class MediaHandler(BaseHTTPRequestHandler):
             return None
 
     def _allowed_cors_origin(self):
-        origin = (self.headers.get('Origin') or '').strip()
+        headers = getattr(self, 'headers', None)
+        origin = (headers.get('Origin') or '').strip() if headers else ''
         if not origin:
             return None
         port = getattr(getattr(self, 'server', None), 'server_port', None)
@@ -375,11 +376,21 @@ class MediaHandler(BaseHTTPRequestHandler):
         return origin if origin.lower() in allowed_origins else None
 
     def _send_cors_headers(self):
+        if getattr(self, '_cors_headers_sent', False):
+            return
         origin = MediaHandler._allowed_cors_origin(self)
         if origin:
+            self._cors_headers_sent = True
             self.send_header('Access-Control-Allow-Origin', origin)
             self.send_header('Vary', 'Origin')
             self.send_header('Access-Control-Allow-Private-Network', 'true')
+
+    def end_headers(self):
+        MediaHandler._send_cors_headers(self)
+        try:
+            super().end_headers()
+        finally:
+            self._cors_headers_sent = False
 
     def do_OPTIONS(self):
         origin = MediaHandler._allowed_cors_origin(self)
@@ -387,10 +398,8 @@ class MediaHandler(BaseHTTPRequestHandler):
             self.send_error(403, 'Cross-site preflight rejected')
             return
         self.send_response(204)
-        self.send_header('Access-Control-Allow-Origin', origin)
-        self.send_header('Vary', 'Origin')
-        self.send_header('Access-Control-Allow-Private-Network', 'true')
-        self.send_header('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS')
+        MediaHandler._send_cors_headers(self)
+        self.send_header('Access-Control-Allow-Methods', 'GET, HEAD, POST, OPTIONS')
         self.send_header('Access-Control-Allow-Headers', 'Range, Content-Type')
         self.send_header('Content-Length', '0')
         self.end_headers()

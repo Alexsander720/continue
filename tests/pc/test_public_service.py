@@ -353,3 +353,82 @@ assert(body.includes('img[src*="/media/"]'), 'findHero must match swapped /media
     res = subprocess.run(['node', '-e', node_script], cwd=repo_root, capture_output=True, text=True, check=False)
     assert res.returncode == 0, res.stdout + res.stderr
 
+
+def test_r19_api_note_and_card_layout_cors_pna_and_options_post(tmp_path):
+    """Regression (VERIFY-R18 #3): /api/note, /api/card_layout, /__continue_health and error responses send CORS/PNA and OPTIONS allows POST."""
+    import sys
+    import threading
+    import types
+    import urllib.error
+    import urllib.request
+
+    mod = module()
+    repo_root = Path(__file__).resolve().parents[2]
+    sys.path.insert(0, str(repo_root / 'plugin' / 'py_modules'))
+    from resume_notes import ResumeNotes
+
+    data = tmp_path / 'data'
+    data.mkdir(parents=True)
+    srv = mod.media_server(data, 0)
+    srv.notes = ResumeNotes(str(data / 'resume_notes.json'))
+    srv.backend = types.SimpleNamespace(
+        call=lambda method, args: {'sections': {'note': True}, 'custom_facts': [], 'method': method},
+        is_sfw_hidden=lambda _aid: False,
+    )
+    port = srv.server_address[1]
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        origin = 'https://steamloopback.host'
+        # 1. OPTIONS preflight allows POST + GET + HEAD + OPTIONS
+        req_opt = urllib.request.Request(
+            f'http://127.0.0.1:{port}/api/note/367520',
+            method='OPTIONS',
+            headers={'Origin': origin, 'Access-Control-Request-Method': 'POST'},
+        )
+        with urllib.request.urlopen(req_opt, timeout=5) as resp:
+            assert resp.status == 204
+            assert resp.headers.get('Access-Control-Allow-Origin') == origin
+            assert resp.headers.get('Access-Control-Allow-Private-Network') == 'true'
+            methods = {m.strip() for m in (resp.headers.get('Access-Control-Allow-Methods') or '').split(',')}
+            assert {'GET', 'HEAD', 'POST', 'OPTIONS'} <= methods
+
+        # 2. POST & GET /api/note and /api/card_layout and /__continue_health return CORS/PNA headers
+        for url, method, payload in (
+            (f'http://127.0.0.1:{port}/api/note/367520', 'POST', b'{"note":"boss tip","controls":"LB"}'),
+            (f'http://127.0.0.1:{port}/api/note/367520', 'GET', None),
+            (f'http://127.0.0.1:{port}/api/card_layout/367520', 'POST', b'{"sections":{"note":true}}'),
+            (f'http://127.0.0.1:{port}/api/card_layout/367520', 'GET', None),
+            (f'http://127.0.0.1:{port}/__continue_health', 'GET', None),
+        ):
+            req = urllib.request.Request(
+                url, data=payload, method=method,
+                headers={'Origin': origin, 'Content-Type': 'application/json'} if payload else {'Origin': origin},
+            )
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                assert resp.status == 200, (method, url)
+                assert resp.headers.get('Access-Control-Allow-Origin') == origin, (method, url)
+                assert resp.headers.get('Access-Control-Allow-Private-Network') == 'true', (method, url)
+                assert resp.headers.get('Vary') == 'Origin', (method, url)
+
+        # 3. Error response (404) from trusted origin still sends CORS/PNA; untrusted origin gets 403 and NO ACAO
+        req_404 = urllib.request.Request(f'http://127.0.0.1:{port}/media/missing_999.jpg', headers={'Origin': origin})
+        with pytest.raises(urllib.error.HTTPError) as exc_404:
+            urllib.request.urlopen(req_404, timeout=5)
+        assert exc_404.value.code == 404
+        assert exc_404.value.headers.get('Access-Control-Allow-Origin') == origin
+
+        req_evil = urllib.request.Request(
+            f'http://127.0.0.1:{port}/api/note/367520',
+            data=b'{"note":"evil"}', method='POST',
+            headers={'Origin': 'https://evil.example', 'Content-Type': 'application/json'},
+        )
+        with pytest.raises(urllib.error.HTTPError) as exc_evil:
+            urllib.request.urlopen(req_evil, timeout=5)
+        assert exc_evil.value.code == 403
+        assert exc_evil.value.headers.get('Access-Control-Allow-Origin') is None
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
