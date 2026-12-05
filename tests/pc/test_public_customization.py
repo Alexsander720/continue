@@ -1046,3 +1046,69 @@ def test_read_json_enforces_size_cap_and_rejects_oversize(tmp_path):
     big.write_bytes(b'{"a":"' + (b"x" * (pc_mod.MAX_JSON_BYTES + 128)) + b'"}')
     assert pc_mod._read_json(big) == {}
 
+
+def test_aborted_music_download_does_not_leave_custom_audio_and_promote_retries(test_env, monkeypatch):
+    """Regression (VERIFY-R14 #6): cancelled/failed _do_music_download leaves zero leaked _theme.m4a and _promote retries PermissionError."""
+    import threading
+    backend = test_env["backend"]
+    media = test_env["media"]
+    root = test_env["root"]
+
+    init = backend.call("music_search", ["Portal 2", "theme"])
+    for _ in range(50):
+        if backend.call("customization_job", [init["job"]]).get("done"):
+            break
+        time.sleep(0.05)
+
+    started = threading.Event()
+    release = threading.Event()
+    orig_dl = media._download_youtube
+
+    def slow_dl(url, stem, settings, *, audio=False):
+        started.set()
+        release.wait(timeout=5)
+        return orig_dl(url, stem, settings, audio=audio)
+
+    monkeypatch.setattr(media, "_download_youtube", slow_dl)
+    ch = backend.call("music_choose", [400, "vid12345678"])
+    assert started.wait(timeout=3)
+    # User switches to "none" while download is in-flight!
+    backend.call("music_choose", [400, "none"])
+    release.set()
+    st = {}
+    for _ in range(60):
+        st = backend.call("customization_job", [ch["job"]])
+        if st.get("done"):
+            break
+        time.sleep(0.05)
+    assert st.get("done") is True
+    assert "changed" in str(st.get("error") or "").lower()
+    # Aborted download MUST NOT leave live 400_theme.m4a or staging artifacts on disk
+    assert not (media.media / "400_theme.m4a").exists()
+    assert list(media.media.glob("*staging*")) == []
+    # Switching back to "auto" sees clean state with no leaked custom track
+    backend.call("music_choose", [400, "auto"])
+    assert not (media.media / "400_theme.m4a").exists()
+
+    # Also verify standalone_media.MediaManager._promote retries transient PermissionError
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "plugin" / "py_modules"))
+    import standalone_media as sm
+    mgr = sm.MediaManager(root / "data_promote", Path(__file__).resolve().parents[2] / "plugin")
+    src = root / "part.m4a"
+    dst = root / "final.m4a"
+    src.write_bytes(b"PROMOTE_OK")
+    attempts = {"n": 0}
+    real_replace = sm.os.replace
+
+    def flaky_replace(a, b):
+        attempts["n"] += 1
+        if attempts["n"] <= 2:
+            raise PermissionError("transient AV lock")
+        return real_replace(a, b)
+
+    monkeypatch.setattr(sm.os, "replace", flaky_replace)
+    monkeypatch.setattr(sm.time, "sleep", lambda _s: None)
+    mgr._promote(src, dst)
+    assert attempts["n"] == 3
+    assert dst.read_bytes() == b"PROMOTE_OK"
+

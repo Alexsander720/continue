@@ -484,22 +484,24 @@ class TrophyWatcher:
 
         return snap
 
-    def _read_unlocked_ids(self, path_str: str, kind: str) -> Optional[set[str]]:
+    def _read_unlocked_ids(self, path_str: str, kind: str, *, had_seen: bool = False) -> Optional[set[str]]:
         """Read unlocked trophy IDs; return None on transient I/O or truncated-file error."""
         p = Path(path_str)
         try:
             if kind == "pack_log":
                 raw = bounded_read_bytes(p, max_bytes=lt._MAX_LOG_BYTES)
+                if not raw.strip():
+                    return None if had_seen else set()
                 return set(lt.parse_unlock_log(raw).keys())
             if kind == "rpcs3_usr":
                 raw = bounded_read_bytes(p, max_bytes=lt._MAX_TROPUSR_BYTES)
-                if len(raw) < 64 or raw[:4] != b"\x81\x8f\x54\xad":
-                    return None
-                return {str(tid) for tid in lt.parse_rpcs3_tropusr(raw)}
+                return {str(tid) for tid in lt.parse_rpcs3_tropusr(raw, strict=True)}
             if kind == "shadps4_xml":
                 raw = bounded_read_bytes(p, max_bytes=lt._MAX_XML_BYTES)
+                if not raw.strip():
+                    return None
                 _title, items = lt._parse_trophy_xml(raw)
-                if raw.strip() and not items:
+                if not items:
                     return None
                 return {
                     tid for it in items if it.get("unlocked")
@@ -633,16 +635,17 @@ class TrophyWatcher:
                 if not (is_new_file or is_updated):
                     continue
                 old_set = seen_ids.get(path_str, set())
-                new_set = self._read_unlocked_ids(path_str, kind)
+                new_set = self._read_unlocked_ids(path_str, kind, had_seen=bool(old_set))
                 if new_set is None:
-                    # Preserve prior baseline and retry next tick; never reset seen_ids on read lock.
+                    # Preserve prior baseline and retry next tick; never reset seen_ids on read lock or O_TRUNC.
                     if prev is not None:
                         next_seen_files[path_str] = prev
                     else:
                         next_seen_files.pop(path_str, None)
                     continue
                 seeded.add(path_str)
-                seen_ids[path_str] = new_set
+                # Monotonic union: partial/mid-write reads never shrink seen_ids and cause false toast storms.
+                seen_ids[path_str] = old_set | new_set
                 delta = new_set - old_set
                 if delta:
                     events = self._resolve_new_events(path_str, kind, root, delta)

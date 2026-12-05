@@ -542,7 +542,17 @@ class MediaManager:
     def _promote(self, part, destination):
         self._checkpoint()
         self._check_space(0)
-        os.replace(part, destination)
+        last_err = None
+        for attempt in range(8):
+            try:
+                os.replace(part, destination)
+                last_err = None
+                break
+            except PermissionError as exc:
+                last_err = exc
+                time.sleep(0.015 * (attempt + 1))
+        if last_err is not None:
+            raise last_err
 
     # ---- small, testable I/O helpers -------------------------------------------------
 

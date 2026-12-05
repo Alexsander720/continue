@@ -529,6 +529,105 @@ class LiveTrophyToastTests(unittest.TestCase):
             finally:
                 watcher.stop()
 
+    def test_o_trunc_and_partial_tropusr_cause_zero_false_toast_storm(self):
+        """Regression (VERIFY-R14 #5): 0 B O_TRUNC on pack_log/shadps4_xml and truncated TROPUSR.DAT must never re-toast."""
+        import trophy_watcher as tw
+
+        with tempfile.TemporaryDirectory(prefix="toast_trunc_") as td:
+            root = Path(td)
+            data = root / "data"
+            tdir = data / "trophies"
+            tdir.mkdir(parents=True)
+
+            # 1. Pack log with 2 old unlocks
+            (tdir / "888002.json").write_text(json.dumps({
+                "title": {"en": "Pack Game"},
+                "items": [
+                    {"id": "1", "name": {"en": "Old Pack 1"}, "grade": "bronze"},
+                    {"id": "2", "name": {"en": "Old Pack 2"}, "grade": "silver"},
+                    {"id": "3", "name": {"en": "New Pack 3"}, "grade": "gold"},
+                ],
+            }), encoding="utf-8")
+            log_path = tdir / "888002.log"
+            old_log = "1\t1700000001\n2\t1700000002\n"
+            log_path.write_text(old_log, encoding="utf-8")
+
+            # 2. RPCS3 TROPUSR.DAT with 2 old unlocks
+            rpcs3_root = root / "rpcs3"
+            npwr = rpcs3_root / "NPWR00888_00"
+            npwr.mkdir(parents=True)
+            (npwr / "TROPCONF.SFM").write_text(
+                '<trophyconf><title-name>Demons Souls</title-name>'
+                '<trophy id="000" hidden="no" ttype="B"><name>Old PS3 1</name><detail>D1</detail></trophy>'
+                '<trophy id="001" hidden="no" ttype="S"><name>Old PS3 2</name><detail>D2</detail></trophy>'
+                '<trophy id="002" hidden="no" ttype="G"><name>New PS3 3</name><detail>D3</detail></trophy>'
+                '</trophyconf>',
+                encoding="utf-8",
+            )
+            usr_path = npwr / "TROPUSR.DAT"
+            old_usr = _build_tropusr([(0, True, 1700000001), (1, True, 1700000002), (2, False, 0)])
+            usr_path.write_bytes(old_usr)
+
+            # 3. shadPS4 TROP.XML with 2 old unlocks
+            ps4_root = root / "shadps4"
+            xml_dir = ps4_root / "CUSA08888" / "trophyfiles" / "trophy00" / "Xml"
+            xml_dir.mkdir(parents=True)
+            xml_path = xml_dir / "TROP.XML"
+            old_xml = (
+                '<trophyconf><title-name>Bloodborne</title-name>'
+                '<trophy id="000" hidden="no" ttype="B" unlocked="true" timestamp="1700000001"><name>Old PS4 1</name><detail>D1</detail></trophy>'
+                '<trophy id="001" hidden="no" ttype="S" unlocked="true" timestamp="1700000002"><name>Old PS4 2</name><detail>D2</detail></trophy>'
+                '<trophy id="002" hidden="no" ttype="G" unlocked="false"><name>New PS4 3</name><detail>D3</detail></trophy>'
+                '</trophyconf>'
+            )
+            xml_path.write_text(old_xml, encoding="utf-8")
+
+            got: list[dict] = []
+            watcher = tw.TrophyWatcher(
+                data,
+                rpcs3_roots=[rpcs3_root],
+                shadps4_roots=[ps4_root],
+                sound_enabled=False,
+                toast_enabled=True,
+                win_overlay_enabled=False,
+                on_toast=lambda ev: got.append(ev),
+                poll_interval=0.1,
+            )
+            watcher.start()
+            try:
+                time.sleep(0.25)
+                self.assertEqual(got, [])
+
+                # Simulate mid-write truncation across all 3 sources
+                log_path.write_bytes(b"")
+                xml_path.write_bytes(b"")
+                # Truncate TROPUSR.DAT right inside record #1 payload (len >= 64, valid magic, pos + rec_size > n)
+                usr_path.write_bytes(old_usr[:64 + 112 + 40])
+                time.sleep(0.35)
+
+                # Rewrite the exact same old trophies back (non-atomic save completes without new unlock)
+                log_path.write_text(old_log, encoding="utf-8")
+                xml_path.write_text(old_xml, encoding="utf-8")
+                usr_path.write_bytes(old_usr)
+                time.sleep(0.35)
+                self.assertEqual(got, [], f"False toast storm after truncation: {got}")
+
+                # Also test partial pack_log (only line 1 of 2 written) -> monotonic union prevents storm on restore
+                log_path.write_text("1\t1700000001\n", encoding="utf-8")
+                time.sleep(0.25)
+                log_path.write_text(old_log, encoding="utf-8")
+                time.sleep(0.25)
+                self.assertEqual(got, [], f"False toast storm after partial log rewrite: {got}")
+
+                # Now unlock 1 truly new trophy per source -> ONLY those 3 fire!
+                log_path.write_text(old_log + "3\t1700000003\n", encoding="utf-8")
+                usr_path.write_bytes(_build_tropusr([(0, True, 1700000001), (1, True, 1700000002), (2, True, 1700000003)]))
+                xml_path.write_text(old_xml.replace('id="002" hidden="no" ttype="G" unlocked="false"', 'id="002" hidden="no" ttype="G" unlocked="true" timestamp="1700000003"'), encoding="utf-8")
+                self.assertTrue(_wait_until(lambda: len(got) >= 3, timeout=3.5))
+                self.assertEqual({ev["name"] for ev in got}, {"New Pack 3", "New PS3 3", "New PS4 3"})
+            finally:
+                watcher.stop()
+
 
 if __name__ == "__main__":
     unittest.main()

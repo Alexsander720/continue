@@ -1420,34 +1420,74 @@ class PublicCustomization:
                 if job_id in self._jobs:
                     self._jobs[job_id] = {"done": True, "result": None, "error": "theme_music_consent required"}
             return
+        staging_stem = f"{appid}_theme_staging_{job_id[:8]}"
+        staged_dest = None
         try:
             yt_url = f"https://www.youtube.com/watch?v={choice}"
-            dest = media._download_youtube(yt_url, f"{appid}_theme", settings_snapshot, audio=True)
-            if not dest:
+            staged_dest = media._download_youtube(yt_url, staging_stem, settings_snapshot, audio=True)
+            if not staged_dest:
                 raise RuntimeError("Failed to download selected music track")
+            staged_path = Path(staged_dest)
             # Do not mutate selection after close.
             if self._is_closed():
                 with self._job_lock:
                     if job_id in self._jobs:
                         self._jobs[job_id] = {"done": True, "result": None, "error": "closed"}
                 return
-            try:
-                rel_fn = getattr(media, "_relative", None)
-                rel = rel_fn(dest) if callable(rel_fn) else None
-            except Exception:
-                rel = None
-
+            ext = staged_path.suffix if staged_path.suffix else ".m4a"
+            final_dest = staged_path.with_name(f"{appid}_theme{ext}")
             with self._settings_lock:
                 with self._job_lock:
                     if generation is not None and self._music_generation.get(appid) != generation:
                         raise RuntimeError('Music choice changed')
+                if self._is_closed():
+                    raise RuntimeError("closed")
                 settings = _read_json_for_write(self._settings_path())
                 choices = settings.get("music_choices")
                 if not isinstance(choices, dict):
                     choices = {}
                     settings["music_choices"] = choices
-                choices[str(appid)] = choice
+                aid_key = str(appid)
+                had_prev = aid_key in choices
+                prev_val = choices.get(aid_key)
+                choices[aid_key] = choice
                 _write_json(self._settings_path(), settings)
+                try:
+                    if final_dest.is_symlink():
+                        raise ValueError("Refusing to overwrite symlinked theme audio")
+                    last_err = None
+                    for attempt in range(8):
+                        try:
+                            os.replace(str(staged_path), str(final_dest))
+                            last_err = None
+                            break
+                        except PermissionError as exc:
+                            last_err = exc
+                            time.sleep(0.015 * (attempt + 1))
+                    if last_err is not None:
+                        raise last_err
+                    staged_dest = None
+                except Exception:
+                    if had_prev:
+                        choices[aid_key] = prev_val
+                    else:
+                        choices.pop(aid_key, None)
+                    try:
+                        _write_json(self._settings_path(), settings)
+                    except Exception:
+                        pass
+                    raise
+                for stale in final_dest.parent.glob(f"{appid}_theme.*"):
+                    if stale != final_dest and not stale.is_symlink():
+                        try:
+                            stale.unlink(missing_ok=True)
+                        except OSError:
+                            pass
+            try:
+                rel_fn = getattr(media, "_relative", None)
+                rel = rel_fn(final_dest) if callable(rel_fn) else None
+            except Exception:
+                rel = None
             with self._job_lock:
                 if job_id in self._jobs:
                     if self._closed:
@@ -1462,3 +1502,17 @@ class PublicCustomization:
             with self._job_lock:
                 if job_id in self._jobs:
                     self._jobs[job_id] = {"done": True, "result": None, "error": _safe_err(exc)}
+        finally:
+            if staged_dest is not None:
+                try:
+                    Path(staged_dest).unlink(missing_ok=True)
+                except OSError:
+                    pass
+            try:
+                media_dir = getattr(media, "media", None)
+                if media_dir is not None:
+                    for leftover in Path(media_dir).glob(f"{staging_stem}*"):
+                        if not leftover.is_symlink():
+                            leftover.unlink(missing_ok=True)
+            except OSError:
+                pass

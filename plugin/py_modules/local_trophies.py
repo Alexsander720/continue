@@ -259,15 +259,20 @@ def _parse_trophy_xml(data: bytes) -> tuple[str, list[dict[str, Any]]]:
     return (title_parts[0] if title_parts else ""), items
 
 
-def parse_rpcs3_tropusr(data: bytes) -> dict[int, int]:
+def parse_rpcs3_tropusr(data: bytes, *, strict: bool = False) -> dict[int, int]:
     """Parse RPCS3 PS3 TROPUSR.DAT binary unlock database -> {trophy_id: unix_ts}.
 
     Supports standard Sony PS3 TROPUSR.DAT chunked record layout (magic 81 8F 54 AD,
-    record type 6 = trophy unlock info entry with 96-byte payload). Never raises.
+    record type 6 = trophy unlock info entry with 96-byte payload). When strict=True,
+    raises ValueError on truncated headers/records/trailing bytes (used by live watcher).
     """
     if not isinstance(data, (bytes, bytearray)) or len(data) < 64 or len(data) > _MAX_TROPUSR_BYTES:
+        if strict:
+            raise ValueError("Truncated or oversized TROPUSR.DAT")
         return {}
     if data[:4] != _TROPUSR_MAGIC:
+        if strict:
+            raise ValueError("Invalid TROPUSR.DAT magic")
         return {}
     n = len(data)
     unlocked: dict[int, int] = {}
@@ -278,6 +283,8 @@ def parse_rpcs3_tropusr(data: bytes) -> dict[int, int]:
         pos += 16
         records_read += 1
         if rec_size == 0 or pos + rec_size > n:
+            if strict:
+                raise ValueError("Truncated TROPUSR.DAT record")
             break
         if rec_type == 6 and rec_size >= 32:
             # Record Type 6 (Trophy Info Entry):
@@ -288,6 +295,8 @@ def parse_rpcs3_tropusr(data: bytes) -> dict[int, int]:
             if tid < 1000 and flag != 0:
                 unlocked[tid] = _parse_ps_timestamp(ts_raw)
         pos += rec_size
+    if strict and pos != n:
+        raise ValueError("Truncated trailing bytes in TROPUSR.DAT")
     return unlocked
 
 
