@@ -302,3 +302,110 @@ def test_sfw_blocks_get_about_notes_http_media_and_trophy_toasts(backend, tmp_pa
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_sfw_blocks_hltb_protondb_card_layout_trophy_and_icon_http_and_music_status(backend):
+    """Regression (VERIFY-R15 #3): SFW mode blocks get_hltb, get_protondb, card_layout, /trophies & /icons HTTP, music_current, sgdb_list, and music status."""
+    import http.server
+    import threading
+    import urllib.error
+    import urllib.request
+    sys.path.insert(0, str(ROOT / 'pc'))
+    import card_layout
+    import gamehub_bp
+    import public_customization
+    from deck_music_backend import with_music
+
+    main, plugin, path = backend
+    (path / 'settings.json').write_text(json.dumps({
+        'sfw_mode': True,
+        'sfw_hidden_appids': [777010],
+        'theme_music_consent': True,
+        'hub_music': True,
+        'music_choices': {'777010': 'dQw4w9WgXcQ', '43': 'abc12345678'},
+    }), encoding='utf-8')
+
+    # 1. get_hltb & get_protondb make zero external queries for hidden game
+    hltb_calls = []
+    class _StubHLTB:
+        async def get(self, aid, name=''):
+            hltb_calls.append((aid, name))
+            return {'main': 12}
+    plugin.hltb = _StubHLTB()
+    pdb_calls = []
+    plugin._fetch_protondb = lambda aid: (pdb_calls.append(aid) or {'tier': 'gold'})
+    assert asyncio.run(plugin.get_hltb(777010, 'Secret Adult Game')) is None
+    assert hltb_calls == []
+    assert asyncio.run(plugin.get_protondb(777010)) is None
+    assert pdb_calls == []
+    assert asyncio.run(plugin.get_hltb(43, 'Safe Game')) == {'main': 12}
+
+    # 2. get_card_layout RPC hides custom_facts on hidden game, preserves visible game
+    card_layout.set_game_layout(path, 777010, {
+        'custom_facts': [{'id': 'custom_1', 'label': 'Secret NSFW Route', 'value': 'Room 69'}],
+    })
+    card_layout.set_game_layout(path, 43, {
+        'custom_facts': [{'id': 'custom_1', 'label': 'Safe Tip', 'value': 'Chapter 2'}],
+    })
+    assert asyncio.run(plugin.get_card_layout(777010))['custom_facts'] == []
+    assert len(asyncio.run(plugin.get_card_layout(43))['custom_facts']) == 1
+
+    # 3. DeckMusicPlugin.get_deck_music_status hides file & choice
+    dm_plugin = with_music(main.Plugin, path)()
+    dm_plugin._media = lambda: types.SimpleNamespace(
+        _state=lambda: {'theme_attempts': {}, 'yt_dlp': {}},
+        music_files=lambda _s: {'777010': 'media/777010_theme.m4a', '43': 'media/43_theme.m4a'},
+        runtime=types.SimpleNamespace(status=lambda: {'ready': True}),
+    )
+    dm_hidden = asyncio.run(dm_plugin.get_deck_music_status(777010))
+    assert dm_hidden['state'] == 'disabled' and dm_hidden['file'] is None and dm_hidden['reason'] == 'sfw_mode' and dm_hidden['choice'] == 'none'
+    dm_vis = asyncio.run(dm_plugin.get_deck_music_status(43))
+    assert dm_vis['file'] == 'media/43_theme.m4a'
+
+    # 4. PublicCustomization.music_current & sgdb_list suppress hidden game
+    pc_cust = public_customization.PublicCustomization(path, lambda: None, lambda: True)
+    try:
+        assert pc_cust.music_current(777010) == 'none'
+        assert pc_cust.music_current(43) == 'abc12345678'
+        assert pc_cust.sgdb_list(777010, 'Secret Adult Game', 'hero') == {'items': [], 'error': 'sfw_hidden'}
+    finally:
+        pc_cust.close()
+
+    # 5. HTTP MediaHandler blocks /api/card_layout/777010, /trophies/777010/*, and /icons/777010/* with 404
+    (path / 'trophies' / '777010').mkdir(parents=True, exist_ok=True)
+    (path / 'trophies' / '777010' / 'explicit.png').write_bytes(b'\x89PNG\r\n\x1a\n' + b'X' * 50)
+    (path / 'trophies' / '43').mkdir(parents=True, exist_ok=True)
+    (path / 'trophies' / '43' / 'safe.png').write_bytes(b'\x89PNG\r\n\x1a\n' + b'Y' * 50)
+    (path / 'icons' / '777010').mkdir(parents=True, exist_ok=True)
+    (path / 'icons' / '777010' / 'secret_fact.png').write_bytes(b'\x89PNG\r\n\x1a\n' + b'Z' * 50)
+    (path / 'icons' / 'chapter.svg').write_text('<svg/>', encoding='utf-8')
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), gamehub_bp.MediaHandler)
+    srv.data = path
+    srv.token = 'tok'
+    srv.version = '0.1.7'
+    srv.stop_event = threading.Event()
+    srv.backend = types.SimpleNamespace(
+        call=lambda method, args: card_layout.get_game_layout(path, args[0]) if method == 'get_card_layout' else {},
+    )
+    port = srv.server_address[1]
+    t_srv = threading.Thread(target=srv.serve_forever, daemon=True)
+    t_srv.start()
+    try:
+        for blocked in (
+            f'http://127.0.0.1:{port}/api/card_layout/777010',
+            f'http://127.0.0.1:{port}/trophies/777010/explicit.png',
+            f'http://127.0.0.1:{port}/icons/777010/secret_fact.png',
+        ):
+            with pytest.raises(urllib.error.HTTPError) as exc_info:
+                urllib.request.urlopen(blocked, timeout=5)
+            assert exc_info.value.code == 404, blocked
+        for ok_url in (
+            f'http://127.0.0.1:{port}/api/card_layout/43',
+            f'http://127.0.0.1:{port}/trophies/43/safe.png',
+            f'http://127.0.0.1:{port}/icons/chapter.svg',
+        ):
+            with urllib.request.urlopen(ok_url, timeout=5) as resp:
+                assert resp.status == 200, ok_url
+    finally:
+        srv.shutdown()
+        srv.server_close()

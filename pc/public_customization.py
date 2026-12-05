@@ -533,11 +533,13 @@ class PublicCustomization:
         media_factory: Callable[[], Any],
         work_allowed: Callable[[], bool],
         settings_lock: Any | None = None,
+        sfw_hidden_fn: Callable[[int], bool] | None = None,
     ):
         # No network or subprocess at import or construction
         self.root = Path(root).resolve()
         self.media_factory = media_factory
         self.work_allowed = work_allowed
+        self._sfw_hidden_fn = sfw_hidden_fn
         # Shared settings lock (primary Backend.gate RLock) + private job lock.
         # Default RLock for isolated tests.
         self._settings_lock = settings_lock if settings_lock is not None else threading.RLock()
@@ -827,6 +829,47 @@ class PublicCustomization:
             msg = _redact(_safe_err(err), key)
             raise RuntimeError(f"SteamGridDB request failed: {msg[:200]}") from None
 
+    def _is_sfw_hidden(self, appid: int) -> bool:
+        if callable(self._sfw_hidden_fn):
+            try:
+                return bool(self._sfw_hidden_fn(appid))
+            except Exception:
+                return True
+        sp = self._settings_path()
+        if not os.path.lexists(str(sp)):
+            return False
+        try:
+            with self._settings_lock:
+                settings = _read_json_for_write(sp)
+        except (OSError, ValueError, UnicodeDecodeError):
+            return True
+        if settings.get("sfw_mode") is not True:
+            return False
+        s_aid = str(appid)
+        hidden = settings.get("sfw_hidden_appids")
+        if isinstance(hidden, list) and any(not isinstance(x, bool) and str(x) == s_aid for x in hidden):
+            return True
+        for about_path in (self.root / "data" / "about.json", self.root / "about.json"):
+            try:
+                if not about_path.is_file() or about_path.is_symlink():
+                    continue
+                about = json.loads(about_path.read_text(encoding="utf-8-sig"))
+                if not isinstance(about, dict):
+                    continue
+                for k, row in about.items():
+                    if (k == s_aid or k.startswith(s_aid + ":")) and isinstance(row, dict):
+                        data_row = row.get("data") if isinstance(row.get("data"), dict) else None
+                        for item in ([row, data_row] if data_row else [row]):
+                            if any(item.get(f) is True for f in ("is_adult", "adult_only", "is_adult_only", "adult", "adult_game")):
+                                return True
+                            cd = item.get("content_descriptors")
+                            ids = cd.get("ids", []) if isinstance(cd, dict) else []
+                            if isinstance(ids, list) and any(type(x) in (int, str) and str(x) in ("3", "4") for x in ids):
+                                return True
+            except (OSError, ValueError, UnicodeDecodeError):
+                continue
+        return False
+
     def sgdb_list(self, appid: int, name: str, kind: str) -> dict:
         # Strict AppID but return-error semantics for list.
         try:
@@ -837,6 +880,8 @@ class PublicCustomization:
             return {"items": [], "error": "AppID out of range"}
         if kind not in SGDB_KINDS:
             return {"items": [], "error": f"Unknown artwork kind '{kind}'"}
+        if self._is_sfw_hidden(appid_int):
+            return {"items": [], "error": "sfw_hidden"}
         clean_name = str(name or "")[:200].strip()
 
         key = self._get_key()
@@ -1017,6 +1062,8 @@ class PublicCustomization:
 
     def music_current(self, appid: int) -> str:
         appid_int = _strict_appid(appid)
+        if self._is_sfw_hidden(appid_int):
+            return "none"
         settings = self._load_settings()
         choices = settings.get("music_choices") or {}
         if not isinstance(choices, dict):

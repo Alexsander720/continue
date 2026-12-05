@@ -533,6 +533,9 @@ class Plugin:
         appid = _appid(appid)
         if appid is None or appid >= 0x80000000:
             return None
+        settings = await self.get_settings()
+        if self._sfw_hidden(appid, settings):
+            return None
         path = os.path.join(DATA, "protondb.json")
         if Plugin._pdb is None:
             try:
@@ -1214,7 +1217,11 @@ class Plugin:
         return result
 
     async def get_card_layout(self, appid):
-        return card_layout.get_game_layout(DATA, appid)
+        aid = card_layout.validate_appid(appid)
+        settings = await self.get_settings()
+        if settings.get("sfw_mode") is True and self._adult_game(int(aid), settings):
+            return card_layout.default_layout()
+        return card_layout.get_game_layout(DATA, aid)
 
     async def set_card_layout(self, appid, layout):
         return card_layout.set_game_layout(DATA, appid, layout)
@@ -1804,12 +1811,18 @@ class Plugin:
                 f"{type(error).__name__}: {error}", tester_report.privacy_names(self._steam_root()))}
 
     async def get_hltb(self, appid, name=""):
+        aid = _appid(appid)
+        if aid is None:
+            return None
         try:
+            settings = await self.get_settings()
+            if self._sfw_hidden(aid, settings):
+                return None
             hltb = getattr(self, "hltb", None)
             if hltb is None:
                 self.hltb = HLTB(DATA)
                 hltb = self.hltb
-            return await hltb.get(int(appid), name)
+            return await hltb.get(aid, name)
         except Exception as e:
             decky.logger.warning("HLTB %s: %s", appid, e)
             return None

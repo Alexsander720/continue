@@ -1822,6 +1822,7 @@ const PDB = {
 let pdbPrefs = { pdb_button: true, pdb_tiles: true };
 const pdbCache = new Map();
 function pdbGet(appid) {
+  if (sfwSuppressed(appid, null, pluginSettings)) return Promise.resolve(null);
   if (!pdbCache.has(appid)) pdbCache.set(appid, call("get_protondb", appid).catch(() => null));
   return pdbCache.get(appid);
 }
@@ -2717,9 +2718,9 @@ function GameHubPanel({ appid }) {
         setCard(c); setPower(p || { ac: false }); setSettings(s || {});
         standaloneIcons = !!c?.standalone;
         if (!sfwSuppressed(appid,c,s) && IS_LINUX && s?.standalone && !uiBusy()) prepareDeckTheme(appid,name,false,()=>alive).catch(e=>log("music",e));
-        if (c?.hltb) setHltb(c.hltb);
-        else { const x = await localizedCall("get_hltb", appid, name); if (alive) setHltb(x || null); }
         if (!sfwSuppressed(appid,c,s)) {
+          if (c?.hltb) setHltb(c.hltb);
+          else { const x = await localizedCall("get_hltb", appid, name); if (alive) setHltb(x || null); }
           localizedCall("get_about", appid).then(x => { if (alive) setAbout(x); }).catch(() => {});
         }
         if (alive && !sfwSuppressed(appid,c,s) && s?.standalone && p?.ac && !uiBusy()) {

@@ -315,7 +315,7 @@ class MediaHandler(BaseHTTPRequestHandler):
         parts = path[1:].split('/')
         if any(p in ('', '.', '..') for p in parts) or parts[0] in ('hub', 'own'):
             return None
-        if parts[0] in ('media', 'hero4k') and len(parts) >= 2:
+        if parts[0] in ('media', 'hero4k', 'trophies', 'icons', 'game_icons') and len(parts) >= 2:
             mm = re.match(r'^([1-9][0-9]{0,9})(?:[_\-.]|$)', parts[1])
             if mm and self._is_sfw_hidden(int(mm.group(1))):
                 return None
@@ -368,6 +368,10 @@ class MediaHandler(BaseHTTPRequestHandler):
             appid = card_layout.validate_appid(match.group(1))
             if match.group(2) and not post:
                 self.send_error(405)
+                return True
+            sfw_check = getattr(self, '_is_sfw_hidden', None)
+            if not post and callable(sfw_check) and sfw_check(int(appid)):
+                self.send_error(404)
                 return True
             args = [appid]
             method = 'get_card_layout'
@@ -965,6 +969,11 @@ class Backend:
                 if appid is not None:
                     if type(appid) is not int or not 1 <= appid <= 0xffffffff:
                         raise ValueError('Invalid appid')
+                    if self._sfw_hidden(appid, settings):
+                        hidden_info = {'status': 'disabled', 'state': 'disabled', 'file': None, 'reason': 'sfw_mode'}
+                        result['background'] = dict(hidden_info)
+                        result['music'] = dict(hidden_info)
+                        return result
                     state = get_game_media_status(manager, appid, '', settings)
                     labels = {'no_video': 'unavailable', 'no_music': 'disabled', 'music_disabled': 'disabled', 'not_cached': 'waiting'}
                     for old, new in [('video','background'),('music','music')]:
@@ -993,7 +1002,7 @@ class Backend:
         from public_customization import PublicCustomization
         from public_themes import PublicThemes
         from public_visuals import PublicVisuals
-        self.customization = PublicCustomization(config.root, self.plugin._media, self.plugin._media_work_allowed, settings_lock=self.gate)
+        self.customization = PublicCustomization(config.root, self.plugin._media, self.plugin._media_work_allowed, settings_lock=self.gate, sfw_hidden_fn=self.is_sfw_hidden)
         self.themes = PublicThemes(config.app / 'pc/assets/themes', config.root)
         self.visuals = PublicVisuals(config.root, self.plugin._media, self.plugin._media_work_allowed, sfw_hidden_fn=self.is_sfw_hidden)
         self.PUBLIC = self.PUBLIC | self.customization.METHODS | self.themes.METHODS | self.visuals.METHODS

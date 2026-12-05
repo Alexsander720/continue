@@ -178,8 +178,15 @@ def with_music(Base,data):
         async def get_deck_music_status(self,appid=None):
             if not self._is_standalone():return {'standalone':False}
             settings=await self.get_settings();manager=self._media()
+            sfw_suppressed=bool(appid is not None and app_id(appid) and self._sfw_hidden(appid,settings))
             def snapshot():
-                state=manager._state();files=manager.music_files(settings)
+                state=manager._state()
+                if sfw_suppressed:
+                    return {'state':'disabled','file':None,
+                        'runtime':manager.runtime.status(),'loader':{k:v for k,v in (state.get('yt_dlp') or {}).items() if k in ('version','checked_at')},
+                        'reason':'sfw_mode','error':None,'choice':'none',
+                        'rollback_available':bool(state.get('yt_dlp_previous'))}
+                files=manager.music_files(settings)
                 attempt=(state.get('theme_attempts') or {}).get(str(appid)) or {}
                 choice=(settings.get('music_choices') or {}).get(str(appid),'auto')
                 status=('setup_required' if not settings.get('theme_music_consent') else 'disabled' if choice=='none' or not(settings.get('hub_music') or settings.get('home_music')) else 'ready' if str(appid) in files else 'error' if attempt.get('ok') is False else 'waiting')
