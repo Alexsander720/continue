@@ -124,12 +124,13 @@ class Plugin:
         # Разовая миграция 01.10.2026: живой фон стоит ~0,4 Вт и только на странице игры (замер:
         # 3,1 против 2,7 Вт APU; на время игры видео на паузе) — владелец разрешил «всегда».
         # Свой выбор владельца после этого не трогаем.
-        s = await self.get_settings()
-        if not self._is_standalone() and not s.get("schema"):
-            if s.get("live_bg") in (None, "ac"):
-                s["live_bg"] = "always"
-            s["schema"] = 1
-            self._write_settings(s)
+        with _settings_io_lock:
+            s = await self.get_settings()
+            if getattr(self, "_settings_read_err", None) is None and not self._is_standalone() and not s.get("schema"):
+                if s.get("live_bg") in (None, "ac"):
+                    s["live_bg"] = "always"
+                s["schema"] = 1
+                self._write_settings(s)
         decky.logger.info("Continue?: старт, данные в %s", DATA)
         import reader_sandbox
         decky.logger.info("Continue?: reader sandbox %s", reader_sandbox.status())
@@ -210,8 +211,9 @@ class Plugin:
     async def get_settings(self):
         self._settings_read_err = None
         with _settings_io_lock:
+            reader = getattr(self, "_settings_reader", None)
             try:
-                saved = _read_json(self._settings_path())
+                saved = reader(self._settings_path()) if reader is not None else _read_json(self._settings_path())
             except FileNotFoundError:
                 saved = {}
             except OSError as exc:
@@ -237,6 +239,19 @@ class Plugin:
             settings["ra_configured"] = False
         hidden = settings.get("sfw_hidden_appids")
         settings["sfw_hidden_appids"] = [x for x in hidden[:10000] if valid_appid(x)] if isinstance(hidden, list) else []
+        if self._settings_read_err is None:
+            self._sfw_unverified_fail_closed = False
+            self._last_sfw_snapshot = (settings["sfw_mode"], list(settings["sfw_hidden_appids"]))
+        else:
+            cached_sfw = getattr(self, "_last_sfw_snapshot", None)
+            if cached_sfw is not None:
+                settings["sfw_mode"] = cached_sfw[0]
+                settings["sfw_hidden_appids"] = list(cached_sfw[1])
+                self._sfw_unverified_fail_closed = False
+            else:
+                # Existing settings.json unreadable before any valid read: fail closed on SFW.
+                settings["sfw_mode"] = True
+                self._sfw_unverified_fail_closed = True
         if self._is_standalone():
             settings["standalone"] = True
             if settings.get("preset") not in standalone_media.PRESETS:
@@ -396,6 +411,8 @@ class Plugin:
             return {}
 
     def _adult_game(self, appid, settings, cache=None):
+        if getattr(self, "_sfw_unverified_fail_closed", False):
+            return True
         if is_adult_game(appid, {}, settings):
             return True
         cache = self._about_cache() if cache is None else cache

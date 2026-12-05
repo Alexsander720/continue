@@ -37,13 +37,39 @@ def _clean_place(val: Any) -> str:
     return _CTRL_RE.sub("", val).strip()[:_MAX_PLACE_CHARS]
 
 
-def _load_store(data_dir: Path) -> dict[str, dict[str, Any]]:
+def _load_store(data_dir: Path, *, raise_on_io_error: bool = False) -> dict[str, dict[str, Any]]:
     path = data_dir / "last_seen_cards.json"
-    if _is_unsafe_path(path, data_dir) or not path.is_file():
+    if _is_unsafe_path(path, data_dir):
+        if raise_on_io_error:
+            raise ValueError("Unsafe session delta store path")
+        return {}
+    raw_bytes: Optional[bytes] = None
+    last_err: Optional[OSError] = None
+    for attempt in range(5):
+        try:
+            raw_bytes = bounded_read_bytes(path, max_bytes=_MAX_FILE_BYTES)
+            last_err = None
+            break
+        except FileNotFoundError:
+            return {}
+        except PermissionError as exc:
+            last_err = exc
+            time.sleep(0.01 * (attempt + 1))
+        except OSError:
+            if raise_on_io_error:
+                raise
+            return {}
+        except ValueError:
+            return {}
+    if last_err is not None:
+        if raise_on_io_error:
+            raise last_err
+        return {}
+    if raw_bytes is None:
         return {}
     try:
-        raw = json.loads(bounded_read_bytes(path, max_bytes=_MAX_FILE_BYTES).decode("utf-8"))
-    except (OSError, ValueError, UnicodeDecodeError):
+        raw = json.loads(raw_bytes.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
         return {}
     if not isinstance(raw, dict):
         return {}
@@ -73,6 +99,8 @@ def _save_store(data_dir: Path, store: dict[str, dict[str, Any]]) -> None:
     try:
         with os.fdopen(fd, "wb") as fh:
             fh.write(payload)
+            fh.flush()
+            os.fsync(fh.fileno())
         last_err: Optional[OSError] = None
         for attempt in range(5):
             try:
@@ -153,7 +181,7 @@ def observe_and_recap(
         ts_now = float(now if now is not None else time.time())
         root = Path(data_dir)
         with _LOCK:
-            store = _load_store(root)
+            store = _load_store(root, raise_on_io_error=True)
             prev = store.get(aid)
             if not isinstance(prev, dict):
                 store[aid] = {

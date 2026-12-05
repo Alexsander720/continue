@@ -226,18 +226,44 @@ def _home_dir() -> Path:
         return Path.home()
 
 
-def load_custom_emu_roots(data_dir: Optional[Path | str]) -> list[Path]:
+def load_custom_emu_roots(data_dir: Optional[Path | str], *, raise_on_io_error: bool = False) -> list[Path]:
     """Read optional user-configured custom emulator save folders from DATA/custom_emu_roots.json."""
     if data_dir is None:
         return []
     with _CUSTOM_ROOTS_LOCK:
         root = Path(data_dir)
         cfg = root / "custom_emu_roots.json"
-        if _is_unsafe_path(cfg, root) or not cfg.is_file():
+        if _is_unsafe_path(cfg, root):
+            if raise_on_io_error:
+                raise ValueError("Unsafe config path")
+            return []
+        raw_bytes: Optional[bytes] = None
+        last_err: Optional[OSError] = None
+        for attempt in range(5):
+            try:
+                raw_bytes = bounded_read_bytes(cfg, max_bytes=_MAX_CUSTOM_ROOTS_BYTES)
+                last_err = None
+                break
+            except FileNotFoundError:
+                return []
+            except PermissionError as exc:
+                last_err = exc
+                time.sleep(0.01 * (attempt + 1))
+            except OSError:
+                if raise_on_io_error:
+                    raise
+                return []
+            except ValueError:
+                return []
+        if last_err is not None:
+            if raise_on_io_error:
+                raise last_err
+            return []
+        if raw_bytes is None:
             return []
         try:
-            raw = json.loads(bounded_read_bytes(cfg, max_bytes=_MAX_CUSTOM_ROOTS_BYTES).decode("utf-8"))
-        except (OSError, ValueError, UnicodeDecodeError):
+            raw = json.loads(raw_bytes.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
             return []
         entries = raw.get("roots") if isinstance(raw, dict) else raw
         if not isinstance(entries, list):
@@ -299,7 +325,11 @@ def save_custom_emu_roots(data_dir: Path | str, roots: Any, *, append: bool = Fa
     with _CUSTOM_ROOTS_LOCK:
         final = list(clean)
         if append:
-            existing = [str(p) for p in load_custom_emu_roots(root) if not _is_unsafe_path(p) and p.is_dir()]
+            existing = [
+                str(p)
+                for p in load_custom_emu_roots(root, raise_on_io_error=True)
+                if not _is_unsafe_path(p) and p.is_dir()
+            ]
             merged: list[str] = []
             mseen: set[str] = set()
             for entry in existing:
@@ -322,6 +352,8 @@ def save_custom_emu_roots(data_dir: Path | str, roots: Any, *, append: bool = Fa
         try:
             with os.fdopen(fd, "wb") as fh:
                 fh.write(payload)
+                fh.flush()
+                os.fsync(fh.fileno())
             last_err: Optional[OSError] = None
             for attempt in range(5):
                 try:

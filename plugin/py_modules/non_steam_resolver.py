@@ -639,14 +639,40 @@ def _replace_with_retry(src: str, dst: str, attempts: int = 5) -> None:
         raise last_err
 
 
-def load_user_links(data_dir: Path | str) -> dict[str, dict[str, Any]]:
+def load_user_links(data_dir: Path | str, *, raise_on_io_error: bool = False) -> dict[str, dict[str, Any]]:
     with _USER_LINKS_LOCK:
         path = Path(data_dir) / "non_steam_links.json"
-        if _is_unsafe_path(path, Path(data_dir)) or not path.is_file():
+        if _is_unsafe_path(path, Path(data_dir)):
+            if raise_on_io_error:
+                raise ValueError("Unsafe link store path")
+            return {}
+        raw_bytes: Optional[bytes] = None
+        last_err: Optional[OSError] = None
+        for attempt in range(5):
+            try:
+                raw_bytes = bounded_read_bytes(path, max_bytes=_MAX_LINKS_BYTES)
+                last_err = None
+                break
+            except FileNotFoundError:
+                return {}
+            except PermissionError as exc:
+                last_err = exc
+                time.sleep(0.01 * (attempt + 1))
+            except OSError:
+                if raise_on_io_error:
+                    raise
+                return {}
+            except ValueError:
+                return {}
+        if last_err is not None:
+            if raise_on_io_error:
+                raise last_err
+            return {}
+        if raw_bytes is None:
             return {}
         try:
-            raw = json.loads(bounded_read_bytes(path, max_bytes=_MAX_LINKS_BYTES).decode("utf-8"))
-        except (OSError, ValueError, UnicodeDecodeError):
+            raw = json.loads(raw_bytes.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
             return {}
         if not isinstance(raw, dict):
             return {}
@@ -677,7 +703,7 @@ def set_user_link(data_dir: Path | str, appid: Any, link: Optional[dict[str, Any
         raise ValueError("Unsafe link store path")
     clean = _sanitize_link(link) if link else None
     with _USER_LINKS_LOCK:
-        links = load_user_links(root)
+        links = load_user_links(root, raise_on_io_error=True)
         if not clean:
             links.pop(aid_str, None)
             saved: dict[str, Any] = {}
@@ -692,6 +718,8 @@ def set_user_link(data_dir: Path | str, appid: Any, link: Optional[dict[str, Any
         try:
             with os.fdopen(fd, "wb") as fh:
                 fh.write(payload)
+                fh.flush()
+                os.fsync(fh.fileno())
             _replace_with_retry(str(tmp), str(dest))
         except Exception:
             try:

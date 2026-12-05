@@ -377,6 +377,14 @@ class MediaHandler(BaseHTTPRequestHandler):
             except ValueError:
                 self.send_error(400)
                 return
+            except OSError:
+                raw = json.dumps({'error': 'Notes storage temporarily unavailable'}).encode('utf-8')
+                self.send_response(503)
+                self.send_header('Content-Type', 'application/json')
+                self.send_header('Content-Length', str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
             raw = json.dumps(stored or {'note': '', 'controls': '', 'updated_at': None}).encode('utf-8')
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
@@ -407,6 +415,15 @@ class MediaHandler(BaseHTTPRequestHandler):
                 entry = self.server.notes.get_entry(m.group(1))
             except ValueError:
                 self.send_error(400)
+                return
+            except OSError:
+                raw = json.dumps({'error': 'Notes storage temporarily unavailable'}).encode('utf-8')
+                self.send_response(503)
+                self.send_header('Content-Type', 'application/json')
+                self.send_header('Content-Length', str(len(raw)))
+                self.end_headers()
+                if body:
+                    self.wfile.write(raw)
                 return
             raw = json.dumps(entry).encode('utf-8')
             self.send_response(200)
@@ -601,6 +618,11 @@ class Backend:
             def _settings_path(self):
                 return str(config.root / 'settings.json')
 
+            def _settings_reader(self, path):
+                data = read_json(path, raise_on_io_error=True)
+                self._pc_last_raw_settings = data if isinstance(data, dict) else {}
+                return self._pc_last_raw_settings
+
             def _write_settings(self, settings):
                 # Keep strict lock order: Backend.gate -> main._settings_io_lock -> _path_lock
                 with main._settings_io_lock, _path_lock(config.root / 'settings.json'):
@@ -689,14 +711,20 @@ class Backend:
                 return main.Plugin._valid_setting(key, value, standalone)
 
             async def get_settings(self):
+                self._pc_last_raw_settings = None
                 settings = await super().get_settings()
                 for key in ('pc_glyphs', 'pc_home', 'pc_pads'):
                     settings.setdefault(key, 'owner')
-                try:
-                    saved = read_json(config.root / 'settings.json', raise_on_io_error=True)
-                except OSError as exc:
-                    self._settings_read_err = exc
-                    saved = {}
+                saved = getattr(self, '_pc_last_raw_settings', None)
+                if saved is None:
+                    if getattr(self, '_settings_read_err', None) is not None:
+                        saved = {}
+                    else:
+                        try:
+                            saved = read_json(config.root / 'settings.json', raise_on_io_error=True)
+                        except OSError as exc:
+                            self._settings_read_err = exc
+                            saved = {}
                 if not isinstance(saved, dict):
                     saved = {}
                 settings['disk_limit_gb'] = saved.get('disk_limit_gb') if type(saved.get('disk_limit_gb')) is int and saved['disk_limit_gb'] in (2,4,8,16,64) else 2
@@ -785,10 +813,14 @@ class Backend:
                 self._pc_media_jobs = jobs
                 return {'ok': True, 'pending': True, 'job': job}
 
-            async def _enable_media_consent(self,purpose):
-                settings = await self.get_settings()
-                settings['theme_music_consent' if purpose=='theme' else 'youtube_consent'] = True
-                self._write_settings(settings)
+            async def _enable_media_consent(self, purpose):
+                with main._settings_io_lock:
+                    settings = await self.get_settings()
+                    read_err = getattr(self, '_settings_read_err', None)
+                    if read_err is not None:
+                        raise OSError('settings.json temporarily unreadable') from read_err
+                    settings['theme_music_consent' if purpose == 'theme' else 'youtube_consent'] = True
+                    self._write_settings(settings)
 
             async def refresh_media(self, appid, name='', game_running=False, source=None, force=False):
                 if type(appid) is not int or not 1 <= appid <= 0xffffffff or type(force) is not bool:

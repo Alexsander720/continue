@@ -678,6 +678,166 @@ class ZeroBugsFuzzTests(unittest.TestCase):
                 themes_mgr._save_state({"TestTheme": {"active": True}})
                 self.assertTrue(json.loads((root / "themes.json").read_text(encoding="utf-8"))["TestTheme"]["active"])
 
+    def test_r14_bugs1_2_3_store_wipe_http_note_503_and_sfw_fail_closed(self):
+        """Regression (VERIFY-R13 #1, #2, #3): no wipe on read PermissionError, HTTP 503 /api/note, SFW fail-closed."""
+        import asyncio
+        import http.server
+        import importlib.util
+        import logging
+        import threading
+        import types
+        import urllib.error
+        import urllib.request
+        from unittest import mock
+
+        sys.path.insert(0, str(ROOT / "pc"))
+        sys.path.insert(0, str(ROOT / "plugin" / "py_modules"))
+        import emulator_saves as es
+        import gamehub_bp
+        import non_steam_resolver as nsr
+        import profile_sync
+        import session_delta
+        from resume_notes import ResumeNotes
+
+        with tempfile.TemporaryDirectory(prefix="r14_b123_") as td:
+            root = Path(td)
+
+            # 1a. non_steam_links.json: read PermissionError refuses overwrite (preserves all 5 links)
+            for i in range(5):
+                nsr.set_user_link(root, 2900000100 + i, {"emulator": "rpcs3", "title_id": f"BLUS3000{i}"})
+            links_before = (root / "non_steam_links.json").read_bytes()
+            with mock.patch.object(nsr, "bounded_read_bytes", side_effect=PermissionError("AV lock")), \
+                 mock.patch.object(nsr.time, "sleep", return_value=None):
+                with self.assertRaises(PermissionError):
+                    nsr.set_user_link(root, 2900000199, {"emulator": "rpcs3", "title_id": "BLUS39999"})
+            self.assertEqual((root / "non_steam_links.json").read_bytes(), links_before)
+
+            # 1b. custom_emu_roots.json: append=True refuses overwrite on read PermissionError
+            dirs = []
+            for i in range(4):
+                d = root / f"emu_sub_{i}"
+                d.mkdir()
+                dirs.append(str(d))
+            es.save_custom_emu_roots(root, dirs[:3])
+            roots_before = (root / "custom_emu_roots.json").read_bytes()
+            with mock.patch.object(es, "bounded_read_bytes", side_effect=PermissionError("AV lock")), \
+                 mock.patch.object(es.time, "sleep", return_value=None):
+                with self.assertRaises(PermissionError):
+                    es.save_custom_emu_roots(root, [dirs[3]], append=True)
+            self.assertEqual((root / "custom_emu_roots.json").read_bytes(), roots_before)
+
+            # 1c. last_seen_cards.json (session_delta): read PermissionError returns "" without wiping history
+            for i in range(5):
+                session_delta.observe_and_recap(root, 500000 + i, place=f"Area {i}", playtime_min=30)
+            delta_before = (root / "last_seen_cards.json").read_bytes()
+            with mock.patch.object(session_delta, "bounded_read_bytes", side_effect=PermissionError("AV lock")), \
+                 mock.patch.object(session_delta.time, "sleep", return_value=None):
+                self.assertEqual(session_delta.observe_and_recap(root, 500099, place="New Area", playtime_min=10), "")
+            self.assertEqual((root / "last_seen_cards.json").read_bytes(), delta_before)
+
+            # 1d. profile_sync.import_profile(mode='merge') & export_profile refuse to drop notes on PermissionError
+            rn = ResumeNotes(str(root / "resume_notes.json"))
+            rn.set_entry("367520", "Keep HK note", "RB = dash")
+            rn.set_entry("1091500", "Keep CP77 note", "")
+            notes_before = (root / "resume_notes.json").read_bytes()
+            incoming = {
+                "schema": 1,
+                "product": "Continue?",
+                "exported_at": 1733000000,
+                "resume_notes": {"646570": {"note": "Incoming StS", "controls": "", "updated_at": 1733000000}},
+                "card_layout": {},
+            }
+            with mock.patch.object(Path, "read_text", side_effect=PermissionError("AV lock")), \
+                 mock.patch("resume_notes.time.sleep", return_value=None):
+                with self.assertRaises(PermissionError):
+                    profile_sync.import_profile(root, incoming, mode="merge")
+                with self.assertRaises(PermissionError):
+                    profile_sync.export_profile(root)
+            self.assertEqual((root / "resume_notes.json").read_bytes(), notes_before)
+
+            # 2. HTTP POST /api/note/<appid> returns clean 503 JSON on PermissionError (no RemoteDisconnected)
+            srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), gamehub_bp.MediaHandler)
+            srv.token = "tok"
+            srv.version = "0.1.7"
+            srv.stop_event = threading.Event()
+            srv.notes = ResumeNotes(str(root / "resume_notes.json"))
+            port = srv.server_address[1]
+            t_srv = threading.Thread(target=srv.serve_forever, daemon=True)
+            t_srv.start()
+            try:
+                with mock.patch.object(srv.notes, "set_entry", side_effect=PermissionError("AV lock")):
+                    req = urllib.request.Request(
+                        f"http://127.0.0.1:{port}/api/note/367520",
+                        data=json.dumps({"note": "New tip", "controls": ""}).encode("utf-8"),
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    with self.assertRaises(urllib.error.HTTPError) as ctx:
+                        urllib.request.urlopen(req, timeout=5)
+                    self.assertEqual(ctx.exception.code, 503)
+                    body = json.loads(ctx.exception.read().decode("utf-8"))
+                    self.assertIn("error", body)
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
+            # 3. SFW fail-closed: both cached and cold-start read PermissionError never leak adult/hidden game
+            tdir = root / "trophies"
+            tdir.mkdir(parents=True, exist_ok=True)
+            (tdir / "777010.json").write_text(json.dumps({
+                "title": {"en": "Adult Game"},
+                "items": [{"id": "1", "name": {"en": "Secret"}, "grade": "gold"}],
+            }), encoding="utf-8")
+            sp = root / "settings.json"
+            sp.write_text(json.dumps({"sfw_mode": True, "sfw_hidden_appids": [777010]}), encoding="utf-8")
+            fake_decky = types.SimpleNamespace(
+                DECKY_PLUGIN_RUNTIME_DIR=str(root),
+                DECKY_PLUGIN_SETTINGS_DIR=str(root),
+                DECKY_PLUGIN_DIR=str(ROOT / "plugin"),
+                logger=logging.getLogger("test_sfw_fail_closed"),
+            )
+            old_decky = sys.modules.get("decky")
+            old_hltb = sys.modules.get("hltb")
+            sys.modules["decky"] = fake_decky
+            sys.modules["hltb"] = types.SimpleNamespace(HLTB=lambda *a, **k: None)
+            try:
+                spec = importlib.util.spec_from_file_location("test_main_sfw_fc", ROOT / "plugin" / "main.py")
+                main_mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(main_mod)
+
+                # (a) Warm plugin: read once normally, then settings.json hits PermissionError -> stays hidden!
+                p_warm = main_mod.Plugin()
+                p_warm._settings_path = lambda: str(sp)
+                p_warm._hub_index = lambda: {}
+                card_ok = asyncio.run(p_warm.get_card(777010, "Adult Game"))
+                self.assertTrue(card_ok.get("sfw_hidden"))
+                with mock.patch.object(main_mod, "_read_json", side_effect=PermissionError("AV lock")):
+                    card_perm = asyncio.run(p_warm.get_card(777010, "Adult Game"))
+                    self.assertTrue(card_perm.get("sfw_hidden"))
+                    tr_perm = asyncio.run(p_warm.get_trophies(777010, "Adult Game"))
+                    self.assertFalse(tr_perm.get("ok"))
+                    self.assertEqual(tr_perm.get("error"), "sfw_hidden")
+
+                # (b) Cold plugin: very first read hits PermissionError -> fails closed!
+                p_cold = main_mod.Plugin()
+                p_cold._settings_path = lambda: str(sp)
+                p_cold._hub_index = lambda: {}
+                with mock.patch.object(main_mod, "_read_json", side_effect=PermissionError("AV lock")):
+                    card_cold = asyncio.run(p_cold.get_card(777010, "Adult Game"))
+                    self.assertTrue(card_cold.get("sfw_hidden"))
+                    tr_cold = asyncio.run(p_cold.get_trophies(777010, "Adult Game"))
+                    self.assertFalse(tr_cold.get("ok"))
+                    self.assertEqual(tr_cold.get("error"), "sfw_hidden")
+            finally:
+                if old_decky is None:
+                    sys.modules.pop("decky", None)
+                else:
+                    sys.modules["decky"] = old_decky
+                if old_hltb is None:
+                    sys.modules.pop("hltb", None)
+                else:
+                    sys.modules["hltb"] = old_hltb
+
 
 if __name__ == "__main__":
     unittest.main()

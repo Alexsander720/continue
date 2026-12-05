@@ -149,6 +149,8 @@ def _load_local_notes(data_dir: Union[str, os.PathLike]) -> Dict[str, Dict[str, 
     store = rn.ResumeNotes(str(notes_path))
     with store._lock:
         raw = store._load()
+        if store._last_load_error is not None:
+            raise store._last_load_error
     cleaned: Dict[str, Dict[str, Any]] = {}
     for key, value in raw.items():
         try:
@@ -305,6 +307,8 @@ def import_profile(
     with notes_store._lock, card_layout._LOCK:
         # 1. Compute next resume_notes
         local_notes_raw = notes_store._load()
+        if notes_store._last_load_error is not None:
+            raise notes_store._last_load_error
         local_notes: Dict[str, Dict[str, Any]] = {}
         for k, v in local_notes_raw.items():
             try:
