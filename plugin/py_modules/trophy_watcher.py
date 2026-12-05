@@ -244,58 +244,7 @@ class TrophyWatcher:
 
     def _rpcs3_sfo_title_for_serial(self, serial: str) -> str:
         """Resolve a PS3 disc/digital serial (e.g. BLUS30428) to its PARAM.SFO TITLE."""
-        norm = re.sub(r"[^A-Z0-9]", "", str(serial or "").upper())
-        if len(norm) < 7 or norm.startswith("NPWR"):
-            return ""
-        try:
-            import emulator_saves as es
-        except Exception:
-            return ""
-        sd_roots: list[Path] = []
-        seen_roots: set[str] = set()
-
-        def _add_sd(cand: Path) -> None:
-            try:
-                key = os.path.normcase(str(cand))
-            except Exception:
-                return
-            if key not in seen_roots:
-                seen_roots.add(key)
-                sd_roots.append(cand)
-
-        for t_root in lt._rpcs3_trophy_roots(self._rpcs3_roots):
-            _add_sd(Path(t_root).parent / "savedata")
-        if self._rpcs3_roots is None:
-            try:
-                for sr in es._emu_save_roots("rpcs3"):
-                    _add_sd(Path(sr))
-            except Exception:
-                pass
-
-        for sd_root in sd_roots:
-            if _is_unsafe_path(sd_root) or not sd_root.is_dir():
-                continue
-            try:
-                for folder in list(sd_root.iterdir())[:_MAX_WATCHED_DIRS]:
-                    if _is_unsafe_path(folder, sd_root) or not folder.is_dir():
-                        continue
-                    fname_norm = re.sub(r"[^A-Z0-9]", "", folder.name.upper())
-                    if not fname_norm.startswith(norm):
-                        continue
-                    sfo = folder / "PARAM.SFO"
-                    if _is_unsafe_path(sfo, sd_root) or not sfo.is_file():
-                        continue
-                    try:
-                        raw = bounded_read_bytes(sfo, max_bytes=262144)
-                        meta = es.parse_param_sfo(raw)
-                    except (OSError, ValueError):
-                        continue
-                    title = str(meta.get("TITLE") or "").strip()
-                    if title:
-                        return title
-            except OSError:
-                continue
-        return ""
+        return lt.rpcs3_sfo_title_for_serial(serial, roots_override=self._rpcs3_roots)
 
     def _matched_appids_for_emulator(
         self,

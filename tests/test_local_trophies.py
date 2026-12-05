@@ -375,6 +375,117 @@ class LocalTrophiesTests(unittest.TestCase):
             self.assertTrue(user.startswith("Player"))
             self.assertTrue(key.startswith("KEY"))
 
+    def test_r18_rpcs3_param_sfo_trophies_and_custom_steam_root_shortcut_resolution(self):
+        """Regression (VERIFY-R17 #4): read_rpcs3_trophies resolves BLUS* PARAM.SFO TITLE and main.py wires custom --steam userdata."""
+        import asyncio
+        import importlib
+        import struct
+        import types
+        import local_trophies as lt
+
+        def _build_sfo(entries: dict[str, str]) -> bytes:
+            items = sorted(entries.items())
+            key_blob = b""
+            data_blob = b""
+            index_blob = b""
+            for k, v in items:
+                k_off = len(key_blob)
+                key_blob += k.encode("utf-8") + b"\x00"
+                v_raw = v.encode("utf-8") + b"\x00"
+                d_off = len(data_blob)
+                data_blob += v_raw
+                index_blob += struct.pack("<HHIII", k_off, 0x0204, len(v_raw), len(v_raw), d_off)
+            key_table_off = 20 + len(index_blob)
+            data_table_off = key_table_off + len(key_blob)
+            header = struct.pack("<4sIIII", b"\x00PSF", 0x00000101, key_table_off, data_table_off, len(items))
+            return header + index_blob + key_blob + data_blob
+
+        def _build_shortcuts_vdf(appid: int, appname: str, exe: str, launch_opts: str) -> bytes:
+            # Minimal binary VDF shortcuts.vdf
+            body = b"\x000\x00"
+            body += b"\x02appid\x00" + struct.pack("<i", appid - (1 << 32) if appid >= (1 << 31) else appid)
+            body += b"\x01AppName\x00" + appname.encode("utf-8") + b"\x00"
+            body += b"\x01Exe\x00" + exe.encode("utf-8") + b"\x00"
+            body += b"\x01LaunchOptions\x00" + launch_opts.encode("utf-8") + b"\x00"
+            body += b"\x08"
+            return b"\x00shortcuts\x00" + body + b"\x08\x08"
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            # 1. RPCS3 trophy pack NPWR00999_00 matched via savedata/BLUS30428_00/PARAM.SFO TITLE even with renamed shortcut
+            rpcs3_profile = root / "rpcs3_profile"
+            trop_dir = rpcs3_profile / "trophy" / "NPWR00999_00"
+            save_dir = rpcs3_profile / "savedata" / "BLUS30428_00"
+            trop_dir.mkdir(parents=True)
+            save_dir.mkdir(parents=True)
+            (trop_dir / "TROPCONF.SFM").write_text(
+                '<?xml version="1.0"?><trophyconf><title-name>Demon Souls PS3</title-name>'
+                '<trophy id="0" ttype="G" hidden="no"><name>Slayer of Demons</name><detail>Beat tutorial</detail></trophy>'
+                '</trophyconf>',
+                encoding="utf-8",
+            )
+            (save_dir / "PARAM.SFO").write_bytes(_build_sfo({"TITLE": "Demon Souls PS3", "TITLE_ID": "BLUS30428"}))
+
+            got = lt.read_rpcs3_trophies(
+                title_id="BLUS30428",
+                display_name="Моя Локалізована Назва",
+                roots_override=[rpcs3_profile / "trophy"],
+            )
+            self.assertIsNotNone(got)
+            self.assertEqual(got["title"], "Demon Souls PS3")
+            self.assertEqual(got["items"][0]["name"], "Slayer of Demons")
+
+            # 2. Plugin.get_non_steam_link & get_trophies resolve shortcuts.vdf from custom _steam_root() without env var
+            custom_steam = root / "custom_steam"
+            sc_dir = custom_steam / "userdata" / "12345" / "config"
+            sc_dir.mkdir(parents=True)
+            target_aid = 2900000888
+            (sc_dir / "shortcuts.vdf").write_bytes(
+                _build_shortcuts_vdf(target_aid, "Моя Локалізована Назва", '"/opt/rpcs3/rpcs3"', "--no-gui BLUS30428")
+            )
+            data_dir = root / "data"
+            data_dir.mkdir()
+            old_decky = sys.modules.get("decky")
+            old_env_ud = os.environ.pop("CONTINUE_STEAM_USERDATA_DIR", None)
+            old_env_rpcs3 = os.environ.get("CONTINUE_RPCS3_TROPHY_DIR")
+            os.environ["CONTINUE_RPCS3_TROPHY_DIR"] = str(rpcs3_profile / "trophy")
+            try:
+                fake_decky = types.ModuleType("decky")
+                fake_decky.DECKY_PLUGIN_RUNTIME_DIR = str(data_dir)
+                fake_decky.logger = types.SimpleNamespace(info=lambda *a, **k: None, warning=lambda *a, **k: None, error=lambda *a, **k: None)
+                sys.modules["decky"] = fake_decky
+                if str(ROOT / "plugin") not in sys.path:
+                    sys.path.insert(0, str(ROOT / "plugin"))
+                import main as plugin_main
+                plugin_main = importlib.reload(plugin_main)
+                plugin_main.DATA = str(data_dir)
+                plugin = plugin_main.Plugin()
+                plugin._is_standalone = lambda: True
+                plugin._steam_root = lambda: str(custom_steam)
+
+                async def _run():
+                    link_res = await plugin.get_non_steam_link(target_aid, "Моя Локалізована Назва")
+                    self.assertTrue(link_res["ok"])
+                    self.assertEqual(link_res["resolved"]["emulator"], "rpcs3")
+                    self.assertEqual(link_res["resolved"]["title_id"], "BLUS30428")
+                    tr_res = await plugin.get_trophies(target_aid, "Моя Локалізована Назва")
+                    self.assertTrue(tr_res["ok"])
+                    self.assertEqual(tr_res["title"], "Demon Souls PS3")
+                    self.assertEqual(tr_res["items"][0]["name"], "Slayer of Demons")
+
+                asyncio.run(_run())
+            finally:
+                if old_env_ud is not None:
+                    os.environ["CONTINUE_STEAM_USERDATA_DIR"] = old_env_ud
+                if old_env_rpcs3 is None:
+                    os.environ.pop("CONTINUE_RPCS3_TROPHY_DIR", None)
+                else:
+                    os.environ["CONTINUE_RPCS3_TROPHY_DIR"] = old_env_rpcs3
+                if old_decky is None:
+                    sys.modules.pop("decky", None)
+                else:
+                    sys.modules["decky"] = old_decky
+
 
 if __name__ == "__main__":
     unittest.main()

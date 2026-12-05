@@ -413,6 +413,67 @@ def _match_trophy_folder(folder_name: str, xml_title: str, title_id: Optional[st
     return _trophy_match_rank(folder_name, xml_title, title_id, display_name) > 0
 
 
+def rpcs3_sfo_title_for_serial(
+    serial: Optional[str],
+    *,
+    roots_override: Optional[list[Path]] = None,
+) -> str:
+    """Resolve a PS3 disc/digital serial (e.g. BLUS30428) to its savedata PARAM.SFO TITLE."""
+    norm = re.sub(r"[^A-Z0-9]", "", str(serial or "").upper())
+    if len(norm) < 7 or norm.startswith("NPWR"):
+        return ""
+    try:
+        import emulator_saves as es
+    except Exception:
+        return ""
+    sd_roots: list[Path] = []
+    seen_roots: set[str] = set()
+
+    def _add_sd(cand: Path) -> None:
+        try:
+            key = os.path.normcase(str(cand))
+        except Exception:
+            return
+        if key not in seen_roots:
+            seen_roots.add(key)
+            sd_roots.append(cand)
+
+    for t_root in _rpcs3_trophy_roots(roots_override):
+        _add_sd(Path(t_root).parent / "savedata")
+    if roots_override is None:
+        try:
+            for sr in es._emu_save_roots("rpcs3"):
+                _add_sd(Path(sr))
+        except Exception:
+            pass
+
+    for sd_root in sd_roots:
+        if _is_unsafe_path(sd_root) or not sd_root.is_dir():
+            continue
+        try:
+            folders = sorted(sd_root.iterdir(), key=lambda p: p.name)[:_MAX_DIR_SCAN]
+        except OSError:
+            continue
+        for folder in folders:
+            if _is_unsafe_path(folder, sd_root) or not folder.is_dir():
+                continue
+            fname_norm = re.sub(r"[^A-Z0-9]", "", folder.name.upper())
+            if not fname_norm.startswith(norm):
+                continue
+            sfo = folder / "PARAM.SFO"
+            if _is_unsafe_path(sfo, sd_root) or not sfo.is_file():
+                continue
+            try:
+                raw = bounded_read_bytes(sfo, max_bytes=262144)
+                meta = es.parse_param_sfo(raw)
+            except (OSError, ValueError):
+                continue
+            title = str(meta.get("TITLE") or "").strip()
+            if title:
+                return title
+    return ""
+
+
 def read_rpcs3_trophies(
     *,
     title_id: Optional[str] = None,
@@ -423,6 +484,7 @@ def read_rpcs3_trophies(
 ) -> Optional[dict[str, Any]]:
     lg = _active_lang(language)
     sfm_names = _PS_LANG_SFM.get(lg, ("TROPCONF.SFM",))
+    sfo_title: Optional[str] = None
     best: Optional[tuple[int, float, Path, Path, str, list[dict[str, Any]]]] = None
     for root in _rpcs3_trophy_roots(roots_override):
         if _is_unsafe_path(root) or not root.is_dir():
@@ -450,6 +512,11 @@ def read_rpcs3_trophies(
             if not items:
                 continue
             rank = _trophy_match_rank(folder.name, title, title_id, display_name)
+            if rank <= 0 and title_id:
+                if sfo_title is None:
+                    sfo_title = rpcs3_sfo_title_for_serial(title_id, roots_override=roots_override)
+                if sfo_title:
+                    rank = title_match_rank(title, sfo_title)
             if rank <= 0:
                 continue
             fresh_ts = 0.0

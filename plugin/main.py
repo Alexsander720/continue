@@ -8,6 +8,7 @@ import asyncio, glob, hashlib, html, json, math, os, re, ssl, time, urllib.reque
 import tempfile
 import threading
 import urllib.parse
+from pathlib import Path
 
 import decky  # type: ignore
 
@@ -183,6 +184,28 @@ class Plugin:
             return [Path(sr) / "userdata"] if sr else []
         except Exception:
             return []
+
+    def _shortcut_userdata_dirs(self):
+        import non_steam_resolver
+        merged = []
+        seen = set()
+        candidates = []
+        if os.environ.get("CONTINUE_STEAM_USERDATA_DIR"):
+            candidates.extend(non_steam_resolver._steam_userdata_dirs())
+            candidates.extend(self._trophy_userdata_dirs())
+        else:
+            candidates.extend(self._trophy_userdata_dirs())
+            candidates.extend(non_steam_resolver._steam_userdata_dirs())
+        for cand in candidates:
+            try:
+                p = Path(cand)
+                key = os.path.normcase(str(p))
+            except Exception:
+                continue
+            if key not in seen:
+                seen.add(key)
+                merged.append(p)
+        return merged or None
 
     def _sync_trophy_watcher(self, settings):
         try:
@@ -1027,6 +1050,7 @@ class Plugin:
                         name=name or (hub or {}).get("name") or "",
                         data_dir=DATA,
                         known_reader_appids=set(deck_saves.READERS),
+                        userdata_dirs=self._shortcut_userdata_dirs(),
                     ),
                 )
                 if save_id not in deck_saves.READERS and shortcut_info.get("matched_reader_appid"):
@@ -1404,7 +1428,7 @@ class Plugin:
             return {"ok": False, "error": "invalid_appid"}
         try:
             settings = await self.get_settings()
-            if settings.get("sfw_mode") is True and self._adult_game(aid, settings):
+            if await self._sfw_hidden_verified(aid, settings):
                 return {"ok": False, "error": "sfw_hidden"}
             import local_trophies
             import non_steam_resolver
@@ -1412,7 +1436,11 @@ class Plugin:
             info = await asyncio.get_running_loop().run_in_executor(
                 None,
                 lambda: non_steam_resolver.resolve_shortcut(
-                    aid, name=nm, data_dir=DATA, known_reader_appids=set(deck_saves.READERS)
+                    aid,
+                    name=nm,
+                    data_dir=DATA,
+                    known_reader_appids=set(deck_saves.READERS),
+                    userdata_dirs=self._shortcut_userdata_dirs(),
                 ),
             )
             data = await asyncio.get_running_loop().run_in_executor(
@@ -1524,7 +1552,11 @@ class Plugin:
             resolved = await asyncio.get_running_loop().run_in_executor(
                 None,
                 lambda: non_steam_resolver.resolve_shortcut(
-                    aid, name=nm, data_dir=DATA, known_reader_appids=set(deck_saves.READERS)
+                    aid,
+                    name=nm,
+                    data_dir=DATA,
+                    known_reader_appids=set(deck_saves.READERS),
+                    userdata_dirs=self._shortcut_userdata_dirs(),
                 ),
             )
             link = non_steam_resolver.load_user_links(DATA).get(str(aid), {})
