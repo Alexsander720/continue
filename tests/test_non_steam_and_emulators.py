@@ -419,8 +419,24 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
             (rom_only / "Doom (USA).sfc").write_bytes(b"ROM")
             (rom_only / "Doom (USA).png").write_bytes(b"\x89PNG\r\n\x1a\n")
             (rom_only / "SLUS-21287.iso").write_bytes(b"ISO")
+            (rom_only / "SLUS-21287.iso.zst").write_bytes(b"ZSTISO")
             self.assertIsNone(es.read_emulator_save("custom", display_name="Doom", roots_override={"custom": [rom_only]}))
             self.assertIsNone(es.read_emulator_save("pcsx2", title_id="SLUS-21287", roots_override={"pcsx2": [rom_only]}))
+            # Regression (VERIFY-R15 #6): TitleID folder with only ROM/cover/config/.iso.zst returns None; real ZSNES .zst works
+            tid_rom_dir = root / "tid_roms" / "SLUS-21287"
+            tid_rom_dir.mkdir(parents=True)
+            (tid_rom_dir / "SLUS-21287.iso").write_bytes(b"ISO")
+            (tid_rom_dir / "cover.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+            (tid_rom_dir / "game.state.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+            (tid_rom_dir / "settings.ini").write_text("[cfg]\n", encoding="utf-8")
+            (tid_rom_dir / "SLUS-21287.iso.zst").write_bytes(b"ZSTISO")
+            self.assertIsNone(es.read_emulator_save("pcsx2", title_id="SLUS-21287", roots_override={"pcsx2": [root / "tid_roms"]}))
+            zsnes_dir = root / "zsnes_states"
+            zsnes_dir.mkdir()
+            (zsnes_dir / "Chrono Trigger (USA).zst").write_bytes(b"ZSNESSTATE")
+            zsnes_res = es.read_emulator_save("custom", display_name="Chrono Trigger", roots_override={"custom": [zsnes_dir]})
+            self.assertIsNotNone(zsnes_res)
+            self.assertEqual(zsnes_res["save"]["progress"]["slot_count"], 1)
 
             # Regression (VERIFY-R9 #2 & VERIFY-R10 #1): real Dolphin GC/Wii roots WITHOUT roots_override,
             # deep Wii/title/00010000/<hex_tid>/data/banner.bin, StateSaves 4-char stem & AB_C rejection.
@@ -562,6 +578,9 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                 r"\\?\UNC\NAS-PRIVATE\JohnSmith_Saves",
                 r"\\.\UNC\NAS-PRIVATE\JohnSmith_Saves",
                 "file://NAS-PRIVATE/JohnSmith_Saves",
+                "file://NAS-PRIVATE/Users/AliceSmith",
+                "\\\\NAS-PRIVATE\\Users\\AliceSmith",
+                "\\\\NAS-PRIVATE\\home\\alicesmith",
                 "smb://NAS-PRIVATE/JohnSmith_Saves",
                 "smb://NAS-PRIVATE/Share?path=" + "/".join(["", "Users", "AliceSmith"]),
                 "sftp://alice@nas-private/JohnSmith_Saves",
@@ -582,6 +601,11 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
             self.assertEqual(es.safe_root_label("smb://NAS-PRIVATE/Share/Saves#AliceSmith"), "Saves")
             self.assertEqual(es.safe_root_label("C:" + os.sep + "Users" + os.sep + "AliceSmith"), "user-home")
             self.assertEqual(es.safe_root_label("/".join(["", "home", "alicesmith"])), "user-home")
+            self.assertEqual(es.safe_root_label("/".join(["", "mnt", "c", "Users", "AliceSmith"])), "user-home")
+            self.assertEqual(es.safe_root_label("\\\\wsl.localhost\\Ubuntu\\" + "home\\alicesmith"), "user-home")
+            self.assertEqual(es.safe_root_label("\\\\wsl.localhost\\Ubuntu\\" + "home\\alicesmith\\Emulation"), "Emulation")
+            self.assertEqual(es.safe_root_label("/".join(["", "media", "alicesmith"])), "media")
+            self.assertEqual(es.safe_root_label("/".join(["", "run", "media", "alicesmith"])), "media")
             self.assertEqual(
                 es.safe_root_label("/".join(["", "run", "user", "1000", "gvfs", "sftp:host=nas-private,user=alicesmith", "home", "alicesmith", "Emulation"])),
                 "Emulation",
@@ -630,9 +654,16 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                 posix_user_home,
                 "/mnt",
                 "/mnt/c",
+                "/mnt/usb",
                 "/mnt/c/Windows/System32",
                 "/media",
+                "/".join(["", "media", "alicesmith"]),
+                "/".join(["", "media", "alicesmith", "SDCardRoot"]),
                 "/media/deck/WinDrive/Windows/System32",
+                "\\\\NAS-PRIVATE\\Users\\AliceSmith",
+                "\\\\NAS-PRIVATE\\home\\alicesmith",
+                "\\\\wsl.localhost\\Ubuntu\\" + "home\\alicesmith",
+                "\\\\wsl.localhost\\Ubuntu\\etc",
                 "/run",
                 "/tmp",
                 "/run/media/mmcblk0p1",
@@ -652,6 +683,10 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                 posix_user_home + "/Emulation",
                 "/run/media/mmcblk0p1/Emulation",
                 "/run/media/deck/SDCardRoot/Emulation",
+                "/".join(["", "media", "alicesmith", "SDCardRoot", "Emulation"]),
+                "/mnt/usb/MyEmu",
+                "\\\\NAS-PRIVATE\\Users\\AliceSmith\\Emulation",
+                "\\\\wsl.localhost\\Ubuntu\\" + "home\\alicesmith\\Emulation",
                 "/tmp/my_saves",
                 "/run/user/1000/gvfs/smb-share:server=nas,share=saves/MyEmu",
                 gvfs_sftp_home + "/Emulation",
