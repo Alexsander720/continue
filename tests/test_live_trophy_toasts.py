@@ -314,6 +314,15 @@ class LiveTrophyToastTests(unittest.TestCase):
                     self.assertEqual(call_args[0][5], 4.2)
         for g in ("platinum", "gold", "silver", "bronze", "achievement", "unknown"):
             self.assertIsInstance(ttw._colorref_for_grade(g), int)
+        # Regression (VERIFY-R11 #1): Win32 grade badges localize across all 7 UI languages
+        for lg, expected_gold in (
+            ("en", "GOLD"), ("ru", "ЗОЛОТО"), ("uk", "ЗОЛОТО"), ("de", "GOLD"),
+            ("es", "ORO"), ("pt-br", "OURO"), ("zh-cn", "黄金"),
+        ):
+            self.assertEqual(ttw._grade_badge("gold", language=lg), expected_gold)
+        self.assertEqual(ttw._grade_badge("platinum", language="ru"), "ПЛАТИНА")
+        self.assertEqual(ttw._grade_badge("silver", language="uk"), "СРІБЛО")
+        self.assertEqual(ttw._grade_badge("achievement", language="ru"), "")
         # Live Win32 smoke on local Windows workstation (skipped in headless CI)
         if sys.platform == "win32" and not os.environ.get("CI") and os.environ.get("CONTINUE_NO_WIN_TOAST") != "1":
             self.assertTrue(
@@ -346,6 +355,9 @@ class LiveTrophyToastTests(unittest.TestCase):
         bp_py = (ROOT / "pc" / "gamehub_bp.py").read_text(encoding="utf-8")
         self.assertIn("'poll_trophy_toasts'", bp_py)
         self.assertIn("'test_trophy_toast'", bp_py)
+        bp_suffix = (ROOT / "pc" / "bp_suffix.js").read_text(encoding="utf-8")
+        self.assertIn("startTrophyToastPoller()", bp_suffix)
+        self.assertIn("__stopTrophyPoller()", bp_suffix)
 
 
 if __name__ == "__main__":

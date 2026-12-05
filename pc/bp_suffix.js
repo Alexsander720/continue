@@ -336,7 +336,7 @@ function patchPcVisuals() {
   });
 }
 try { window.__ghPC?.unload?.(PcPage); } catch (error) { log('unload', error); }
-const __stopTab = patchLibraryDefaultTab(), __stopPage = patchAppPagePC(), __stopButtons = patchAppButtons(), __stopVisuals = patchPcVisuals(), __stopBattery = patchPadBattery(), __stopLaunchNotice = ensureLaunchNoticeHidden();
+const __stopTab = patchLibraryDefaultTab(), __stopPage = patchAppPagePC(), __stopButtons = patchAppButtons(), __stopVisuals = patchPcVisuals(), __stopBattery = patchPadBattery(), __stopLaunchNotice = ensureLaunchNoticeHidden(), __stopTrophyPoller = startTrophyToastPoller();
 ensureGlobalStyle();
 const __pcGlyphSettingsChanged=()=>pcRefreshControllerGlyphs();
 settingsListeners.add(__pcGlyphSettingsChanged);
@@ -368,7 +368,7 @@ window.__ghPC = {
     __ghGlobalStyle?.remove();
     for (const [node, original] of __pcOriginalLabels) { if (node.textContent === t('pc_continue')) node.textContent = original; }
     __pcOriginalLabels.clear();
-    __stopLaunchNotice(); __stopBattery(); __stopButtons(); __stopPage(); __stopTab();
+    __stopTrophyPoller(); __stopLaunchNotice(); __stopBattery(); __stopButtons(); __stopPage(); __stopTab();
     if (next) __ghSwap.forEach(update => update(next));
     __ghPending.forEach(p => p.reject(new Error('Continue? unloaded'))); __ghPending.clear();
     return next ? Promise.resolve(true) : restorePcStartupMovie();

@@ -145,6 +145,7 @@ def _default_win_toast(event: dict[str, Any], header: str) -> bool:
             event.get("desc") or "",
             header=header,
             grade=event.get("grade") or "achievement",
+            language=_active_lang(event.get("language")),
         )
     except Exception:
         return False

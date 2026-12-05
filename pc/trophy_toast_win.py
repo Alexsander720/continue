@@ -47,11 +47,22 @@ def _colorref_for_grade(grade: str) -> int:
     return _GRADE_COLORREF.get(str(grade or "").strip().lower(), _GRADE_COLORREF["achievement"])
 
 
-def _grade_badge(grade: str) -> str:
+_GRADE_I18N = {
+    "en": {"platinum": "PLATINUM", "gold": "GOLD", "silver": "SILVER", "bronze": "BRONZE"},
+    "ru": {"platinum": "ПЛАТИНА", "gold": "ЗОЛОТО", "silver": "СЕРЕБРО", "bronze": "БРОНЗА"},
+    "uk": {"platinum": "ПЛАТИНА", "gold": "ЗОЛОТО", "silver": "СРІБЛО", "bronze": "БРОНЗА"},
+    "de": {"platinum": "PLATIN", "gold": "GOLD", "silver": "SILBER", "bronze": "BRONZE"},
+    "es": {"platinum": "PLATINO", "gold": "ORO", "silver": "PLATA", "bronze": "BRONCE"},
+    "pt-br": {"platinum": "PLATINA", "gold": "OURO", "silver": "PRATA", "bronze": "BRONZE"},
+    "zh-cn": {"platinum": "白金", "gold": "黄金", "silver": "白银", "bronze": "青铜"},
+}
+
+
+def _grade_badge(grade: str, language: Optional[str] = None) -> str:
     g = str(grade or "").strip().lower()
-    if g in ("platinum", "gold", "silver", "bronze"):
-        return g.upper()
-    return ""
+    lg = (language or os.environ.get("CONTINUE_LANG") or "en").strip().lower()
+    table = _GRADE_I18N.get(lg, _GRADE_I18N["en"])
+    return table.get(g, "")
 
 
 def show_windows_toast(
@@ -60,6 +71,8 @@ def show_windows_toast(
     *,
     header: str = "Trophy Unlocked",
     grade: str = "achievement",
+    grade_label: Optional[str] = None,
+    language: Optional[str] = None,
     duration_sec: float = 4.2,
     blocking: bool = False,
 ) -> bool:
@@ -75,7 +88,7 @@ def show_windows_toast(
     clean_sub = _clean(subtitle, 120)
     clean_hdr = _clean(header, 48) or "Trophy Unlocked"
     accent = _colorref_for_grade(grade)
-    badge = _grade_badge(grade)
+    badge = _clean(grade_label, 24) if grade_label else _grade_badge(grade, language)
     if isinstance(duration_sec, bool) or not isinstance(duration_sec, (int, float)) or not math.isfinite(duration_sec):
         hold = 4.2
     else:

@@ -147,6 +147,8 @@ function makeMockEl(tag) {
 const mockHead = makeMockEl('head');
 const mockBody = makeMockEl('body');
 
+const registeredIntervals = new Map();
+let nextIntervalId = 1;
 const sandbox = {
   window: {
     SP_REACT: React,
@@ -191,8 +193,12 @@ const sandbox = {
   // Accelerate 500ms polling sleep inside UpdateRow without slowing E2E tests
   setTimeout: (fn, ms, ...args) => setTimeout(fn, Math.min(Number(ms) || 0, 10), ...args),
   clearTimeout,
-  setInterval: () => 0,
-  clearInterval() {},
+  setInterval: (fn, ms) => {
+    const id = nextIntervalId++;
+    registeredIntervals.set(id, { fn, ms });
+    return id;
+  },
+  clearInterval: id => { registeredIntervals.delete(id); },
   Promise,
   URL,
   Map,
@@ -679,6 +685,40 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   E.dispatchLiveTrophyToast({ name: 'First Steps', desc: 'Ready', grade: 'gold', header: 'Trophy Unlocked', win_shown: false });
   if (countDomToasts() !== 1) {
     throw new Error('Expected exactly 1 fallback DOM toast, got ' + countDomToasts());
+  }
+
+  // 12. VERIFY-R11 #1: assembled PC bundle registers startTrophyToastPoller() on mount,
+  //     ticks poll_trophy_toasts, updates sourceListeners & DOM (when win_shown=false), and stops on unload.
+  clearDomToasts();
+  let pollRpcCalls = 0;
+  let pollerRefreshes = 0;
+  const pollerListener = () => { pollerRefreshes++; };
+  E.sourceListeners.add(pollerListener);
+  rpcHandler = (method) => {
+    if (method === 'poll_trophy_toasts') {
+      pollRpcCalls++;
+      return [{ id: '99', name: 'Live Polled Trophy', desc: 'From PC poller', grade: 'platinum', header: 'Trophy Unlocked', win_shown: false }];
+    }
+    return {};
+  };
+  for (const entry of registeredIntervals.values()) {
+    try { await entry.fn(); } catch {}
+  }
+  await flush();
+  E.sourceListeners.delete(pollerListener);
+  if (pollRpcCalls < 1) {
+    throw new Error(`PC bundle did not invoke poll_trophy_toasts on registered intervals (count=${registeredIntervals.size})`);
+  }
+  if (pollerRefreshes < 1) {
+    throw new Error('PC bundle trophy poller did not notify sourceListeners on new trophy');
+  }
+  if (countDomToasts() !== 1) {
+    throw new Error('PC bundle trophy poller did not render fallback DOM toast when win_shown=false, got ' + countDomToasts());
+  }
+  const intervalsBeforeUnload = registeredIntervals.size;
+  sandbox.window.__ghPC.unload();
+  if (registeredIntervals.size >= intervalsBeforeUnload) {
+    throw new Error(`PC bundle unload did not clear trophy poller interval (${intervalsBeforeUnload} -> ${registeredIntervals.size})`);
   }
 
   console.log('PC_BUNDLE_E2E_OK');
