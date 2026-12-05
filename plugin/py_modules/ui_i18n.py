@@ -83,6 +83,7 @@ I18N = {
         "emu_save_detail_label": "Детали сейва",
         "session_recap_prefix": "В прошлый раз: {summary}",
         "session_delta_ach": "+{n} достиж.",
+        "session_delta_ach_one": "+1 достиж.",
     },
     "en": {
         "months": ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"),
@@ -154,6 +155,7 @@ I18N = {
         "emu_save_detail_label": "Save detail",
         "session_recap_prefix": "Last session: {summary}",
         "session_delta_ach": "+{n} ach.",
+        "session_delta_ach_one": "+1 ach.",
     },
     "uk": {
         "months": ("січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"),
@@ -225,6 +227,7 @@ I18N = {
         "emu_save_detail_label": "Деталі сейву",
         "session_recap_prefix": "Минулого разу: {summary}",
         "session_delta_ach": "+{n} досягн.",
+        "session_delta_ach_one": "+1 досягн.",
     },
     "de": {
         "months": ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"),
@@ -296,6 +299,7 @@ I18N = {
         "emu_save_detail_label": "Speicherdetails",
         "session_recap_prefix": "Letzte Sitzung: {summary}",
         "session_delta_ach": "+{n} Erfolge",
+        "session_delta_ach_one": "+1 Erfolg",
     },
     "es": {
         "months": ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"),
@@ -367,6 +371,7 @@ I18N = {
         "emu_save_detail_label": "Detalle",
         "session_recap_prefix": "Última sesión: {summary}",
         "session_delta_ach": "+{n} logros",
+        "session_delta_ach_one": "+1 logro",
     },
     "pt-br": {
         "months": ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"),
@@ -438,6 +443,7 @@ I18N = {
         "emu_save_detail_label": "Detalhes do save",
         "session_recap_prefix": "Última sessão: {summary}",
         "session_delta_ach": "+{n} conquistas",
+        "session_delta_ach_one": "+1 conquista",
     },
     "zh-cn": {
         "months": ("1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"),
@@ -509,6 +515,7 @@ I18N = {
         "emu_save_detail_label": "存档详情",
         "session_recap_prefix": "上次游玩：{summary}",
         "session_delta_ach": "+{n} 成就",
+        "session_delta_ach_one": "+1 成就",
     },
 }
 

@@ -330,6 +330,8 @@ class LiveTrophyToastTests(unittest.TestCase):
         self.assertIn("trophy_toast_enabled", seg)
         self.assertIn("trophy_sound_enabled", seg)
         self.assertIn("ra_enabled", seg)
+        # Native Decky Gamescope toast includes trophy badge & localized grade label (VERIFY-R9 #8b)
+        self.assertIn("TROPHY_GRADE_KEYS[ev.grade]", seg)
 
         bp_js = (ROOT / "pc" / "bp_public_settings.js").read_text(encoding="utf-8")
         self.assertIn("TrophySettingsControls", bp_js)

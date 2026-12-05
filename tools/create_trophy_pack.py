@@ -42,11 +42,18 @@ def cmd_init(appid: int, title: str, data_dir: Path, overwrite: bool = False) ->
     if _is_unsafe_path(data_dir):
         print("Error: unsafe data directory", file=sys.stderr)
         return 1
+    if data_dir.exists() and not data_dir.is_dir():
+        print("Error: data directory path is not a directory", file=sys.stderr)
+        return 1
     tdir = data_dir / "trophies"
     if _is_unsafe_path(tdir, data_dir):
         print("Error: unsafe trophies directory", file=sys.stderr)
         return 1
-    tdir.mkdir(parents=True, exist_ok=True)
+    try:
+        tdir.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        print("Error: cannot create trophies directory", file=sys.stderr)
+        return 1
     dest = tdir / f"{appid}.json"
     if _is_unsafe_path(dest, data_dir):
         print("Error: unsafe pack path", file=sys.stderr)
@@ -89,15 +96,21 @@ def cmd_init(appid: int, title: str, data_dir: Path, overwrite: bool = False) ->
         ],
     }
     payload = (json.dumps(pack, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-    fd, tmp_name = tempfile.mkstemp(prefix=".trophy_pack.", suffix=".tmp", dir=str(tdir))
-    tmp = Path(tmp_name)
+    tmp: Path | None = None
     try:
+        fd, tmp_name = tempfile.mkstemp(prefix=".trophy_pack.", suffix=".tmp", dir=str(tdir))
+        tmp = Path(tmp_name)
         with os.fdopen(fd, "wb") as fh:
             fh.write(payload)
         os.replace(str(tmp), str(dest))
-    except Exception:
-        tmp.unlink(missing_ok=True)
-        raise
+    except OSError:
+        if tmp is not None:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+        print("Error: cannot write trophy pack file", file=sys.stderr)
+        return 1
     print(f"Created trophy pack: {dest}")
     return 0
 
@@ -182,11 +195,37 @@ def cmd_unlock(appid: int, trophy_id: str, data_dir: Path, timestamp: int | None
     if _is_unsafe_path(data_dir):
         print("Error: unsafe data directory", file=sys.stderr)
         return 1
+    if data_dir.exists() and not data_dir.is_dir():
+        print("Error: data directory path is not a directory", file=sys.stderr)
+        return 1
     tdir = data_dir / "trophies"
     if _is_unsafe_path(tdir, data_dir):
         print("Error: unsafe trophies directory", file=sys.stderr)
         return 1
-    tdir.mkdir(parents=True, exist_ok=True)
+    try:
+        tdir.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        print("Error: cannot create trophies directory", file=sys.stderr)
+        return 1
+    pack_path = tdir / f"{appid}.json"
+    if not force:
+        if not pack_path.is_file() or _is_unsafe_path(pack_path, data_dir):
+            print(f"Error: trophy pack {pack_path.name} not found (run 'init' first or pass --force)", file=sys.stderr)
+            return 1
+        try:
+            pack_doc = json.loads(bounded_read_bytes(pack_path, max_bytes=lt._MAX_PACK_BYTES).decode("utf-8"))
+        except (OSError, ValueError, UnicodeDecodeError):
+            print(f"Error: could not read trophy pack {pack_path.name}", file=sys.stderr)
+            return 1
+        raw_items = pack_doc.get("items") or pack_doc.get("all") if isinstance(pack_doc, dict) else None
+        known_ids = {
+            str(item.get("id", "")).strip()
+            for item in (raw_items if isinstance(raw_items, list) else [])
+            if isinstance(item, dict)
+        }
+        if tid not in known_ids:
+            print(f"Error: trophy_id '{tid}' not found in {pack_path.name} (pass --force to override)", file=sys.stderr)
+            return 1
     log_path = tdir / f"{appid}.log"
     if _is_unsafe_path(log_path, data_dir):
         print("Error: unsafe log path", file=sys.stderr)
@@ -200,8 +239,23 @@ def cmd_unlock(appid: int, trophy_id: str, data_dir: Path, timestamp: int | None
         if tid in existing:
             print(f"Already unlocked: {tid}")
             return 0
-    with log_path.open("a", encoding="utf-8", newline="\n") as fh:
-        fh.write(f"{tid}\t{ts}\n")
+    try:
+        needs_nl = False
+        if log_path.is_file():
+            try:
+                raw_tail = bounded_read_bytes(log_path, max_bytes=lt._MAX_LOG_BYTES)
+                if raw_tail and not raw_tail.endswith(b"\n"):
+                    needs_nl = True
+            except ValueError:
+                print("Error: unlock log exceeds size limit", file=sys.stderr)
+                return 1
+        with log_path.open("a", encoding="utf-8", newline="\n") as fh:
+            if needs_nl:
+                fh.write("\n")
+            fh.write(f"{tid}\t{ts}\n")
+    except OSError:
+        print("Error: cannot write unlock log", file=sys.stderr)
+        return 1
     print(f"Unlocked trophy {tid} for appid {appid} at {ts}")
     return 0
 

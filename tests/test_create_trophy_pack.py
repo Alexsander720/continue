@@ -82,6 +82,40 @@ class CreateTrophyPackCliTests(unittest.TestCase):
             )
             self.assertNotEqual(r_neg.returncode, 0)
 
+            # 6. Regression (VERIFY-R9 #3): unknown trophy_id rejected without --force; missing trailing \n in log does NOT corrupt old unlock
+            r_unk = subprocess.run(
+                [sys.executable, "-B", str(CLI), "unlock", "3100001", "zzz", "--data-dir", str(data)],
+                capture_output=True, text=True, timeout=60,
+            )
+            self.assertNotEqual(r_unk.returncode, 0)
+            self.assertIn("not found", r_unk.stderr)
+
+            log_path = data / "trophies" / "3100001.log"
+            log_path.write_bytes(b"1\t1700000000")  # no trailing newline
+            r_no_nl = subprocess.run(
+                [sys.executable, "-B", str(CLI), "unlock", "3100001", "2", "--data-dir", str(data), "--timestamp", "1700000500"],
+                capture_output=True, text=True, timeout=60,
+            )
+            self.assertEqual(r_no_nl.returncode, 0, r_no_nl.stderr)
+            parsed_log = lt.parse_unlock_log(log_path.read_bytes())
+            self.assertEqual(parsed_log.get("1"), 1700000000)
+            self.assertEqual(parsed_log.get("2"), 1700000500)
+
+            # 7. Regression (VERIFY-R9 #6): --data-dir pointing to an existing file returns clean rc=1 (no Python traceback)
+            not_a_dir = data / "regular_file.txt"
+            not_a_dir.write_text("hi", encoding="utf-8")
+            for args in (
+                ["init", "3100002", "--data-dir", str(not_a_dir)],
+                ["unlock", "3100002", "1", "--data-dir", str(not_a_dir)],
+            ):
+                r_file = subprocess.run(
+                    [sys.executable, "-B", str(CLI), *args],
+                    capture_output=True, text=True, timeout=60,
+                )
+                self.assertEqual(r_file.returncode, 1)
+                self.assertNotIn("Traceback", r_file.stderr)
+                self.assertIn("Error:", r_file.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

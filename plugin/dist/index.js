@@ -1174,13 +1174,13 @@ Object.assign(I18N["de"], {trophy_alerts_title:"Trophäen & Erfolge (Non-Steam /
 Object.assign(I18N["es"], {trophy_alerts_title:"Trofeos y logros (Non-Steam / emuladores)",trophy_toast_enabled:"Alertas de trofeos en juego",trophy_sound_enabled:"Sonido de trofeo (sonido de Steam)",trophy_test_btn:"Probar alerta",trophy_test_sent:"Alerta de prueba enviada",ra_toggle_label:"RetroAchievements (opcional)",ra_user_label:"Usuario de RetroAchievements",ra_key_label:"Clave API web de RetroAchievements",ra_saved_msg:"Credenciales de RetroAchievements guardadas",ra_err_msg:"Comprueba el usuario y la clave API"});
 Object.assign(I18N["pt-br"], {trophy_alerts_title:"Troféus e conquistas (Non-Steam / emuladores)",trophy_toast_enabled:"Alertas de troféu no jogo",trophy_sound_enabled:"Som de troféu (som do Steam)",trophy_test_btn:"Testar alerta",trophy_test_sent:"Alerta de teste enviado",ra_toggle_label:"RetroAchievements (opcional)",ra_user_label:"Usuário do RetroAchievements",ra_key_label:"Chave API Web do RetroAchievements",ra_saved_msg:"Credenciais do RetroAchievements salvas",ra_err_msg:"Verifique usuário e chave API"});
 Object.assign(I18N["zh-cn"], {trophy_alerts_title:"奖杯与成就（非 Steam / 模拟器）",trophy_toast_enabled:"游戏内奖杯弹窗提醒",trophy_sound_enabled:"奖杯解锁提示音（Steam 原声）",trophy_test_btn:"测试奖杯提醒",trophy_test_sent:"已发送测试奖杯提醒",ra_toggle_label:"RetroAchievements（可选开启）",ra_user_label:"RetroAchievements 用户名",ra_key_label:"RetroAchievements Web API 密钥",ra_saved_msg:"RetroAchievements 凭据已保存",ra_err_msg:"请检查用户名和 API 密钥"});
-Object.assign(I18N["en"], {non_steam_link_title:"Non-Steam & Emulator Link",non_steam_emu_label:"Emulator",non_steam_emu_auto:"Auto / Built-in reader",non_steam_tid_label:"TitleID / Serial (optional)",non_steam_ra_label:"RetroAchievements Game ID (optional)",non_steam_save_btn:"Save link",non_steam_clear_btn:"Clear link",non_steam_saved_msg:"Game link updated",non_steam_err_msg:"Check TitleID or Game ID",community_import_btn:"Import Community JSON Reader",community_import_ok:"Community reader installed!",community_import_none:"Place <appid>.json in Downloads first."});
-Object.assign(I18N["ru"], {non_steam_link_title:"Связь Non-Steam и эмулятора",non_steam_emu_label:"Эмулятор",non_steam_emu_auto:"Авто / встроенный ридер",non_steam_tid_label:"TitleID / код игры (опционально)",non_steam_ra_label:"RetroAchievements Game ID (опционально)",non_steam_save_btn:"Сохранить связь",non_steam_clear_btn:"Сбросить связь",non_steam_saved_msg:"Связь игры обновлена",non_steam_err_msg:"Проверьте TitleID или Game ID",community_import_btn:"Импорт Community JSON-ридера",community_import_ok:"Community-ридер установлен!",community_import_none:"Сначала положите <appid>.json в Загрузки."});
-Object.assign(I18N["uk"], {non_steam_link_title:"Зв'язок Non-Steam та емулятора",non_steam_emu_label:"Емулятор",non_steam_emu_auto:"Авто / вбудований рідер",non_steam_tid_label:"TitleID / код гри (опційно)",non_steam_ra_label:"RetroAchievements Game ID (опційно)",non_steam_save_btn:"Зберегти зв'язок",non_steam_clear_btn:"Скинути зв'язок",non_steam_saved_msg:"Зв'язок гри оновлено",non_steam_err_msg:"Перевірте TitleID або Game ID",community_import_btn:"Імпорт Community JSON-рідера",community_import_ok:"Community-рідер встановлено!",community_import_none:"Спочатку покладіть <appid>.json у Завантаження."});
-Object.assign(I18N["de"], {non_steam_link_title:"Non-Steam- & Emulator-Verknüpfung",non_steam_emu_label:"Emulator",non_steam_emu_auto:"Auto / Eingebauter Reader",non_steam_tid_label:"TitleID / Seriennummer (optional)",non_steam_ra_label:"RetroAchievements-Spiel-ID (optional)",non_steam_save_btn:"Verknüpfung speichern",non_steam_clear_btn:"Verknüpfung löschen",non_steam_saved_msg:"Spielverknüpfung aktualisiert",non_steam_err_msg:"TitleID oder Spiel-ID prüfen",community_import_btn:"Community-JSON-Reader importieren",community_import_ok:"Community-Reader installiert!",community_import_none:"Zuerst <appid>.json in Downloads ablegen."});
-Object.assign(I18N["es"], {non_steam_link_title:"Vínculo Non-Steam y emulador",non_steam_emu_label:"Emulador",non_steam_emu_auto:"Auto / lector integrado",non_steam_tid_label:"TitleID / código (opcional)",non_steam_ra_label:"ID de juego RetroAchievements (opcional)",non_steam_save_btn:"Guardar vínculo",non_steam_clear_btn:"Borrar vínculo",non_steam_saved_msg:"Vínculo actualizado",non_steam_err_msg:"Comprueba el TitleID o Game ID",community_import_btn:"Importar lector JSON comunitario",community_import_ok:"¡Lector comunitario instalado!",community_import_none:"Coloca <appid>.json en Descargas primero."});
-Object.assign(I18N["pt-br"], {non_steam_link_title:"Vínculo Non-Steam e emulador",non_steam_emu_label:"Emulador",non_steam_emu_auto:"Auto / leitor integrado",non_steam_tid_label:"TitleID / código (opcional)",non_steam_ra_label:"ID do jogo RetroAchievements (opcional)",non_steam_save_btn:"Salvar vínculo",non_steam_clear_btn:"Limpar vínculo",non_steam_saved_msg:"Vínculo atualizado",non_steam_err_msg:"Verifique o TitleID ou Game ID",community_import_btn:"Importar leitor JSON da comunidade",community_import_ok:"Leitor da comunidade instalado!",community_import_none:"Coloque <appid>.json em Downloads primeiro."});
-Object.assign(I18N["zh-cn"], {non_steam_link_title:"非 Steam 与模拟器关联",non_steam_emu_label:"模拟器",non_steam_emu_auto:"自动 / 内置解析器",non_steam_tid_label:"TitleID / 编号（可选）",non_steam_ra_label:"RetroAchievements 游戏 ID（可选）",non_steam_save_btn:"保存关联",non_steam_clear_btn:"清除关联",non_steam_saved_msg:"游戏关联已更新",non_steam_err_msg:"请检查 TitleID 或游戏 ID",community_import_btn:"导入社区 JSON 解析器",community_import_ok:"社区解析器已安装！",community_import_none:"请先将 <appid>.json 放入下载目录。"});
+Object.assign(I18N["en"], {non_steam_link_title:"Non-Steam & Emulator Link",non_steam_emu_label:"Emulator",non_steam_emu_auto:"Auto / Built-in reader",non_steam_emu_custom:"Custom Emulator",non_steam_custom_dirs_label:"Custom save folder (absolute path)",non_steam_custom_add_btn:"Add save folder",non_steam_custom_clear_btn:"Clear custom folders",non_steam_custom_dirs_empty:"No custom save folders configured",non_steam_custom_dirs_err:"Folder must exist and be an absolute path",non_steam_tid_label:"TitleID / Serial (optional)",non_steam_ra_label:"RetroAchievements Game ID (optional)",non_steam_save_btn:"Save link",non_steam_clear_btn:"Clear link",non_steam_saved_msg:"Game link updated",non_steam_err_msg:"Check TitleID or Game ID",community_import_btn:"Import Community JSON Reader",community_import_ok:"Community reader installed!",community_import_none:"Place <appid>.json in Downloads first."});
+Object.assign(I18N["ru"], {non_steam_link_title:"Связь Non-Steam и эмулятора",non_steam_emu_label:"Эмулятор",non_steam_emu_auto:"Авто / встроенный ридер",non_steam_emu_custom:"Свой эмулятор",non_steam_custom_dirs_label:"Папка сохранений (абсолютный путь)",non_steam_custom_add_btn:"Добавить папку сейвов",non_steam_custom_clear_btn:"Очистить папки",non_steam_custom_dirs_empty:"Папки своего эмулятора не заданы",non_steam_custom_dirs_err:"Укажите существующую абсолютную папку",non_steam_tid_label:"TitleID / код игры (опционально)",non_steam_ra_label:"RetroAchievements Game ID (опционально)",non_steam_save_btn:"Сохранить связь",non_steam_clear_btn:"Сбросить связь",non_steam_saved_msg:"Связь игры обновлена",non_steam_err_msg:"Проверьте TitleID или Game ID",community_import_btn:"Импорт Community JSON-ридера",community_import_ok:"Community-ридер установлен!",community_import_none:"Сначала положите <appid>.json в Загрузки."});
+Object.assign(I18N["uk"], {non_steam_link_title:"Зв'язок Non-Steam та емулятора",non_steam_emu_label:"Емулятор",non_steam_emu_auto:"Авто / вбудований рідер",non_steam_emu_custom:"Власний емулятор",non_steam_custom_dirs_label:"Тека збережень (абсолютний шлях)",non_steam_custom_add_btn:"Додати теку сейвів",non_steam_custom_clear_btn:"Очистити теки",non_steam_custom_dirs_empty:"Теки власного емулятора не задані",non_steam_custom_dirs_err:"Вкажіть існуючу абсолютну теку",non_steam_tid_label:"TitleID / код гри (опційно)",non_steam_ra_label:"RetroAchievements Game ID (опційно)",non_steam_save_btn:"Зберегти зв'язок",non_steam_clear_btn:"Скинути зв'язок",non_steam_saved_msg:"Зв'язок гри оновлено",non_steam_err_msg:"Перевірте TitleID або Game ID",community_import_btn:"Імпорт Community JSON-рідера",community_import_ok:"Community-рідер встановлено!",community_import_none:"Спочатку покладіть <appid>.json у Завантаження."});
+Object.assign(I18N["de"], {non_steam_link_title:"Non-Steam- & Emulator-Verknüpfung",non_steam_emu_label:"Emulator",non_steam_emu_auto:"Auto / Eingebauter Reader",non_steam_emu_custom:"Eigener Emulator",non_steam_custom_dirs_label:"Speicherordner (absoluter Pfad)",non_steam_custom_add_btn:"Speicherordner hinzufügen",non_steam_custom_clear_btn:"Ordner löschen",non_steam_custom_dirs_empty:"Keine eigenen Speicherordner konfiguriert",non_steam_custom_dirs_err:"Ordner muss existieren (absoluter Pfad)",non_steam_tid_label:"TitleID / Seriennummer (optional)",non_steam_ra_label:"RetroAchievements-Spiel-ID (optional)",non_steam_save_btn:"Verknüpfung speichern",non_steam_clear_btn:"Verknüpfung löschen",non_steam_saved_msg:"Spielverknüpfung aktualisiert",non_steam_err_msg:"TitleID oder Spiel-ID prüfen",community_import_btn:"Community-JSON-Reader importieren",community_import_ok:"Community-Reader installiert!",community_import_none:"Zuerst <appid>.json in Downloads ablegen."});
+Object.assign(I18N["es"], {non_steam_link_title:"Vínculo Non-Steam y emulador",non_steam_emu_label:"Emulador",non_steam_emu_auto:"Auto / lector integrado",non_steam_emu_custom:"Emulador personalizado",non_steam_custom_dirs_label:"Carpeta de guardados (ruta absoluta)",non_steam_custom_add_btn:"Añadir carpeta",non_steam_custom_clear_btn:"Limpiar carpetas",non_steam_custom_dirs_empty:"Sin carpetas personalizadas",non_steam_custom_dirs_err:"La carpeta debe existir y ser ruta absoluta",non_steam_tid_label:"TitleID / código (opcional)",non_steam_ra_label:"ID de juego RetroAchievements (opcional)",non_steam_save_btn:"Guardar vínculo",non_steam_clear_btn:"Borrar vínculo",non_steam_saved_msg:"Vínculo actualizado",non_steam_err_msg:"Comprueba el TitleID o Game ID",community_import_btn:"Importar lector JSON comunitario",community_import_ok:"¡Lector comunitario instalado!",community_import_none:"Coloca <appid>.json en Descargas primero."});
+Object.assign(I18N["pt-br"], {non_steam_link_title:"Vínculo Non-Steam e emulador",non_steam_emu_label:"Emulador",non_steam_emu_auto:"Auto / leitor integrado",non_steam_emu_custom:"Emulador personalizado",non_steam_custom_dirs_label:"Pasta de saves (caminho absoluto)",non_steam_custom_add_btn:"Adicionar pasta",non_steam_custom_clear_btn:"Limpar pastas",non_steam_custom_dirs_empty:"Nenhuma pasta personalizada",non_steam_custom_dirs_err:"A pasta precisa existir e ser caminho absoluto",non_steam_tid_label:"TitleID / código (opcional)",non_steam_ra_label:"ID do jogo RetroAchievements (opcional)",non_steam_save_btn:"Salvar vínculo",non_steam_clear_btn:"Limpar vínculo",non_steam_saved_msg:"Vínculo atualizado",non_steam_err_msg:"Verifique o TitleID ou Game ID",community_import_btn:"Importar leitor JSON da comunidade",community_import_ok:"Leitor da comunidade instalado!",community_import_none:"Coloque <appid>.json em Downloads primeiro."});
+Object.assign(I18N["zh-cn"], {non_steam_link_title:"非 Steam 与模拟器关联",non_steam_emu_label:"模拟器",non_steam_emu_auto:"自动 / 内置解析器",non_steam_emu_custom:"自定义模拟器",non_steam_custom_dirs_label:"存档目录（绝对路径）",non_steam_custom_add_btn:"添加存档目录",non_steam_custom_clear_btn:"清空自定义目录",non_steam_custom_dirs_empty:"尚未配置自定义存档目录",non_steam_custom_dirs_err:"目录必须存在且为绝对路径",non_steam_tid_label:"TitleID / 编号（可选）",non_steam_ra_label:"RetroAchievements 游戏 ID（可选）",non_steam_save_btn:"保存关联",non_steam_clear_btn:"清除关联",non_steam_saved_msg:"游戏关联已更新",non_steam_err_msg:"请检查 TitleID 或游戏 ID",community_import_btn:"导入社区 JSON 解析器",community_import_ok:"社区解析器已安装！",community_import_none:"请先将 <appid>.json 放入下载目录。"});
 // I18N_END
 Object.assign(I18N["en"], {"sh2_vital_fine":"Fine","sh2_vital_caution":"Caution","sh2_vital_danger":"Danger","sh2_vital_critical":"Critical","sh2_vital_unknown":"Unknown","sh2_condition_label":"Condition","sh2_dossier_label":"Survival Dossier","sh2_vitals_tab":"Vitals & Combat","sh2_pocket_tab":"Pocket & Archive","sh2_diff_unknown":"—","sh2_health_label":"Health","sh2_drinks_label":"Drinks","sh2_syringes_label":"Syringes","sh2_combat_diff_label":"Combat diff.","sh2_puzzle_diff_label":"Puzzle diff.","sh2_weapons_label":"Weapons","sh2_ammo_label":"Loose ammo","sh2_pocket_label":"Pocket","sh2_photos_label":"Polaroids","sh2_memos_label":"Memos","sh2_maps_label":"Maps","sh2_glimpses_label":"Glimpses","sh2_kills_label":"Kills","sh2_distance_label":"Distance"});
 Object.assign(I18N["ru"], {"sh2_vital_fine":"Норма","sh2_vital_caution":"Осторожно","sh2_vital_danger":"Опасно","sh2_vital_critical":"Критично","sh2_vital_unknown":"Неизвестно","sh2_condition_label":"Состояние","sh2_dossier_label":"Досье выжившего","sh2_vitals_tab":"Состояние и бой","sh2_pocket_tab":"Карманы и архив","sh2_diff_unknown":"—","sh2_health_label":"Здоровье","sh2_drinks_label":"Напитки","sh2_syringes_label":"Шприцы","sh2_combat_diff_label":"Боевой","sh2_puzzle_diff_label":"Загадки","sh2_weapons_label":"Оружие","sh2_ammo_label":"Патроны","sh2_pocket_label":"Карманы","sh2_photos_label":"Поляроиды","sh2_memos_label":"Записки","sh2_maps_label":"Карты","sh2_glimpses_label":"Взгляды","sh2_kills_label":"Убийства","sh2_distance_label":"Путь"});
@@ -2279,8 +2279,10 @@ function dispatchLiveTrophyToast(ev) {
       || window.__DECKY_SECRET_INTERNALS?.toaster?.toast
       || window.toaster?.toast;
     if (typeof deckyToast === "function") {
+      const gKey = TROPHY_GRADE_KEYS[ev.grade];
+      const gLbl = gKey ? String(t(gKey)).toUpperCase() : "";
       deckyToast({
-        title: String(ev.name),
+        title: gLbl ? `🏆 ${gLbl} · ${String(ev.name)}` : `🏆 ${String(ev.name)}`,
         body: String(ev.desc || ev.header || ""),
         duration: 4500,
         sound: -1,
@@ -2371,7 +2373,7 @@ const NON_STEAM_EMU_OPTIONS = [
   { data: "pcsx2", label: "PCSX2 (PS2)" },
   { data: "dolphin", label: "Dolphin" },
   { data: "retroarch", label: "RetroArch" },
-  { data: "custom", label: "Custom Emulator" },
+  { data: "custom", labelKey: "non_steam_emu_custom" },
 ];
 function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
   useLanguage();
@@ -2382,6 +2384,8 @@ function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
   const [emu, setEmu] = useState("");
   const [tid, setTid] = useState("");
   const [raId, setRaId] = useState("");
+  const [customDir, setCustomDir] = useState("");
+  const [customNames, setCustomNames] = useState([]);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [isErr, setIsErr] = useState(false);
@@ -2403,8 +2407,46 @@ function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [aid, isNonSteam, name, validAid]);
+  useEffect(() => {
+    if (!open || emu !== "custom") return;
+    let cancelled = false;
+    call("get_custom_emu_roots").then(r => {
+      if (cancelled || !mounted.current || !r?.ok) return;
+      setCustomNames(Array.isArray(r.names) ? r.names : []);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [open, emu]);
   if (!validAid) return null;
   const emuOpts = NON_STEAM_EMU_OPTIONS.map(o => ({ data: o.data, label: o.label || t(o.labelKey) }));
+  const addCustomFolder = async () => {
+    if (busy || !customDir.trim()) return;
+    setBusy(true); setStatus(""); setIsErr(false);
+    try {
+      const r = await call("set_custom_emu_roots", [customDir.trim()], true);
+      if (!mounted.current) return;
+      if (r?.ok) {
+        setCustomDir("");
+        setCustomNames(Array.isArray(r.names) ? r.names : []);
+        setStatus(t("non_steam_saved_msg"));
+        sourceListeners.forEach(f => { try { f(aid); } catch {} });
+      } else { setIsErr(true); setStatus(t("non_steam_custom_dirs_err")); }
+    } catch { if (mounted.current) { setIsErr(true); setStatus(t("non_steam_custom_dirs_err")); } }
+    finally { if (mounted.current) setBusy(false); }
+  };
+  const clearCustomFolders = async () => {
+    if (busy) return;
+    setBusy(true); setStatus(""); setIsErr(false);
+    try {
+      const r = await call("set_custom_emu_roots", [], false);
+      if (!mounted.current) return;
+      if (r?.ok) {
+        setCustomNames([]);
+        setStatus(t("non_steam_saved_msg"));
+        sourceListeners.forEach(f => { try { f(aid); } catch {} });
+      } else { setIsErr(true); setStatus(t("non_steam_custom_dirs_err")); }
+    } catch { if (mounted.current) { setIsErr(true); setStatus(t("non_steam_custom_dirs_err")); } }
+    finally { if (mounted.current) setBusy(false); }
+  };
   const saveLink = async () => {
     if (busy) return;
     setBusy(true); setStatus(""); setIsErr(false);
@@ -2460,6 +2502,12 @@ function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
     open ? h("div", { style: { marginTop: "6px" } },
       h(DFL.DropdownItem, { label: t("non_steam_emu_label"), rgOptions: emuOpts, selectedOption: emu, disabled: busy,
         onChange: o => setEmu(String(o?.data ?? "")) }),
+      emu === "custom" ? h("div", { style: { margin: "6px 0", padding: "6px 8px", borderRadius: "6px", background: "rgba(255,255,255,.04)" } },
+        h("div", { style: { fontSize: "11px", color: "#9fb0c2", marginBottom: "4px" } },
+          customNames.length ? customNames.join(", ") : t("non_steam_custom_dirs_empty")),
+        field(t("non_steam_custom_dirs_label"), customDir, setCustomDir, 400),
+        h(DFL.ButtonItem, { layout: "below", disabled: busy || !customDir.trim(), onClick: addCustomFolder }, t("non_steam_custom_add_btn")),
+        customNames.length ? h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: clearCustomFolders }, t("non_steam_custom_clear_btn")) : null) : null,
       field(t("non_steam_tid_label"), tid, setTid, 32),
       field(t("non_steam_ra_label"), raId, setRaId, 12),
       h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: saveLink }, t("non_steam_save_btn")),

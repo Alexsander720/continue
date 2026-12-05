@@ -102,7 +102,7 @@ def format_recap(
         parts.append("+" + _format_minutes_delta(d_min))
     d_ach = entry.get("delta_ach")
     if show_ach and isinstance(d_ach, int) and d_ach > 0:
-        parts.append(t("session_delta_ach", n=d_ach))
+        parts.append(t("session_delta_ach_one") if d_ach == 1 else t("session_delta_ach", n=d_ach))
     prev_p = _clean_place(entry.get("prev_place"))
     cur_p = _clean_place(entry.get("place"))
     if show_place and prev_p and cur_p and prev_p != cur_p:

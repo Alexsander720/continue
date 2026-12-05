@@ -1329,7 +1329,7 @@ class Plugin:
         except (ValueError, TypeError, OSError):
             return {"ok": False, "error": "read_failed"}
 
-    async def set_custom_emu_roots(self, roots=None):
+    async def set_custom_emu_roots(self, roots=None, append=False):
         """Validate and atomically store custom emulator save root directories."""
         if roots is None:
             roots = []
@@ -1338,7 +1338,7 @@ class Plugin:
         try:
             import emulator_saves
             return await asyncio.get_running_loop().run_in_executor(
-                None, lambda: emulator_saves.save_custom_emu_roots(DATA, roots)
+                None, lambda: emulator_saves.save_custom_emu_roots(DATA, roots, append=bool(append))
             )
         except (ValueError, TypeError, OSError):
             return {"ok": False, "error": "save_failed"}

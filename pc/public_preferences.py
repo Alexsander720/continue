@@ -482,7 +482,7 @@ def filter_card(card: Any, preferences: Any = None) -> Any:
                         if " → " in s:
                             if show_story:
                                 kept_segs.append(s)
-                        elif re.fullmatch(r"\+\d+\s*(?:ach\.?|достиж\.?|досягн\.?|Erfolge|logros|conquistas|成就)", s, re.IGNORECASE):
+                        elif re.fullmatch(r"\+\d+\s*(?:ach\.?|достиж\.?|досягн\.?|Erfolge?|logros?|conquistas?|成就)", s, re.IGNORECASE):
                             if show_ach:
                                 kept_segs.append(s)
                         elif re.match(r"^\+\d+\s*(?:h|min|ч|мин|год|хв|Std\.?|Min\.?|小时|分钟)(?:\s|$)", s, re.IGNORECASE):
