@@ -213,7 +213,7 @@ sandbox.window.webpackChunksteamui.push = ([, , fn]) => fn(reqFn);
 const tailIdx = bundleCode.lastIndexOf('})();');
 if (tailIdx < 0) throw new Error('Expected IIFE closing })();');
 const instrumented = bundleCode.slice(0, tailIdx)
-  + '\n;window.__E2E__ = { I18N, PC_SETTINGS_TEXT, PC_SETTINGS_CSS, DM_TEXT, __pcSettingsStyle, psText, t, NoteEditor, ProfileSyncControls, UpdateRow, CardLayoutEditor, CustomCardFactEditor, TekkenWavuSettings, ArtPicker, NonSteamAndCommunityControls, TrophySettingsControls, PcSettings, PcSettingsButton, QamContent, DeckMusicSection, enablePcMusic, bgListeners, settingsListeners, pdbPrefs, getBrightBarOn: () => brightBarOn, dispatchLiveTrophyToast, sourceListeners, LANGUAGE };\n'
+  + '\n;window.__E2E__ = { I18N, PC_SETTINGS_TEXT, PC_SETTINGS_CSS, DM_TEXT, __pcSettingsStyle, psText, t, NoteEditor, ProfileSyncControls, UpdateRow, CardLayoutEditor, CustomCardFactEditor, TekkenWavuSettings, ArtPicker, MusicPicker, NonSteamAndCommunityControls, TrophySettingsControls, PcSettings, PcSettingsButton, QamContent, DeckMusicSection, enablePcMusic, bgListeners, settingsListeners, pdbPrefs, pdbGet, pdbCache, hero4k, pcHeroCache, pcHeroOriginals, pcResetHeroCacheForSfw, sfwSuppressed, sfwRememberMetadata, setPluginSettings: s => { pluginSettings = s; }, getBrightBarOn: () => brightBarOn, dispatchLiveTrophyToast, sourceListeners, LANGUAGE };\n'
   + bundleCode.slice(tailIdx);
 vm.runInNewContext(instrumented, sandbox);
 
@@ -756,6 +756,47 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   if (countDomToasts() !== 1) {
     throw new Error('PC bundle trophy poller did not render fallback DOM toast when win_shown=false, got ' + countDomToasts());
   }
+
+  // 12b. Regression (VERIFY-R16 #6): enabling sfw_mode (while mounted) clears pcHeroCache/pdbCache and restores original hero img.src
+  const origHeroSrc = 'https://steamloopback.host/assets/999180/library_hero.jpg';
+  const mockImg = { src: origHeroSrc, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k] || null; } };
+  const savedUiStore16 = sandbox.window.SteamUIStore;
+  sandbox.window.SteamUIStore = {
+    WindowStore: { GamepadUIMainWindowInstance: { BrowserWindow: { document: { querySelectorAll: () => [mockImg] } } } },
+  };
+  let sfwNow = false;
+  E.setPluginSettings({ sfw_mode: false, sfw_hidden_appids: [] });
+  rpcHandler = (method, args) => {
+    if (method === 'get_hero4k' && args[0] === 999180) return sfwNow ? { file: null, pending: false } : { file: 'media/999180_hero.jpg', pending: false };
+    if (method === 'get_protondb' && args[0] === 999180) return sfwNow ? null : { tier: 'platinum', total: 42 };
+    return {};
+  };
+  E.hero4k(origHeroSrc);
+  await flush();
+  if (!mockImg.src.includes('media/999180_hero.jpg')) {
+    throw new Error('Expected hero4k to swap img.src while sfw_mode=false, got ' + mockImg.src);
+  }
+  const pdbBefore = await E.pdbGet(999180);
+  if (pdbBefore?.tier !== 'platinum') throw new Error('Expected cached platinum pdb while sfw_mode=false');
+  // Toggle sfw_mode ON (auto-detected 18+ game NOT in sfw_hidden_appids)
+  sfwNow = true;
+  const sfwSettings = { sfw_mode: true, sfw_hidden_appids: [] };
+  E.setPluginSettings(sfwSettings);
+  E.settingsListeners.forEach(f => { try { f(sfwSettings); } catch {} });
+  if (mockImg.src !== origHeroSrc) {
+    throw new Error('Enabling sfw_mode did not restore original hero img.src: ' + mockImg.src);
+  }
+  const heroAfter = E.hero4k(origHeroSrc);
+  await flush();
+  if (heroAfter !== null || mockImg.src !== origHeroSrc) {
+    throw new Error('hero4k leaked stale media URL after sfw_mode enabled: ' + heroAfter + ' / ' + mockImg.src);
+  }
+  const pdbAfter = await E.pdbGet(999180);
+  if (pdbAfter !== null) {
+    throw new Error('pdbGet returned stale cached badge after sfw_mode enabled: ' + JSON.stringify(pdbAfter));
+  }
+  sandbox.window.SteamUIStore = savedUiStore16;
+
   const intervalsBeforeUnload = registeredIntervals.size;
   sandbox.window.__ghPC.unload();
   if (registeredIntervals.size >= intervalsBeforeUnload) {
@@ -892,6 +933,43 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   if (!dmNotices.some(txt => txt.includes(E.I18N.en.settings_save_error))) {
     throw new Error('DeckMusicSection.change did not surface settings_save_error: ' + JSON.stringify(dmNotices));
   }
+  unmountHooks();
+
+  // 15. Regression (VERIFY-R16 #5): NoteEditor.save & clear must NOT close editor or drop draft text on set_resume_note failure
+  let noteSourceNotified = 0;
+  const noteSrcSpy = () => { noteSourceNotified++; };
+  E.sourceListeners.add(noteSrcSpy);
+  rpcHandler = (method, args) => {
+    if (method === 'get_resume_entry') return { note: 'Existing note', controls: 'RB attack', updated_at: 1700000000 };
+    if (method === 'set_resume_note') return null; // simulated PermissionError / write failure
+    return {};
+  };
+  resetHooks();
+  renderTree(E.NoteEditor, { appid: 367520, pcStyle: true, text: E.psText });
+  await flush();
+  let neTree = renderTree(E.NoteEditor, { appid: 367520, pcStyle: true, text: E.psText });
+  const editNoteBtn = findAll(neTree, n => n.props?.role === 'button' && textOf(n) === E.PC_SETTINGS_TEXT.en.note_edit)[0];
+  if (!editNoteBtn) throw new Error('NoteEditor edit button not found');
+  editNoteBtn.props.onClick();
+  neTree = renderTree(E.NoteEditor, { appid: 367520, pcStyle: true, text: E.psText });
+  const noteAreas = findAll(neTree, n => n.type === 'textarea');
+  if (noteAreas.length !== 2) throw new Error('Expected 2 textareas in NoteEditor, got ' + noteAreas.length);
+  noteAreas[0].props.onChange({ target: { value: 'Unsaved crucial progress note' } });
+  noteAreas[1].props.onChange({ target: { value: 'LB parry' } });
+  neTree = renderTree(E.NoteEditor, { appid: 367520, pcStyle: true, text: E.psText });
+  const saveNoteBtn = findAll(neTree, n => n.props?.role === 'button' && textOf(n) === E.PC_SETTINGS_TEXT.en.note_save)[0];
+  await saveNoteBtn.props.onClick();
+  await flush();
+  neTree = renderTree(E.NoteEditor, { appid: 367520, pcStyle: true, text: E.psText });
+  const postFailAreas = findAll(neTree, n => n.type === 'textarea');
+  const postFailAlerts = findAll(neTree, n => n.props?.role === 'alert').map(textOf);
+  E.sourceListeners.delete(noteSrcSpy);
+  if (postFailAreas.length !== 2) throw new Error('NoteEditor closed on failed save (lost user draft)');
+  if (postFailAreas[0].props.value !== 'Unsaved crucial progress note' || postFailAreas[1].props.value !== 'LB parry') {
+    throw new Error('NoteEditor mutated/lost draft text on failed save');
+  }
+  if (postFailAlerts.length === 0) throw new Error('NoteEditor did not render role="alert" on failed save');
+  if (noteSourceNotified !== 0) throw new Error('NoteEditor fired sourceListeners on failed save');
   unmountHooks();
 
   console.log('PC_BUNDLE_E2E_OK');

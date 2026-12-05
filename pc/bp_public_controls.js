@@ -150,20 +150,62 @@ function translateHubTheme(cls, css, winH) {
 const PC_GAME_STYLES = typeof __PC_GAME_STYLES__ === 'undefined' ? {} : __PC_GAME_STYLES__;
 const HERO_RE = /\/assets\/(\d+)\/(?:[0-9a-f]+\/)?library_hero\.jpg/;
 const pcHeroCache = new Map(), pcHeroTimers = new Set(), pcHeroOriginals = new Map();
+let _pcHeroSfwSig = '';
+function _pcCurrentSfwSig(s) {
+  return JSON.stringify([!!s?.sfw_mode, Array.isArray(s?.sfw_hidden_appids) ? s.sfw_hidden_appids.map(String).sort() : []]);
+}
+function pcResetHeroCacheForSfw() {
+  pcHeroTimers.forEach(clearTimeout); pcHeroTimers.clear();
+  for (const [img, original] of pcHeroOriginals) {
+    try { if (img && original && img.src !== original) img.src = original; } catch {}
+  }
+  pcHeroOriginals.clear();
+  const docs = [window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow?.document, typeof document !== 'undefined' ? document : null];
+  for (const doc of docs) {
+    try {
+      doc?.querySelectorAll?.('img[data-continue-hero-original]')?.forEach(img => {
+        const orig = img.getAttribute('data-continue-hero-original');
+        if (orig && img.src !== orig) img.src = orig;
+      });
+    } catch {}
+  }
+  pcHeroCache.clear();
+  if (typeof pdbCache === 'object' && typeof pdbCache?.clear === 'function') pdbCache.clear();
+}
 function hero4k(src) {
   const match = HERO_RE.exec(src); if (!match) return null;
   const appid = Number(match[1]);
-  if (typeof sfwSuppressed === 'function' && sfwSuppressed(appid, null, typeof pluginSettings === 'object' ? pluginSettings : null)) return null;
+  const curSettings = typeof pluginSettings === 'object' ? pluginSettings : null;
+  const sig = _pcCurrentSfwSig(curSettings);
+  if (sig !== _pcHeroSfwSig) {
+    _pcHeroSfwSig = sig;
+    pcResetHeroCacheForSfw();
+  }
+  if (typeof sfwSuppressed === 'function' && sfwSuppressed(appid, null, curSettings)) return null;
   if (pcHeroCache.has(appid)) return pcHeroCache.get(appid) || null;
   pcHeroCache.set(appid, false);
+  const reqSig = _pcHeroSfwSig;
   const probe = async remaining => {
     try {
       const result = await call('get_hero4k', appid);
-      if (result?.file && __pcMounted) {
+      if (typeof sfwRememberMetadata === 'function') sfwRememberMetadata(appid, result);
+      const latestSettings = typeof pluginSettings === 'object' ? pluginSettings : null;
+      if (_pcHeroSfwSig !== reqSig || !__pcMounted) return;
+      if (result?.sfw_hidden || (typeof sfwSuppressed === 'function' && sfwSuppressed(appid, result, latestSettings))) {
+        pcHeroCache.set(appid, false);
+        return;
+      }
+      if (result?.file) {
         const url = DATA + result.file; pcHeroCache.set(appid, url);
         const doc = window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow?.document;
-        doc?.querySelectorAll('img').forEach(img => {if (HERO_RE.exec(img.src)?.[1] == appid) {if (!pcHeroOriginals.has(img)) pcHeroOriginals.set(img,img.src);img.src = url;}});
-      } else if (result?.pending && remaining > 0 && __pcMounted) {
+        doc?.querySelectorAll('img').forEach(img => {
+          if (HERO_RE.exec(img.src)?.[1] == appid) {
+            if (!pcHeroOriginals.has(img)) pcHeroOriginals.set(img, img.src);
+            try { img.setAttribute('data-continue-hero-original', pcHeroOriginals.get(img)); } catch {}
+            img.src = url;
+          }
+        });
+      } else if (result?.pending && remaining > 0 && __pcMounted && _pcHeroSfwSig === reqSig) {
         const timer = setTimeout(() => {pcHeroTimers.delete(timer); probe(remaining - 1);}, 2000); pcHeroTimers.add(timer);
       }
     } catch (_) {}

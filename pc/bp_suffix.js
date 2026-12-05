@@ -329,7 +329,7 @@ function patchPcVisuals() {
       if (menu) props = { ...props, children: props.children.map((child, i) => i === nested ? menu : child) };
     }
     if (pluginSettings.pc_home !== 'native' && type === 'img' && typeof props?.src === 'string') {
-      const large = hero4k(props.src); if (large) props = { ...props, src: large };
+      const large = hero4k(props.src); if (large) props = { ...props, 'data-continue-hero-original': props.src, src: large };
     }
     if (pluginSettings.pc_home !== 'native' && Array.isArray(props?.tabs) && props.tabs.some(tab => HOME_TABS.has(tab.id))) return null;
     return fn.call(this, type, props, key);
@@ -338,7 +338,12 @@ function patchPcVisuals() {
 try { window.__ghPC?.unload?.(PcPage); } catch (error) { log('unload', error); }
 const __stopTab = patchLibraryDefaultTab(), __stopPage = patchAppPagePC(), __stopButtons = patchAppButtons(), __stopVisuals = patchPcVisuals(), __stopBattery = patchPadBattery(), __stopLaunchNotice = ensureLaunchNoticeHidden(), __stopTrophyPoller = startTrophyToastPoller();
 ensureGlobalStyle();
-const __pcGlyphSettingsChanged=()=>pcRefreshControllerGlyphs();
+const __pcGlyphSettingsChanged=(s)=>{
+  pcRefreshControllerGlyphs();
+  const nextSig=_pcCurrentSfwSig(s||pluginSettings);
+  if(nextSig!==_pcHeroSfwSig){_pcHeroSfwSig=nextSig;pcResetHeroCacheForSfw();}
+  if(typeof _pdbSyncSfwCache==='function')_pdbSyncSfwCache(s||pluginSettings);
+};
 settingsListeners.add(__pcGlyphSettingsChanged);
 const __globalStyleTimer = setInterval(()=>{ensureGlobalStyle();pcRefreshControllerGlyphs();}, 2000);
 let __pcMounted = true;
@@ -362,9 +367,7 @@ window.__ghPC = {
     __pcMounted = false;
     if (unpatchHomeLive) { unpatchHomeLive(); unpatchHomeLive = null; }
     clearInterval(__globalStyleTimer);
-    pcHeroTimers.forEach(clearTimeout); pcHeroTimers.clear();
-    for (const [img, original] of pcHeroOriginals) { if ([...pcHeroCache.values()].includes(img.src)) img.src = original; }
-    pcHeroOriginals.clear();
+    pcResetHeroCacheForSfw();
     __ghGlobalStyle?.remove();
     for (const [node, original] of __pcOriginalLabels) { if (node.textContent === t('pc_continue')) node.textContent = original; }
     __pcOriginalLabels.clear();

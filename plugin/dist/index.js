@@ -1821,9 +1821,28 @@ const PDB = {
 };
 let pdbPrefs = { pdb_button: true, pdb_tiles: true };
 const pdbCache = new Map();
+let _pdbLastSfwSig = "";
+function _pdbSyncSfwCache(s) {
+  const sig = JSON.stringify([!!s?.sfw_mode, Array.isArray(s?.sfw_hidden_appids) ? s.sfw_hidden_appids.map(String).sort() : []]);
+  if (sig !== _pdbLastSfwSig) {
+    _pdbLastSfwSig = sig;
+    pdbCache.clear();
+  }
+}
 function pdbGet(appid) {
+  _pdbSyncSfwCache(pluginSettings);
   if (sfwSuppressed(appid, null, pluginSettings)) return Promise.resolve(null);
-  if (!pdbCache.has(appid)) pdbCache.set(appid, call("get_protondb", appid).catch(() => null));
+  if (!pdbCache.has(appid)) {
+    const reqSig = _pdbLastSfwSig;
+    const p = call("get_protondb", appid).then(v => {
+      if (_pdbLastSfwSig !== reqSig || sfwSuppressed(appid, null, pluginSettings)) {
+        pdbCache.delete(appid);
+        return null;
+      }
+      return v;
+    }).catch(() => null);
+    pdbCache.set(appid, p);
+  }
   return pdbCache.get(appid);
 }
 function pdbKey(v) { return v ? (PDB[v.tier] ? v.tier : (v.tier ? "pending" : "none")) : null; }
@@ -2050,9 +2069,19 @@ function limitVideoWindow(video, media, relative, standalone) {
 }
 
 // BEGIN SFW POLICY
+const sfwKnownAdult = new Set();
+function sfwRememberMetadata(appid, metadata) {
+  if (!appid || !metadata || typeof metadata !== "object") return;
+  const ids = metadata?.content_descriptors?.ids;
+  const hasDesc = Array.isArray(ids) && ids.some(x => String(x) === "3" || String(x) === "4");
+  if (metadata.adult_game === true || metadata.is_adult === true || metadata.sfw_hidden === true || metadata.sfw_suppressed === true || hasDesc) {
+    sfwKnownAdult.add(String(appid));
+  }
+}
 function sfwSuppressed(appid, metadata, settings) {
+  sfwRememberMetadata(appid, metadata);
   return !!metadata?.sfw_hidden || (settings?.sfw_mode === true &&
-    (!!metadata?.adult_game || (Array.isArray(settings.sfw_hidden_appids) &&
+    (!!metadata?.adult_game || sfwKnownAdult.has(String(appid)) || (Array.isArray(settings.sfw_hidden_appids) &&
       settings.sfw_hidden_appids.some(id => String(id) === String(appid)))));
 }
 // END SFW POLICY
@@ -2721,7 +2750,7 @@ function GameHubPanel({ appid }) {
         if (!sfwSuppressed(appid,c,s)) {
           if (c?.hltb) setHltb(c.hltb);
           else { const x = await localizedCall("get_hltb", appid, name); if (alive) setHltb(x || null); }
-          localizedCall("get_about", appid).then(x => { if (alive) setAbout(x); }).catch(() => {});
+          localizedCall("get_about", appid).then(x => { if (alive) { sfwRememberMetadata(appid, x); setAbout(x); } }).catch(() => {});
         }
         if (alive && !sfwSuppressed(appid,c,s) && s?.standalone && p?.ac && !uiBusy()) {
           refreshMediaLatest(appid, name, null, () => alive).then(async r => {
@@ -3350,6 +3379,7 @@ async function homeLiveInfo(appid, name, alive = () => true) {
   let about = null;
   if (alive() && !sfwSuppressed(appid, card, pluginSettings)) {
     about = await localizedCall("get_about", Number(appid)).catch(() => null);
+    sfwRememberMetadata(appid, about);
   }
   if (alive() && !sfwSuppressed(appid,card,pluginSettings) && card?.standalone && !uiBusy()) {
     const made = await refreshMediaLatest(Number(appid), name, null, alive).catch(() => null);
@@ -3950,11 +3980,15 @@ function NoteEditor({ appid: explicitAppid = null, pcStyle = false, text = t } =
   const [draftNote, setDraftNote] = useState("");
   const [draftControls, setDraftControls] = useState("");
   const [busy, setBusy] = useState(false);
+  const [errMsg, setErrMsg] = useState("");
+  const mounted = useRef(true);
   const noteRef = useRef(null);
   const controlsRef = useRef(null);
   useEffect(() => {
+    mounted.current = true;
     let alive = true;
-    if (!targetAppid) { setEntry(undefined); setEditing(false); return; }
+    setErrMsg("");
+    if (!targetAppid) { setEntry(undefined); setEditing(false); return () => { mounted.current = false; alive = false; }; }
     const loadEntry = () => {
       call("get_resume_entry", targetAppid)
         .then(e => { if (alive) setEntry(e || { note: "", controls: "", updated_at: null }); })
@@ -3964,7 +3998,7 @@ function NoteEditor({ appid: explicitAppid = null, pcStyle = false, text = t } =
     loadEntry();
     const onSource = id => { if (alive && (id == null || id === targetAppid)) loadEntry(); };
     sourceListeners.add(onSource);
-    return () => { alive = false; sourceListeners.delete(onSource); };
+    return () => { mounted.current = false; alive = false; sourceListeners.delete(onSource); };
   }, [targetAppid]);
   if (!targetAppid || entry === undefined) return null;
   const note = entry.note || "";
@@ -3972,23 +4006,38 @@ function NoteEditor({ appid: explicitAppid = null, pcStyle = false, text = t } =
   const textareaStyle = { width: "100%", background: "rgba(255,255,255,.08)", color: "#e8edf3", border: "1px solid #4a6070",
     borderRadius: "4px", padding: "8px", fontSize: "13px", resize: "none", boxSizing: "border-box" };
   const pcTextareaStyle = { resize: "none" };
+  const saveErrText = () => (typeof t === "function" && t("settings_save_error")) || (typeof text === "function" && text("error")) || "Could not save.";
   const save = async () => {
-    setBusy(true);
+    setBusy(true); setErrMsg("");
     try {
       const stored = await call("set_resume_note", targetAppid, draftNote, draftControls);
-      setEntry(stored && typeof stored === "object" ? stored : { note: draftNote, controls: draftControls, updated_at: null });
+      if (!mounted.current) return;
+      if (!stored || typeof stored !== "object" || stored.error) {
+        setErrMsg(saveErrText());
+        return;
+      }
+      setEntry(stored);
       setEditing(false);
       sourceListeners.forEach(f => { try { f(targetAppid); } catch {} });
-    } catch {} finally { setBusy(false); }
+    } catch {
+      if (mounted.current) setErrMsg(saveErrText());
+    } finally { if (mounted.current) setBusy(false); }
   };
   const clear = async () => {
-    setBusy(true);
+    setBusy(true); setErrMsg("");
     try {
-      await call("set_resume_note", targetAppid, "", "");
+      const stored = await call("set_resume_note", targetAppid, "", "");
+      if (!mounted.current) return;
+      if (!stored || typeof stored !== "object" || stored.error) {
+        setErrMsg(saveErrText());
+        return;
+      }
       setEntry({ note: "", controls: "", updated_at: null });
       setEditing(false);
       sourceListeners.forEach(f => { try { f(targetAppid); } catch {} });
-    } catch {} finally { setBusy(false); }
+    } catch {
+      if (mounted.current) setErrMsg(saveErrText());
+    } finally { if (mounted.current) setBusy(false); }
   };
   const FocusWrap = DFL.Focusable || "div";
   if (pcStyle) {
@@ -3998,6 +4047,7 @@ function NoteEditor({ appid: explicitAppid = null, pcStyle = false, text = t } =
     }, label);
     return h("div", { className: "cps-row choices" },
       h("div", { className: "cps-label" }, text("resume_notes"), h("small", null, text("resume_notes_detail"))),
+      errMsg ? h("div", { role: "alert", className: "cps-alert", style: { fontSize: "12px", color: "#f0a890", marginTop: "6px" } }, errMsg) : null,
       editing ? h(React.Fragment, null,
         h(FocusWrap, { className: "cps-ta-wrap", tabIndex: 0, style: { marginTop: "10px" },
           onActivate: () => noteRef.current?.focus(), onClick: () => noteRef.current?.focus() },
@@ -4010,15 +4060,16 @@ function NoteEditor({ appid: explicitAppid = null, pcStyle = false, text = t } =
             placeholder: text("controls_placeholder"), rows: 2, style: pcTextareaStyle })),
         h(DFL.Focusable, { className: "cps-choices", "flow-children": "row" },
           mkBtn(text("note_save"), save, true),
-          mkBtn(text("cancel"), () => setEditing(false))))
+          mkBtn(text("cancel"), () => { setErrMsg(""); setEditing(false); })))
       : h(React.Fragment, null,
         note ? h("div", { style: { fontSize: "13px", color: "#dfe5ec", lineHeight: "1.45", marginTop: "8px", whiteSpace: "pre-wrap", wordBreak: "break-word" } }, note) : null,
         controls ? h("div", { style: { fontSize: "12px", color: "#8fa0b0", lineHeight: "1.4", marginTop: "6px", whiteSpace: "pre-wrap", wordBreak: "break-word", borderLeft: "2px solid #4a6070", paddingLeft: "8px" } }, controls) : null,
         h(DFL.Focusable, { className: "cps-choices", "flow-children": "row" },
-          mkBtn(text((note || controls) ? "note_edit" : "note_add"), () => { setDraftNote(note); setDraftControls(controls); setEditing(true); }),
+          mkBtn(text((note || controls) ? "note_edit" : "note_add"), () => { setErrMsg(""); setDraftNote(note); setDraftControls(controls); setEditing(true); }),
           (note || controls) ? mkBtn(text("note_clear"), clear) : null)));
   }
   return h(DFL.PanelSection, { title: t("resume_note_label") },
+    errMsg ? h(DFL.PanelSectionRow, null, h("div", { role: "alert", style: { fontSize: "12px", color: "#f0a890" } }, errMsg)) : null,
     editing ? h(React.Fragment, null,
       h(DFL.PanelSectionRow, null,
         h(FocusWrap, { onActivate: () => noteRef.current?.focus(), onClick: () => noteRef.current?.focus() },
@@ -4031,12 +4082,12 @@ function NoteEditor({ appid: explicitAppid = null, pcStyle = false, text = t } =
             placeholder: t("controls_placeholder"), rows: 2, style: textareaStyle }))),
       h(DFL.PanelSectionRow, null, h("div", { style: { display: "flex", gap: "8px" } },
         h(DFL.ButtonItem, { disabled: busy, onClick: save }, t("resume_note_save")),
-        h(DFL.ButtonItem, { disabled: busy, onClick: () => setEditing(false) }, t("dialog_cancel")))))
+        h(DFL.ButtonItem, { disabled: busy, onClick: () => { setErrMsg(""); setEditing(false); } }, t("dialog_cancel")))))
     : h(React.Fragment, null,
       note ? h(DFL.PanelSectionRow, null, h("div", { style: { fontSize: "13px", color: "#dfe5ec", lineHeight: "1.45", whiteSpace: "pre-wrap", wordBreak: "break-word" } }, note)) : null,
       controls ? h(DFL.PanelSectionRow, null, h("div", { style: { fontSize: "12px", color: "#8fa0b0", lineHeight: "1.4", whiteSpace: "pre-wrap", wordBreak: "break-word", borderLeft: "2px solid #4a6070", paddingLeft: "8px" } }, controls)) : null,
       h(DFL.PanelSectionRow, null, h("div", { style: { display: "flex", gap: "8px" } },
-        h(DFL.ButtonItem, { onClick: () => { setDraftNote(note); setDraftControls(controls); setEditing(true); } }, t((note || controls) ? "resume_note_edit" : "resume_note_add")),
+        h(DFL.ButtonItem, { onClick: () => { setErrMsg(""); setDraftNote(note); setDraftControls(controls); setEditing(true); } }, t((note || controls) ? "resume_note_edit" : "resume_note_add")),
         (note || controls) ? h(DFL.ButtonItem, { disabled: busy, onClick: clear }, t("resume_note_clear")) : null))));
 }
 

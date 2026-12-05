@@ -548,6 +548,13 @@ class Plugin:
         settings = await self.get_settings()
         if self._sfw_hidden(appid, settings):
             return None
+        if settings.get("sfw_mode") is True:
+            cache = self._about_cache()
+            has_about = any(k == str(appid) or k.startswith(str(appid) + ":") for k in cache)
+            if not has_about:
+                raw_about = await self._get_about_raw(appid)
+                if not raw_about or is_adult_game(appid, raw_about, settings):
+                    return None
         path = os.path.join(DATA, "protondb.json")
         if Plugin._pdb is None:
             try:

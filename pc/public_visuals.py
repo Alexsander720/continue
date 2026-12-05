@@ -167,7 +167,10 @@ class PublicVisuals:
                 if last_err is not None:
                     raise last_err
             finally:
-                tmp.unlink(missing_ok=True)
+                try:
+                    tmp.unlink(missing_ok=True)
+                except OSError:
+                    pass
         except (OSError,ValueError):
             with self.lock:
                 self.misses[appid]=time.time()

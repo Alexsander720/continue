@@ -508,3 +508,11 @@ def test_sfw_blocks_tester_report_card_layout_mutators_and_non_steam_link(backen
     assert report['settings']['game_bg'] == {'43': 'steam'}
     assert report['settings']['game_source'] == {'43': 'steam'}
 
+    # 4. Uncached 18+ game under sfw_mode must NOT query protondb.com before about classification
+    pdb_calls = []
+    plugin._fetch_protondb = lambda aid: (pdb_calls.append(aid) or {'tier': 'platinum'})
+    plugin._fetch_about = lambda aid, language='en': {'short': 'Adult', 'content_descriptors': {'ids': [3, 4]}, 'is_adult': True}
+    assert asyncio.run(plugin.get_protondb(999180)) is None
+    assert pdb_calls == []
+
+
