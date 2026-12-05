@@ -41,6 +41,7 @@ def test_sfw_mode_and_corrupt_settings_block_cached_and_fetched_hero(tmp_path, m
     }), encoding='utf-8')
     (tmp_path / 'data/about.json').write_text(json.dumps({
         '777011:en': {'content_descriptors': {'ids': [3]}, 'is_adult': True},
+        '43:en': {'content_descriptors': {'ids': []}, 'is_adult': False},
     }), encoding='utf-8')
     calls = []
     monkeypatch.setattr(mod.urllib.request, 'build_opener', lambda *a: calls.append(a))

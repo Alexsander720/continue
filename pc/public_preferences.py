@@ -619,6 +619,7 @@ class PublicPreferences:
         hidden = raw.get("sfw_hidden_appids")
         if isinstance(hidden, list) and any(not isinstance(x, bool) and str(x) == s_aid for x in hidden):
             return True
+        verified = int(appid) >= 0x80000000
         for about_path in (self.root / "data" / "about.json", self.root / "about.json"):
             about_raw, _ = _read_raw_settings(about_path)
             if isinstance(about_raw, dict):
@@ -632,7 +633,9 @@ class PublicPreferences:
                             ids = cd.get("ids", []) if isinstance(cd, dict) else []
                             if isinstance(ids, list) and any(type(x) in (int, str) and str(x) in ("3", "4") for x in ids):
                                 return True
-        return False
+                            if isinstance(cd, dict) or isinstance(item.get("is_adult"), bool):
+                                verified = True
+        return not verified
 
     def call(self, method: str, args) -> Any:
         if not isinstance(args, (list, tuple)):

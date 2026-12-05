@@ -2751,6 +2751,20 @@ function GameHubPanel({ appid }) {
           if (c?.hltb) setHltb(c.hltb);
           else { const x = await localizedCall("get_hltb", appid, name); if (alive) setHltb(x || null); }
           localizedCall("get_about", appid).then(x => { if (alive) { sfwRememberMetadata(appid, x); setAbout(x); } }).catch(() => {});
+        } else if (c?.sfw_pending) {
+          localizedCall("get_about", appid).then(async x => {
+            if (!alive) return;
+            sfwRememberMetadata(appid, x);
+            if (x && !x.is_adult && !sfwSuppressed(appid, null, s)) {
+              const updated = await cardWithinDeadline(() => localizedCall("get_card", appid, name), appid, name).catch(() => null);
+              if (alive && updated && !sfwSuppressed(appid, updated, s)) {
+                setCard(updated);
+                setAbout(x);
+                if (updated?.hltb) setHltb(updated.hltb);
+                else localizedCall("get_hltb", appid, name).then(hres => { if (alive) setHltb(hres || null); }).catch(() => {});
+              }
+            }
+          }).catch(() => {});
         }
         if (alive && !sfwSuppressed(appid,c,s) && s?.standalone && p?.ac && !uiBusy()) {
           refreshMediaLatest(appid, name, null, () => alive).then(async r => {

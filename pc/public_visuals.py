@@ -91,20 +91,24 @@ class PublicVisuals:
         s_aid = str(appid)
         if isinstance(hidden, list) and any(not isinstance(x, bool) and str(x) == s_aid for x in hidden):
             return True
+        verified = int(appid) >= 0x80000000
         for about_path in (self.root / 'data/about.json', self.root / 'about.json'):
             try:
                 if not about_path.is_file() or about_path.is_symlink():
                     continue
                 about = json.loads(about_path.read_text(encoding='utf-8-sig'))
-                if isinstance(about, dict) and any(
-                    _is_adult_metadata_row(row)
-                    for k, row in about.items()
-                    if k == s_aid or k.startswith(s_aid + ':')
-                ):
-                    return True
+                if isinstance(about, dict):
+                    for k, row in about.items():
+                        if (k == s_aid or k.startswith(s_aid + ':')) and isinstance(row, dict):
+                            if _is_adult_metadata_row(row):
+                                return True
+                            data_row = row.get('data') if isinstance(row.get('data'), dict) else None
+                            for item in ([row, data_row] if data_row else [row]):
+                                if isinstance(item.get('content_descriptors'), dict) or isinstance(item.get('is_adult'), bool):
+                                    verified = True
             except (OSError, ValueError, UnicodeDecodeError):
                 continue
-        return False
+        return not verified
 
     def call(self, method, args):
         if method != 'get_hero4k' or len(args) != 1 or type(args[0]) is not int or not 1 <= args[0] <= 0xffffffff:

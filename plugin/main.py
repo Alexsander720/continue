@@ -21,7 +21,7 @@ import tekken_wavu
 import card_layout
 import profile_sync
 import lan_sync
-from sfw import is_adult_game, valid_appid
+from sfw import has_verified_sfw_metadata, is_adult_game, is_sfw_hidden_cached, valid_appid
 from hltb import HLTB
 from resume_notes import ResumeNotes
 
@@ -250,6 +250,11 @@ class Plugin:
         if tw is not None:
             tw.stop()
             self._trophy_watcher = None
+        for task in list(getattr(self, "_sfw_refresh_tasks", {}).values()):
+            if not task.done():
+                task.cancel()
+        if hasattr(self, "_sfw_refresh_tasks"):
+            self._sfw_refresh_tasks.clear()
 
     # ───── настройки ─────
     def _settings_path(self):
@@ -455,6 +460,8 @@ class Plugin:
             if read_err is not None:
                 decky.logger.warning("game background settings read error: %s", type(read_err).__name__)
                 return None
+            if self._sfw_hidden(appid, s):
+                return None
             m = dict(s.get("game_bg") or {})
             if mode == "auto":
                 m.pop(str(appid), None)
@@ -478,6 +485,8 @@ class Plugin:
             read_err = getattr(self, "_settings_read_err", None)
             if read_err is not None:
                 decky.logger.warning("game source settings read error: %s", type(read_err).__name__)
+                return None
+            if self._sfw_hidden(appid, settings):
                 return None
             selected = dict(settings.get("game_source") or {})
             if source == settings.get("bg_source", "steam"):
@@ -513,21 +522,20 @@ class Plugin:
                    if key == str(appid) or key.startswith(str(appid) + ":"))
 
     def _sfw_hidden(self, appid, settings):
-        return settings.get("sfw_mode") is True and self._adult_game(appid, settings)
+        if not isinstance(settings, dict) or settings.get("sfw_mode") is not True:
+            return False
+        if getattr(self, "_sfw_unverified_fail_closed", False):
+            return True
+        return is_sfw_hidden_cached(appid, self._about_cache(), settings, require_verified=True)
 
     def _has_verified_about_sfw(self, appid):
-        s_aid = str(int(appid))
-        for key, row in self._about_cache().items():
-            if (key == s_aid or key.startswith(s_aid + ":")) and isinstance(row, dict):
-                if isinstance(row.get("content_descriptors"), dict) or isinstance(row.get("is_adult"), bool):
-                    return True
-        return False
+        return has_verified_sfw_metadata(appid, self._about_cache())
 
     async def _sfw_hidden_verified(self, appid, settings):
-        if self._sfw_hidden(appid, settings):
-            return True
-        if settings.get("sfw_mode") is not True:
+        if not isinstance(settings, dict) or settings.get("sfw_mode") is not True:
             return False
+        if self._adult_game(appid, settings):
+            return True
         aid = _appid(appid)
         if aid is None or aid >= 0x80000000:
             return False
@@ -543,10 +551,12 @@ class Plugin:
         return False
 
     def _filter_sfw_music(self, files, settings):
-        if settings.get("sfw_mode") is not True:
+        if not isinstance(settings, dict) or settings.get("sfw_mode") is not True:
             return files
+        if getattr(self, "_sfw_unverified_fail_closed", False):
+            return {}
         cache = self._about_cache()
-        return {appid: path for appid, path in files.items() if not self._adult_game(appid, settings, cache)}
+        return {appid: path for appid, path in files.items() if not is_sfw_hidden_cached(appid, cache, settings, require_verified=True)}
 
     @staticmethod
     def _ssl():
@@ -686,11 +696,13 @@ class Plugin:
         if parsed_appid is None:
             return None
         settings = await self.get_settings()
-        if self._sfw_hidden(parsed_appid, settings):
+        if settings.get("sfw_mode") is True and self._adult_game(parsed_appid, settings):
             return None
         r = await self._get_about_raw(parsed_appid)
-        if settings.get("sfw_mode") is True and is_adult_game(parsed_appid, r or {}, settings):
-            return None
+        if settings.get("sfw_mode") is True:
+            if (not isinstance(r, dict) or is_adult_game(parsed_appid, r, settings)
+                    or not (isinstance(r.get("content_descriptors"), dict) or isinstance(r.get("is_adult"), bool))):
+                return None
         if self._is_standalone():
             # Public builds have no owner's PC translation queue.  Steam's own
             # localized text is shown as-is; an English fallback is marked so
@@ -1024,12 +1036,26 @@ class Plugin:
 
     async def get_card(self, appid, name=""):
         import card_layout
-        appid = int(appid)
+        _appid_fn = globals().get("_appid")
+        if callable(_appid_fn):
+            aid = _appid_fn(appid)
+        elif isinstance(appid, bool):
+            aid = None
+        else:
+            try:
+                aid = int(appid)
+            except (TypeError, ValueError, OverflowError):
+                aid = None
+        if aid is None:
+            raise ValueError("Invalid appid")
+        appid = aid
         settings = await self.get_settings()
         adult = self._adult_game(appid, settings)
-        if settings.get("sfw_mode") is True and (adult or await self._sfw_hidden_verified(appid, settings)):
+        _sfw_fn = getattr(self, "_sfw_hidden", None)
+        if _sfw_fn(appid, settings) if callable(_sfw_fn) else (settings.get("sfw_mode") is True and adult):
             return {"appid": appid, "name": name, "block": None, "facts": [], "media": {},
-                    "sfw_hidden": True, "adult_game": True, "bg_mode": "steam",
+                    "sfw_hidden": True, "adult_game": bool(adult),
+                    "sfw_pending": not adult, "bg_mode": "steam",
                     "standalone": self._is_standalone()}
         hub = None if self._is_standalone() else (self._hub_index().get("cards") or {}).get(str(appid))
         save_id = int((hub or {}).get("alias_of") or appid)   # копия с ПК — сейв тот же, что у своего ярлыка
@@ -1282,21 +1308,24 @@ class Plugin:
     async def get_card_layout(self, appid):
         aid = card_layout.validate_appid(appid)
         settings = await self.get_settings()
-        if settings.get("sfw_mode") is True and self._adult_game(int(aid), settings):
+        _sfw_fn = getattr(self, "_sfw_hidden", None)
+        if _sfw_fn(int(aid), settings) if callable(_sfw_fn) else (settings.get("sfw_mode") is True and self._adult_game(int(aid), settings)):
             return card_layout.default_layout()
         return card_layout.get_game_layout(DATA, aid)
 
     async def set_card_layout(self, appid, layout):
         aid = card_layout.validate_appid(appid)
         settings = await self.get_settings()
-        if settings.get("sfw_mode") is True and self._adult_game(int(aid), settings):
+        _sfw_fn = getattr(self, "_sfw_hidden", None)
+        if _sfw_fn(int(aid), settings) if callable(_sfw_fn) else (settings.get("sfw_mode") is True and self._adult_game(int(aid), settings)):
             return card_layout.default_layout()
         return card_layout.set_game_layout(DATA, aid, layout)
 
     async def reset_card_layout(self, appid):
         aid = card_layout.validate_appid(appid)
         settings = await self.get_settings()
-        if settings.get("sfw_mode") is True and self._adult_game(int(aid), settings):
+        _sfw_fn = getattr(self, "_sfw_hidden", None)
+        if _sfw_fn(int(aid), settings) if callable(_sfw_fn) else (settings.get("sfw_mode") is True and self._adult_game(int(aid), settings)):
             return card_layout.default_layout()
         return card_layout.reset_game_layout(DATA, aid)
 
@@ -1304,7 +1333,8 @@ class Plugin:
         """Apply a 1-click card section layout preset ('compact', 'story', 'completionist')."""
         aid = card_layout.validate_appid(appid)
         settings = await self.get_settings()
-        if settings.get("sfw_mode") is True and self._adult_game(int(aid), settings):
+        _sfw_fn = getattr(self, "_sfw_hidden", None)
+        if _sfw_fn(int(aid), settings) if callable(_sfw_fn) else (settings.get("sfw_mode") is True and self._adult_game(int(aid), settings)):
             return card_layout.default_layout()
         return card_layout.apply_layout_preset(DATA, aid, preset)
 
@@ -1428,7 +1458,7 @@ class Plugin:
             return {"ok": False, "error": "invalid_appid"}
         try:
             settings = await self.get_settings()
-            if await self._sfw_hidden_verified(aid, settings):
+            if self._sfw_hidden(aid, settings):
                 return {"ok": False, "error": "sfw_hidden"}
             import local_trophies
             import non_steam_resolver
@@ -1570,7 +1600,7 @@ class Plugin:
         if aid is None:
             return {"ok": False, "error": "invalid_appid"}
         settings = await self.get_settings()
-        if await self._sfw_hidden_verified(aid, settings):
+        if self._sfw_hidden(aid, settings):
             return {"ok": False, "error": "sfw_hidden"}
         if link is not None and not isinstance(link, dict):
             return {"ok": False, "error": "invalid_link"}
@@ -1642,7 +1672,7 @@ class Plugin:
             return {"error": "invalid_appid"} if controls is not None else None
         try:
             settings = await self.get_settings()
-            if await self._sfw_hidden_verified(appid, settings):
+            if self._sfw_hidden(appid, settings):
                 return {"error": "sfw_hidden"} if controls is not None else None
         except Exception as e:
             decky.logger.warning("resume_notes sfw check %s: %s", appid, e)
@@ -1671,7 +1701,7 @@ class Plugin:
         if appid is None:
             return {}
         settings = await self.get_settings()
-        if await self._sfw_hidden_verified(appid, settings) or settings.get('universal_steam_facts') is False:
+        if self._sfw_hidden(appid, settings) or settings.get('universal_steam_facts') is False:
             return {}
         try:
             facts = await asyncio.get_running_loop().run_in_executor(
@@ -1723,7 +1753,7 @@ class Plugin:
         if appid is None:
             return {"ok": False, "error": "invalid_appid"}
         settings = await self.get_settings()
-        if await self._sfw_hidden_verified(appid, settings):
+        if self._sfw_hidden(appid, settings):
             return {"ok": False, "error": "sfw_mode"}
         if not settings.get("universal_screenshot", True):
             return {"ok": False, "error": "disabled"}

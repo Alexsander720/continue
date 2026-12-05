@@ -289,23 +289,30 @@ class MediaHandler(BaseHTTPRequestHandler):
             return True
         if saved.get('sfw_mode') is not True:
             return False
-        s_aid = str(appid)
-        hidden = saved.get('sfw_hidden_appids')
-        if isinstance(hidden, list) and any(not isinstance(x, bool) and str(x) == s_aid for x in hidden):
-            return True
         about = read_json(data_dir / 'about.json')
-        if isinstance(about, dict):
-            for k, row in about.items():
-                if (k == s_aid or k.startswith(s_aid + ':')) and isinstance(row, dict):
-                    data_row = row.get('data') if isinstance(row.get('data'), dict) else None
-                    for item in ([row, data_row] if data_row else [row]):
-                        if any(item.get(f) is True for f in ('is_adult', 'adult_only', 'is_adult_only', 'adult', 'adult_game')):
-                            return True
-                        cd = item.get('content_descriptors')
-                        ids = cd.get('ids', []) if isinstance(cd, dict) else []
-                        if isinstance(ids, list) and any(type(x) in (int, str) and str(x) in ('3', '4') for x in ids):
-                            return True
-        return False
+        try:
+            from sfw import is_sfw_hidden_cached
+            return is_sfw_hidden_cached(appid, about, saved, require_verified=True)
+        except ImportError:
+            s_aid = str(int(appid))
+            hidden = saved.get('sfw_hidden_appids')
+            if isinstance(hidden, list) and any(not isinstance(x, bool) and str(x) == s_aid for x in hidden):
+                return True
+            verified = int(appid) >= 0x80000000
+            if isinstance(about, dict):
+                for k, row in about.items():
+                    if (k == s_aid or k.startswith(s_aid + ':')) and isinstance(row, dict):
+                        data_row = row.get('data') if isinstance(row.get('data'), dict) else None
+                        for item in ([row, data_row] if data_row else [row]):
+                            if any(item.get(f) is True for f in ('is_adult', 'adult_only', 'is_adult_only', 'adult', 'adult_game')):
+                                return True
+                            cd = item.get('content_descriptors')
+                            ids = cd.get('ids', []) if isinstance(cd, dict) else []
+                            if isinstance(ids, list) and any(type(x) in (int, str) and str(x) in ('3', '4') for x in ids):
+                                return True
+                            if isinstance(cd, dict) or isinstance(item.get('is_adult'), bool):
+                                verified = True
+            return not verified
 
     @staticmethod
     def _blocked_media_rel_parts(handler, rel_parts):
@@ -795,7 +802,12 @@ class Backend:
                         ):
                             fact['icon'] = 'backpack'
                 can_continue = bool(isinstance(card,dict) and (card.get('block') or {}).get('title'))
-                preferences = self._pc_display_snapshot
+                _be = getattr(self, '_pc_backend', None)
+                preferences = (
+                    _be.preferences.get_card_preferences(appid)['effective']
+                    if _be is not None and hasattr(_be, 'preferences')
+                    else getattr(self, '_pc_display_snapshot', None)
+                )
                 progress_state = card.get('progress_state') if isinstance(card, dict) else None
                 card = filter_card(card, preferences)
                 if isinstance(card, dict):
@@ -806,7 +818,13 @@ class Backend:
 
             async def get_card_fields(self, appid, name=''):
                 card = await super().get_card(appid, name)
-                return card_fields(card, self._pc_display_snapshot)
+                _be = getattr(self, '_pc_backend', None)
+                preferences = (
+                    _be.preferences.get_card_preferences(appid)['effective']
+                    if _be is not None and hasattr(_be, 'preferences')
+                    else getattr(self, '_pc_display_snapshot', None)
+                )
+                return card_fields(card, preferences)
 
             async def ensure_blank_movie(self):
                 # Created only by the explicit startup-movie control, never at install.
@@ -1050,6 +1068,7 @@ class Backend:
                 return {**result, 'platform': 'pc'}
 
         self.plugin = PCPlugin()
+        self.plugin._pc_backend = self
         self.loop = asyncio.new_event_loop()
         self.worker = threading.Thread(target=self.loop.run_forever, name='backend', daemon=True)
         self.worker.start()
@@ -1069,8 +1088,8 @@ class Backend:
         seed_game_icons(config.app / 'pc/assets/game_icons', config.data)
 
     def is_sfw_hidden(self, appid):
-        """Thread-safe, lock-hierarchy-safe SFW check for visuals, media HTTP and notes."""
-        from sfw import is_adult_game, valid_appid
+        """Thread-safe, lock-hierarchy-safe fail-closed SFW check for visuals, media HTTP and notes."""
+        from sfw import is_sfw_hidden_cached, valid_appid
         if not valid_appid(appid):
             return False
         aid = int(appid)
@@ -1089,15 +1108,8 @@ class Backend:
                 return True
         if saved.get('sfw_mode') is not True:
             return False
-        if is_adult_game(aid, {}, saved):
-            return True
         about = read_json(self.config.data / 'about.json')
-        if isinstance(about, dict):
-            s_aid = str(aid)
-            if any(is_adult_game(aid, row, saved) for k, row in about.items()
-                   if k == s_aid or k.startswith(s_aid + ':')):
-                return True
-        return False
+        return is_sfw_hidden_cached(aid, about, saved, require_verified=True)
 
     def call(self, method, args, internal=False):
         if not isinstance(args, list) or len(args) > 8 or (not internal and method not in self.PUBLIC):
@@ -1126,15 +1138,25 @@ class Backend:
                 result = self.themes.call(method, args)
             json.dumps(result, allow_nan=False)
             return result
-        # External metadata and background media must not hold the settings
-        # ordering lock for their whole network timeout.
-        independent = {'refresh_tekken_wavu', 'get_about', 'get_hltb', 'get_protondb', 'check_update', 'refresh_media', 'set_media_context', 'get_pc_media_status', 'media_job_status', 'get_resume_note', 'get_universal_facts'}
+        # External metadata, reads, notes/layouts/links (each with its own file lock),
+        # and background media must not hold the settings ordering lock across I/O or network timeouts.
+        independent = {
+            'refresh_tekken_wavu', 'get_about', 'get_hltb', 'get_protondb',
+            'check_update', 'refresh_media', 'set_media_context',
+            'get_pc_media_status', 'media_job_status', 'get_resume_note',
+            'get_resume_entry', 'set_resume_note', 'get_universal_facts',
+            'get_universal_screenshot', 'get_card', 'get_card_fields',
+            'get_trophies', 'get_card_layout', 'set_card_layout',
+            'reset_card_layout', 'apply_card_layout_preset',
+            'get_non_steam_link', 'set_non_steam_link',
+            'get_custom_emu_roots', 'set_custom_emu_roots',
+            'collect_save_request_bundle', 'get_settings',
+            'poll_trophy_toasts', 'get_music_files', 'get_theme',
+        }
+        if method in ('get_card', 'get_card_fields') and not args:
+            raise ValueError('AppID is required')
         from contextlib import nullcontext
         with nullcontext() if method in independent else self.gate:
-            if method in ('get_card', 'get_card_fields') and hasattr(self, 'preferences'):
-                if not args:
-                    raise ValueError('AppID is required')
-                self.plugin._pc_display_snapshot = self.preferences.get_card_preferences(args[0])['effective']
             future = asyncio.run_coroutine_threadsafe(getattr(self.plugin, method)(*args), self.loop)
             try:
                 result = future.result(timeout=55)

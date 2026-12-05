@@ -246,8 +246,10 @@ function ArtPicker({ appid, name, closeModal }) {
   const [st, setSt] = useState({ items: null, error: null });
   const [busy, setBusy] = useState(null);
   const [kind, label, asset, tw, th, per] = ART_TABS[tab];
+  const sfwBlocked = () => sfwSuppressed(appid, null, pluginSettings);
   useEffect(() => {
     let alive = true;
+    if (sfwBlocked()) { setSt({ items: [], error: "sfw_hidden" }); return () => { alive = false; }; }
     setSt({ items: null, error: null });
     call("sgdb_list", appid, name, kind).then(r => alive && setSt(r || { items: [], error: t('pc_empty') }))
       .catch(e => alive && setSt({ items: [], error: String(e.message || e) }));
@@ -258,15 +260,17 @@ function ArtPicker({ appid, name, closeModal }) {
     catch (error) { setSt(s => ({...s, error: String(error.message || error)})); }
   };
   const apply = async it => {
-    if (busy) return;
+    if (busy || sfwBlocked() || st.error === "sfw_hidden") return;
     setBusy(it.id);
     try {
       const r = await call("sgdb_image", it.id);
+      if (sfwBlocked()) { setBusy(null); return; }
       await SteamClient.Apps.SetCustomArtworkForApp(appid, r.b64, r.fmt, asset);
       closeModal?.();
     } catch (e) { setBusy(null); setSt(s => ({ ...s, error: t("pc_art_failed") + (e.message || e) })); }
   };
   const reset = async () => {
+    if (sfwBlocked() || st.error === "sfw_hidden") return;
     try { await SteamClient.Apps.ClearCustomArtworkForApp(appid, asset); closeModal?.(); } catch (e) { log("сброс картинки", e); }
   };
   const F = DFL.Focusable;
@@ -316,6 +320,7 @@ function ArtPicker({ appid, name, closeModal }) {
 }
 
 function openArtPicker(appid) {
+  if (sfwSuppressed(appid, null, pluginSettings)) return;
   const win = window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow;
   if (!DFL.showModalRaw || !DFL.ModalRoot || !win) return log("картинки: модальное окно Steam не найдено");
   const name = window.appStore?.GetAppOverviewByAppID?.(appid)?.display_name || "";
@@ -351,9 +356,14 @@ function MusicPicker({ appid, name, closeModal }) {
   };
   useEffect(() => {
     let alive = true;
+    if (sfwSuppressed(appid, null, pluginSettings)) {
+      setList([]);
+      setErr(fmtMusicErr("sfw_hidden"));
+      return () => { alive = false; };
+    }
     if (kind === "query" && !q.trim()) { setList([]); return; }
     setList(null);
-    call("music_search", kind === "query" ? q.trim() : name, kind).then(r=>resolveCustomizationJob(r,()=>alive)).then(r => { if (!alive) return; setGate(Array.isArray(r) ? null : r); setList(Array.isArray(r) ? r : []); }).catch(e => alive && (setList([]), setErr(fmtMusicErr(e?.message || e))));
+    call("music_search", kind === "query" ? q.trim() : name, kind, appid).then(r=>resolveCustomizationJob(r,()=>alive)).then(r => { if (!alive) return; setGate(Array.isArray(r) ? null : r); setList(Array.isArray(r) ? r : []); }).catch(e => alive && (setList([]), setErr(fmtMusicErr(e?.message || e))));
     return () => { alive = false; };
   }, [kind, qGo]);
   const pick = async v => {
@@ -427,6 +437,7 @@ function MusicPicker({ appid, name, closeModal }) {
 }
 
 function openMusicPicker(appid) {
+  if (sfwSuppressed(appid, null, pluginSettings)) return;
   const win = window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow;
   if (!DFL.showModalRaw || !DFL.ModalRoot || !win) return log("музыка: модальное окно Steam не найдено");
   const name = window.appStore?.GetAppOverviewByAppID?.(appid)?.display_name || "";
@@ -439,7 +450,7 @@ const __deckAppButtons = HubAppButtons;
 HubAppButtons = function () {
   const deck = __deckAppButtons();
   const appid = currentAppId();
-  if (!appid || !DFL.Focusable || !DFL.showModalRaw) return deck;
+  if (!appid || !DFL.Focusable || !DFL.showModalRaw || sfwSuppressed(appid, null, pluginSettings)) return deck;
   const go = () => openArtPicker(appid);
   const art = h(DFL.Focusable, { key: "gh-art", className: DFL.playSectionClasses?.MenuButton || "", role: "button",
     "aria-label": t('pc_art') + ' (SteamGridDB)', onActivate: go, onClick: go, title: t('pc_art'), style: { marginRight: "10px" } }, ART_SVG);

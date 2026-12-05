@@ -67,7 +67,10 @@ def test_card_video_music_suppression(backend, enabled, manual):
     main, plugin, path = backend
     (path/'settings.json').write_text(json.dumps({'sfw_mode': enabled, 'sfw_hidden_appids': [42] if manual else [],
                                                  'universal_steam_facts': False}))
-    (path/'about.json').write_text(json.dumps({'42:de': {} if manual else {'content_descriptors': {'ids': [4]}}}))
+    (path/'about.json').write_text(json.dumps({
+        '42:de': {} if manual else {'content_descriptors': {'ids': [4]}},
+        '43:en': {'short': 'Safe Game', 'content_descriptors': {'ids': []}, 'is_adult': False},
+    }))
     card = asyncio.run(plugin.get_card(42, 'Example'))
     files = asyncio.run(plugin.get_music_files())
     if enabled:
@@ -458,6 +461,9 @@ def test_sfw_blocks_tester_report_card_layout_mutators_and_non_steam_link(backen
         'game_bg': {'777010': 'image', '43': 'steam'},
         'game_source': {'777010': 'youtube', '43': 'steam'},
     }), encoding='utf-8')
+    (path / 'about.json').write_text(json.dumps({
+        '43:en': {'short': 'Safe Adventure', 'content_descriptors': {'ids': []}, 'is_adult': False},
+    }), encoding='utf-8')
 
     # Seed sensitive custom_facts & non_steam_link before SFW calls
     card_layout.set_game_layout(path, 777010, {
@@ -651,6 +657,164 @@ def test_sfw_r18_blocks_mutators_preferences_bundle_cold_and_legacy_adult(backen
     assert asyncio.run(plugin.get_card(999181, 'Legacy 18+'))['sfw_hidden'] is True
     assert hltb_queries == []
     assert pdb_queries == []
+
+
+def test_sfw_r19_no_gate_starvation_fail_closed_cold_legacy_and_mutators(tmp_path):
+    """Regression (VERIFY-R18 #1 & #2): fast SFW fail-closed never blocks Backend.gate/bridge-fast, blocks cold/legacy leaks & mutations, and guards set_game_bg/source + music_search."""
+    import concurrent.futures
+    import threading
+    import time
+    import urllib.error
+    import urllib.request
+    sys.path.insert(0, str(ROOT / 'pc'))
+    import card_layout
+    import gamehub_bp
+    from resume_notes import ResumeNotes
+
+    root = tmp_path / 'continue_root'
+    data = root / 'data'
+    media = data / 'media'
+    media.mkdir(parents=True)
+    steam = tmp_path / 'steam'
+    steam.mkdir()
+    (media / '999183_hero.jpg').write_bytes(b'\xff\xd8\xff' + b'A' * 60000)
+    (media / '999183_theme.mp3').write_bytes(b'ID3\x03\x00' + b'\x00' * 100)
+    (media / '43_hero.jpg').write_bytes(b'\xff\xd8\xff' + b'B' * 60000)
+
+    (root / 'settings.json').write_text(json.dumps({
+        'sfw_mode': True,
+        'sfw_hidden_appids': [777010],
+        'theme_music_consent': True,
+        'game_bg': {'43': 'auto'},
+        'game_source': {'43': 'steam'},
+        'music_choices': {'999183': 'customId123', '777010': 'customId777'},
+        'card_display_games': {
+            '999183': {'hidden_fact_ids': ['explicit_scene'], 'characters': False},
+            '999181': {'hidden_fact_ids': ['legacy_scene']},
+            '43': {'characters': False},
+        },
+    }), encoding='utf-8')
+    (data / 'about.json').write_text(json.dumps({
+        '43:en': {'short': 'Safe Game', 'content_descriptors': {'ids': []}, 'is_adult': False},
+        '999181': {'short_description': 'Legacy entry without content_descriptors'},
+    }), encoding='utf-8')
+
+    notes = ResumeNotes(str(data / 'resume_notes.json'))
+    notes.set_entry('999183', 'Cold uncached 18+ secret note', 'RB=cold')
+    notes.set_entry('999181', 'Legacy 18+ secret note', 'RB=legacy')
+    notes.set_entry('43', 'Safe note', 'A=jump')
+
+    card_layout.set_game_layout(data, 999183, {
+        'custom_facts': [{'id': 'custom_1', 'label': 'Cold 18+ Scene', 'value': 'Secret'}],
+    })
+    card_layout.set_game_layout(data, 999181, {
+        'custom_facts': [{'id': 'custom_1', 'label': 'Explicit H-Route', 'value': 'Secret'}],
+    })
+
+    stop = threading.Event()
+    srv = gamehub_bp.media_server(data, 0, token='tok', stop_event=stop, version='0.1.7')
+    port = srv.server_address[1]
+    cfg = types.SimpleNamespace(
+        root=root, app=ROOT, plugin=ROOT / 'plugin', data=data, steam=steam,
+        media_port=port, media_url=f'http://127.0.0.1:{port}/', cdp_port=0,
+        version='0.1.7', token='tok', ready=root / 'ready.json',
+    )
+    be = gamehub_bp.Backend(cfg)
+    srv.backend = be
+    srv.notes = notes
+    be.plugin._resume_notes = notes
+    t_srv = threading.Thread(target=srv.serve_forever, daemon=True)
+    t_srv.start()
+
+    try:
+        # 1. Bug #1: Slow Steam Store fetch must NEVER stall get_card, get_trophies, or get_settings on Backend.gate
+        started_slow = threading.Event()
+        def _slow_fetch(aid, language='en'):
+            started_slow.set()
+            time.sleep(1.2)
+            return {'short': 'Slow 18+', 'content_descriptors': {'ids': [3]}, 'is_adult': True}
+        be.plugin._fetch_about = _slow_fetch
+
+        t0 = time.perf_counter()
+        cold_card = be.call('get_card', [888777, 'Cold Game'])
+        card_ms = (time.perf_counter() - t0) * 1000
+        assert cold_card['sfw_hidden'] is True and cold_card.get('sfw_pending') is True
+        assert card_ms < 250, f'Cold get_card blocked for {card_ms:.1f}ms'
+        assert not started_slow.is_set(), 'Cold get_card must not block synchronously on _fetch_about'
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+            fut_about = ex.submit(be.call, 'get_about', [888777])
+            assert started_slow.wait(timeout=2.0), 'Slow get_about did not enter _fetch_about'
+            t1 = time.perf_counter()
+            s_fast = be.call('get_settings', [])
+            settings_ms = (time.perf_counter() - t1) * 1000
+            assert s_fast['sfw_mode'] is True
+            assert settings_ms < 250, f'get_settings starved behind slow get_about ({settings_ms:.1f}ms)'
+            assert fut_about.result(timeout=5) is None
+
+        # 2. Bug #2: Cold (999183) and legacy (999181) 18+ games fail closed everywhere without leaking or mutating
+        for aid in (999183, 999181):
+            assert be.call('get_resume_note', [aid]) is None
+            assert be.call('get_resume_entry', [aid])['note'] == ''
+            assert be.call('set_resume_note', [aid, '', '']) == {'error': 'sfw_hidden'}
+            assert be.call('get_card_layout', [aid])['custom_facts'] == []
+            assert be.call('set_card_layout', [aid, {'sections': {'note': False}}])['custom_facts'] == []
+            assert be.call('reset_card_layout', [aid])['custom_facts'] == []
+            assert be.call('apply_card_layout_preset', [aid, 'compact'])['custom_facts'] == []
+            pref = be.call('get_card_preferences', [aid])
+            assert pref['game'] == {} and 'explicit_scene' not in json.dumps(pref)
+            be.call('set_card_preference', [aid, 'story', False])
+            be.call('reset_card_preferences', [aid])
+            assert be.call('get_hero4k', [aid]) == {'file': None, 'pending': False}
+            assert be.call('music_choose', [aid, 'none'])['error'] == 'sfw_hidden'
+
+        # Verify on-disk notes, custom_facts, preferences, and custom audio were NOT wiped!
+        assert notes.get_entry('999183')['note'] == 'Cold uncached 18+ secret note'
+        assert notes.get_entry('999181')['note'] == 'Legacy 18+ secret note'
+        assert len(card_layout.get_game_layout(data, 999183)['custom_facts']) == 1
+        assert len(card_layout.get_game_layout(data, 999181)['custom_facts']) == 1
+        assert (media / '999183_theme.mp3').exists()
+        saved_disk = json.loads((root / 'settings.json').read_text(encoding='utf-8'))
+        assert saved_disk['card_display_games']['999183']['hidden_fact_ids'] == ['explicit_scene']
+
+        # HTTP MediaHandler blocks cold & legacy GET/POST with 404
+        for url in (
+            f'http://127.0.0.1:{port}/media/999183_hero.jpg',
+            f'http://127.0.0.1:{port}/api/note/999183',
+            f'http://127.0.0.1:{port}/api/note/999181',
+        ):
+            with pytest.raises(urllib.error.HTTPError) as exc:
+                urllib.request.urlopen(url, timeout=5)
+            assert exc.value.code == 404, url
+        post_req = urllib.request.Request(
+            f'http://127.0.0.1:{port}/api/note/999181',
+            data=json.dumps({'note': '', 'controls': ''}).encode('utf-8'),
+            method='POST',
+            headers={'Content-Type': 'application/json'},
+        )
+        with pytest.raises(urllib.error.HTTPError) as exc:
+            urllib.request.urlopen(post_req, timeout=5)
+        assert exc.value.code == 404
+        assert notes.get_entry('999181')['note'] == 'Legacy 18+ secret note'
+
+        # Explicit hidden 777010: set_game_bg, set_game_source, and music_search(..., appid=777010) refuse without mutation/query
+        assert be.call('set_game_bg', [777010, 'steam']) is None
+        assert be.call('set_game_source', [777010, 'youtube']) is None
+        saved_after = json.loads((root / 'settings.json').read_text(encoding='utf-8'))
+        assert '777010' not in saved_after.get('game_bg', {})
+        assert '777010' not in saved_after.get('game_source', {})
+        ms_res = be.call('music_search', ['Explicit Honey Select 18+', 'theme', 777010])
+        assert ms_res.get('error') == 'sfw_hidden' and ms_res.get('done') is True
+
+        # Verified safe game 43 still works normally!
+        assert be.call('get_resume_note', [43]) == 'Safe note'
+        assert be.call('get_card_preferences', [43])['game'] == {'characters': False}
+        assert be.call('get_hero4k', [43])['file'] == 'media/43_hero.jpg'
+    finally:
+        srv.shutdown()
+        srv.server_close()
+        be.close()
+
 
 
 

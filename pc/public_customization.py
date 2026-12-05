@@ -863,6 +863,7 @@ class PublicCustomization:
         hidden = settings.get("sfw_hidden_appids")
         if isinstance(hidden, list) and any(not isinstance(x, bool) and str(x) == s_aid for x in hidden):
             return True
+        verified = int(appid) >= 0x80000000
         for about_path in (self.root / "data" / "about.json", self.root / "about.json"):
             try:
                 if not about_path.is_file() or about_path.is_symlink():
@@ -880,9 +881,11 @@ class PublicCustomization:
                             ids = cd.get("ids", []) if isinstance(cd, dict) else []
                             if isinstance(ids, list) and any(type(x) in (int, str) and str(x) in ("3", "4") for x in ids):
                                 return True
+                            if isinstance(cd, dict) or isinstance(item.get("is_adult"), bool):
+                                verified = True
             except (OSError, ValueError, UnicodeDecodeError):
                 continue
-        return False
+        return not verified
 
     def sgdb_list(self, appid: int, name: str, kind: str) -> dict:
         # Strict AppID but return-error semantics for list.
@@ -1102,7 +1105,14 @@ class PublicCustomization:
             return {"error": "theme_music_consent required", "consent_required": True}
         return None
 
-    def music_search(self, query: str, kind: str) -> dict:
+    def music_search(self, query: str, kind: str, appid: int | None = None) -> dict:
+        if appid is not None:
+            appid_int = _strict_appid(appid)
+            if self._is_sfw_hidden(appid_int):
+                job_id = secrets.token_hex(16)
+                with self._job_lock:
+                    self._jobs[job_id] = {"done": True, "result": [], "error": "sfw_hidden"}
+                return {"job": job_id, "done": True, "result": [], "error": "sfw_hidden"}
         clean_query = str(query or "").strip()[:MAX_QUERY_LEN]
         clean_kind = str(kind or "").strip().lower()
         if clean_kind not in _MUSIC_KINDS:
