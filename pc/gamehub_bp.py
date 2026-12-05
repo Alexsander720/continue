@@ -307,18 +307,28 @@ class MediaHandler(BaseHTTPRequestHandler):
                             return True
         return False
 
+    def _blocked_media_rel_parts(self, rel_parts):
+        if not rel_parts:
+            return True
+        top = rel_parts[0].lower()
+        if top in ('hub', 'own'):
+            return True
+        if top in ('media', 'hero4k', 'trophies', 'icons', 'game_icons') and len(rel_parts) >= 2:
+            mm = re.match(r'^([1-9][0-9]{0,9})(?:[_\-.]|$)', rel_parts[1])
+            if mm and self._is_sfw_hidden(int(mm.group(1))):
+                return True
+        return False
+
     def resolve(self):
         path = urllib.parse.unquote(self.path.split('?', 1)[0])
         if (not path.startswith('/') or path.startswith('//') or re.search(r'%[0-9a-fA-F]{2}', path)
                 or any(c in path for c in ('\\', ':', '\x00'))):
             return None
         parts = path[1:].split('/')
-        if any(p in ('', '.', '..') for p in parts) or parts[0] in ('hub', 'own'):
+        if any(p in ('', '.', '..') or p.endswith('.') or p.endswith(' ') for p in parts):
             return None
-        if parts[0] in ('media', 'hero4k', 'trophies', 'icons', 'game_icons') and len(parts) >= 2:
-            mm = re.match(r'^([1-9][0-9]{0,9})(?:[_\-.]|$)', parts[1])
-            if mm and self._is_sfw_hidden(int(mm.group(1))):
-                return None
+        if self._blocked_media_rel_parts(parts):
+            return None
         root = self.server.data.resolve()
         candidate = root.joinpath(*parts)
         try:
@@ -333,6 +343,9 @@ class MediaHandler(BaseHTTPRequestHandler):
                 p = p.parent
             resolved = candidate.resolve(strict=True)
             if root not in resolved.parents or resolved.suffix.lower() not in MEDIA_TYPES or not resolved.is_file():
+                return None
+            # Re-verify against canonical resolved NTFS/POSIX path (blocks case/8.3/alias bypasses).
+            if self._blocked_media_rel_parts(resolved.relative_to(root).parts):
                 return None
             return resolved
         except (OSError, ValueError):

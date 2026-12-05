@@ -1,7 +1,8 @@
 """Explicit Windows release updates; stdlib only, no Steam/game process control.
 
 Downloads and every redirect are restricted to the project's GitHub path or
-objects.githubusercontent.com. A checksum is required, including offline use.
+GitHub's release asset CDNs (objects.githubusercontent.com and
+release-assets.githubusercontent.com). A checksum is required, including offline use.
 The detached helper reuses public_update's service start and health handshake.
 """
 from __future__ import annotations
@@ -190,7 +191,7 @@ def _url(value):
         path = urllib.parse.unquote(parsed.path)
         if (parsed.scheme != 'https' or parsed.port not in (None, 443)
                 or parsed.username or parsed.password or parsed.fragment
-                or parsed.hostname not in {'github.com', 'objects.githubusercontent.com'}
+                or parsed.hostname not in {'github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com'}
                 or (parsed.hostname == 'github.com' and not path.startswith('/Alexsander720/continue/'))
                 or '%' in path or '\\' in path or any(p in ('.', '..') for p in path.split('/'))):
             raise ValueError()

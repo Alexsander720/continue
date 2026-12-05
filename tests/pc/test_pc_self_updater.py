@@ -170,8 +170,14 @@ def test_metadata_fetch_does_not_use_legacy_permissive_redirects(tmp_path, monke
     client = mod.VerifiedUpdater(tmp_path)
     def opener(*handlers):
         redirect = next(h for h in handlers if isinstance(h, mod.urllib.request.HTTPRedirectHandler))
-        with pytest.raises(ValueError):
-            redirect.redirect_request(None, None, 302, '', {}, 'https://release-assets.githubusercontent.com/asset')
+        assert isinstance(redirect, mod._Redirect)
+        for forbidden in (
+            'https://evil.example.invalid/asset',
+            'https://github.com/otheruser/continue/releases/download/v0.2.0/a.sha256',
+            'http://release-assets.githubusercontent.com/asset',
+        ):
+            with pytest.raises(ValueError):
+                redirect.redirect_request(None, None, 302, '', {}, forbidden)
         raise ValueError('synthetic rejected redirect')
     monkeypatch.setattr(mod.urllib.request, 'build_opener', opener)
     with pytest.raises(ValueError):
@@ -341,3 +347,24 @@ console.log('UPDATER_UI_PARITY_OK 7');
 """
     proc = subprocess.run(['node', '-e', script], cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8')
     assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+def test_release_assets_cdn_redirect_allowed_and_foreign_rejected():
+    """Regression (VERIFY-R16 #2): GitHub Releases 302 redirect to release-assets.githubusercontent.com must be allowed."""
+    import urllib.request
+    mod = updater()
+    cdn_url = 'https://release-assets.githubusercontent.com/github-production-release-asset/123/continue-pc-0.2.0.zip?sig=abc'
+    assert mod._url(cdn_url) == cdn_url
+    redir = mod._Redirect()
+    req = urllib.request.Request('https://github.com/Alexsander720/continue/releases/download/v0.2.0/continue-pc-0.2.0.zip')
+    redirected = redir.redirect_request(req, None, 302, 'Found', {}, cdn_url)
+    assert redirected is not None and redirected.full_url == cdn_url
+    for bad in (
+        'https://evil-release-assets.githubusercontent.com.attacker.test/a.zip',
+        'http://release-assets.githubusercontent.com/a.zip',
+        'https://github.com/otheruser/continue/releases/download/v0.2.0/a.zip',
+    ):
+        with pytest.raises(ValueError):
+            mod._url(bad)
+        with pytest.raises(ValueError):
+            redir.redirect_request(req, None, 302, 'Found', {}, bad)

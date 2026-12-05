@@ -371,13 +371,25 @@ def test_sfw_blocks_hltb_protondb_card_layout_trophy_and_icon_http_and_music_sta
     finally:
         pc_cust.close()
 
-    # 5. HTTP MediaHandler blocks /api/card_layout/777010, /trophies/777010/*, and /icons/777010/* with 404
+    # 5. HTTP MediaHandler blocks /api/card_layout/777010, /trophies/777010/*, /icons/777010/*,
+    #    case/trailing-dot NTFS bypasses, and private /Hub / /OWN directories with 404
     (path / 'trophies' / '777010').mkdir(parents=True, exist_ok=True)
     (path / 'trophies' / '777010' / 'explicit.png').write_bytes(b'\x89PNG\r\n\x1a\n' + b'X' * 50)
     (path / 'trophies' / '43').mkdir(parents=True, exist_ok=True)
     (path / 'trophies' / '43' / 'safe.png').write_bytes(b'\x89PNG\r\n\x1a\n' + b'Y' * 50)
     (path / 'icons' / '777010').mkdir(parents=True, exist_ok=True)
     (path / 'icons' / '777010' / 'secret_fact.png').write_bytes(b'\x89PNG\r\n\x1a\n' + b'Z' * 50)
+    (path / 'game_icons' / '777010').mkdir(parents=True, exist_ok=True)
+    (path / 'game_icons' / '777010' / 'icon.png').write_bytes(b'\x89PNG\r\n\x1a\n' + b'G' * 50)
+    (path / 'media' / '777010').mkdir(parents=True, exist_ok=True)
+    (path / 'media' / '777010' / 'loop.mp4').write_bytes(b'\x00\x00\x00\x18ftypmp42')
+    (path / 'media' / '777010_theme.m4a').write_bytes(b'\x00\x00\x00\x18ftypM4A ')
+    (path / 'hero4k').mkdir(parents=True, exist_ok=True)
+    (path / 'hero4k' / '777010.jpg').write_bytes(b'\xff\xd8\xff\xe0')
+    (path / 'hub').mkdir(parents=True, exist_ok=True)
+    (path / 'hub' / 'private.png').write_bytes(b'\x89PNG\r\n\x1a\n' + b'H' * 50)
+    (path / 'own').mkdir(parents=True, exist_ok=True)
+    (path / 'own' / 'private.png').write_bytes(b'\x89PNG\r\n\x1a\n' + b'O' * 50)
     (path / 'icons' / 'chapter.svg').write_text('<svg/>', encoding='utf-8')
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), gamehub_bp.MediaHandler)
     srv.data = path
@@ -395,6 +407,15 @@ def test_sfw_blocks_hltb_protondb_card_layout_trophy_and_icon_http_and_music_sta
             f'http://127.0.0.1:{port}/api/card_layout/777010',
             f'http://127.0.0.1:{port}/trophies/777010/explicit.png',
             f'http://127.0.0.1:{port}/icons/777010/secret_fact.png',
+            f'http://127.0.0.1:{port}/Trophies/777010/explicit.png',
+            f'http://127.0.0.1:{port}/Icons/777010/secret_fact.png',
+            f'http://127.0.0.1:{port}/Game_Icons/777010/icon.png',
+            f'http://127.0.0.1:{port}/Media/777010/loop.mp4',
+            f'http://127.0.0.1:{port}/MEDIA/777010_theme.m4a',
+            f'http://127.0.0.1:{port}/Hero4k/777010.jpg',
+            f'http://127.0.0.1:{port}/trophies./777010/explicit.png',
+            f'http://127.0.0.1:{port}/Hub/private.png',
+            f'http://127.0.0.1:{port}/OWN/private.png',
         ):
             with pytest.raises(urllib.error.HTTPError) as exc_info:
                 urllib.request.urlopen(blocked, timeout=5)
