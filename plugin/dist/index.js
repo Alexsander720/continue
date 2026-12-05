@@ -3663,13 +3663,15 @@ function GameBgPicker() {
   if (m.wall) opts.push({ data: "image", label: BG_LABELS.image.label });
   opts.push({ data: "steam", label: BG_LABELS.steam.label });
   const pick = async o => {
-    await call("set_game_bg", v.appid, o.data);
+    const res = await call("set_game_bg", v.appid, o.data).catch(() => null);
+    if (!res) return;
     setViewing({ ...v, mode: o.data });
     bgListeners.forEach(f => f(v.appid, o.data));
   };
   const sourceOpts = ["steam", "youtube", "recording"].map(key => ({ data: key, label: SOURCE_LABELS[key].label }));
   const pickSource = async o => {
-    await call("set_game_source", v.appid, o.data);
+    const res = await call("set_game_source", v.appid, o.data).catch(() => null);
+    if (!res) return;
     setViewing({ ...v, source: o.data });
     sourceListeners.forEach(f => f(v.appid, o.data));
     const valid = () => viewing?.appid === v.appid && viewing?.source === o.data;

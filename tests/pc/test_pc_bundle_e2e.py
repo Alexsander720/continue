@@ -213,7 +213,7 @@ sandbox.window.webpackChunksteamui.push = ([, , fn]) => fn(reqFn);
 const tailIdx = bundleCode.lastIndexOf('})();');
 if (tailIdx < 0) throw new Error('Expected IIFE closing })();');
 const instrumented = bundleCode.slice(0, tailIdx)
-  + '\n;window.__E2E__ = { I18N, PC_SETTINGS_TEXT, PC_SETTINGS_CSS, DM_TEXT, __pcSettingsStyle, psText, t, NoteEditor, ProfileSyncControls, UpdateRow, CardLayoutEditor, CustomCardFactEditor, TekkenWavuSettings, ArtPicker, MusicPicker, NonSteamAndCommunityControls, TrophySettingsControls, PcSettings, PcSettingsButton, QamContent, DeckMusicSection, enablePcMusic, bgListeners, settingsListeners, pdbPrefs, pdbGet, pdbCache, hero4k, pcHeroCache, pcHeroOriginals, pcResetHeroCacheForSfw, sfwSuppressed, sfwRememberMetadata, setPluginSettings: s => { pluginSettings = s; }, getBrightBarOn: () => brightBarOn, dispatchLiveTrophyToast, sourceListeners, LANGUAGE };\n'
+  + '\n;window.__E2E__ = { I18N, PC_SETTINGS_TEXT, PC_SETTINGS_CSS, DM_TEXT, __pcSettingsStyle, psText, t, NoteEditor, ProfileSyncControls, UpdateRow, CardLayoutEditor, CustomCardFactEditor, TekkenWavuSettings, ArtPicker, MusicPicker, NonSteamAndCommunityControls, TrophySettingsControls, PcSettings, PcSettingsButton, QamContent, DeckMusicSection, GameBgPicker, setViewing, enablePcMusic, bgListeners, settingsListeners, pdbPrefs, pdbGet, pdbCache, hero4k, pcHeroCache, pcHeroOriginals, pcResetHeroCacheForSfw, sfwSuppressed, sfwRememberMetadata, setPluginSettings: s => { pluginSettings = s; }, getBrightBarOn: () => brightBarOn, dispatchLiveTrophyToast, sourceListeners, LANGUAGE };\n'
   + bundleCode.slice(tailIdx);
 vm.runInNewContext(instrumented, sandbox);
 
@@ -1067,6 +1067,88 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   await flush();
   E.sourceListeners.delete(clSrcSpy);
   if (clSrcCalls !== 0) throw new Error('CardLayoutEditor fired sourceListeners when update returned false');
+  unmountHooks();
+
+  // 17. Regression (VERIFY-R17 #7): PcSettings.run returns false on write_error (so CardLayoutEditor skips sourceListeners),
+  //     MusicPicker setup button formats error codes via fmtMusicErr, and GameBgPicker ignores null set_game_bg/set_game_source
+  let pcCardSrcCalls = 0;
+  const pcCardSrcSpy = () => { pcCardSrcCalls++; };
+  E.sourceListeners.add(pcCardSrcSpy);
+  rpcHandler = (method, args) => {
+    if (method === 'get_settings') return { standalone: true, hide_duplicate_playtime: false, max_visible_facts: 0, sfw_mode: false, live_bg: 'always' };
+    if (method === 'set_setting') return { standalone: true, hide_duplicate_playtime: false, max_visible_facts: 0, write_error: 'PermissionError' };
+    if (method === 'get_card_preferences') return { global: {}, game: {}, effective: {} };
+    if (method === 'get_card_fields') return [];
+    if (method === 'get_pc_media_status') return { music: {}, video: {}, runtime: {} };
+    if (method === 'themes_list') return [];
+    if (method === 'sgdb_status') return { has_key: false };
+    if (method === 'get_card_layout') return { hidden_facts: [], fact_order: [], sections: { place: true, objective: true, achievements: true, note: true, screenshot: true }, custom_facts: [] };
+    if (method === 'get_card') return { available_facts: [] };
+    return {};
+  };
+  const savedStore17 = sandbox.window.SteamUIStore;
+  const savedAppStore17 = sandbox.window.appStore;
+  sandbox.window.SteamUIStore = { WindowStore: { GamepadUIMainWindowInstance: { m_history: { location: { pathname: '/library/app/367520' } } } } };
+  sandbox.window.appStore = { GetAppOverviewByAppID: () => ({ display_name: 'Hollow Knight' }) };
+  resetHooks();
+  renderTree(E.PcSettings, { closeModal: () => {}, initialSection: 'card' });
+  await flush();
+  let psTree17 = renderTree(E.PcSettings, { closeModal: () => {}, initialSection: 'card' });
+  const clNode17 = findAll(psTree17, n => n.type === E.CardLayoutEditor)[0];
+  if (!clNode17 || typeof clNode17.props.update !== 'function') throw new Error('PcSettings CardLayoutEditor update prop missing');
+  const pcUpdateRes = await clNode17.props.update('hide_duplicate_playtime', true);
+  await flush();
+  E.sourceListeners.delete(pcCardSrcSpy);
+  sandbox.window.SteamUIStore = savedStore17;
+  sandbox.window.appStore = savedAppStore17;
+  if (pcUpdateRes !== false) throw new Error('PcSettings.update did not return false on write_error: ' + String(pcUpdateRes));
+  if (pcCardSrcCalls !== 0) throw new Error('PcSettings.update fired sourceListeners on write_error: ' + pcCardSrcCalls);
+  unmountHooks();
+
+  // 17b: MusicPicker search & setup error paths format known error codes via fmtMusicErr (no raw codes)
+  if (/setErr\(\s*String\s*\(/.test(E.MusicPicker.toString())) {
+    throw new Error('MusicPicker still has unformatted setErr(String(...)) bypassing fmtMusicErr');
+  }
+  rpcHandler = (method) => {
+    if (method === 'music_current') return 'auto';
+    if (method === 'music_search') return { job: 's17', done: true, result: null, error: 'theme_file_busy' };
+    if (method === 'customization_job') return { done: true, result: null, error: 'theme_file_busy' };
+    return {};
+  };
+  resetHooks();
+  renderTree(E.MusicPicker, { appid: 367520, name: 'Hollow Knight', closeModal: () => {} });
+  await flush();
+  let mpSetupTree = renderTree(E.MusicPicker, { appid: 367520, name: 'Hollow Knight', closeModal: () => {} });
+  const mpSetupTxt = textOf(mpSetupTree);
+  if (mpSetupTxt.includes('theme_file_busy') || !mpSetupTxt.includes(E.PC_SETTINGS_TEXT.en.theme_file_busy)) {
+    throw new Error('MusicPicker search error leaked raw code or missed localized error: ' + mpSetupTxt);
+  }
+  unmountHooks();
+
+  // 17c: GameBgPicker.pick & pickSource ignore null write failures (0 listener events)
+  let gbgBgCalls = 0, gbgSrcCalls = 0;
+  const gbgBgSpy = () => { gbgBgCalls++; };
+  const gbgSrcSpy = () => { gbgSrcCalls++; };
+  E.bgListeners.add(gbgBgSpy);
+  E.sourceListeners.add(gbgSrcSpy);
+  E.setViewing({ appid: 367520, name: 'Hollow Knight', mode: 'auto', source: 'steam', standalone: true, media: { trl: 'a.mp4', wall: 'w.jpg' } });
+  rpcHandler = (method) => {
+    if (method === 'set_game_bg' || method === 'set_game_source') return null;
+    return {};
+  };
+  resetHooks();
+  let gbgTree = renderTree(E.GameBgPicker, {});
+  const gbgDrops = findAll(gbgTree, n => n.type === sandbox.window.DFL.DropdownItem);
+  if (gbgDrops.length < 2) throw new Error('Expected 2 DropdownItems in GameBgPicker, got ' + gbgDrops.length);
+  await gbgDrops[0].props.onChange({ data: 'image' });
+  await gbgDrops[1].props.onChange({ data: 'youtube' });
+  await flush();
+  E.bgListeners.delete(gbgBgSpy);
+  E.sourceListeners.delete(gbgSrcSpy);
+  E.setViewing(null);
+  if (gbgBgCalls !== 0 || gbgSrcCalls !== 0) {
+    throw new Error(`GameBgPicker fired listeners on null write failure: bg=${gbgBgCalls} src=${gbgSrcCalls}`);
+  }
   unmountHooks();
 
   console.log('PC_BUNDLE_E2E_OK');

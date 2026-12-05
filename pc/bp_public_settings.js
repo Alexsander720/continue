@@ -243,7 +243,7 @@ function PcSettings({closeModal, initialSection='start', initialScope='global'})
   };
   useEffect(()=>{mounted.current=true;refresh();return()=>{mounted.current=false;};},[appid,LANGUAGE]);
   useEffect(()=>{if(!['music','backgrounds'].includes(section))return;const timer=setInterval(()=>call('get_pc_media_status',appid||null).then(r=>mounted.current&&setStatus(r)).catch(()=>{}),3000);return()=>clearInterval(timer);},[section,appid]);
-  const run=async(fn)=>{if(busy)return;setBusy(true);setNotice('');try{const r=await fn();if(r?.status==='usable_old')throw new Error(psText('loader_old'));if(r?.ok===false)throw new Error(r.deferred?psText('paused'):psText('error'));await refresh();}catch(e){if(mounted.current)setNotice(String(e.message||e));}finally{if(mounted.current)setBusy(false);}};
+  const run=async(fn)=>{if(busy)return false;setBusy(true);setNotice('');try{const r=await fn();if(r?.status==='usable_old')throw new Error(psText('loader_old'));if(r?.ok===false)throw new Error(r.deferred?psText('paused'):psText('error'));await refresh();return true;}catch(e){if(mounted.current)setNotice(String(e.message||e));return false;}finally{if(mounted.current)setBusy(false);}};
   const update=(key,value)=>run(async()=>{const ns=await call('set_setting',key,value);if(ns?.write_error){const clean={...ns};delete clean.write_error;if(mounted.current)setS(clean);throw new Error(psText('error'));}await publishPcSettings(ns);if(mounted.current)setS(ns);});
   const pref=(key,value)=>run(async()=>{setPrefs(await call('set_card_preference',scope==='game'?appid:null,key,value));await publishPcSettings(await call('get_settings'));});
   const B=(label,fn,options={})=>h(PcSettingsButton,{onClick:fn,disabled:busy,...options},label);

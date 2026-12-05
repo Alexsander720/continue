@@ -415,7 +415,7 @@ function MusicPicker({ appid, name, closeModal }) {
           try { const installed = await enablePcMusic();
             if (!installed?.ok) throw new Error(installed?.error || t('pc_wait_game'));
             setGate(null); setQGo(n => n + 1);
-          } catch (e) { setErr(String(e.message || e)); } finally { setBusy(null); }
+          } catch (e) { setErr(fmtMusicErr(e?.message || e)); } finally { setBusy(null); }
         })) : null,
       gate?.deferred ? h('p', null, t('pc_wait_game')) : null,
       err ? h("p", null, err) : null,
