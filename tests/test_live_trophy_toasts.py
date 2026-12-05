@@ -628,6 +628,103 @@ class LiveTrophyToastTests(unittest.TestCase):
             finally:
                 watcher.stop()
 
+    def test_rpcs3_npwr_with_disc_serial_and_shadps4_shortcuts_vdf_respect_sfw_mode(self):
+        """Regression (VERIFY-R15 #4): RPCS3 NPWR <-> BLUS/title & shadPS4 shortcuts.vdf match hidden AppIDs under sfw_mode."""
+        import non_steam_resolver as nsr
+        import trophy_watcher as tw
+
+        def _build_shortcuts_vdf(entries: list[dict]) -> bytes:
+            out = bytearray(b"\x00shortcuts\x00")
+            for idx, entry in enumerate(entries):
+                out.extend(b"\x00" + str(idx).encode("ascii") + b"\x00")
+                out.extend(b"\x02appid\x00" + struct.pack("<I", entry["appid"] & 0xFFFFFFFF))
+                for k in ("AppName", "Exe", "LaunchOptions"):
+                    out.extend(b"\x01" + k.encode("ascii") + b"\x00" + entry.get(k, "").encode("utf-8") + b"\x00")
+                out.extend(b"\x08")
+            out.extend(b"\x08\x08")
+            return bytes(out)
+
+        with tempfile.TemporaryDirectory(prefix="toast_rpcs3_sfw_") as td:
+            root = Path(td)
+            data = root / "data"
+            data.mkdir()
+            (data / "trophy_sound.wav").write_bytes(b"RIFF\x24\x00\x00\x00WAVEfmt ")
+            (root / "settings.json").write_text(json.dumps({
+                "sfw_mode": True,
+                "sfw_hidden_appids": [2900000777, 2900000888],
+            }), encoding="utf-8")
+            # User link uses disc serial BLUS30428 (NOT NPWR00999_00!), and shadPS4 has NO link entry at all
+            (data / "non_steam_links.json").write_text(json.dumps({
+                "2900000777": {"emulator": "rpcs3", "title_id": "BLUS30428"},
+            }), encoding="utf-8")
+
+            # Steam userdata shortcuts.vdf defines both shortcuts (RPCS3 by title + BLUS30428, shadPS4 by CUSA08888)
+            ud = root / "userdata"
+            cfg = ud / "123456" / "config"
+            cfg.mkdir(parents=True)
+            (cfg / "shortcuts.vdf").write_bytes(_build_shortcuts_vdf([
+                {"appid": 2900000777, "AppName": "Secret Adult PS3", "Exe": "/emu/rpcs3", "LaunchOptions": "/roms/BLUS30428/EBOOT.BIN"},
+                {"appid": 2900000888, "AppName": "Renamed PS4 Shortcut", "Exe": "/emu/shadps4", "LaunchOptions": "/roms/CUSA08888/eboot.bin"},
+            ]))
+
+            # RPCS3 trophy dir is NPWR00999_00 with <title-name>Secret Adult PS3</title-name>
+            rpcs3_root = root / "rpcs3"
+            npwr = rpcs3_root / "NPWR00999_00"
+            npwr.mkdir(parents=True)
+            (npwr / "TROPCONF.SFM").write_text(
+                '<trophyconf><title-name>Secret Adult PS3</title-name>'
+                '<trophy id="000" hidden="no" ttype="B"><name>Old PS3</name><detail>D0</detail></trophy>'
+                '<trophy id="001" hidden="no" ttype="G"><name>Explicit PS3 Unlock</name><detail>D1</detail></trophy>'
+                '</trophyconf>',
+                encoding="utf-8",
+            )
+            (npwr / "TROPUSR.DAT").write_bytes(_build_tropusr([(0, True, 1700000001), (1, False, 0)]))
+
+            # shadPS4 trophy dir is CUSA08888
+            ps4_root = root / "shadps4"
+            xml_dir = ps4_root / "CUSA08888" / "trophyfiles" / "trophy00" / "Xml"
+            xml_dir.mkdir(parents=True)
+            xml_path = xml_dir / "TROP.XML"
+            xml_path.write_text(
+                '<trophyconf><title-name>Different XML Name</title-name>'
+                '<trophy id="000" hidden="no" ttype="B" unlocked="true" timestamp="1700000001"><name>Old PS4</name><detail>D0</detail></trophy>'
+                '<trophy id="001" hidden="no" ttype="G" unlocked="false"><name>Explicit PS4 Unlock</name><detail>D1</detail></trophy>'
+                '</trophyconf>',
+                encoding="utf-8",
+            )
+
+            got: list[dict] = []
+            played: list[Path] = []
+            with mock.patch.dict(os.environ, {"CONTINUE_STEAM_USERDATA_DIR": str(ud)}):
+                watcher = tw.TrophyWatcher(
+                    data,
+                    rpcs3_roots=[rpcs3_root],
+                    shadps4_roots=[ps4_root],
+                    sound_enabled=True,
+                    toast_enabled=True,
+                    win_overlay_enabled=False,
+                    on_toast=lambda ev: got.append(ev),
+                    play_fn=lambda p: (played.append(p), True)[1],
+                    poll_interval=0.1,
+                )
+                watcher.start()
+                try:
+                    time.sleep(0.25)
+                    (npwr / "TROPUSR.DAT").write_bytes(_build_tropusr([(0, True, 1700000001), (1, True, 1700000002)]))
+                    xml_path.write_text(
+                        '<trophyconf><title-name>Different XML Name</title-name>'
+                        '<trophy id="000" hidden="no" ttype="B" unlocked="true" timestamp="1700000001"><name>Old PS4</name><detail>D0</detail></trophy>'
+                        '<trophy id="001" hidden="no" ttype="G" unlocked="true" timestamp="1700000002"><name>Explicit PS4 Unlock</name><detail>D1</detail></trophy>'
+                        '</trophyconf>',
+                        encoding="utf-8",
+                    )
+                    time.sleep(0.45)
+                    self.assertEqual(got, [], f"RPCS3/shadPS4 SFW bypass leaked toasts: {got}")
+                    self.assertEqual(watcher.pop_toasts(), [])
+                    self.assertEqual(played, [])
+                finally:
+                    watcher.stop()
+
 
 if __name__ == "__main__":
     unittest.main()

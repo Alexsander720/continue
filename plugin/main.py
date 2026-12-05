@@ -1403,8 +1403,18 @@ class Plugin:
                     continue
                 if getattr(self, "_sfw_unverified_fail_closed", False):
                     continue
+                cand_aids = []
                 aid = _appid(ev.get("appid"))
-                if aid is not None and self._adult_game(aid, settings):
+                if aid is not None:
+                    cand_aids.append(aid)
+                for extra in (ev.get("matched_appids") or ()):
+                    eaid = _appid(extra)
+                    if eaid is not None and eaid not in cand_aids:
+                        cand_aids.append(eaid)
+                if any(self._adult_game(x, settings) for x in cand_aids):
+                    continue
+                check_ev = getattr(tw, "_is_event_sfw_hidden", None)
+                if callable(check_ev) and check_ev(ev):
                     continue
                 out.append(ev)
             return out

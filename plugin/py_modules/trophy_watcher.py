@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -213,23 +214,59 @@ class TrophyWatcher:
             if is_hidden_fn is not None:
                 self.is_hidden_fn = is_hidden_fn
 
-    def _matched_appids_for_title_id(self, title_id: str) -> list[int]:
-        if not title_id:
-            return []
+    def _matched_appids_for_emulator(
+        self,
+        title_id: str,
+        game_title: str = "",
+        emulator: str = "",
+    ) -> list[int]:
+        out: list[int] = []
+        seen: set[int] = set()
         try:
+            from sfw import valid_appid
             import non_steam_resolver as nsr
+
+            def _add(raw_aid: Any) -> None:
+                if valid_appid(raw_aid):
+                    aid_i = int(raw_aid)
+                    if aid_i not in seen and len(out) < 32:
+                        seen.add(aid_i)
+                        out.append(aid_i)
+
+            # 1. Explicit user links (DATA/non_steam_links.json)
             links = nsr.load_user_links(self.data_dir)
-            out: list[int] = []
             for k, v in links.items():
                 link_tid = v.get("title_id") if isinstance(v, dict) else None
-                if link_tid and nsr.title_id_matches(title_id, link_tid, is_file=False):
-                    try:
-                        out.append(int(k))
-                    except (TypeError, ValueError):
-                        pass
-            return out
+                if title_id and link_tid and nsr.title_id_matches(title_id, link_tid, is_file=False):
+                    _add(k)
+
+            # 2. Steam Non-Steam shortcuts.vdf (TitleID serial or display-title match, e.g. RPCS3 NPWR <-> BLUS/title)
+            for sc in nsr.list_shortcuts():
+                if not isinstance(sc, dict):
+                    continue
+                appname = str(sc.get("appname") or "")
+                haystack = " ".join((
+                    str(sc.get("launch_options") or ""),
+                    str(sc.get("exe") or ""),
+                    appname,
+                    " ".join(sc.get("tags") or ()),
+                ))
+                matched = False
+                if title_id:
+                    sc_tid = nsr.extract_title_id(haystack, emulator=emulator or None)
+                    if sc_tid and nsr.title_id_matches(title_id, sc_tid, is_file=False):
+                        matched = True
+                if not matched and game_title and appname and nsr.title_match_rank(game_title, appname) > 0:
+                    matched = True
+                if matched:
+                    _add(sc.get("appid"))
+                    _add(sc.get("computed_appid"))
         except Exception:
-            return []
+            pass
+        return out
+
+    def _matched_appids_for_title_id(self, title_id: str) -> list[int]:
+        return self._matched_appids_for_emulator(title_id)
 
     def _is_event_sfw_hidden(self, event: dict[str, Any]) -> bool:
         """Suppress live toasts/sound/overlay for SFW-hidden or adult games (fail-closed on unreadable settings)."""
@@ -244,8 +281,14 @@ class TrophyWatcher:
             if valid_appid(extra_aid) and int(extra_aid) not in cand_ids:
                 cand_ids.append(int(extra_aid))
         tid = event.get("title_id")
-        if isinstance(tid, str) and tid and not cand_ids:
-            for extra_aid in self._matched_appids_for_title_id(tid):
+        gtitle = str(event.get("game_title") or "")
+        emu = str(event.get("source") or "")
+        if "matched_appids" not in event and ((isinstance(tid, str) and tid) or gtitle):
+            for extra_aid in self._matched_appids_for_emulator(
+                tid if isinstance(tid, str) else "",
+                game_title=gtitle,
+                emulator=emu if emu in ("rpcs3", "shadps4") else "",
+            ):
                 if extra_aid not in cand_ids:
                     cand_ids.append(extra_aid)
 
@@ -336,6 +379,12 @@ class TrophyWatcher:
         from sfw import valid_appid
         if valid_appid(event.get("appid")):
             clean_event["appid"] = int(event["appid"])
+        m_aids = [int(x) for x in (event.get("matched_appids") or ()) if valid_appid(x)][:16]
+        if m_aids:
+            clean_event["matched_appids"] = list(dict.fromkeys(m_aids))
+        raw_tid = event.get("title_id")
+        if isinstance(raw_tid, str) and re.fullmatch(r"[A-Za-z0-9_-]{4,32}", raw_tid):
+            clean_event["title_id"] = raw_tid
         if isinstance(event.get("icon_data_url"), str) and event["icon_data_url"].startswith("data:image/"):
             clean_event["icon_data_url"] = event["icon_data_url"]
         with self._lock:
@@ -549,9 +598,11 @@ class TrophyWatcher:
                         events.append({"id": tid, "appid": pack_aid, "name": f"Trophy #{tid}", "desc": "", "grade": "achievement", "source": "pack"})
             elif kind == "rpcs3_usr":
                 folder = p.parent
-                matched_aids = self._matched_appids_for_title_id(folder.name)
                 res = lt.read_rpcs3_trophies(title_id=folder.name, language=lg, include_items=True, roots_override=[root])
                 if res:
+                    matched_aids = self._matched_appids_for_emulator(
+                        folder.name, game_title=res.get("title") or "", emulator="rpcs3"
+                    )
                     by_id = {
                         tid: it for it in (res.get("items") or [])
                         for tid in (lt.canonical_trophy_id(it.get("id")),) if tid
@@ -576,9 +627,11 @@ class TrophyWatcher:
                 # Find the top folder under root
                 rel = p.relative_to(root)
                 top_folder = rel.parts[0] if rel.parts else p.parent.name
-                matched_aids = self._matched_appids_for_title_id(top_folder)
                 res = lt.read_shadps4_trophies(title_id=top_folder, language=lg, include_items=True, roots_override=[root])
                 if res:
+                    matched_aids = self._matched_appids_for_emulator(
+                        top_folder, game_title=res.get("title") or "", emulator="shadps4"
+                    )
                     by_id = {
                         tid: it for it in (res.get("items") or [])
                         for tid in (lt.canonical_trophy_id(it.get("id")),) if tid
