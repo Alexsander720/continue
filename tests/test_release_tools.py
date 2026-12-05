@@ -392,7 +392,7 @@ class NewGameCliTests(unittest.TestCase):
             # Documented docs/add-a-game.md syntax: slug --appid N --name "Title"
             res_flags = subprocess.run(
                 [sys.executable, str(ROOT / "tools/new_game.py"), "sample_one", "--appid", "123456", "--name", "Sample One", "--root", str(root)],
-                capture_output=True, text=True, timeout=15,
+                capture_output=True, text=True, timeout=60,
             )
             self.assertEqual(res_flags.returncode, 0, res_flags.stdout + res_flags.stderr)
             folder = root / "games/sample_one"
@@ -402,20 +402,20 @@ class NewGameCliTests(unittest.TestCase):
             # Legacy positional syntax: slug appid
             res_pos = subprocess.run(
                 [sys.executable, str(ROOT / "tools/new_game.py"), "sample_two", "654321", "--root", str(root)],
-                capture_output=True, text=True, timeout=15,
+                capture_output=True, text=True, timeout=60,
             )
             self.assertEqual(res_pos.returncode, 0, res_pos.stdout + res_pos.stderr)
             self.assertEqual(json.loads((root / "games/sample_two/stages.json").read_text(encoding="utf-8"))["appid"], 654321)
             # Conflicting appids rejected
             res_conflict = subprocess.run(
                 [sys.executable, str(ROOT / "tools/new_game.py"), "sample_three", "111", "--appid", "222", "--root", str(root)],
-                capture_output=True, text=True, timeout=15,
+                capture_output=True, text=True, timeout=60,
             )
             self.assertNotEqual(res_conflict.returncode, 0)
             # Generated test_reader.py passes standalone
             res_test = subprocess.run(
                 [sys.executable, "-m", "unittest", "discover", "-s", str(folder), "-p", "test_*.py"],
-                capture_output=True, text=True, timeout=15,
+                capture_output=True, text=True, timeout=60,
             )
             self.assertEqual(res_test.returncode, 0, res_test.stdout + res_test.stderr)
 

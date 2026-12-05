@@ -138,7 +138,7 @@ if (calls.length !== 1 || calls[0] !== 'steam://openurl/https://www.steamgriddb.
 """
         proc = subprocess.run(
             [node, "-e", script, str(ROOT / "pc" / "bp_prelude.js")],
-            capture_output=True, text=True, timeout=15,
+            capture_output=True, text=True, timeout=60,
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
 

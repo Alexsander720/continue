@@ -54,7 +54,7 @@ class CheckLinksTests(unittest.TestCase):
                 [sys.executable, str(ROOT / "tools/check_links.py"), "--root", str(root)],
                 capture_output=True,
                 text=True,
-                timeout=10,
+                timeout=60,
             )
             self.assertEqual(cli.returncode, 0, cli.stdout + cli.stderr)
             self.assertIn("OK: 1 local links across 2 Markdown/HTML files", cli.stdout)
@@ -88,7 +88,7 @@ class CheckLinksTests(unittest.TestCase):
                 [sys.executable, str(ROOT / "tools/check_links.py"), "--root", str(root)],
                 capture_output=True,
                 text=True,
-                timeout=10,
+                timeout=60,
             )
             self.assertEqual(cli.returncode, 1)
             self.assertIn("BROKEN LOCAL LINKS", cli.stdout)

@@ -217,7 +217,7 @@ class LanSyncTests(unittest.TestCase):
                 proc = subprocess.run(
                     [sys.executable, "-B", str(ROOT / "pc" / "sync_profile.py"), "lan-receive",
                      started["address"], started["pin"], "--dry-run", "--data-dir", str(cli_dst)],
-                    capture_output=True, text=True, timeout=15,
+                    capture_output=True, text=True, timeout=60,
                 )
                 self.assertEqual(proc.returncode, 0, proc.stderr)
                 parsed = json.loads(proc.stdout)

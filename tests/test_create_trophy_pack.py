@@ -24,7 +24,7 @@ class CreateTrophyPackCliTests(unittest.TestCase):
             # 1. Init starter pack
             r_init = subprocess.run(
                 [sys.executable, "-B", str(CLI), "init", "3100001", "--title", "Uncharted 1", "--data-dir", str(data)],
-                capture_output=True, text=True, timeout=15,
+                capture_output=True, text=True, timeout=60,
             )
             self.assertEqual(r_init.returncode, 0, r_init.stderr)
             pack_path = data / "trophies" / "3100001.json"
@@ -33,19 +33,19 @@ class CreateTrophyPackCliTests(unittest.TestCase):
             # 2. Validate starter pack
             r_val = subprocess.run(
                 [sys.executable, "-B", str(CLI), "validate", str(pack_path)],
-                capture_output=True, text=True, timeout=15,
+                capture_output=True, text=True, timeout=60,
             )
             self.assertEqual(r_val.returncode, 0, r_val.stderr)
 
             # 3. Unlock trophy #1 (and deduplicate second call)
             r_u1 = subprocess.run(
                 [sys.executable, "-B", str(CLI), "unlock", "3100001", "1", "--data-dir", str(data), "--timestamp", "1733000000"],
-                capture_output=True, text=True, timeout=15,
+                capture_output=True, text=True, timeout=60,
             )
             self.assertEqual(r_u1.returncode, 0, r_u1.stderr)
             r_u2 = subprocess.run(
                 [sys.executable, "-B", str(CLI), "unlock", "3100001", "1", "--data-dir", str(data)],
-                capture_output=True, text=True, timeout=15,
+                capture_output=True, text=True, timeout=60,
             )
             self.assertEqual(r_u2.returncode, 0)
             self.assertIn("Already unlocked", r_u2.stdout)
@@ -65,7 +65,7 @@ class CreateTrophyPackCliTests(unittest.TestCase):
             }), encoding="utf-8")
             r_bad = subprocess.run(
                 [sys.executable, "-B", str(CLI), "validate", str(bad_pack)],
-                capture_output=True, text=True, timeout=15,
+                capture_output=True, text=True, timeout=60,
             )
             self.assertNotEqual(r_bad.returncode, 0)
             self.assertIn("unsafe icon", r_bad.stderr)

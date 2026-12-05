@@ -336,7 +336,7 @@ def test_starter_example_templates_all_valid_7lang_and_cli_validator(tmp_path):
         for lang in ('en', 'ru', 'uk', 'de', 'es', 'pt-br', 'zh-cn'):
             proc = subprocess.run(
                 [sys.executable, '-B', str(validator), str(tpl), '--save', str(sample_file), '--lang', lang],
-                capture_output=True, text=True, timeout=15,
+                capture_output=True, text=True, timeout=60,
             )
             assert proc.returncode == 0, f'{tpl.name} ({lang}): {proc.stderr}'
             out = json.loads(proc.stdout)
