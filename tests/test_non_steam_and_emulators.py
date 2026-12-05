@@ -563,10 +563,13 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                 r"\\.\UNC\NAS-PRIVATE\JohnSmith_Saves",
                 "file://NAS-PRIVATE/JohnSmith_Saves",
                 "smb://NAS-PRIVATE/JohnSmith_Saves",
+                "smb://NAS-PRIVATE/Share?path=" + "/".join(["", "Users", "AliceSmith"]),
                 "sftp://alice@nas-private/JohnSmith_Saves",
                 "/".join(["sftp://alice@nas-private", "home", "alice"]),
                 "/run/user/1000/gvfs/smb-share:server=nas-private,share=johnsmith_saves",
+                "/".join(["", "run", "user", "1000", "gvfs", "sftp:host=nas-private,user=alicesmith", "home", "alicesmith"]),
                 "/run/user/1000/kio-fuse-a1b2c3/smb/nas-private/johnsmith_saves",
+                "/".join(["", "run", "user", "1000", "kio-fuse-a1b2c3", "sftp", "alicesmith@nas-private", "home", "alicesmith"]),
             ):
                 unc_lbl = es.safe_root_label(raw_unc)
                 self.assertEqual(unc_lbl, "network-share", f"Unexpected label for {raw_unc!r}: {unc_lbl!r}")
@@ -574,7 +577,15 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                 self.assertNotIn("nas-private", unc_lbl)
                 self.assertNotIn("JohnSmith", unc_lbl)
                 self.assertNotIn("johnsmith", unc_lbl)
-                self.assertNotIn("alice", unc_lbl)
+                self.assertNotIn("alice", unc_lbl.lower())
+            self.assertEqual(es.safe_root_label("smb://NAS-PRIVATE/Share/Saves?user=AliceSmith"), "Saves")
+            self.assertEqual(es.safe_root_label("smb://NAS-PRIVATE/Share/Saves#AliceSmith"), "Saves")
+            self.assertEqual(es.safe_root_label("C:" + os.sep + "Users" + os.sep + "AliceSmith"), "user-home")
+            self.assertEqual(es.safe_root_label("/".join(["", "home", "alicesmith"])), "user-home")
+            self.assertEqual(
+                es.safe_root_label("/".join(["", "run", "user", "1000", "gvfs", "sftp:host=nas-private,user=alicesmith", "home", "alicesmith", "Emulation"])),
+                "Emulation",
+            )
             self.assertEqual(es.safe_root_label(r"\\NAS-PRIVATE\JohnSmith_Saves\EmuFolder"), "EmuFolder")
             self.assertEqual(es.safe_root_label(r"\\?\UNC\NAS-PRIVATE\JohnSmith_Saves\EmuFolder"), "EmuFolder")
             self.assertEqual(es.safe_root_label("smb://NAS-PRIVATE/JohnSmith_Saves/EmuFolder"), "EmuFolder")
@@ -593,9 +604,13 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
             self.assertEqual(es.safe_root_label(r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\\"), "volume")
             self.assertEqual(es.safe_root_label(r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\MySaves"), "MySaves")
 
-            # Regression (VERIFY-R12 #4 & VERIFY-R13 #4): drive roots, OS system trees, Volume GUID Windows,
-            # Windows admin shares (\\127.0.0.1\C$\...) and bare Linux mount/gvfs/kio-fuse roots must be rejected.
+            # Regression (VERIFY-R12 #4, R13 #4 & R14 #7): drive roots, OS system trees, bare user homes,
+            # Volume GUID Windows, admin shares, WSL /mnt/c/Windows, udisks2 disk roots and bare gvfs/kio-fuse homes rejected.
             win_users_bare = "C:" + os.sep + "Users"
+            win_user_home = "C:" + os.sep + "Users" + os.sep + "AliceSmith"
+            posix_user_home = "/".join(["", "home", "alicesmith"])
+            gvfs_sftp_home = "/".join(["", "run", "user", "1000", "gvfs", "sftp:host=nas-private,user=alicesmith", "home", "alicesmith"])
+            kio_sftp_home = "/".join(["", "run", "user", "1000", "kio-fuse-a1b2c3", "sftp", "alicesmith@nas-private", "home", "alicesmith"])
             for bad_root in (
                 "C:\\",
                 r"\\?\C:\\",
@@ -607,17 +622,25 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                 r"C:\Windows",
                 r"C:\Program Files",
                 win_users_bare,
+                win_user_home,
                 "/",
                 "/etc",
                 "/proc",
                 "/home",
+                posix_user_home,
                 "/mnt",
+                "/mnt/c",
+                "/mnt/c/Windows/System32",
                 "/media",
+                "/media/deck/WinDrive/Windows/System32",
                 "/run",
                 "/tmp",
                 "/run/media/mmcblk0p1",
+                "/run/media/deck/SDCardRoot",
                 "/run/user/1000/gvfs/smb-share:server=nas,share=saves",
+                gvfs_sftp_home,
                 "/run/user/1000/kio-fuse-a1b2c3/smb/nas-private/johnsmith_saves",
+                kio_sftp_home,
                 "/var",
                 "/var/log",
                 r"\\NAS-PRIVATE\ShareOnly",
@@ -625,10 +648,15 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                 self.assertTrue(es._is_forbidden_custom_root(bad_root), f"Must forbid {bad_root!r}")
             for ok_root in (
                 r"C:\Games\MyEmuSaves",
+                win_user_home + os.sep + "Emulation",
+                posix_user_home + "/Emulation",
                 "/run/media/mmcblk0p1/Emulation",
+                "/run/media/deck/SDCardRoot/Emulation",
                 "/tmp/my_saves",
                 "/run/user/1000/gvfs/smb-share:server=nas,share=saves/MyEmu",
+                gvfs_sftp_home + "/Emulation",
                 "/run/user/1000/kio-fuse-a1b2c3/smb/nas-private/johnsmith_saves/MyEmu",
+                kio_sftp_home + "/Emulation",
             ):
                 self.assertFalse(es._is_forbidden_custom_root(ok_root), f"Must allow {ok_root!r}")
             forbid_data = root / "forbid_roots_data"

@@ -1216,10 +1216,16 @@ class Plugin:
         return card_layout.apply_layout_preset(DATA, aid, preset)
 
     async def export_profile(self):
-        return profile_sync.export_profile(DATA)
+        try:
+            return profile_sync.export_profile(DATA)
+        except (ValueError, OSError):
+            return {"ok": False, "error": "export_failed"}
 
     async def import_profile(self, payload, mode="merge", dry_run=False):
-        return profile_sync.import_profile(DATA, payload, mode=mode, dry_run=bool(dry_run))
+        try:
+            return profile_sync.import_profile(DATA, payload, mode=mode, dry_run=bool(dry_run))
+        except (ValueError, TypeError, OSError):
+            return {"ok": False, "error": "import_failed"}
 
     async def export_profile_file(self):
         """Export portable notes + card layouts JSON to Desktop/Downloads without leaking paths."""

@@ -771,12 +771,15 @@ class ZeroBugsFuzzTests(unittest.TestCase):
                     profile_sync.export_profile(root)
             self.assertEqual((root / "resume_notes.json").read_bytes(), notes_before)
 
-            # 2. HTTP POST /api/note/<appid> returns clean 503 JSON on PermissionError (no RemoteDisconnected)
+            # 2. HTTP POST /api/note/<appid> & /api/card_layout/<appid> return clean 503 JSON on PermissionError
             srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), gamehub_bp.MediaHandler)
             srv.token = "tok"
             srv.version = "0.1.7"
             srv.stop_event = threading.Event()
             srv.notes = ResumeNotes(str(root / "resume_notes.json"))
+            srv.backend = types.SimpleNamespace(
+                call=lambda method, args: (_ for _ in ()).throw(PermissionError("AV lock"))
+            )
             port = srv.server_address[1]
             t_srv = threading.Thread(target=srv.serve_forever, daemon=True)
             t_srv.start()
@@ -793,6 +796,11 @@ class ZeroBugsFuzzTests(unittest.TestCase):
                     self.assertEqual(ctx.exception.code, 503)
                     body = json.loads(ctx.exception.read().decode("utf-8"))
                     self.assertIn("error", body)
+                # Regression (VERIFY-R14 #8c): /api/card_layout returns 503 JSON on OSError (not 400)
+                with self.assertRaises(urllib.error.HTTPError) as cl_ctx:
+                    urllib.request.urlopen(f"http://127.0.0.1:{port}/api/card_layout/367520", timeout=5)
+                self.assertEqual(cl_ctx.exception.code, 503)
+                self.assertIn("error", json.loads(cl_ctx.exception.read().decode("utf-8")))
             finally:
                 srv.shutdown()
                 srv.server_close()
@@ -882,6 +890,14 @@ class ZeroBugsFuzzTests(unittest.TestCase):
                 (root / "last_seen_cards.json").write_bytes(b"{corrupt_delta")
                 self.assertEqual(session_delta.observe_and_recap(root, 500099, place="New", playtime_min=10), "")
                 self.assertEqual((root / "last_seen_cards.json").read_bytes(), b"{corrupt_delta")
+
+                # 5. Regression (VERIFY-R14 #8b): export_profile/import_profile RPCs return clean dicts on PermissionError
+                with mock.patch.object(main_mod.profile_sync, "export_profile", side_effect=PermissionError("AV lock")), \
+                     mock.patch.object(main_mod.profile_sync, "import_profile", side_effect=PermissionError("AV lock")):
+                    exp_res = asyncio.run(p_warm.export_profile())
+                    imp_res = asyncio.run(p_warm.import_profile(incoming))
+                self.assertEqual(exp_res, {"ok": False, "error": "export_failed"})
+                self.assertEqual(imp_res, {"ok": False, "error": "import_failed"})
             finally:
                 if old_decky is None:
                     sys.modules.pop("decky", None)

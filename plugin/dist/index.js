@@ -1181,6 +1181,13 @@ Object.assign(I18N["de"], {non_steam_link_title:"Non-Steam- & Emulator-Verknüpf
 Object.assign(I18N["es"], {non_steam_link_title:"Vínculo Non-Steam y emulador",non_steam_emu_label:"Emulador",non_steam_emu_auto:"Auto / lector integrado",non_steam_emu_custom:"Emulador personalizado",non_steam_custom_dirs_label:"Carpeta de guardados (ruta absoluta)",non_steam_custom_add_btn:"Añadir carpeta",non_steam_custom_clear_btn:"Limpiar carpetas",non_steam_custom_dirs_empty:"Sin carpetas personalizadas",non_steam_custom_dirs_err:"La carpeta debe existir y ser ruta absoluta",non_steam_custom_dirs_limit:"Límite de carpetas alcanzado (máx. 16)",non_steam_custom_added_msg:"Carpeta de guardados añadida",non_steam_custom_cleared_msg:"Carpetas personalizadas borradas",non_steam_tid_label:"TitleID / código (opcional)",non_steam_ra_label:"ID de juego RetroAchievements (opcional)",non_steam_save_btn:"Guardar vínculo",non_steam_clear_btn:"Borrar vínculo",non_steam_saved_msg:"Vínculo actualizado",non_steam_err_msg:"Comprueba el TitleID o Game ID",community_import_btn:"Importar lector JSON comunitario",community_import_ok:"¡Lector comunitario instalado!",community_import_none:"Coloca <appid>.json en Descargas primero."});
 Object.assign(I18N["pt-br"], {non_steam_link_title:"Vínculo Non-Steam e emulador",non_steam_emu_label:"Emulador",non_steam_emu_auto:"Auto / leitor integrado",non_steam_emu_custom:"Emulador personalizado",non_steam_custom_dirs_label:"Pasta de saves (caminho absoluto)",non_steam_custom_add_btn:"Adicionar pasta",non_steam_custom_clear_btn:"Limpar pastas",non_steam_custom_dirs_empty:"Nenhuma pasta personalizada",non_steam_custom_dirs_err:"A pasta precisa existir e ser caminho absoluto",non_steam_custom_dirs_limit:"Limite de pastas atingido (máx. 16)",non_steam_custom_added_msg:"Pasta de saves adicionada",non_steam_custom_cleared_msg:"Pastas personalizadas limpas",non_steam_tid_label:"TitleID / código (opcional)",non_steam_ra_label:"ID do jogo RetroAchievements (opcional)",non_steam_save_btn:"Salvar vínculo",non_steam_clear_btn:"Limpar vínculo",non_steam_saved_msg:"Vínculo atualizado",non_steam_err_msg:"Verifique o TitleID ou Game ID",community_import_btn:"Importar leitor JSON da comunidade",community_import_ok:"Leitor da comunidade instalado!",community_import_none:"Coloque <appid>.json em Downloads primeiro."});
 Object.assign(I18N["zh-cn"], {non_steam_link_title:"非 Steam 与模拟器关联",non_steam_emu_label:"模拟器",non_steam_emu_auto:"自动 / 内置解析器",non_steam_emu_custom:"自定义模拟器",non_steam_custom_dirs_label:"存档目录（绝对路径）",non_steam_custom_add_btn:"添加存档目录",non_steam_custom_clear_btn:"清空自定义目录",non_steam_custom_dirs_empty:"尚未配置自定义存档目录",non_steam_custom_dirs_err:"目录必须存在且为绝对路径",non_steam_custom_dirs_limit:"目录数量已达上限（最多 16 个）",non_steam_custom_added_msg:"存档目录已添加",non_steam_custom_cleared_msg:"已清空自定义存档目录",non_steam_tid_label:"TitleID / 编号（可选）",non_steam_ra_label:"RetroAchievements 游戏 ID（可选）",non_steam_save_btn:"保存关联",non_steam_clear_btn:"清除关联",non_steam_saved_msg:"游戏关联已更新",non_steam_err_msg:"请检查 TitleID 或游戏 ID",community_import_btn:"导入社区 JSON 解析器",community_import_ok:"社区解析器已安装！",community_import_none:"请先将 <appid>.json 放入下载目录。"});
+Object.assign(I18N["en"], {settings_save_error:"Could not save setting. Try again."});
+Object.assign(I18N["ru"], {settings_save_error:"Не удалось сохранить настройку. Повторите попытку."});
+Object.assign(I18N["uk"], {settings_save_error:"Не вдалося зберегти налаштування. Спробуйте ще раз."});
+Object.assign(I18N["de"], {settings_save_error:"Einstellung konnte nicht gespeichert werden. Erneut versuchen."});
+Object.assign(I18N["es"], {settings_save_error:"No se pudo guardar el ajuste. Inténtalo de nuevo."});
+Object.assign(I18N["pt-br"], {settings_save_error:"Não foi possível salvar a configuração. Tente novamente."});
+Object.assign(I18N["zh-cn"], {settings_save_error:"无法保存设置，请重试。"});
 // I18N_END
 Object.assign(I18N["en"], {"sh2_vital_fine":"Fine","sh2_vital_caution":"Caution","sh2_vital_danger":"Danger","sh2_vital_critical":"Critical","sh2_vital_unknown":"Unknown","sh2_condition_label":"Condition","sh2_dossier_label":"Survival Dossier","sh2_vitals_tab":"Vitals & Combat","sh2_pocket_tab":"Pocket & Archive","sh2_diff_unknown":"—","sh2_health_label":"Health","sh2_drinks_label":"Drinks","sh2_syringes_label":"Syringes","sh2_combat_diff_label":"Combat diff.","sh2_puzzle_diff_label":"Puzzle diff.","sh2_weapons_label":"Weapons","sh2_ammo_label":"Loose ammo","sh2_pocket_label":"Pocket","sh2_photos_label":"Polaroids","sh2_memos_label":"Memos","sh2_maps_label":"Maps","sh2_glimpses_label":"Glimpses","sh2_kills_label":"Kills","sh2_distance_label":"Distance"});
 Object.assign(I18N["ru"], {"sh2_vital_fine":"Норма","sh2_vital_caution":"Осторожно","sh2_vital_danger":"Опасно","sh2_vital_critical":"Критично","sh2_vital_unknown":"Неизвестно","sh2_condition_label":"Состояние","sh2_dossier_label":"Досье выжившего","sh2_vitals_tab":"Состояние и бой","sh2_pocket_tab":"Карманы и архив","sh2_diff_unknown":"—","sh2_health_label":"Здоровье","sh2_drinks_label":"Напитки","sh2_syringes_label":"Шприцы","sh2_combat_diff_label":"Боевой","sh2_puzzle_diff_label":"Загадки","sh2_weapons_label":"Оружие","sh2_ammo_label":"Патроны","sh2_pocket_label":"Карманы","sh2_photos_label":"Поляроиды","sh2_memos_label":"Записки","sh2_maps_label":"Карты","sh2_glimpses_label":"Взгляды","sh2_kills_label":"Убийства","sh2_distance_label":"Путь"});
@@ -4507,14 +4514,21 @@ function QamContent() {
     if (!mounted.current) return;
     pluginSettings = ns || {}; setS(ns);
     settingsListeners.forEach(f => f(ns));
+    if (ns?.write_error) {
+      setNotice(t("settings_save_error") || String(ns.write_error));
+      if (k === "hide_launch_notice") applyLaunchNoticeSetting(!!ns.hide_launch_notice);
+      if (k === "home_installed_first") applyHomeSetting(!!ns.home_installed_first);
+      return;
+    }
+    setNotice("");
     if (ns.standalone) {
       if (k === "bg_source" && viewing) {
         const target = viewing, valid = () => mounted.current && viewing?.appid === target.appid;
         refreshMediaLatest(target.appid, target.name || "", null, valid).then(r => { if (valid() && r?.ok) sourceListeners.forEach(f => f(target.appid)); }).catch(() => {});
       }
     }
-    if (k === "hide_launch_notice") applyLaunchNoticeSetting(v);
-    if (k === "home_installed_first") applyHomeSetting(v);
+    if (k === "hide_launch_notice") applyLaunchNoticeSetting(!!ns.hide_launch_notice);
+    if (k === "home_installed_first") applyHomeSetting(!!ns.home_installed_first);
     if (["home_live", "home_music", "music_provider", "preset", "bg_source", "sfw_mode", "sfw_hidden_appids"].includes(k)) { applyHomeLiveSetting(true); homeLiveRefresh(); }
   };
   const opts = [{ data: "ac", label: t("charging") }, { data: "always", label: t("always") }, { data: "off", label: t("off") }];

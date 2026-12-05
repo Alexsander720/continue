@@ -59,6 +59,7 @@ _ANY_URI_RE = re.compile(r"^(?:file|smb|cifs|nfs|sftp|ftp|afp|davs?)://", re.IGN
 _GVFS_SHARE_RE = re.compile(r"(?:^(?:smb-share|sftp|ftp|davs?|afp|nfs):|(?:^|:|,)(?:server|host|share)=)", re.IGNORECASE)
 _KIO_FUSE_RE = re.compile(r"^kio-fuse-", re.IGNORECASE)
 _WIN_ADMIN_SHARE_RE = re.compile(r"^(?:[a-z]\$|admin\$|ipc\$|print\$)$", re.IGNORECASE)
+_BLOCK_DEV_RE = re.compile(r"^(?:mmcblk\d+p\d+|sd[a-z]\d*|nvme\d+n\d+p\d+|hd[a-z]\d*|vd[a-z]\d*)$", re.IGNORECASE)
 _WIN_FORBIDDEN_SUBTREES = frozenset({
     "windows", "program files", "program files (x86)", "programdata",
     "system volume information", "$recycle.bin", "recovery", "perflogs",
@@ -77,22 +78,58 @@ def _is_forbidden_posix_parts(rel: list[str]) -> bool:
         return True
     if first == "var" and (len(rel) == 1 or rel[1] in _POSIX_FORBIDDEN_VAR_SUBDIRS):
         return True
-    if first in ("home", "users", "mnt", "media", "tmp") and len(rel) <= 1:
+    if first in ("home", "users") and len(rel) <= 2:
         return True
+    if first == "tmp" and len(rel) <= 1:
+        return True
+    if first == "mnt":
+        if len(rel) <= 1:
+            return True
+        if len(rel) == 2 and re.fullmatch(r"[a-z]", rel[1]):
+            return True
+        if len(rel) >= 3 and (rel[2] in _WIN_FORBIDDEN_SUBTREES or (rel[2] == "users" and len(rel) <= 4)):
+            return True
+    if first == "media":
+        if len(rel) <= 1:
+            return True
+        if len(rel) >= 3 and (rel[2] in _WIN_FORBIDDEN_SUBTREES or (rel[2] == "users" and len(rel) <= 4)):
+            return True
+        if len(rel) >= 4 and (rel[3] in _WIN_FORBIDDEN_SUBTREES or (rel[3] == "users" and len(rel) <= 5)):
+            return True
     if first == "run":
         if len(rel) == 1:
             return True
         if rel[1] == "media":
-            # Reject /run/media, /run/media/mmcblk0p1, /run/media/<user> without subfolder
+            # Reject /run/media, /run/media/mmcblk0p1, /run/media/<user>, and bare udisks2 /run/media/<user>/<disk>
             if len(rel) <= 3:
                 return True
+            if _BLOCK_DEV_RE.match(rel[2]):
+                if rel[3] in _WIN_FORBIDDEN_SUBTREES or (rel[3] == "users" and len(rel) <= 5):
+                    return True
+            else:
+                if len(rel) <= 4:
+                    return True
+                if rel[4] in _WIN_FORBIDDEN_SUBTREES or (rel[4] == "users" and len(rel) <= 6):
+                    return True
         elif rel[1] == "user":
             if len(rel) <= 3:
                 return True
-            if rel[3] == "gvfs" and len(rel) <= 5:
-                return True
-            if _KIO_FUSE_RE.match(rel[3]) and len(rel) <= 7:
-                return True
+            if rel[3] == "gvfs":
+                after = rel[4:]
+                if len(after) <= 1:
+                    return True
+                if after[1] in _POSIX_FORBIDDEN_SUBTREES:
+                    return True
+                if after[1] in ("home", "users") and len(after) <= 3:
+                    return True
+            elif _KIO_FUSE_RE.match(rel[3]):
+                after = rel[4:]
+                if len(after) <= 3:
+                    return True
+                if after[2] in _POSIX_FORBIDDEN_SUBTREES:
+                    return True
+                if after[2] in ("home", "users") and len(after) <= 4:
+                    return True
         else:
             return True
     if _GVFS_SHARE_RE.search(rel[-1]):
@@ -101,7 +138,7 @@ def _is_forbidden_posix_parts(rel: list[str]) -> bool:
 
 
 def _is_forbidden_custom_root(p: Path | str) -> bool:
-    """Reject filesystem/drive roots, OS system trees, admin shares, and bare mount roots."""
+    """Reject filesystem/drive roots, OS system trees, bare user homes, admin shares, and bare mount roots."""
     raw = str(p).strip()
     if not raw:
         return True
@@ -117,14 +154,14 @@ def _is_forbidden_custom_root(p: Path | str) -> bool:
         if _WIN_ADMIN_SHARE_RE.match(parts[1]):
             return True  # reject \\host\C$\..., \\host\ADMIN$\...
         sub0 = parts[2].lower()
-        if sub0 in _WIN_FORBIDDEN_SUBTREES or (sub0 == "users" and len(parts) <= 3):
+        if sub0 in _WIN_FORBIDDEN_SUBTREES or (sub0 == "users" and len(parts) <= 4):
             return True
     elif re.match(r"^Volume\{[^}]+\}(?:[\\/]|$)", raw_norm, flags=re.IGNORECASE):
         parts = [seg for seg in re.split(r"[\\/]+", raw_norm) if seg]
         if len(parts) < 2:
             return True
         sub0 = parts[1].lower()
-        if sub0 in _WIN_FORBIDDEN_SUBTREES or (sub0 == "users" and len(parts) <= 2):
+        if sub0 in _WIN_FORBIDDEN_SUBTREES or (sub0 == "users" and len(parts) <= 3):
             return True
     elif re.match(r"^[A-Za-z]:(?:[\\/]|$)", raw_norm):
         parts = [seg.lower() for seg in re.split(r"[\\/]+", raw_norm) if seg]
@@ -133,7 +170,7 @@ def _is_forbidden_custom_root(p: Path | str) -> bool:
             return True
         if rel[0] in _WIN_FORBIDDEN_SUBTREES:
             return True
-        if rel[0] == "users" and len(rel) <= 1:
+        if rel[0] == "users" and len(rel) <= 2:
             return True
     elif raw_norm.startswith("/") or (raw_norm.startswith("\\") and not raw_norm.startswith("\\\\")):
         rel = [seg.lower() for seg in re.split(r"[\\/]+", raw_norm) if seg]
@@ -151,19 +188,19 @@ def _is_forbidden_custom_root(p: Path | str) -> bool:
             if len(rparts) < 3 or _WIN_ADMIN_SHARE_RE.match(rparts[1]):
                 return True
             rsub0 = rparts[2].lower()
-            if rsub0 in _WIN_FORBIDDEN_SUBTREES or (rsub0 == "users" and len(rparts) <= 3):
+            if rsub0 in _WIN_FORBIDDEN_SUBTREES or (rsub0 == "users" and len(rparts) <= 4):
                 return True
         elif re.match(r"^Volume\{[^}]+\}(?:[\\/]|$)", rp_str, flags=re.IGNORECASE):
             rparts = [seg for seg in re.split(r"[\\/]+", rp_str) if seg]
             if len(rparts) < 2:
                 return True
             rsub0 = rparts[1].lower()
-            if rsub0 in _WIN_FORBIDDEN_SUBTREES or (rsub0 == "users" and len(rparts) <= 2):
+            if rsub0 in _WIN_FORBIDDEN_SUBTREES or (rsub0 == "users" and len(rparts) <= 3):
                 return True
         elif re.match(r"^[A-Za-z]:(?:[\\/]|$)", rp_str):
             rparts = [seg.lower() for seg in re.split(r"[\\/]+", rp_str) if seg]
             rrel = rparts[1:]
-            if not rrel or rrel[0] in _WIN_FORBIDDEN_SUBTREES or (rrel[0] == "users" and len(rrel) <= 1):
+            if not rrel or rrel[0] in _WIN_FORBIDDEN_SUBTREES or (rrel[0] == "users" and len(rrel) <= 2):
                 return True
         elif rp_str.startswith("/"):
             rrel = [seg.lower() for seg in rp_str.split("/") if seg]
@@ -175,8 +212,10 @@ def _is_forbidden_custom_root(p: Path | str) -> bool:
 
 
 def safe_root_label(p: Path | str) -> str:
-    """Return a privacy-safe basename for a root folder, never exposing full/UNC/URI/gvfs/kio-fuse paths."""
+    """Return a privacy-safe basename for a root folder, never exposing full/UNC/URI/gvfs/kio-fuse/username paths."""
     raw = str(p).strip()
+    if _ANY_URI_RE.match(raw):
+        raw = re.sub(r"[?#].*$", "", raw)
     if raw.lower().startswith("file:///"):
         rest = raw[8:]
         raw = rest if re.match(r"^[A-Za-z]:(?:[\\/]|$)", rest) else ("/" + rest.lstrip("/"))
@@ -184,8 +223,14 @@ def safe_root_label(p: Path | str) -> str:
         rest = raw[7:]
         parts = [seg for seg in re.split(r"[\\/]+", rest) if seg]
         if parts and parts[0].lower() == "localhost" and len(parts) >= 2 and re.match(r"^[A-Za-z]:$", parts[1]):
+            if len(parts) == 4 and parts[2].lower() == "users":
+                return "user-home"
             return parts[-1] if len(parts) >= 3 else parts[1].upper()
-        return parts[-1] if len(parts) >= 3 else "network-share"
+        if len(parts) < 3:
+            return "network-share"
+        if parts[2].lower() in ("home", "users") and len(parts) <= 4:
+            return "network-share"
+        return parts[-1]
     elif _NET_URI_RE.match(raw):
         rest = _NET_URI_RE.sub("", raw)
         parts = [seg for seg in re.split(r"[\\/]+", rest) if seg]
@@ -202,15 +247,34 @@ def safe_root_label(p: Path | str) -> str:
     if raw_norm.startswith("\\\\") or raw_norm.startswith("//"):
         parts = [seg for seg in re.split(r"[\\/]+", raw_norm) if seg]
         # parts[0] = server, parts[1] = share, parts[2+] = subfolder(s)
-        return parts[-1] if len(parts) >= 3 else "network-share"
+        if len(parts) < 3:
+            return "network-share"
+        if parts[2].lower() in ("home", "users") and len(parts) <= 4:
+            return "network-share"
+        return parts[-1]
     if re.match(r"^Volume\{[^}]+\}(?:[\\/]|$)", raw_norm, flags=re.IGNORECASE):
         parts = [seg for seg in re.split(r"[\\/]+", raw_norm) if seg]
-        return parts[-1] if len(parts) >= 2 else "volume"
+        if len(parts) < 2:
+            return "volume"
+        if parts[1].lower() in ("home", "users") and len(parts) <= 3:
+            return "user-home"
+        return parts[-1]
     if re.match(r"^[A-Za-z]:(?:[\\/]|$)", raw_norm):
         parts = [seg for seg in re.split(r"[\\/]+", raw_norm) if seg]
-        return parts[-1] if len(parts) >= 2 else parts[0].upper()
+        if len(parts) < 2:
+            return parts[0].upper()
+        if parts[1].lower() == "users" and len(parts) == 3:
+            return "user-home"
+        return parts[-1]
     segs = [seg for seg in re.split(r"[\\/]+", raw_norm) if seg]
     for idx, seg in enumerate(segs):
+        if seg.lower() == "gvfs":
+            after = segs[idx + 1:]  # [mount_token, *rest]
+            if len(after) <= 1:
+                return "network-share"
+            if after[1].lower() in ("home", "users") and len(after) <= 3:
+                return "network-share"
+            return after[-1]
         if _KIO_FUSE_RE.match(seg):
             after = segs[idx + 1:]  # [proto, host, share, *subs]
             if len(after) <= 3:
@@ -218,6 +282,8 @@ def safe_root_label(p: Path | str) -> str:
             if after[2].lower() in ("home", "users") and len(after) <= 4:
                 return "network-share"
             return after[-1]
+    if len(segs) == 2 and segs[0].lower() in ("home", "users"):
+        return "user-home"
     path_obj = Path(raw_norm)
     name = path_obj.name
     if name:

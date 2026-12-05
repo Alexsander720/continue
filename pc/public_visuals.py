@@ -17,7 +17,7 @@ class SteamOnlyRedirect(urllib.request.HTTPRedirectHandler):
             raise ValueError('Steam image redirect rejected')
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
-def _read_settings_locked(settings_path: Path):
+def _read_settings_locked_checked(settings_path: Path):
     """Return (settings_dict, read_error_or_None). Absent file -> ({}, None)."""
     try:
         import public_preferences
@@ -49,6 +49,10 @@ def _read_settings_locked(settings_path: Path):
         return {}, last_err or OSError('settings.json unreadable')
 
 
+def _read_settings_locked(settings_path: Path) -> dict:
+    return _read_settings_locked_checked(settings_path)[0]
+
+
 def _is_adult_metadata_row(row) -> bool:
     if not isinstance(row, dict):
         return False
@@ -78,7 +82,7 @@ class PublicVisuals:
                 return bool(self.sfw_hidden_fn(appid))
             except Exception:
                 return True
-        settings, err = _read_settings_locked(self.root / 'settings.json')
+        settings, err = _read_settings_locked_checked(self.root / 'settings.json')
         if err is not None:
             return True
         if settings.get('sfw_mode') is not True:
@@ -126,7 +130,7 @@ class PublicVisuals:
                 return
             manager = self.media_factory()
             settings_path = self.root / 'settings.json'
-            settings, err = _read_settings_locked(settings_path)
+            settings, err = _read_settings_locked_checked(settings_path)
             if err is not None:
                 return
             manager._configure(settings)

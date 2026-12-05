@@ -387,7 +387,16 @@ class MediaHandler(BaseHTTPRequestHandler):
                     method = 'set_card_layout'
             result = self.server.backend.call(method, args)
             raw = json.dumps(result).encode('utf-8')
-        except (ValueError, TypeError, OSError, UnicodeError, RecursionError):
+        except OSError:
+            raw_err = json.dumps({'error': 'Card layout storage temporarily unavailable'}).encode('utf-8')
+            self.send_response(503)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(raw_err)))
+            self.end_headers()
+            if body:
+                self.wfile.write(raw_err)
+            return True
+        except (ValueError, TypeError, UnicodeError, RecursionError):
             self.send_error(400)
             return True
         self.send_response(200)

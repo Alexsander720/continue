@@ -213,7 +213,7 @@ sandbox.window.webpackChunksteamui.push = ([, , fn]) => fn(reqFn);
 const tailIdx = bundleCode.lastIndexOf('})();');
 if (tailIdx < 0) throw new Error('Expected IIFE closing })();');
 const instrumented = bundleCode.slice(0, tailIdx)
-  + '\n;window.__E2E__ = { I18N, PC_SETTINGS_TEXT, PC_SETTINGS_CSS, __pcSettingsStyle, psText, t, NoteEditor, ProfileSyncControls, UpdateRow, CardLayoutEditor, CustomCardFactEditor, TekkenWavuSettings, ArtPicker, NonSteamAndCommunityControls, TrophySettingsControls, dispatchLiveTrophyToast, sourceListeners, LANGUAGE };\n'
+  + '\n;window.__E2E__ = { I18N, PC_SETTINGS_TEXT, PC_SETTINGS_CSS, __pcSettingsStyle, psText, t, NoteEditor, ProfileSyncControls, UpdateRow, CardLayoutEditor, CustomCardFactEditor, TekkenWavuSettings, ArtPicker, NonSteamAndCommunityControls, TrophySettingsControls, PcSettings, PcSettingsButton, QamContent, dispatchLiveTrophyToast, sourceListeners, LANGUAGE };\n'
   + bundleCode.slice(tailIdx);
 vm.runInNewContext(instrumented, sandbox);
 
@@ -235,7 +235,8 @@ for (const lg of langs) {
     if (!E.PC_SETTINGS_TEXT[lg]?.[k]) throw new Error(`Missing PC_SETTINGS_TEXT.${lg}.${k}`);
   }
   for (const k of ['resume_note_add', 'resume_note_edit', 'profile_changed', 'profile_failed',
-                   'lan_share', 'lan_stop', 'lan_receive', 'lan_sharing_info', 'lan_err_pin', 'lan_err_locked']) {
+                   'lan_share', 'lan_stop', 'lan_receive', 'lan_sharing_info', 'lan_err_pin', 'lan_err_locked',
+                   'settings_save_error']) {
     if (!E.I18N[lg]?.[k]) throw new Error(`Missing I18N.${lg}.${k}`);
   }
 }
@@ -760,6 +761,54 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   if (registeredIntervals.size >= intervalsBeforeUnload) {
     throw new Error(`PC bundle unload did not clear trophy poller interval (${intervalsBeforeUnload} -> ${registeredIntervals.size})`);
   }
+
+  // 13. Regression (VERIFY-R14 #8a): PcSettings.update & QamContent.upd surface errors on write_error
+  rpcHandler = (method, args) => {
+    if (method === 'get_settings') return { sfw_mode: false, home_installed_first: false, library_tabs: false, universal_steam_facts: true };
+    if (method === 'get_card_preferences') return { global: {}, effective: {} };
+    if (method === 'get_card_fields') return [];
+    if (method === 'get_pc_media_status') return { bytes: 0, capabilities: {}, runtime: {} };
+    if (method === 'themes_list') return [];
+    if (method === 'sgdb_status') return { configured: false };
+    if (method === 'set_setting') return { sfw_mode: false, home_installed_first: false, write_error: 'PermissionError' };
+    return {};
+  };
+  resetHooks();
+  renderTree(E.PcSettings, { closeModal: () => {}, initialSection: 'library' });
+  await flush();
+  let psTree = renderTree(E.PcSettings, { closeModal: () => {}, initialSection: 'library' });
+  const sfwBtn = findAll(psTree, n => n.type === E.PcSettingsButton && String(n.props?.label || '').includes('SFW'))[0];
+  if (!sfwBtn) throw new Error('PcSettings SFW toggle button not found');
+  await sfwBtn.props.onClick();
+  await flush();
+  psTree = renderTree(E.PcSettings, { closeModal: () => {}, initialSection: 'library' });
+  const psAlerts = findAll(psTree, n => n.props?.role === 'alert').map(textOf);
+  if (psAlerts.length === 0) {
+    throw new Error('PcSettings.update swallowed set_setting write_error (no role="alert" rendered)');
+  }
+  unmountHooks();
+
+  // Also check QamContent.upd sets localized notice on write_error and does not leave unsaved state active
+  rpcHandler = (method, args) => {
+    if (method === 'get_status') return { standalone: true, save_games: 1, cached_backgrounds: 0, deck_readers: [], hltb_cached: 0 };
+    if (method === 'get_settings') return { standalone: true, sfw_mode: false, home_installed_first: false, hide_launch_notice: false };
+    if (method === 'set_setting') return { standalone: true, sfw_mode: false, home_installed_first: false, hide_launch_notice: false, write_error: 'PermissionError' };
+    return {};
+  };
+  resetHooks();
+  renderTree(E.QamContent, {});
+  await flush();
+  let qTree = renderTree(E.QamContent, {});
+  const qSfwToggle = findAll(qTree, n => n.type === sandbox.window.DFL.ToggleField && String(n.props?.label || '').includes('SFW'))[0];
+  if (!qSfwToggle) throw new Error('QamContent SFW toggle not found');
+  await qSfwToggle.props.onChange(true);
+  await flush();
+  qTree = renderTree(E.QamContent, {});
+  const qNotices = findAll(qTree, n => n.props?.role === 'status').map(textOf).filter(Boolean);
+  if (!qNotices.some(txt => txt.includes(E.I18N.en.settings_save_error))) {
+    throw new Error('QamContent.upd swallowed set_setting write_error: ' + JSON.stringify(qNotices));
+  }
+  unmountHooks();
 
   console.log('PC_BUNDLE_E2E_OK');
   process.exit(0);
