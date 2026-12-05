@@ -342,6 +342,13 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                 ("Super Smash Bros.", "Super Smash Bros. Ultimate"),
                 ("Warcraft", "World of Warcraft"),
                 ("Thrones", "Game of Thrones"),
+                ("X", "X (World)"),
+                ("It", "It (World)"),
+                ("Street Fighter", "Street Fighter Collection"),
+                ("Final Fantasy", "Final Fantasy Collection"),
+                ("Sonic", "Sonic Collection"),
+                ("Wreck", "Wreck-It"),
+                ("God of War", "God of War (2018)"),
             ):
                 self.assertEqual(nsr.title_match_rank(a, b), 0, f"False match: {a!r} vs {b!r}")
                 self.assertEqual(nsr.title_match_rank(b, a), 0, f"False match: {b!r} vs {a!r}")
@@ -350,6 +357,7 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                 ("Bloodborne Game of the Year Edition", "Bloodborne"),
                 ("Super Mario World (USA)", "Super Mario World"),
                 ("Super Mario Bros. (World)", "Super Mario Bros."),
+                ("Castlevania (En,Fr,De,Es,It)", "Castlevania"),
                 ("Super Smash Bros. Ultimate Edition", "Super Smash Bros."),
                 ("Death Stranding Director's Cut", "Death Stranding"),
                 ("Hollow Knight (Epic)", "Hollow Knight"),
@@ -487,11 +495,20 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                 self.assertIsNotNone(res_case)
                 self.assertEqual(res_case["save"]["progress"]["slot_count"], 1)
 
-            unc_lbl = es.safe_root_label(r"\\NAS-PRIVATE\JohnSmith_Saves")
-            self.assertEqual(unc_lbl, "network-share")
-            self.assertNotIn("NAS-PRIVATE", unc_lbl)
-            self.assertNotIn("JohnSmith", unc_lbl)
+            for raw_unc in (
+                r"\\NAS-PRIVATE\JohnSmith_Saves",
+                "//NAS-PRIVATE/JohnSmith_Saves",
+                r"\\?\UNC\NAS-PRIVATE\JohnSmith_Saves",
+                r"\\.\UNC\NAS-PRIVATE\JohnSmith_Saves",
+            ):
+                unc_lbl = es.safe_root_label(raw_unc)
+                self.assertEqual(unc_lbl, "network-share", f"Unexpected label for {raw_unc!r}: {unc_lbl!r}")
+                self.assertNotIn("NAS-PRIVATE", unc_lbl)
+                self.assertNotIn("JohnSmith", unc_lbl)
             self.assertEqual(es.safe_root_label(r"\\NAS-PRIVATE\JohnSmith_Saves\EmuFolder"), "EmuFolder")
+            self.assertEqual(es.safe_root_label(r"\\?\UNC\NAS-PRIVATE\JohnSmith_Saves\EmuFolder"), "EmuFolder")
+            self.assertEqual(es.safe_root_label(r"\\?\C:\\"), "C:")
+            self.assertEqual(es.safe_root_label(r"\\?\C:\Users\Alice\MyEmu"), "MyEmu")
 
     def test_plugin_rpc_and_get_card_non_steam_routing(self):
         plugin_dir = ROOT / "plugin"

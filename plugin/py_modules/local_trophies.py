@@ -606,13 +606,15 @@ def read_local_trophy_pack(
     title = _pick_i18n(doc.get("title"), lg, _MAX_TITLE_CHARS)
     icons_dir = tdir / aid_str
     items: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
     for idx, entry in enumerate(raw_items[:_MAX_ITEMS]):
         if not isinstance(entry, dict):
             continue
         raw_id = entry.get("id", idx)
         tid = canonical_trophy_id(raw_id)
-        if not tid:
+        if not tid or tid in seen_ids:
             continue
+        seen_ids.add(tid)
         name = _pick_i18n(entry.get("name"), lg, _MAX_TITLE_CHARS)
         if not name:
             continue

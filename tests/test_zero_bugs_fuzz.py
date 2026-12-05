@@ -330,6 +330,7 @@ class ZeroBugsFuzzTests(unittest.TestCase):
                 ("err file://localhost/" + "/".join(["X:", "Users", "John%20Smith", "b.zip"]), ("file://localhost", "John%20Smith", "b.zip")),
                 ("err file://NAS-HOME/share/JohnSmith/secret.zip", ("file://", "NAS-HOME", "JohnSmith", "secret.zip")),
                 ("err FILE://SERVER01/Public/Alice/save.bin", ("FILE://", "SERVER01", "Alice", "save.bin")),
+                ("err //NAS-PRIVATE/JohnSmith_Saves/secret.zip", ("NAS-PRIVATE", "JohnSmith_Saves", "secret.zip")),
                 ("err " + "\\\\" + "NAS-HOME\\share\\JohnSmith\\media.zip", ("NAS-HOME", "JohnSmith", "media.zip")),
                 ("err /run/media/deck/SD card/x.zip", ("SD card", "x.zip", "/run/media")),
                 ("err /sdcard/PrivateDir/file.bin", ("PrivateDir", "file.bin")),

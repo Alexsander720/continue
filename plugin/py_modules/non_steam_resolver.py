@@ -221,18 +221,32 @@ _EDITION_PHRASES: tuple[tuple[str, ...], ...] = (
     ("extended", "edition"),
     ("hd", "remastered"),
     ("hd", "remaster"),
-    ("hd", "collection"),
     ("non", "steam"),
 )
 _EDITION_SINGLE_QUALIFIERS = frozenset({
-    "remastered", "remaster", "remake", "hd", "collection", "definitive", "edition",
+    "remastered", "remaster", "remake", "hd", "definitive", "edition",
     "complete", "goty", "deluxe", "enhanced",
-    "usa", "eur", "europe", "jpn", "japan", "en", "fr", "de", "es",
-    "it", "ru", "uk", "ja", "rev", "v1", "v2",
+    "usa", "eur", "europe", "jpn", "japan", "rev", "v1", "v2",
     "ps3", "ps4", "ps2", "psp", "pc", "epic", "gog", "heroic", "lutris",
 })
-_BRACKETED_WORLD_RE = re.compile(r"\s*[\(\[]\s*world\s*[\)\]]", re.IGNORECASE)
+_BRACKETED_TAG_TOKENS = frozenset({
+    "world", "usa", "eur", "europe", "jpn", "japan", "asia", "kor", "korea", "aus", "pal", "ntsc",
+    "en", "fr", "de", "es", "it", "ru", "uk", "ja", "pt", "zh", "ko", "nl", "sv", "no", "da", "fi", "pl",
+    "rev", "v1", "v2", "ps3", "ps4", "ps2", "psp", "pc", "epic", "gog", "heroic", "lutris", "non", "steam",
+})
+_BRACKET_GROUP_RE = re.compile(r"\s*(?:\(([^()]{1,48})\)|\[([^\[\]]{1,48})\])")
 _SAVESTATE_EXT_RE = re.compile(r"\.(?:s\d{1,2}|sav|state\d*)\Z", re.IGNORECASE)
+
+
+def _strip_bracketed_region_tags(raw: str) -> str:
+    """Strip only parenthesized/bracketed region/language/platform ROM tags (e.g. '(World)', '(En,Fr,De,Es,It)')."""
+    def _repl(match: re.Match[str]) -> str:
+        inner = match.group(1) if match.group(1) is not None else (match.group(2) or "")
+        toks = [tok for tok in _NON_ALNUM_RE.split(inner.lower()) if tok]
+        if toks and all(tok in _BRACKETED_TAG_TOKENS for tok in toks):
+            return " "
+        return match.group(0)
+    return _BRACKET_GROUP_RE.sub(_repl, raw)
 
 
 def _is_edition_tail(tail: list[str]) -> bool:
@@ -260,10 +274,10 @@ def _is_edition_tail(tail: list[str]) -> bool:
 def _rank_normalized_titles(norm_c: str, norm_t: str) -> int:
     if not norm_c or not norm_t:
         return 0
-    if norm_c == norm_t:
-        return 1
     if len(norm_c) < 5 or len(norm_t) < 5:
         return 0
+    if norm_c == norm_t:
+        return 1
     toks_c = norm_c.split()
     toks_t = norm_t.split()
     if (set(toks_c) & _SEQ_TOKENS) != (set(toks_t) & _SEQ_TOKENS):
@@ -297,10 +311,10 @@ def title_match_rank(candidate: str, target: str) -> int:
         return rank
     raw_c = str(candidate or "")
     raw_t = str(target or "")
-    if _BRACKETED_WORLD_RE.search(raw_c) or _BRACKETED_WORLD_RE.search(raw_t):
-        stripped_c = normalize_title(_BRACKETED_WORLD_RE.sub(" ", raw_c))
-        stripped_t = normalize_title(_BRACKETED_WORLD_RE.sub(" ", raw_t))
-        return _rank_normalized_titles(stripped_c, stripped_t)
+    stripped_c_raw = _strip_bracketed_region_tags(raw_c)
+    stripped_t_raw = _strip_bracketed_region_tags(raw_t)
+    if stripped_c_raw != raw_c or stripped_t_raw != raw_t:
+        return _rank_normalized_titles(normalize_title(stripped_c_raw), normalize_title(stripped_t_raw))
     return 0
 
 

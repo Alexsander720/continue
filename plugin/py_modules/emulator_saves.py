@@ -57,17 +57,24 @@ def _path_key(p: Path | str) -> str:
 def safe_root_label(p: Path | str) -> str:
     """Return a privacy-safe basename for a root folder, never exposing full/UNC paths."""
     raw = str(p).strip()
-    if raw.startswith("\\\\") or raw.startswith("//"):
-        parts = [seg for seg in re.split(r"[\\/]+", raw) if seg]
+    # Normalize Windows extended-length prefixes (\\?\UNC\..., \\.\UNC\..., \\?\C:\...)
+    raw_norm = re.sub(r"^(?:\\\\|//)[?.][\\/]UNC[\\/]", r"\\\\", raw, flags=re.IGNORECASE)
+    if raw_norm == raw:
+        raw_norm = re.sub(r"^(?:\\\\|//)[?.][\\/]", "", raw)
+    if raw_norm.startswith("\\\\") or raw_norm.startswith("//"):
+        parts = [seg for seg in re.split(r"[\\/]+", raw_norm) if seg]
         # parts[0] = server, parts[1] = share, parts[2+] = subfolder(s)
         return parts[-1] if len(parts) >= 3 else "network-share"
-    path_obj = Path(raw)
+    if re.match(r"^[A-Za-z]:(?:[\\/]|$)", raw_norm):
+        parts = [seg for seg in re.split(r"[\\/]+", raw_norm) if seg]
+        return parts[-1] if len(parts) >= 2 else parts[0].upper()
+    path_obj = Path(raw_norm)
     name = path_obj.name
     if name:
         return name
     drive = path_obj.drive
     if drive and len(drive) == 2 and drive[1] == ":":
-        return drive
+        return drive.upper()
     return "root"
 
 

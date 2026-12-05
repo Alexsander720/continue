@@ -153,7 +153,11 @@ def validate_pack_file(path: Path) -> tuple[bool, list[str]]:
             else:
                 seen_ids.add(tid)
         if not entry.get("name"):
-            errors.append(f"Item {raw_id or idx} missing 'name'")
+            errors.append(f"Item {raw_id if raw_id is not None else idx} missing 'name'")
+        grade_raw = entry.get("grade")
+        if grade_raw is not None:
+            if not isinstance(grade_raw, str) or grade_raw.strip().lower() not in lt._GRADE_MAP:
+                errors.append(f"Item {raw_id if raw_id is not None else idx} has unknown grade: {grade_raw!r}")
         icon = entry.get("icon")
         if icon is not None:
             if not isinstance(icon, str) or "/" in icon or "\\" in icon or ".." in icon or "\x00" in icon:

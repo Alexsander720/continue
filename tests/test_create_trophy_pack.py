@@ -211,6 +211,33 @@ class CreateTrophyPackCliTests(unittest.TestCase):
                     f"Expected rejection for trophy_id={bad_id!r}",
                 )
 
+            # 9. Regression (VERIFY-R11 #7): unknown grade typos ('platnum', '') rejected by validate;
+            #    runtime read_local_trophy_pack deduplicates canonical IDs ('01' and 1) cleanly.
+            for bad_grade in ("platnum", "", "mythic", 123):
+                bg_pack = data / "bad_grade.json"
+                bg_pack.write_text(json.dumps({
+                    "title": "BadGrade",
+                    "items": [{"id": "1", "grade": bad_grade, "name": {"en": "Typo"}}],
+                }), encoding="utf-8")
+                r_bg = subprocess.run([sys.executable, "-B", str(CLI), "validate", str(bg_pack)], capture_output=True, text=True, timeout=60)
+                self.assertNotEqual(r_bg.returncode, 0, f"Expected grade rejection for {bad_grade!r}")
+                self.assertIn("unknown grade", r_bg.stderr)
+
+            (tdir / "777002.json").write_text(json.dumps({
+                "title": {"en": "Manual Dup"},
+                "items": [
+                    {"id": "01", "grade": "gold", "name": {"en": "Stage A"}},
+                    {"id": 1, "grade": "bronze", "name": {"en": "Stage A dup"}},
+                    {"name": {"en": "Implicit idx=2"}},
+                ],
+            }), encoding="utf-8")
+            (tdir / "777002.log").write_text("1\t1700000000\n", encoding="utf-8")
+            dedup_pack = lt.read_local_trophy_pack(data, 777002, language="en", include_items=True)
+            self.assertIsNotNone(dedup_pack)
+            self.assertEqual(dedup_pack["total"], 2)
+            self.assertEqual(dedup_pack["unlocked"], 1)
+            self.assertEqual([it["id"] for it in dedup_pack["items"]], ["1", "2"])
+
 
 if __name__ == "__main__":
     unittest.main()
