@@ -54,9 +54,85 @@ def _path_key(p: Path | str) -> str:
     return os.path.normcase(os.path.normpath(str(p)))
 
 
-def safe_root_label(p: Path | str) -> str:
-    """Return a privacy-safe basename for a root folder, never exposing full/UNC paths."""
+_NET_URI_RE = re.compile(r"^(?:smb|cifs|nfs|sftp|ftp|afp|davs?)://", re.IGNORECASE)
+_GVFS_SHARE_RE = re.compile(r"(?:^(?:smb-share|sftp|ftp|davs?|afp|nfs):|(?:^|:|,)(?:server|host|share)=)", re.IGNORECASE)
+_WIN_FORBIDDEN_SUBTREES = frozenset({
+    "windows", "program files", "program files (x86)", "programdata",
+    "system volume information", "$recycle.bin", "recovery", "perflogs",
+})
+_POSIX_FORBIDDEN_SUBTREES = frozenset({
+    "proc", "sys", "dev", "etc", "usr", "bin", "sbin", "lib", "lib64", "boot", "root", "snap",
+})
+_POSIX_FORBIDDEN_VAR_SUBDIRS = frozenset({"log", "lib", "run", "cache", "spool", "db"})
+
+
+def _is_forbidden_custom_root(p: Path | str) -> bool:
+    """Reject filesystem/drive roots and OS system directories for custom emulator roots."""
     raw = str(p).strip()
+    if not raw:
+        return True
+    raw_norm = re.sub(r"^(?:\\\\|//)[?.][\\/]UNC[\\/]", r"\\\\", raw, flags=re.IGNORECASE)
+    if raw_norm == raw:
+        raw_norm = re.sub(r"^(?:\\\\|//)[?.][\\/]", "", raw)
+    if _NET_URI_RE.match(raw_norm):
+        return True
+    if raw_norm.startswith("\\\\") or raw_norm.startswith("//"):
+        parts = [seg for seg in re.split(r"[\\/]+", raw_norm) if seg]
+        return len(parts) < 3  # reject bare \\SERVER or \\SERVER\Share root
+    if re.match(r"^Volume\{[^}]+\}(?:[\\/]|$)", raw_norm, flags=re.IGNORECASE):
+        parts = [seg for seg in re.split(r"[\\/]+", raw_norm) if seg]
+        return len(parts) < 2
+    if re.match(r"^[A-Za-z]:(?:[\\/]|$)", raw_norm):
+        parts = [seg.lower() for seg in re.split(r"[\\/]+", raw_norm) if seg]
+        rel = parts[1:]
+        if not rel:
+            return True
+        if rel[0] in _WIN_FORBIDDEN_SUBTREES:
+            return True
+        if rel[0] == "users" and len(rel) <= 1:
+            return True
+    if raw_norm.startswith("/") or (raw_norm.startswith("\\") and not raw_norm.startswith("\\\\")):
+        rel = [seg.lower() for seg in re.split(r"[\\/]+", raw_norm) if seg]
+        if not rel:
+            return True
+        if rel[0] in _POSIX_FORBIDDEN_SUBTREES:
+            return True
+        if rel[0] == "var" and (len(rel) == 1 or rel[1] in _POSIX_FORBIDDEN_VAR_SUBDIRS):
+            return True
+        if rel[0] in ("home", "users") and len(rel) <= 1:
+            return True
+    try:
+        rp = Path(raw).resolve(strict=False)
+        if rp.parent == rp:
+            return True
+        rp_str = re.sub(r"^(?:\\\\|//)[?.][\\/]", "", str(rp))
+        if re.match(r"^[A-Za-z]:(?:[\\/]|$)", rp_str):
+            rparts = [seg.lower() for seg in re.split(r"[\\/]+", rp_str) if seg]
+            rrel = rparts[1:]
+            if not rrel or rrel[0] in _WIN_FORBIDDEN_SUBTREES or (rrel[0] == "users" and len(rrel) <= 1):
+                return True
+        elif rp_str.startswith("/"):
+            rrel = [seg.lower() for seg in rp_str.split("/") if seg]
+            if (
+                not rrel
+                or rrel[0] in _POSIX_FORBIDDEN_SUBTREES
+                or (rrel[0] == "var" and (len(rrel) == 1 or rrel[1] in _POSIX_FORBIDDEN_VAR_SUBDIRS))
+                or (rrel[0] in ("home", "users") and len(rrel) <= 1)
+            ):
+                return True
+    except OSError:
+        return True
+    return False
+
+
+def safe_root_label(p: Path | str) -> str:
+    """Return a privacy-safe basename for a root folder, never exposing full/UNC/SMB/gvfs paths."""
+    raw = str(p).strip()
+    if _NET_URI_RE.match(raw):
+        rest = _NET_URI_RE.sub("", raw)
+        parts = [seg for seg in re.split(r"[\\/]+", rest) if seg]
+        # parts[0] = server, parts[1] = share, parts[2+] = subfolder(s)
+        return parts[-1] if len(parts) >= 3 else "network-share"
     # Normalize Windows extended-length prefixes (\\?\UNC\..., \\.\UNC\..., \\?\C:\...)
     raw_norm = re.sub(r"^(?:\\\\|//)[?.][\\/]UNC[\\/]", r"\\\\", raw, flags=re.IGNORECASE)
     if raw_norm == raw:
@@ -74,6 +150,8 @@ def safe_root_label(p: Path | str) -> str:
     path_obj = Path(raw_norm)
     name = path_obj.name
     if name:
+        if _GVFS_SHARE_RE.search(name):
+            return "network-share"
         return name
     drive = path_obj.drive
     if drive and len(drive) == 2 and drive[1] == ":":
@@ -175,6 +253,8 @@ def load_custom_emu_roots(data_dir: Optional[Path | str]) -> list[Path]:
             if not cand_str:
                 continue
             p = Path(cand_str)
+            if _is_forbidden_custom_root(p):
+                continue
             key = _path_key(p)
             if key not in seen:
                 seen.add(key)
@@ -208,6 +288,8 @@ def save_custom_emu_roots(data_dir: Path | str, roots: Any, *, append: bool = Fa
         p = Path(s)
         if ".." in p.parts or not p.is_absolute() or _is_unsafe_path(p) or not p.is_dir():
             raise ValueError("Path must be an existing absolute non-symlink directory")
+        if _is_forbidden_custom_root(p):
+            raise ValueError("System or root directories are not allowed")
         key = _path_key(p)
         if key not in seen:
             seen.add(key)

@@ -621,8 +621,9 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   }
   nsTree = renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
   const typoAlerts = findAll(nsTree, n => n.props?.role === 'alert').map(textOf);
-  if (!typoAlerts.includes(E.t('non_steam_err_msg'))) {
-    throw new Error('Expected role="alert" non_steam_err_msg when TitleID is invalid during addCustomFolder, got ' + JSON.stringify(typoAlerts));
+  const expectedCompositeAlert = `${E.t('non_steam_custom_added_msg')} — ${E.t('non_steam_err_msg')}`;
+  if (!typoAlerts.includes(expectedCompositeAlert)) {
+    throw new Error('Expected composite role="alert" when TitleID is invalid during addCustomFolder, got ' + JSON.stringify(typoAlerts));
   }
   // (c) Fix TitleID to valid 'GALE01' and add another folder -> green status non_steam_saved_msg
   const nsFields2 = findAll(nsTree, n => n.type === sandbox.window.DFL.TextField);

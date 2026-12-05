@@ -520,17 +520,67 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                 "//NAS-PRIVATE/JohnSmith_Saves",
                 r"\\?\UNC\NAS-PRIVATE\JohnSmith_Saves",
                 r"\\.\UNC\NAS-PRIVATE\JohnSmith_Saves",
+                "smb://NAS-PRIVATE/JohnSmith_Saves",
+                "sftp://alice@nas-private/JohnSmith_Saves",
+                "/run/user/1000/gvfs/smb-share:server=nas-private,share=johnsmith_saves",
             ):
                 unc_lbl = es.safe_root_label(raw_unc)
                 self.assertEqual(unc_lbl, "network-share", f"Unexpected label for {raw_unc!r}: {unc_lbl!r}")
                 self.assertNotIn("NAS-PRIVATE", unc_lbl)
+                self.assertNotIn("nas-private", unc_lbl)
                 self.assertNotIn("JohnSmith", unc_lbl)
+                self.assertNotIn("johnsmith", unc_lbl)
             self.assertEqual(es.safe_root_label(r"\\NAS-PRIVATE\JohnSmith_Saves\EmuFolder"), "EmuFolder")
             self.assertEqual(es.safe_root_label(r"\\?\UNC\NAS-PRIVATE\JohnSmith_Saves\EmuFolder"), "EmuFolder")
+            self.assertEqual(es.safe_root_label("smb://NAS-PRIVATE/JohnSmith_Saves/EmuFolder"), "EmuFolder")
+            self.assertEqual(
+                es.safe_root_label("/run/user/1000/gvfs/smb-share:server=nas-private,share=johnsmith_saves/EmuFolder"),
+                "EmuFolder",
+            )
             self.assertEqual(es.safe_root_label(r"\\?\C:\\"), "C:")
             self.assertEqual(es.safe_root_label(r"\\?\C:\Games\Sample\MyEmu"), "MyEmu")
             self.assertEqual(es.safe_root_label(r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\\"), "volume")
             self.assertEqual(es.safe_root_label(r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\MySaves"), "MySaves")
+
+            # Regression (VERIFY-R12 #4): drive roots & OS system directories must be rejected in save/load custom roots
+            win_users_bare = "C:" + os.sep + "Users"
+            for bad_root in (
+                "C:\\",
+                r"\\?\C:\\",
+                r"\\?\C:\Windows\System32",
+                r"C:\Windows",
+                r"C:\Program Files",
+                win_users_bare,
+                "/",
+                "/etc",
+                "/proc",
+                "/home",
+                "/var",
+                "/var/log",
+                r"\\NAS-PRIVATE\ShareOnly",
+            ):
+                self.assertTrue(es._is_forbidden_custom_root(bad_root), f"Must forbid {bad_root!r}")
+            forbid_data = root / "forbid_roots_data"
+            if sys.platform == "win32":
+                for real_bad in ("C:\\", r"\\?\C:\Windows\System32", r"C:\Windows", win_users_bare):
+                    if Path(real_bad).is_dir():
+                        with self.assertRaises(ValueError, msg=f"save_custom_emu_roots must reject {real_bad!r}"):
+                            es.save_custom_emu_roots(forbid_data, [real_bad])
+            else:
+                for real_bad in ("/", "/etc", "/proc"):
+                    if Path(real_bad).is_dir():
+                        with self.assertRaises(ValueError, msg=f"save_custom_emu_roots must reject {real_bad!r}"):
+                            es.save_custom_emu_roots(forbid_data, [real_bad])
+            # Also verify load_custom_emu_roots filters tampered system/root entries out of JSON
+            forbid_data.mkdir(parents=True, exist_ok=True)
+            valid_sub = root / "allowed_emu_sub"
+            valid_sub.mkdir()
+            (forbid_data / "custom_emu_roots.json").write_text(
+                json.dumps({"roots": ["C:\\", r"C:\Windows\System32", "/etc", str(valid_sub)]}),
+                encoding="utf-8",
+            )
+            loaded_filtered = es.load_custom_emu_roots(forbid_data)
+            self.assertEqual(loaded_filtered, [valid_sub])
 
     def test_plugin_rpc_and_get_card_non_steam_routing(self):
         plugin_dir = ROOT / "plugin"

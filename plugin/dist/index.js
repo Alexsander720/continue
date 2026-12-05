@@ -2457,7 +2457,7 @@ function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
           if (!mounted.current) return;
           if (lr2?.ok) savedLinkRef.current = { ...(lr2.link || preserved) };
           setIsErr(true);
-          setStatus(t("non_steam_err_msg"));
+          setStatus(`${t("non_steam_custom_added_msg")} — ${t("non_steam_err_msg")}`);
         }
         sourceListeners.forEach(f => { try { f(aid); } catch {} });
       } else {
