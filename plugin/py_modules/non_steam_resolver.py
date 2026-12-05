@@ -194,15 +194,26 @@ _SEQ_TOKENS = frozenset({
     "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x",
 })
 
+# Only edition / region / platform qualifiers may differ in fuzzy rank-1 title matches.
+# Subtitle sequels ('ascension', 'silksong', 'going commando', 'lego', 'dark') are rejected.
+_EDITION_QUALIFIERS = frozenset({
+    "remastered", "remake", "hd", "collection", "definitive", "edition",
+    "complete", "goty", "game", "of", "the", "year", "deluxe", "directors",
+    "director", "cut", "ultimate", "anniversary", "enhanced",
+    "usa", "eur", "europe", "jpn", "japan", "world", "en", "fr", "de", "es",
+    "it", "ru", "uk", "ja", "rev", "v1", "v2",
+    "ps3", "ps4", "ps2", "psp", "pc", "epic", "gog", "heroic", "lutris", "non", "steam",
+})
 
-def _contains_token_subseq(haystack: list[str], needle: list[str]) -> bool:
+
+def _find_token_subseq(haystack: list[str], needle: list[str]) -> int:
     n = len(needle)
     if n == 0 or n > len(haystack):
-        return False
+        return -1
     for idx in range(len(haystack) - n + 1):
         if haystack[idx:idx + n] == needle:
-            return True
-    return False
+            return idx
+    return -1
 
 
 def title_match_rank(candidate: str, target: str) -> int:
@@ -210,8 +221,9 @@ def title_match_rank(candidate: str, target: str) -> int:
 
     Returns:
       2 — exact normalized title match
-      1 — safe whole-word contiguous token match (both >= 5 chars, identical sequel numbers)
-      0 — no match (blocks single-char/short tokens and cross-sequel false positives)
+      1 — safe whole-word contiguous token match (both >= 5 chars, identical sequel numbers,
+          and every extra token is an edition/region/platform qualifier)
+      0 — no match (blocks single-char/short tokens and cross-sequel/subtitle false positives)
     """
     norm_c = normalize_title(candidate)
     norm_t = normalize_title(target)
@@ -225,20 +237,55 @@ def title_match_rank(candidate: str, target: str) -> int:
     toks_t = norm_t.split()
     if (set(toks_c) & _SEQ_TOKENS) != (set(toks_t) & _SEQ_TOKENS):
         return 0
-    if _contains_token_subseq(toks_t, toks_c) or _contains_token_subseq(toks_c, toks_t):
+    shorter, longer = (toks_c, toks_t) if len(toks_c) <= len(toks_t) else (toks_t, toks_c)
+    idx = _find_token_subseq(longer, shorter)
+    if idx < 0:
+        return 0
+    extra = longer[:idx] + longer[idx + len(shorter):]
+    if extra and all(tok in _EDITION_QUALIFIERS for tok in extra):
         return 1
     return 0
 
 
-def title_id_matches(folder_or_name: str, title_id: Optional[str]) -> bool:
-    """Return True when folder/file name matches a validated TitleID (>= 6 chars)."""
+def title_id_matches(folder_or_name: str, title_id: Optional[str], *, is_file: bool = False) -> bool:
+    """Return True when folder/file name matches a validated TitleID (>= 4 chars).
+
+    Supports:
+      - Folders: exact match (4-char Wii 'RMGE', 6-char GameCube 'GALE01', Sony/16-hex),
+        prefix match for >= 6-char Sony slot folders ('BCUS98174SAVE01', 'NPWR00100_00'),
+        or separator-delimited prefix for 4-5 char IDs ('RMGE_01').
+      - Files: exact token component match (e.g. '01-GALE-SuperSmashBros.gci' for 'GALE',
+        'SLUS-21287 (01234567).01.p2s' for 'SLUS-21287') plus Dolphin 6-char GameCube
+        '<maker>-<game4>-*.gci' matching ('GALE01' <-> '01-GALE-*.gci').
+    """
     if not title_id or not isinstance(title_id, str):
         return False
-    tid = title_id.upper().replace("-", "")
-    if len(tid) < 6:
+    tid_clean = re.sub(r"[-_]+", "", title_id.strip().upper())
+    if len(tid_clean) < 4 or not re.fullmatch(r"[A-Z0-9]{4,32}", tid_clean):
         return False
-    fname = str(folder_or_name or "").upper().replace("-", "")
-    return fname == tid or fname.startswith(tid)
+    raw = str(folder_or_name or "")
+    if not raw:
+        return False
+    if is_file:
+        p = Path(raw)
+        stem_up = p.stem.upper()
+        parts = [tok for tok in re.split(r"[^A-Z0-9]+", stem_up) if tok]
+        parts_no_sep = [tok for tok in re.split(r"[^A-Z0-9]+", re.sub(r"[-_]+", "", stem_up)) if tok]
+        if tid_clean in parts or tid_clean in parts_no_sep:
+            return True
+        if p.suffix.lower() == ".gci" and len(tid_clean) == 6 and len(parts) >= 2:
+            if parts[0] == tid_clean[4:] and parts[1] == tid_clean[:4]:
+                return True
+        return False
+    raw_up = raw.upper()
+    fname = re.sub(r"[-_]+", "", raw_up)
+    if fname == tid_clean:
+        return True
+    if len(tid_clean) >= 6 and fname.startswith(tid_clean):
+        return True
+    if 4 <= len(tid_clean) < 6 and raw_up.startswith(tid_clean) and len(raw_up) > len(tid_clean):
+        return not raw_up[len(tid_clean)].isalnum()
+    return False
 
 
 def clean_display_name(name: str) -> str:

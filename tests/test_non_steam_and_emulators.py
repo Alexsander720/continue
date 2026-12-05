@@ -309,6 +309,49 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
             self.assertIsNotNone(res_gow3)
             self.assertEqual(res_gow3["save"]["place"], "Mount Olympus")
 
+            # Regression (VERIFY-R9 #1): unnumbered subtitle sequels MUST NOT steal base-game saves,
+            # while legitimate edition/remaster/region qualifiers DO match.
+            self.assertIsNone(es.read_emulator_save("rpcs3", display_name="God of War: Ascension", roots_override={"rpcs3": [rpcs3_fp]}))
+            self.assertEqual(nsr.title_match_rank("God of War", "God of War: Chains of Olympus"), 0)
+            self.assertEqual(nsr.title_match_rank("Hollow Knight", "Hollow Knight: Silksong"), 0)
+            self.assertEqual(nsr.title_match_rank("Ratchet & Clank", "Ratchet & Clank: Going Commando"), 0)
+            self.assertEqual(nsr.title_match_rank("Batman", "LEGO Batman"), 0)
+            self.assertEqual(nsr.title_match_rank("Souls", "Dark Souls"), 0)
+            self.assertEqual(nsr.title_match_rank("God of War III Remastered", "God of War III"), 1)
+            self.assertEqual(nsr.title_match_rank("Bloodborne Game of the Year Edition", "Bloodborne"), 1)
+
+            # Regression (VERIFY-R9 #2): Dolphin GameCube .gci (4-char & 6-char TitleID) and 4-char Wii folder match
+            dolph_dir = root / "dolphin_gci"
+            gci_dir = dolph_dir / "GC" / "USA" / "Card A"
+            gci_dir.mkdir(parents=True)
+            (gci_dir / "01-GALE-SuperSmashBros0110290334.gci").write_bytes(b"GCISAVE")
+            res_gale4 = es.read_emulator_save("dolphin", title_id="GALE", roots_override={"dolphin": [dolph_dir]})
+            res_gale6 = es.read_emulator_save("dolphin", title_id="GALE01", roots_override={"dolphin": [dolph_dir]})
+            self.assertIsNotNone(res_gale4)
+            self.assertIsNotNone(res_gale6)
+            wii_dir = dolph_dir / "Wii" / "RMGE"
+            wii_dir.mkdir(parents=True)
+            (wii_dir / "GameData.bin").write_bytes(b"WIISAVE")
+            res_wii = es.read_emulator_save("dolphin", title_id="RMGE", roots_override={"dolphin": [dolph_dir]})
+            self.assertIsNotNone(res_wii)
+            self.assertTrue(nsr.title_id_matches("SLUS_21287.01.p2s", "SLUS_21287", is_file=True))
+            self.assertTrue(nsr.title_id_matches("SLUS-21287 (01234567).01.p2s", "SLUS_21287", is_file=True))
+            self.assertFalse(nsr.title_id_matches("RMGEFOO", "RMGE", is_file=False))
+
+            # Regression (VERIFY-R9 #4): save_custom_emu_roots rejects non-existent dirs, supports append & 24 concurrent writes
+            import concurrent.futures
+            with self.assertRaises(ValueError):
+                es.save_custom_emu_roots(custom_data, [str(root / "does_not_exist_dir")])
+            extra_dir = root / "custom_root_2"
+            extra_dir.mkdir()
+            es.save_custom_emu_roots(custom_data, [str(custom_saves)])
+            appended = es.save_custom_emu_roots(custom_data, [str(extra_dir)], append=True)
+            self.assertEqual(appended["count"], 2)
+            with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+                futs = [pool.submit(es.save_custom_emu_roots, custom_data, [str(custom_saves)]) for _ in range(24)]
+                for f in futs:
+                    self.assertTrue(f.result()["ok"])
+
     def test_plugin_rpc_and_get_card_non_steam_routing(self):
         plugin_dir = ROOT / "plugin"
         if str(plugin_dir) not in sys.path:
@@ -394,6 +437,9 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                     self.assertNotIn("eval(", ns_seg)
                     self.assertIn("set_non_steam_link", ns_seg)
                     self.assertIn("import_community_reader", ns_seg)
+                    self.assertIn("get_custom_emu_roots", ns_seg)
+                    self.assertIn("set_custom_emu_roots", ns_seg)
+                    self.assertIn("non_steam_emu_custom", idx_src)
                     bp_js = (ROOT / "pc" / "bp_public_settings.js").read_text(encoding="utf-8")
                     self.assertIn("NonSteamAndCommunityControls", bp_js)
                     await plugin._unload()

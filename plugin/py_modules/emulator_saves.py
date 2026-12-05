@@ -20,6 +20,8 @@ import re
 import struct
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 from typing import Any, Optional
 
@@ -33,6 +35,7 @@ _MAX_DIR_SCAN = 256
 _MAX_FIELD_CHARS = 180
 _MAX_CUSTOM_ROOTS_BYTES = 64 * 1024
 _MAX_CUSTOM_ROOTS = 16
+_CUSTOM_ROOTS_LOCK = threading.Lock()
 _CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
 _EMU_DISPLAY_NAMES = {
@@ -131,7 +134,7 @@ def load_custom_emu_roots(data_dir: Optional[Path | str]) -> list[Path]:
     return out
 
 
-def save_custom_emu_roots(data_dir: Path | str, roots: Any) -> dict[str, Any]:
+def save_custom_emu_roots(data_dir: Path | str, roots: Any, *, append: bool = False) -> dict[str, Any]:
     """Validate and atomically persist user-configured custom emulator save roots."""
     if not isinstance(roots, list):
         raise ValueError("roots must be a list")
@@ -153,26 +156,47 @@ def save_custom_emu_roots(data_dir: Path | str, roots: Any) -> dict[str, Any]:
         if not s:
             continue
         p = Path(s)
-        if ".." in p.parts or not p.is_absolute() or _is_unsafe_path(p):
-            raise ValueError("Path must be an absolute non-symlink directory")
+        if ".." in p.parts or not p.is_absolute() or _is_unsafe_path(p) or not p.is_dir():
+            raise ValueError("Path must be an existing absolute non-symlink directory")
         key = str(p)
         if key not in seen:
             seen.add(key)
             clean.append(key)
-    payload = json.dumps({"roots": clean}, ensure_ascii=False, indent=2).encode("utf-8")
-    fd, tmp_name = tempfile.mkstemp(prefix=".custom_emu_roots.", suffix=".tmp", dir=str(root))
-    tmp = Path(tmp_name)
-    try:
-        with os.fdopen(fd, "wb") as fh:
-            fh.write(payload)
-        os.replace(str(tmp), str(dest))
-    except Exception:
+    with _CUSTOM_ROOTS_LOCK:
+        final = list(clean)
+        if append:
+            existing = [str(p) for p in load_custom_emu_roots(root) if not _is_unsafe_path(p) and p.is_dir()]
+            merged: list[str] = []
+            mseen: set[str] = set()
+            for entry in existing + clean:
+                if entry not in mseen and len(merged) < _MAX_CUSTOM_ROOTS:
+                    mseen.add(entry)
+                    merged.append(entry)
+            final = merged
+        payload = json.dumps({"roots": final}, ensure_ascii=False, indent=2).encode("utf-8")
+        fd, tmp_name = tempfile.mkstemp(prefix=".custom_emu_roots.", suffix=".tmp", dir=str(root))
+        tmp = Path(tmp_name)
         try:
-            tmp.unlink(missing_ok=True)
-        except OSError:
-            pass
-        raise
-    return {"ok": True, "count": len(clean), "names": [Path(x).name or x for x in clean]}
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(payload)
+            last_err: Optional[OSError] = None
+            for attempt in range(5):
+                try:
+                    os.replace(str(tmp), str(dest))
+                    last_err = None
+                    break
+                except PermissionError as exc:
+                    last_err = exc
+                    time.sleep(0.015 * (attempt + 1))
+            if last_err is not None:
+                raise last_err
+        except Exception:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+            raise
+    return {"ok": True, "count": len(final), "names": [Path(x).name or x for x in final]}
 
 
 def _emu_save_roots(
@@ -376,7 +400,6 @@ def _read_timestamp_emulator(
 ) -> Optional[dict[str, Any]]:
     """Bounded timestamp & slot-count reader for PCSX2 / Dolphin / RetroArch / Custom."""
     matches: list[tuple[int, float]] = []
-    tid_norm = (title_id or "").upper().replace("-", "")
 
     for root in roots:
         if _is_unsafe_path(root) or not root.is_dir():
@@ -398,7 +421,7 @@ def _read_timestamp_emulator(
                 if _is_unsafe_path(entry, root):
                     continue
                 if entry.is_dir():
-                    if len(tid_norm) >= 6 and entry.name.upper().replace("-", "") == tid_norm:
+                    if title_id_matches(entry.name, title_id, is_file=False):
                         sub_stack: list[tuple[Path, int]] = [(entry, 0)]
                         sub_seen = 0
                         while sub_stack and sub_seen < 64:
@@ -426,9 +449,8 @@ def _read_timestamp_emulator(
                     else:
                         stack.append((entry, depth + 1))
                 elif entry.is_file():
-                    ename = entry.name.upper().replace("-", "")
                     rank = 0
-                    if len(tid_norm) >= 6 and tid_norm in ename:
+                    if title_id_matches(entry.name, title_id, is_file=True):
                         rank = 3
                     else:
                         rank = title_match_rank(entry.stem, display_name)

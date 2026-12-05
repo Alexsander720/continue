@@ -338,6 +338,26 @@ class LocalTrophiesTests(unittest.TestCase):
             self.assertIsNotNone(got)
             self.assertEqual(got["title"], "God of War III")
             self.assertEqual(got["items"][0]["name"], "Olympus")
+            # Regression (VERIFY-R9 #1): unnumbered subtitle sequel MUST NOT steal GoW 1 trophies
+            self.assertIsNone(lt.read_rpcs3_trophies(display_name="God of War: Ascension", roots_override=[root]))
+
+            # Regression (VERIFY-R9 #8a): equal-rank folders (e.g. regional editions) prefer freshest TROPUSR.DAT mtime
+            f3 = root / "NPWR00300_00"
+            f3.mkdir()
+            (f3 / "TROPCONF.SFM").write_text(
+                '<?xml version="1.0"?><trophyconf><title-name>God of War III</title-name>'
+                '<trophy id="0" ttype="P" hidden="no"><name>Newer Region</name><detail>D3B</detail></trophy></trophyconf>',
+                encoding="utf-8",
+            )
+            (f2 / "TROPUSR.DAT").write_bytes(b"\x00" * 16)
+            (f3 / "TROPUSR.DAT").write_bytes(b"\x00" * 16)
+            os.utime(f2 / "TROPUSR.DAT", (1700000000, 1700000000))
+            os.utime(f2 / "TROPCONF.SFM", (1700000000, 1700000000))
+            os.utime(f3 / "TROPUSR.DAT", (1735000000, 1735000000))
+            os.utime(f3 / "TROPCONF.SFM", (1735000000, 1735000000))
+            freshest = lt.read_rpcs3_trophies(display_name="God of War III", roots_override=[root])
+            self.assertIsNotNone(freshest)
+            self.assertEqual(freshest["items"][0]["name"], "Newer Region")
 
 
 if __name__ == "__main__":

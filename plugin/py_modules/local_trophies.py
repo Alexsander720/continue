@@ -389,7 +389,7 @@ def read_rpcs3_trophies(
 ) -> Optional[dict[str, Any]]:
     lg = _active_lang(language)
     sfm_names = _PS_LANG_SFM.get(lg, ("TROPCONF.SFM",))
-    best: Optional[tuple[int, Path, Path, str, list[dict[str, Any]]]] = None
+    best: Optional[tuple[int, float, Path, Path, str, list[dict[str, Any]]]] = None
     for root in _rpcs3_trophy_roots(roots_override):
         if _is_unsafe_path(root) or not root.is_dir():
             continue
@@ -418,15 +418,19 @@ def read_rpcs3_trophies(
             rank = _trophy_match_rank(folder.name, title, title_id, display_name)
             if rank <= 0:
                 continue
-            if best is None or rank > best[0]:
-                best = (rank, root, folder, title, items)
-                if rank == 3:
-                    break
-        if best is not None and best[0] == 3:
-            break
+            fresh_ts = 0.0
+            usr_cand = folder / "TROPUSR.DAT"
+            for mpath in (usr_cand, sfm_path):
+                if not _is_unsafe_path(mpath, root) and mpath.is_file():
+                    try:
+                        fresh_ts = max(fresh_ts, mpath.stat().st_mtime)
+                    except OSError:
+                        pass
+            if best is None or (rank, fresh_ts) > (best[0], best[1]):
+                best = (rank, fresh_ts, root, folder, title, items)
     if best is None:
         return None
-    _rank, root, folder, title, items = best
+    _rank, _fresh_ts, root, folder, title, items = best
     # Merge unlock status from TROPUSR.DAT (binary) and optional .log fallback
     unlocks: dict[int, int] = {}
     usr = folder / "TROPUSR.DAT"
@@ -467,7 +471,7 @@ def read_shadps4_trophies(
     roots_override: Optional[list[Path]] = None,
 ) -> Optional[dict[str, Any]]:
     _ = _active_lang(language)
-    best: Optional[tuple[int, Path, Path, str, list[dict[str, Any]]]] = None
+    best: Optional[tuple[int, float, Path, Path, str, list[dict[str, Any]]]] = None
     for root in _shadps4_trophy_roots(roots_override):
         if _is_unsafe_path(root) or not root.is_dir():
             continue
@@ -501,15 +505,16 @@ def read_shadps4_trophies(
             rank = _trophy_match_rank(folder.name, title, title_id, display_name)
             if rank <= 0:
                 continue
-            if best is None or rank > best[0]:
-                best = (rank, root, xml_path, title, items)
-                if rank == 3:
-                    break
-        if best is not None and best[0] == 3:
-            break
+            fresh_ts = 0.0
+            try:
+                fresh_ts = xml_path.stat().st_mtime
+            except OSError:
+                pass
+            if best is None or (rank, fresh_ts) > (best[0], best[1]):
+                best = (rank, fresh_ts, root, xml_path, title, items)
     if best is None:
         return None
-    _rank, root, xml_path, title, items = best
+    _rank, _fresh_ts, root, xml_path, title, items = best
     icons_dir = xml_path.parent.parent / "Icons"
     out_items: list[dict[str, Any]] = []
     for it in items:
