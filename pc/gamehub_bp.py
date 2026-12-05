@@ -383,7 +383,7 @@ class MediaHandler(BaseHTTPRequestHandler):
                 self.send_error(405)
                 return True
             sfw_check = getattr(self, '_is_sfw_hidden', None)
-            if not post and callable(sfw_check) and sfw_check(int(appid)):
+            if callable(sfw_check) and sfw_check(int(appid)):
                 self.send_error(404)
                 return True
             args = [appid]

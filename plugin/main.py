@@ -1224,16 +1224,25 @@ class Plugin:
         return card_layout.get_game_layout(DATA, aid)
 
     async def set_card_layout(self, appid, layout):
-        return card_layout.set_game_layout(DATA, appid, layout)
+        aid = card_layout.validate_appid(appid)
+        settings = await self.get_settings()
+        if settings.get("sfw_mode") is True and self._adult_game(int(aid), settings):
+            return card_layout.default_layout()
+        return card_layout.set_game_layout(DATA, aid, layout)
 
     async def reset_card_layout(self, appid):
-        return card_layout.reset_game_layout(DATA, appid)
+        aid = card_layout.validate_appid(appid)
+        settings = await self.get_settings()
+        if settings.get("sfw_mode") is True and self._adult_game(int(aid), settings):
+            return card_layout.default_layout()
+        return card_layout.reset_game_layout(DATA, aid)
 
     async def apply_card_layout_preset(self, appid, preset):
         """Apply a 1-click card section layout preset ('compact', 'story', 'completionist')."""
-        aid = _appid(appid)
-        if aid is None:
-            raise ValueError("Invalid appid")
+        aid = card_layout.validate_appid(appid)
+        settings = await self.get_settings()
+        if settings.get("sfw_mode") is True and self._adult_game(int(aid), settings):
+            return card_layout.default_layout()
         return card_layout.apply_layout_preset(DATA, aid, preset)
 
     async def export_profile(self):
@@ -1467,6 +1476,9 @@ class Plugin:
         aid = _appid(appid)
         if aid is None:
             return {"ok": False, "error": "invalid_appid"}
+        settings = await self.get_settings()
+        if self._sfw_hidden(aid, settings):
+            return {"ok": True, "appid": aid, "resolved": None, "link": {}, "sfw_suppressed": True}
         try:
             import non_steam_resolver
             nm = name if isinstance(name, str) else ""

@@ -427,6 +427,84 @@ def test_sfw_blocks_hltb_protondb_card_layout_trophy_and_icon_http_and_music_sta
         ):
             with urllib.request.urlopen(ok_url, timeout=5) as resp:
                 assert resp.status == 200, ok_url
+        # POST /api/card_layout/<hidden> and /reset also return 404 without mutating disk
+        for post_url, body in (
+            (f'http://127.0.0.1:{port}/api/card_layout/777010', b'{"sections":{"note":false}}'),
+            (f'http://127.0.0.1:{port}/api/card_layout/777010/reset', b'{}'),
+        ):
+            req = urllib.request.Request(post_url, data=body, method='POST', headers={'Content-Type': 'application/json'})
+            with pytest.raises(urllib.error.HTTPError) as exc_info:
+                urllib.request.urlopen(req, timeout=5)
+            assert exc_info.value.code == 404, post_url
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_sfw_blocks_tester_report_card_layout_mutators_and_non_steam_link(backend, monkeypatch):
+    """Regression (VERIFY-R16 #3): tester_report.collect, apply_card_layout_preset/set/reset, and get_non_steam_link never leak hidden 18+ games."""
+    import card_layout
+    import non_steam_resolver
+    import tester_report
+    import ddsaves._common as ddc
+
+    main, plugin, path = backend
+    (path / 'settings.json').write_text(json.dumps({
+        'sfw_mode': True,
+        'sfw_hidden_appids': [777010, 2900000777],
+        'game_bg': {'777010': 'image', '43': 'steam'},
+        'game_source': {'777010': 'youtube', '43': 'steam'},
+    }), encoding='utf-8')
+
+    # Seed sensitive custom_facts & non_steam_link before SFW calls
+    card_layout.set_game_layout(path, 777010, {
+        'custom_facts': [{'id': 'custom_1', 'label': 'Secret NSFW Route', 'value': 'Room 69'}],
+    })
+    non_steam_resolver.set_user_link(path, 2900000777, {
+        'emulator': 'rpcs3', 'title_id': 'BLUS30428', 'ra_game_id': 99887,
+    })
+    non_steam_resolver.set_user_link(path, 2900000111, {
+        'emulator': 'rpcs3', 'title_id': 'BLUS30443', 'ra_game_id': 11223,
+    })
+
+    # 1. apply_card_layout_preset / set_card_layout / reset_card_layout must return default without leaking or mutating
+    for res in (
+        asyncio.run(plugin.apply_card_layout_preset(777010, 'compact')),
+        asyncio.run(plugin.set_card_layout(777010, {'sections': {'note': False}})),
+        asyncio.run(plugin.reset_card_layout(777010)),
+    ):
+        assert res['custom_facts'] == []
+        assert 'Secret NSFW Route' not in json.dumps(res)
+    # Original layout on disk must remain untouched (no silent wipe when SFW is on)
+    assert len(card_layout.get_game_layout(path, 777010)['custom_facts']) == 1
+
+    # 2. get_non_steam_link suppresses hidden game and keeps visible game intact
+    ns_hidden = asyncio.run(plugin.get_non_steam_link(2900000777, 'Secret Adult PS3 VN'))
+    assert ns_hidden['ok'] is True and ns_hidden.get('sfw_suppressed') is True
+    assert ns_hidden['resolved'] is None and ns_hidden['link'] == {}
+    assert 'BLUS30428' not in json.dumps(ns_hidden) and '99887' not in json.dumps(ns_hidden)
+    ns_vis = asyncio.run(plugin.get_non_steam_link(2900000111, 'Safe PS3 Game'))
+    assert ns_vis['ok'] is True and ns_vis['link'].get('title_id') == 'BLUS30443'
+
+    # 3. tester_report.collect omits hidden 18+ games from games list, game_bg, and game_source
+    steam_lib = path / 'steam_lib'
+    (steam_lib / 'steamapps').mkdir(parents=True)
+    (steam_lib / 'steamapps' / 'appmanifest_777010.acf').write_text(
+        '"AppState"\n{\n  "appid" "777010"\n  "name" "Explicit Honey Select 18+"\n}\n', encoding='utf-8'
+    )
+    (steam_lib / 'steamapps' / 'appmanifest_43.acf').write_text(
+        '"AppState"\n{\n  "appid" "43"\n  "name" "Safe Adventure"\n}\n', encoding='utf-8'
+    )
+    monkeypatch.setattr(ddc, 'steam_libraries', lambda: [steam_lib])
+    plugin._plugin_dir = lambda: path
+    plugin._steam_root = lambda: steam_lib
+    fake_decky = types.SimpleNamespace(DECKY_VERSION='3.0', logger=types.SimpleNamespace(handlers=[]))
+    settings = asyncio.run(plugin.get_settings())
+    report = tester_report.collect(plugin, settings, fake_decky, path)
+    encoded = tester_report.encode(report)
+    assert '777010' not in encoded
+    assert 'Explicit Honey Select' not in encoded
+    assert [g['appid'] for g in report['games']] == [43]
+    assert report['settings']['game_bg'] == {'43': 'steam'}
+    assert report['settings']['game_source'] == {'43': 'steam'}
+

@@ -132,9 +132,29 @@ def installed(libraries):
     return sorted(games.items())
 
 
-def game_results(libraries, readers, read, data_dir):
+def _is_sfw_hidden(plugin, appid, settings):
+    if not (isinstance(settings, dict) and settings.get('sfw_mode') is True):
+        return False
+    sfw_fn = getattr(plugin, '_sfw_hidden', None)
+    if callable(sfw_fn):
+        try:
+            return bool(sfw_fn(appid, settings))
+        except Exception:
+            return True
+    adult_fn = getattr(plugin, '_adult_game', None)
+    if callable(adult_fn):
+        try:
+            return bool(adult_fn(appid, settings))
+        except Exception:
+            return True
+    return str(appid) in {str(x) for x in (settings.get('sfw_hidden_appids') or [])}
+
+
+def game_results(libraries, readers, read, data_dir, skip_appid=None):
     results = []
     for appid, name in installed(libraries):
+        if callable(skip_appid) and skip_appid(appid):
+            continue
         started = time.perf_counter()
         row = {'appid': appid, 'name': name, 'status': 'unsupported', 'error': None}
         if appid in readers:
@@ -195,11 +215,31 @@ def collect(plugin, settings, decky, data_dir):
         filename = getattr(handler, 'baseFilename', None)
         if filename:
             logs.append(read_tail(filename))
+    sfw_on = isinstance(settings, dict) and settings.get('sfw_mode') is True
+    skip_fn = (lambda aid: _is_sfw_hidden(plugin, aid, settings)) if sfw_on else None
+    safe_settings = {}
+    for k in SETTING_KEYS:
+        if k not in settings:
+            continue
+        val = settings[k]
+        if sfw_on and k in ('game_bg', 'game_source') and isinstance(val, dict):
+            val = {
+                aid_k: aid_v for aid_k, aid_v in val.items()
+                if not (str(aid_k).isdigit() and _is_sfw_hidden(plugin, int(aid_k), settings))
+            }
+        safe_settings[k] = val
+    safe_cache = {k: cache[k] for k in CACHE_KEYS if k in cache}
+    if sfw_on and isinstance(safe_cache.get('files'), list):
+        safe_cache['files'] = [
+            f for f in safe_cache['files']
+            if not (isinstance(f, str) and re.match(r'^([1-9][0-9]{0,9})(?:[_\-.]|$)', f)
+                    and _is_sfw_hidden(plugin, int(re.match(r'^([1-9][0-9]{0,9})', f).group(1)), settings))
+        ]
     report = {'schema': 1, 'versions': versions(plugin._plugin_dir(), decky, plugin._steam_root()),
-              'language': lang(), 'settings': {k: settings[k] for k in SETTING_KEYS if k in settings},
+              'language': lang(), 'settings': safe_settings,
               'log_tail': '\n'.join(logs)[-MAX_LOG_BYTES:],
-              'games': game_results(steam_libraries(), deck_saves.READERS, deck_saves.read, data_dir),
-              'background_cache': {k: cache[k] for k in CACHE_KEYS if k in cache},
+              'games': game_results(steam_libraries(), deck_saves.READERS, deck_saves.read, data_dir, skip_appid=skip_fn),
+              'background_cache': safe_cache,
               'privacy': 'Only this reviewed JSON is saved. No save files, account IDs, usernames, or media files.',
               'unavailable_versions': 'null means not available locally; no external requests were made'}
     return sanitize(report, privacy_names(plugin._steam_root()))
