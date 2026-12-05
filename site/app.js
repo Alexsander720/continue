@@ -6,7 +6,8 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let backgroundsPaused = reduced;
 
 const guessLang = () => { const n = (navigator.language || "en").toLowerCase(); return n.startsWith("uk") ? "uk" : /^(ru|be)/.test(n) ? "ru" : "en"; };
-let lang = LANGS.includes(localStorage.getItem("lang")) ? localStorage.getItem("lang") : guessLang();
+const urlLang = (() => { try { const q = new URLSearchParams(location.search).get("lang"); return q && LANGS.includes(q.toLowerCase()) ? q.toLowerCase() : null; } catch { return null; } })();
+let lang = urlLang || (LANGS.includes(localStorage.getItem("lang")) ? localStorage.getItem("lang") : guessLang());
 let device = localStorage.getItem("device") === "pc" ? "pc" : "deck";
 let cur = 0, renderSeq = 0;
 let catalogQuery = "", catalogFilter = "all";
@@ -786,21 +787,22 @@ const v020TrophyBtn = $("#v020TrophyBtn"), v020TrophyToast = $("#v020TrophyToast
 let syncV020TrophyLang = null;
 if (v020TrophyBtn && v020TrophyToast) {
   const TROPHY_SAMPLES = [
-    { grade: "GOLD", cls: "tg-gold", en: "Relic Hunter", uk: "Мисливець за реліквіями", ru: "Охотник за реликвиями" },
-    { grade: "SILVER", cls: "tg-silver", en: "Untouchable Run", uk: "Бездоганний забіг", ru: "Без единого урона" },
-    { grade: "PLATINUM", cls: "tg-plat", en: "100% Master", uk: "Платина 100%", ru: "Платина 100%" },
+    { gradeKey: "v020.f6.grade.gold", cls: "tg-gold", en: "Relic Hunter", uk: "Мисливець за реліквіями", ru: "Охотник за реликвиями" },
+    { gradeKey: "v020.f6.grade.silver", cls: "tg-silver", en: "Untouchable Run", uk: "Бездоганний забіг", ru: "Без единого урона" },
+    { gradeKey: "v020.f6.grade.plat", cls: "tg-plat", en: "100% Master", uk: "Платина 100%", ru: "Платина 100%" },
   ];
   let trophyIdx = 0, trophyGot = 12;
   syncV020TrophyLang = () => {
     const item = TROPHY_SAMPLES[trophyIdx];
     if (v020TrophyName && item) v020TrophyName.textContent = item[lang] || item.en;
+    if (v020TrophyGrade && item) v020TrophyGrade.textContent = T(item.gradeKey);
   };
   v020TrophyBtn.onclick = () => {
     trophyIdx = (trophyIdx + 1) % TROPHY_SAMPLES.length;
     trophyGot = trophyGot >= 48 ? 12 : trophyGot + 1;
     const item = TROPHY_SAMPLES[trophyIdx];
     if (v020TrophyCount) v020TrophyCount.textContent = `${trophyGot} / 48`;
-    if (v020TrophyGrade) v020TrophyGrade.textContent = item.grade;
+    if (v020TrophyGrade) v020TrophyGrade.textContent = T(item.gradeKey);
     if (v020TrophyName) v020TrophyName.textContent = item[lang] || item.en;
     v020TrophyToast.classList.remove("tg-gold", "tg-silver", "tg-plat", "pop");
     void v020TrophyToast.offsetWidth;

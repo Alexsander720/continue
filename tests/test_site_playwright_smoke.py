@@ -85,6 +85,10 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
                         for lang in ("en", "uk", "ru"):
                             page.mouse.move(0, 0)
                             page.goto(f"http://127.0.0.1:{port}/?lang={lang}", wait_until="networkidle")
+                            actual_lang = page.evaluate("() => document.documentElement.lang")
+                            self.assertEqual(actual_lang, lang, f"?lang={lang} did not activate language (got {actual_lang!r})")
+                            expected_readers = {"en": "37 readers", "uk": "37 рідерів", "ru": "37 ридеров"}[lang]
+                            self.assertEqual(page.locator("#v020EmuReaders").inner_text().strip(), expected_readers)
                             music_hidden = page.evaluate("() => document.getElementById('musicBtn')?.hidden === true")
                             self.assertTrue(music_hidden, f"#musicBtn not hidden on {lang} {vp}")
 
@@ -144,7 +148,7 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
                     self.assertIsNone(page.evaluate("() => window.__xss ?? null"))
                     self.assertTrue(page.locator("#catalogEmpty").is_visible())
 
-                    # Interactive v0.2.0 Live Trophy Toast tile click check
+                    # Interactive v0.2.0 Live Trophy Toast tile click + localized grade check across EN/UK/RU
                     tbtn = page.locator("#v020TrophyBtn")
                     self.assertEqual(tbtn.count(), 1, "#v020TrophyBtn missing from site/index.html")
                     tbtn.scroll_into_view_if_needed()
@@ -152,6 +156,14 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
                     tbtn.click(timeout=3000)
                     after_cnt = page.locator("#v020TrophyCount").inner_text()
                     self.assertNotEqual(before_cnt, after_cnt, "#v020TrophyBtn did not increment trophy count")
+                    self.assertEqual(page.locator("#v020TrophyGrade").inner_text().strip(), "SILVER")
+                    page.locator('.lang button[data-lang="uk"]').click(timeout=3000)
+                    self.assertEqual(page.evaluate("() => document.documentElement.lang"), "uk")
+                    self.assertEqual(page.locator("#v020TrophyGrade").inner_text().strip(), "СРІБЛО")
+                    self.assertEqual(page.locator("#v020TrophyName").inner_text().strip(), "Бездоганний забіг")
+                    page.locator('.lang button[data-lang="ru"]').click(timeout=3000)
+                    self.assertEqual(page.locator("#v020TrophyGrade").inner_text().strip(), "СЕРЕБРО")
+                    self.assertEqual(page.locator("#v020TrophyName").inner_text().strip(), "Без единого урона")
 
                     # Byte-range HTTP 206 / 416 + NUL URL HTTP 400 smoke check on PreviewHandler (R6-Item 7)
                     import urllib.error
