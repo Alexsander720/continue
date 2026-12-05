@@ -14,6 +14,7 @@ Privacy & security:
 """
 from __future__ import annotations
 
+from collections import deque
 import json
 import os
 import re
@@ -267,14 +268,20 @@ def _emu_save_roots(
         ])
     elif emulator == "dolphin":
         if sys.platform == "win32":
-            candidates.append(docs / "Dolphin Emulator" / "StateSaves")
+            for base_doc in (docs, home / "OneDrive" / "Documents"):
+                for sub in ("StateSaves", "GC", "Wii"):
+                    candidates.append(base_doc / "Dolphin Emulator" / sub)
             if appdata:
-                candidates.append(appdata / "Dolphin Emulator" / "StateSaves")
-        candidates.extend([
-            home / ".local" / "share" / "dolphin-emu" / "StateSaves",
-            home / ".var" / "app" / "org.DolphinEmu.dolphin-emu" / "data" / "dolphin-emu" / "StateSaves",
-            home / "Emulation" / "saves" / "dolphin" / "states",
-        ])
+                for sub in ("StateSaves", "GC", "Wii"):
+                    candidates.append(appdata / "Dolphin Emulator" / sub)
+            if localapp:
+                for sub in ("StateSaves", "GC", "Wii"):
+                    candidates.append(localapp / "Dolphin Emulator" / sub)
+        for sub in ("StateSaves", "GC", "Wii"):
+            candidates.append(home / ".local" / "share" / "dolphin-emu" / sub)
+            candidates.append(home / ".var" / "app" / "org.DolphinEmu.dolphin-emu" / "data" / "dolphin-emu" / sub)
+        for sub in ("states", "GC", "Wii"):
+            candidates.append(home / "Emulation" / "saves" / "dolphin" / sub)
     elif emulator == "retroarch":
         if sys.platform == "win32" and appdata:
             candidates.extend([appdata / "RetroArch" / "states", appdata / "RetroArch" / "saves"])
@@ -404,11 +411,11 @@ def _read_timestamp_emulator(
     for root in roots:
         if _is_unsafe_path(root) or not root.is_dir():
             continue
-        stack: list[tuple[Path, int]] = [(root, 0)]
+        queue: deque[tuple[Path, int]] = deque([(root, 0)])
         scanned = 0
-        while stack and scanned < _MAX_DIR_SCAN:
-            cur, depth = stack.pop()
-            if depth > 3:
+        while queue and scanned < _MAX_DIR_SCAN:
+            cur, depth = queue.popleft()
+            if depth > 4:
                 continue
             try:
                 entries = sorted(cur.iterdir(), key=lambda p: p.name)[:64]
@@ -422,11 +429,11 @@ def _read_timestamp_emulator(
                     continue
                 if entry.is_dir():
                     if title_id_matches(entry.name, title_id, is_file=False):
-                        sub_stack: list[tuple[Path, int]] = [(entry, 0)]
+                        sub_queue: deque[tuple[Path, int]] = deque([(entry, 0)])
                         sub_seen = 0
-                        while sub_stack and sub_seen < 64:
-                            scur, sdepth = sub_stack.pop()
-                            if sdepth > 2:
+                        while sub_queue and sub_seen < 64:
+                            scur, sdepth = sub_queue.popleft()
+                            if sdepth > 3:
                                 continue
                             try:
                                 children = sorted(scur.iterdir(), key=lambda p: p.name)[:64]
@@ -439,7 +446,7 @@ def _read_timestamp_emulator(
                                 if _is_unsafe_path(sub, root):
                                     continue
                                 if sub.is_dir():
-                                    sub_stack.append((sub, sdepth + 1))
+                                    sub_queue.append((sub, sdepth + 1))
                                 elif sub.is_file():
                                     try:
                                         st = sub.stat()
@@ -447,7 +454,7 @@ def _read_timestamp_emulator(
                                         continue
                                     matches.append((3, st.st_mtime))
                     else:
-                        stack.append((entry, depth + 1))
+                        queue.append((entry, depth + 1))
                 elif entry.is_file():
                     rank = 0
                     if title_id_matches(entry.name, title_id, is_file=True):

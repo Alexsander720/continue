@@ -309,34 +309,79 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
             self.assertIsNotNone(res_gow3)
             self.assertEqual(res_gow3["save"]["place"], "Mount Olympus")
 
-            # Regression (VERIFY-R9 #1): unnumbered subtitle sequels MUST NOT steal base-game saves,
-            # while legitimate edition/remaster/region qualifiers DO match.
+            # Regression (VERIFY-R9 #1 & VERIFY-R10 #3): unnumbered subtitle sequels and
+            # standalone 'world'/'ultimate'/'game'/'of'/'the'/'year' titles MUST NOT cross-match,
+            # while legitimate trailing edition/remaster/region qualifiers DO match.
             self.assertIsNone(es.read_emulator_save("rpcs3", display_name="God of War: Ascension", roots_override={"rpcs3": [rpcs3_fp]}))
-            self.assertEqual(nsr.title_match_rank("God of War", "God of War: Chains of Olympus"), 0)
-            self.assertEqual(nsr.title_match_rank("Hollow Knight", "Hollow Knight: Silksong"), 0)
-            self.assertEqual(nsr.title_match_rank("Ratchet & Clank", "Ratchet & Clank: Going Commando"), 0)
-            self.assertEqual(nsr.title_match_rank("Batman", "LEGO Batman"), 0)
-            self.assertEqual(nsr.title_match_rank("Souls", "Dark Souls"), 0)
-            self.assertEqual(nsr.title_match_rank("God of War III Remastered", "God of War III"), 1)
-            self.assertEqual(nsr.title_match_rank("Bloodborne Game of the Year Edition", "Bloodborne"), 1)
+            for a, b in (
+                ("God of War", "God of War: Chains of Olympus"),
+                ("Hollow Knight", "Hollow Knight: Silksong"),
+                ("Ratchet & Clank", "Ratchet & Clank: Going Commando"),
+                ("Batman", "LEGO Batman"),
+                ("Souls", "Dark Souls"),
+                ("Monster Hunter", "Monster Hunter: World"),
+                ("Super Mario", "Super Mario World"),
+                ("Super Mario World (USA)", "Super Mario"),
+                ("Digimon", "Digimon World"),
+                ("Pac-Man", "Pac-Man World"),
+                ("Super Smash Bros.", "Super Smash Bros. Ultimate"),
+                ("Warcraft", "World of Warcraft"),
+                ("Thrones", "Game of Thrones"),
+            ):
+                self.assertEqual(nsr.title_match_rank(a, b), 0, f"False match: {a!r} vs {b!r}")
+                self.assertEqual(nsr.title_match_rank(b, a), 0, f"False match: {b!r} vs {a!r}")
+            for a, b in (
+                ("God of War III Remastered", "God of War III"),
+                ("Bloodborne Game of the Year Edition", "Bloodborne"),
+                ("Super Mario World (USA)", "Super Mario World"),
+                ("Super Mario Bros. (World)", "Super Mario Bros."),
+                ("Super Smash Bros. Ultimate Edition", "Super Smash Bros."),
+                ("Death Stranding Director's Cut", "Death Stranding"),
+                ("Hollow Knight (Epic)", "Hollow Knight"),
+            ):
+                self.assertEqual(nsr.title_match_rank(a, b), 1, f"Expected edition match: {a!r} vs {b!r}")
 
-            # Regression (VERIFY-R9 #2): Dolphin GameCube .gci (4-char & 6-char TitleID) and 4-char Wii folder match
-            dolph_dir = root / "dolphin_gci"
-            gci_dir = dolph_dir / "GC" / "USA" / "Card A"
-            gci_dir.mkdir(parents=True)
-            (gci_dir / "01-GALE-SuperSmashBros0110290334.gci").write_bytes(b"GCISAVE")
-            res_gale4 = es.read_emulator_save("dolphin", title_id="GALE", roots_override={"dolphin": [dolph_dir]})
-            res_gale6 = es.read_emulator_save("dolphin", title_id="GALE01", roots_override={"dolphin": [dolph_dir]})
-            self.assertIsNotNone(res_gale4)
-            self.assertIsNotNone(res_gale6)
-            wii_dir = dolph_dir / "Wii" / "RMGE"
-            wii_dir.mkdir(parents=True)
-            (wii_dir / "GameData.bin").write_bytes(b"WIISAVE")
-            res_wii = es.read_emulator_save("dolphin", title_id="RMGE", roots_override={"dolphin": [dolph_dir]})
-            self.assertIsNotNone(res_wii)
+            # Regression (VERIFY-R9 #2 & VERIFY-R10 #1): real Dolphin GC/Wii roots WITHOUT roots_override,
+            # deep Wii/title/00010000/<hex_tid>/data/banner.bin, StateSaves 4-char stem & AB_C rejection.
+            fake_home = root / "dolphin_home"
+            gc_real = fake_home / "Documents" / "Dolphin Emulator" / "GC" / "USA" / "Card A"
+            gc_real.mkdir(parents=True)
+            (gc_real / "01-GALE-SuperSmashBros0110290334.gci").write_bytes(b"GCISAVE")
+            wii_hex_real = fake_home / "Documents" / "Dolphin Emulator" / "Wii" / "title" / "00010000" / "524d4745" / "data"
+            wii_hex_real.mkdir(parents=True)
+            (wii_hex_real / "banner.bin").write_bytes(b"WIIHEX")
+            emu_wii_real = fake_home / "Emulation" / "saves" / "dolphin" / "Wii" / "RMCJ"
+            emu_wii_real.mkdir(parents=True)
+            (emu_wii_real / "GameData.bin").write_bytes(b"WIISAVE")
+            states_real = fake_home / "Emulation" / "saves" / "dolphin" / "states"
+            states_real.mkdir(parents=True)
+            (states_real / "GZLE01.s01").write_bytes(b"SAVESTATE")
+            if sys.platform != "win32":
+                lin_gc = fake_home / ".local" / "share" / "dolphin-emu" / "GC" / "USA" / "Card A"
+                lin_gc.mkdir(parents=True)
+                (lin_gc / "01-GALE-SuperSmashBros0110290334.gci").write_bytes(b"GCISAVE")
+                lin_wii = fake_home / ".local" / "share" / "dolphin-emu" / "Wii" / "title" / "00010000" / "524d4745" / "data"
+                lin_wii.mkdir(parents=True)
+                (lin_wii / "banner.bin").write_bytes(b"WIIHEX")
+            clean_env = {"APPDATA": str(root / "no_appdata"), "LOCALAPPDATA": str(root / "no_local")}
+            with mock.patch.object(es, "_home_dir", return_value=fake_home), \
+                 mock.patch.dict(os.environ, clean_env, clear=False):
+                os.environ.pop("CONTINUE_EMU_DOLPHIN_DIR", None)
+                real_roots = es._emu_save_roots("dolphin")
+                self.assertTrue(any(p.name == "GC" for p in real_roots), f"Missing GC root: {real_roots}")
+                self.assertTrue(any(p.name == "Wii" for p in real_roots), f"Missing Wii root: {real_roots}")
+                self.assertIsNotNone(es.read_emulator_save("dolphin", title_id="GALE"))
+                self.assertIsNotNone(es.read_emulator_save("dolphin", title_id="GALE01"))
+                self.assertIsNotNone(es.read_emulator_save("dolphin", title_id="RMGE"))
+                self.assertIsNotNone(es.read_emulator_save("dolphin", title_id="RMCJ"))
+                self.assertIsNotNone(es.read_emulator_save("dolphin", title_id="GZLE"))
+            self.assertTrue(nsr.title_id_matches("GALE01.s01", "GALE", is_file=True))
+            self.assertFalse(nsr.title_id_matches("GALEFOO.s01", "GALE", is_file=True))
             self.assertTrue(nsr.title_id_matches("SLUS_21287.01.p2s", "SLUS_21287", is_file=True))
             self.assertTrue(nsr.title_id_matches("SLUS-21287 (01234567).01.p2s", "SLUS_21287", is_file=True))
             self.assertFalse(nsr.title_id_matches("RMGEFOO", "RMGE", is_file=False))
+            with self.assertRaises(ValueError):
+                nsr.set_user_link(custom_data, 2900000199, {"emulator": "dolphin", "title_id": "AB_C"})
 
             # Regression (VERIFY-R9 #4): save_custom_emu_roots rejects non-existent dirs, supports append & 24 concurrent writes
             import concurrent.futures

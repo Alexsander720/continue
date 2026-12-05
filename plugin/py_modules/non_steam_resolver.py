@@ -194,43 +194,70 @@ _SEQ_TOKENS = frozenset({
     "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x",
 })
 
-# Only edition / region / platform qualifiers may differ in fuzzy rank-1 title matches.
-# Subtitle sequels ('ascension', 'silksong', 'going commando', 'lego', 'dark') are rejected.
-_EDITION_QUALIFIERS = frozenset({
-    "remastered", "remake", "hd", "collection", "definitive", "edition",
-    "complete", "goty", "game", "of", "the", "year", "deluxe", "directors",
-    "director", "cut", "ultimate", "anniversary", "enhanced",
-    "usa", "eur", "europe", "jpn", "japan", "world", "en", "fr", "de", "es",
+# Only edition / region / platform qualifiers in the trailing suffix may differ
+# in fuzzy rank-1 title matches. Standalone sequel/title words ('world',
+# 'ultimate', 'game', 'of', 'the', 'year', 'ascension', 'silksong', ...) are rejected.
+_EDITION_PHRASES: tuple[tuple[str, ...], ...] = (
+    ("game", "of", "the", "year", "edition"),
+    ("game", "of", "the", "year"),
+    ("digital", "deluxe", "edition"),
+    ("digital", "deluxe"),
+    ("directors", "cut"),
+    ("director", "cut"),
+    ("ultimate", "edition"),
+    ("definitive", "edition"),
+    ("complete", "edition"),
+    ("deluxe", "edition"),
+    ("anniversary", "edition"),
+    ("enhanced", "edition"),
+    ("special", "edition"),
+    ("collectors", "edition"),
+    ("gold", "edition"),
+    ("standard", "edition"),
+    ("extended", "edition"),
+    ("hd", "remastered"),
+    ("hd", "remaster"),
+    ("hd", "collection"),
+    ("non", "steam"),
+)
+_EDITION_SINGLE_QUALIFIERS = frozenset({
+    "remastered", "remaster", "remake", "hd", "collection", "definitive", "edition",
+    "complete", "goty", "deluxe", "enhanced",
+    "usa", "eur", "europe", "jpn", "japan", "en", "fr", "de", "es",
     "it", "ru", "uk", "ja", "rev", "v1", "v2",
-    "ps3", "ps4", "ps2", "psp", "pc", "epic", "gog", "heroic", "lutris", "non", "steam",
+    "ps3", "ps4", "ps2", "psp", "pc", "epic", "gog", "heroic", "lutris",
 })
+_BRACKETED_WORLD_RE = re.compile(r"\s*[\(\[]\s*world\s*[\)\]]", re.IGNORECASE)
+_SAVESTATE_EXT_RE = re.compile(r"\.(?:s\d{1,2}|sav|state\d*)\Z", re.IGNORECASE)
 
 
-def _find_token_subseq(haystack: list[str], needle: list[str]) -> int:
-    n = len(needle)
-    if n == 0 or n > len(haystack):
-        return -1
-    for idx in range(len(haystack) - n + 1):
-        if haystack[idx:idx + n] == needle:
-            return idx
-    return -1
+def _is_edition_tail(tail: list[str]) -> bool:
+    if not tail:
+        return False
+    i = 0
+    n = len(tail)
+    while i < n:
+        matched = False
+        for phrase in _EDITION_PHRASES:
+            plen = len(phrase)
+            if i + plen <= n and tuple(tail[i:i + plen]) == phrase:
+                i += plen
+                matched = True
+                break
+        if matched:
+            continue
+        if tail[i] in _EDITION_SINGLE_QUALIFIERS:
+            i += 1
+            continue
+        return False
+    return True
 
 
-def title_match_rank(candidate: str, target: str) -> int:
-    """Score how well a save/trophy title matches a game display title.
-
-    Returns:
-      2 — exact normalized title match
-      1 — safe whole-word contiguous token match (both >= 5 chars, identical sequel numbers,
-          and every extra token is an edition/region/platform qualifier)
-      0 — no match (blocks single-char/short tokens and cross-sequel/subtitle false positives)
-    """
-    norm_c = normalize_title(candidate)
-    norm_t = normalize_title(target)
+def _rank_normalized_titles(norm_c: str, norm_t: str) -> int:
     if not norm_c or not norm_t:
         return 0
     if norm_c == norm_t:
-        return 2
+        return 1
     if len(norm_c) < 5 or len(norm_t) < 5:
         return 0
     toks_c = norm_c.split()
@@ -238,12 +265,38 @@ def title_match_rank(candidate: str, target: str) -> int:
     if (set(toks_c) & _SEQ_TOKENS) != (set(toks_t) & _SEQ_TOKENS):
         return 0
     shorter, longer = (toks_c, toks_t) if len(toks_c) <= len(toks_t) else (toks_t, toks_c)
-    idx = _find_token_subseq(longer, shorter)
-    if idx < 0:
+    if longer[:len(shorter)] != shorter:
         return 0
-    extra = longer[:idx] + longer[idx + len(shorter):]
-    if extra and all(tok in _EDITION_QUALIFIERS for tok in extra):
+    tail = longer[len(shorter):]
+    if _is_edition_tail(tail):
         return 1
+    return 0
+
+
+def title_match_rank(candidate: str, target: str) -> int:
+    """Score how well a save/trophy title matches a game display title.
+
+    Returns:
+      2 — exact normalized title match
+      1 — safe prefix token match (both >= 5 chars, identical sequel numbers,
+          and every trailing token is an edition/region/platform qualifier)
+      0 — no match (blocks short tokens, prefix mismatches, and sequel/subtitle false positives)
+    """
+    norm_c = normalize_title(candidate)
+    norm_t = normalize_title(target)
+    if not norm_c or not norm_t:
+        return 0
+    if norm_c == norm_t:
+        return 2
+    rank = _rank_normalized_titles(norm_c, norm_t)
+    if rank:
+        return rank
+    raw_c = str(candidate or "")
+    raw_t = str(target or "")
+    if _BRACKETED_WORLD_RE.search(raw_c) or _BRACKETED_WORLD_RE.search(raw_t):
+        stripped_c = normalize_title(_BRACKETED_WORLD_RE.sub(" ", raw_c))
+        stripped_t = normalize_title(_BRACKETED_WORLD_RE.sub(" ", raw_t))
+        return _rank_normalized_titles(stripped_c, stripped_t)
     return 0
 
 
@@ -252,11 +305,13 @@ def title_id_matches(folder_or_name: str, title_id: Optional[str], *, is_file: b
 
     Supports:
       - Folders: exact match (4-char Wii 'RMGE', 6-char GameCube 'GALE01', Sony/16-hex),
+        Dolphin Wii ASCII-hex title folders ('524d4745' for 'RMGE'/'RMGE01'),
         prefix match for >= 6-char Sony slot folders ('BCUS98174SAVE01', 'NPWR00100_00'),
         or separator-delimited prefix for 4-5 char IDs ('RMGE_01').
       - Files: exact token component match (e.g. '01-GALE-SuperSmashBros.gci' for 'GALE',
-        'SLUS-21287 (01234567).01.p2s' for 'SLUS-21287') plus Dolphin 6-char GameCube
-        '<maker>-<game4>-*.gci' matching ('GALE01' <-> '01-GALE-*.gci').
+        'SLUS-21287 (01234567).01.p2s' for 'SLUS-21287'), Dolphin 6-char GameCube
+        '<maker>-<game4>-*.gci' matching ('GALE01' <-> '01-GALE-*.gci'), and 4-char
+        TitleID matching 6-char Dolphin savestate stems ('GALE' <-> 'GALE01.s01').
     """
     if not title_id or not isinstance(title_id, str):
         return False
@@ -276,11 +331,17 @@ def title_id_matches(folder_or_name: str, title_id: Optional[str], *, is_file: b
         if p.suffix.lower() == ".gci" and len(tid_clean) == 6 and len(parts) >= 2:
             if parts[0] == tid_clean[4:] and parts[1] == tid_clean[:4]:
                 return True
+        if len(tid_clean) == 4 and _SAVESTATE_EXT_RE.fullmatch(p.suffix) and parts:
+            if len(parts[0]) == 6 and parts[0][:4] == tid_clean:
+                return True
         return False
     raw_up = raw.upper()
     fname = re.sub(r"[-_]+", "", raw_up)
     if fname == tid_clean:
         return True
+    if len(fname) == 8 and len(tid_clean) in (4, 6) and tid_clean[:4].isascii():
+        if fname == tid_clean[:4].encode("ascii").hex().upper():
+            return True
     if len(tid_clean) >= 6 and fname.startswith(tid_clean):
         return True
     if 4 <= len(tid_clean) < 6 and raw_up.startswith(tid_clean) and len(raw_up) > len(tid_clean):
@@ -508,7 +569,7 @@ def _sanitize_link(raw: Any) -> Optional[dict[str, Any]]:
     tid = raw.get("title_id")
     if tid is not None and tid != "":
         tid_s = str(tid).strip().upper()
-        if not _VALID_TITLE_ID_RE.fullmatch(tid_s):
+        if not _VALID_TITLE_ID_RE.fullmatch(tid_s) or len(re.sub(r"[-_]+", "", tid_s)) < 4:
             raise ValueError("Invalid title_id")
         clean["title_id"] = tid_s
     ra_id = raw.get("ra_game_id")
