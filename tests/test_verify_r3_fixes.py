@@ -101,6 +101,17 @@ class VerifyR3FixesTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "expanded tree size limit"):
             amp.resolve({"__ref__": 1})
 
+        # 7. VERIFY-R8 Bug #7: BinaryArray (typ=7) huge rank or overflowing dims MUST fail fast (no BigInt CPU-DoS)
+        huge_rank = bytes([7]) + struct.pack("<iBi", 1, 0, 25000) + struct.pack("<i", 1_000_000) * 64
+        t0 = time.perf_counter()
+        with self.assertRaisesRegex(ValueError, "NRBF array rank"):
+            _nrbf.Reader(huge_rank).record()
+        self.assertLess((time.perf_counter() - t0) * 1000, 50.0)
+
+        overflow_dims = bytes([7]) + struct.pack("<iBiiii", 1, 0, 3, 1_000_000, 1_000_000, 0) + bytes([0, 2])
+        with self.assertRaisesRegex(ValueError, "NRBF array size"):
+            _nrbf.Reader(overflow_dims).record()
+
     def test_r3_2_pc_prelude_navigate_to_external_web(self):
         node = shutil.which("node")
         if not node:

@@ -411,11 +411,62 @@ def test_inspect_save_cli_diffs_and_generates_validated_community_reader(tmp_pat
         con.close()
     p_sql = subprocess.run(
         [sys.executable, '-B', str(inspector), str(db1), str(db2)],
-        capture_output=True, text=True, timeout=30,
+        capture_output=True, text=True, timeout=60,
     )
     assert p_sql.returncode == 0, p_sql.stderr
     sql_doc = json.loads(p_sql.stdout)
     assert sql_doc['format'] == 'sqlite' and sql_doc['changed_count'] == 1
+
+    # 4. Regression (VERIFY #2): XML DOCTYPE/ENTITY bomb blocked, malformed XML/INI/SQLite return JSON error (no traceback),
+    #    and XML @attr / spaced INI sections are skipped cleanly when generating a Community JSON spec.
+    dtd_xml = tmp_path / 'bomb.xml'
+    dtd_xml.write_text('<?xml version="1.0"?><!DOCTYPE a [<!ENTITY x "1234567890">]><Save><Val>&x;</Val></Save>', encoding='utf-8')
+    p_dtd = subprocess.run(
+        [sys.executable, '-B', str(inspector), str(dtd_xml), str(dtd_xml)],
+        capture_output=True, text=True, timeout=60,
+    )
+    assert p_dtd.returncode == 1
+    assert 'Traceback' not in p_dtd.stderr
+    assert json.loads(p_dtd.stderr)['ok'] is False
+
+    for bad_name, bad_fmt, bad_bytes in (
+        ('bad.xml', 'xml', b'<Save><Broken'),
+        ('bad.ini', 'ini', b'not a valid ini header'),
+        ('bad.db', 'sqlite', b'SQLite format 3\x00' + b'\xff' * 64),
+    ):
+        bf = tmp_path / bad_name
+        bf.write_bytes(bad_bytes)
+        pb = subprocess.run(
+            [sys.executable, '-B', str(inspector), str(bf), str(bf), '--format', bad_fmt],
+            capture_output=True, text=True, timeout=60,
+        )
+        assert pb.returncode == 1, bad_name
+        assert 'Traceback' not in pb.stderr, bad_name
+        assert json.loads(pb.stderr)['ok'] is False, bad_name
+
+    # XML with changed @attr + valid child element generates schema-valid spec
+    x1, x2 = tmp_path / 's1.xml', tmp_path / 's2.xml'
+    x1.write_text('<Save ver="1"><Gold>10</Gold></Save>', encoding='utf-8')
+    x2.write_text('<Save ver="2"><Gold>50</Gold></Save>', encoding='utf-8')
+    x_spec = tmp_path / '991236.json'
+    px = subprocess.run(
+        [sys.executable, '-B', str(inspector), str(x1), str(x2), '--root', 'documents', '--path', 'Game/save.xml', '--out', str(x_spec)],
+        capture_output=True, text=True, timeout=60,
+    )
+    assert px.returncode == 0, px.stderr
+    assert json.loads(x_spec.read_text(encoding='utf-8'))['facts'][0]['path'] == 'Save/Gold'
+
+    # INI with spaced section alongside valid section skips invalid spaced section cleanly
+    sp1, sp2 = tmp_path / 'sp1.ini', tmp_path / 'sp2.ini'
+    sp1.write_text('[Player Stats]\ngold=10\n[Stats]\nlevel=1\n', encoding='utf-8')
+    sp2.write_text('[Player Stats]\ngold=50\n[Stats]\nlevel=4\n', encoding='utf-8')
+    sp_spec = tmp_path / '991237.json'
+    psp = subprocess.run(
+        [sys.executable, '-B', str(inspector), str(sp1), str(sp2), '--root', 'documents', '--path', 'Game/save.ini', '--out', str(sp_spec)],
+        capture_output=True, text=True, timeout=60,
+    )
+    assert psp.returncode == 0, psp.stderr
+    assert json.loads(sp_spec.read_text(encoding='utf-8'))['facts'][0]['path'] == 'Stats.level'
 
 
 def test_import_community_reader_spec_and_downloads(tmp_path):

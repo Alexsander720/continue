@@ -211,15 +211,20 @@ class Reader:
             if typ == 7:
                 arraytype = self.u8()
                 rank = self.count()
+                if not 1 <= rank <= 32:
+                    raise ValueError('NRBF array rank')
                 dims = [self.count() for _ in range(rank)]
                 if arraytype >= 3:
                     for _ in range(rank):
                         self.i32()
                 total = 1
                 for dim in dims:
+                    if dim == 0:
+                        total = 0
+                        break
                     total *= dim
-                if total > 1000000:
-                    raise ValueError('NRBF array size')
+                    if total > 1000000:
+                        raise ValueError('NRBF array size')
                 t = self.u8()
                 info = self.additional(t)
             else:

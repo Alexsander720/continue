@@ -66,7 +66,7 @@ def _is_link_or_junction(path: Path) -> bool:
 
 
 _PATH_TOKEN_RE = re.compile(
-    r"""(?:[A-Za-z]:\\|\\\\[^\\\r\n"'<>|]+\\)[^\r\n"'<>|]+|(?<![A-Za-z0-9_.:/])/(?:Users|home|tmp|var|etc|mnt|opt|srv|root|run|media|data|sdcard|storage|usr)(?:/[^\r\n"'<>|]*)?|(?<![A-Za-z0-9_.:/])/(?:[A-Za-z0-9._-]+/)+[^\s"'<>|]+"""
+    r"""file:///[^\r\n"'<>|]+|(?:(?<![A-Za-z0-9_])[A-Za-z]:[\\/]|\\\\[^\\\r\n"'<>|]+\\)[^\r\n"'<>|]+|(?<![A-Za-z0-9_.:/])/(?:Users|home|tmp|var|etc|mnt|opt|srv|root|run|media|data|sdcard|storage|usr)(?:/[^\r\n"'<>|]*)?|(?<![A-Za-z0-9_.:/])/(?:[A-Za-z0-9._-]+/)+[^\s"'<>|]+"""
 )
 
 

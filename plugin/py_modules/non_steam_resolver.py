@@ -189,6 +189,58 @@ def normalize_title(name: str) -> str:
     return cleaned
 
 
+_SEQ_TOKENS = frozenset({
+    "1", "2", "3", "4", "5", "6", "7", "8", "9", "10",
+    "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x",
+})
+
+
+def _contains_token_subseq(haystack: list[str], needle: list[str]) -> bool:
+    n = len(needle)
+    if n == 0 or n > len(haystack):
+        return False
+    for idx in range(len(haystack) - n + 1):
+        if haystack[idx:idx + n] == needle:
+            return True
+    return False
+
+
+def title_match_rank(candidate: str, target: str) -> int:
+    """Score how well a save/trophy title matches a game display title.
+
+    Returns:
+      2 — exact normalized title match
+      1 — safe whole-word contiguous token match (both >= 5 chars, identical sequel numbers)
+      0 — no match (blocks single-char/short tokens and cross-sequel false positives)
+    """
+    norm_c = normalize_title(candidate)
+    norm_t = normalize_title(target)
+    if not norm_c or not norm_t:
+        return 0
+    if norm_c == norm_t:
+        return 2
+    if len(norm_c) < 5 or len(norm_t) < 5:
+        return 0
+    toks_c = norm_c.split()
+    toks_t = norm_t.split()
+    if (set(toks_c) & _SEQ_TOKENS) != (set(toks_t) & _SEQ_TOKENS):
+        return 0
+    if _contains_token_subseq(toks_t, toks_c) or _contains_token_subseq(toks_c, toks_t):
+        return 1
+    return 0
+
+
+def title_id_matches(folder_or_name: str, title_id: Optional[str]) -> bool:
+    """Return True when folder/file name matches a validated TitleID (>= 6 chars)."""
+    if not title_id or not isinstance(title_id, str):
+        return False
+    tid = title_id.upper().replace("-", "")
+    if len(tid) < 6:
+        return False
+    fname = str(folder_or_name or "").upper().replace("-", "")
+    return fname == tid or fname.startswith(tid)
+
+
 def clean_display_name(name: str) -> str:
     return _CTRL_RE.sub("", str(name or "")).strip()[:_MAX_NAME_CHARS]
 

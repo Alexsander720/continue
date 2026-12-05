@@ -283,6 +283,15 @@ class LiveTrophyToastTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"CONTINUE_NO_WIN_TOAST": "0"}):
             self.assertFalse(ttw.show_windows_toast("", "Desc"))
             self.assertFalse(ttw.show_windows_toast("\x00\x07\n", "Desc"))
+        # Regression (VERIFY #8b): invalid duration_sec types/values must NEVER raise
+        with mock.patch.object(ttw, "_run_win32_toast", return_value=True) as m_run, \
+             mock.patch.dict(os.environ, {"CONTINUE_NO_WIN_TOAST": "0"}):
+            if sys.platform == "win32":
+                for bad_dur in ("invalid", None, float("nan"), float("inf"), True):
+                    self.assertTrue(ttw.show_windows_toast("Test", duration_sec=bad_dur, blocking=True))
+                self.assertEqual(m_run.call_count, 5)
+                for call_args in m_run.call_args_list:
+                    self.assertEqual(call_args[0][5], 4.2)
         for g in ("platinum", "gold", "silver", "bronze", "achievement", "unknown"):
             self.assertIsInstance(ttw._colorref_for_grade(g), int)
         # Live Win32 smoke on local Windows workstation (skipped in headless CI)

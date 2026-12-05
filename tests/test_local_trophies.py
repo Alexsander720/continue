@@ -309,6 +309,36 @@ class LocalTrophiesTests(unittest.TestCase):
                 else:
                     sys.modules["aiohttp"] = old_aiohttp
 
+    def test_exact_first_trophy_matching_and_ssl_helper(self):
+        import ssl
+        import local_trophies as lt
+
+        self.assertIsInstance(lt._ssl_context(), ssl.SSLContext)
+
+        with tempfile.TemporaryDirectory(prefix="tr_match_") as td:
+            root = Path(td)
+            f1 = root / "NPWR00100_00"
+            f2 = root / "NPWR00200_00"
+            f1.mkdir()
+            f2.mkdir()
+            (f1 / "TROPCONF.SFM").write_text(
+                '<?xml version="1.0"?><trophyconf><title-name>God of War</title-name>'
+                '<trophy id="0" ttype="B" hidden="no"><name>First</name><detail>D</detail></trophy></trophyconf>',
+                encoding="utf-8",
+            )
+            # Only GoW 1 present: GoW III must NOT steal GoW 1's trophies
+            self.assertIsNone(lt.read_rpcs3_trophies(display_name="God of War III", roots_override=[root]))
+            # Add GoW III folder after GoW 1 alphabetically: GoW III must match exact folder
+            (f2 / "TROPCONF.SFM").write_text(
+                '<?xml version="1.0"?><trophyconf><title-name>God of War III</title-name>'
+                '<trophy id="0" ttype="G" hidden="no"><name>Olympus</name><detail>D3</detail></trophy></trophyconf>',
+                encoding="utf-8",
+            )
+            got = lt.read_rpcs3_trophies(display_name="God of War III", roots_override=[root])
+            self.assertIsNotNone(got)
+            self.assertEqual(got["title"], "God of War III")
+            self.assertEqual(got["items"][0]["name"], "Olympus")
+
 
 if __name__ == "__main__":
     unittest.main()

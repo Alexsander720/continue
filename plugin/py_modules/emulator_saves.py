@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from ddsaves._engines import bounded_read_bytes
-from non_steam_resolver import _is_unsafe_path, normalize_title
+from non_steam_resolver import _is_unsafe_path, normalize_title, title_id_matches, title_match_rank
 from ui_i18n import date_text, t
 
 _MAX_SFO_BYTES = 256 * 1024
@@ -269,21 +269,17 @@ def _emu_save_roots(
     return out
 
 
+def _match_rank(folder_name: str, sfo_title: str, title_id: Optional[str], display_name: str) -> int:
+    if title_id_matches(folder_name, title_id):
+        return 3
+    return max(
+        title_match_rank(sfo_title, display_name),
+        title_match_rank(folder_name, display_name),
+    )
+
+
 def _matches_game(folder_name: str, sfo_title: str, title_id: Optional[str], display_name: str) -> bool:
-    if title_id:
-        tid = title_id.upper().replace("-", "")
-        fname = folder_name.upper().replace("-", "")
-        if fname == tid or fname.startswith(tid):
-            return True
-    norm_disp = normalize_title(display_name)
-    norm_sfo = normalize_title(sfo_title)
-    if norm_disp and norm_sfo and (norm_disp == norm_sfo or norm_disp in norm_sfo or norm_sfo in norm_disp):
-        return True
-    if norm_disp and len(norm_disp) >= 4:
-        norm_fn = normalize_title(folder_name)
-        if norm_fn and (norm_disp in norm_fn or norm_fn in norm_disp):
-            return True
-    return False
+    return _match_rank(folder_name, sfo_title, title_id, display_name) > 0
 
 
 def _read_sfo_emulator(
@@ -292,8 +288,7 @@ def _read_sfo_emulator(
     title_id: Optional[str],
     display_name: str,
 ) -> Optional[dict[str, Any]]:
-    best: Optional[tuple[float, dict[str, Any], int]] = None
-    matched_slots = 0
+    matched: list[tuple[int, float, dict[str, Any]]] = []
     for root in roots:
         if _is_unsafe_path(root) or not root.is_dir():
             continue
@@ -334,15 +329,17 @@ def _read_sfo_emulator(
                 if not sfo:
                     continue
                 sfo_title = str(sfo.get("TITLE") or sfo.get("SAVEDATA_TITLE") or "")
-                if not _matches_game(folder_key, sfo_title, title_id, display_name):
+                rank = _match_rank(folder_key, sfo_title, title_id, display_name)
+                if rank <= 0:
                     continue
-                matched_slots += 1
-                if best is None or mtime > best[0]:
-                    best = (mtime, sfo, matched_slots)
+                matched.append((rank, mtime, sfo))
 
-    if best is None:
+    if not matched:
         return None
-    mtime, sfo, _ = best
+    best_rank = max(r for r, _, _ in matched)
+    top_matches = [(mt, sfo) for r, mt, sfo in matched if r == best_rank]
+    matched_slots = len(top_matches)
+    mtime, sfo = max(top_matches, key=lambda item: item[0])
     sub_title = _clean_text(sfo.get("SUB_TITLE") or sfo.get("SAVEDATA_TITLE") or "")
     detail = _clean_text(sfo.get("DETAIL") or "")
     game_title = _clean_text(sfo.get("TITLE") or "")
@@ -375,10 +372,8 @@ def _read_timestamp_emulator(
     title_id: Optional[str],
     display_name: str,
 ) -> Optional[dict[str, Any]]:
-    """Bounded timestamp & slot-count reader for PCSX2 / Dolphin / RetroArch."""
-    best_mtime: Optional[float] = None
-    slot_count = 0
-    norm_disp = normalize_title(display_name)
+    """Bounded timestamp & slot-count reader for PCSX2 / Dolphin / RetroArch / Custom."""
+    matches: list[tuple[int, float]] = []
     tid_norm = (title_id or "").upper().replace("-", "")
 
     for root in roots:
@@ -401,7 +396,7 @@ def _read_timestamp_emulator(
                 if _is_unsafe_path(entry, root):
                     continue
                 if entry.is_dir():
-                    if tid_norm and entry.name.upper().replace("-", "") == tid_norm:
+                    if len(tid_norm) >= 6 and entry.name.upper().replace("-", "") == tid_norm:
                         sub_stack: list[tuple[Path, int]] = [(entry, 0)]
                         sub_seen = 0
                         while sub_stack and sub_seen < 64:
@@ -425,31 +420,29 @@ def _read_timestamp_emulator(
                                         st = sub.stat()
                                     except OSError:
                                         continue
-                                    slot_count += 1
-                                    if best_mtime is None or st.st_mtime > best_mtime:
-                                        best_mtime = st.st_mtime
+                                    matches.append((3, st.st_mtime))
                     else:
                         stack.append((entry, depth + 1))
                 elif entry.is_file():
                     ename = entry.name.upper().replace("-", "")
-                    matched = False
-                    if tid_norm and tid_norm in ename:
-                        matched = True
-                    elif norm_disp and len(norm_disp) >= 4:
-                        enorm = normalize_title(entry.stem)
-                        if enorm and (norm_disp in enorm or enorm in norm_disp):
-                            matched = True
-                    if matched:
+                    rank = 0
+                    if len(tid_norm) >= 6 and tid_norm in ename:
+                        rank = 3
+                    else:
+                        rank = title_match_rank(entry.stem, display_name)
+                    if rank > 0:
                         try:
                             st = entry.stat()
                         except OSError:
                             continue
-                        slot_count += 1
-                        if best_mtime is None or st.st_mtime > best_mtime:
-                            best_mtime = st.st_mtime
+                        matches.append((rank, st.st_mtime))
 
-    if best_mtime is None:
+    if not matches:
         return None
+    best_rank = max(r for r, _ in matches)
+    top_mtimes = [mt for r, mt in matches if r == best_rank]
+    slot_count = len(top_mtimes)
+    best_mtime = max(top_mtimes)
     emu_label = _EMU_DISPLAY_NAMES.get(emulator, emulator.upper())
     facts: list[dict[str, Any]] = [
         {"id": "emulator", "label": t("emu_platform_label"), "value": emu_label},

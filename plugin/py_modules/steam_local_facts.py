@@ -702,7 +702,9 @@ def _read_steam_input_controls(appid: int, language: Optional[str] = None) -> st
                         break
                     if entry.is_symlink() or not entry.is_file() or entry.suffix.lower() != ".vdf":
                         continue
-                    if folder.name == "controller_config" and not entry.name.startswith(appid_str):
+                    if folder.name == "controller_config" and not (
+                        entry.stem == appid_str or entry.name.startswith(appid_str + "_")
+                    ):
                         continue
                     if _ancestor_has_symlink(entry, userdata):
                         continue

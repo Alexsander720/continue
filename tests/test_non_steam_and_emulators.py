@@ -286,6 +286,29 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
             (custom_data / "custom_emu_roots.json").write_text("{bad json", encoding="utf-8")
             self.assertEqual(es.load_custom_emu_roots(custom_data), [])
 
+            # Regression (VERIFY #1): short/unrelated saves & numbered sequels must NEVER false-match
+            ra_dir = root / "retroarch_fp"
+            ra_dir.mkdir()
+            (ra_dir / "a.srm").write_bytes(b"SRAM")
+            self.assertIsNone(es.read_emulator_save("retroarch", display_name="Castlevania", roots_override={"retroarch": [ra_dir]}))
+            (ra_dir / "Castlevania (USA).srm").write_bytes(b"SRAM")
+            res_ra = es.read_emulator_save("retroarch", display_name="Castlevania", roots_override={"retroarch": [ra_dir]})
+            self.assertIsNotNone(res_ra)
+            self.assertEqual(res_ra["save"]["progress"]["slot_count"], 1)
+
+            rpcs3_fp = root / "rpcs3_fp"
+            (rpcs3_fp / "1").mkdir(parents=True)
+            (rpcs3_fp / "1" / "PARAM.SFO").write_bytes(_build_param_sfo({"TITLE": "Z", "SUB_TITLE": "Junk"}))
+            self.assertIsNone(es.read_emulator_save("rpcs3", display_name="Resident Evil 1", roots_override={"rpcs3": [rpcs3_fp]}))
+            (rpcs3_fp / "BLUS30001").mkdir(parents=True)
+            (rpcs3_fp / "BLUS30001" / "PARAM.SFO").write_bytes(_build_param_sfo({"TITLE": "God of War", "SUB_TITLE": "Athens"}))
+            self.assertIsNone(es.read_emulator_save("rpcs3", display_name="God of War III", roots_override={"rpcs3": [rpcs3_fp]}))
+            (rpcs3_fp / "BCUS98111").mkdir(parents=True)
+            (rpcs3_fp / "BCUS98111" / "PARAM.SFO").write_bytes(_build_param_sfo({"TITLE": "God of War III", "SUB_TITLE": "Mount Olympus"}))
+            res_gow3 = es.read_emulator_save("rpcs3", display_name="God of War III", roots_override={"rpcs3": [rpcs3_fp]})
+            self.assertIsNotNone(res_gow3)
+            self.assertEqual(res_gow3["save"]["place"], "Mount Olympus")
+
     def test_plugin_rpc_and_get_card_non_steam_routing(self):
         plugin_dir = ROOT / "plugin"
         if str(plugin_dir) not in sys.path:

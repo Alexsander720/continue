@@ -107,7 +107,10 @@ def _flatten_ini(data: bytes) -> dict[str, Any]:
     text = data.decode("utf-8", errors="replace").lstrip("\ufeff")
     cp = configparser.RawConfigParser(interpolation=None, strict=False)
     cp.optionxform = str  # preserve exact key casing
-    cp.read_string(text)
+    try:
+        cp.read_string(text)
+    except configparser.Error as exc:
+        raise ValueError(f"Invalid INI save: {exc}") from exc
     out: dict[str, Any] = {}
     for sec in cp.sections():
         for k, v in cp.items(sec):
@@ -123,6 +126,9 @@ def _flatten_xml(data: bytes) -> dict[str, Any]:
     out: dict[str, Any] = {}
     stack: list[str] = []
     buf: list[str] = []
+
+    def _reject_dtd(*_args: Any, **_kwargs: Any) -> None:
+        raise ValueError("XML DOCTYPE/ENTITY declarations are not allowed")
 
     def start(name: str, attrs: dict[str, str]):
         stack.append(name)
@@ -150,10 +156,17 @@ def _flatten_xml(data: bytes) -> dict[str, Any]:
             stack.pop()
 
     parser = expat.ParserCreate("utf-8")
+    parser.StartDoctypeDeclHandler = _reject_dtd
+    parser.EntityDeclHandler = _reject_dtd
+    parser.UnparsedEntityDeclHandler = _reject_dtd
+    parser.ExternalEntityRefHandler = lambda *_a: 0
     parser.StartElementHandler = start
     parser.EndElementHandler = end
     parser.CharacterDataHandler = chars
-    parser.Parse(data.lstrip(b"\xef\xbb\xbf"), True)
+    try:
+        parser.Parse(data.lstrip(b"\xef\xbb\xbf"), True)
+    except expat.ExpatError as exc:
+        raise ValueError(f"Invalid XML save: {exc}") from exc
     return out
 
 
@@ -163,7 +176,10 @@ def _flatten_sqlite(data: bytes) -> dict[str, Any]:
         tf.write(data)
         tmp = Path(tf.name)
     try:
-        con = sqlite3.connect(f"file:{tmp.as_posix()}?mode=ro", uri=True)
+        try:
+            con = sqlite3.connect(f"file:{tmp.as_posix()}?mode=ro", uri=True)
+        except sqlite3.Error as exc:
+            raise ValueError(f"Invalid SQLite save: {exc}") from exc
         try:
             tables = [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
             for tbl in tables[:32]:
@@ -177,6 +193,8 @@ def _flatten_sqlite(data: bytes) -> dict[str, Any]:
                             out[f"{tbl}[{idx}].{c}"] = v
                             if len(out) >= _MAX_FLAT_KEYS:
                                 return out
+        except sqlite3.Error as exc:
+            raise ValueError(f"Invalid SQLite save: {exc}") from exc
         finally:
             con.close()
     finally:
@@ -190,7 +208,10 @@ def extract_fields(path: Path, fmt: str = "auto") -> tuple[str, dict[str, Any]]:
     data = bounded_read_bytes(path, max_bytes=_MAX_INSPECT_BYTES)
     resolved_fmt = detect_format(path, data) if fmt == "auto" else fmt
     if resolved_fmt == "json":
-        doc = json.loads(data.decode("utf-8-sig"))
+        try:
+            doc = json.loads(data.decode("utf-8-sig"))
+        except (UnicodeDecodeError, ValueError) as exc:
+            raise ValueError(f"Invalid JSON save: {exc}") from exc
         return "json", _flatten_mapping(doc)
     if resolved_fmt == "ini":
         return "ini", _flatten_ini(data)
@@ -198,7 +219,10 @@ def extract_fields(path: Path, fmt: str = "auto") -> tuple[str, dict[str, Any]]:
         return "xml", _flatten_xml(data)
     if resolved_fmt == "gvas":
         from ddsaves import gvas
-        parsed = gvas.parse(data)
+        try:
+            parsed = gvas.parse(data)
+        except Exception as exc:
+            raise ValueError(f"Invalid GVAS save: {exc}") from exc
         return "gvas", _flatten_mapping(parsed)
     if resolved_fmt == "sqlite":
         return "sqlite", _flatten_sqlite(data)
@@ -236,6 +260,19 @@ def _label_for_key(leaf: str) -> dict[str, str]:
     return {lang: pretty for lang in ("en", "ru", "uk", "de", "es", "pt-br", "zh-cn")}
 
 
+def _is_valid_community_path(fmt: str, path: str) -> bool:
+    """Match community_readers._schema path validation rules before emitting spec fields."""
+    sep = "/" if fmt == "xml" else "."
+    if not isinstance(path, str) or not path or len(path) > 256:
+        return False
+    parts = path.split(sep)
+    if not (1 <= len(parts) <= 32):
+        return False
+    if fmt == "ini" and len(parts) != 2:
+        return False
+    return all(re.fullmatch(r"[A-Za-z0-9_:-]+", part) is not None for part in parts)
+
+
 def build_community_reader_spec(
     diff_result: dict[str, Any],
     *,
@@ -257,9 +294,9 @@ def build_community_reader_spec(
 
     for ch in changes:
         p = ch["path"]
+        if not _is_valid_community_path(fmt, p):
+            continue
         leaf = p.split(".")[-1].split("/")[-1].lower()
-        if fmt == "xml" and "[@" in p:
-            continue  # XML community readers use element paths
         if ch["kind"] == "string_changed" and place_path is None and any(h in leaf for h in _PLACE_HINTS):
             place_path = p
             continue

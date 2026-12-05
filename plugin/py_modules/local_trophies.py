@@ -34,7 +34,7 @@ from typing import Any, Optional
 from xml.parsers import expat
 
 from ddsaves._engines import bounded_read_bytes
-from non_steam_resolver import _is_unsafe_path, normalize_title
+from non_steam_resolver import _is_unsafe_path, normalize_title, title_id_matches, title_match_rank
 from sfw import valid_appid
 
 _MAX_XML_BYTES = 2 * 1024 * 1024
@@ -369,16 +369,14 @@ def _shadps4_trophy_roots(roots_override: Optional[list[Path]] = None) -> list[P
     return [p for p in candidates if not _is_unsafe_path(p) and p.is_dir()]
 
 
+def _trophy_match_rank(folder_name: str, xml_title: str, title_id: Optional[str], display_name: str) -> int:
+    if title_id_matches(folder_name, title_id):
+        return 3
+    return title_match_rank(xml_title, display_name)
+
+
 def _match_trophy_folder(folder_name: str, xml_title: str, title_id: Optional[str], display_name: str) -> bool:
-    if title_id:
-        tid = title_id.upper()
-        if folder_name.upper() == tid or folder_name.upper().startswith(tid):
-            return True
-    norm_disp = normalize_title(display_name)
-    norm_xml = normalize_title(xml_title)
-    if norm_disp and norm_xml and (norm_disp == norm_xml or norm_disp in norm_xml or norm_xml in norm_disp):
-        return True
-    return False
+    return _trophy_match_rank(folder_name, xml_title, title_id, display_name) > 0
 
 
 def read_rpcs3_trophies(
@@ -391,6 +389,7 @@ def read_rpcs3_trophies(
 ) -> Optional[dict[str, Any]]:
     lg = _active_lang(language)
     sfm_names = _PS_LANG_SFM.get(lg, ("TROPCONF.SFM",))
+    best: Optional[tuple[int, Path, Path, str, list[dict[str, Any]]]] = None
     for root in _rpcs3_trophy_roots(roots_override):
         if _is_unsafe_path(root) or not root.is_dir():
             continue
@@ -416,38 +415,47 @@ def read_rpcs3_trophies(
             title, items = _parse_trophy_xml(xml_bytes)
             if not items:
                 continue
-            if not _match_trophy_folder(folder.name, title, title_id, display_name):
+            rank = _trophy_match_rank(folder.name, title, title_id, display_name)
+            if rank <= 0:
                 continue
-            # Merge unlock status from TROPUSR.DAT (binary) and optional .log fallback
-            unlocks: dict[int, int] = {}
-            usr = folder / "TROPUSR.DAT"
-            if not _is_unsafe_path(usr, root) and usr.is_file():
-                try:
-                    unlocks.update(parse_rpcs3_tropusr(bounded_read_bytes(usr, max_bytes=_MAX_TROPUSR_BYTES)))
-                except (OSError, ValueError):
-                    pass
-            out_items: list[dict[str, Any]] = []
-            for it in items:
-                tid_int = int(it["id"]) if str(it["id"]).isdigit() else -1
-                is_unlocked = bool(it["unlocked"]) or (tid_int in unlocks)
-                uts = unlocks.get(tid_int, int(it.get("unlock_time") or 0)) if is_unlocked else 0
-                row: dict[str, Any] = {
-                    "id": str(tid_int if tid_int >= 0 else it["id"]),
-                    "name": it["name"],
-                    "desc": it["desc"],
-                    "grade": it["grade"],
-                    "hidden": bool(it["hidden"]),
-                    "unlocked": is_unlocked,
-                    "unlock_time": uts,
-                }
-                if include_items and tid_int >= 0:
-                    icon_p = folder / f"TROP{tid_int:03d}.PNG"
-                    data_url = _read_icon_data_url(icon_p, root)
-                    if data_url:
-                        row["icon_data_url"] = data_url
-                out_items.append(row)
-            return _finalize_trophy_set("rpcs3", title or display_name, out_items, include_items=include_items)
-    return None
+            if best is None or rank > best[0]:
+                best = (rank, root, folder, title, items)
+                if rank == 3:
+                    break
+        if best is not None and best[0] == 3:
+            break
+    if best is None:
+        return None
+    _rank, root, folder, title, items = best
+    # Merge unlock status from TROPUSR.DAT (binary) and optional .log fallback
+    unlocks: dict[int, int] = {}
+    usr = folder / "TROPUSR.DAT"
+    if not _is_unsafe_path(usr, root) and usr.is_file():
+        try:
+            unlocks.update(parse_rpcs3_tropusr(bounded_read_bytes(usr, max_bytes=_MAX_TROPUSR_BYTES)))
+        except (OSError, ValueError):
+            pass
+    out_items: list[dict[str, Any]] = []
+    for it in items:
+        tid_int = int(it["id"]) if str(it["id"]).isdigit() else -1
+        is_unlocked = bool(it["unlocked"]) or (tid_int in unlocks)
+        uts = unlocks.get(tid_int, int(it.get("unlock_time") or 0)) if is_unlocked else 0
+        row: dict[str, Any] = {
+            "id": str(tid_int if tid_int >= 0 else it["id"]),
+            "name": it["name"],
+            "desc": it["desc"],
+            "grade": it["grade"],
+            "hidden": bool(it["hidden"]),
+            "unlocked": is_unlocked,
+            "unlock_time": uts,
+        }
+        if include_items and tid_int >= 0:
+            icon_p = folder / f"TROP{tid_int:03d}.PNG"
+            data_url = _read_icon_data_url(icon_p, root)
+            if data_url:
+                row["icon_data_url"] = data_url
+        out_items.append(row)
+    return _finalize_trophy_set("rpcs3", title or display_name, out_items, include_items=include_items)
 
 
 def read_shadps4_trophies(
@@ -459,6 +467,7 @@ def read_shadps4_trophies(
     roots_override: Optional[list[Path]] = None,
 ) -> Optional[dict[str, Any]]:
     _ = _active_lang(language)
+    best: Optional[tuple[int, Path, Path, str, list[dict[str, Any]]]] = None
     for root in _shadps4_trophy_roots(roots_override):
         if _is_unsafe_path(root) or not root.is_dir():
             continue
@@ -489,30 +498,39 @@ def read_shadps4_trophies(
             title, items = _parse_trophy_xml(xml_bytes)
             if not items:
                 continue
-            if not _match_trophy_folder(folder.name, title, title_id, display_name):
+            rank = _trophy_match_rank(folder.name, title, title_id, display_name)
+            if rank <= 0:
                 continue
-            icons_dir = xml_path.parent.parent / "Icons"
-            out_items: list[dict[str, Any]] = []
-            for it in items:
-                tid_int = int(it["id"]) if str(it["id"]).isdigit() else -1
-                row: dict[str, Any] = {
-                    "id": str(tid_int if tid_int >= 0 else it["id"]),
-                    "name": it["name"],
-                    "desc": it["desc"],
-                    "grade": it["grade"],
-                    "hidden": bool(it["hidden"]),
-                    "unlocked": bool(it["unlocked"]),
-                    "unlock_time": int(it.get("unlock_time") or 0) if it["unlocked"] else 0,
-                }
-                if include_items and tid_int >= 0 and icons_dir.is_dir() and not _is_unsafe_path(icons_dir, root):
-                    for fname in (f"TROP{tid_int:03d}.PNG", f"trop{tid_int:03d}.png"):
-                        data_url = _read_icon_data_url(icons_dir / fname, root)
-                        if data_url:
-                            row["icon_data_url"] = data_url
-                            break
-                out_items.append(row)
-            return _finalize_trophy_set("shadps4", title or display_name, out_items, include_items=include_items)
-    return None
+            if best is None or rank > best[0]:
+                best = (rank, root, xml_path, title, items)
+                if rank == 3:
+                    break
+        if best is not None and best[0] == 3:
+            break
+    if best is None:
+        return None
+    _rank, root, xml_path, title, items = best
+    icons_dir = xml_path.parent.parent / "Icons"
+    out_items: list[dict[str, Any]] = []
+    for it in items:
+        tid_int = int(it["id"]) if str(it["id"]).isdigit() else -1
+        row: dict[str, Any] = {
+            "id": str(tid_int if tid_int >= 0 else it["id"]),
+            "name": it["name"],
+            "desc": it["desc"],
+            "grade": it["grade"],
+            "hidden": bool(it["hidden"]),
+            "unlocked": bool(it["unlocked"]),
+            "unlock_time": int(it.get("unlock_time") or 0) if it["unlocked"] else 0,
+        }
+        if include_items and tid_int >= 0 and icons_dir.is_dir() and not _is_unsafe_path(icons_dir, root):
+            for fname in (f"TROP{tid_int:03d}.PNG", f"trop{tid_int:03d}.png"):
+                data_url = _read_icon_data_url(icons_dir / fname, root)
+                if data_url:
+                    row["icon_data_url"] = data_url
+                    break
+        out_items.append(row)
+    return _finalize_trophy_set("shadps4", title or display_name, out_items, include_items=include_items)
 
 
 # ─── Source 3: Universal Local Trophy Pack (DATA/trophies/<appid>.json + .log) ─
@@ -751,7 +769,7 @@ def read_retroachievements(
                     raise urllib.error.HTTPError(req.full_url, code, "Redirects blocked", headers, fp)
 
             req = urllib.request.Request(url, headers={"User-Agent": "Continue-Plugin/0.2"})
-            ctx = ssl.create_default_context()
+            ctx = _ssl_context()
             opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx), _NoRedirect())
             with opener.open(req, timeout=8) as resp:
                 raw = resp.read(_MAX_RA_RESPONSE_BYTES + 1)
@@ -778,6 +796,16 @@ def read_retroachievements(
         with _RA_LOCK:
             _RA_BACKOFF_UNTIL[ra_game_id] = time.time() + _RA_BACKOFF_SEC
     return _parse_ra_payload(cached_doc, include_items=include_items) if cached_doc is not None else None
+
+
+def _ssl_context() -> ssl.SSLContext:
+    """Use certifi or SteamOS system CA bundle so HTTPS works inside Decky's embedded Python."""
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except Exception:
+        cafile = "/etc/ssl/certs/ca-certificates.crt"
+        return ssl.create_default_context(cafile=cafile if os.path.isfile(cafile) else None)
 
 
 # ─── Unified Entry Points ───────────────────────────────────────────────────

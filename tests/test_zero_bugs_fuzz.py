@@ -323,6 +323,9 @@ class ZeroBugsFuzzTests(unittest.TestCase):
             import standalone_media
             hostile_samples = [
                 ("bad " + "\\".join(["X:", "Users", "John Smith", "AppData", "Local", "Continue", "x.zip"]), ("John Smith", "AppData", "x.zip")),
+                ("err " + "/".join(["X:", "Users", "John Smith", "AppData", "Local", "Continue", "secret.zip"]), ("John Smith", "AppData", "secret.zip")),
+                ("err " + "/".join(["D:", "Games", "Save Data", "AlexUser", "slot1.sav"]), ("AlexUser", "Save Data", "slot1.sav")),
+                ("err file:///" + "/".join(["X:", "Users", "John%20Smith", "Documents", "secret.zip"]), ("John%20Smith", "Documents", "secret.zip")),
                 ("err " + "\\\\" + "NAS-HOME\\share\\JohnSmith\\media.zip", ("NAS-HOME", "JohnSmith", "media.zip")),
                 ("err /run/media/deck/SD card/x.zip", ("SD card", "x.zip", "/run/media")),
                 ("err /sdcard/PrivateDir/file.bin", ("PrivateDir", "file.bin")),
@@ -337,8 +340,9 @@ class ZeroBugsFuzzTests(unittest.TestCase):
                 ):
                     for tok in forbidden:
                         self.assertNotIn(tok, cleaned, f"{fn_name} leaked {tok!r} in {cleaned!r}")
-            # Plain messages without paths stay intact
+            # Plain messages and https:// URLs without local paths stay intact
             self.assertIn("bad value", public_media_runtime._safe_err(ValueError("bad value"), base))
+            self.assertIn("https://github.com/example", public_media_runtime._safe_err(RuntimeError("fetch https://github.com/example failed"), base))
 
         self.assertEqual(leaks, [], "\n".join(leaks[:20]))
 
