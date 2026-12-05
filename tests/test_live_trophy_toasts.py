@@ -318,11 +318,29 @@ class LiveTrophyToastTests(unittest.TestCase):
         for lg, expected_gold in (
             ("en", "GOLD"), ("ru", "ЗОЛОТО"), ("uk", "ЗОЛОТО"), ("de", "GOLD"),
             ("es", "ORO"), ("pt-br", "OURO"), ("zh-cn", "黄金"),
+            ("ru_RU", "ЗОЛОТО"), ("uk-UA", "ЗОЛОТО"), ("pt_BR", "OURO"), ("zh_CN", "黄金"),
         ):
             self.assertEqual(ttw._grade_badge("gold", language=lg), expected_gold)
         self.assertEqual(ttw._grade_badge("platinum", language="ru"), "ПЛАТИНА")
         self.assertEqual(ttw._grade_badge("silver", language="uk"), "СРІБЛО")
         self.assertEqual(ttw._grade_badge("achievement", language="ru"), "")
+        # Self-audit: emit_test_toast propagates explicit language into event for Win32 toast
+        import trophy_watcher as tw
+        captured_win: list[dict] = []
+        with tempfile.TemporaryDirectory(prefix="toast_lang_prop_") as td:
+            with mock.patch.dict(os.environ, {"CONTINUE_LANG": "en"}):
+                w = tw.TrophyWatcher(
+                    td,
+                    rpcs3_roots=[],
+                    shadps4_roots=[],
+                    sound_enabled=False,
+                    win_overlay_enabled=True,
+                    win_toast_fn=lambda ev, hdr: (captured_win.append(dict(ev)) or True),
+                )
+                ev = w.emit_test_toast(language="uk_UA", force_sound=False, force_win=True, enqueue=False)
+                self.assertEqual(ev["language"], "uk")
+                self.assertEqual(captured_win[0]["language"], "uk")
+                self.assertEqual(ttw._grade_badge(captured_win[0]["grade"], language=captured_win[0]["language"]), "ЗОЛОТО")
         # Live Win32 smoke on local Windows workstation (skipped in headless CI)
         if sys.platform == "win32" and not os.environ.get("CI") and os.environ.get("CONTINUE_NO_WIN_TOAST") != "1":
             self.assertTrue(

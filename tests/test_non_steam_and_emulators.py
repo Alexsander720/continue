@@ -509,6 +509,8 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
             self.assertEqual(es.safe_root_label(r"\\?\UNC\NAS-PRIVATE\JohnSmith_Saves\EmuFolder"), "EmuFolder")
             self.assertEqual(es.safe_root_label(r"\\?\C:\\"), "C:")
             self.assertEqual(es.safe_root_label(r"\\?\C:\Users\Alice\MyEmu"), "MyEmu")
+            self.assertEqual(es.safe_root_label(r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\\"), "volume")
+            self.assertEqual(es.safe_root_label(r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\MySaves"), "MySaves")
 
     def test_plugin_rpc_and_get_card_non_steam_routing(self):
         plugin_dir = ROOT / "plugin"

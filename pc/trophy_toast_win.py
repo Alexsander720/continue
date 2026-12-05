@@ -60,8 +60,8 @@ _GRADE_I18N = {
 
 def _grade_badge(grade: str, language: Optional[str] = None) -> str:
     g = str(grade or "").strip().lower()
-    lg = (language or os.environ.get("CONTINUE_LANG") or "en").strip().lower()
-    table = _GRADE_I18N.get(lg, _GRADE_I18N["en"])
+    lg = (language or os.environ.get("CONTINUE_LANG") or "en").strip().lower().replace("_", "-")
+    table = _GRADE_I18N.get(lg) or _GRADE_I18N.get(lg.split("-", 1)[0]) or _GRADE_I18N["en"]
     return table.get(g, "")
 
 

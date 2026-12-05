@@ -355,35 +355,59 @@ def _is_link_or_junction(path: Path) -> bool:
     return bool(getattr(st, "st_file_attributes", 0) & 0x400)
 
 
-def _read_json(path: Path) -> dict:
+def _path_lock(path: Path) -> threading.RLock:
     try:
-        if _is_link_or_junction(path):
-            return {}
-        if path.stat().st_size > MAX_JSON_BYTES:
-            return {}
-        with path.open("rb") as f:
-            raw = f.read(MAX_JSON_BYTES + 1)
-        if len(raw) > MAX_JSON_BYTES:
-            return {}
-        data = json.loads(raw.decode("utf-8-sig"))
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
+        import public_preferences
+        return public_preferences.lock_for_path(path)
+    except Exception:
+        return threading.RLock()
+
+
+def _read_json(path: Path) -> dict:
+    with _path_lock(path):
+        for attempt in range(5):
+            try:
+                if _is_link_or_junction(path):
+                    return {}
+                if path.stat().st_size > MAX_JSON_BYTES:
+                    return {}
+                with path.open("rb") as f:
+                    raw = f.read(MAX_JSON_BYTES + 1)
+                if len(raw) > MAX_JSON_BYTES:
+                    return {}
+                data = json.loads(raw.decode("utf-8-sig"))
+                return data if isinstance(data, dict) else {}
+            except PermissionError:
+                time.sleep(0.01 * (attempt + 1))
+            except (OSError, ValueError):
+                return {}
         return {}
 
 
 def _write_json(path: Path, data: dict):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if _is_link_or_junction(path.parent) or _is_link_or_junction(path):
-        raise ValueError("Linked settings paths are not allowed")
-    tmp = path.with_name(f"{path.name}.{secrets.token_hex(6)}.tmp")
-    try:
-        with tmp.open("x", encoding="utf-8", newline="\n") as stream:
-            stream.write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(tmp, path)
-    finally:
-        tmp.unlink(missing_ok=True)
+    with _path_lock(path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if _is_link_or_junction(path.parent) or _is_link_or_junction(path):
+            raise ValueError("Linked settings paths are not allowed")
+        tmp = path.with_name(f"{path.name}.{secrets.token_hex(6)}.tmp")
+        try:
+            with tmp.open("x", encoding="utf-8", newline="\n") as stream:
+                stream.write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+            last_err: OSError | None = None
+            for attempt in range(12):
+                try:
+                    os.replace(tmp, path)
+                    last_err = None
+                    break
+                except PermissionError as exc:
+                    last_err = exc
+                    time.sleep(0.01 * (attempt + 1))
+            if last_err is not None:
+                raise last_err
+        finally:
+            tmp.unlink(missing_ok=True)
 
 
 def _valid_ytdlp(media: Any) -> Any | None:

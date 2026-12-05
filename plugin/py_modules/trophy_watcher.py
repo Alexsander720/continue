@@ -58,8 +58,11 @@ _TEST_TOAST_I18N = {
 
 
 def _active_lang(language: Optional[str] = None) -> str:
-    code = (language or os.environ.get("CONTINUE_LANG") or "en").strip().lower()
-    return code if code in _HEADER_I18N else "en"
+    code = (language or os.environ.get("CONTINUE_LANG") or "en").strip().lower().replace("_", "-")
+    if code in _HEADER_I18N:
+        return code
+    base = code.split("-", 1)[0]
+    return base if base in _HEADER_I18N else "en"
 
 
 def find_steam_toast_sound(data_dir: Optional[Path | str] = None) -> Optional[Path]:
@@ -213,6 +216,7 @@ class TrophyWatcher:
             "grade": str(event.get("grade") or "achievement"),
             "source": str(event.get("source") or "pack"),
             "header": header,
+            "language": lg,
             "unlocked_at": int(event.get("unlocked_at") or time.time()),
         }
         if isinstance(event.get("icon_data_url"), str) and event["icon_data_url"].startswith("data:image/"):
@@ -275,6 +279,7 @@ class TrophyWatcher:
             "grade": "gold",
             "source": "test",
             "header": header,
+            "language": lg,
             "unlocked_at": int(time.time()),
         }
         if force_sound:

@@ -65,6 +65,9 @@ def safe_root_label(p: Path | str) -> str:
         parts = [seg for seg in re.split(r"[\\/]+", raw_norm) if seg]
         # parts[0] = server, parts[1] = share, parts[2+] = subfolder(s)
         return parts[-1] if len(parts) >= 3 else "network-share"
+    if re.match(r"^Volume\{[^}]+\}(?:[\\/]|$)", raw_norm, flags=re.IGNORECASE):
+        parts = [seg for seg in re.split(r"[\\/]+", raw_norm) if seg]
+        return parts[-1] if len(parts) >= 2 else "volume"
     if re.match(r"^[A-Za-z]:(?:[\\/]|$)", raw_norm):
         parts = [seg for seg in re.split(r"[\\/]+", raw_norm) if seg]
         return parts[-1] if len(parts) >= 2 else parts[0].upper()
