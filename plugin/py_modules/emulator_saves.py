@@ -671,7 +671,32 @@ def _read_sfo_emulator(
 
 
 _WII_SYSTEM_EXTS = frozenset({".tmd", ".tik", ".app", ".cert"})
-_SAVE_SECONDARY_EXT_RE = re.compile(r"\.(?:state\d*|sav|srm|rtc|mcr|mcd|gci|ps2|p2s|s\d{1,2})\Z", re.IGNORECASE)
+_SAVE_FILE_EXTS = frozenset({
+    ".srm", ".sav", ".save", ".sram", ".rtc", ".mcr", ".mcd", ".gci",
+    ".ps2", ".p2s", ".vmc", ".vmp", ".eep", ".fla", ".sra", ".dsv",
+    ".raw", ".ram", ".nv", ".brm", ".mem", ".fs", ".mpk", ".bup",
+    ".sgm", ".zst", ".frz", ".oops", ".autosave", ".bsv",
+})
+_SAVE_FILE_EXT_RE = re.compile(
+    r"\.(?:state\d*|s\d{1,2}|st\d{1,2}|ss\d{1,2}|zs\d|fc\d|sav\d)\Z",
+    re.IGNORECASE,
+)
+_SAVE_SECONDARY_EXT_RE = re.compile(
+    r"\.(?:state\d*|sav\d?|save|srm|sram|rtc|mcr|mcd|gci|ps2|p2s|vmc|vmp|eep|fla|sra|dsv|raw|s\d{1,2}|st\d{1,2}|ss\d{1,2}|sgm|zst)\Z",
+    re.IGNORECASE,
+)
+
+
+def _is_save_file_candidate(entry: Path) -> bool:
+    """Allow only save/savestate files (exclude thumbnails like .state.png and ROMs)."""
+    ext = entry.suffix.lower()
+    if not ext:
+        return False
+    if ext in _SAVE_FILE_EXTS or _SAVE_FILE_EXT_RE.fullmatch(ext):
+        return True
+    if ext in (".auto", ".bak"):
+        return bool(_SAVE_SECONDARY_EXT_RE.search(entry.stem))
+    return False
 
 
 def _is_wii_nand_title_dir(emulator: str, entry: Path) -> bool:
@@ -757,11 +782,17 @@ def _read_timestamp_emulator(
                     else:
                         queue.append((entry, depth + 1))
                 elif entry.is_file():
+                    if not _is_save_file_candidate(entry):
+                        continue
                     rank = 0
                     if title_id_matches(entry.name, title_id, is_file=True):
                         rank = 3
                     else:
-                        stem = _SAVE_SECONDARY_EXT_RE.sub("", entry.stem)
+                        stem = (
+                            _SAVE_SECONDARY_EXT_RE.sub("", entry.stem)
+                            if entry.suffix.lower() in (".auto", ".bak")
+                            else entry.stem
+                        )
                         rank = title_match_rank(stem, display_name)
                     if rank > 0:
                         fkey = _path_key(entry)

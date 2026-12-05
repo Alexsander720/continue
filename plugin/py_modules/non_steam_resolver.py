@@ -236,6 +236,10 @@ _BRACKETED_TAG_TOKENS = frozenset({
     "fi", "pl", "gr", "el", "tr", "cs", "hu", "ro", "th", "vi", "id", "ar", "he", "hans", "hant",
     "rev", "v1", "v2", "ps3", "ps4", "ps2", "psp", "pc", "epic", "gog", "heroic", "lutris", "non", "steam",
 })
+_BRACKETED_REGION_CODES = frozenset({
+    "u", "e", "j", "ju", "uj", "ue", "je", "ej", "jue", "uje", "eju", "uej", "jeu", "euj",
+    "ntsc-u", "ntsc-j", "ntsc-c", "ntsc-k", "ntsc-u/c", "pal-m", "pal-e", "pal-n",
+})
 _BRACKET_GROUP_RE = re.compile(r"\s*(?:\(([^()]{1,48})\)|\[([^\[\]]{1,48})\])")
 _BRACKET_REV_DISC_RE = re.compile(
     r"^(?:rev\.?\s*[0-9a-z]{1,3}(?:\.[0-9a-z]{1,2})?"
@@ -255,7 +259,7 @@ def _is_bracketed_rom_tag(inner: str, *, is_square: bool = False) -> bool:
     if not parts:
         return False
     for part in parts:
-        if _BRACKET_REV_DISC_RE.fullmatch(part):
+        if part in _BRACKETED_REGION_CODES or _BRACKET_REV_DISC_RE.fullmatch(part):
             continue
         toks = [tok for tok in _NON_ALNUM_RE.split(part) if tok]
         if toks and all(tok in _BRACKETED_TAG_TOKENS for tok in toks):
@@ -371,15 +375,16 @@ def title_id_matches(folder_or_name: str, title_id: Optional[str], *, is_file: b
         return False
     if is_file:
         p = Path(raw)
-        stem_up = p.stem.upper()
+        effective_p = Path(p.stem) if p.suffix.lower() in (".auto", ".bak") else p
+        stem_up = effective_p.stem.upper()
         parts = [tok for tok in re.split(r"[^A-Z0-9]+", stem_up) if tok]
         parts_no_sep = [tok for tok in re.split(r"[^A-Z0-9]+", re.sub(r"[-_]+", "", stem_up)) if tok]
         if tid_clean in parts or tid_clean in parts_no_sep:
             return True
-        if p.suffix.lower() == ".gci" and len(tid_clean) == 6 and len(parts) >= 2:
+        if effective_p.suffix.lower() == ".gci" and len(tid_clean) == 6 and len(parts) >= 2:
             if parts[0] == tid_clean[4:] and parts[1] == tid_clean[:4]:
                 return True
-        if len(tid_clean) == 4 and _SAVESTATE_EXT_RE.fullmatch(p.suffix) and parts:
+        if len(tid_clean) == 4 and _SAVESTATE_EXT_RE.fullmatch(effective_p.suffix) and parts:
             if len(parts[0]) == 6 and parts[0][:4] == tid_clean:
                 return True
         return False

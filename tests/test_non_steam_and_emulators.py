@@ -379,16 +379,48 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                 ("Doom (US)", "Doom"),
                 ("Rez (EU)", "Rez"),
                 ("Myst (AU)", "Myst"),
+                # Regression (VERIFY-R14 #8d): Redump/GoodTools region codes
+                ("Chrono Trigger (NTSC-U)", "Chrono Trigger"),
+                ("Chrono Trigger (NTSC-J)", "Chrono Trigger"),
+                ("Chrono Trigger (PAL-M)", "Chrono Trigger"),
+                ("Super Metroid (JU) [!]", "Super Metroid"),
+                ("Super Metroid (U)", "Super Metroid"),
+                ("Super Metroid (E)", "Super Metroid"),
+                ("Super Metroid (J)", "Super Metroid"),
+                ("Super Metroid (UE) (Rev 1)", "Super Metroid"),
             ):
                 self.assertEqual(nsr.title_match_rank(a, b), 1, f"Expected edition match: {a!r} vs {b!r}")
             # End-to-end custom emulator save lookup for 4-char ROM filename "Doom (USA).srm" & ".state.auto" (VERIFY-R12 #2 & R13 #8a)
+            # plus Regression (VERIFY-R14 #1): RetroArch/EmuDeck .state.png thumbnails & ROM/artwork files MUST NOT count as saves.
             doom_dir = root / "doom_roms"
             doom_dir.mkdir()
             (doom_dir / "Doom (USA).srm").write_bytes(b"DOOMSAVE")
             (doom_dir / "Doom (USA).state.auto").write_bytes(b"DOOMSTATE")
+            (doom_dir / "Doom (USA).state.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+            (doom_dir / "Doom (USA).state.auto.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+            (doom_dir / "Doom (USA).sfc").write_bytes(b"ROMBYTES")
+            (doom_dir / "Doom (USA).sfc.bak").write_bytes(b"ROMBAK")
             doom_res = es.read_emulator_save("custom", display_name="Doom", roots_override={"custom": [doom_dir]})
             self.assertIsNotNone(doom_res)
             self.assertEqual(doom_res["save"]["progress"]["slot_count"], 2)
+
+            ra_states = root / "ra_states_thumbs"
+            ra_states.mkdir()
+            (ra_states / "Doom (USA).state").write_bytes(b"STATE1")
+            (ra_states / "Doom (USA).state.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+            (ra_states / "Doom (USA).state.auto").write_bytes(b"STATE2")
+            (ra_states / "Doom (USA).state.auto.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+            ra_res = es.read_emulator_save("retroarch", display_name="Doom", roots_override={"retroarch": [ra_states]})
+            self.assertIsNotNone(ra_res)
+            self.assertEqual(ra_res["save"]["progress"]["slot_count"], 2)
+
+            rom_only = root / "rom_only_dir"
+            rom_only.mkdir()
+            (rom_only / "Doom (USA).sfc").write_bytes(b"ROM")
+            (rom_only / "Doom (USA).png").write_bytes(b"\x89PNG\r\n\x1a\n")
+            (rom_only / "SLUS-21287.iso").write_bytes(b"ISO")
+            self.assertIsNone(es.read_emulator_save("custom", display_name="Doom", roots_override={"custom": [rom_only]}))
+            self.assertIsNone(es.read_emulator_save("pcsx2", title_id="SLUS-21287", roots_override={"pcsx2": [rom_only]}))
 
             # Regression (VERIFY-R9 #2 & VERIFY-R10 #1): real Dolphin GC/Wii roots WITHOUT roots_override,
             # deep Wii/title/00010000/<hex_tid>/data/banner.bin, StateSaves 4-char stem & AB_C rejection.
@@ -452,6 +484,9 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                 self.assertIsNotNone(es.read_emulator_save("dolphin", title_id="RMCJ"))
                 self.assertIsNotNone(es.read_emulator_save("dolphin", title_id="GZLE"))
             self.assertTrue(nsr.title_id_matches("GALE01.s01", "GALE", is_file=True))
+            self.assertTrue(nsr.title_id_matches("GALE01.state.auto", "GALE", is_file=True))
+            self.assertTrue(nsr.title_id_matches("GALE01.state.bak", "GALE", is_file=True))
+            self.assertFalse(nsr.title_id_matches("GALE01.state.png", "GALE", is_file=True))
             self.assertFalse(nsr.title_id_matches("GALEFOO.s01", "GALE", is_file=True))
             self.assertTrue(nsr.title_id_matches("SLUS_21287.01.p2s", "SLUS_21287", is_file=True))
             self.assertTrue(nsr.title_id_matches("SLUS-21287 (01234567).01.p2s", "SLUS_21287", is_file=True))
