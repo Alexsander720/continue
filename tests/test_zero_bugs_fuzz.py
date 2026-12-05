@@ -564,6 +564,120 @@ class ZeroBugsFuzzTests(unittest.TestCase):
                     rn.set_entry("1091500", "Night City", "X = scan")
             self.assertEqual(np.read_bytes(), notes_bytes)
 
+    def test_locked_visuals_recordings_and_secondary_replace_retries(self):
+        """Regression (VERIFY-R12 #7): visuals/recordings share settings lock & 7 secondary writers retry PermissionError."""
+        import concurrent.futures
+        import threading
+        from unittest import mock
+
+        sys.path.insert(0, str(ROOT / "pc"))
+        sys.path.insert(0, str(ROOT / "plugin" / "py_modules"))
+        import community_readers
+        import hltb_stdlib
+        import profile_sync
+        import public_owner_recordings
+        import public_preferences
+        import public_themes
+        import public_update
+        import public_visuals
+        import tekken_wavu
+
+        with tempfile.TemporaryDirectory(prefix="sec_retry_") as td:
+            root = Path(td)
+            sp = root / "settings.json"
+            sp.write_text(json.dumps({"disk_limit_gb": 16, "recording_enabled": True}), encoding="utf-8")
+
+            # 1. Locked settings readers (public_visuals + public_owner_recordings) run concurrently with writers
+            stop_ev = threading.Event()
+            seen_bad: list[object] = []
+
+            def _viz_loop():
+                while not stop_ev.is_set():
+                    d = public_visuals._read_settings_locked(sp)
+                    if d.get("disk_limit_gb") != 16:
+                        seen_bad.append(("visuals", d))
+
+            def _rec_loop():
+                while not stop_ev.is_set():
+                    d = public_owner_recordings._read_settings_locked(sp)
+                    if not isinstance(d, dict) or d.get("recording_enabled") is not True:
+                        seen_bad.append(("recordings", d))
+
+            threads = [
+                threading.Thread(target=_viz_loop, daemon=True),
+                threading.Thread(target=_rec_loop, daemon=True),
+            ]
+            for th in threads:
+                th.start()
+            try:
+                with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+                    futs = [
+                        pool.submit(
+                            lambda i: public_preferences.PublicPreferences(root).set_card_preference(800000 + i, "facts", False),
+                            i,
+                        )
+                        for i in range(18)
+                    ]
+                    for f in futs:
+                        f.result()
+            finally:
+                stop_ev.set()
+                for th in threads:
+                    th.join(timeout=2.0)
+            self.assertEqual(seen_bad, [], f"Unlocked read saw missing settings: {seen_bad[:3]}")
+
+            # 2. Transient PermissionError (2 failures then success) retried cleanly in secondary writers
+            real_replace = os.replace
+
+            def _make_flaky_replace(fail_times: int = 2):
+                state = {"n": 0}
+                def _flaky(src, dst):
+                    if state["n"] < fail_times:
+                        state["n"] += 1
+                        raise PermissionError("transient lock")
+                    return real_replace(src, dst)
+                return _flaky
+
+            with mock.patch("os.replace", side_effect=_make_flaky_replace(2)), \
+                 mock.patch("time.sleep", return_value=None):
+                h = hltb_stdlib.HLTB(str(root))
+                h.cache["42"] = {"main": 10.0, "fetched_at": 1}
+                h._save()
+                self.assertEqual(json.loads((root / "hltb.json").read_text(encoding="utf-8"))["42"]["main"], 10.0)
+
+            with mock.patch("os.replace", side_effect=_make_flaky_replace(2)), \
+                 mock.patch("time.sleep", return_value=None):
+                public_update._write_json(root / "upd.json", {"ok": True})
+                self.assertTrue(json.loads((root / "upd.json").read_text(encoding="utf-8"))["ok"])
+
+            with mock.patch("os.replace", side_effect=_make_flaky_replace(2)), \
+                 mock.patch("time.sleep", return_value=None):
+                profile_sync._atomic_write_bytes(root / "prof.json", b'{"v":1}\n')
+                self.assertEqual((root / "prof.json").read_text(encoding="utf-8").strip(), '{"v":1}')
+
+            with mock.patch("os.replace", side_effect=_make_flaky_replace(2)), \
+                 mock.patch("time.sleep", return_value=None):
+                tekken_wavu._write_cache(root / "wavu.json", {"k": 1})
+                self.assertEqual(json.loads((root / "wavu.json").read_text(encoding="utf-8")), {"k": 1})
+
+            with mock.patch("os.replace", side_effect=_make_flaky_replace(2)), \
+                 mock.patch("time.sleep", return_value=None):
+                spec = {
+                    "version": 1,
+                    "format": "json",
+                    "root": "documents",
+                    "path": "FlakyGame/save.json",
+                    "facts": [{"id": "lvl", "label": {"en": "Level"}, "path": "level"}],
+                }
+                res = community_readers.import_reader_spec(root, 424242, spec)
+                self.assertTrue(res["ok"])
+
+            with mock.patch("os.replace", side_effect=_make_flaky_replace(2)), \
+                 mock.patch("time.sleep", return_value=None):
+                themes_mgr = public_themes.PublicThemes(root / "assets_empty", root)
+                themes_mgr._save_state({"TestTheme": {"active": True}})
+                self.assertTrue(json.loads((root / "themes.json").read_text(encoding="utf-8"))["TestTheme"]["active"])
+
 
 if __name__ == "__main__":
     unittest.main()

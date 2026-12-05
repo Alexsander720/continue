@@ -15,6 +15,26 @@ log = logging.getLogger('continue_pc')
 RECORDING_ALGORITHM = 2
 
 
+def _read_settings_locked(settings_path: Path):
+    try:
+        import public_preferences
+        lock = public_preferences.lock_for_path(settings_path)
+    except Exception:
+        lock = threading.RLock()
+    with lock:
+        for attempt in range(5):
+            try:
+                parsed = json.loads(settings_path.read_text('utf-8-sig'))
+                return parsed if isinstance(parsed, dict) else None
+            except FileNotFoundError:
+                return {}
+            except PermissionError:
+                time.sleep(0.01 * (attempt + 1))
+            except (OSError, ValueError):
+                return None
+    return None
+
+
 class OwnerRecordings:
     def __init__(self, config, *, manager_factory=None):
         # Owner-theme bypasses Backend, which normally adds the packaged shared
@@ -45,13 +65,8 @@ class OwnerRecordings:
         self.selected = app
         if self.playing or not isinstance(app, str) or not re.fullmatch(r'[1-9][0-9]{0,9}', app):
             return None
-        try:
-            settings = json.loads((self.config.root / 'settings.json').read_text('utf-8'))
-            if not isinstance(settings, dict):
-                return None
-        except FileNotFoundError:
-            settings = {}
-        except (OSError, ValueError):
+        settings = _read_settings_locked(self.config.root / 'settings.json')
+        if settings is None:
             return None
         if settings.get('recording_enabled') is False or settings.get('live_bg') == 'off' or (settings.get('game_bg') or {}).get(app) in ('image', 'steam'):
             return None

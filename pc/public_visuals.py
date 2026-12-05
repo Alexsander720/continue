@@ -17,6 +17,29 @@ class SteamOnlyRedirect(urllib.request.HTTPRedirectHandler):
             raise ValueError('Steam image redirect rejected')
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
+def _read_settings_locked(settings_path: Path) -> dict:
+    try:
+        import public_preferences
+        lock = public_preferences.lock_for_path(settings_path)
+    except Exception:
+        lock = threading.RLock()
+    with lock:
+        for attempt in range(5):
+            try:
+                if not settings_path.is_file() or settings_path.is_symlink():
+                    return {}
+                raw = settings_path.read_bytes()[:1024 * 1024]
+                parsed = json.loads(raw.decode('utf-8-sig'))
+                return parsed if isinstance(parsed, dict) else {}
+            except FileNotFoundError:
+                return {}
+            except PermissionError:
+                time.sleep(0.01 * (attempt + 1))
+            except (OSError, ValueError):
+                return {}
+    return {}
+
+
 class PublicVisuals:
     METHODS = {'get_hero4k'}
     def __init__(self, root, media_factory, work_allowed):
@@ -46,15 +69,7 @@ class PublicVisuals:
                 return
             manager = self.media_factory()
             settings_path = self.root / 'settings.json'
-            settings = {}
-            if settings_path.is_file() and not settings_path.is_symlink():
-                try:
-                    raw = settings_path.read_bytes()[:1024 * 1024]
-                    parsed = json.loads(raw.decode('utf-8-sig'))
-                    if isinstance(parsed, dict):
-                        settings = parsed
-                except (OSError, ValueError):
-                    settings = {}
+            settings = _read_settings_locked(settings_path)
             manager._configure(settings)
             # Same media budget as videos/music; do not exceed it for header art.
             if manager._cache_bytes() + MAX_IMAGE > manager._limit_bytes:
@@ -75,7 +90,19 @@ class PublicVisuals:
             try:
                 with tmp.open('xb') as stream:
                     stream.write(data)
-                os.replace(tmp, path)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                last_err = None
+                for attempt in range(8):
+                    try:
+                        os.replace(tmp, path)
+                        last_err = None
+                        break
+                    except PermissionError as exc:
+                        last_err = exc
+                        time.sleep(0.015 * (attempt + 1))
+                if last_err is not None:
+                    raise last_err
             finally:
                 tmp.unlink(missing_ok=True)
         except (OSError,ValueError):

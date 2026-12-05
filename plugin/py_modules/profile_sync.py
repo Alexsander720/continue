@@ -94,7 +94,17 @@ def _atomic_write_bytes(path: Path, data: bytes) -> None:
             stream.flush()
             os.fsync(stream.fileno())
         _check_safe_path(safe)
-        os.replace(tmp, str(safe))
+        last_err: OSError | None = None
+        for attempt in range(8):
+            try:
+                os.replace(tmp, str(safe))
+                last_err = None
+                break
+            except PermissionError as exc:
+                last_err = exc
+                time.sleep(0.015 * (attempt + 1))
+        if last_err is not None:
+            raise last_err
     finally:
         if os.path.exists(tmp):
             try:

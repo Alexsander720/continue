@@ -20,6 +20,7 @@ import json
 import os
 import re
 import secrets
+import time
 from pathlib import Path
 
 KINDS = ("bp", "menu", "qam")
@@ -498,7 +499,17 @@ class PublicThemes:
                 stream.write(json.dumps(st, ensure_ascii=False, indent=1))
                 stream.flush()
                 os.fsync(stream.fileno())
-            os.replace(tmp, path)
+            last_err = None
+            for attempt in range(8):
+                try:
+                    os.replace(tmp, path)
+                    last_err = None
+                    break
+                except PermissionError as exc:
+                    last_err = exc
+                    time.sleep(0.015 * (attempt + 1))
+            if last_err is not None:
+                raise last_err
         finally:
             tmp.unlink(missing_ok=True)
 

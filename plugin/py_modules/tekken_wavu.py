@@ -241,7 +241,19 @@ def _write_cache(path, cache):
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
             json.dump(cache, stream, ensure_ascii=False, allow_nan=False)
-        os.replace(name, path)
+            stream.flush()
+            os.fsync(stream.fileno())
+        last_err = None
+        for attempt in range(8):
+            try:
+                os.replace(name, path)
+                last_err = None
+                break
+            except PermissionError as exc:
+                last_err = exc
+                time.sleep(0.015 * (attempt + 1))
+        if last_err is not None:
+            raise last_err
     finally:
         if os.path.exists(name):
             os.unlink(name)

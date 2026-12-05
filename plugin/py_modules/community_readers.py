@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import stat
+import time
 
 from ddsaves import _common
 from reader_sandbox import validate_card
@@ -494,7 +495,19 @@ def import_reader_spec(data_dir, appid, spec):
     try:
         with os.fdopen(fd, 'wb') as fh:
             fh.write(encoded)
-        os.replace(str(tmp), str(dest))
+            fh.flush()
+            os.fsync(fh.fileno())
+        last_err = None
+        for attempt in range(8):
+            try:
+                os.replace(str(tmp), str(dest))
+                last_err = None
+                break
+            except PermissionError as exc:
+                last_err = exc
+                time.sleep(0.015 * (attempt + 1))
+        if last_err is not None:
+            raise last_err
     except Exception:
         try:
             tmp.unlink(missing_ok=True)

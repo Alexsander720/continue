@@ -4,6 +4,7 @@ import difflib
 import json
 import os
 import re
+import tempfile
 import threading
 import time
 import urllib.request
@@ -83,12 +84,30 @@ class HLTB:
             return None
 
     def _save(self):
+        tmp = None
         try:
-            with open(self.path + '.tmp', 'w', encoding='utf-8', newline='\n') as stream:
+            parent = os.path.dirname(os.path.abspath(self.path))
+            os.makedirs(parent, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(prefix='hltb.', suffix='.tmp', dir=parent)
+            with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as stream:
                 json.dump(self.cache, stream, ensure_ascii=False)
-            os.replace(self.path + '.tmp', self.path)
+                stream.flush()
+                os.fsync(stream.fileno())
+            for attempt in range(8):
+                try:
+                    os.replace(tmp, self.path)
+                    tmp = None
+                    break
+                except PermissionError:
+                    time.sleep(0.015 * (attempt + 1))
         except OSError:
             pass
+        finally:
+            if tmp and os.path.exists(tmp):
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
 
     async def get(self, appid, name, force=False):
         return await asyncio.get_running_loop().run_in_executor(None, self._lookup, int(appid), name, bool(force))

@@ -98,6 +98,19 @@ def _json(path):
         return {}
 
 
+def _replace_with_retry(src, dst, attempts: int = 8):
+    last_err = None
+    for attempt in range(attempts):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError as exc:
+            last_err = exc
+            time.sleep(0.015 * (attempt + 1))
+    if last_err is not None:
+        raise last_err
+
+
 def _write_json(path, value):
     tmp = path.with_name(path.name + ".tmp-" + uuid.uuid4().hex)
     try:
@@ -106,7 +119,7 @@ def _write_json(path, value):
             stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(tmp, path)
+        _replace_with_retry(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -319,7 +332,7 @@ class PublicUpdater:
         try:
             tmp.write_bytes(data)
             self._inspect(tmp, sha, expected_version=version)
-            os.replace(tmp, path)
+            _replace_with_retry(tmp, path)
         finally:
             tmp.unlink(missing_ok=True)
         return path
