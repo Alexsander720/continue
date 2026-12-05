@@ -602,8 +602,9 @@ class Backend:
                 return str(config.root / 'settings.json')
 
             def _write_settings(self, settings):
-                with _path_lock(config.root / 'settings.json'):
-                    super()._write_settings(settings)
+                # Keep strict lock order: Backend.gate -> main._settings_io_lock -> _path_lock
+                with main._settings_io_lock, _path_lock(config.root / 'settings.json'):
+                    main._atomic_json(self._settings_path(), settings)
 
             def _steam_root(self):
                 return str(config.steam)
