@@ -170,12 +170,11 @@ def with_music(Base,data):
             return {'ok':True,'settings':settings}
 
         def _is_appid_sfw_hidden(self,appid,settings):
-            aid=app_id(appid)
-            if not aid:return False
+            if not app_id(appid):return False
             fn=getattr(self,'_sfw_hidden',None)
-            if callable(fn):return bool(fn(aid,settings))
+            if callable(fn):return bool(fn(appid,settings))
             if not isinstance(settings,dict) or not settings.get('sfw_mode'):return False
-            return str(aid) in {str(x) for x in (settings.get('sfw_hidden_appids') or [])}
+            return str(appid) in {str(x) for x in (settings.get('sfw_hidden_appids') or [])}
 
         async def get_music_files(self):
             if not self._is_standalone():return await super().get_music_files()
@@ -183,7 +182,7 @@ def with_music(Base,data):
             files=await asyncio.get_running_loop().run_in_executor(None,lambda:self._media().music_files(settings))
             flt=getattr(self,'_filter_sfw_music',None)
             if callable(flt):return flt(files,settings)
-            return {k:v for k,v in (files or {}).items() if not self._is_appid_sfw_hidden(k,settings)}
+            return {k:v for k,v in (files or {}).items() if not (str(k).isdigit() and self._is_appid_sfw_hidden(int(k),settings))}
 
         async def get_deck_music_status(self,appid=None):
             if not self._is_standalone():return {'standalone':False}
