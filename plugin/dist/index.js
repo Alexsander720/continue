@@ -3393,8 +3393,12 @@ async function homeLiveInfo(appid, name, alive = () => true) {
 function patchHomeLive() {
   let doc = null, alive = true, cur = null, vwrap = null, panel = null, settings = {}, power = { ac: false }, busyTick = 0;
   let audio = null, audioFor = null, musicTimer = null, musicFiles = null, unContext = null, configGeneration = 0, musicGeneration = 0;
-  const HERO = /(?:\/assets\/(\d+)\/library_hero|\/hero4k\/(\d+)\.)/;
-  const heroId = im => { const m = HERO.exec(im.getAttribute("src") || ""); return m ? (m[1] || m[2]) : null; };
+  const HERO = /(?:\/assets\/(\d+)\/(?:[0-9a-f]+\/)?library_hero|\/hero4k\/(\d+)\.|\/media\/(\d+)_hero\.)/;
+  const heroId = im => {
+    const raw = im.getAttribute("data-continue-hero-original") || im.getAttribute("src") || "";
+    const m = HERO.exec(raw);
+    return m ? (m[1] || m[2] || m[3]) : null;
+  };
   const refreshCfg = async () => {
     const generation = ++configGeneration;
     try {
@@ -3410,7 +3414,7 @@ function patchHomeLive() {
   const findHero = () => {
     const vw = doc.documentElement.clientWidth;
     let best = null, bo = 0.5;
-    for (const im of doc.querySelectorAll('img[src*="library_hero"], img[src*="/hero4k/"]')) {
+    for (const im of doc.querySelectorAll('img[src*="library_hero"], img[src*="/hero4k/"], img[src*="/media/"], img[data-continue-hero-original]')) {
       const r = im.getBoundingClientRect();
       if (r.width < vw * 0.85) continue;
       const o = parseFloat(doc.defaultView.getComputedStyle(im).opacity);

@@ -75,6 +75,10 @@ class PreviewHandler(SimpleHTTPRequestHandler):
             pass  # Browsers cancel video requests when changing games or closing the tour.
 
 
+class _PreviewHTTPServer(ThreadingHTTPServer):
+    request_queue_size = 64
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8811, help="local port (default: 8811)")
@@ -84,7 +88,7 @@ def main():
     if not 0 <= args.port <= 65535:
         parser.error("port must be between 0 and 65535")
     try:
-        with ThreadingHTTPServer(("127.0.0.1", args.port), PreviewHandler) as server:
+        with _PreviewHTTPServer(("127.0.0.1", args.port), PreviewHandler) as server:
             print("Continue? preview: http://127.0.0.1:{}/".format(server.server_port), flush=True)
             print("Ctrl+C to stop. No Steam or game files are accessed.", flush=True)
             server.serve_forever()

@@ -217,3 +217,139 @@ def test_update_launches_helper_with_own_pid_and_then_stops(tmp_path, monkeypatc
     stop = threading.Event()
     mod.update_once(types.SimpleNamespace(root=tmp_path), types.SimpleNamespace(plugin=types.SimpleNamespace()), stop)
     assert stop.is_set() and launched == [__import__('os').getpid()]
+
+
+def test_r18_media_cors_pna_queue_size_patch_home_live_and_bridge_pool_isolation(tmp_path):
+    """Regression (VERIFY-R17 #5, #8 + bridge starvation): CORS/PNA for steamloopback.host, backlog 64, patchHomeLive hero regex, and fast/slow bridge pools."""
+    import concurrent.futures
+    import http.client
+    import importlib.util
+    import subprocess
+    import time
+    import types
+
+    mod = module()
+    media_dir = tmp_path / 'media'
+    media_dir.mkdir(parents=True)
+    (media_dir / '367520_hero.jpg').write_bytes(b'\xff\xd8\xff\xe0' + b'A' * 64)
+    srv = mod.media_server(tmp_path, 0)
+    assert srv.request_queue_size >= 64
+
+    # Check tools/preview.py backlog too
+    repo_root = Path(__file__).resolve().parents[2]
+    prev_spec = importlib.util.spec_from_file_location('_preview_check', repo_root / 'tools/preview.py')
+    prev_mod = importlib.util.module_from_spec(prev_spec)
+    prev_spec.loader.exec_module(prev_mod)
+    assert prev_mod._PreviewHTTPServer.request_queue_size >= 64
+
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    port = srv.server_address[1]
+    try:
+        # 1. Allowed Steam loopback origin receives CORS + PNA on OPTIONS & GET
+        conn = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
+        conn.request('OPTIONS', '/media/367520_hero.jpg', headers={
+            'Origin': 'https://steamloopback.host',
+            'Access-Control-Request-Private-Network': 'true',
+        })
+        opt = conn.getresponse()
+        opt.read()
+        assert opt.status == 204
+        assert opt.getheader('Access-Control-Allow-Origin') == 'https://steamloopback.host'
+        assert opt.getheader('Access-Control-Allow-Private-Network') == 'true'
+        assert 'Origin' in (opt.getheader('Vary') or '')
+
+        conn.request('GET', '/media/367520_hero.jpg', headers={'Origin': 'https://steamloopback.host'})
+        get_ok = conn.getresponse()
+        body = get_ok.read()
+        assert get_ok.status == 200 and len(body) == 68
+        assert get_ok.getheader('Access-Control-Allow-Origin') == 'https://steamloopback.host'
+        assert get_ok.getheader('Access-Control-Allow-Private-Network') == 'true'
+
+        # 2. Untrusted foreign origin gets 403 on OPTIONS and no ACAO on GET
+        conn.request('OPTIONS', '/media/367520_hero.jpg', headers={'Origin': 'https://evil.example'})
+        opt_bad = conn.getresponse()
+        opt_bad.read()
+        assert opt_bad.status == 403
+        conn.request('GET', '/media/367520_hero.jpg', headers={'Origin': 'https://evil.example'})
+        get_bad = conn.getresponse()
+        get_bad.read()
+        assert get_bad.status == 200
+        assert get_bad.getheader('Access-Control-Allow-Origin') is None
+        conn.close()
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+    # 3. Session routes slow network RPCs to slow_pool so get_card/get_settings never starve
+    assert 'get_about' in mod.SLOW_BRIDGE_METHODS and 'get_hltb' in mod.SLOW_BRIDGE_METHODS
+    assert 'get_protondb' in mod.SLOW_BRIDGE_METHODS and 'refresh_media' in mod.SLOW_BRIDGE_METHODS
+    assert 'get_card' not in mod.SLOW_BRIDGE_METHODS and 'get_settings' not in mod.SLOW_BRIDGE_METHODS
+
+    fast_pool = concurrent.futures.ThreadPoolExecutor(max_workers=2)
+    slow_pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+    release_slow = threading.Event()
+    slow_entered = threading.Event()
+    fast_done = threading.Event()
+    try:
+        sess = object.__new__(mod.Session)
+        sess.backend = types.SimpleNamespace()
+        sess.pool = fast_pool
+        sess.slow_pool = slow_pool
+        sess.lock = threading.Lock()
+        sess.waiting = {}
+        sess.alive = True
+        sess.context_revision = 0
+        payloads = [
+            json.dumps({'method': 'Runtime.bindingCalled', 'params': {'name': '__ghBridge', 'payload': json.dumps({'id': 1, 'method': 'get_about', 'args': [367520]})}}),
+            json.dumps({'method': 'Runtime.bindingCalled', 'params': {'name': '__ghBridge', 'payload': json.dumps({'id': 2, 'method': 'get_card', 'args': [367520]})}}),
+        ]
+        idx = {'n': 0}
+        def _fake_recv():
+            if idx['n'] < len(payloads):
+                p = payloads[idx['n']]
+                idx['n'] += 1
+                if idx['n'] == 2:
+                    slow_entered.wait(2)
+                return p
+            fast_done.wait(2)
+            sess.alive = False
+            raise ConnectionError('done')
+        def _fake_handle(raw):
+            m = json.loads(raw)['method']
+            if m == 'get_about':
+                slow_entered.set()
+                release_slow.wait(3)
+            elif m == 'get_card':
+                fast_done.set()
+        sess.ws = types.SimpleNamespace(recv=_fake_recv)
+        sess.handle = _fake_handle
+        t0 = time.monotonic()
+        sess.read_loop()
+        assert fast_done.is_set(), 'get_card starved behind slow get_about!'
+        assert time.monotonic() - t0 < 1.5
+    finally:
+        release_slow.set()
+        fast_pool.shutdown(wait=True)
+        slow_pool.shutdown(wait=True)
+
+    # 4. patchHomeLive HERO regex & heroId recognize hashed Steam paths, /media/<id>_hero.jpg, and data-continue-hero-original
+    node_script = r'''
+const fs = require('fs'), assert = require('assert');
+const src = fs.readFileSync('plugin/dist/index.js', 'utf8');
+const fnStart = src.indexOf('function patchHomeLive()');
+const body = src.slice(fnStart, fnStart + 2500);
+const mHero = body.match(/const HERO = (\/.*\/);/);
+assert(mHero, 'HERO regex not found');
+const HERO = eval(mHero[1]);
+const extract = raw => { const m = HERO.exec(raw); return m ? (m[1] || m[2] || m[3]) : null; };
+assert.equal(extract('https://steamloopback.host/assets/367520/library_hero.jpg'), '367520');
+assert.equal(extract('https://steamloopback.host/assets/367520/abcdef0123456789abcdef0123456789abcdef01/library_hero.jpg'), '367520');
+assert.equal(extract('http://127.0.0.1:8793/hero4k/367520.jpg'), '367520');
+assert.equal(extract('http://127.0.0.1:8793/media/367520_hero.jpg'), '367520');
+assert(body.includes('data-continue-hero-original'), 'heroId/findHero must inspect data-continue-hero-original');
+assert(body.includes('img[src*="/media/"]'), 'findHero must match swapped /media/ hero imgs');
+'''
+    res = subprocess.run(['node', '-e', node_script], cwd=repo_root, capture_output=True, text=True, check=False)
+    assert res.returncode == 0, res.stdout + res.stderr
+

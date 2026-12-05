@@ -353,22 +353,48 @@ class MediaHandler(BaseHTTPRequestHandler):
         except (OSError, ValueError):
             return None
 
+    def _allowed_cors_origin(self):
+        origin = (self.headers.get('Origin') or '').strip()
+        if not origin:
+            return None
+        port = self.server.server_port
+        allowed_origins = {
+            'https://steamloopback.host',
+            'http://steamloopback.host',
+            f'http://127.0.0.1:{port}',
+            f'http://localhost:{port}',
+        }
+        return origin if origin.lower() in allowed_origins else None
+
+    def _send_cors_headers(self):
+        origin = self._allowed_cors_origin()
+        if origin:
+            self.send_header('Access-Control-Allow-Origin', origin)
+            self.send_header('Vary', 'Origin')
+            self.send_header('Access-Control-Allow-Private-Network', 'true')
+
+    def do_OPTIONS(self):
+        origin = self._allowed_cors_origin()
+        if not origin:
+            self.send_error(403, 'Cross-site preflight rejected')
+            return
+        self.send_response(204)
+        self.send_header('Access-Control-Allow-Origin', origin)
+        self.send_header('Vary', 'Origin')
+        self.send_header('Access-Control-Allow-Private-Network', 'true')
+        self.send_header('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Range, Content-Type')
+        self.send_header('Content-Length', '0')
+        self.end_headers()
+
     def _is_cross_site_post(self):
         """Reject cross-site browser POSTs (CSRF) while allowing Steam loopback and local CLI clients."""
         fetch_site = (self.headers.get('Sec-Fetch-Site') or '').strip().lower()
         if fetch_site == 'cross-site':
             return True
-        origin = (self.headers.get('Origin') or '').strip().lower()
-        if origin:
-            port = self.server.server_port
-            allowed_origins = {
-                'https://steamloopback.host',
-                'http://steamloopback.host',
-                f'http://127.0.0.1:{port}',
-                f'http://localhost:{port}',
-            }
-            if origin not in allowed_origins:
-                return True
+        origin = (self.headers.get('Origin') or '').strip()
+        if origin and not self._allowed_cors_origin():
+            return True
         return False
 
     def _card_layout_request(self, post=False, body=True):
@@ -549,6 +575,7 @@ class MediaHandler(BaseHTTPRequestHandler):
             self.send_header('Content-Length', str(len(img_bytes)))
             self.send_header('Cache-Control', 'no-store')
             self.send_header('X-Content-Type-Options', 'nosniff')
+            self._send_cors_headers()
             self.end_headers()
             if body:
                 self.wfile.write(img_bytes)
@@ -593,6 +620,7 @@ class MediaHandler(BaseHTTPRequestHandler):
             self.send_header('Accept-Ranges', 'bytes')
             self.send_header('X-Content-Type-Options', 'nosniff')
             self.send_header('Cache-Control', 'max-age=86400')
+            self._send_cors_headers()
             self.end_headers()
             if body:
                 try:
@@ -608,8 +636,12 @@ class MediaHandler(BaseHTTPRequestHandler):
                     pass
 
 
+class _LoopbackHTTPServer(ThreadingHTTPServer):
+    request_queue_size = 64
+
+
 def media_server(data, port, token='', stop_event=None, version='fixture'):
-    server = ThreadingHTTPServer(('127.0.0.1', int(port)), MediaHandler)
+    server = _LoopbackHTTPServer(('127.0.0.1', int(port)), MediaHandler)
     server.daemon_threads = True
     server.data, server.token, server.version = Path(data), token, version
     server.stop_event = stop_event or threading.Event()
@@ -1161,12 +1193,22 @@ class Backend:
                 self.loop.close()
 
 
+SLOW_BRIDGE_METHODS = frozenset({
+    'get_about', 'get_hltb', 'get_protondb', 'refresh_media', 'install_ytdlp',
+    'check_update', 'apply_pc_update', 'refresh_tekken_wavu', 'music_search',
+    'music_choose', 'sgdb_list', 'sgdb_image', 'collect_save_request_bundle',
+    'preview_tester_report', 'export_profile', 'import_profile',
+    'lan_receive_profile', 'get_status', 'clear_media_cache',
+})
+
+
 class Session:
-    def __init__(self, url, backend, pool):
+    def __init__(self, url, backend, pool, slow_pool=None):
         import ws_min
         self.ws = ws_min.create_connection(url, timeout=10, suppress_origin=True, enable_multithread=True)
         self.ws.settimeout(None)
         self.backend, self.pool = backend, pool
+        self.slow_pool = slow_pool if slow_pool is not None else pool
         self.lock, self.seq, self.waiting = threading.Lock(), 0, {}
         self.alive = True
         self.context_revision = 0
@@ -1227,7 +1269,15 @@ class Session:
                 elif msg.get('method') in ('Runtime.executionContextsCleared', 'Runtime.executionContextCreated', 'Runtime.executionContextDestroyed'):
                     self.context_revision += 1
                 elif self.backend is not None and self.pool is not None and msg.get('method') == 'Runtime.bindingCalled' and msg.get('params', {}).get('name') == '__ghBridge':
-                    self.pool.submit(self.handle, msg['params'].get('payload', '{}'))
+                    raw_payload = msg['params'].get('payload', '{}')
+                    target_pool = self.pool
+                    if self.slow_pool is not self.pool and len(raw_payload) <= 65536:
+                        try:
+                            if json.loads(raw_payload).get('method') in SLOW_BRIDGE_METHODS:
+                                target_pool = self.slow_pool
+                        except ValueError:
+                            pass
+                    target_pool.submit(self.handle, raw_payload)
         except Exception as error:
             log.info('CDP disconnected (%s)', type(error).__name__)
         finally:
@@ -1372,7 +1422,8 @@ def _serve_locked(config, stop_event=None):
             if stop_event.wait(3):return 0
     (config.root/'service-error.json').unlink(missing_ok=True)
     backend, session, theme_injector = None, None, None
-    pool = concurrent.futures.ThreadPoolExecutor(max_workers=4, thread_name_prefix='bridge')
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=8, thread_name_prefix='bridge-fast')
+    slow_pool = concurrent.futures.ThreadPoolExecutor(max_workers=6, thread_name_prefix='bridge-slow')
     worker = threading.Thread(target=server.serve_forever, name='media', daemon=True)
     worker.start()
     try:
@@ -1421,7 +1472,7 @@ def _serve_locked(config, stop_event=None):
                     if session is None or not session.alive or url != url_seen:
                         if session:
                             session.close()
-                        session = Session(url, backend, pool)
+                        session = Session(url, backend, pool, slow_pool)
                         url_seen = url
                         session.send('Runtime.addBinding', {'name': '__ghBridge'})
                         session.send('Runtime.enable')
@@ -1457,6 +1508,7 @@ def _serve_locked(config, stop_event=None):
             except OSError:
                 pass
         pool.shutdown(wait=True, cancel_futures=True)
+        slow_pool.shutdown(wait=True, cancel_futures=True)
         server.shutdown()
         server.server_close()
         worker.join(3)
