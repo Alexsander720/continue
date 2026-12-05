@@ -89,6 +89,13 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
                             self.assertEqual(actual_lang, lang, f"?lang={lang} did not activate language (got {actual_lang!r})")
                             expected_readers = {"en": "37 readers", "uk": "37 рідерів", "ru": "37 ридеров"}[lang]
                             self.assertEqual(page.locator("#v020EmuReaders").inner_text().strip(), expected_readers)
+                            # VERIFY-R10 #7: tiles #1, #5 & #tourClose aria-label localized in all 3 languages
+                            exp_boss = {"en": "Boss attempts", "uk": "Спроби на боса", "ru": "Попытки на босса"}[lang]
+                            exp_trailer = {"en": "store trailer", "uk": "трейлер із магазину", "ru": "трейлер из магазина"}[lang]
+                            exp_close = {"en": "Close demo", "uk": "Закрити демо", "ru": "Закрыть демо"}[lang]
+                            self.assertEqual(page.locator('[data-i18n="v020.f1.boss"]').inner_text().strip(), exp_boss)
+                            self.assertEqual(page.locator('[data-i18n="v020.f5.trailer"]').inner_text().strip(), exp_trailer)
+                            self.assertEqual(page.locator("#tourClose").get_attribute("aria-label"), exp_close)
                             music_hidden = page.evaluate("() => document.getElementById('musicBtn')?.hidden === true")
                             self.assertTrue(music_hidden, f"#musicBtn not hidden on {lang} {vp}")
 
