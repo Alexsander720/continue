@@ -174,6 +174,16 @@ class Plugin:
             return False
         return self._adult_game(appid, saved)
 
+    def _trophy_userdata_dirs(self):
+        sr_fn = getattr(self, "_steam_root", None)
+        if not callable(sr_fn):
+            return []
+        try:
+            sr = sr_fn()
+            return [Path(sr) / "userdata"] if sr else []
+        except Exception:
+            return []
+
     def _sync_trophy_watcher(self, settings):
         try:
             import trophy_watcher
@@ -188,6 +198,7 @@ class Plugin:
                         toast_enabled=want_toast,
                         settings_path=self._settings_path(),
                         is_hidden_fn=self._is_trophy_event_sfw_hidden,
+                        userdata_dirs_fn=self._trophy_userdata_dirs,
                     )
                     self._trophy_watcher = cur
                 else:
@@ -195,6 +206,7 @@ class Plugin:
                         sound_enabled=want_sound,
                         toast_enabled=want_toast,
                         is_hidden_fn=self._is_trophy_event_sfw_hidden,
+                        userdata_dirs_fn=self._trophy_userdata_dirs,
                     )
                 cur.start()
             elif cur is not None:

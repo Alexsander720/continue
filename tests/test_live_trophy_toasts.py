@@ -786,6 +786,128 @@ class LiveTrophyToastTests(unittest.TestCase):
             finally:
                 watcher.stop()
 
+    def test_rpcs3_renamed_shortcut_param_sfo_and_custom_steam_root_userdata(self):
+        """Regression (VERIFY-R16 #4): renamed RPCS3 shortcut matches via savedata PARAM.SFO TITLE and custom --steam userdata."""
+        import trophy_watcher as tw
+
+        def _build_param_sfo(entries: dict[str, str]) -> bytes:
+            items = sorted(entries.items())
+            key_table = bytearray()
+            data_table = bytearray()
+            index_entries = bytearray()
+            for k, v in items:
+                k_off = len(key_table)
+                key_table.extend(k.encode("utf-8") + b"\x00")
+                d_off = len(data_table)
+                vb = v.encode("utf-8") + b"\x00"
+                data_table.extend(vb)
+                index_entries.extend(struct.pack("<HHIII", k_off, 0x0204, len(vb), len(vb), d_off))
+            key_start = 20 + len(index_entries)
+            while (key_start + len(key_table)) % 4:
+                key_table.append(0)
+            data_start = key_start + len(key_table)
+            header = struct.pack("<4sIIII", b"\x00PSF", 0x00000101, key_start, data_start, len(items))
+            return bytes(header + index_entries + key_table + data_table)
+
+        def _build_shortcuts_vdf(entries: list[dict]) -> bytes:
+            out = bytearray(b"\x00shortcuts\x00")
+            for idx, entry in enumerate(entries):
+                out.extend(b"\x00" + str(idx).encode("ascii") + b"\x00")
+                out.extend(b"\x02appid\x00" + struct.pack("<I", entry["appid"] & 0xFFFFFFFF))
+                for k in ("AppName", "Exe", "LaunchOptions"):
+                    out.extend(b"\x01" + k.encode("ascii") + b"\x00" + entry.get(k, "").encode("utf-8") + b"\x00")
+                out.extend(b"\x08")
+            out.extend(b"\x08\x08")
+            return bytes(out)
+
+        with tempfile.TemporaryDirectory(prefix="toast_rpcs3_sfo_") as td:
+            root = Path(td)
+            data = root / "data"
+            data.mkdir()
+            (data / "trophy_sound.wav").write_bytes(b"RIFF\x24\x00\x00\x00WAVEfmt ")
+            (root / "settings.json").write_text(json.dumps({
+                "sfw_mode": True,
+                "sfw_hidden_appids": [2900000777, 2900000888],
+            }), encoding="utf-8")
+
+            # Custom Steam root (NO CONTINUE_STEAM_USERDATA_DIR env!)
+            custom_steam = root / "custom_steam"
+            cfg = custom_steam / "userdata" / "55555" / "config"
+            cfg.mkdir(parents=True)
+            (cfg / "shortcuts.vdf").write_bytes(_build_shortcuts_vdf([
+                # Renamed/localized AppName does NOT match "KARAKARA", only disc serial BLUS30428 in LaunchOptions!
+                {"appid": 2900000777, "AppName": "Моя Візуальна Новела", "Exe": "/emu/rpcs3", "LaunchOptions": "/roms/BLUS30428/EBOOT.BIN"},
+                {"appid": 2900000888, "AppName": "Custom Steam PS4", "Exe": "/emu/shadps4", "LaunchOptions": "/roms/CUSA07777/eboot.bin"},
+            ]))
+
+            # RPCS3 layout: dev_hdd0 -> user profile -> {trophy, savedata}
+            rpcs3_home = root / "dev_hdd0" / "home" / "00000001"
+            rpcs3_trophy = rpcs3_home / "trophy"
+            npwr = rpcs3_trophy / "NPWR00999_00"
+            npwr.mkdir(parents=True)
+            (npwr / "TROPCONF.SFM").write_text(
+                '<trophyconf><title-name>KARAKARA</title-name>'
+                '<trophy id="000" hidden="no" ttype="B"><name>Old</name><detail>D0</detail></trophy>'
+                '<trophy id="001" hidden="no" ttype="G"><name>Explicit PS3 Unlock</name><detail>D1</detail></trophy>'
+                '</trophyconf>',
+                encoding="utf-8",
+            )
+            (npwr / "TROPUSR.DAT").write_bytes(_build_tropusr([(0, True, 1700000001), (1, False, 0)]))
+            # Companion savedata folder carries disc serial BLUS30428 -> PARAM.SFO TITLE="KARAKARA"
+            sd_dir = rpcs3_home / "savedata" / "BLUS30428DATA"
+            sd_dir.mkdir(parents=True)
+            (sd_dir / "PARAM.SFO").write_bytes(_build_param_sfo({"TITLE_ID": "BLUS30428", "TITLE": "KARAKARA"}))
+
+            # shadPS4 trophy dir CUSA07777 matched ONLY via custom --steam userdata_dirs_fn
+            ps4_root = root / "shadps4"
+            xml_dir = ps4_root / "CUSA07777" / "trophyfiles" / "trophy00" / "Xml"
+            xml_dir.mkdir(parents=True)
+            xml_path = xml_dir / "TROP.XML"
+            xml_path.write_text(
+                '<trophyconf><title-name>Unrelated XML</title-name>'
+                '<trophy id="000" hidden="no" ttype="B" unlocked="true" timestamp="1700000001"><name>Old</name><detail>D0</detail></trophy>'
+                '<trophy id="001" hidden="no" ttype="G" unlocked="false"><name>Explicit PS4 Unlock</name><detail>D1</detail></trophy>'
+                '</trophyconf>',
+                encoding="utf-8",
+            )
+
+            got: list[dict] = []
+            played: list[Path] = []
+            with mock.patch.dict(os.environ, {"CONTINUE_STEAM_USERDATA_DIR": ""}):
+                watcher = tw.TrophyWatcher(
+                    data,
+                    rpcs3_roots=[rpcs3_trophy],
+                    shadps4_roots=[ps4_root],
+                    sound_enabled=True,
+                    toast_enabled=True,
+                    win_overlay_enabled=False,
+                    userdata_dirs_fn=lambda: [custom_steam / "userdata"],
+                    on_toast=lambda ev: got.append(ev),
+                    play_fn=lambda p: (played.append(p), True)[1],
+                    poll_interval=0.1,
+                )
+                # Direct match check (without env var!)
+                self.assertIn(2900000777, watcher._matched_appids_for_emulator("NPWR00999_00", game_title="KARAKARA", emulator="rpcs3"))
+                self.assertIn(2900000888, watcher._matched_appids_for_emulator("CUSA07777", game_title="Unrelated XML", emulator="shadps4"))
+
+                watcher.start()
+                try:
+                    time.sleep(0.25)
+                    (npwr / "TROPUSR.DAT").write_bytes(_build_tropusr([(0, True, 1700000001), (1, True, 1700000002)]))
+                    xml_path.write_text(
+                        '<trophyconf><title-name>Unrelated XML</title-name>'
+                        '<trophy id="000" hidden="no" ttype="B" unlocked="true" timestamp="1700000001"><name>Old</name><detail>D0</detail></trophy>'
+                        '<trophy id="001" hidden="no" ttype="G" unlocked="true" timestamp="1700000002"><name>Explicit PS4 Unlock</name><detail>D1</detail></trophy>'
+                        '</trophyconf>',
+                        encoding="utf-8",
+                    )
+                    time.sleep(0.45)
+                    self.assertEqual(got, [], f"Renamed RPCS3 / custom --steam SFW bypass leaked toasts: {got}")
+                    self.assertEqual(watcher.pop_toasts(), [])
+                    self.assertEqual(played, [])
+                finally:
+                    watcher.stop()
+
 
 if __name__ == "__main__":
     unittest.main()

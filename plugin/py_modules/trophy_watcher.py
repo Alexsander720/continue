@@ -171,6 +171,7 @@ class TrophyWatcher:
         win_overlay_enabled: bool = True,
         settings_path: Optional[Path | str] = None,
         is_hidden_fn: Optional[Callable[[Optional[int], dict[str, Any]], bool]] = None,
+        userdata_dirs_fn: Optional[Callable[[], list[Path]]] = None,
         on_unlock: Optional[Callable[[list[str]], None]] = None,
         on_toast: Optional[Callable[[dict[str, Any]], None]] = None,
         play_fn: Optional[Callable[[Path], bool]] = None,
@@ -186,6 +187,7 @@ class TrophyWatcher:
         self.win_overlay_enabled = bool(win_overlay_enabled)
         self._settings_path = Path(settings_path) if settings_path is not None else None
         self.is_hidden_fn = is_hidden_fn
+        self.userdata_dirs_fn = userdata_dirs_fn
         self.on_unlock = on_unlock
         self.on_toast = on_toast
         self.play_fn = play_fn or play_sound_file
@@ -203,6 +205,7 @@ class TrophyWatcher:
         toast_enabled: Optional[bool] = None,
         win_overlay_enabled: Optional[bool] = None,
         is_hidden_fn: Optional[Callable[[Optional[int], dict[str, Any]], bool]] = None,
+        userdata_dirs_fn: Optional[Callable[[], list[Path]]] = None,
     ) -> None:
         with self._lock:
             if sound_enabled is not None:
@@ -213,6 +216,86 @@ class TrophyWatcher:
                 self.win_overlay_enabled = bool(win_overlay_enabled)
             if is_hidden_fn is not None:
                 self.is_hidden_fn = is_hidden_fn
+            if userdata_dirs_fn is not None:
+                self.userdata_dirs_fn = userdata_dirs_fn
+
+    def _resolve_userdata_dirs(self) -> Optional[list[Path]]:
+        with self._lock:
+            fn = self.userdata_dirs_fn
+        if fn is None:
+            return None
+        import non_steam_resolver as nsr
+        merged: list[Path] = []
+        seen: set[str] = set()
+        try:
+            custom = list(fn() or ())
+        except Exception:
+            custom = []
+        for candidate in (*custom, *nsr._steam_userdata_dirs()):
+            try:
+                p = Path(candidate)
+                key = os.path.normcase(str(p))
+            except Exception:
+                continue
+            if key not in seen:
+                seen.add(key)
+                merged.append(p)
+        return merged
+
+    def _rpcs3_sfo_title_for_serial(self, serial: str) -> str:
+        """Resolve a PS3 disc/digital serial (e.g. BLUS30428) to its PARAM.SFO TITLE."""
+        norm = re.sub(r"[^A-Z0-9]", "", str(serial or "").upper())
+        if len(norm) < 7 or norm.startswith("NPWR"):
+            return ""
+        try:
+            import emulator_saves as es
+        except Exception:
+            return ""
+        sd_roots: list[Path] = []
+        seen_roots: set[str] = set()
+
+        def _add_sd(cand: Path) -> None:
+            try:
+                key = os.path.normcase(str(cand))
+            except Exception:
+                return
+            if key not in seen_roots:
+                seen_roots.add(key)
+                sd_roots.append(cand)
+
+        for t_root in lt._rpcs3_trophy_roots(self._rpcs3_roots):
+            _add_sd(Path(t_root).parent / "savedata")
+        if self._rpcs3_roots is None:
+            try:
+                for sr in es._emu_save_roots("rpcs3"):
+                    _add_sd(Path(sr))
+            except Exception:
+                pass
+
+        for sd_root in sd_roots:
+            if _is_unsafe_path(sd_root) or not sd_root.is_dir():
+                continue
+            try:
+                for folder in list(sd_root.iterdir())[:_MAX_WATCHED_DIRS]:
+                    if _is_unsafe_path(folder, sd_root) or not folder.is_dir():
+                        continue
+                    fname_norm = re.sub(r"[^A-Z0-9]", "", folder.name.upper())
+                    if not fname_norm.startswith(norm):
+                        continue
+                    sfo = folder / "PARAM.SFO"
+                    if _is_unsafe_path(sfo, sd_root) or not sfo.is_file():
+                        continue
+                    try:
+                        raw = bounded_read_bytes(sfo, max_bytes=262144)
+                        meta = es.parse_param_sfo(raw)
+                    except (OSError, ValueError):
+                        continue
+                    title = str(meta.get("TITLE") or "").strip()
+                    if title:
+                        return title
+            except OSError:
+                continue
+        return ""
 
     def _matched_appids_for_emulator(
         self,
@@ -222,6 +305,7 @@ class TrophyWatcher:
     ) -> list[int]:
         out: list[int] = []
         seen: set[int] = set()
+        sfo_cache: dict[str, str] = {}
         try:
             from sfw import valid_appid
             import non_steam_resolver as nsr
@@ -233,15 +317,29 @@ class TrophyWatcher:
                         seen.add(aid_i)
                         out.append(aid_i)
 
+            def _sfo_matches_title(serial: Any) -> bool:
+                if emulator != "rpcs3" or not game_title or not isinstance(serial, str) or not serial:
+                    return False
+                key = serial.upper()
+                if key not in sfo_cache:
+                    sfo_cache[key] = self._rpcs3_sfo_title_for_serial(serial)
+                sfo_title = sfo_cache[key]
+                return bool(sfo_title and nsr.title_match_rank(game_title, sfo_title) > 0)
+
             # 1. Explicit user links (DATA/non_steam_links.json)
             links = nsr.load_user_links(self.data_dir)
             for k, v in links.items():
-                link_tid = v.get("title_id") if isinstance(v, dict) else None
+                if not isinstance(v, dict):
+                    continue
+                link_tid = v.get("title_id")
+                link_emu = str(v.get("emulator") or "").lower()
                 if title_id and link_tid and nsr.title_id_matches(title_id, link_tid, is_file=False):
                     _add(k)
+                elif (not link_emu or link_emu == "rpcs3") and _sfo_matches_title(link_tid):
+                    _add(k)
 
-            # 2. Steam Non-Steam shortcuts.vdf (TitleID serial or display-title match, e.g. RPCS3 NPWR <-> BLUS/title)
-            for sc in nsr.list_shortcuts():
+            # 2. Steam Non-Steam shortcuts.vdf (TitleID serial, display-title, or RPCS3 PARAM.SFO TITLE match)
+            for sc in nsr.list_shortcuts(userdata_dirs=self._resolve_userdata_dirs()):
                 if not isinstance(sc, dict):
                     continue
                 appname = str(sc.get("appname") or "")
@@ -252,11 +350,12 @@ class TrophyWatcher:
                     " ".join(sc.get("tags") or ()),
                 ))
                 matched = False
-                if title_id:
-                    sc_tid = nsr.extract_title_id(haystack, emulator=emulator or None)
-                    if sc_tid and nsr.title_id_matches(title_id, sc_tid, is_file=False):
-                        matched = True
+                sc_tid = nsr.extract_title_id(haystack, emulator=emulator or None)
+                if title_id and sc_tid and nsr.title_id_matches(title_id, sc_tid, is_file=False):
+                    matched = True
                 if not matched and game_title and appname and nsr.title_match_rank(game_title, appname) > 0:
+                    matched = True
+                if not matched and sc_tid and _sfo_matches_title(sc_tid):
                     matched = True
                 if matched:
                     _add(sc.get("appid"))
