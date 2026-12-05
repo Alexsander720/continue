@@ -215,14 +215,16 @@ def _is_symlink(path: Path) -> bool:
 
 
 def _read_raw_settings(path: Path) -> tuple[dict | None, bool]:
-    """Return (parsed dict or None, malformed flag). No writes. Bounded."""
+    """Return (parsed dict or None, unreadable_or_malformed flag). No writes. Bounded."""
     try:
         if _is_symlink(path):
             return None, True
         try:
             size = path.stat().st_size
-        except OSError:
+        except FileNotFoundError:
             return None, False  # missing -> not malformed, just absent
+        except OSError:
+            return None, True  # existing/inaccessible path -> refuse overwrite
         if size > MAX_JSON_BYTES:
             return None, True
         text = None
@@ -230,12 +232,14 @@ def _read_raw_settings(path: Path) -> tuple[dict | None, bool]:
             try:
                 text = path.read_text(encoding="utf-8-sig")
                 break
+            except FileNotFoundError:
+                return None, False
             except PermissionError:
                 time.sleep(0.01 * (attempt + 1))
             except OSError:
-                return None, False
+                return None, True
         if text is None:
-            return None, False
+            return None, True
         if len(text.encode("utf-8")) > MAX_JSON_BYTES + 1024:
             return None, True
         try:
@@ -612,8 +616,19 @@ class PublicPreferences:
         raw, _malformed = _read_raw_settings(path)
         return _extract_display(raw)
 
-    def _persist(self, global_sparse: dict, games_sparse: dict) -> None:
-        """Atomic write preserving unrelated keys. Raises on symlink/oversize."""
+    def _snapshot_for_write(self) -> tuple[dict | None, dict, dict]:
+        """Single strict read under lock before mutation; refuses overwrite on read error."""
+        path = self._settings_path()
+        if _is_symlink(path):
+            raise ValueError("settings.json symlink refused")
+        raw, malformed = _read_raw_settings(path)
+        if malformed:
+            raise ValueError("Malformed or unreadable settings must be recovered before saving")
+        gsparse, games = _extract_display(raw)
+        return raw, gsparse, games
+
+    def _persist(self, global_sparse: dict, games_sparse: dict, *, base_raw: dict | None = None, _has_base: bool = False) -> None:
+        """Atomic write preserving unrelated keys. Raises on symlink/oversize/read failure."""
         path = self._settings_path()
         if _is_symlink(path):
             raise ValueError("settings.json symlink refused")
@@ -622,9 +637,12 @@ class PublicPreferences:
             path.parent.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
             raise ValueError("Cannot create settings dir") from exc
-        raw, _malformed = _read_raw_settings(path)
-        if _malformed:
-            raise ValueError('Malformed settings must be recovered before saving')
+        if _has_base:
+            raw = base_raw
+        else:
+            raw, _malformed = _read_raw_settings(path)
+            if _malformed:
+                raise ValueError("Malformed or unreadable settings must be recovered before saving")
         base = dict(raw) if isinstance(raw, dict) else {}
         # Only display fields are replaced; everything else preserved.
         if global_sparse:
@@ -699,7 +717,7 @@ class PublicPreferences:
                 raise ValueError("Global preference cannot be null (use reset)")
             # clear per-game override key
             with self._settings_lock, self._path_lock:
-                gsparse, games = self._snapshot()
+                raw, gsparse, games = self._snapshot_for_write()
                 entry = dict(games.get(str(aid), {}))
                 entry.pop(key, None)
                 if entry:
@@ -711,15 +729,15 @@ class PublicPreferences:
                     if str(aid) in games:
                         games = dict(games)
                         games.pop(str(aid), None)
-                self._persist(gsparse, games)
+                self._persist(gsparse, games, base_raw=raw, _has_base=True)
                 return self._readback(aid, gsparse, games)
         norm = _validate_value(key, value)
         with self._settings_lock, self._path_lock:
-            gsparse, games = self._snapshot()
+            raw, gsparse, games = self._snapshot_for_write()
             if aid is None:
                 gsparse = dict(gsparse)
                 gsparse[key] = norm
-                self._persist(gsparse, games)
+                self._persist(gsparse, games, base_raw=raw, _has_base=True)
             else:
                 games = dict(games)
                 entry = dict(games.get(str(aid), {}))
@@ -727,7 +745,7 @@ class PublicPreferences:
                 if str(aid) not in games and len(games) >= MAX_APPS:
                     raise ValueError("Too many per-game rows (max %d)" % MAX_APPS)
                 games[str(aid)] = entry
-                self._persist(gsparse, games)
+                self._persist(gsparse, games, base_raw=raw, _has_base=True)
             return self._readback(aid, gsparse, games)
 
     def reset_card_preferences(self, appid_or_none=None) -> dict:
@@ -736,12 +754,12 @@ class PublicPreferences:
         else:
             aid = _strict_appid(appid_or_none)
         with self._settings_lock, self._path_lock:
-            gsparse, games = self._snapshot()
+            raw, gsparse, games = self._snapshot_for_write()
             if aid is None:
                 gsparse = {}
             else:
                 if str(aid) in games:
                     games = dict(games)
                     games.pop(str(aid), None)
-            self._persist(gsparse, games)
+            self._persist(gsparse, games, base_raw=raw, _has_base=True)
             return self._readback(aid, gsparse, games)

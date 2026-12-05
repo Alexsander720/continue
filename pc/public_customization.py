@@ -377,10 +377,42 @@ def _read_json(path: Path) -> dict:
                     return {}
                 data = json.loads(raw.decode("utf-8-sig"))
                 return data if isinstance(data, dict) else {}
+            except FileNotFoundError:
+                return {}
             except PermissionError:
                 time.sleep(0.01 * (attempt + 1))
             except (OSError, ValueError):
                 return {}
+        return {}
+
+
+def _read_json_for_write(path: Path) -> dict:
+    """Strict read before mutating settings.json; returns {} ONLY if absent."""
+    with _path_lock(path):
+        if _is_link_or_junction(path.parent) or _is_link_or_junction(path):
+            raise ValueError("Linked settings paths are not allowed")
+        last_err: OSError | None = None
+        for attempt in range(5):
+            try:
+                if path.stat().st_size > MAX_JSON_BYTES:
+                    raise ValueError("settings.json exceeds size limit")
+                with path.open("rb") as f:
+                    raw = f.read(MAX_JSON_BYTES + 1)
+                if len(raw) > MAX_JSON_BYTES:
+                    raise ValueError("settings.json exceeds size limit")
+                data = json.loads(raw.decode("utf-8-sig"))
+                if not isinstance(data, dict):
+                    raise ValueError("Malformed settings.json")
+                return data
+            except FileNotFoundError:
+                return {}
+            except PermissionError as exc:
+                last_err = exc
+                time.sleep(0.01 * (attempt + 1))
+            except ValueError:
+                raise
+        if last_err is not None:
+            raise last_err
         return {}
 
 
@@ -562,24 +594,17 @@ class PublicCustomization:
 
     def _save_settings(self, data: dict) -> None:
         with self._settings_lock:
-            # Re-read to preserve unrelated keys written concurrently.
-            current = _read_json(self._settings_path())
-            if not isinstance(current, dict):
-                current = {}
+            # Re-read strictly to preserve unrelated keys; refuse overwrite on read error.
+            current = _read_json_for_write(self._settings_path())
             merged = dict(current)
             for k, v in data.items():
                 merged[k] = v
-            # Actually caller passes full dict; preserve by writing merged view:
-            # To keep exact semantics, if caller built from _load_settings,
-            # merging again is harmless and preserves unrelated keys.
             _write_json(self._settings_path(), merged)
 
     def _write_settings_key(self, key: str, value: Any) -> dict:
         """Update a single top-level settings key, preserving others."""
         with self._settings_lock:
-            current = _read_json(self._settings_path())
-            if not isinstance(current, dict):
-                current = {}
+            current = _read_json_for_write(self._settings_path())
             current[key] = value
             _write_json(self._settings_path(), current)
             return current
@@ -1234,9 +1259,7 @@ class PublicCustomization:
                 self._delete_theme_files(appid_int)
             # settings_lock only; job_lock separately (no nesting).
             with self._settings_lock:
-                settings = _read_json(self._settings_path())
-                if not isinstance(settings, dict):
-                    settings = {}
+                settings = _read_json_for_write(self._settings_path())
                 choices = settings.get("music_choices")
                 if not isinstance(choices, dict):
                     choices = {}
@@ -1267,9 +1290,7 @@ class PublicCustomization:
             if self.music_current(appid_int) not in ('auto', 'none'):
                 self._delete_theme_files(appid_int)
             with self._settings_lock:
-                settings = _read_json(self._settings_path())
-                if not isinstance(settings, dict):
-                    settings = {}
+                settings = _read_json_for_write(self._settings_path())
                 choices = settings.get("music_choices")
                 if not isinstance(choices, dict):
                     choices = {}
@@ -1409,9 +1430,7 @@ class PublicCustomization:
                 with self._job_lock:
                     if generation is not None and self._music_generation.get(appid) != generation:
                         raise RuntimeError('Music choice changed')
-                settings = _read_json(self._settings_path())
-                if not isinstance(settings, dict):
-                    settings = {}
+                settings = _read_json_for_write(self._settings_path())
                 choices = settings.get("music_choices")
                 if not isinstance(choices, dict):
                     choices = {}

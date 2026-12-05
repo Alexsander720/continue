@@ -466,6 +466,102 @@ class ZeroBugsFuzzTests(unittest.TestCase):
             for i in range(24):
                 self.assertEqual(card_layout.get_game_layout(root, 700000 + i)["hidden_facts"], [f"f{i}"])
 
+    def test_prolonged_read_permission_error_never_wipes_settings_or_notes(self):
+        """Regression (VERIFY-R12 #1): exhausted read PermissionError must NEVER reset SFW/settings/notes."""
+        import asyncio
+        import importlib.util
+        import logging
+        import types
+        from unittest import mock
+
+        sys.path.insert(0, str(ROOT / "pc"))
+        sys.path.insert(0, str(ROOT / "plugin" / "py_modules"))
+        import public_customization
+        import public_preferences
+        from resume_notes import ResumeNotes
+
+        initial_settings = {
+            "sfw_mode": True,
+            "sfw_hidden_appids": [440],
+            "game_bg": {"10": "trailer"},
+            "live_bg": "off",
+            "music_choices": {"20": "none"},
+            "card_display": {"story": False},
+        }
+        with tempfile.TemporaryDirectory(prefix="perm_nowipe_") as td:
+            root = Path(td)
+            sp = root / "settings.json"
+            sp.write_text(json.dumps(initial_settings, indent=2), encoding="utf-8")
+            original_bytes = sp.read_bytes()
+
+            # 1. PublicPreferences refuses overwrite when read_text raises PermissionError
+            prefs = public_preferences.PublicPreferences(root)
+            with mock.patch.object(Path, "read_text", side_effect=PermissionError("AV lock")), \
+                 mock.patch.object(public_preferences.time, "sleep", return_value=None):
+                with self.assertRaises(ValueError):
+                    prefs.set_card_preference(367520, "story", True)
+                with self.assertRaises(ValueError):
+                    prefs.reset_card_preferences(None)
+            self.assertEqual(sp.read_bytes(), original_bytes)
+
+            # 2. PublicCustomization refuses overwrite when open raises PermissionError
+            cust = public_customization.PublicCustomization(root, lambda: None, lambda: True)
+            with mock.patch.object(Path, "open", side_effect=PermissionError("AV lock")), \
+                 mock.patch.object(public_customization.time, "sleep", return_value=None):
+                with self.assertRaises(PermissionError):
+                    cust._write_settings_key("music_volume", 0.5)
+                with self.assertRaises(PermissionError):
+                    cust._save_settings({"music_volume": 0.5})
+            self.assertEqual(sp.read_bytes(), original_bytes)
+
+            # 3. Plugin.set_setting / set_game_bg / set_game_source never wipe sfw_mode on read PermissionError
+            fake_decky = types.SimpleNamespace(
+                DECKY_PLUGIN_RUNTIME_DIR=str(root),
+                DECKY_PLUGIN_SETTINGS_DIR=str(root),
+                DECKY_PLUGIN_DIR=str(ROOT / "plugin"),
+                logger=logging.getLogger("test_perm_nowipe"),
+            )
+            old_decky = sys.modules.get("decky")
+            old_hltb = sys.modules.get("hltb")
+            sys.modules["decky"] = fake_decky
+            sys.modules["hltb"] = types.SimpleNamespace(HLTB=lambda *a, **k: None)
+            try:
+                spec = importlib.util.spec_from_file_location("test_main_perm_nowipe", ROOT / "plugin" / "main.py")
+                main_mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(main_mod)
+                plugin = main_mod.Plugin()
+                plugin._settings_path = lambda: str(sp)
+                with mock.patch.object(main_mod, "_read_json", side_effect=PermissionError("AV lock")):
+                    res = asyncio.run(plugin.set_setting("max_visible_facts", 3))
+                    self.assertIn("write_error", res)
+                    self.assertIsNone(asyncio.run(plugin.set_game_bg(10, "image")))
+                    self.assertIsNone(asyncio.run(plugin.set_game_source(10, "youtube")))
+                self.assertEqual(sp.read_bytes(), original_bytes)
+                parsed = json.loads(sp.read_text(encoding="utf-8"))
+                self.assertIs(parsed["sfw_mode"], True)
+            finally:
+                if old_decky is None:
+                    sys.modules.pop("decky", None)
+                else:
+                    sys.modules["decky"] = old_decky
+                if old_hltb is None:
+                    sys.modules.pop("hltb", None)
+                else:
+                    sys.modules["hltb"] = old_hltb
+
+            # 4. ResumeNotes refuses overwrite when read_text raises PermissionError
+            np = root / "resume_notes.json"
+            rn = ResumeNotes(str(np))
+            rn.set_entry("367520", "Important boss tip", "RB = dash")
+            notes_bytes = np.read_bytes()
+            with mock.patch.object(Path, "read_text", side_effect=PermissionError("AV lock")), \
+                 mock.patch("resume_notes.time.sleep", return_value=None):
+                with self.assertRaises(PermissionError):
+                    rn.set("1091500", "Night City")
+                with self.assertRaises(PermissionError):
+                    rn.set_entry("1091500", "Night City", "X = scan")
+            self.assertEqual(np.read_bytes(), notes_bytes)
+
 
 if __name__ == "__main__":
     unittest.main()

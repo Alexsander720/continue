@@ -13,6 +13,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import types
 import unittest
@@ -316,7 +317,7 @@ class WavuTests(unittest.TestCase):
         names = {'_valid_setting', 'set_setting', '_tekken_card', 'refresh_tekken_wavu'}
         cls.body = [n for n in cls.body if getattr(n,'name','') in names]
         env = {'tekken_wavu': wavu, 'asyncio': asyncio, 'DATA': str(self.directory), 'ui_i18n': ui_i18n,
-               '_read_json': lambda p: dict(SETTINGS)}
+               '_read_json': lambda p: dict(SETTINGS), '_settings_io_lock': threading.RLock()}
         exec(compile(ast.Module(body=[cls], type_ignores=[]), 'shipped wavu wiring', 'exec'), env)
         plugin = env['Plugin']()
         for value in (1, 'true', None):
@@ -364,6 +365,7 @@ class WavuTests(unittest.TestCase):
         cls.body = [n for n in cls.body if getattr(n, 'name', '') in methods]
         env = {**defaults, 'tekken_wavu': wavu, 'asyncio': asyncio, 'DATA': str(self.directory),
                'ui_i18n': ui_i18n, 'os': os, 'valid_appid': lambda x: isinstance(x, (str,int)),
+               '_settings_io_lock': threading.RLock(),
                '_read_json': lambda p: json.loads(Path(p).read_text(encoding='utf-8')),
                'deck_saves': types.SimpleNamespace(READERS={}),
                'hubcard': types.SimpleNamespace(block_from_save=lambda s: {'title': s['place']})}

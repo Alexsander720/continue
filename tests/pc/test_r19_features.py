@@ -5,6 +5,7 @@ import importlib.util
 import json
 import shutil
 import subprocess
+import threading
 import types
 from pathlib import Path
 
@@ -34,14 +35,14 @@ def settings_plugin(tmp_path):
     tree = ast.parse((ROOT/'plugin/main.py').read_text(encoding='utf-8'))
     base_class = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'Plugin')
     setter = next(n for n in base_class.body if isinstance(n, ast.AsyncFunctionDef) and n.name == 'set_setting')
-    namespace = {}
+    namespace = {'_settings_io_lock': threading.RLock()}
     exec(compile(ast.Module(body=[setter], type_ignores=[]), '<shipped setter>', 'exec'), namespace)
     Base.set_setting = namespace['set_setting']
     tree = ast.parse((ROOT/'pc/gamehub_bp.py').read_text(encoding='utf-8'))
     pc = next(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == 'PCPlugin')
     pc.body = [n for n in pc.body if getattr(n, 'name', '') in ('_valid_setting', 'get_settings')]
     env = {'main':types.SimpleNamespace(Plugin=Base),'config':types.SimpleNamespace(root=tmp_path),
-           'read_json':lambda p:json.loads(p.read_text()) if p.exists() else {}}
+           'read_json':lambda p, **kw:json.loads(p.read_text()) if p.exists() else {}}
     exec(compile(ast.Module(body=[pc], type_ignores=[]), '<shipped PC overrides>', 'exec'), env)
     return env['PCPlugin']
 

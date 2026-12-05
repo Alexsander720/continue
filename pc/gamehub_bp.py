@@ -54,16 +54,26 @@ def _path_lock(path):
             return lk
 
 
-def read_json(path, default=None):
+def read_json(path, default=None, *, raise_on_io_error=False):
     p = Path(path)
+    last_err = None
     with _path_lock(p):
         for attempt in range(5):
             try:
                 return json.loads(p.read_text(encoding='utf-8-sig'))
-            except PermissionError:
-                time.sleep(0.01 * (attempt + 1))
-            except (OSError, ValueError):
+            except FileNotFoundError:
                 return default if default is not None else {}
+            except PermissionError as exc:
+                last_err = exc
+                time.sleep(0.01 * (attempt + 1))
+            except OSError:
+                if raise_on_io_error:
+                    raise
+                return default if default is not None else {}
+            except ValueError:
+                return default if default is not None else {}
+    if raise_on_io_error and last_err is not None:
+        raise last_err
     return default if default is not None else {}
 
 
@@ -591,6 +601,10 @@ class Backend:
             def _settings_path(self):
                 return str(config.root / 'settings.json')
 
+            def _write_settings(self, settings):
+                with _path_lock(config.root / 'settings.json'):
+                    super()._write_settings(settings)
+
             def _steam_root(self):
                 return str(config.steam)
 
@@ -677,7 +691,11 @@ class Backend:
                 settings = await super().get_settings()
                 for key in ('pc_glyphs', 'pc_home', 'pc_pads'):
                     settings.setdefault(key, 'owner')
-                saved = read_json(config.root / 'settings.json')
+                try:
+                    saved = read_json(config.root / 'settings.json', raise_on_io_error=True)
+                except OSError as exc:
+                    self._settings_read_err = exc
+                    saved = {}
                 if not isinstance(saved, dict):
                     saved = {}
                 settings['disk_limit_gb'] = saved.get('disk_limit_gb') if type(saved.get('disk_limit_gb')) is int and saved['disk_limit_gb'] in (2,4,8,16,64) else 2

@@ -204,27 +204,21 @@ class Plugin:
         return manager
 
     def _write_settings(self, settings):
-        lock = globals().get("_settings_io_lock")
-        if lock is not None:
-            lock.acquire()
-        try:
+        with _settings_io_lock:
             _atomic_json(self._settings_path(), settings)
-        finally:
-            if lock is not None:
-                lock.release()
 
     async def get_settings(self):
-        lock = globals().get("_settings_io_lock")
-        if lock is not None:
-            lock.acquire()
-        try:
+        self._settings_read_err = None
+        with _settings_io_lock:
             try:
                 saved = _read_json(self._settings_path())
+            except FileNotFoundError:
+                saved = {}
+            except OSError as exc:
+                self._settings_read_err = exc
+                saved = {}
             except Exception:
                 saved = {}
-        finally:
-            if lock is not None:
-                lock.release()
         if not isinstance(saved, dict):
             saved = {}
         base = {**DEFAULTS, **STANDALONE_DEFAULTS} if self._is_standalone() else DEFAULTS
@@ -283,11 +277,13 @@ class Plugin:
             return False
 
     async def set_setting(self, key, value):
-        lock = globals().get("_settings_io_lock")
-        if lock is not None:
-            lock.acquire()
-        try:
+        with _settings_io_lock:
             s = await self.get_settings()
+            read_err = getattr(self, "_settings_read_err", None)
+            if read_err is not None:
+                decky.logger.warning("settings read error: %s", type(read_err).__name__)
+                s["write_error"] = read_err.strerror or type(read_err).__name__
+                return s
             if not self._valid_setting(key, value, self._is_standalone()):
                 return s
             if key == "tekken_id":
@@ -298,9 +294,6 @@ class Plugin:
             except OSError as e:
                 decky.logger.warning("settings: %s", type(e).__name__)
                 s["write_error"] = e.strerror or type(e).__name__
-        finally:
-            if lock is not None:
-                lock.release()
         if key in ("trophy_sound_enabled", "trophy_toast_enabled"):
             self._sync_trophy_watcher(s)
         return s
@@ -349,11 +342,12 @@ class Plugin:
         appid = _appid(appid)
         if appid is None or mode not in BG_MODES:
             return None
-        lock = globals().get("_settings_io_lock")
-        if lock is not None:
-            lock.acquire()
-        try:
+        with _settings_io_lock:
             s = await self.get_settings()
+            read_err = getattr(self, "_settings_read_err", None)
+            if read_err is not None:
+                decky.logger.warning("game background settings read error: %s", type(read_err).__name__)
+                return None
             m = dict(s.get("game_bg") or {})
             if mode == "auto":
                 m.pop(str(appid), None)
@@ -365,9 +359,6 @@ class Plugin:
             except OSError as e:
                 decky.logger.warning("game background setting: %s", e)
                 return None
-        finally:
-            if lock is not None:
-                lock.release()
         return mode
 
     async def set_game_source(self, appid, source):
@@ -375,11 +366,12 @@ class Plugin:
         appid = _appid(appid)
         if appid is None or not self._is_standalone() or source not in BG_SOURCES:
             return None
-        lock = globals().get("_settings_io_lock")
-        if lock is not None:
-            lock.acquire()
-        try:
+        with _settings_io_lock:
             settings = await self.get_settings()
+            read_err = getattr(self, "_settings_read_err", None)
+            if read_err is not None:
+                decky.logger.warning("game source settings read error: %s", type(read_err).__name__)
+                return None
             selected = dict(settings.get("game_source") or {})
             if source == settings.get("bg_source", "steam"):
                 selected.pop(str(int(appid)), None)
@@ -391,9 +383,6 @@ class Plugin:
             except OSError as e:
                 decky.logger.warning("game source setting: %s", e)
                 return None
-        finally:
-            if lock is not None:
-                lock.release()
         return source
 
     # ───── о чём игра (Steam Store, кэш на диске: работает офлайн) ─────
