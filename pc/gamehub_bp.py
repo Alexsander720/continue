@@ -307,7 +307,8 @@ class MediaHandler(BaseHTTPRequestHandler):
                             return True
         return False
 
-    def _blocked_media_rel_parts(self, rel_parts):
+    @staticmethod
+    def _blocked_media_rel_parts(handler, rel_parts):
         if not rel_parts:
             return True
         top = rel_parts[0].lower()
@@ -315,7 +316,8 @@ class MediaHandler(BaseHTTPRequestHandler):
             return True
         if top in ('media', 'hero4k', 'trophies', 'icons', 'game_icons') and len(rel_parts) >= 2:
             mm = re.match(r'^([1-9][0-9]{0,9})(?:[_\-.]|$)', rel_parts[1])
-            if mm and self._is_sfw_hidden(int(mm.group(1))):
+            sfw_fn = getattr(handler, '_is_sfw_hidden', None)
+            if mm and callable(sfw_fn) and sfw_fn(int(mm.group(1))):
                 return True
         return False
 
@@ -327,7 +329,7 @@ class MediaHandler(BaseHTTPRequestHandler):
         parts = path[1:].split('/')
         if any(p in ('', '.', '..') or p.endswith('.') or p.endswith(' ') for p in parts):
             return None
-        if self._blocked_media_rel_parts(parts):
+        if MediaHandler._blocked_media_rel_parts(self, parts):
             return None
         root = self.server.data.resolve()
         candidate = root.joinpath(*parts)
@@ -345,7 +347,7 @@ class MediaHandler(BaseHTTPRequestHandler):
             if root not in resolved.parents or resolved.suffix.lower() not in MEDIA_TYPES or not resolved.is_file():
                 return None
             # Re-verify against canonical resolved NTFS/POSIX path (blocks case/8.3/alias bypasses).
-            if self._blocked_media_rel_parts(resolved.relative_to(root).parts):
+            if MediaHandler._blocked_media_rel_parts(self, resolved.relative_to(root).parts):
                 return None
             return resolved
         except (OSError, ValueError):
