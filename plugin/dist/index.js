@@ -2712,6 +2712,9 @@ function GameHubPanel({ appid }) {
         if (!sfwSuppressed(appid,c,s) && IS_LINUX && s?.standalone && !uiBusy()) prepareDeckTheme(appid,name,false,()=>alive).catch(e=>log("music",e));
         if (c?.hltb) setHltb(c.hltb);
         else { const x = await localizedCall("get_hltb", appid, name); if (alive) setHltb(x || null); }
+        if (!sfwSuppressed(appid,c,s)) {
+          localizedCall("get_about", appid).then(x => { if (alive) setAbout(x); }).catch(() => {});
+        }
         if (alive && !sfwSuppressed(appid,c,s) && s?.standalone && p?.ac && !uiBusy()) {
           refreshMediaLatest(appid, name, null, () => alive).then(async r => {
             if (!alive || !r?.ok || (r.cached && !r.theme)) return;
@@ -2721,7 +2724,6 @@ function GameHubPanel({ appid }) {
         }
       } catch (e) { log("get_card", e); if (alive) setCard({ appid, name, progress_state: "reader_error" }); }
     })();
-    localizedCall("get_about", appid).then(x => { if (alive) setAbout(x); }).catch(() => {});
     const stop = activeInterval(async () => { try { const p = await call("get_power"); if (alive) setPower(p); } catch (e) {} }, 60000);
     return () => { alive = false; stop(); };
   }, [appid, language]);
@@ -3335,8 +3337,12 @@ let unpatchMediaResume = null;
 const homeLiveCache = new Map();   // appid -> {card, about, t}
 async function homeLiveInfo(appid, name, alive = () => true) {
   const c = homeLiveCache.get(appid);
-  if (c && Date.now() - c.t < 120000) return c;
-  let [card, about] = await Promise.all([localizedCall("get_card", Number(appid), name).catch(() => null), localizedCall("get_about", Number(appid)).catch(() => null)]);
+  if (c && Date.now() - c.t < 120000 && !sfwSuppressed(appid, c.card, pluginSettings)) return c;
+  let card = await localizedCall("get_card", Number(appid), name).catch(() => null);
+  let about = null;
+  if (alive() && !sfwSuppressed(appid, card, pluginSettings)) {
+    about = await localizedCall("get_about", Number(appid)).catch(() => null);
+  }
   if (alive() && !sfwSuppressed(appid,card,pluginSettings) && card?.standalone && !uiBusy()) {
     const made = await refreshMediaLatest(Number(appid), name, null, alive).catch(() => null);
     if (alive() && made?.ok && (!made.cached || made.theme)) card = await localizedCall("get_card", Number(appid), name).catch(() => card);

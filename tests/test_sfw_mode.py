@@ -220,3 +220,85 @@ console.log('SFW game panel: no overlay, video, music or visual styles PASS');
 '''
     result = subprocess.run(['node', '-e', script], cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8')
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_sfw_blocks_get_about_notes_http_media_and_trophy_toasts(backend, tmp_path):
+    """Regression (VERIFY-R14 #3): SFW mode blocks get_about, resume notes, HTTP /api/note + /media, and trophy toasts."""
+    import http.server
+    import threading
+    import urllib.error
+    import urllib.request
+    sys.path.insert(0, str(ROOT / 'pc'))
+    import gamehub_bp
+    from resume_notes import ResumeNotes
+
+    main, plugin, path = backend
+    (path / 'settings.json').write_text(json.dumps({
+        'sfw_mode': True,
+        'sfw_hidden_appids': [777010],
+    }), encoding='utf-8')
+    (path / 'about.json').write_text(json.dumps({
+        '777010:en': {'short': 'Explicit 18+ secret description', 'content_descriptors': {'ids': [3]}, 'is_adult': True},
+        '777010': {'short': 'Explicit 18+ secret description', 'content_descriptors': {'ids': [3]}, 'is_adult': True},
+        '43:en': {'short': 'Safe public game', 'content_descriptors': {'ids': []}},
+    }), encoding='utf-8')
+
+    fetched = []
+    plugin._fetch_about = lambda aid, lang: (fetched.append((aid, lang)) or {
+        'short': 'Newly fetched adult', 'content_descriptors': {'ids': [4]}, 'is_adult': True,
+    })
+
+    # 1. get_about blocks hidden game without fetching, and also blocks newly discovered adult descriptors
+    assert asyncio.run(plugin.get_about(777010)) is None
+    assert fetched == []
+    assert asyncio.run(plugin.get_about(777011)) is None  # newly fetched with descriptor 4 -> blocked!
+
+    # 2. get_resume_note / get_resume_entry suppress hidden game
+    notes = ResumeNotes(str(path / 'resume_notes.json'))
+    notes.set_entry('777010', 'Secret adult note!', 'RB=hide')
+    notes.set_entry('43', 'Safe note', 'A=jump')
+    plugin._resume_notes = notes
+    assert asyncio.run(plugin.get_resume_note(777010)) is None
+    assert asyncio.run(plugin.get_resume_entry(777010))['note'] == ''
+    assert asyncio.run(plugin.get_resume_note(43)) == 'Safe note'
+
+    # 3. poll_trophy_toasts filters out queued hidden-game events while keeping visible & test events
+    class _FakeWatcher:
+        def pop_toasts(self):
+            return [
+                {'id': '1', 'appid': 777010, 'game_title': 'Secret Adult Game', 'name': 'Hidden', 'source': 'pack'},
+                {'id': '2', 'appid': 43, 'game_title': 'Safe Game', 'name': 'Visible', 'source': 'pack'},
+                {'id': 'test_trophy', 'game_title': 'Continue?', 'name': 'Test', 'source': 'test'},
+            ]
+    plugin._trophy_watcher = _FakeWatcher()
+    polled = asyncio.run(plugin.poll_trophy_toasts())
+    assert [ev['id'] for ev in polled] == ['2', 'test_trophy']
+
+    # 4. HTTP MediaHandler blocks GET /api/note/777010 and GET /media/777010_hero.jpg with 404
+    media_dir = path / 'media'
+    media_dir.mkdir(exist_ok=True)
+    (media_dir / '777010_hero.jpg').write_bytes(b'\xff\xd8\xff' + b'A' * 60000)
+    (media_dir / '43_hero.jpg').write_bytes(b'\xff\xd8\xff' + b'B' * 60000)
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), gamehub_bp.MediaHandler)
+    srv.data = path
+    srv.token = 'tok'
+    srv.version = '0.1.7'
+    srv.stop_event = threading.Event()
+    srv.notes = notes
+    port = srv.server_address[1]
+    t_srv = threading.Thread(target=srv.serve_forever, daemon=True)
+    t_srv.start()
+    try:
+        for blocked_url in (f'http://127.0.0.1:{port}/api/note/777010', f'http://127.0.0.1:{port}/media/777010_hero.jpg'):
+            with pytest.raises(urllib.error.HTTPError) as exc_info:
+                urllib.request.urlopen(blocked_url, timeout=5)
+            assert exc_info.value.code == 404
+        with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/note/43', timeout=5) as resp:
+            assert resp.status == 200
+            assert json.loads(resp.read().decode('utf-8'))['note'] == 'Safe note'
+        with urllib.request.urlopen(f'http://127.0.0.1:{port}/media/43_hero.jpg', timeout=5) as resp:
+            assert resp.status == 200
+            assert len(resp.read()) == 60003
+    finally:
+        srv.shutdown()
+        srv.server_close()

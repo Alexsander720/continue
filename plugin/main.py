@@ -142,6 +142,36 @@ class Plugin:
         self._trophy_watcher = None
         self._sync_trophy_watcher(s)
 
+    def _is_trophy_event_sfw_hidden(self, appid, event):
+        if isinstance(event, dict) and event.get("source") == "test":
+            return False
+        with _settings_io_lock:
+            reader = getattr(self, "_settings_reader", None)
+            read_err = None
+            saved = None
+            try:
+                saved = reader(self._settings_path()) if reader is not None else _read_json(self._settings_path())
+            except FileNotFoundError:
+                saved = {}
+            except (OSError, ValueError, UnicodeDecodeError) as exc:
+                read_err = exc
+            except Exception as exc:
+                read_err = exc
+        if read_err is not None or not isinstance(saved, dict):
+            cached = getattr(self, "_last_sfw_snapshot", None)
+            if cached is None:
+                return True
+            if cached[0] is not True:
+                return False
+            if appid is None:
+                return False
+            return self._adult_game(appid, {"sfw_mode": True, "sfw_hidden_appids": list(cached[1])})
+        if saved.get("sfw_mode") is not True:
+            return False
+        if appid is None:
+            return False
+        return self._adult_game(appid, saved)
+
     def _sync_trophy_watcher(self, settings):
         try:
             import trophy_watcher
@@ -154,10 +184,16 @@ class Plugin:
                         DATA,
                         sound_enabled=want_sound,
                         toast_enabled=want_toast,
+                        settings_path=self._settings_path(),
+                        is_hidden_fn=self._is_trophy_event_sfw_hidden,
                     )
                     self._trophy_watcher = cur
                 else:
-                    cur.configure(sound_enabled=want_sound, toast_enabled=want_toast)
+                    cur.configure(
+                        sound_enabled=want_sound,
+                        toast_enabled=want_toast,
+                        is_hidden_fn=self._is_trophy_event_sfw_hidden,
+                    )
                 cur.start()
             elif cur is not None:
                 cur.stop()
@@ -316,7 +352,7 @@ class Plugin:
             except OSError as e:
                 decky.logger.warning("settings: %s", type(e).__name__)
                 s["write_error"] = e.strerror or type(e).__name__
-        if key in ("trophy_sound_enabled", "trophy_toast_enabled"):
+        if key in ("trophy_sound_enabled", "trophy_toast_enabled", "sfw_mode", "sfw_hidden_appids"):
             self._sync_trophy_watcher(s)
         return s
 
@@ -567,7 +603,15 @@ class Plugin:
         return sum(1 for c in letters if "\u4e00" <= c <= "\u9fff") < 0.1 * len(letters)
 
     async def get_about(self, appid):
-        r = await self._get_about_raw(appid)
+        parsed_appid = _appid(appid)
+        if parsed_appid is None:
+            return None
+        settings = await self.get_settings()
+        if self._sfw_hidden(parsed_appid, settings):
+            return None
+        r = await self._get_about_raw(parsed_appid)
+        if settings.get("sfw_mode") is True and is_adult_game(parsed_appid, r or {}, settings):
+            return None
         if self._is_standalone():
             # Public builds have no owner's PC translation queue.  Steam's own
             # localized text is shown as-is; an English fallback is marked so
@@ -1319,7 +1363,24 @@ class Plugin:
         if tw is None:
             return []
         try:
-            return tw.pop_toasts()
+            settings = await self.get_settings()
+            raw = tw.pop_toasts()
+            if settings.get("sfw_mode") is not True:
+                return raw
+            out = []
+            for ev in raw:
+                if not isinstance(ev, dict):
+                    continue
+                if ev.get("source") == "test":
+                    out.append(ev)
+                    continue
+                if getattr(self, "_sfw_unverified_fail_closed", False):
+                    continue
+                aid = _appid(ev.get("appid"))
+                if aid is not None and self._adult_game(aid, settings):
+                    continue
+                out.append(ev)
+            return out
         except Exception:
             return []
 
@@ -1431,6 +1492,9 @@ class Plugin:
         if appid is None:
             return None
         try:
+            settings = await self.get_settings()
+            if self._sfw_hidden(appid, settings):
+                return None
             notes = getattr(self, "_resume_notes", None) or ResumeNotes(os.path.join(DATA, "resume_notes.json"))
             return notes.get(str(appid))
         except Exception:
@@ -1441,6 +1505,9 @@ class Plugin:
         if appid is None:
             return {"note": "", "controls": "", "updated_at": None}
         try:
+            settings = await self.get_settings()
+            if self._sfw_hidden(appid, settings):
+                return {"note": "", "controls": "", "updated_at": None}
             notes = getattr(self, "_resume_notes", None) or ResumeNotes(os.path.join(DATA, "resume_notes.json"))
             return notes.get_entry(str(appid))
         except Exception:

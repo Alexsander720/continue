@@ -17,40 +17,97 @@ class SteamOnlyRedirect(urllib.request.HTTPRedirectHandler):
             raise ValueError('Steam image redirect rejected')
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
-def _read_settings_locked(settings_path: Path) -> dict:
+def _read_settings_locked(settings_path: Path):
+    """Return (settings_dict, read_error_or_None). Absent file -> ({}, None)."""
     try:
         import public_preferences
         lock = public_preferences.lock_for_path(settings_path)
     except Exception:
         lock = threading.RLock()
     with lock:
+        last_err = None
         for attempt in range(5):
             try:
-                if not settings_path.is_file() or settings_path.is_symlink():
-                    return {}
+                if not os.path.lexists(str(settings_path)):
+                    return {}, None
+                if settings_path.is_symlink() or not settings_path.is_file():
+                    return {}, ValueError('Invalid settings.json')
                 raw = settings_path.read_bytes()[:1024 * 1024]
+                if not raw.strip():
+                    return {}, ValueError('Malformed empty settings.json')
                 parsed = json.loads(raw.decode('utf-8-sig'))
-                return parsed if isinstance(parsed, dict) else {}
+                if not isinstance(parsed, dict):
+                    return {}, ValueError('Malformed settings.json root')
+                return parsed, None
             except FileNotFoundError:
-                return {}
-            except PermissionError:
+                return {}, None
+            except PermissionError as exc:
+                last_err = exc
                 time.sleep(0.01 * (attempt + 1))
-            except (OSError, ValueError):
-                return {}
-    return {}
+            except (OSError, ValueError, UnicodeDecodeError) as exc:
+                return {}, exc
+        return {}, last_err or OSError('settings.json unreadable')
+
+
+def _is_adult_metadata_row(row) -> bool:
+    if not isinstance(row, dict):
+        return False
+    data = row.get('data')
+    rows = [row, data] if isinstance(data, dict) else [row]
+    for item in rows:
+        if any(item.get(k) is True for k in ('is_adult', 'adult_only', 'is_adult_only', 'adult', 'adult_game')):
+            return True
+        desc = item.get('content_descriptors')
+        ids = desc.get('ids', []) if isinstance(desc, dict) else []
+        if isinstance(ids, list) and any(type(x) in (int, str) and str(x) in ('3', '4') for x in ids):
+            return True
+    return False
 
 
 class PublicVisuals:
     METHODS = {'get_hero4k'}
-    def __init__(self, root, media_factory, work_allowed):
+    def __init__(self, root, media_factory, work_allowed, sfw_hidden_fn=None):
         self.root, self.media_factory, self.work_allowed = Path(root), media_factory, work_allowed
+        self.sfw_hidden_fn = sfw_hidden_fn
         self.pool = concurrent.futures.ThreadPoolExecutor(max_workers=2, thread_name_prefix='pc-hero')
         self.lock, self.jobs, self.misses, self.closed = threading.Lock(), set(), {}, False
+
+    def _is_sfw_hidden(self, appid: int) -> bool:
+        if callable(self.sfw_hidden_fn):
+            try:
+                return bool(self.sfw_hidden_fn(appid))
+            except Exception:
+                return True
+        settings, err = _read_settings_locked(self.root / 'settings.json')
+        if err is not None:
+            return True
+        if settings.get('sfw_mode') is not True:
+            return False
+        hidden = settings.get('sfw_hidden_appids')
+        s_aid = str(appid)
+        if isinstance(hidden, list) and any(not isinstance(x, bool) and str(x) == s_aid for x in hidden):
+            return True
+        for about_path in (self.root / 'data/about.json', self.root / 'about.json'):
+            try:
+                if not about_path.is_file() or about_path.is_symlink():
+                    continue
+                about = json.loads(about_path.read_text(encoding='utf-8-sig'))
+                if isinstance(about, dict) and any(
+                    _is_adult_metadata_row(row)
+                    for k, row in about.items()
+                    if k == s_aid or k.startswith(s_aid + ':')
+                ):
+                    return True
+            except (OSError, ValueError, UnicodeDecodeError):
+                continue
+        return False
 
     def call(self, method, args):
         if method != 'get_hero4k' or len(args) != 1 or type(args[0]) is not int or not 1 <= args[0] <= 0xffffffff:
             raise ValueError('Invalid Steam hero request')
         appid = args[0]
+        if self._is_sfw_hidden(appid):
+            return {'file': None, 'pending': False}
         manager = self.media_factory()
         path = manager.media / f'{appid}_hero.jpg'
         if path.is_file() and not path.is_symlink() and 50000 < path.stat().st_size <= MAX_IMAGE:
@@ -65,11 +122,13 @@ class PublicVisuals:
 
     def fetch(self, appid):
         try:
-            if self.closed or not self.work_allowed():
+            if self.closed or not self.work_allowed() or self._is_sfw_hidden(appid):
                 return
             manager = self.media_factory()
             settings_path = self.root / 'settings.json'
-            settings = _read_settings_locked(settings_path)
+            settings, err = _read_settings_locked(settings_path)
+            if err is not None:
+                return
             manager._configure(settings)
             # Same media budget as videos/music; do not exceed it for header art.
             if manager._cache_bytes() + MAX_IMAGE > manager._limit_bytes:
@@ -80,7 +139,7 @@ class PublicVisuals:
                 data=response.read(MAX_IMAGE+1)
             if len(data)>MAX_IMAGE or len(data)<50000 or not data.startswith(b'\xff\xd8\xff'):
                 return
-            if self.closed or not self.work_allowed():
+            if self.closed or not self.work_allowed() or self._is_sfw_hidden(appid):
                 return
             manager.media.mkdir(exist_ok=True,parents=True)
             path=manager.media/f'{appid}_hero.jpg'

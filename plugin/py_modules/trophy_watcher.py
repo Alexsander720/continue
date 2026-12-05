@@ -19,6 +19,7 @@ Never raises, never exposes filesystem paths/usernames/SteamIDs, stops cleanly.
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -167,6 +168,8 @@ class TrophyWatcher:
         sound_enabled: bool = True,
         toast_enabled: bool = True,
         win_overlay_enabled: bool = True,
+        settings_path: Optional[Path | str] = None,
+        is_hidden_fn: Optional[Callable[[Optional[int], dict[str, Any]], bool]] = None,
         on_unlock: Optional[Callable[[list[str]], None]] = None,
         on_toast: Optional[Callable[[dict[str, Any]], None]] = None,
         play_fn: Optional[Callable[[Path], bool]] = None,
@@ -180,6 +183,8 @@ class TrophyWatcher:
         self.sound_enabled = bool(sound_enabled)
         self.toast_enabled = bool(toast_enabled)
         self.win_overlay_enabled = bool(win_overlay_enabled)
+        self._settings_path = Path(settings_path) if settings_path is not None else None
+        self.is_hidden_fn = is_hidden_fn
         self.on_unlock = on_unlock
         self.on_toast = on_toast
         self.play_fn = play_fn or play_sound_file
@@ -196,6 +201,7 @@ class TrophyWatcher:
         sound_enabled: Optional[bool] = None,
         toast_enabled: Optional[bool] = None,
         win_overlay_enabled: Optional[bool] = None,
+        is_hidden_fn: Optional[Callable[[Optional[int], dict[str, Any]], bool]] = None,
     ) -> None:
         with self._lock:
             if sound_enabled is not None:
@@ -204,8 +210,116 @@ class TrophyWatcher:
                 self.toast_enabled = bool(toast_enabled)
             if win_overlay_enabled is not None:
                 self.win_overlay_enabled = bool(win_overlay_enabled)
+            if is_hidden_fn is not None:
+                self.is_hidden_fn = is_hidden_fn
+
+    def _matched_appids_for_title_id(self, title_id: str) -> list[int]:
+        if not title_id:
+            return []
+        try:
+            import non_steam_resolver as nsr
+            links = nsr.load_user_links(self.data_dir)
+            out: list[int] = []
+            for k, v in links.items():
+                link_tid = v.get("title_id") if isinstance(v, dict) else None
+                if link_tid and nsr.title_id_matches(title_id, link_tid, is_file=False):
+                    try:
+                        out.append(int(k))
+                    except (TypeError, ValueError):
+                        pass
+            return out
+        except Exception:
+            return []
+
+    def _is_event_sfw_hidden(self, event: dict[str, Any]) -> bool:
+        """Suppress live toasts/sound/overlay for SFW-hidden or adult games (fail-closed on unreadable settings)."""
+        if not isinstance(event, dict) or event.get("source") == "test":
+            return False
+        from sfw import is_adult_game, valid_appid
+        cand_ids: list[int] = []
+        raw_aid = event.get("appid")
+        if valid_appid(raw_aid):
+            cand_ids.append(int(raw_aid))
+        for extra_aid in (event.get("matched_appids") or ()):
+            if valid_appid(extra_aid) and int(extra_aid) not in cand_ids:
+                cand_ids.append(int(extra_aid))
+        tid = event.get("title_id")
+        if isinstance(tid, str) and tid and not cand_ids:
+            for extra_aid in self._matched_appids_for_title_id(tid):
+                if extra_aid not in cand_ids:
+                    cand_ids.append(extra_aid)
+
+        with self._lock:
+            fn = self.is_hidden_fn
+        if fn is not None:
+            try:
+                if cand_ids:
+                    return any(bool(fn(aid, event)) for aid in cand_ids)
+                return bool(fn(None, event))
+            except Exception:
+                return True
+
+        # Standalone fallback: inspect settings.json next to data_dir (or its parent on PC).
+        candidates = (
+            [self._settings_path]
+            if self._settings_path is not None
+            else [self.data_dir / "settings.json", self.data_dir.parent / "settings.json"]
+        )
+        sp = next((p for p in candidates if os.path.lexists(str(p))), None)
+        if sp is None:
+            return False
+        settings = None
+        last_err: Optional[Exception] = None
+        for attempt in range(5):
+            try:
+                if sp.is_symlink():
+                    return True
+                text = sp.read_text(encoding="utf-8-sig")
+                if not text.strip():
+                    return True
+                parsed = json.loads(text)
+                if not isinstance(parsed, dict):
+                    return True
+                settings = parsed
+                last_err = None
+                break
+            except FileNotFoundError:
+                return False
+            except PermissionError as exc:
+                last_err = exc
+                time.sleep(0.01 * (attempt + 1))
+            except (OSError, ValueError, UnicodeDecodeError):
+                return True
+        if last_err is not None or settings is None:
+            return True
+        if settings.get("sfw_mode") is not True:
+            return False
+        if not cand_ids:
+            return False
+        about: dict[str, Any] = {}
+        about_path = self.data_dir / "about.json"
+        try:
+            if about_path.is_file() and not about_path.is_symlink():
+                parsed_about = json.loads(about_path.read_text(encoding="utf-8-sig"))
+                if isinstance(parsed_about, dict):
+                    about = parsed_about
+        except (OSError, ValueError, UnicodeDecodeError):
+            about = {}
+        for aid in cand_ids:
+            if is_adult_game(aid, {}, settings):
+                return True
+            s_aid = str(aid)
+            if any(
+                is_adult_game(aid, row, settings)
+                for k, row in about.items()
+                if k == s_aid or k.startswith(s_aid + ":")
+            ):
+                return True
+        return False
 
     def _enqueue_toast(self, event: dict[str, Any], *, play_audio: bool = True, show_win: bool = True) -> None:
+        if self._is_event_sfw_hidden(event):
+            return
         lg = _active_lang()
         header = _HEADER_I18N.get(lg, _HEADER_I18N["en"])
         clean_event = {
@@ -219,6 +333,9 @@ class TrophyWatcher:
             "language": lg,
             "unlocked_at": int(event.get("unlocked_at") or time.time()),
         }
+        from sfw import valid_appid
+        if valid_appid(event.get("appid")):
+            clean_event["appid"] = int(event["appid"])
         if isinstance(event.get("icon_data_url"), str) and event["icon_data_url"].startswith("data:image/"):
             clean_event["icon_data_url"] = event["icon_data_url"]
         with self._lock:
@@ -400,7 +517,9 @@ class TrophyWatcher:
         lg = _active_lang()
         try:
             if kind == "pack_log":
+                from sfw import valid_appid
                 stem = p.stem
+                pack_aid = int(stem) if valid_appid(stem) else None
                 pack = lt.read_local_trophy_pack(self.data_dir, stem, language=lg, include_items=True) if stem.isdigit() else None
                 if pack:
                     by_id = {
@@ -412,6 +531,7 @@ class TrophyWatcher:
                         if it:
                             events.append({
                                 "id": tid,
+                                "appid": pack_aid,
                                 "game_title": pack.get("title") or "",
                                 "name": it.get("name") or f"Trophy #{tid}",
                                 "desc": it.get("desc") or "",
@@ -421,12 +541,13 @@ class TrophyWatcher:
                                 "unlocked_at": it.get("unlock_time") or int(time.time()),
                             })
                         else:
-                            events.append({"id": tid, "name": f"Trophy #{tid}", "desc": "", "grade": "achievement", "source": "pack"})
+                            events.append({"id": tid, "appid": pack_aid, "name": f"Trophy #{tid}", "desc": "", "grade": "achievement", "source": "pack"})
                 else:
                     for tid in sorted(new_ids):
-                        events.append({"id": tid, "name": f"Trophy #{tid}", "desc": "", "grade": "achievement", "source": "pack"})
+                        events.append({"id": tid, "appid": pack_aid, "name": f"Trophy #{tid}", "desc": "", "grade": "achievement", "source": "pack"})
             elif kind == "rpcs3_usr":
                 folder = p.parent
+                matched_aids = self._matched_appids_for_title_id(folder.name)
                 res = lt.read_rpcs3_trophies(title_id=folder.name, language=lg, include_items=True, roots_override=[root])
                 if res:
                     by_id = {
@@ -438,6 +559,9 @@ class TrophyWatcher:
                         if it:
                             events.append({
                                 "id": tid,
+                                "appid": matched_aids[0] if matched_aids else None,
+                                "matched_appids": matched_aids,
+                                "title_id": folder.name,
                                 "game_title": res.get("title") or "",
                                 "name": it.get("name") or f"Trophy #{tid}",
                                 "desc": it.get("desc") or "",
@@ -450,6 +574,7 @@ class TrophyWatcher:
                 # Find the top folder under root
                 rel = p.relative_to(root)
                 top_folder = rel.parts[0] if rel.parts else p.parent.name
+                matched_aids = self._matched_appids_for_title_id(top_folder)
                 res = lt.read_shadps4_trophies(title_id=top_folder, language=lg, include_items=True, roots_override=[root])
                 if res:
                     by_id = {
@@ -461,6 +586,9 @@ class TrophyWatcher:
                         if it:
                             events.append({
                                 "id": tid,
+                                "appid": matched_aids[0] if matched_aids else None,
+                                "matched_appids": matched_aids,
+                                "title_id": top_folder,
                                 "game_title": res.get("title") or "",
                                 "name": it.get("name") or f"Trophy #{tid}",
                                 "desc": it.get("desc") or "",
@@ -517,18 +645,18 @@ class TrophyWatcher:
                 seen_ids[path_str] = new_set
                 delta = new_set - old_set
                 if delta:
-                    changed_names.append(Path(path_str).name)
                     events = self._resolve_new_events(path_str, kind, root, delta)
-                    # Cap burst per tick to avoid flooding on bulk import
-                    for idx, ev in enumerate(events[:5]):
-                        self._enqueue_toast(ev, play_audio=(idx == 0), show_win=(idx == 0))
+                    visible_events = [ev for ev in events if not self._is_event_sfw_hidden(ev)]
+                    if visible_events:
+                        changed_names.append(Path(path_str).name)
+                        # Cap burst per tick to avoid flooding on bulk import
+                        for idx, ev in enumerate(visible_events[:5]):
+                            self._enqueue_toast(ev, play_audio=(idx == 0), show_win=(idx == 0))
                 elif kind == "extra" and (is_new_file or (prev is not None and sz > prev[1])):
-                    changed_names.append(Path(path_str).name)
-                    self._enqueue_toast(
-                        {"id": "unlock", "name": _HEADER_I18N.get(_active_lang(), "Trophy Unlocked"), "desc": "", "grade": "achievement", "source": "extra"},
-                        play_audio=True,
-                        show_win=True,
-                    )
+                    extra_ev = {"id": "unlock", "name": _HEADER_I18N.get(_active_lang(), "Trophy Unlocked"), "desc": "", "grade": "achievement", "source": "extra"}
+                    if not self._is_event_sfw_hidden(extra_ev):
+                        changed_names.append(Path(path_str).name)
+                        self._enqueue_toast(extra_ev, play_audio=True, show_win=True)
             seen_files = next_seen_files
             if changed_names and self.on_unlock is not None:
                 try:

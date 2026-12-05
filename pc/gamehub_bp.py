@@ -261,6 +261,52 @@ class MediaHandler(BaseHTTPRequestHandler):
             return False
         return True
 
+    def _is_sfw_hidden(self, appid):
+        check = getattr(self.server, 'sfw_hidden_check', None)
+        if callable(check):
+            try:
+                return bool(check(appid))
+            except Exception:
+                return True
+        backend = getattr(self.server, 'backend', None)
+        if backend is not None and hasattr(backend, 'is_sfw_hidden'):
+            try:
+                return bool(backend.is_sfw_hidden(appid))
+            except Exception:
+                return True
+        data_dir = getattr(self.server, 'data', None)
+        if data_dir is None:
+            return False
+        data_dir = Path(data_dir)
+        sp = next((p for p in (data_dir.parent / 'settings.json', data_dir / 'settings.json') if os.path.lexists(str(p))), None)
+        if sp is None:
+            return False
+        try:
+            saved = read_json(sp, raise_on_io_error=True)
+            if not isinstance(saved, dict):
+                return True
+        except (OSError, ValueError, UnicodeDecodeError):
+            return True
+        if saved.get('sfw_mode') is not True:
+            return False
+        s_aid = str(appid)
+        hidden = saved.get('sfw_hidden_appids')
+        if isinstance(hidden, list) and any(not isinstance(x, bool) and str(x) == s_aid for x in hidden):
+            return True
+        about = read_json(data_dir / 'about.json')
+        if isinstance(about, dict):
+            for k, row in about.items():
+                if (k == s_aid or k.startswith(s_aid + ':')) and isinstance(row, dict):
+                    data_row = row.get('data') if isinstance(row.get('data'), dict) else None
+                    for item in ([row, data_row] if data_row else [row]):
+                        if any(item.get(f) is True for f in ('is_adult', 'adult_only', 'is_adult_only', 'adult', 'adult_game')):
+                            return True
+                        cd = item.get('content_descriptors')
+                        ids = cd.get('ids', []) if isinstance(cd, dict) else []
+                        if isinstance(ids, list) and any(type(x) in (int, str) and str(x) in ('3', '4') for x in ids):
+                            return True
+        return False
+
     def resolve(self):
         path = urllib.parse.unquote(self.path.split('?', 1)[0])
         if (not path.startswith('/') or path.startswith('//') or re.search(r'%[0-9a-fA-F]{2}', path)
@@ -269,6 +315,10 @@ class MediaHandler(BaseHTTPRequestHandler):
         parts = path[1:].split('/')
         if any(p in ('', '.', '..') for p in parts) or parts[0] in ('hub', 'own'):
             return None
+        if parts[0] in ('media', 'hero4k') and len(parts) >= 2:
+            mm = re.match(r'^([1-9][0-9]{0,9})(?:[_\-.]|$)', parts[1])
+            if mm and self._is_sfw_hidden(int(mm.group(1))):
+                return None
         root = self.server.data.resolve()
         candidate = root.joinpath(*parts)
         try:
@@ -418,6 +468,9 @@ class MediaHandler(BaseHTTPRequestHandler):
             return
         m = re.fullmatch(r'/api/note/(\d{1,10})', self.path.split('?', 1)[0])
         if m and hasattr(self.server, 'notes'):
+            if self._is_sfw_hidden(int(m.group(1))):
+                self.send_error(404)
+                return
             try:
                 entry = self.server.notes.get_entry(m.group(1))
             except ValueError:
@@ -933,7 +986,7 @@ class Backend:
         from public_visuals import PublicVisuals
         self.customization = PublicCustomization(config.root, self.plugin._media, self.plugin._media_work_allowed, settings_lock=self.gate)
         self.themes = PublicThemes(config.app / 'pc/assets/themes', config.root)
-        self.visuals = PublicVisuals(config.root, self.plugin._media, self.plugin._media_work_allowed)
+        self.visuals = PublicVisuals(config.root, self.plugin._media, self.plugin._media_work_allowed, sfw_hidden_fn=self.is_sfw_hidden)
         self.PUBLIC = self.PUBLIC | self.customization.METHODS | self.themes.METHODS | self.visuals.METHODS
         self.PUBLIC |= self.preferences.METHODS
         target = config.data / 'icons'
@@ -941,6 +994,37 @@ class Backend:
         for file in (config.plugin / 'assets/icons').glob('*.svg'):
             shutil.copyfile(file, target / file.name)
         seed_game_icons(config.app / 'pc/assets/game_icons', config.data)
+
+    def is_sfw_hidden(self, appid):
+        """Thread-safe, lock-hierarchy-safe SFW check for visuals, media HTTP and notes."""
+        from sfw import is_adult_game, valid_appid
+        if not valid_appid(appid):
+            return False
+        aid = int(appid)
+        settings_path = self.config.root / 'settings.json'
+        try:
+            saved = read_json(settings_path, raise_on_io_error=True)
+            if not isinstance(saved, dict):
+                raise ValueError('Malformed settings.json')
+        except (OSError, ValueError, UnicodeDecodeError):
+            cached = getattr(self.plugin, '_last_sfw_snapshot', None)
+            if cached is not None:
+                if cached[0] is not True:
+                    return False
+                saved = {'sfw_mode': True, 'sfw_hidden_appids': list(cached[1])}
+            else:
+                return True
+        if saved.get('sfw_mode') is not True:
+            return False
+        if is_adult_game(aid, {}, saved):
+            return True
+        about = read_json(self.config.data / 'about.json')
+        if isinstance(about, dict):
+            s_aid = str(aid)
+            if any(is_adult_game(aid, row, saved) for k, row in about.items()
+                   if k == s_aid or k.startswith(s_aid + ':')):
+                return True
+        return False
 
     def call(self, method, args, internal=False):
         if not isinstance(args, list) or len(args) > 8 or (not internal and method not in self.PUBLIC):
@@ -1257,6 +1341,7 @@ def _serve_locked(config, stop_event=None):
         backend.stop_event = stop_event
         from resume_notes import ResumeNotes as _ResumeNotes
         server.notes = _ResumeNotes(str(config.data / 'resume_notes.json'))
+        server.sfw_hidden_check = backend.is_sfw_hidden
         server.screenshot_provider = lambda appid: backend.call('get_universal_screenshot', [appid])
         from public_theme_cdp import ThemeInjector
         theme_injector = ThemeInjector(config, backend)

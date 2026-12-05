@@ -441,6 +441,94 @@ class LiveTrophyToastTests(unittest.TestCase):
                 finally:
                     watcher.stop()
 
+    def test_sfw_mode_suppresses_hidden_game_toasts_sound_and_overlay(self):
+        """Regression (VERIFY-R14 #3): TrophyWatcher suppresses hidden 18+ pack & linked emulator unlocks under sfw_mode."""
+        import trophy_watcher as tw
+
+        with tempfile.TemporaryDirectory(prefix="toast_sfw_") as td:
+            root = Path(td)
+            data = root / "data"
+            tdir = data / "trophies"
+            tdir.mkdir(parents=True)
+            (root / "settings.json").write_text(json.dumps({
+                "sfw_mode": True,
+                "sfw_hidden_appids": [777010, 2900000777],
+            }), encoding="utf-8")
+            (data / "non_steam_links.json").write_text(json.dumps({
+                "2900000777": {"emulator": "rpcs3", "title_id": "NPWR00999_00"},
+            }), encoding="utf-8")
+            (data / "trophy_sound.wav").write_bytes(b"RIFF\x24\x00\x00\x00WAVEfmt ")
+
+            # Hidden local pack 777010 + visible pack 3100001
+            (tdir / "777010.json").write_text(json.dumps({
+                "title": {"en": "Secret Adult Game"},
+                "items": [
+                    {"id": "1", "name": {"en": "Old 1"}, "grade": "bronze"},
+                    {"id": "2", "name": {"en": "Explicit Trophy"}, "grade": "gold"},
+                ],
+            }), encoding="utf-8")
+            (tdir / "777010.log").write_text("1\t1700000001\n", encoding="utf-8")
+
+            (tdir / "3100001.json").write_text(json.dumps({
+                "title": {"en": "Safe Adventure"},
+                "items": [
+                    {"id": "1", "name": {"en": "Old Safe"}, "grade": "bronze"},
+                    {"id": "2", "name": {"en": "Safe Gold"}, "grade": "gold"},
+                ],
+            }), encoding="utf-8")
+            (tdir / "3100001.log").write_text("1\t1700000001\n", encoding="utf-8")
+
+            # Hidden linked RPCS3 game
+            rpcs3_root = root / "rpcs3_trophies"
+            npwr = rpcs3_root / "NPWR00999_00"
+            npwr.mkdir(parents=True)
+            (npwr / "TROPCONF.SFM").write_text(
+                '<trophyconf><title-name>Hidden PS3</title-name>'
+                '<trophy id="000" hidden="no" ttype="B"><name>Old</name><detail>Old</detail></trophy>'
+                '<trophy id="001" hidden="no" ttype="G"><name>Secret PS3</name><detail>Secret</detail></trophy>'
+                '</trophyconf>',
+                encoding="utf-8",
+            )
+            (npwr / "TROPUSR.DAT").write_bytes(_build_tropusr([(0, True, 1700000001), (1, False, 0)]))
+
+            got: list[dict] = []
+            played: list[Path] = []
+            win_shown: list[tuple[dict, str]] = []
+            watcher = tw.TrophyWatcher(
+                data,
+                rpcs3_roots=[rpcs3_root],
+                shadps4_roots=[],
+                sound_enabled=True,
+                toast_enabled=True,
+                win_overlay_enabled=True,
+                on_toast=lambda ev: got.append(ev),
+                play_fn=lambda p: (played.append(p), True)[1],
+                win_toast_fn=lambda ev, hdr: (win_shown.append((ev, hdr)), True)[1],
+                poll_interval=0.1,
+            )
+            watcher.start()
+            try:
+                time.sleep(0.25)
+                # Unlock in BOTH hidden games (pack + linked RPCS3)
+                with open(tdir / "777010.log", "a", encoding="utf-8") as fh:
+                    fh.write("2\t1700000002\n")
+                (npwr / "TROPUSR.DAT").write_bytes(_build_tropusr([(0, True, 1700000001), (1, True, 1700000002)]))
+                time.sleep(0.4)
+                self.assertEqual(got, [], f"Hidden games leaked toasts: {got}")
+                self.assertEqual(watcher.pop_toasts(), [])
+                self.assertEqual(played, [])
+                self.assertEqual(win_shown, [])
+
+                # Now unlock in visible game -> MUST fire normally!
+                with open(tdir / "3100001.log", "a", encoding="utf-8") as fh:
+                    fh.write("2\t1700000003\n")
+                self.assertTrue(_wait_until(lambda: len(got) >= 1, timeout=3.0))
+                self.assertEqual([ev["name"] for ev in got], ["Safe Gold"])
+                self.assertEqual(len(played), 1)
+                self.assertEqual(len(win_shown), 1)
+            finally:
+                watcher.stop()
+
 
 if __name__ == "__main__":
     unittest.main()

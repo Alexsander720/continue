@@ -153,6 +153,7 @@ const pcHeroCache = new Map(), pcHeroTimers = new Set(), pcHeroOriginals = new M
 function hero4k(src) {
   const match = HERO_RE.exec(src); if (!match) return null;
   const appid = Number(match[1]);
+  if (typeof sfwSuppressed === 'function' && sfwSuppressed(appid, null, typeof pluginSettings === 'object' ? pluginSettings : null)) return null;
   if (pcHeroCache.has(appid)) return pcHeroCache.get(appid) || null;
   pcHeroCache.set(appid, false);
   const probe = async remaining => {
