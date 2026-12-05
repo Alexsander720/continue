@@ -525,6 +525,31 @@ class GetCardIntegrationTests(unittest.TestCase):
         retrieved = self._run(asyncio.wait_for(plugin.get_resume_note(367520), 5))
         self.assertIsNone(retrieved)
 
+    def test_set_resume_note_entry_clear_returns_empty_dict_and_error_on_write_failure(self):
+        plugin = _make_plugin(self._tmp.name)
+        self._run(plugin._main())
+        saved = self._run(asyncio.wait_for(plugin.set_resume_note(367520, "boss tip", "LB parry"), 5))
+        self.assertIsInstance(saved, dict)
+        self.assertEqual(saved["note"], "boss tip")
+        self.assertEqual(saved["controls"], "LB parry")
+        cleared = self._run(asyncio.wait_for(plugin.set_resume_note(367520, "", ""), 5))
+        self.assertEqual(cleared, {"note": "", "controls": "", "updated_at": None})
+        self.assertEqual(
+            self._run(asyncio.wait_for(plugin.get_resume_entry(367520), 5)),
+            {"note": "", "controls": "", "updated_at": None},
+        )
+        # Simulated PermissionError on write must return {"error": "write_failed"} so NoteEditor preserves draft
+        orig_set_entry = plugin._resume_notes.set_entry
+        def _boom(*a, **kw):
+            raise PermissionError("locked")
+        plugin._resume_notes.set_entry = _boom
+        try:
+            err = self._run(asyncio.wait_for(plugin.set_resume_note(367520, "keep draft", "RB"), 5))
+            self.assertIsInstance(err, dict)
+            self.assertEqual(err.get("error"), "write_failed")
+        finally:
+            plugin._resume_notes.set_entry = orig_set_entry
+
     def test_universal_facts_toggle_is_valid_setting(self):
         plugin = _make_plugin(self._tmp.name)
         self._run(plugin._main())

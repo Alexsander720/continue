@@ -935,22 +935,73 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   }
   unmountHooks();
 
-  // 15. Regression (VERIFY-R16 #5): NoteEditor.save & clear must NOT close editor or drop draft text on set_resume_note failure
+  // 15. Regression (VERIFY-R16 #5 + VERIFY-R17 #1): NoteEditor Save -> Clear -> Edit empty -> Save succeeds cleanly on real empty-dict contract, while write failure ({error:'write_failed'} / null) keeps editor open and preserves draft
   let noteSourceNotified = 0;
   const noteSrcSpy = () => { noteSourceNotified++; };
   E.sourceListeners.add(noteSrcSpy);
+  let liveEntry = { note: 'Existing note', controls: 'RB attack', updated_at: 1700000000 };
+  let failWriteMode = null;
   rpcHandler = (method, args) => {
-    if (method === 'get_resume_entry') return { note: 'Existing note', controls: 'RB attack', updated_at: 1700000000 };
-    if (method === 'set_resume_note') return null; // simulated PermissionError / write failure
+    if (method === 'get_resume_entry') return { ...liveEntry };
+    if (method === 'set_resume_note') {
+      if (failWriteMode === 'null') return null;
+      if (failWriteMode === 'err') return { error: 'write_failed' };
+      const n = String(args[1] || '').trim();
+      const c = String(args[2] || '').trim();
+      liveEntry = (n || c) ? { note: n, controls: c, updated_at: 1700000001 } : { note: '', controls: '', updated_at: null };
+      return { ...liveEntry };
+    }
     return {};
   };
   resetHooks();
   renderTree(E.NoteEditor, { appid: 367520, pcStyle: true, text: E.psText });
   await flush();
   let neTree = renderTree(E.NoteEditor, { appid: 367520, pcStyle: true, text: E.psText });
-  const editNoteBtn = findAll(neTree, n => n.props?.role === 'button' && textOf(n) === E.PC_SETTINGS_TEXT.en.note_edit)[0];
-  if (!editNoteBtn) throw new Error('NoteEditor edit button not found');
-  editNoteBtn.props.onClick();
+  // 15a: Normal Clear button must delete note, fire sourceListeners, and show ZERO alerts
+  const clearNoteBtn = findAll(neTree, n => n.props?.role === 'button' && textOf(n) === E.PC_SETTINGS_TEXT.en.note_clear)[0];
+  if (!clearNoteBtn) throw new Error('NoteEditor clear button not found');
+  await clearNoteBtn.props.onClick();
+  await flush();
+  neTree = renderTree(E.NoteEditor, { appid: 367520, pcStyle: true, text: E.psText });
+  if (findAll(neTree, n => n.props?.role === 'alert').length !== 0) {
+    throw new Error('NoteEditor.clear showed false alert on normal clear');
+  }
+  if (textOf(neTree).includes('Existing note')) {
+    throw new Error('NoteEditor.clear left deleted note visible in UI');
+  }
+  if (noteSourceNotified !== 1) {
+    throw new Error('NoteEditor.clear did not notify sourceListeners: ' + noteSourceNotified);
+  }
+  // 15b: Add -> Save -> Edit -> erase text -> Save (empty save must close editor cleanly with 0 alerts)
+  const addNoteBtn15 = findAll(neTree, n => n.props?.role === 'button' && textOf(n) === E.PC_SETTINGS_TEXT.en.note_add)[0];
+  if (!addNoteBtn15) throw new Error('NoteEditor Add button not found after clear');
+  addNoteBtn15.props.onClick();
+  neTree = renderTree(E.NoteEditor, { appid: 367520, pcStyle: true, text: E.psText });
+  let neAreas15 = findAll(neTree, n => n.type === 'textarea');
+  neAreas15[0].props.onChange({ target: { value: 'Temp note' } });
+  neTree = renderTree(E.NoteEditor, { appid: 367520, pcStyle: true, text: E.psText });
+  await findAll(neTree, n => n.props?.role === 'button' && textOf(n) === E.PC_SETTINGS_TEXT.en.note_save)[0].props.onClick();
+  await flush();
+  neTree = renderTree(E.NoteEditor, { appid: 367520, pcStyle: true, text: E.psText });
+  findAll(neTree, n => n.props?.role === 'button' && textOf(n) === E.PC_SETTINGS_TEXT.en.note_edit)[0].props.onClick();
+  neTree = renderTree(E.NoteEditor, { appid: 367520, pcStyle: true, text: E.psText });
+  neAreas15 = findAll(neTree, n => n.type === 'textarea');
+  neAreas15[0].props.onChange({ target: { value: '' } });
+  neAreas15[1].props.onChange({ target: { value: '' } });
+  neTree = renderTree(E.NoteEditor, { appid: 367520, pcStyle: true, text: E.psText });
+  await findAll(neTree, n => n.props?.role === 'button' && textOf(n) === E.PC_SETTINGS_TEXT.en.note_save)[0].props.onClick();
+  await flush();
+  neTree = renderTree(E.NoteEditor, { appid: 367520, pcStyle: true, text: E.psText });
+  if (findAll(neTree, n => n.type === 'textarea').length !== 0) {
+    throw new Error('NoteEditor stayed stuck open after saving empty note');
+  }
+  if (findAll(neTree, n => n.props?.role === 'alert').length !== 0) {
+    throw new Error('NoteEditor showed false alert after saving empty note');
+  }
+  // 15c: Simulated write failure ({error:'write_failed'}) must keep editor open, preserve draft, show alert, skip sourceListeners
+  const notifiedBeforeFail = noteSourceNotified;
+  failWriteMode = 'err';
+  findAll(neTree, n => n.props?.role === 'button' && textOf(n) === E.PC_SETTINGS_TEXT.en.note_add)[0].props.onClick();
   neTree = renderTree(E.NoteEditor, { appid: 367520, pcStyle: true, text: E.psText });
   const noteAreas = findAll(neTree, n => n.type === 'textarea');
   if (noteAreas.length !== 2) throw new Error('Expected 2 textareas in NoteEditor, got ' + noteAreas.length);
@@ -969,7 +1020,7 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
     throw new Error('NoteEditor mutated/lost draft text on failed save');
   }
   if (postFailAlerts.length === 0) throw new Error('NoteEditor did not render role="alert" on failed save');
-  if (noteSourceNotified !== 0) throw new Error('NoteEditor fired sourceListeners on failed save');
+  if (noteSourceNotified !== notifiedBeforeFail) throw new Error('NoteEditor fired sourceListeners on failed save');
   unmountHooks();
 
   // 16. Regression (VERIFY-R16 #8): MusicPicker localizes theme_file_busy (no raw code) & CardLayoutEditor skips sourceListeners when update returns false
