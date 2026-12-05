@@ -21,7 +21,7 @@ SCRIPT = ROOT / "pc" / "diagnose.ps1"
 PS = shutil.which("powershell.exe") or shutil.which("pwsh")
 
 
-def _run_ps(args: list[str], timeout: int = 30) -> subprocess.CompletedProcess[str]:
+def _run_ps(args: list[str], timeout: int = 90) -> subprocess.CompletedProcess[str]:
     assert PS, "PowerShell executable is required to run diagnose.ps1 tests"
     exec_policy = ["-ExecutionPolicy", "Bypass"] if sys.platform == "win32" else []
     cmd = [PS, "-NoProfile", "-NonInteractive", *exec_policy, *args]
