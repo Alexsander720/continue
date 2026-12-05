@@ -220,8 +220,6 @@ class TrophyWatcher:
             want_toast = self.toast_enabled
             want_sound = self.sound_enabled
             want_win = self.win_overlay_enabled
-            if want_toast:
-                self._toasts.append((time.monotonic(), clean_event))
         if play_audio and want_sound:
             sound = find_steam_toast_sound(self.data_dir)
             if sound is not None:
@@ -229,11 +227,16 @@ class TrophyWatcher:
                     self.play_fn(sound)
                 except Exception:
                     pass
+        win_ok = False
         if show_win and want_toast and want_win:
             try:
-                self.win_toast_fn(clean_event, header)
+                win_ok = bool(self.win_toast_fn(clean_event, header))
             except Exception:
-                pass
+                win_ok = False
+        clean_event["win_shown"] = win_ok
+        if want_toast:
+            with self._lock:
+                self._toasts.append((time.monotonic(), clean_event))
         if self.on_toast is not None:
             try:
                 self.on_toast(clean_event)
@@ -273,9 +276,6 @@ class TrophyWatcher:
             "header": header,
             "unlocked_at": int(time.time()),
         }
-        if enqueue:
-            with self._lock:
-                self._toasts.append((time.monotonic(), ev))
         if force_sound:
             sound = find_steam_toast_sound(self.data_dir)
             if sound is not None:
@@ -283,11 +283,16 @@ class TrophyWatcher:
                     self.play_fn(sound)
                 except Exception:
                     pass
+        win_ok = False
         if force_win:
             try:
-                self.win_toast_fn(ev, header)
+                win_ok = bool(self.win_toast_fn(ev, header))
             except Exception:
-                pass
+                win_ok = False
+        ev["win_shown"] = win_ok
+        if enqueue:
+            with self._lock:
+                self._toasts.append((time.monotonic(), ev))
         if self.on_toast is not None:
             try:
                 self.on_toast(ev)

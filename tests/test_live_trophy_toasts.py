@@ -261,21 +261,28 @@ class LiveTrophyToastTests(unittest.TestCase):
                         res = asyncio.run(plugin.test_trophy_toast())
                         self.assertTrue(res["ok"])
                         self.assertEqual(res["toast"]["id"], "test_trophy")
+                        self.assertFalse(res["toast"]["win_shown"])
                         self.assertEqual(asyncio.run(plugin.poll_trophy_toasts()), [])
 
-                        # Manually enqueue an event and verify poll_trophy_toasts drains it
+                        # Manually enqueue an event with simulated Win32 overlay success -> win_shown=True
+                        plugin._trophy_watcher.win_toast_fn = lambda ev, hdr: True
                         plugin._trophy_watcher._enqueue_toast(
                             {"id": "42", "name": "Boss Clear", "desc": "Nice!", "grade": "platinum", "source": "pack"},
-                            play_audio=False, show_win=False,
+                            play_audio=False, show_win=True,
                         )
                         polled = asyncio.run(plugin.poll_trophy_toasts())
                         self.assertEqual(len(polled), 1)
                         self.assertEqual(polled[0]["name"], "Boss Clear")
+                        self.assertTrue(polled[0]["win_shown"])
                         self.assertEqual(asyncio.run(plugin.poll_trophy_toasts()), [])
 
-                        # Disabling both toast & sound stops background watcher cleanly
+                        # Disabling toast stops background watcher cleanly and suppresses test_trophy_toast (VERIFY-R10 #8)
                         asyncio.run(plugin.set_setting("trophy_toast_enabled", False))
                         self.assertIsNone(plugin._trophy_watcher)
+                        res_off = asyncio.run(plugin.test_trophy_toast())
+                        self.assertTrue(res_off["ok"])
+                        self.assertIsNone(res_off["toast"])
+                        self.assertTrue(res_off.get("disabled"))
                     finally:
                         asyncio.run(plugin._unload())
             finally:

@@ -1252,19 +1252,23 @@ class Plugin:
         try:
             import trophy_watcher
             s = await self.get_settings()
+            toast_on = s.get("trophy_toast_enabled", True) is not False
+            sound_on = s.get("trophy_sound_enabled") is True
+            if not toast_on:
+                return {"ok": True, "toast": None, "disabled": True}
             tw = getattr(self, "_trophy_watcher", None)
             if tw is None:
                 tw = trophy_watcher.TrophyWatcher(
                     DATA,
-                    sound_enabled=s.get("trophy_sound_enabled") is True,
-                    toast_enabled=s.get("trophy_toast_enabled", True) is not False,
+                    sound_enabled=sound_on,
+                    toast_enabled=True,
                 )
                 self._trophy_watcher = tw
             ev = await asyncio.get_running_loop().run_in_executor(
                 None,
                 lambda: tw.emit_test_toast(
-                    force_sound=s.get("trophy_sound_enabled") is True,
-                    force_win=s.get("trophy_toast_enabled", True) is not False,
+                    force_sound=sound_on,
+                    force_win=True,
                     enqueue=False,
                 ),
             )
@@ -1325,7 +1329,7 @@ class Plugin:
             roots = await asyncio.get_running_loop().run_in_executor(
                 None, lambda: emulator_saves.load_custom_emu_roots(DATA)
             )
-            return {"ok": True, "count": len(roots), "names": [p.name or str(p) for p in roots]}
+            return {"ok": True, "count": len(roots), "names": [emulator_saves.safe_root_label(p) for p in roots]}
         except (ValueError, TypeError, OSError):
             return {"ok": False, "error": "read_failed"}
 
@@ -1340,7 +1344,10 @@ class Plugin:
             return await asyncio.get_running_loop().run_in_executor(
                 None, lambda: emulator_saves.save_custom_emu_roots(DATA, roots, append=bool(append))
             )
-        except (ValueError, TypeError, OSError):
+        except ValueError as exc:
+            err = "limit_reached" if "limit" in str(exc).lower() else "save_failed"
+            return {"ok": False, "error": err}
+        except (TypeError, OSError):
             return {"ok": False, "error": "save_failed"}
 
     async def get_resume_note(self, appid):

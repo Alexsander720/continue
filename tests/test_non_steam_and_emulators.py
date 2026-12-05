@@ -277,11 +277,26 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
             (custom_saves / "A1B2C3D4E5F60001" / "0").mkdir(parents=True)
             (custom_saves / "A1B2C3D4E5F60001" / "0" / "slot1.bin").write_bytes(b"DATA")
             (custom_data / "custom_emu_roots.json").write_text(json.dumps([str(custom_saves)]), encoding="utf-8")
-            res_custom = es.read_emulator_save("custom", title_id="A1B2C3D4E5F60001", data_dir=custom_data)
+            with mock.patch.dict(os.environ, {"CONTINUE_LANG": "en"}):
+                res_custom = es.read_emulator_save("custom", title_id="A1B2C3D4E5F60001", data_dir=custom_data)
             self.assertIsNotNone(res_custom)
             self.assertEqual(res_custom["sub"], "Custom Emulator")
             self.assertEqual(res_custom["save"]["progress"]["slot_count"], 1)
             self.assertNotIn(td, json.dumps(res_custom))
+            # Regression (VERIFY-R10 #7): custom emulator label & sub localize in all 7 languages
+            for lg, expected_lbl in (
+                ("ru", "Свой эмулятор"),
+                ("uk", "Власний емулятор"),
+                ("de", "Eigener Emulator"),
+                ("es", "Emulador personalizado"),
+                ("pt-br", "Emulador personalizado"),
+                ("zh-cn", "自定义模拟器"),
+                ("en", "Custom Emulator"),
+            ):
+                with mock.patch.dict(os.environ, {"CONTINUE_LANG": lg}):
+                    res_lg = es.read_emulator_save("custom", title_id="A1B2C3D4E5F60001", data_dir=custom_data)
+                self.assertEqual(res_lg["sub"], expected_lbl)
+                self.assertEqual(res_lg["facts"][0]["value"], expected_lbl)
             # Corrupt custom_emu_roots.json fails closed
             (custom_data / "custom_emu_roots.json").write_text("{bad json", encoding="utf-8")
             self.assertEqual(es.load_custom_emu_roots(custom_data), [])
@@ -410,6 +425,47 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
             all_saved = nsr.load_user_links(conc_links_dir)
             self.assertEqual(len(all_saved), 24, f"Lost concurrent user links: {len(all_saved)}/24")
 
+            # Regression (VERIFY-R10 #5 & #6b): 17th custom root raises ValueError (no silent drop),
+            # case-insensitive Windows path deduplication avoids doubled slot counts, and UNC share
+            # roots never leak server/share names in safe_root_label().
+            lim_data = root / "custom_limit_data"
+            lim_dirs = []
+            for idx in range(17):
+                d = root / f"croot_{idx:02d}"
+                d.mkdir()
+                lim_dirs.append(str(d))
+            with self.assertRaises(ValueError):
+                es.save_custom_emu_roots(lim_data, lim_dirs)
+            saved16 = es.save_custom_emu_roots(lim_data, lim_dirs[:16])
+            self.assertEqual(saved16["count"], 16)
+            # Re-appending an existing folder is an idempotent no-op, while a 17th distinct folder raises
+            idem16 = es.save_custom_emu_roots(lim_data, [lim_dirs[0]], append=True)
+            self.assertEqual(idem16["count"], 16)
+            with self.assertRaises(ValueError):
+                es.save_custom_emu_roots(lim_data, [lim_dirs[16]], append=True)
+
+            if sys.platform == "win32":
+                case_data = root / "case_dedupe_data"
+                case_dir = root / "CaseSaveDir"
+                slot_dir = case_dir / "F1E2D3C4B5A60001"
+                slot_dir.mkdir(parents=True)
+                (slot_dir / "save0.bin").write_bytes(b"DATA")
+                low_p = str(case_dir).lower()
+                up_p = str(case_dir).upper()
+                deduped = es.save_custom_emu_roots(case_data, [low_p, up_p])
+                self.assertEqual(deduped["count"], 1)
+                deduped_app = es.save_custom_emu_roots(case_data, [up_p], append=True)
+                self.assertEqual(deduped_app["count"], 1)
+                res_case = es.read_emulator_save("custom", title_id="F1E2D3C4B5A60001", data_dir=case_data)
+                self.assertIsNotNone(res_case)
+                self.assertEqual(res_case["save"]["progress"]["slot_count"], 1)
+
+            unc_lbl = es.safe_root_label(r"\\NAS-PRIVATE\JohnSmith_Saves")
+            self.assertEqual(unc_lbl, "network-share")
+            self.assertNotIn("NAS-PRIVATE", unc_lbl)
+            self.assertNotIn("JohnSmith", unc_lbl)
+            self.assertEqual(es.safe_root_label(r"\\NAS-PRIVATE\JohnSmith_Saves\EmuFolder"), "EmuFolder")
+
     def test_plugin_rpc_and_get_card_non_steam_routing(self):
         plugin_dir = ROOT / "plugin"
         if str(plugin_dir) not in sys.path:
@@ -483,10 +539,23 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                         2900000105, {"emulator": "custom", "title_id": "A1B2C3D4E5F60001"}
                     )
                     self.assertTrue(saved_c["ok"])
-                    card_c = await plugin.get_card(2900000105, "Custom Title")
+                    with mock.patch.dict(os.environ, {"CONTINUE_LANG": "en"}):
+                        card_c = await plugin.get_card(2900000105, "Custom Title")
                     self.assertEqual(card_c["progress_state"], "ready")
                     self.assertEqual(card_c["block"]["sub"], "Custom Emulator")
                     self.assertNotIn(td, json.dumps(card_c))
+                    with mock.patch.dict(os.environ, {"CONTINUE_LANG": "ru"}):
+                        card_c_ru = await plugin.get_card(2900000105, "Custom Title")
+                    self.assertEqual(card_c_ru["block"]["sub"], "Свой эмулятор")
+                    # Limit exceeded returns explicit error='limit_reached'
+                    many_dirs = []
+                    for i in range(17):
+                        md = temporary / f"rpc_croot_{i:02d}"
+                        md.mkdir()
+                        many_dirs.append(str(md))
+                    lim_rpc = await plugin.set_custom_emu_roots(many_dirs)
+                    self.assertFalse(lim_rpc["ok"])
+                    self.assertEqual(lim_rpc["error"], "limit_reached")
 
                     # Frontend UI wiring & zero innerHTML guard for NonSteamAndCommunityControls
                     idx_src = (ROOT / "plugin" / "dist" / "index.js").read_text(encoding="utf-8")

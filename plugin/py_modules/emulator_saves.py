@@ -36,7 +36,7 @@ _MAX_DIR_SCAN = 256
 _MAX_FIELD_CHARS = 180
 _MAX_CUSTOM_ROOTS_BYTES = 64 * 1024
 _MAX_CUSTOM_ROOTS = 16
-_CUSTOM_ROOTS_LOCK = threading.Lock()
+_CUSTOM_ROOTS_LOCK = threading.RLock()
 _CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
 _EMU_DISPLAY_NAMES = {
@@ -48,6 +48,31 @@ _EMU_DISPLAY_NAMES = {
     "retroarch": "RetroArch",
     "custom": "Custom Emulator",
 }
+
+
+def _path_key(p: Path | str) -> str:
+    return os.path.normcase(os.path.normpath(str(p)))
+
+
+def safe_root_label(p: Path | str) -> str:
+    """Return a privacy-safe basename for a root folder, never exposing full/UNC paths."""
+    path_obj = Path(p)
+    name = path_obj.name
+    if name:
+        return name
+    raw = str(path_obj).strip()
+    if raw.startswith("\\\\") or raw.startswith("//"):
+        return "network-share"
+    drive = path_obj.drive
+    if drive and len(drive) == 2 and drive[1] == ":":
+        return drive
+    return "root"
+
+
+def _emu_display_name(emulator: str) -> str:
+    if emulator == "custom":
+        return t("emu_custom_name")
+    return _EMU_DISPLAY_NAMES.get(emulator, emulator.upper())
 
 
 def _clean_text(raw: Any, limit: int = _MAX_FIELD_CHARS) -> str:
@@ -115,30 +140,42 @@ def load_custom_emu_roots(data_dir: Optional[Path | str]) -> list[Path]:
     """Read optional user-configured custom emulator save folders from DATA/custom_emu_roots.json."""
     if data_dir is None:
         return []
-    root = Path(data_dir)
-    cfg = root / "custom_emu_roots.json"
-    if _is_unsafe_path(cfg, root) or not cfg.is_file():
-        return []
-    try:
-        raw = json.loads(bounded_read_bytes(cfg, max_bytes=_MAX_CUSTOM_ROOTS_BYTES).decode("utf-8"))
-    except (OSError, ValueError, UnicodeDecodeError):
-        return []
-    entries = raw.get("roots") if isinstance(raw, dict) else raw
-    if not isinstance(entries, list):
-        return []
-    out: list[Path] = []
-    for item in entries[:_MAX_CUSTOM_ROOTS]:
-        if isinstance(item, str) and item.strip() and "\x00" not in item:
-            out.append(Path(item.strip()))
-        elif isinstance(item, dict) and isinstance(item.get("path"), str) and item["path"].strip() and "\x00" not in item["path"]:
-            out.append(Path(item["path"].strip()))
-    return out
+    with _CUSTOM_ROOTS_LOCK:
+        root = Path(data_dir)
+        cfg = root / "custom_emu_roots.json"
+        if _is_unsafe_path(cfg, root) or not cfg.is_file():
+            return []
+        try:
+            raw = json.loads(bounded_read_bytes(cfg, max_bytes=_MAX_CUSTOM_ROOTS_BYTES).decode("utf-8"))
+        except (OSError, ValueError, UnicodeDecodeError):
+            return []
+        entries = raw.get("roots") if isinstance(raw, dict) else raw
+        if not isinstance(entries, list):
+            return []
+        out: list[Path] = []
+        seen: set[str] = set()
+        for item in entries[:_MAX_CUSTOM_ROOTS]:
+            cand_str = ""
+            if isinstance(item, str) and item.strip() and "\x00" not in item:
+                cand_str = item.strip()
+            elif isinstance(item, dict) and isinstance(item.get("path"), str) and item["path"].strip() and "\x00" not in item["path"]:
+                cand_str = item["path"].strip()
+            if not cand_str:
+                continue
+            p = Path(cand_str)
+            key = _path_key(p)
+            if key not in seen:
+                seen.add(key)
+                out.append(p)
+        return out
 
 
 def save_custom_emu_roots(data_dir: Path | str, roots: Any, *, append: bool = False) -> dict[str, Any]:
     """Validate and atomically persist user-configured custom emulator save roots."""
     if not isinstance(roots, list):
         raise ValueError("roots must be a list")
+    if len(roots) > 64:
+        raise ValueError("Custom root limit reached")
     root = Path(data_dir)
     if _is_unsafe_path(root):
         raise ValueError("Unsafe data directory")
@@ -148,7 +185,7 @@ def save_custom_emu_roots(data_dir: Path | str, roots: Any, *, append: bool = Fa
         raise ValueError("Unsafe config path")
     clean: list[str] = []
     seen: set[str] = set()
-    for item in roots[:_MAX_CUSTOM_ROOTS]:
+    for item in roots:
         if not isinstance(item, str):
             raise ValueError("Invalid path entry")
         if "\x00" in item or "\n" in item or "\r" in item or len(item) > 400:
@@ -159,20 +196,31 @@ def save_custom_emu_roots(data_dir: Path | str, roots: Any, *, append: bool = Fa
         p = Path(s)
         if ".." in p.parts or not p.is_absolute() or _is_unsafe_path(p) or not p.is_dir():
             raise ValueError("Path must be an existing absolute non-symlink directory")
-        key = str(p)
+        key = _path_key(p)
         if key not in seen:
             seen.add(key)
-            clean.append(key)
+            clean.append(str(p))
+    if len(clean) > _MAX_CUSTOM_ROOTS:
+        raise ValueError("Custom root limit reached")
     with _CUSTOM_ROOTS_LOCK:
         final = list(clean)
         if append:
             existing = [str(p) for p in load_custom_emu_roots(root) if not _is_unsafe_path(p) and p.is_dir()]
             merged: list[str] = []
             mseen: set[str] = set()
-            for entry in existing + clean:
-                if entry not in mseen and len(merged) < _MAX_CUSTOM_ROOTS:
-                    mseen.add(entry)
+            for entry in existing:
+                ek = _path_key(entry)
+                if ek not in mseen and len(merged) < _MAX_CUSTOM_ROOTS:
+                    mseen.add(ek)
                     merged.append(entry)
+            for entry in clean:
+                ek = _path_key(entry)
+                if ek in mseen:
+                    continue
+                if len(merged) >= _MAX_CUSTOM_ROOTS:
+                    raise ValueError("Custom root limit reached")
+                mseen.add(ek)
+                merged.append(entry)
             final = merged
         payload = json.dumps({"roots": final}, ensure_ascii=False, indent=2).encode("utf-8")
         fd, tmp_name = tempfile.mkstemp(prefix=".custom_emu_roots.", suffix=".tmp", dir=str(root))
@@ -197,7 +245,7 @@ def save_custom_emu_roots(data_dir: Path | str, roots: Any, *, append: bool = Fa
             except OSError:
                 pass
             raise
-    return {"ok": True, "count": len(final), "names": [Path(x).name or x for x in final]}
+    return {"ok": True, "count": len(final), "names": [safe_root_label(x) for x in final]}
 
 
 def _emu_save_roots(
@@ -207,7 +255,15 @@ def _emu_save_roots(
     data_dir: Optional[Path | str] = None,
 ) -> list[Path]:
     if roots_override and emulator in roots_override:
-        return [Path(p) for p in roots_override[emulator]]
+        out_ov: list[Path] = []
+        seen_ov: set[str] = set()
+        for p in roots_override[emulator]:
+            po = Path(p)
+            key = _path_key(po)
+            if key not in seen_ov:
+                seen_ov.add(key)
+                out_ov.append(po)
+        return out_ov
     env_key = f"CONTINUE_EMU_{emulator.upper()}_DIR"
     explicit = os.environ.get(env_key)
     candidates: list[Path] = []
@@ -295,7 +351,7 @@ def _emu_save_roots(
     out: list[Path] = []
     seen: set[str] = set()
     for p in candidates:
-        key = str(p)
+        key = _path_key(p)
         if key not in seen and not _is_unsafe_path(p) and p.is_dir():
             seen.add(key)
             out.append(p)
@@ -377,7 +433,7 @@ def _read_sfo_emulator(
     detail = _clean_text(sfo.get("DETAIL") or "")
     game_title = _clean_text(sfo.get("TITLE") or "")
     place = sub_title or game_title
-    emu_label = _EMU_DISPLAY_NAMES.get(emulator, emulator.upper())
+    emu_label = _emu_display_name(emulator)
     facts: list[dict[str, Any]] = [
         {"id": "emulator", "label": t("emu_platform_label"), "value": emu_label},
     ]
@@ -474,7 +530,7 @@ def _read_timestamp_emulator(
     top_mtimes = [mt for r, mt in matches if r == best_rank]
     slot_count = len(top_mtimes)
     best_mtime = max(top_mtimes)
-    emu_label = _EMU_DISPLAY_NAMES.get(emulator, emulator.upper())
+    emu_label = _emu_display_name(emulator)
     facts: list[dict[str, Any]] = [
         {"id": "emulator", "label": t("emu_platform_label"), "value": emu_label},
         {"id": "save_slots", "label": t("emu_save_slots_label"), "value": str(slot_count)},

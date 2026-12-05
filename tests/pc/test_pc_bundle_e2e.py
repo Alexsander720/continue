@@ -48,7 +48,7 @@ def test_pc_bundle_builds_passes_node_check_and_runs_e2e_ui_flows(tmp_path):
 const fs = require('fs');
 const vm = require('vm');
 
-const bundleCode = fs.readFileSync(process.argv[1], 'utf8');
+const bundleCode = fs.readFileSync(process.argv[2], 'utf8');
 
 // Minimal synchronous React + hooks runtime for headless component testing
 let hookStates = [], hookIdx = 0, effects = [], pendingCleanup = [];
@@ -119,16 +119,54 @@ const fakeFocusable = function(p) {
 };
 const reqFn = Object.assign(id => ({ Focusable: fakeFocusable }), { m: { f1: () => {} }, c: {} });
 
+const domById = new Map();
+function makeMockEl(tag) {
+  const el = {
+    tagName: String(tag || 'DIV').toUpperCase(),
+    _id: '',
+    get id() { return this._id; },
+    set id(v) { this._id = String(v || ''); if (this._id) domById.set(this._id, this); },
+    style: {},
+    attrs: {},
+    children: [],
+    parentNode: null,
+    textContent: '',
+    get firstChild() { return this.children[0] || null; },
+    setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'id') this.id = v; },
+    appendChild(c) { if (c) { c.parentNode = this; this.children.push(c); } return c; },
+    remove() {
+      if (this.parentNode) {
+        const idx = this.parentNode.children.indexOf(this);
+        if (idx >= 0) this.parentNode.children.splice(idx, 1);
+      }
+      if (this._id && domById.get(this._id) === this) domById.delete(this._id);
+    },
+  };
+  return el;
+}
+const mockHead = makeMockEl('head');
+const mockBody = makeMockEl('body');
+
 const sandbox = {
   window: {
     SP_REACT: React,
     SP_JSX: { jsx: React.createElement, jsxs: React.createElement },
     SteamClient: { URL: { ExecuteSteamURL: u => steamUrls.push(u) } },
     webpackChunksteamui: [],
-    document: { createElement: () => ({ style: {}, setAttribute() {} }), head: { appendChild() {} }, body: { appendChild() {} }, querySelector: () => null, querySelectorAll: () => [] },
+    document: {
+      createElement: tag => makeMockEl(tag),
+      createElementNS: (_ns, tag) => makeMockEl(tag),
+      getElementById: id => domById.get(id) || null,
+      head: mockHead,
+      body: mockBody,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    },
     location: { href: 'https://steamloopback.host/' },
     addEventListener() {},
     removeEventListener() {},
+    requestAnimationFrame: fn => fn(),
+    setTimeout: (fn, ms, ...args) => setTimeout(fn, Math.min(Number(ms) || 0, 10), ...args),
     __ghBridge(raw) {
       const msg = JSON.parse(raw);
       rpcLog.push(msg);
@@ -169,7 +207,7 @@ sandbox.window.webpackChunksteamui.push = ([, , fn]) => fn(reqFn);
 const tailIdx = bundleCode.lastIndexOf('})();');
 if (tailIdx < 0) throw new Error('Expected IIFE closing })();');
 const instrumented = bundleCode.slice(0, tailIdx)
-  + '\n;window.__E2E__ = { I18N, PC_SETTINGS_TEXT, PC_SETTINGS_CSS, __pcSettingsStyle, psText, t, NoteEditor, ProfileSyncControls, UpdateRow, CardLayoutEditor, CustomCardFactEditor, TekkenWavuSettings, ArtPicker, sourceListeners, LANGUAGE };\n'
+  + '\n;window.__E2E__ = { I18N, PC_SETTINGS_TEXT, PC_SETTINGS_CSS, __pcSettingsStyle, psText, t, NoteEditor, ProfileSyncControls, UpdateRow, CardLayoutEditor, CustomCardFactEditor, TekkenWavuSettings, ArtPicker, NonSteamAndCommunityControls, TrophySettingsControls, dispatchLiveTrophyToast, sourceListeners, LANGUAGE };\n'
   + bundleCode.slice(tailIdx);
 vm.runInNewContext(instrumented, sandbox);
 
@@ -525,10 +563,130 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   }
   unmountHooks();
 
+  // 10. VERIFY-R10 #5: NonSteamAndCommunityControls Custom Emulator addCustomFolder persists
+  //     emulator='custom' link, shows limit_reached error cleanly, and clearCustomFolders shows distinct status.
+  let savedLink = null;
+  let customLimitFail = false;
+  rpcHandler = (method, args) => {
+    if (method === 'get_non_steam_link') return { ok: true, link: savedLink || {}, resolved: {} };
+    if (method === 'get_custom_emu_roots') return { ok: true, count: 0, names: [] };
+    if (method === 'set_custom_emu_roots') {
+      if (customLimitFail) return { ok: false, error: 'limit_reached' };
+      const arr = Array.isArray(args[0]) ? args[0] : [];
+      return { ok: true, count: arr.length, names: arr.map(() => 'MyCustomSaves') };
+    }
+    if (method === 'set_non_steam_link') {
+      savedLink = args[1];
+      return { ok: true, appid: args[0], link: args[1] || {} };
+    }
+    return {};
+  };
+  resetHooks();
+  renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
+  await flush();
+  let nsTree = renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
+  const emuDd = findAll(nsTree, n => n.type === sandbox.window.DFL.DropdownItem)[0];
+  emuDd.props.onChange({ data: 'custom' });
+  nsTree = renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
+  await flush();
+  nsTree = renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
+  const customInput = findAll(nsTree, n => n.type === sandbox.window.DFL.TextField)[0];
+  customInput.props.onChange('C:\\Saves\\MyCustomSaves');
+  nsTree = renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
+  const addBtn = findAll(nsTree, n => n.type === sandbox.window.DFL.ButtonItem && textOf(n) === E.t('non_steam_custom_add_btn'))[0];
+  await addBtn.props.onClick();
+  await flush();
+  if (!savedLink || savedLink.emulator !== 'custom') {
+    throw new Error('addCustomFolder did not persist emulator="custom" via set_non_steam_link: ' + JSON.stringify(savedLink));
+  }
+  nsTree = renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
+  const nsStatusAfterAdd = findAll(nsTree, n => n.props?.role === 'status').map(textOf);
+  if (!nsStatusAfterAdd.includes(E.t('non_steam_saved_msg'))) {
+    throw new Error('Expected non_steam_saved_msg after addCustomFolder, got ' + JSON.stringify(nsStatusAfterAdd));
+  }
+  // Limit error surfaces non_steam_custom_dirs_limit
+  customLimitFail = true;
+  findAll(nsTree, n => n.type === sandbox.window.DFL.TextField)[0].props.onChange('C:\\Saves\\Folder17');
+  nsTree = renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
+  await findAll(nsTree, n => n.type === sandbox.window.DFL.ButtonItem && textOf(n) === E.t('non_steam_custom_add_btn'))[0].props.onClick();
+  await flush();
+  nsTree = renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
+  const nsLimitErr = findAll(nsTree, n => n.props?.role === 'alert').map(textOf);
+  if (!nsLimitErr.includes(E.t('non_steam_custom_dirs_limit'))) {
+    throw new Error('Expected non_steam_custom_dirs_limit alert, got ' + JSON.stringify(nsLimitErr));
+  }
+  // Clear custom folders shows dedicated cleared status
+  customLimitFail = false;
+  await findAll(nsTree, n => n.type === sandbox.window.DFL.ButtonItem && textOf(n) === E.t('non_steam_custom_clear_btn'))[0].props.onClick();
+  await flush();
+  nsTree = renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
+  const nsCleared = findAll(nsTree, n => n.props?.role === 'status').map(textOf);
+  if (!nsCleared.includes(E.t('non_steam_custom_cleared_msg'))) {
+    throw new Error('Expected non_steam_custom_cleared_msg, got ' + JSON.stringify(nsCleared));
+  }
+  unmountHooks();
+
+  // 11. VERIFY-R10 #8: TrophySettingsControls respects trophy_toast_enabled=false & avoids Win32+DOM double toast
+  const countDomToasts = () => (domById.get('continue-trophy-toast-host')?.children.length || 0);
+  const clearDomToasts = () => { const h = domById.get('continue-trophy-toast-host'); if (h) h.children.length = 0; };
+  clearDomToasts();
+
+  // (a) When trophy_toast_enabled=false: button is disabled and sendTest does NOT draw DOM toast
+  rpcHandler = (method) => method === 'test_trophy_toast' ? { ok: true, toast: null, disabled: true } : {};
+  resetHooks();
+  let tsTree = renderTree(E.TrophySettingsControls, { settings: { trophy_toast_enabled: false, trophy_sound_enabled: false }, update() {}, pcStyle: true });
+  const testBtnOff = findAll(tsTree, n => n.type === sandbox.window.DFL.ButtonItem && textOf(n) === E.t('trophy_test_btn'))[0];
+  if (!testBtnOff || testBtnOff.props.disabled !== true) {
+    throw new Error('Test trophy button must be disabled when trophy_toast_enabled=false');
+  }
+  await testBtnOff.props.onClick();
+  await flush();
+  if (countDomToasts() !== 0) {
+    throw new Error('DOM toast must not appear when trophy_toast_enabled=false');
+  }
+  unmountHooks();
+
+  // (b) When backend reports win_shown=true (Windows GDI overlay displayed): NO duplicate DOM toast
+  clearDomToasts();
+  rpcHandler = (method) => method === 'test_trophy_toast'
+    ? { ok: true, toast: { id: 'test_trophy', name: 'First Steps', desc: 'Ready', grade: 'gold', header: 'Trophy Unlocked', win_shown: true } }
+    : {};
+  resetHooks();
+  tsTree = renderTree(E.TrophySettingsControls, { settings: { trophy_toast_enabled: true, trophy_sound_enabled: false }, update() {}, pcStyle: true });
+  const testBtnOn = findAll(tsTree, n => n.type === sandbox.window.DFL.ButtonItem && textOf(n) === E.t('trophy_test_btn'))[0];
+  await testBtnOn.props.onClick();
+  await flush();
+  if (countDomToasts() !== 0) {
+    throw new Error('DOM toast must not duplicate native Windows Win32 overlay (win_shown=true)');
+  }
+  unmountHooks();
+
+  // (c) When win_shown=false and DFL.toaster.toast exists (Deck Gamescope): native toaster gets grade+cup, 0 DOM toasts
+  clearDomToasts();
+  const nativeToasts = [];
+  sandbox.window.DFL.toaster = { toast: payload => nativeToasts.push(payload) };
+  E.dispatchLiveTrophyToast({ name: 'First Steps', desc: 'Ready', grade: 'gold', header: 'Trophy Unlocked', win_shown: false });
+  if (nativeToasts.length !== 1 || !nativeToasts[0].title.includes('🏆') || !nativeToasts[0].title.includes('First Steps')) {
+    throw new Error('Native Decky toaster did not receive formatted grade+cup toast: ' + JSON.stringify(nativeToasts));
+  }
+  if (countDomToasts() !== 0) {
+    throw new Error('DOM toast duplicated native Decky toaster');
+  }
+  delete sandbox.window.DFL.toaster;
+
+  // (d) Fallback when win_shown=false and no DFL.toaster: exactly 1 DOM toast rendered
+  clearDomToasts();
+  E.dispatchLiveTrophyToast({ name: 'First Steps', desc: 'Ready', grade: 'gold', header: 'Trophy Unlocked', win_shown: false });
+  if (countDomToasts() !== 1) {
+    throw new Error('Expected exactly 1 fallback DOM toast, got ' + countDomToasts());
+  }
+
   console.log('PC_BUNDLE_E2E_OK');
   process.exit(0);
 })().catch(err => { console.error(err); process.exit(1); });
 """
-    proc = subprocess.run([node, "-e", probe_js, str(bundle)], capture_output=True, text=True, timeout=20)
+    probe_file = tmp_path / "pc_bundle_probe.cjs"
+    probe_file.write_text(probe_js, encoding="utf-8", newline="\n")
+    proc = subprocess.run([node, str(probe_file), str(bundle)], capture_output=True, text=True, timeout=60)
     assert proc.returncode == 0, f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
     assert "PC_BUNDLE_E2E_OK" in proc.stdout
