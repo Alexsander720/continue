@@ -204,15 +204,27 @@ class Plugin:
         return manager
 
     def _write_settings(self, settings):
-        with _settings_io_lock:
+        lock = globals().get("_settings_io_lock")
+        if lock is not None:
+            lock.acquire()
+        try:
             _atomic_json(self._settings_path(), settings)
+        finally:
+            if lock is not None:
+                lock.release()
 
-    def _load_settings_sync(self):
-        with _settings_io_lock:
+    async def get_settings(self):
+        lock = globals().get("_settings_io_lock")
+        if lock is not None:
+            lock.acquire()
+        try:
             try:
                 saved = _read_json(self._settings_path())
             except Exception:
                 saved = {}
+        finally:
+            if lock is not None:
+                lock.release()
         if not isinstance(saved, dict):
             saved = {}
         base = {**DEFAULTS, **STANDALONE_DEFAULTS} if self._is_standalone() else DEFAULTS
@@ -246,9 +258,6 @@ class Plugin:
             settings.pop("standalone", None)
         return settings
 
-    async def get_settings(self):
-        return self._load_settings_sync()
-
     # ───── «без видеозаставки» (03.10): своего выключателя у Steam нет — подставляем пустой ролик как локальную заставку ─────
     def _steam_root(self):
         from ddsaves._common import deck_home
@@ -274,7 +283,10 @@ class Plugin:
             return False
 
     async def set_setting(self, key, value):
-        with _settings_io_lock:
+        lock = globals().get("_settings_io_lock")
+        if lock is not None:
+            lock.acquire()
+        try:
             s = await self.get_settings()
             if not self._valid_setting(key, value, self._is_standalone()):
                 return s
@@ -286,6 +298,9 @@ class Plugin:
             except OSError as e:
                 decky.logger.warning("settings: %s", type(e).__name__)
                 s["write_error"] = e.strerror or type(e).__name__
+        finally:
+            if lock is not None:
+                lock.release()
         if key in ("trophy_sound_enabled", "trophy_toast_enabled"):
             self._sync_trophy_watcher(s)
         return s
@@ -334,7 +349,10 @@ class Plugin:
         appid = _appid(appid)
         if appid is None or mode not in BG_MODES:
             return None
-        with _settings_io_lock:
+        lock = globals().get("_settings_io_lock")
+        if lock is not None:
+            lock.acquire()
+        try:
             s = await self.get_settings()
             m = dict(s.get("game_bg") or {})
             if mode == "auto":
@@ -347,6 +365,9 @@ class Plugin:
             except OSError as e:
                 decky.logger.warning("game background setting: %s", e)
                 return None
+        finally:
+            if lock is not None:
+                lock.release()
         return mode
 
     async def set_game_source(self, appid, source):
@@ -354,7 +375,10 @@ class Plugin:
         appid = _appid(appid)
         if appid is None or not self._is_standalone() or source not in BG_SOURCES:
             return None
-        with _settings_io_lock:
+        lock = globals().get("_settings_io_lock")
+        if lock is not None:
+            lock.acquire()
+        try:
             settings = await self.get_settings()
             selected = dict(settings.get("game_source") or {})
             if source == settings.get("bg_source", "steam"):
@@ -367,6 +391,9 @@ class Plugin:
             except OSError as e:
                 decky.logger.warning("game source setting: %s", e)
                 return None
+        finally:
+            if lock is not None:
+                lock.release()
         return source
 
     # ───── о чём игра (Steam Store, кэш на диске: работает офлайн) ─────
