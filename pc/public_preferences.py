@@ -593,11 +593,43 @@ class PublicPreferences:
         "reset_card_preferences",
     }
 
-    def __init__(self, root, settings_lock=None):
+    def __init__(self, root, settings_lock=None, sfw_hidden_fn=None):
         # No I/O at construction.
         self.root = Path(root).resolve()
         self._settings_lock = settings_lock if settings_lock is not None else threading.RLock()
         self._path_lock = _lock_for_path(self.root / "settings.json")
+        self._sfw_hidden_fn = sfw_hidden_fn
+
+    def _is_sfw_hidden(self, appid: int) -> bool:
+        if callable(self._sfw_hidden_fn):
+            try:
+                return bool(self._sfw_hidden_fn(int(appid)))
+            except Exception:
+                return True
+        path = self._settings_path()
+        raw, malformed = _read_raw_settings(path)
+        if malformed:
+            return True
+        if not isinstance(raw, dict) or raw.get("sfw_mode") is not True:
+            return False
+        s_aid = str(int(appid))
+        hidden = raw.get("sfw_hidden_appids")
+        if isinstance(hidden, list) and any(not isinstance(x, bool) and str(x) == s_aid for x in hidden):
+            return True
+        for about_path in (self.root / "data" / "about.json", self.root / "about.json"):
+            about_raw, _ = _read_raw_settings(about_path)
+            if isinstance(about_raw, dict):
+                for k, row in about_raw.items():
+                    if (k == s_aid or k.startswith(s_aid + ":")) and isinstance(row, dict):
+                        data_row = row.get("data") if isinstance(row.get("data"), dict) else None
+                        for item in ([row, data_row] if data_row else [row]):
+                            if any(item.get(f) is True for f in ("is_adult", "adult_only", "is_adult_only", "adult", "adult_game")):
+                                return True
+                            cd = item.get("content_descriptors")
+                            ids = cd.get("ids", []) if isinstance(cd, dict) else []
+                            if isinstance(ids, list) and any(type(x) in (int, str) and str(x) in ("3", "4") for x in ids):
+                                return True
+        return False
 
     def call(self, method: str, args) -> Any:
         if not isinstance(args, (list, tuple)):
@@ -704,6 +736,8 @@ class PublicPreferences:
             aid = _strict_appid(appid)
         with self._settings_lock, self._path_lock:
             gsparse, games = self._snapshot()
+            if aid is not None and self._is_sfw_hidden(aid):
+                return self._readback(None, gsparse, {})
             return self._readback(aid, gsparse, games)
 
     def set_card_preference(self, appid_or_none=None, key=None, value=None) -> dict:
@@ -712,6 +746,10 @@ class PublicPreferences:
             aid = None
         else:
             aid = _strict_appid(appid_or_none)
+        if aid is not None and self._is_sfw_hidden(aid):
+            with self._settings_lock, self._path_lock:
+                gsparse, _games = self._snapshot()
+                return self._readback(None, gsparse, {})
         if value is None:
             if aid is None:
                 raise ValueError("Global preference cannot be null (use reset)")
@@ -753,6 +791,10 @@ class PublicPreferences:
             aid = None
         else:
             aid = _strict_appid(appid_or_none)
+        if aid is not None and self._is_sfw_hidden(aid):
+            with self._settings_lock, self._path_lock:
+                gsparse, _games = self._snapshot()
+                return self._readback(None, gsparse, {})
         with self._settings_lock, self._path_lock:
             raw, gsparse, games = self._snapshot_for_write()
             if aid is None:

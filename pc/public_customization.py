@@ -1361,6 +1361,11 @@ class PublicCustomization:
 
     def music_choose(self, appid: int, choice: str) -> dict:
         appid_int = _strict_appid(appid)
+        if self._is_sfw_hidden(appid_int):
+            job_id = secrets.token_hex(16)
+            with self._job_lock:
+                self._jobs[job_id] = {"done": True, "result": None, "error": "sfw_hidden"}
+            return {"job": job_id, "done": True, "result": None, "error": "sfw_hidden"}
         clean_choice = str(choice or "").strip()[:64]
 
         # Fast local choices: auto and none (no network/subprocess).

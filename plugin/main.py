@@ -492,6 +492,33 @@ class Plugin:
     def _sfw_hidden(self, appid, settings):
         return settings.get("sfw_mode") is True and self._adult_game(appid, settings)
 
+    def _has_verified_about_sfw(self, appid):
+        s_aid = str(int(appid))
+        for key, row in self._about_cache().items():
+            if (key == s_aid or key.startswith(s_aid + ":")) and isinstance(row, dict):
+                if isinstance(row.get("content_descriptors"), dict) or isinstance(row.get("is_adult"), bool):
+                    return True
+        return False
+
+    async def _sfw_hidden_verified(self, appid, settings):
+        if self._sfw_hidden(appid, settings):
+            return True
+        if settings.get("sfw_mode") is not True:
+            return False
+        aid = _appid(appid)
+        if aid is None or aid >= 0x80000000:
+            return False
+        if self._has_verified_about_sfw(aid):
+            return False
+        raw_about = await self._get_about_raw(aid)
+        if not isinstance(raw_about, dict):
+            return True
+        if is_adult_game(aid, raw_about, settings):
+            return True
+        if not (isinstance(raw_about.get("content_descriptors"), dict) or isinstance(raw_about.get("is_adult"), bool)):
+            return True
+        return False
+
     def _filter_sfw_music(self, files, settings):
         if settings.get("sfw_mode") is not True:
             return files
@@ -546,15 +573,8 @@ class Plugin:
         if appid is None or appid >= 0x80000000:
             return None
         settings = await self.get_settings()
-        if self._sfw_hidden(appid, settings):
+        if await self._sfw_hidden_verified(appid, settings):
             return None
-        if settings.get("sfw_mode") is True:
-            cache = self._about_cache()
-            has_about = any(k == str(appid) or k.startswith(str(appid) + ":") for k in cache)
-            if not has_about:
-                raw_about = await self._get_about_raw(appid)
-                if not raw_about or is_adult_game(appid, raw_about, settings):
-                    return None
         path = os.path.join(DATA, "protondb.json")
         if Plugin._pdb is None:
             try:
@@ -984,7 +1004,7 @@ class Plugin:
         appid = int(appid)
         settings = await self.get_settings()
         adult = self._adult_game(appid, settings)
-        if settings.get("sfw_mode") is True and adult:
+        if settings.get("sfw_mode") is True and (adult or await self._sfw_hidden_verified(appid, settings)):
             return {"appid": appid, "name": name, "block": None, "facts": [], "media": {},
                     "sfw_hidden": True, "adult_game": True, "bg_mode": "steam",
                     "standalone": self._is_standalone()}
@@ -1517,6 +1537,9 @@ class Plugin:
         aid = _appid(appid)
         if aid is None:
             return {"ok": False, "error": "invalid_appid"}
+        settings = await self.get_settings()
+        if await self._sfw_hidden_verified(aid, settings):
+            return {"ok": False, "error": "sfw_hidden"}
         if link is not None and not isinstance(link, dict):
             return {"ok": False, "error": "invalid_link"}
         try:
@@ -1587,7 +1610,7 @@ class Plugin:
             return {"error": "invalid_appid"} if controls is not None else None
         try:
             settings = await self.get_settings()
-            if self._sfw_hidden(appid, settings):
+            if await self._sfw_hidden_verified(appid, settings):
                 return {"error": "sfw_hidden"} if controls is not None else None
         except Exception as e:
             decky.logger.warning("resume_notes sfw check %s: %s", appid, e)
@@ -1616,7 +1639,7 @@ class Plugin:
         if appid is None:
             return {}
         settings = await self.get_settings()
-        if self._sfw_hidden(appid, settings) or settings.get('universal_steam_facts') is False:
+        if await self._sfw_hidden_verified(appid, settings) or settings.get('universal_steam_facts') is False:
             return {}
         try:
             facts = await asyncio.get_running_loop().run_in_executor(
@@ -1668,7 +1691,7 @@ class Plugin:
         if appid is None:
             return {"ok": False, "error": "invalid_appid"}
         settings = await self.get_settings()
-        if self._sfw_hidden(appid, settings):
+        if await self._sfw_hidden_verified(appid, settings):
             return {"ok": False, "error": "sfw_mode"}
         if not settings.get("universal_screenshot", True):
             return {"ok": False, "error": "disabled"}
@@ -1732,7 +1755,7 @@ class Plugin:
         if appid is None or source is not None and source not in BG_SOURCES:
             return {"ok": False, "error": "Invalid media request"}
         settings = await self.get_settings()
-        if self._sfw_hidden(appid, settings):
+        if await self._sfw_hidden_verified(appid, settings):
             return {"ok": False, "disabled": True, "reason": "sfw_mode"}
         seq = getattr(self, "_media_refresh_seq", 0) + 1
         self._media_refresh_seq = seq
@@ -1753,7 +1776,7 @@ class Plugin:
             if seq != self._media_refresh_seq:
                 return {"ok": False, "deferred": "superseded"}
             settings = await self.get_settings()
-            if self._sfw_hidden(appid, settings):
+            if await self._sfw_hidden_verified(appid, settings):
                 return {"ok": False, "disabled": True, "reason": "sfw_mode"}
             if not await asyncio.get_running_loop().run_in_executor(None, self._media_work_allowed):
                 return {"ok": False, "deferred": "power_or_game"}
@@ -1817,6 +1840,11 @@ class Plugin:
 
     async def collect_save_request_bundle(self, appid):
         """Explicit local export only; does not upload or modify save directories."""
+        aid = _appid(appid)
+        if aid is not None:
+            settings = await self.get_settings()
+            if await self._sfw_hidden_verified(aid, settings):
+                return {"ok": False, "error": "sfw_hidden"}
         import save_request_bundle
         try:
             return await asyncio.get_running_loop().run_in_executor(
@@ -1865,7 +1893,7 @@ class Plugin:
             return None
         try:
             settings = await self.get_settings()
-            if self._sfw_hidden(aid, settings):
+            if await self._sfw_hidden_verified(aid, settings):
                 return None
             hltb = getattr(self, "hltb", None)
             if hltb is None:

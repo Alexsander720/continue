@@ -441,6 +441,9 @@ class MediaHandler(BaseHTTPRequestHandler):
             return
         m = re.fullmatch(r'/api/note/(\d{1,10})', self.path.split('?', 1)[0])
         if m and hasattr(self.server, 'notes'):
+            if self._is_sfw_hidden(int(m.group(1))):
+                self.send_error(404)
+                return
             try:
                 length = int(self.headers.get('Content-Length') or 0)
                 if length < 0 or length > 4096:
@@ -689,7 +692,11 @@ class Backend:
         sys.path[:0] = [str(config.app / 'pc'), str(config.plugin / 'py_modules'), str(config.plugin)]
         from public_preferences import PublicPreferences, filter_card, card_fields
         from public_game_assets import seed_game_icons
-        self.preferences = PublicPreferences(config.root, settings_lock=self.gate)
+        self.preferences = PublicPreferences(
+            config.root,
+            settings_lock=self.gate,
+            sfw_hidden_fn=lambda aid: backend.is_sfw_hidden(aid),
+        )
         import hltb_stdlib
         sys.modules['hltb'] = hltb_stdlib
         spec = importlib.util.spec_from_file_location('continue_pc_plugin', config.plugin / 'main.py')

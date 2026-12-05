@@ -324,6 +324,9 @@ def test_sfw_blocks_hltb_protondb_card_layout_trophy_and_icon_http_and_music_sta
         'hub_music': True,
         'music_choices': {'777010': 'dQw4w9WgXcQ', '43': 'abc12345678'},
     }), encoding='utf-8')
+    (path / 'about.json').write_text(json.dumps({
+        '43:en': {'short': 'Safe Game', 'content_descriptors': {'ids': []}, 'is_adult': False},
+    }), encoding='utf-8')
 
     # 1. get_hltb & get_protondb make zero external queries for hidden game
     hltb_calls = []
@@ -514,5 +517,140 @@ def test_sfw_blocks_tester_report_card_layout_mutators_and_non_steam_link(backen
     plugin._fetch_about = lambda aid, language='en': {'short': 'Adult', 'content_descriptors': {'ids': [3, 4]}, 'is_adult': True}
     assert asyncio.run(plugin.get_protondb(999180)) is None
     assert pdb_calls == []
+
+
+def test_sfw_r18_blocks_mutators_preferences_bundle_cold_and_legacy_adult(backend, monkeypatch):
+    """Regression (VERIFY-R17 #2 & #3): block remaining SFW mutators/leaks and verify cold/legacy 18+ games fail closed."""
+    import http.server
+    import threading
+    import urllib.error
+    import urllib.request
+    sys.path.insert(0, str(ROOT / 'pc'))
+    import gamehub_bp
+    import non_steam_resolver
+    import public_customization
+    import public_preferences
+    from resume_notes import ResumeNotes
+
+    main, plugin, path = backend
+    settings_doc = {
+        'sfw_mode': True,
+        'sfw_hidden_appids': [777010, 2900000777],
+        'music_choices': {'777010': 'customTrack123', '43': 'safeTrack456'},
+        'card_display_games': {
+            '777010': {'hidden_fact_ids': ['lust_route', 'h_scene_count'], 'characters': False},
+            '43': {'characters': False},
+        },
+    }
+    (path / 'settings.json').write_text(json.dumps(settings_doc), encoding='utf-8')
+    (path / 'about.json').write_text(json.dumps({
+        '43:en': {'short': 'Safe Game', 'content_descriptors': {'ids': []}, 'is_adult': False},
+        '999181': {'short': 'Legacy pre-SFW description without descriptors'},
+    }), encoding='utf-8')
+
+    # 1. PublicPreferences: get/set/reset must not leak or mutate hidden game overrides
+    prefs = public_preferences.PublicPreferences(path)
+    hidden_pref = prefs.get_card_preferences(777010)
+    assert hidden_pref['game'] == {}
+    assert 'lust_route' not in json.dumps(hidden_pref)
+    prefs.set_card_preference(777010, 'characters', True)
+    prefs.reset_card_preferences(777010)
+    # Verify disk override for 777010 remained intact
+    saved_after_prefs = json.loads((path / 'settings.json').read_text(encoding='utf-8'))
+    assert saved_after_prefs['card_display_games']['777010']['hidden_fact_ids'] == ['lust_route', 'h_scene_count']
+    assert prefs.get_card_preferences(43)['game'] == {'characters': False}
+
+    # 2. collect_save_request_bundle refuses hidden 18+ game without reading saves
+    import save_request_bundle
+    monkeypatch.setattr(save_request_bundle, 'collect_bundle', lambda aid: pytest.fail(f'must not collect {aid}'))
+    assert asyncio.run(plugin.collect_save_request_bundle(777010)) == {'ok': False, 'error': 'sfw_hidden'}
+
+    # 3. POST /api/note/777010 returns 404 and set_resume_note / set_non_steam_link / music_choose refuse mutation
+    notes = ResumeNotes(str(path / 'resume_notes.json'))
+    notes.set_entry('777010', 'Keep hidden note', 'RB=keep')
+    plugin._resume_notes = notes
+    non_steam_resolver.set_user_link(path, 2900000777, {'emulator': 'rpcs3', 'title_id': 'BLUS30428'})
+    media_dir = path / 'media'
+    media_dir.mkdir(exist_ok=True)
+    theme_file = media_dir / '777010_theme.m4a'
+    theme_file.write_bytes(b'\x00\x00\x00\x18ftypM4A ')
+
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), gamehub_bp.MediaHandler)
+    srv.data = path
+    srv.token = 'tok'
+    srv.version = '0.1.7'
+    srv.stop_event = threading.Event()
+    srv.notes = notes
+    port = srv.server_address[1]
+    t_srv = threading.Thread(target=srv.serve_forever, daemon=True)
+    t_srv.start()
+    try:
+        req = urllib.request.Request(
+            f'http://127.0.0.1:{port}/api/note/777010',
+            data=json.dumps({'note': '', 'controls': ''}).encode('utf-8'),
+            method='POST',
+            headers={'Content-Type': 'application/json'},
+        )
+        with pytest.raises(urllib.error.HTTPError) as exc_info:
+            urllib.request.urlopen(req, timeout=5)
+        assert exc_info.value.code == 404
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+    assert notes.get_entry('777010')['note'] == 'Keep hidden note'
+    rpc_note_res = asyncio.run(plugin.set_resume_note(777010, '', ''))
+    assert rpc_note_res == {'error': 'sfw_hidden'}
+    assert notes.get_entry('777010')['note'] == 'Keep hidden note'
+
+    rpc_link_res = asyncio.run(plugin.set_non_steam_link(2900000777, {}))
+    assert rpc_link_res == {'ok': False, 'error': 'sfw_hidden'}
+    assert non_steam_resolver.load_user_links(path)['2900000777']['title_id'] == 'BLUS30428'
+
+    pc_cust = public_customization.PublicCustomization(
+        path, lambda: types.SimpleNamespace(media=media_dir, invalidate_theme=lambda _aid: None), lambda: True,
+    )
+    try:
+        choose_res = pc_cust.music_choose(777010, 'none')
+        assert choose_res['error'] == 'sfw_hidden'
+        assert theme_file.exists()
+        assert json.loads((path / 'settings.json').read_text(encoding='utf-8'))['music_choices']['777010'] == 'customTrack123'
+    finally:
+        pc_cust.close()
+
+    # 4. Cold uncached 18+ game (999182) & legacy pre-SFW cached game (999181) classify via _fetch_about before card/HLTB/ProtonDB
+    hltb_queries = []
+    class _StubHLTB:
+        async def get(self, aid, name=''):
+            hltb_queries.append((aid, name))
+            return {'main': 15}
+    plugin.hltb = _StubHLTB()
+    pdb_queries = []
+    plugin._fetch_protondb = lambda aid: (pdb_queries.append(aid) or {'tier': 'gold'})
+
+    def _fake_fetch_about(aid, language='en'):
+        if str(aid) == '999182':
+            return {'short': 'Cold Explicit 18+ VN', 'content_descriptors': {'ids': [3, 4]}, 'is_adult': True}
+        if str(aid) == '999181':
+            raise OSError('offline during legacy upgrade')
+        return {'short': 'Safe', 'content_descriptors': {'ids': []}, 'is_adult': False}
+
+    plugin._fetch_about = _fake_fetch_about
+    notes.set_entry('999182', 'Cold 18+ secret note', '')
+    cold_card = asyncio.run(plugin.get_card(999182, 'Uncached Explicit 18+ VN'))
+    assert cold_card['sfw_hidden'] is True
+    assert cold_card.get('resume_note') is None
+    assert asyncio.run(plugin.get_hltb(999182, 'Uncached Explicit 18+ VN')) is None
+    assert asyncio.run(plugin.get_protondb(999182)) is None
+    assert asyncio.run(plugin.get_universal_facts(999182)) == {}
+    assert asyncio.run(plugin.get_universal_screenshot(999182))['error'] == 'sfw_mode'
+    assert asyncio.run(plugin.collect_save_request_bundle(999182)) == {'ok': False, 'error': 'sfw_hidden'}
+    # Legacy pre-SFW about.json row without content_descriptors fails closed when refresh fails
+    assert asyncio.run(plugin.get_protondb(999181)) is None
+    assert asyncio.run(plugin.get_hltb(999181, 'Legacy 18+')) is None
+    assert asyncio.run(plugin.get_card(999181, 'Legacy 18+'))['sfw_hidden'] is True
+    assert hltb_queries == []
+    assert pdb_queries == []
+
 
 
