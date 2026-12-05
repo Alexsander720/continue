@@ -475,6 +475,20 @@ def _read_sfo_emulator(
     }
 
 
+_WII_SYSTEM_EXTS = frozenset({".tmd", ".tik", ".app", ".cert"})
+
+
+def _is_wii_nand_title_dir(emulator: str, entry: Path) -> bool:
+    if emulator != "dolphin":
+        return False
+    parts_low = [p.lower() for p in entry.parts]
+    if len(parts_low) >= 2 and parts_low[-2] in ("00010000", "00010001", "00010004"):
+        return True
+    if len(parts_low) >= 3 and parts_low[-3] == "title" and re.fullmatch(r"[0-9a-f]{8}", parts_low[-2]):
+        return True
+    return False
+
+
 def _read_timestamp_emulator(
     emulator: str,
     roots: list[Path],
@@ -495,7 +509,7 @@ def _read_timestamp_emulator(
             if depth > 4:
                 continue
             try:
-                entries = sorted(cur.iterdir(), key=lambda p: p.name)[:64]
+                entries = sorted(cur.iterdir(), key=lambda p: p.name)[:_MAX_DIR_SCAN]
             except OSError:
                 continue
             for entry in entries:
@@ -506,7 +520,13 @@ def _read_timestamp_emulator(
                     continue
                 if entry.is_dir():
                     if title_id_matches(entry.name, title_id, is_file=False):
-                        sub_queue: deque[tuple[Path, int]] = deque([(entry, 0)])
+                        if _is_wii_nand_title_dir(emulator, entry):
+                            wii_data = entry / "data"
+                            if _is_unsafe_path(wii_data, root) or not wii_data.is_dir():
+                                continue
+                            sub_queue: deque[tuple[Path, int]] = deque([(wii_data, 0)])
+                        else:
+                            sub_queue = deque([(entry, 0)])
                         sub_seen = 0
                         while sub_queue and sub_seen < 64:
                             scur, sdepth = sub_queue.popleft()
@@ -523,8 +543,12 @@ def _read_timestamp_emulator(
                                 if _is_unsafe_path(sub, root):
                                     continue
                                 if sub.is_dir():
+                                    if emulator == "dolphin" and sub.name.lower() == "content":
+                                        continue
                                     sub_queue.append((sub, sdepth + 1))
                                 elif sub.is_file():
+                                    if emulator == "dolphin" and sub.suffix.lower() in _WII_SYSTEM_EXTS:
+                                        continue
                                     fkey = _path_key(sub)
                                     if fkey in seen_files:
                                         continue

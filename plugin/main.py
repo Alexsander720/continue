@@ -871,7 +871,13 @@ class Plugin:
         hub = None if self._is_standalone() else (self._hub_index().get("cards") or {}).get(str(appid))
         save_id = int((hub or {}).get("alias_of") or appid)   # копия с ПК — сейв тот же, что у своего ярлыка
         shortcut_info = None
-        if save_id not in deck_saves.READERS:
+        user_link = None
+        try:
+            import non_steam_resolver
+            user_link = non_steam_resolver.load_user_links(DATA).get(str(appid))
+        except Exception:
+            user_link = None
+        if save_id not in deck_saves.READERS or user_link:
             try:
                 import non_steam_resolver
                 shortcut_info = await asyncio.get_running_loop().run_in_executor(
@@ -883,7 +889,9 @@ class Plugin:
                         known_reader_appids=set(deck_saves.READERS),
                     ),
                 )
-                if shortcut_info.get("matched_reader_appid"):
+                if save_id not in deck_saves.READERS and shortcut_info.get("matched_reader_appid"):
+                    save_id = int(shortcut_info["matched_reader_appid"])
+                elif user_link and user_link.get("reader_appid") and shortcut_info.get("matched_reader_appid"):
                     save_id = int(shortcut_info["matched_reader_appid"])
             except Exception:
                 shortcut_info = None

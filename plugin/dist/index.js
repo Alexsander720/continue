@@ -2401,10 +2401,12 @@ function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
   const [status, setStatus] = useState("");
   const [isErr, setIsErr] = useState(false);
   const mounted = useRef(true);
+  const savedLinkRef = useRef({});
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
     let cancelled = false;
     setOpen(isNonSteam);
+    savedLinkRef.current = {};
     setEmu(""); setTid(""); setRaId("");
     setStatus(""); setIsErr(false);
     if (!validAid) return;
@@ -2412,6 +2414,7 @@ function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
       if (cancelled || !mounted.current || !r?.ok) return;
       const lnk = r.link || {};
       const res = r.resolved || {};
+      savedLinkRef.current = { ...lnk };
       setEmu(String(lnk.emulator || res.emulator || ""));
       setTid(String(lnk.title_id || res.title_id || ""));
       setRaId(lnk.ra_game_id ? String(lnk.ra_game_id) : "");
@@ -2438,15 +2441,24 @@ function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
       if (r?.ok) {
         setCustomDir("");
         setCustomNames(Array.isArray(r.names) ? r.names : []);
+        const prev = savedLinkRef.current || {};
         const payload = { emulator: "custom" };
+        if (prev.reader_appid) payload.reader_appid = prev.reader_appid;
         if (tid.trim()) payload.title_id = tid.trim().toUpperCase();
         if (raId.trim()) payload.ra_game_id = raId.trim();
-        let lr = await call("set_non_steam_link", aid, payload).catch(() => null);
-        if (!lr?.ok && (payload.title_id || payload.ra_game_id)) {
-          lr = await call("set_non_steam_link", aid, { emulator: "custom" }).catch(() => null);
-        }
+        const lr = await call("set_non_steam_link", aid, payload).catch(() => null);
         if (!mounted.current) return;
-        setStatus(lr?.ok ? t("non_steam_saved_msg") : t("non_steam_custom_added_msg"));
+        if (lr?.ok) {
+          savedLinkRef.current = { ...(lr.link || payload) };
+          setStatus(t("non_steam_saved_msg"));
+        } else {
+          const preserved = { ...prev, emulator: "custom" };
+          const lr2 = await call("set_non_steam_link", aid, preserved).catch(() => null);
+          if (!mounted.current) return;
+          if (lr2?.ok) savedLinkRef.current = { ...(lr2.link || preserved) };
+          setIsErr(true);
+          setStatus(t("non_steam_err_msg"));
+        }
         sourceListeners.forEach(f => { try { f(aid); } catch {} });
       } else {
         setIsErr(true);
@@ -2473,13 +2485,16 @@ function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
     if (busy) return;
     setBusy(true); setStatus(""); setIsErr(false);
     try {
+      const prev = savedLinkRef.current || {};
       const payload = {};
+      if (prev.reader_appid) payload.reader_appid = prev.reader_appid;
       if (emu) payload.emulator = emu;
       if (tid.trim()) payload.title_id = tid.trim().toUpperCase();
       if (raId.trim()) payload.ra_game_id = raId.trim();
       const r = await call("set_non_steam_link", aid, Object.keys(payload).length ? payload : null);
       if (!mounted.current) return;
       if (r?.ok) {
+        savedLinkRef.current = { ...(r.link || {}) };
         setStatus(t("non_steam_saved_msg"));
         sourceListeners.forEach(f => { try { f(aid); } catch {} });
       } else { setIsErr(true); setStatus(t("non_steam_err_msg")); }
@@ -2493,6 +2508,7 @@ function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
       const r = await call("set_non_steam_link", aid, null);
       if (!mounted.current) return;
       if (r?.ok) {
+        savedLinkRef.current = {};
         setEmu(""); setTid(""); setRaId("");
         setStatus(t("non_steam_saved_msg"));
         sourceListeners.forEach(f => { try { f(aid); } catch {} });

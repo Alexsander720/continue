@@ -365,6 +365,17 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
             wii_hex_real = fake_home / "Documents" / "Dolphin Emulator" / "Wii" / "title" / "00010000" / "524d4745" / "data"
             wii_hex_real.mkdir(parents=True)
             (wii_hex_real / "banner.bin").write_bytes(b"WIIHEX")
+            # Also add content/title.tmd under RMGE and an unplayed WAD under 00010001/<WR9E>/content/ with NO data/
+            wii_rmge_content = fake_home / "Documents" / "Dolphin Emulator" / "Wii" / "title" / "00010000" / "524d4745" / "content"
+            wii_rmge_content.mkdir(parents=True)
+            (wii_rmge_content / "title.tmd").write_bytes(b"TMD")
+            wii_unplayed_wad = fake_home / "Documents" / "Dolphin Emulator" / "Wii" / "title" / "00010001" / "57523945" / "content"
+            wii_unplayed_wad.mkdir(parents=True)
+            for fname in ("title.tmd", "00000000.app", "00000001.app"):
+                (wii_unplayed_wad / fname).write_bytes(b"WAD")
+            # Populate 75 GC .gci files before GALE so 01-GALE-* sits beyond index 64 (VERIFY-R11 #3)
+            for idx in range(70):
+                (gc_real / f"00-A{idx:03d}-DummyGame.gci").write_bytes(b"DUMMY")
             # Populate noisy Dolphin Wii system dirs (shared1/shared2/sys/ticket > 256 files) to ensure
             # Wii/title/00010000 priority still finds RMGE and never double-counts across nested roots.
             for noisy in ("shared1", "shared2", "sys", "ticket", "meta"):
@@ -381,10 +392,15 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
             if sys.platform != "win32":
                 lin_gc = fake_home / ".local" / "share" / "dolphin-emu" / "GC" / "USA" / "Card A"
                 lin_gc.mkdir(parents=True)
+                for idx in range(70):
+                    (lin_gc / f"00-A{idx:03d}-DummyGame.gci").write_bytes(b"DUMMY")
                 (lin_gc / "01-GALE-SuperSmashBros0110290334.gci").write_bytes(b"GCISAVE")
                 lin_wii = fake_home / ".local" / "share" / "dolphin-emu" / "Wii" / "title" / "00010000" / "524d4745" / "data"
                 lin_wii.mkdir(parents=True)
                 (lin_wii / "banner.bin").write_bytes(b"WIIHEX")
+                lin_wad = fake_home / ".local" / "share" / "dolphin-emu" / "Wii" / "title" / "00010001" / "57523945" / "content"
+                lin_wad.mkdir(parents=True)
+                (lin_wad / "title.tmd").write_bytes(b"TMD")
             clean_env = {"APPDATA": str(root / "no_appdata"), "LOCALAPPDATA": str(root / "no_local")}
             with mock.patch.object(es, "_home_dir", return_value=fake_home), \
                  mock.patch.dict(os.environ, clean_env, clear=False):
@@ -397,6 +413,8 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                 res_rmge = es.read_emulator_save("dolphin", title_id="RMGE")
                 self.assertIsNotNone(res_rmge)
                 self.assertEqual(res_rmge["save"]["progress"]["slot_count"], 1)
+                # Installed WiiWare WAD with only content/title.tmd + .app and NO data/ MUST return None
+                self.assertIsNone(es.read_emulator_save("dolphin", title_id="WR9E"))
                 self.assertIsNotNone(es.read_emulator_save("dolphin", title_id="RMCJ"))
                 self.assertIsNotNone(es.read_emulator_save("dolphin", title_id="GZLE"))
             self.assertTrue(nsr.title_id_matches("GALE01.s01", "GALE", is_file=True))
@@ -565,6 +583,31 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                     lim_rpc = await plugin.set_custom_emu_roots(many_dirs)
                     self.assertFalse(lim_rpc["ok"])
                     self.assertEqual(lim_rpc["error"], "limit_reached")
+
+                    # Regression (VERIFY-R11 #4): built-in reader AppID (367520 Hollow Knight) honors
+                    # user-configured custom emulator & ra_game_id link in get_card() when PC save is absent.
+                    ra_cache = temporary / "ra_cache"
+                    ra_cache.mkdir(parents=True, exist_ok=True)
+                    (ra_cache / "9911.json").write_text(json.dumps({
+                        "Title": "Hollow Knight Custom",
+                        "Achievements": {
+                            "1": {"Title": "First Boss", "Description": "Win", "Points": 10, "DateEarned": "2026-12-01 10:00:00"},
+                            "2": {"Title": "Second Boss", "Description": "Win", "Points": 25},
+                        },
+                    }), encoding="utf-8")
+                    await plugin.set_ra_credentials("TestUser", "TESTKEY1234567890ABCD")
+                    await plugin.set_setting("ra_enabled", True)
+                    await plugin.set_non_steam_link(
+                        367520, {"emulator": "custom", "title_id": "A1B2C3D4E5F60001", "ra_game_id": 9911}
+                    )
+                    with mock.patch.object(main_mod.deck_saves, "read", return_value=None), \
+                         mock.patch.dict(os.environ, {"CONTINUE_LANG": "en"}):
+                        card_builtin = await plugin.get_card(367520, "Hollow Knight")
+                    self.assertEqual(card_builtin["progress_state"], "ready")
+                    self.assertEqual(card_builtin["block"]["sub"], "Custom Emulator")
+                    self.assertIsNotNone(card_builtin.get("trophies_summary"))
+                    self.assertEqual(card_builtin["trophies_summary"]["source"], "retroachievements")
+                    self.assertEqual(card_builtin["trophies_summary"]["unlocked"], 1)
 
                     # Frontend UI wiring & zero innerHTML guard for NonSteamAndCommunityControls
                     idx_src = (ROOT / "plugin" / "dist" / "index.js").read_text(encoding="utf-8")

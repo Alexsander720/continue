@@ -569,12 +569,13 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   }
   unmountHooks();
 
-  // 10. VERIFY-R10 #5: NonSteamAndCommunityControls Custom Emulator addCustomFolder persists
-  //     emulator='custom' link, shows limit_reached error cleanly, and clearCustomFolders shows distinct status.
-  let savedLink = null;
+  // 10. VERIFY-R10 #5 & VERIFY-R11 #5: NonSteamAndCommunityControls preserves reader_appid on Save link,
+  //     persists emulator='custom' on addCustomFolder without wiping old title_id/ra_game_id on typo,
+  //     surfaces alert on invalid TitleID, shows limit_reached error cleanly, and clearCustomFolders shows distinct status.
+  let savedLink = { reader_appid: 367520, emulator: 'dolphin', title_id: 'GALE01', ra_game_id: 5555 };
   let customLimitFail = false;
   rpcHandler = (method, args) => {
-    if (method === 'get_non_steam_link') return { ok: true, link: savedLink || {}, resolved: {} };
+    if (method === 'get_non_steam_link') return { ok: true, link: savedLink ? { ...savedLink } : {}, resolved: {} };
     if (method === 'get_custom_emu_roots') return { ok: true, count: 0, names: [] };
     if (method === 'set_custom_emu_roots') {
       if (customLimitFail) return { ok: false, error: 'limit_reached' };
@@ -582,8 +583,12 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
       return { ok: true, count: arr.length, names: arr.map(() => 'MyCustomSaves') };
     }
     if (method === 'set_non_steam_link') {
-      savedLink = args[1];
-      return { ok: true, appid: args[0], link: args[1] || {} };
+      const payload = args[1];
+      if (payload && payload.title_id && String(payload.title_id).length < 4) {
+        return { ok: false, error: 'save_failed' };
+      }
+      savedLink = payload ? { ...payload, ...(payload.ra_game_id ? { ra_game_id: Number(payload.ra_game_id) } : {}) } : null;
+      return { ok: true, appid: args[0], link: savedLink || {} };
     }
     return {};
   };
@@ -591,24 +596,45 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
   await flush();
   let nsTree = renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
+  // (a) Save link must preserve existing reader_appid (367520)
+  const saveLinkBtn = findAll(nsTree, n => n.type === sandbox.window.DFL.ButtonItem && textOf(n) === E.t('non_steam_save_btn'))[0];
+  await saveLinkBtn.props.onClick();
+  await flush();
+  if (!savedLink || savedLink.reader_appid !== 367520 || savedLink.title_id !== 'GALE01') {
+    throw new Error('saveLink wiped reader_appid or existing fields: ' + JSON.stringify(savedLink));
+  }
+  // (b) Switch to Custom Emulator, type invalid TitleID 'AB', click Add save folder:
+  //     must preserve reader_appid/GALE01/5555, set emulator='custom', and show role='alert' error!
   const emuDd = findAll(nsTree, n => n.type === sandbox.window.DFL.DropdownItem)[0];
   emuDd.props.onChange({ data: 'custom' });
   nsTree = renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
   await flush();
   nsTree = renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
-  const customInput = findAll(nsTree, n => n.type === sandbox.window.DFL.TextField)[0];
-  customInput.props.onChange('C:\\Saves\\MyCustomSaves');
+  const nsFields = findAll(nsTree, n => n.type === sandbox.window.DFL.TextField);
+  nsFields[0].props.onChange('C:\\Saves\\MyCustomSaves');
+  nsFields[1].props.onChange('AB');
   nsTree = renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
-  const addBtn = findAll(nsTree, n => n.type === sandbox.window.DFL.ButtonItem && textOf(n) === E.t('non_steam_custom_add_btn'))[0];
-  await addBtn.props.onClick();
+  await findAll(nsTree, n => n.type === sandbox.window.DFL.ButtonItem && textOf(n) === E.t('non_steam_custom_add_btn'))[0].props.onClick();
   await flush();
-  if (!savedLink || savedLink.emulator !== 'custom') {
-    throw new Error('addCustomFolder did not persist emulator="custom" via set_non_steam_link: ' + JSON.stringify(savedLink));
+  if (!savedLink || savedLink.emulator !== 'custom' || savedLink.reader_appid !== 367520 || savedLink.title_id !== 'GALE01' || savedLink.ra_game_id !== 5555) {
+    throw new Error('addCustomFolder with invalid TitleID wiped previous valid link fields: ' + JSON.stringify(savedLink));
   }
+  nsTree = renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
+  const typoAlerts = findAll(nsTree, n => n.props?.role === 'alert').map(textOf);
+  if (!typoAlerts.includes(E.t('non_steam_err_msg'))) {
+    throw new Error('Expected role="alert" non_steam_err_msg when TitleID is invalid during addCustomFolder, got ' + JSON.stringify(typoAlerts));
+  }
+  // (c) Fix TitleID to valid 'GALE01' and add another folder -> green status non_steam_saved_msg
+  const nsFields2 = findAll(nsTree, n => n.type === sandbox.window.DFL.TextField);
+  nsFields2[0].props.onChange('C:\\Saves\\MyCustomSaves2');
+  nsFields2[1].props.onChange('GALE01');
+  nsTree = renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
+  await findAll(nsTree, n => n.type === sandbox.window.DFL.ButtonItem && textOf(n) === E.t('non_steam_custom_add_btn'))[0].props.onClick();
+  await flush();
   nsTree = renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
   const nsStatusAfterAdd = findAll(nsTree, n => n.props?.role === 'status').map(textOf);
   if (!nsStatusAfterAdd.includes(E.t('non_steam_saved_msg'))) {
-    throw new Error('Expected non_steam_saved_msg after addCustomFolder, got ' + JSON.stringify(nsStatusAfterAdd));
+    throw new Error('Expected non_steam_saved_msg after valid addCustomFolder, got ' + JSON.stringify(nsStatusAfterAdd));
   }
   // Limit error surfaces non_steam_custom_dirs_limit
   customLimitFail = true;
