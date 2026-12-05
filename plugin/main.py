@@ -353,7 +353,9 @@ class Plugin:
                 decky.logger.warning("settings: %s", type(e).__name__)
                 s["write_error"] = e.strerror or type(e).__name__
         if key in ("trophy_sound_enabled", "trophy_toast_enabled", "sfw_mode", "sfw_hidden_appids"):
-            self._sync_trophy_watcher(s)
+            sync_tw = getattr(self, "_sync_trophy_watcher", None)
+            if callable(sync_tw):
+                sync_tw(s)
         return s
 
     @staticmethod
