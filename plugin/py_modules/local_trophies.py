@@ -57,7 +57,8 @@ _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 _JPEG_MAGIC = b"\xff\xd8\xff"
 _TROPUSR_MAGIC = b"\x81\x8f\x54\xad"
 _CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
-_LOG_LINE_RE = re.compile(r"^\s*([A-Za-z0-9_-]{1,32})\s+([0-9]{1,12})\s*\Z")
+_TROPHY_ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,32}\Z")
+_LOG_LINE_RE = re.compile(r"^\s*([A-Za-z0-9_.:-]{1,32})\s+([0-9]{1,12})\s*\Z")
 _ICON_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]{0,63}\.(?:png|jpg|jpeg)\Z", re.IGNORECASE)
 
 _GRADE_MAP = {
@@ -81,7 +82,31 @@ _PS_LANG_SFM = {
 }
 
 _RA_LOCK = threading.Lock()
+_RA_CRED_LOCK = threading.RLock()
 _RA_BACKOFF_UNTIL: dict[int, float] = {}
+
+
+def canonical_trophy_id(raw_id: Any) -> str:
+    """Validate and canonicalize a trophy ID across packs, logs, watchers, and CLI."""
+    if raw_id is None or isinstance(raw_id, bool):
+        return ""
+    s = str(raw_id).strip()
+    if not s or not _TROPHY_ID_RE.fullmatch(s):
+        return ""
+    return str(int(s)) if s.isdigit() else s
+
+
+def _replace_with_retry(src: str, dst: str, attempts: int = 5) -> None:
+    last_err: Optional[OSError] = None
+    for attempt in range(attempts):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError as exc:
+            last_err = exc
+            time.sleep(0.015 * (attempt + 1))
+    if last_err is not None:
+        raise last_err
 
 
 def _clean(raw: Any, limit: int) -> str:
@@ -274,9 +299,9 @@ def parse_unlock_log(data: bytes) -> dict[str, int]:
     for line in data.decode("utf-8", errors="replace").splitlines()[:2000]:
         m = _LOG_LINE_RE.match(line)
         if m:
-            tid_raw, ts_raw = m.group(1), int(m.group(2))
-            tid = str(int(tid_raw)) if tid_raw.isdigit() else tid_raw
-            out.setdefault(tid, _parse_ps_timestamp(ts_raw))
+            tid = canonical_trophy_id(m.group(1))
+            if tid:
+                out.setdefault(tid, _parse_ps_timestamp(int(m.group(2))))
     return out
 
 
@@ -585,7 +610,7 @@ def read_local_trophy_pack(
         if not isinstance(entry, dict):
             continue
         raw_id = entry.get("id", idx)
-        tid = str(raw_id).strip()[:32]
+        tid = canonical_trophy_id(raw_id)
         if not tid:
             continue
         name = _pick_i18n(entry.get("name"), lg, _MAX_TITLE_CHARS)
@@ -628,20 +653,21 @@ def _ra_cache_path(data_dir: Path | str, ra_game_id: int) -> Path:
 
 
 def load_ra_credentials(data_dir: Path | str) -> tuple[str, str]:
-    path = _ra_secret_path(data_dir)
-    if _is_unsafe_path(path, Path(data_dir)) or not path.is_file():
-        return "", ""
-    try:
-        doc = json.loads(bounded_read_bytes(path, max_bytes=8192).decode("utf-8"))
-    except (OSError, ValueError, UnicodeDecodeError):
-        return "", ""
-    if not isinstance(doc, dict):
-        return "", ""
-    user = str(doc.get("username") or "").strip()
-    key = str(doc.get("api_key") or "").strip()
-    if not re.fullmatch(r"[A-Za-z0-9_.-]{2,40}", user) or not re.fullmatch(r"[A-Za-z0-9]{16,64}", key):
-        return "", ""
-    return user, key
+    with _RA_CRED_LOCK:
+        path = _ra_secret_path(data_dir)
+        if _is_unsafe_path(path, Path(data_dir)) or not path.is_file():
+            return "", ""
+        try:
+            doc = json.loads(bounded_read_bytes(path, max_bytes=8192).decode("utf-8"))
+        except (OSError, ValueError, UnicodeDecodeError):
+            return "", ""
+        if not isinstance(doc, dict):
+            return "", ""
+        user = str(doc.get("username") or "").strip()
+        key = str(doc.get("api_key") or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{2,40}", user) or not re.fullmatch(r"[A-Za-z0-9]{16,64}", key):
+            return "", ""
+        return user, key
 
 
 def save_ra_credentials(data_dir: Path | str, username: str, api_key: str) -> dict[str, Any]:
@@ -655,33 +681,35 @@ def save_ra_credentials(data_dir: Path | str, username: str, api_key: str) -> di
     u = str(username or "").strip()
     k = str(api_key or "").strip()
     if not u and not k:
-        try:
-            dest.unlink(missing_ok=True)
-        except OSError:
-            pass
+        with _RA_CRED_LOCK:
+            try:
+                dest.unlink(missing_ok=True)
+            except OSError:
+                pass
         return {"ok": True, "configured": False}
     if not re.fullmatch(r"[A-Za-z0-9_.-]{2,40}", u):
         raise ValueError("Invalid RetroAchievements username")
     if not re.fullmatch(r"[A-Za-z0-9]{16,64}", k):
         raise ValueError("Invalid RetroAchievements API key")
     payload = json.dumps({"username": u, "api_key": k}, sort_keys=True).encode("utf-8")
-    fd, tmp_name = tempfile.mkstemp(prefix=".ra_secret.", suffix=".tmp", dir=str(root))
-    tmp = Path(tmp_name)
-    try:
-        with os.fdopen(fd, "wb") as fh:
-            fh.write(payload)
-        if os.name != "nt":
+    with _RA_CRED_LOCK:
+        fd, tmp_name = tempfile.mkstemp(prefix=".ra_secret.", suffix=".tmp", dir=str(root))
+        tmp = Path(tmp_name)
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(payload)
+            if os.name != "nt":
+                try:
+                    os.chmod(tmp, 0o600)
+                except OSError:
+                    pass
+            _replace_with_retry(str(tmp), str(dest))
+        except Exception:
             try:
-                os.chmod(tmp, 0o600)
+                tmp.unlink(missing_ok=True)
             except OSError:
                 pass
-        os.replace(str(tmp), str(dest))
-    except Exception:
-        try:
-            tmp.unlink(missing_ok=True)
-        except OSError:
-            pass
-        raise
+            raise
     return {"ok": True, "configured": True}
 
 
@@ -791,7 +819,8 @@ def read_retroachievements(
                     try:
                         with os.fdopen(fd, "wb") as fh:
                             fh.write(json.dumps(doc, ensure_ascii=False).encode("utf-8"))
-                        os.replace(str(tmp), str(cache_path))
+                        with _RA_LOCK:
+                            _replace_with_retry(str(tmp), str(cache_path))
                     except Exception:
                         tmp.unlink(missing_ok=True)
             except OSError:

@@ -359,6 +359,20 @@ class LocalTrophiesTests(unittest.TestCase):
             self.assertIsNotNone(freshest)
             self.assertEqual(freshest["items"][0]["name"], "Newer Region")
 
+            # Regression (VERIFY-R10 #4): 24 concurrent save_ra_credentials calls succeed with 0 PermissionError
+            import concurrent.futures
+            cred_dir = root / "ra_conc"
+            with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+                futs = [
+                    pool.submit(lt.save_ra_credentials, cred_dir, f"Player{i}", f"KEY{i:02d}ABCDEFGHIJKLMNOP")
+                    for i in range(24)
+                ]
+                for f in futs:
+                    self.assertTrue(f.result()["ok"])
+            user, key = lt.load_ra_credentials(cred_dir)
+            self.assertTrue(user.startswith("Player"))
+            self.assertTrue(key.startswith("KEY"))
+
 
 if __name__ == "__main__":
     unittest.main()

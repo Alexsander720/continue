@@ -31,8 +31,10 @@ from non_steam_resolver import _is_unsafe_path  # noqa: E402
 from sfw import valid_appid  # noqa: E402
 
 
-def _bad_trophy_id(tid: str) -> bool:
-    return not tid or len(tid) > 32 or any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in tid)
+def _bad_trophy_id(tid: Any) -> bool:
+    if isinstance(tid, str) and any(ch in ("\n", "\r", "\x00") for ch in tid):
+        return True
+    return not lt.canonical_trophy_id(tid)
 
 
 def cmd_init(appid: int, title: str, data_dir: Path, overwrite: bool = False) -> int:
@@ -134,24 +136,28 @@ def validate_pack_file(path: Path) -> tuple[bool, list[str]]:
     raw_items = doc.get("items") or doc.get("all")
     if not isinstance(raw_items, list) or not raw_items:
         return False, ["Pack must contain a non-empty 'items' array"]
+    if len(raw_items) > lt._MAX_ITEMS:
+        return False, [f"Pack exceeds maximum of {lt._MAX_ITEMS} items"]
     seen_ids: set[str] = set()
     for idx, entry in enumerate(raw_items):
         if not isinstance(entry, dict):
             errors.append(f"Item #{idx} must be an object")
             continue
-        tid = str(entry.get("id", "")).strip()
-        if _bad_trophy_id(tid):
+        raw_id = entry.get("id")
+        if raw_id is None or _bad_trophy_id(raw_id):
             errors.append(f"Item #{idx} has invalid or overlong 'id'")
-        elif tid in seen_ids:
-            errors.append(f"Duplicate trophy id: {tid}")
         else:
-            seen_ids.add(tid)
+            tid = lt.canonical_trophy_id(raw_id)
+            if tid in seen_ids:
+                errors.append(f"Duplicate trophy id: {tid}")
+            else:
+                seen_ids.add(tid)
         if not entry.get("name"):
-            errors.append(f"Item {tid or idx} missing 'name'")
+            errors.append(f"Item {raw_id or idx} missing 'name'")
         icon = entry.get("icon")
         if icon is not None:
             if not isinstance(icon, str) or "/" in icon or "\\" in icon or ".." in icon or "\x00" in icon:
-                errors.append(f"Item {tid or idx} has unsafe icon filename: {icon!r}")
+                errors.append(f"Item {raw_id or idx} has unsafe icon filename: {icon!r}")
     if errors:
         return False, errors
 
@@ -161,8 +167,9 @@ def validate_pack_file(path: Path) -> tuple[bool, list[str]]:
         tmp_tdir.mkdir()
         (tmp_tdir / "999999.json").write_bytes(raw)
         loaded = lt.read_local_trophy_pack(td, 999999, include_items=True)
-        if not loaded or loaded["total"] == 0:
-            return False, ["Runtime loader rejected pack"]
+        if not loaded or loaded["total"] != len(raw_items):
+            dropped = len(raw_items) - (loaded["total"] if loaded else 0)
+            return False, [f"Runtime loader rejected {dropped} of {len(raw_items)} item(s)"]
     return True, []
 
 
@@ -181,13 +188,10 @@ def cmd_unlock(appid: int, trophy_id: str, data_dir: Path, timestamp: int | None
         print("Error: invalid appid", file=sys.stderr)
         return 1
     raw_tid = str(trophy_id)
-    if any(ch in ("\n", "\r", "\x00") for ch in raw_tid):
+    if _bad_trophy_id(raw_tid):
         print("Error: invalid trophy_id", file=sys.stderr)
         return 1
-    tid = raw_tid.strip()
-    if _bad_trophy_id(tid):
-        print("Error: invalid trophy_id", file=sys.stderr)
-        return 1
+    tid = lt.canonical_trophy_id(raw_tid)
     ts = int(timestamp if timestamp is not None else time.time())
     if ts < 0 or ts > 4_102_444_800:
         print("Error: invalid timestamp", file=sys.stderr)
@@ -219,9 +223,9 @@ def cmd_unlock(appid: int, trophy_id: str, data_dir: Path, timestamp: int | None
             return 1
         raw_items = pack_doc.get("items") or pack_doc.get("all") if isinstance(pack_doc, dict) else None
         known_ids = {
-            str(item.get("id", "")).strip()
-            for item in (raw_items if isinstance(raw_items, list) else [])
+            cid for item in (raw_items if isinstance(raw_items, list) else [])
             if isinstance(item, dict)
+            for cid in (lt.canonical_trophy_id(item.get("id")),) if cid
         }
         if tid not in known_ids:
             print(f"Error: trophy_id '{tid}' not found in {pack_path.name} (pass --force to override)", file=sys.stderr)

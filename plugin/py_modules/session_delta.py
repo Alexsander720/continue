@@ -73,7 +73,17 @@ def _save_store(data_dir: Path, store: dict[str, dict[str, Any]]) -> None:
     try:
         with os.fdopen(fd, "wb") as fh:
             fh.write(payload)
-        os.replace(str(tmp), str(dest))
+        last_err: Optional[OSError] = None
+        for attempt in range(5):
+            try:
+                os.replace(str(tmp), str(dest))
+                last_err = None
+                break
+            except PermissionError as exc:
+                last_err = exc
+                time.sleep(0.015 * (attempt + 1))
+        if last_err is not None:
+            raise last_err
     except Exception:
         try:
             tmp.unlink(missing_ok=True)

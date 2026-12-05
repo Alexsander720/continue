@@ -365,7 +365,10 @@ class TrophyWatcher:
                 return {str(tid) for tid in lt.parse_rpcs3_tropusr(bounded_read_bytes(p, max_bytes=lt._MAX_TROPUSR_BYTES))}
             if kind == "shadps4_xml":
                 _title, items = lt._parse_trophy_xml(bounded_read_bytes(p, max_bytes=lt._MAX_XML_BYTES))
-                return {str(int(it["id"]) if str(it["id"]).isdigit() else it["id"]) for it in items if it.get("unlocked")}
+                return {
+                    tid for it in items if it.get("unlocked")
+                    for tid in (lt.canonical_trophy_id(it.get("id")),) if tid
+                }
         except (OSError, ValueError):
             pass
         return set()
@@ -381,9 +384,12 @@ class TrophyWatcher:
                 stem = p.stem
                 pack = lt.read_local_trophy_pack(self.data_dir, stem, language=lg, include_items=True) if stem.isdigit() else None
                 if pack:
-                    by_id = {str(it["id"]): it for it in pack.get("items") or []}
+                    by_id = {
+                        tid: it for it in (pack.get("items") or [])
+                        for tid in (lt.canonical_trophy_id(it.get("id")),) if tid
+                    }
                     for tid in sorted(new_ids):
-                        it = by_id.get(tid)
+                        it = by_id.get(lt.canonical_trophy_id(tid) or tid)
                         if it:
                             events.append({
                                 "id": tid,
@@ -404,9 +410,12 @@ class TrophyWatcher:
                 folder = p.parent
                 res = lt.read_rpcs3_trophies(title_id=folder.name, language=lg, include_items=True, roots_override=[root])
                 if res:
-                    by_id = {str(it["id"]): it for it in res.get("items") or []}
+                    by_id = {
+                        tid: it for it in (res.get("items") or [])
+                        for tid in (lt.canonical_trophy_id(it.get("id")),) if tid
+                    }
                     for tid in sorted(new_ids):
-                        it = by_id.get(tid)
+                        it = by_id.get(lt.canonical_trophy_id(tid) or tid)
                         if it:
                             events.append({
                                 "id": tid,
@@ -424,9 +433,12 @@ class TrophyWatcher:
                 top_folder = rel.parts[0] if rel.parts else p.parent.name
                 res = lt.read_shadps4_trophies(title_id=top_folder, language=lg, include_items=True, roots_override=[root])
                 if res:
-                    by_id = {str(it["id"]): it for it in res.get("items") or []}
+                    by_id = {
+                        tid: it for it in (res.get("items") or [])
+                        for tid in (lt.canonical_trophy_id(it.get("id")),) if tid
+                    }
                     for tid in sorted(new_ids):
-                        it = by_id.get(tid)
+                        it = by_id.get(lt.canonical_trophy_id(tid) or tid)
                         if it:
                             events.append({
                                 "id": tid,

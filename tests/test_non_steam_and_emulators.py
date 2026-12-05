@@ -397,6 +397,19 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                 for f in futs:
                     self.assertTrue(f.result()["ok"])
 
+            # Regression (VERIFY-R10 #4): 24 concurrent set_user_link calls for 24 distinct AppIDs
+            # must succeed with 0 PermissionError and preserve ALL 24 links without lost updates.
+            conc_links_dir = root / "conc_links"
+            with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+                link_futs = [
+                    pool.submit(nsr.set_user_link, conc_links_dir, 2900001000 + i, {"emulator": "rpcs3", "title_id": f"BLUS3{i:04d}"})
+                    for i in range(24)
+                ]
+                for f in link_futs:
+                    self.assertTrue(f.result()["ok"])
+            all_saved = nsr.load_user_links(conc_links_dir)
+            self.assertEqual(len(all_saved), 24, f"Lost concurrent user links: {len(all_saved)}/24")
+
     def test_plugin_rpc_and_get_card_non_steam_routing(self):
         plugin_dir = ROOT / "plugin"
         if str(plugin_dir) not in sys.path:

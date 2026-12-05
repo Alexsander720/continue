@@ -116,6 +116,89 @@ class CreateTrophyPackCliTests(unittest.TestCase):
                 self.assertNotIn("Traceback", r_file.stderr)
                 self.assertIn("Error:", r_file.stderr)
 
+            # 8. Regression (VERIFY-R10 #2): dotted IDs ('boss.1'), colon IDs ('ch1:boss'), and
+            # zero-padded string IDs ('01') stay 100% consistent across validate, unlock, runtime & TrophyWatcher.
+            import trophy_watcher as tw
+
+            tdir = data / "trophies"
+            dot_pack = tdir / "777003.json"
+            dot_pack.write_text(json.dumps({
+                "title": {"en": "Dotted Game"},
+                "items": [
+                    {"id": "boss.1", "grade": "gold", "name": {"en": "Boss One"}},
+                    {"id": "ch1:secret", "grade": "silver", "name": {"en": "Secret Room"}},
+                ],
+            }), encoding="utf-8")
+            self.assertEqual(
+                subprocess.run([sys.executable, "-B", str(CLI), "validate", str(dot_pack)], capture_output=True, text=True, timeout=60).returncode,
+                0,
+            )
+            r_dot = subprocess.run(
+                [sys.executable, "-B", str(CLI), "unlock", "777003", "boss.1", "--data-dir", str(data), "--timestamp", "1733100000"],
+                capture_output=True, text=True, timeout=60,
+            )
+            self.assertEqual(r_dot.returncode, 0, r_dot.stderr)
+            loaded_dot = lt.read_local_trophy_pack(data, 777003, language="en")
+            self.assertIsNotNone(loaded_dot)
+            self.assertEqual(loaded_dot["unlocked"], 1)
+            self.assertEqual(loaded_dot["total"], 2)
+
+            pad_pack = tdir / "777004.json"
+            pad_pack.write_text(json.dumps({
+                "title": {"en": "Padded Game"},
+                "items": [{"id": "01", "grade": "silver", "name": {"en": "Stage 01"}}],
+            }), encoding="utf-8")
+            self.assertEqual(
+                subprocess.run([sys.executable, "-B", str(CLI), "validate", str(pad_pack)], capture_output=True, text=True, timeout=60).returncode,
+                0,
+            )
+            r_pad1 = subprocess.run(
+                [sys.executable, "-B", str(CLI), "unlock", "777004", "01", "--data-dir", str(data), "--timestamp", "1733100100"],
+                capture_output=True, text=True, timeout=60,
+            )
+            self.assertEqual(r_pad1.returncode, 0, r_pad1.stderr)
+            r_pad2 = subprocess.run(
+                [sys.executable, "-B", str(CLI), "unlock", "777004", "01", "--data-dir", str(data)],
+                capture_output=True, text=True, timeout=60,
+            )
+            self.assertEqual(r_pad2.returncode, 0)
+            self.assertIn("Already unlocked", r_pad2.stdout)
+            loaded_pad = lt.read_local_trophy_pack(data, 777004, language="en")
+            self.assertIsNotNone(loaded_pad)
+            self.assertEqual(loaded_pad["unlocked"], 1)
+            self.assertEqual(loaded_pad["total"], 1)
+            watcher = tw.TrophyWatcher(data, rpcs3_roots=[], shadps4_roots=[], sound_enabled=False, win_overlay_enabled=False)
+            evs = watcher._resolve_new_events(str(tdir / "777004.log"), "pack_log", data, {"1"})
+            self.assertEqual(len(evs), 1)
+            self.assertEqual(evs[0]["name"], "Stage 01")
+            self.assertEqual(evs[0]["grade"], "silver")
+
+            # Pack with whitespace-only localized name or canonical duplicate ('01' + 1) rejected by validate
+            blank_pack = data / "blank_name.json"
+            blank_pack.write_text(json.dumps({
+                "title": "Bad",
+                "items": [
+                    {"id": "1", "name": {"en": "OK"}},
+                    {"id": "2", "name": {"en": "   "}},
+                ],
+            }), encoding="utf-8")
+            self.assertNotEqual(
+                subprocess.run([sys.executable, "-B", str(CLI), "validate", str(blank_pack)], capture_output=True, text=True, timeout=60).returncode,
+                0,
+            )
+            dup_pack = data / "dup_pad.json"
+            dup_pack.write_text(json.dumps({
+                "title": "Dup",
+                "items": [
+                    {"id": "01", "name": {"en": "First"}},
+                    {"id": 1, "name": {"en": "Second"}},
+                ],
+            }), encoding="utf-8")
+            self.assertNotEqual(
+                subprocess.run([sys.executable, "-B", str(CLI), "validate", str(dup_pack)], capture_output=True, text=True, timeout=60).returncode,
+                0,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

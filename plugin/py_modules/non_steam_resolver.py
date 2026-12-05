@@ -23,12 +23,16 @@ import stat
 import struct
 import sys
 import tempfile
+import threading
+import time
 import zlib
 from pathlib import Path
 from typing import Any, Optional
 
 from ddsaves._engines import bounded_read_bytes
 from sfw import valid_appid
+
+_USER_LINKS_LOCK = threading.RLock()
 
 _MAX_SHORTCUTS_BYTES = 4 * 1024 * 1024
 _MAX_LINKS_BYTES = 512 * 1024
@@ -580,27 +584,41 @@ def _sanitize_link(raw: Any) -> Optional[dict[str, Any]]:
     return clean if clean else None
 
 
-def load_user_links(data_dir: Path | str) -> dict[str, dict[str, Any]]:
-    path = Path(data_dir) / "non_steam_links.json"
-    if _is_unsafe_path(path, Path(data_dir)) or not path.is_file():
-        return {}
-    try:
-        raw = json.loads(bounded_read_bytes(path, max_bytes=_MAX_LINKS_BYTES).decode("utf-8"))
-    except (OSError, ValueError, UnicodeDecodeError):
-        return {}
-    if not isinstance(raw, dict):
-        return {}
-    out: dict[str, dict[str, Any]] = {}
-    for k, v in list(raw.items())[:_MAX_USER_LINKS]:
-        if not valid_appid(k):
-            continue
+def _replace_with_retry(src: str, dst: str, attempts: int = 5) -> None:
+    last_err: Optional[OSError] = None
+    for attempt in range(attempts):
         try:
-            clean = _sanitize_link(v)
-        except ValueError:
-            continue
-        if clean:
-            out[str(int(k))] = clean
-    return out
+            os.replace(src, dst)
+            return
+        except PermissionError as exc:
+            last_err = exc
+            time.sleep(0.015 * (attempt + 1))
+    if last_err is not None:
+        raise last_err
+
+
+def load_user_links(data_dir: Path | str) -> dict[str, dict[str, Any]]:
+    with _USER_LINKS_LOCK:
+        path = Path(data_dir) / "non_steam_links.json"
+        if _is_unsafe_path(path, Path(data_dir)) or not path.is_file():
+            return {}
+        try:
+            raw = json.loads(bounded_read_bytes(path, max_bytes=_MAX_LINKS_BYTES).decode("utf-8"))
+        except (OSError, ValueError, UnicodeDecodeError):
+            return {}
+        if not isinstance(raw, dict):
+            return {}
+        out: dict[str, dict[str, Any]] = {}
+        for k, v in list(raw.items())[:_MAX_USER_LINKS]:
+            if not valid_appid(k):
+                continue
+            try:
+                clean = _sanitize_link(v)
+            except ValueError:
+                continue
+            if clean:
+                out[str(int(k))] = clean
+        return out
 
 
 def set_user_link(data_dir: Path | str, appid: Any, link: Optional[dict[str, Any]]) -> dict[str, Any]:
@@ -615,33 +633,30 @@ def set_user_link(data_dir: Path | str, appid: Any, link: Optional[dict[str, Any
     dest = root / "non_steam_links.json"
     if _is_unsafe_path(dest, root):
         raise ValueError("Unsafe link store path")
-    links = load_user_links(root)
-    if not link:
-        links.pop(aid_str, None)
-        saved: dict[str, Any] = {}
-    else:
-        clean = _sanitize_link(link)
+    clean = _sanitize_link(link) if link else None
+    with _USER_LINKS_LOCK:
+        links = load_user_links(root)
         if not clean:
             links.pop(aid_str, None)
-            saved = {}
+            saved: dict[str, Any] = {}
         else:
             if len(links) >= _MAX_USER_LINKS and aid_str not in links:
                 raise ValueError("Link store limit reached")
             links[aid_str] = clean
             saved = dict(clean)
-    payload = json.dumps(links, ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8")
-    fd, tmp_name = tempfile.mkstemp(prefix=".non_steam_links.", suffix=".tmp", dir=str(root))
-    tmp = Path(tmp_name)
-    try:
-        with os.fdopen(fd, "wb") as fh:
-            fh.write(payload)
-        os.replace(str(tmp), str(dest))
-    except Exception:
+        payload = json.dumps(links, ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8")
+        fd, tmp_name = tempfile.mkstemp(prefix=".non_steam_links.", suffix=".tmp", dir=str(root))
+        tmp = Path(tmp_name)
         try:
-            tmp.unlink(missing_ok=True)
-        except OSError:
-            pass
-        raise
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(payload)
+            _replace_with_retry(str(tmp), str(dest))
+        except Exception:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+            raise
     return {"ok": True, "appid": int(aid_str), "link": saved}
 
 
