@@ -1112,3 +1112,81 @@ def test_aborted_music_download_does_not_leave_custom_audio_and_promote_retries(
     assert attempts["n"] == 3
     assert dst.read_bytes() == b"PROMOTE_OK"
 
+
+def test_delete_theme_files_retries_and_cleans_locked_custom_track(test_env, monkeypatch):
+    """Regression (VERIFY-R15 #7b): _delete_theme_files retries PermissionError and never leaks custom track under auto."""
+    import public_customization as pc
+    import public_themes as pt
+
+    backend = test_env["backend"]
+    media = test_env["media"]
+    root = test_env["root"]
+    monkeypatch.setattr(pc.time, "sleep", lambda _s: None)
+
+    # 1) Transient PermissionError during "none" clears on attempt #3 -> file removed immediately
+    custom_file = media.media / "367520_theme.m4a"
+    custom_file.write_bytes(b"CUSTOM_TRACK_1")
+    with backend._settings_lock:
+        d = json.loads((root / "settings.json").read_text(encoding="utf-8"))
+        d.setdefault("music_choices", {})["367520"] = "Abc123_XYZ9"
+        (root / "settings.json").write_text(json.dumps(d), encoding="utf-8")
+
+    real_unlink = Path.unlink
+    state = {"calls": 0, "block": "transient"}
+
+    def guarded_unlink(self_path, *a, **kw):
+        if self_path.name == "367520_theme.m4a":
+            state["calls"] += 1
+            if state["block"] == "transient" and state["calls"] <= 2:
+                raise PermissionError("WinError 32: <audio> lock")
+            if state["block"] == "always":
+                raise PermissionError("WinError 32: persistent <audio> lock")
+        return real_unlink(self_path, *a, **kw)
+
+    monkeypatch.setattr(Path, "unlink", guarded_unlink)
+    res_none = backend.call("music_choose", [367520, "none"])
+    assert res_none["result"]["ok"] is True
+    assert state["calls"] == 3
+    assert not custom_file.exists()
+
+    # 2) Persistent lock during "none": recorded as stale custom; switching to "auto" while still locked
+    #    refuses to expose stale custom track; once unlocked, switching to "auto" deletes it cleanly!
+    custom_file.write_bytes(b"CUSTOM_TRACK_2")
+    with backend._settings_lock:
+        d = json.loads((root / "settings.json").read_text(encoding="utf-8"))
+        d.setdefault("music_choices", {})["367520"] = "Abc123_XYZ9"
+        (root / "settings.json").write_text(json.dumps(d), encoding="utf-8")
+
+    state["block"] = "always"
+    res_none2 = backend.call("music_choose", [367520, "none"])
+    assert res_none2["result"]["ok"] is True
+    assert custom_file.exists()
+
+    # Still locked when trying "auto" -> must NOT flip choice to "auto" while stale custom sits on disk
+    res_auto_busy = backend.call("music_choose", [367520, "auto"])
+    assert res_auto_busy.get("error") == "theme_file_busy"
+    assert backend.call("music_current", [367520]) == "none"
+
+    # Unlock handle -> switching to "auto" cleans up stale custom track and clears tracking
+    state["block"] = "off"
+    res_auto_ok = backend.call("music_choose", [367520, "auto"])
+    assert res_auto_ok["result"]["ok"] is True
+    assert not custom_file.exists()
+    assert backend.call("music_current", [367520]) == "auto"
+    final_settings = json.loads((root / "settings.json").read_text(encoding="utf-8"))
+    assert "_stale_custom_music" not in final_settings
+
+    # 3) tmp.unlink PermissionError in _write_json / PublicThemes._save_state finally must not raise
+    def failing_tmp_unlink(self_path, *a, **kw):
+        if self_path.name.endswith(".tmp"):
+            raise PermissionError("AV scanner holds tmp")
+        return real_unlink(self_path, *a, **kw)
+
+    monkeypatch.setattr(Path, "unlink", failing_tmp_unlink)
+    pc._write_json(root / "unlink_guard.json", {"ok": True})
+    assert json.loads((root / "unlink_guard.json").read_text(encoding="utf-8")) == {"ok": True}
+    themes = pt.PublicThemes(root / "themes_src", root / "themes_root")
+    themes._save_state({"saved": True})
+    assert json.loads((root / "themes_root" / "themes.json").read_text(encoding="utf-8")) == {"saved": True}
+
+

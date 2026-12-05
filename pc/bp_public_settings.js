@@ -196,8 +196,10 @@ async function publishPcSettings(settings) {
 async function enablePcMusic() {
   const installed = await resolvePcMediaJob(await call('install_ytdlp', true, false, 'theme'));
   if (!installed?.ok) return installed;
-  await call('set_setting','hub_music',true);
+  const s1 = await call('set_setting','hub_music',true);
+  if (s1?.write_error) return {ok:false,error:s1.write_error};
   const settings = await call('set_setting','home_music',true);
+  if (settings?.write_error) return {ok:false,error:settings.write_error};
   await publishPcSettings(settings);
   if (viewing) { const target=viewing; refreshMediaLatest(target.appid,target.name || '',null,()=>true).then(() => sourceListeners.forEach(f=>f(target.appid))).catch(()=>{}); }
   return {ok:true,settings};
@@ -262,7 +264,7 @@ function PcSettings({closeModal, initialSection='start', initialScope='global'})
     h(DFL.Focusable,{className:'cps-choices','flow-children':'row'},B(psText('allow'),()=>run(async()=>{
     const purpose=consent;setConsent(null);
     if(purpose==='music')return enablePcMusic();
-    const r=await resolvePcMediaJob(await call('install_ytdlp',true,false,'youtube'),()=>mounted.current);if(r?.ok){await call('set_setting','media_fallback',true);await publishPcSettings(await call('get_settings'));}return r;
+    const r=await resolvePcMediaJob(await call('install_ytdlp',true,false,'youtube'),()=>mounted.current);if(r?.ok){const mf=await call('set_setting','media_fallback',true);if(mf?.write_error)return {ok:false,error:mf.write_error};await publishPcSettings(mf);}return r;
   }),{primary:true}),B(psText('cancel'),()=>setConsent(null))));
   else if(!s)content=note(t('pc_loading'));
   else if(section==='start')content=h(React.Fragment,null,h('h2',null,psText('intro')),note(psText('intro_detail')),
@@ -283,7 +285,7 @@ function PcSettings({closeModal, initialSection='start', initialScope='global'})
     choices(psText('quality'),s.media_quality||1080,[[720,'720p'],[1080,'1080p'],[2160,'4K']],v=>update('media_quality',v),psText('quality_detail')),
     choices(psText('cache'),s.disk_limit_gb||2,[2,4,8,16,64].map(v=>[v,v+' '+psText('gb')]),v=>update('disk_limit_gb',v),psText('cache_detail')),
     toggle(psText('fallback'),!!s.media_fallback&&!!s.youtube_consent,v=>v&&!s.youtube_consent?setConsent('video'):update('media_fallback',v),psText('fallback_detail')),
-    appid?h(React.Fragment,null,h('h3',null,name),choices(psText('mode'),s.game_bg?.[appid]||'auto',[['auto',psText('automatic')],['image',psText('still')],['steam',psText('native')]],v=>run(async()=>{await call('set_game_bg',appid,v);bgListeners.forEach(f=>f(appid,v));})),mediaState('background'),B(psText('request'),()=>run(async()=>{const r=await refreshMediaLatest(appid,name,null,()=>mounted.current);sourceListeners.forEach(f=>f(appid));return r;}))):null,
+    appid?h(React.Fragment,null,h('h3',null,name),choices(psText('mode'),s.game_bg?.[appid]||'auto',[['auto',psText('automatic')],['image',psText('still')],['steam',psText('native')]],v=>run(async()=>{const res=await call('set_game_bg',appid,v);if(!res)throw new Error(psText('error'));bgListeners.forEach(f=>f(appid,v));})),mediaState('background'),B(psText('request'),()=>run(async()=>{const r=await refreshMediaLatest(appid,name,null,()=>mounted.current);sourceListeners.forEach(f=>f(appid));return r;}))):null,
     h('div',{className:'cps-row'},h('div',{className:'cps-label'},psText('storage')+': '+Math.round((status?.bytes||0)/1048576)+' MB'),B(psText('clear'),()=>run(async()=>{const r=await call('clear_media_cache');homeLiveRefresh();sourceListeners.forEach(f=>f(appid));return r;}))));
   else if(section==='music')content=h(React.Fragment,null,h('h2',null,psText('music')),note(psText('music_detail')),
     !s.theme_music_consent?B(psText('enable_music'),()=>setConsent('music'),{primary:true}):h(React.Fragment,null,

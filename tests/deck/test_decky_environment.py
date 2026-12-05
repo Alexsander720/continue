@@ -350,13 +350,24 @@ def test_python_missing_reason_survives_theme_status(tmp_path):
 
 def test_setup_copy_and_missing_python_are_localized_in_all_languages():
     import json
+    import re
     import standalone_media as sm
     path = Path(sm.__file__).parents[1] / 'assets/deck_music.js'
-    script = path.read_text(encoding='utf-8').split('function createDeckMusicPlayer', 1)[0]
+    raw_asset = path.read_text(encoding='utf-8')
+    index_js = (Path(sm.__file__).parents[1] / 'dist/index.js').read_text(encoding='utf-8')
+    assert raw_asset.strip() in index_js, 'plugin/assets/deck_music.js drifted from plugin/dist/index.js'
+    script = raw_asset.split('function createDeckMusicPlayer', 1)[0]
     result = subprocess.run(['node', '-e', script + '\nconsole.log(JSON.stringify(DM_TEXT));'],
                             capture_output=True, text=True, encoding='utf-8', check=True)
     text = json.loads(result.stdout)
-    for lang in ('en', 'ru', 'uk'):
+    en_keys = set(text['en'].keys())
+    for lang in ('en', 'ru', 'uk', 'de', 'es', 'pt-br', 'zh-cn'):
+        assert lang in text, f'DM_TEXT missing language {lang}'
+        assert set(text[lang].keys()) == en_keys, f'DM_TEXT.{lang} key mismatch: {en_keys ^ set(text[lang].keys())}'
+        for k, val in text[lang].items():
+            assert isinstance(val, str) and val.strip(), f'Empty DM_TEXT.{lang}.{k}'
+            if lang not in ('ru', 'uk'):
+                assert not re.search(r'[А-Яа-яЁёІіЇїЄє]', val), f'Cyrillic leak in DM_TEXT.{lang}.{k}: {val}'
         for key in ('detail', 'consent'):
             assert '180' in text[lang][key] and '30%' in text[lang][key]
             assert '???' not in text[lang][key]

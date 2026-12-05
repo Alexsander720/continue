@@ -661,7 +661,13 @@ class TrophyWatcher:
         seen_ids: dict[str, set[str]] = {}
         seeded: set[str] = set()
         for k, info in seen_files.items():
-            initial = self._read_unlocked_ids(k, info[0])
+            # Do not seed an empty (0 B) pack_log at startup: a writer holding O_TRUNC
+            # mid-rewrite must seed its baseline on the first non-empty write instead of
+            # emitting a false toast storm for old trophies.
+            if info[0] == "pack_log" and info[1] == 0:
+                seen_ids[k] = set()
+                continue
+            initial = self._read_unlocked_ids(k, info[0], had_seen=(info[0] == "pack_log"))
             if initial is not None:
                 seen_ids[k] = initial
                 seeded.add(k)
@@ -676,12 +682,20 @@ class TrophyWatcher:
             for path_str, (kind, sz, mt, root) in now_files.items():
                 prev = seen_files.get(path_str)
                 if prev is not None and path_str not in seeded:
-                    base = self._read_unlocked_ids(path_str, kind)
+                    if kind == "pack_log" and sz == 0:
+                        next_seen_files[path_str] = prev
+                        continue
+                    base = self._read_unlocked_ids(path_str, kind, had_seen=(kind == "pack_log"))
                     if base is not None:
                         seen_ids[path_str] = base
                         seeded.add(path_str)
                     else:
                         next_seen_files[path_str] = prev
+                    continue
+                if prev is None and sz == 0:
+                    # Brand-new file created empty (e.g. O_CREAT|O_TRUNC) after startup:
+                    # wait until content appears so the first unlock is not swallowed as baseline.
+                    next_seen_files.pop(path_str, None)
                     continue
                 is_new_file = prev is None and sz > 0
                 is_updated = prev is not None and (sz != prev[1] or mt != prev[2])

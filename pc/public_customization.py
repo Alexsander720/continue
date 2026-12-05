@@ -439,7 +439,10 @@ def _write_json(path: Path, data: dict):
             if last_err is not None:
                 raise last_err
         finally:
-            tmp.unlink(missing_ok=True)
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
 
 
 def _valid_ytdlp(media: Any) -> Any | None:
@@ -548,6 +551,7 @@ class PublicCustomization:
         self._authorized_music: set[str] = set()
         self._music_generation: dict[int, int] = {}
         self._jobs: dict[str, dict] = {}
+        self._pending_custom_deletes: set[int] = set()
         self._closed = False
         self._job_pool = concurrent.futures.ThreadPoolExecutor(max_workers=4, thread_name_prefix="cust_job")
         self._thumb_pool = concurrent.futures.ThreadPoolExecutor(max_workers=4, thread_name_prefix="cust_thumb")
@@ -1260,25 +1264,30 @@ class PublicCustomization:
                 if job_id in self._jobs:
                     self._jobs[job_id] = {"done": True, "result": [], "error": _safe_err(exc)}
 
-    def _delete_theme_files(self, appid_int: int) -> None:
-        """Delete only this game's theme files; never touch other apps."""
+    def _delete_theme_files(self, appid_int: int) -> bool:
+        """Delete only this game's theme files with PermissionError retry; never touch other apps.
+
+        Returns True when all matching files were removed (or none existed), False if
+        any matching file remained locked on disk after retries.
+        """
         try:
             media = self.media_factory()
         except Exception:
-            return
+            return True
         media_dir = getattr(media, "media", None)
         if media_dir is None:
-            return
+            return True
         try:
             media_path = Path(media_dir)
         except Exception:
-            return
+            return True
         try:
             if not media_path.is_dir():
-                return
+                return True
         except OSError:
-            return
+            return True
         prefix = f"{appid_int}_theme."
+        all_deleted = True
         try:
             for old in media_path.glob(f"{appid_int}_theme.*"):
                 try:
@@ -1292,11 +1301,63 @@ class PublicCustomization:
                             continue
                     except Exception:
                         continue
-                    old.unlink()
+                    unlinked = False
+                    for attempt in range(8):
+                        try:
+                            old.unlink()
+                            unlinked = True
+                            break
+                        except FileNotFoundError:
+                            unlinked = True
+                            break
+                        except PermissionError:
+                            time.sleep(0.015 * (attempt + 1))
+                        except OSError:
+                            break
+                    if not unlinked:
+                        try:
+                            if old.exists():
+                                all_deleted = False
+                        except OSError:
+                            all_deleted = False
+                except OSError:
+                    all_deleted = False
+        except OSError:
+            all_deleted = False
+        return all_deleted
+
+    def _record_stale_custom_delete(self, appid_int: int, *, pending: bool) -> None:
+        """Track custom audio files that stayed locked on Windows so a later switch retries unlink."""
+        aid_str = str(appid_int)
+        with self._settings_lock:
+            if pending:
+                self._pending_custom_deletes.add(appid_int)
+            else:
+                self._pending_custom_deletes.discard(appid_int)
+            try:
+                settings = _read_json_for_write(self._settings_path())
+            except Exception:
+                return
+            raw = settings.get("_stale_custom_music")
+            cur = [str(x) for x in raw] if isinstance(raw, list) else []
+            if pending:
+                if aid_str not in cur:
+                    cur.append(aid_str)
+                    settings["_stale_custom_music"] = cur
+                    try:
+                        _write_json(self._settings_path(), settings)
+                    except OSError:
+                        pass
+            elif aid_str in cur:
+                cur = [x for x in cur if x != aid_str]
+                if cur:
+                    settings["_stale_custom_music"] = cur
+                else:
+                    settings.pop("_stale_custom_music", None)
+                try:
+                    _write_json(self._settings_path(), settings)
                 except OSError:
                     pass
-        except OSError:
-            pass
 
     def music_choose(self, appid: int, choice: str) -> dict:
         appid_int = _strict_appid(appid)
@@ -1319,10 +1380,16 @@ class PublicCustomization:
                     settings["music_choices"] = choices
                 prev_choice = choices.get(str(appid_int))
                 had_custom = bool(prev_choice and prev_choice not in ("auto", "none"))
+                stale_list = settings.get("_stale_custom_music")
+                had_pending = (
+                    appid_int in self._pending_custom_deletes
+                    or (isinstance(stale_list, list) and str(appid_int) in [str(x) for x in stale_list])
+                )
                 choices[str(appid_int)] = "none"
                 _write_json(self._settings_path(), settings)
-            if had_custom:
-                self._delete_theme_files(appid_int)
+            if had_custom or had_pending:
+                deleted = self._delete_theme_files(appid_int)
+                self._record_stale_custom_delete(appid_int, pending=not deleted)
             job_id = secrets.token_hex(16)
             with self._job_lock:
                 self._jobs[job_id] = {"done": True, "result": {"ok": True}, "error": None}
@@ -1341,7 +1408,7 @@ class PublicCustomization:
                 invalidate(appid_int)
             with self._job_lock:
                 self._music_generation[appid_int] = self._music_generation.get(appid_int,0) + 1
-            # Only a custom choice makes this committed file a custom override.
+            # Only a custom choice (or an unresolved custom delete) makes this file a custom override.
             # Persist settings FIRST; delete custom audio file ONLY after settings write succeeds.
             with self._settings_lock:
                 settings = _read_json_for_write(self._settings_path())
@@ -1349,12 +1416,39 @@ class PublicCustomization:
                 if not isinstance(choices, dict):
                     choices = {}
                     settings["music_choices"] = choices
+                had_prev_key = str(appid_int) in choices
                 prev_choice = choices.get(str(appid_int))
                 had_custom = bool(prev_choice and prev_choice not in ("auto", "none"))
+                stale_list = settings.get("_stale_custom_music")
+                had_pending = (
+                    appid_int in self._pending_custom_deletes
+                    or (isinstance(stale_list, list) and str(appid_int) in [str(x) for x in stale_list])
+                )
                 choices[str(appid_int)] = "auto"
                 _write_json(self._settings_path(), settings)
-            if had_custom:
-                self._delete_theme_files(appid_int)
+            if had_custom or had_pending:
+                deleted = self._delete_theme_files(appid_int)
+                self._record_stale_custom_delete(appid_int, pending=not deleted)
+                if not deleted:
+                    # Do not expose a locked stale custom audio file under "auto": restore prior choice.
+                    with self._settings_lock:
+                        try:
+                            settings = _read_json_for_write(self._settings_path())
+                            choices = settings.get("music_choices")
+                            if not isinstance(choices, dict):
+                                choices = {}
+                                settings["music_choices"] = choices
+                            if had_prev_key:
+                                choices[str(appid_int)] = prev_choice
+                            else:
+                                choices.pop(str(appid_int), None)
+                            _write_json(self._settings_path(), settings)
+                        except Exception:
+                            pass
+                    job_id = secrets.token_hex(16)
+                    with self._job_lock:
+                        self._jobs[job_id] = {"done": True, "result": None, "error": "theme_file_busy"}
+                    return {"job": job_id, "done": True, "result": None, "error": "theme_file_busy"}
             job_id = secrets.token_hex(16)
             with self._job_lock:
                 self._jobs[job_id] = {"done": True, "result": {"ok": True}, "error": None}
@@ -1498,6 +1592,14 @@ class PublicCustomization:
                 had_prev = aid_key in choices
                 prev_val = choices.get(aid_key)
                 choices[aid_key] = choice
+                stale_raw = settings.get("_stale_custom_music")
+                had_stale_key = isinstance(stale_raw, list) and aid_key in [str(x) for x in stale_raw]
+                if had_stale_key:
+                    remaining_stale = [str(x) for x in stale_raw if str(x) != aid_key]
+                    if remaining_stale:
+                        settings["_stale_custom_music"] = remaining_stale
+                    else:
+                        settings.pop("_stale_custom_music", None)
                 _write_json(self._settings_path(), settings)
                 try:
                     if final_dest.is_symlink():
@@ -1514,11 +1616,14 @@ class PublicCustomization:
                     if last_err is not None:
                         raise last_err
                     staged_dest = None
+                    self._pending_custom_deletes.discard(appid)
                 except Exception:
                     if had_prev:
                         choices[aid_key] = prev_val
                     else:
                         choices.pop(aid_key, None)
+                    if had_stale_key:
+                        settings["_stale_custom_music"] = stale_raw
                     try:
                         _write_json(self._settings_path(), settings)
                     except Exception:
@@ -1560,6 +1665,9 @@ class PublicCustomization:
                 if media_dir is not None:
                     for leftover in Path(media_dir).glob(f"{staging_stem}*"):
                         if not leftover.is_symlink():
-                            leftover.unlink(missing_ok=True)
+                            try:
+                                leftover.unlink(missing_ok=True)
+                            except OSError:
+                                pass
             except OSError:
                 pass

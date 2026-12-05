@@ -725,6 +725,67 @@ class LiveTrophyToastTests(unittest.TestCase):
                 finally:
                     watcher.stop()
 
+    def test_startup_o_trunc_zero_byte_pack_log_and_new_empty_log(self):
+        """Regression (VERIFY-R15 #7): 0 B O_TRUNC log at startup must NOT storm old trophies; new post-start log still fires."""
+        import trophy_watcher as tw
+
+        with tempfile.TemporaryDirectory(prefix="toast_startup_trunc_") as td:
+            data = Path(td)
+            tdir = data / "trophies"
+            tdir.mkdir()
+            (tdir / "888009.json").write_text(json.dumps({
+                "title": {"en": "Startup O_TRUNC Game"},
+                "items": [
+                    {"id": "1", "name": {"en": "Old 1"}, "grade": "bronze"},
+                    {"id": "2", "name": {"en": "Old 2"}, "grade": "silver"},
+                    {"id": "3", "name": {"en": "Brand New 3"}, "grade": "gold"},
+                ],
+            }), encoding="utf-8")
+            # File exists at startup with 0 B (simulating writer holding O_TRUNC mid-rewrite)
+            log_path = tdir / "888009.log"
+            log_path.write_bytes(b"")
+
+            (tdir / "888010.json").write_text(json.dumps({
+                "title": {"en": "Fresh Post-Start Game"},
+                "items": [
+                    {"id": "1", "name": {"en": "First Unlock"}, "grade": "bronze"},
+                ],
+            }), encoding="utf-8")
+
+            got: list[dict] = []
+            watcher = tw.TrophyWatcher(
+                data,
+                rpcs3_roots=[],
+                shadps4_roots=[],
+                sound_enabled=False,
+                toast_enabled=True,
+                win_overlay_enabled=False,
+                on_toast=lambda ev: got.append(ev),
+                poll_interval=0.1,
+            )
+            watcher.start()
+            try:
+                time.sleep(0.25)
+                # Writer finishes flushing existing old trophies #1 and #2 -> MUST seed baseline, 0 false toasts!
+                log_path.write_text("1\t1700000001\n2\t1700000002\n", encoding="utf-8")
+                time.sleep(0.35)
+                self.assertEqual(got, [], f"Startup 0 B O_TRUNC triggered false toast storm: {got}")
+
+                # Subsequent real unlock #3 -> MUST fire ONLY #3!
+                log_path.write_text("1\t1700000001\n2\t1700000002\n3\t1700000003\n", encoding="utf-8")
+                self.assertTrue(_wait_until(lambda: len(got) >= 1, timeout=3.0))
+                self.assertEqual([ev["name"] for ev in got], ["Brand New 3"])
+
+                # Brand-new log created at 0 B AFTER startup, then trophy #1 written -> MUST fire First Unlock!
+                new_log = tdir / "888010.log"
+                new_log.write_bytes(b"")
+                time.sleep(0.25)
+                new_log.write_text("1\t1700000010\n", encoding="utf-8")
+                self.assertTrue(_wait_until(lambda: len(got) >= 2, timeout=3.0))
+                self.assertEqual([ev["name"] for ev in got], ["Brand New 3", "First Unlock"])
+            finally:
+                watcher.stop()
+
 
 if __name__ == "__main__":
     unittest.main()

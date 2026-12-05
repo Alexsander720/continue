@@ -169,16 +169,26 @@ def with_music(Base,data):
             if manager:manager.invalidate_theme(appid)
             return {'ok':True,'settings':settings}
 
+        def _is_appid_sfw_hidden(self,appid,settings):
+            aid=app_id(appid)
+            if not aid:return False
+            fn=getattr(self,'_sfw_hidden',None)
+            if callable(fn):return bool(fn(aid,settings))
+            if not isinstance(settings,dict) or not settings.get('sfw_mode'):return False
+            return str(aid) in {str(x) for x in (settings.get('sfw_hidden_appids') or [])}
+
         async def get_music_files(self):
             if not self._is_standalone():return await super().get_music_files()
             settings=await self.get_settings()
             files=await asyncio.get_running_loop().run_in_executor(None,lambda:self._media().music_files(settings))
-            return self._filter_sfw_music(files,settings)
+            flt=getattr(self,'_filter_sfw_music',None)
+            if callable(flt):return flt(files,settings)
+            return {k:v for k,v in (files or {}).items() if not self._is_appid_sfw_hidden(k,settings)}
 
         async def get_deck_music_status(self,appid=None):
             if not self._is_standalone():return {'standalone':False}
             settings=await self.get_settings();manager=self._media()
-            sfw_suppressed=bool(appid is not None and app_id(appid) and self._sfw_hidden(appid,settings))
+            sfw_suppressed=bool(appid is not None and self._is_appid_sfw_hidden(appid,settings))
             def snapshot():
                 state=manager._state()
                 if sfw_suppressed:

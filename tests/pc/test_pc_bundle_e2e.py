@@ -213,7 +213,7 @@ sandbox.window.webpackChunksteamui.push = ([, , fn]) => fn(reqFn);
 const tailIdx = bundleCode.lastIndexOf('})();');
 if (tailIdx < 0) throw new Error('Expected IIFE closing })();');
 const instrumented = bundleCode.slice(0, tailIdx)
-  + '\n;window.__E2E__ = { I18N, PC_SETTINGS_TEXT, PC_SETTINGS_CSS, __pcSettingsStyle, psText, t, NoteEditor, ProfileSyncControls, UpdateRow, CardLayoutEditor, CustomCardFactEditor, TekkenWavuSettings, ArtPicker, NonSteamAndCommunityControls, TrophySettingsControls, PcSettings, PcSettingsButton, QamContent, dispatchLiveTrophyToast, sourceListeners, LANGUAGE };\n'
+  + '\n;window.__E2E__ = { I18N, PC_SETTINGS_TEXT, PC_SETTINGS_CSS, DM_TEXT, __pcSettingsStyle, psText, t, NoteEditor, ProfileSyncControls, UpdateRow, CardLayoutEditor, CustomCardFactEditor, TekkenWavuSettings, ArtPicker, NonSteamAndCommunityControls, TrophySettingsControls, PcSettings, PcSettingsButton, QamContent, DeckMusicSection, enablePcMusic, bgListeners, settingsListeners, pdbPrefs, getBrightBarOn: () => brightBarOn, dispatchLiveTrophyToast, sourceListeners, LANGUAGE };\n'
   + bundleCode.slice(tailIdx);
 vm.runInNewContext(instrumented, sandbox);
 
@@ -807,6 +807,90 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   const qNotices = findAll(qTree, n => n.props?.role === 'status').map(textOf).filter(Boolean);
   if (!qNotices.some(txt => txt.includes(E.I18N.en.settings_save_error))) {
     throw new Error('QamContent.upd swallowed set_setting write_error: ' + JSON.stringify(qNotices));
+  }
+  unmountHooks();
+
+  // 14. Regression (VERIFY-R15 #8): set_game_bg null error -> alert + no bgListeners; enablePcMusic write_error;
+  //     QamContent globals not mutated before save; DM_TEXT 7-language parity.
+  const enDmKeys = Object.keys(E.DM_TEXT.en).sort();
+  for (const lg of langs) {
+    const curKeys = Object.keys(E.DM_TEXT[lg] || {}).sort();
+    if (JSON.stringify(curKeys) !== JSON.stringify(enDmKeys)) {
+      throw new Error(`DM_TEXT.${lg} key mismatch`);
+    }
+  }
+  // 14a. PcSettings set_game_bg returning null must render role="alert" and NOT fire bgListeners
+  const savedStore = sandbox.window.SteamUIStore;
+  const savedAppStore = sandbox.window.appStore;
+  sandbox.window.SteamUIStore = { WindowStore: { GamepadUIMainWindowInstance: { m_history: { location: { pathname: '/library/app/367520' } } } } };
+  sandbox.window.appStore = { GetAppOverviewByAppID: id => ({ appid: id, display_name: 'Hollow Knight' }) };
+  const bgEvents = [];
+  const bgSpy = (aid, mode) => bgEvents.push([aid, mode]);
+  E.bgListeners.add(bgSpy);
+  rpcHandler = (method, args) => {
+    if (method === 'get_settings') return { live_bg: 'always', home_live: true, media_quality: 1080, disk_limit_gb: 2, game_bg: {} };
+    if (method === 'get_card_preferences') return { global: {}, effective: {} };
+    if (method === 'get_card_fields') return [];
+    if (method === 'get_pc_media_status') return { bytes: 0, background: { state: 'ready' }, capabilities: {}, runtime: {} };
+    if (method === 'themes_list') return [];
+    if (method === 'sgdb_status') return { configured: false };
+    if (method === 'set_game_bg') return null;
+    return {};
+  };
+  resetHooks();
+  renderTree(E.PcSettings, { closeModal: () => {}, initialSection: 'backgrounds' });
+  await flush();
+  let bgTree = renderTree(E.PcSettings, { closeModal: () => {}, initialSection: 'backgrounds' });
+  const stillBtn = findAll(bgTree, n => n.type === E.PcSettingsButton && textOf(n) === E.PC_SETTINGS_TEXT.en.still)[0];
+  if (!stillBtn) throw new Error('PcSettings set_game_bg still button not found');
+  await stillBtn.props.onClick();
+  await flush();
+  bgTree = renderTree(E.PcSettings, { closeModal: () => {}, initialSection: 'backgrounds' });
+  const bgAlerts = findAll(bgTree, n => n.props?.role === 'alert').map(textOf);
+  E.bgListeners.delete(bgSpy);
+  sandbox.window.SteamUIStore = savedStore;
+  sandbox.window.appStore = savedAppStore;
+  if (bgAlerts.length === 0) throw new Error('PcSettings set_game_bg swallowed null failure (no role="alert")');
+  if (bgEvents.length !== 0) throw new Error('PcSettings set_game_bg fired bgListeners on failed save: ' + JSON.stringify(bgEvents));
+  unmountHooks();
+
+  // 14b. enablePcMusic must return {ok:false} when set_setting fails with write_error
+  let settingsPublished = 0;
+  const sSpy = () => { settingsPublished++; };
+  E.settingsListeners.add(sSpy);
+  rpcHandler = (method) => {
+    if (method === 'install_ytdlp') return { ok: true };
+    if (method === 'set_setting') return { hub_music: false, home_music: false, write_error: 'PermissionError' };
+    return {};
+  };
+  const enRes = await E.enablePcMusic();
+  E.settingsListeners.delete(sSpy);
+  if (enRes?.ok !== false) throw new Error('enablePcMusic ignored set_setting write_error: ' + JSON.stringify(enRes));
+  if (settingsPublished !== 0) throw new Error('enablePcMusic published unsaved settings on write_error');
+
+  // 14c. DeckMusicSection.change must NOT publish settings on write_error
+  settingsPublished = 0;
+  E.settingsListeners.add(sSpy);
+  rpcHandler = (method) => {
+    if (method === 'get_settings') return { standalone: true, theme_music_consent: true, hub_music: true, home_music: true, music_volume: 0.4 };
+    if (method === 'get_deck_music_status') return { state: 'ready', runtime: { ready: true } };
+    if (method === 'set_setting') return { standalone: true, theme_music_consent: true, hub_music: true, home_music: true, music_volume: 0.4, write_error: 'PermissionError' };
+    return {};
+  };
+  resetHooks();
+  renderTree(E.DeckMusicSection, {});
+  await flush();
+  let dmTree = renderTree(E.DeckMusicSection, {});
+  const dmCardToggle = findAll(dmTree, n => n.type === sandbox.window.DFL.ToggleField && n.props?.label === E.DM_TEXT.en.card)[0];
+  if (!dmCardToggle) throw new Error('DeckMusicSection card toggle not found');
+  await dmCardToggle.props.onChange(false);
+  await flush();
+  dmTree = renderTree(E.DeckMusicSection, {});
+  const dmNotices = findAll(dmTree, n => n.props?.role === 'status').map(textOf).filter(Boolean);
+  E.settingsListeners.delete(sSpy);
+  if (settingsPublished !== 0) throw new Error('DeckMusicSection.change published unsaved settings on write_error');
+  if (!dmNotices.some(txt => txt.includes(E.I18N.en.settings_save_error))) {
+    throw new Error('DeckMusicSection.change did not surface settings_save_error: ' + JSON.stringify(dmNotices));
   }
   unmountHooks();
 

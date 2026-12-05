@@ -4211,6 +4211,94 @@ Object.assign(DM_TEXT.uk,{"youtube_blocked": "YouTube тимчасово від�
 DM_TEXT.en.theme_file_busy='The audio file is in use. Close its other player and try again.';
 DM_TEXT.ru.theme_file_busy='Аудиофайл занят. Закрой другой плеер и повтори попытку.';
 DM_TEXT.uk.theme_file_busy='Аудіофайл зайнятий. Закрий інший програвач і спробуй знову.';
+DM_TEXT.de={
+  music:'Musik',enable:'Automatische Musik aktivieren',disable:'Automatische Musik deaktivieren',
+  detail:'Ersteinrichtung: ~180 MB, etwa eine halbe Minute; bei 30% Akku oder weniger das Ladegerät anschließen. Themen werden im Akkubetrieb geladen; Videovorbereitung benötigt Netzbetrieb.',
+  card:'Auf der Spielseite',home:'Auf der Startseite',volume:'Musiklautstärke',game:'Dieses Spiel',auto:'Automatisches Thema',none:'Keine Musik',
+  retry:'Erneut versuchen',update:'Musik-Downloader aktualisieren',rollback:'Vorherigen Downloader wiederherstellen',
+  setup_required:'Musik muss eingerichtet werden',preparing:'Musik wird vorbereitet…',waiting:'Das Thema wird vorbereitet, sobald du ein Spiel öffnest',
+  ready:'Thema bereit',disabled:'Musik deaktiviert',error:'Thema konnte nicht vorbereitet werden. Versuche es erneut oder aktualisiere den Downloader.',
+  busy:'Vorbereitung läuft bereits',deferred:'Warten: Schließe das Spiel oder lade den Akku über 15%.',failed:'Einrichtung fehlgeschlagen. Versuche es erneut, sobald eine Verbindung besteht.',
+  version:'Downloader',note:'Globale Einstellungen. „Dieses Spiel“ ändert nur das geöffnete Spiel.',
+  charging_required:'Für die Musikeinrichtung sind mehr als 30% Akku oder ein angeschlossenes Ladegerät nötig. Schließe zuerst das Spiel.',
+  python3_required:'Für Musik wird das System-Python 3 benötigt. Stelle Python 3 in SteamOS wieder her und versuche es erneut.',
+  youtube_blocked:'YouTube hat die Anfrage vorübergehend abgelehnt; versuche es später erneut.',
+  theme_no_candidate:'Kein Thema gefunden. Versuche es später erneut.',
+  theme_title_filtered:'Die Suchergebnisse passen nicht zu diesem Spiel. Versuche es später erneut.',
+  theme_timeout:'Zeitüberschreitung bei der Themenvorbereitung. Versuche es erneut.',
+  theme_encode_failed:'Audio konnte nicht verarbeitet werden. Versuche es erneut oder repariere die Medien-Tools.',
+  theme_format_unavailable:'Kein kompatibles Audioformat verfügbar. Versuche es später erneut oder aktualisiere den Downloader.',
+  theme_network_error:'Keine Verbindung zur Musikquelle möglich. Prüfe deine Verbindung und versuche es erneut.',
+  theme_download_failed:'Die Musikquelle hat einen unbekannten Downloadfehler gemeldet. Versuche es später erneut.',
+  theme_file_busy:'Die Audiodatei wird verwendet. Schließe den anderen Player und versuche es erneut.'
+};
+DM_TEXT.de.consent=DM_TEXT.de.detail+' Optionale Medien-Tools in Continue? herunterladen und dann Themen auf YouTube suchen. Kein Konto nötig. SteamOS bleibt unverändert.';
+DM_TEXT.es={
+  music:'Música',enable:'Activar música automática',disable:'Desactivar música automática',
+  detail:'Configuración inicial: ~180 MB, alrededor de medio minuto; conecta el cargador con 30% de batería o menos. Los temas se descargan con batería; la preparación de vídeo requiere carga.',
+  card:'En la página del juego',home:'En Inicio',volume:'Volumen de música',game:'Este juego',auto:'Tema automático',none:'Sin música',
+  retry:'Reintentar',update:'Actualizar descargador de música',rollback:'Restaurar descargador anterior',
+  setup_required:'La música requiere configuración',preparing:'Preparando música…',waiting:'El tema se preparará cuando abras un juego',
+  ready:'Tema listo',disabled:'Música desactivada',error:'No se pudo preparar el tema. Inténtalo de nuevo o actualiza el descargador.',
+  busy:'La preparación ya está en curso',deferred:'En espera: cierra el juego o carga la batería por encima del 15%.',failed:'Error de configuración. Inténtalo de nuevo cuando tengas conexión.',
+  version:'Descargador',note:'Ajustes globales. «Este juego» cambia solo el juego abierto.',
+  charging_required:'La configuración de música necesita más del 30% de batería o un cargador conectado. Cierra primero el juego.',
+  python3_required:'La música necesita Python 3 del sistema. Restaura Python 3 en SteamOS e inténtalo de nuevo.',
+  youtube_blocked:'YouTube rechazó temporalmente la solicitud; inténtalo más tarde.',
+  theme_no_candidate:'No se encontró ningún tema. Inténtalo más tarde.',
+  theme_title_filtered:'Los resultados de búsqueda no coinciden con este juego. Inténtalo más tarde.',
+  theme_timeout:'Se agotó el tiempo al preparar el tema. Inténtalo de nuevo.',
+  theme_encode_failed:'No se pudo procesar el audio. Inténtalo de nuevo o repara las herramientas multimedia.',
+  theme_format_unavailable:'No hay ningún formato de audio compatible disponible. Inténtalo más tarde o actualiza el descargador.',
+  theme_network_error:'No se pudo conectar con la fuente de música. Comprueba tu conexión e inténtalo de nuevo.',
+  theme_download_failed:'La fuente de música devolvió un error de descarga desconocido. Inténtalo más tarde.',
+  theme_file_busy:'El archivo de audio está en uso. Cierra el otro reproductor e inténtalo de nuevo.'
+};
+DM_TEXT.es.consent=DM_TEXT.es.detail+' Descarga herramientas multimedia opcionales en Continue? y busca temas en YouTube. No requiere cuenta. SteamOS no se modifica.';
+DM_TEXT['pt-br']={
+  music:'Música',enable:'Ativar música automática',disable:'Desativar música automática',
+  detail:'Configuração inicial: ~180 MB, cerca de meio minuto; conecte o carregador com 30% de bateria ou menos. Temas baixam na bateria; o preparo de vídeo exige carregador.',
+  card:'Na página do jogo',home:'Na tela inicial',volume:'Volume da música',game:'Este jogo',auto:'Tema automático',none:'Sem música',
+  retry:'Tentar novamente',update:'Atualizar baixador de música',rollback:'Restaurar baixador anterior',
+  setup_required:'A música precisa ser configurada',preparing:'Preparando música…',waiting:'O tema será preparado quando você abrir um jogo',
+  ready:'Tema pronto',disabled:'Música desativada',error:'Não foi possível preparar o tema. Tente novamente ou atualize o baixador.',
+  busy:'A preparação já está em andamento',deferred:'Aguardando: feche o jogo ou carregue a bateria acima de 15%.',failed:'Falha na configuração. Tente novamente quando houver conexão.',
+  version:'Baixador',note:'Configurações globais. “Este jogo” altera apenas o jogo aberto.',
+  charging_required:'A configuração de música precisa de mais de 30% de bateria ou carregador conectado. Feche o jogo primeiro.',
+  python3_required:'A música precisa do Python 3 do sistema. Restaure o Python 3 no SteamOS e tente novamente.',
+  youtube_blocked:'O YouTube recusou a solicitação temporariamente; tente novamente mais tarde.',
+  theme_no_candidate:'Nenhum tema encontrado. Tente novamente mais tarde.',
+  theme_title_filtered:'Os resultados da busca não correspondem a este jogo. Tente novamente mais tarde.',
+  theme_timeout:'Tempo esgotado ao preparar o tema. Tente novamente.',
+  theme_encode_failed:'Não foi possível processar o áudio. Tente novamente ou repare as ferramentas de mídia.',
+  theme_format_unavailable:'Nenhum formato de áudio compatível está disponível. Tente novamente mais tarde ou atualize o baixador.',
+  theme_network_error:'Não foi possível conectar à fonte de música. Verifique sua conexão e tente novamente.',
+  theme_download_failed:'A fonte de música retornou um erro de download desconhecido. Tente novamente mais tarde.',
+  theme_file_busy:'O arquivo de áudio está em uso. Feche o outro reprodutor e tente novamente.'
+};
+DM_TEXT['pt-br'].consent=DM_TEXT['pt-br'].detail+' Baixe ferramentas de mídia opcionais no Continue? e busque temas no YouTube. Não precisa de conta. O SteamOS permanece inalterado.';
+DM_TEXT['zh-cn']={
+  music:'音乐',enable:'启用自动音乐',disable:'停用自动音乐',
+  detail:'首次设置约 ~180 MB，耗时约半分钟；电量 30% 及以下时请连接充电器。主题音频可在电池下下载；视频准备需要充电。',
+  card:'在游戏页面',home:'在主页',volume:'音乐音量',game:'此游戏',auto:'自动主题',none:'无音乐',
+  retry:'重试',update:'更新音乐下载器',rollback:'恢复上一版下载器',
+  setup_required:'需要设置音乐',preparing:'正在准备音乐…',waiting:'打开游戏时将自动准备主题音乐',
+  ready:'主题已就绪',disabled:'音乐已停用',error:'无法准备主题音乐。请重试或更新下载器。',
+  busy:'准备任务已在运行中',deferred:'等待中：请关闭游戏或将电量充至 15% 以上。',failed:'设置失败。请在网络可用时重试。',
+  version:'下载器',note:'全局设置。“此游戏”仅更改当前打开的游戏。',
+  charging_required:'音乐设置需要电量高于 30% 或已连接充电器。请先关闭游戏。',
+  python3_required:'音乐功能需要系统 Python 3。请在 SteamOS 中恢复 Python 3 后重试。',
+  youtube_blocked:'YouTube 暂时拒绝了请求；请稍后重试。',
+  theme_no_candidate:'未找到匹配的主题音乐。请稍后重试。',
+  theme_title_filtered:'搜索结果与此游戏不匹配。请稍后重试。',
+  theme_timeout:'主题准备超时。请重试。',
+  theme_encode_failed:'无法处理音频。请重试或修复媒体工具。',
+  theme_format_unavailable:'没有可用的兼容音频格式。请稍后重试或更新下载器。',
+  theme_network_error:'无法连接到音乐源。请检查网络连接后重试。',
+  theme_download_failed:'音乐源返回了未知的下载错误。请稍后重试。',
+  theme_file_busy:'音频文件正在使用中。请关闭其他播放器后重试。'
+};
+DM_TEXT['zh-cn'].consent=DM_TEXT['zh-cn'].detail+' 将可选媒体工具下载到 Continue?，然后在 YouTube 上查找主题音乐。无需账号，不会修改 SteamOS。';
 function createDeckMusicPlayer(doc,url,volume,busy,userApi) {
   let closed=false,sleeping=false,pending=false,generation=0,ramp=null,removed=false;
   const audio=doc.createElement('audio');audio.src=url;audio.loop=true;audio.preload='auto';audio.hidden=true;
@@ -4363,7 +4451,7 @@ function DeckMusicSection() {
   // Decky's dropdown trampoline may unmount this section before onChange's RPC
   // resolves. Only local React state belongs behind the mounted guard.
   const publish=(s,restartHome=true)=>{pluginSettings=s;publishContinueMusicSettings(s);settingsListeners.forEach(f=>{try{f(s);}catch{}});if(restartHome){homeLiveRefresh();sourceListeners.forEach(f=>target&&f(target));}if(mounted.current)setSettings(s);};
-  const change=async(k,v)=>publish(await call('set_setting',k,v),k!=='music_volume');
+  const change=async(k,v)=>{const ns=await call('set_setting',k,v);if(ns?.write_error){const clean={...ns};delete clean.write_error;if(mounted.current){setSettings(clean);setNotice((typeof t==='function'&&t('settings_save_error'))||dm('failed'));}return;}if(mounted.current)setNotice('');publish(ns,k!=='music_volume');};
   const run=async action=>{setBusy(true);setNotice('');try{
     const r=await resolveDeckMusicJob(await action(),()=>mounted.current,target);
     if(!mounted.current)return;
@@ -4381,11 +4469,11 @@ function DeckMusicSection() {
       row(h(DFL.ToggleField,{label:dm('card'),checked:settings.hub_music!==false,onChange:v=>change('hub_music',v)})),
       row(h(DFL.ToggleField,{label:dm('home'),checked:settings.home_music!==false,onChange:v=>change('home_music',v)})),
       row(h(DFL.DropdownItem,{label:dm('volume'),rgOptions:[0,20,40,60,80,100].map(v=>({data:v,label:v+'%'})),selectedOption:Math.round((settings.music_volume??.4)*100),onChange:o=>change('music_volume',o.data/100)})),
-      target?row(h(DFL.DropdownItem,{label:dm('game'),rgOptions:[{data:'auto',label:dm('auto')},{data:'none',label:dm('none')}],selectedOption:settings.music_choices?.[target]||'auto',onChange:async o=>{const r=await call('set_music_choice',target,o.data);if(r?.ok)publish(r.settings);if(o.data==='auto')run(()=>call('refresh_music',target,viewing?.name||'',true));}})):null,
+      target?row(h(DFL.DropdownItem,{label:dm('game'),rgOptions:[{data:'auto',label:dm('auto')},{data:'none',label:dm('none')}],selectedOption:settings.music_choices?.[target]||'auto',onChange:async o=>{const r=await call('set_music_choice',target,o.data);if(!r?.ok){if(mounted.current)setNotice((typeof t==='function'&&t('settings_save_error'))||dm('failed'));return;}if(mounted.current)setNotice('');publish(r.settings);if(o.data==='auto')run(()=>call('refresh_music',target,viewing?.name||'',true));}})):null,
       target?row(h(DFL.ButtonItem,{disabled:busy,onClick:()=>run(()=>call('refresh_music',target,viewing?.name||'',true))},dm('retry'))):null,
       row(h(DFL.ButtonItem,{disabled:busy,onClick:()=>run(()=>call('update_music_loader',true,false))},dm('update'))),
       status?.rollback_available?row(h(DFL.ButtonItem,{disabled:busy,onClick:()=>run(()=>call('update_music_loader',true,true))},dm('rollback'))):null,
-      row(h(DFL.ButtonItem,{disabled:busy,onClick:()=>run(async()=>{await call('set_setting','hub_music',false);await call('set_setting','home_music',false);await call('set_setting','theme_music_consent',false);return {ok:true};})},dm('disable'))),
+      row(h(DFL.ButtonItem,{disabled:busy,onClick:()=>run(async()=>{for(const k of ['hub_music','home_music','theme_music_consent']){const ns=await call('set_setting',k,false);if(ns?.write_error)return {ok:false,error:ns.write_error};}return {ok:true};})},dm('disable'))),
       status?.loader?.version?row(h('div',{style:{fontSize:11,color:'#8b99a6'}},dm('version')+': '+status.loader.version)):null));
 }
 
@@ -4519,6 +4607,9 @@ function QamContent() {
       setNotice(t("settings_save_error") || String(ns.write_error));
       if (k === "hide_launch_notice") applyLaunchNoticeSetting(!!clean.hide_launch_notice);
       if (k === "home_installed_first") applyHomeSetting(!!clean.home_installed_first);
+      if (k === "brightness_bar") brightBarOn = clean.brightness_bar !== false;
+      if (k === "pdb_button") pdbPrefs.pdb_button = clean.pdb_button !== false;
+      if (k === "pdb_tiles") pdbPrefs.pdb_tiles = clean.pdb_tiles !== false;
       return;
     }
     pluginSettings = ns || {}; setS(ns);
@@ -4532,6 +4623,10 @@ function QamContent() {
     }
     if (k === "hide_launch_notice") applyLaunchNoticeSetting(!!ns.hide_launch_notice);
     if (k === "home_installed_first") applyHomeSetting(!!ns.home_installed_first);
+    if (k === "brightness_bar") brightBarOn = ns.brightness_bar !== false;
+    if (k === "pdb_button") pdbPrefs.pdb_button = ns.pdb_button !== false;
+    if (k === "pdb_tiles") pdbPrefs.pdb_tiles = ns.pdb_tiles !== false;
+    if (k === "hub_music" && ns.hub_music) applyHubMusic();
     if (["home_live", "home_music", "music_provider", "preset", "bg_source", "sfw_mode", "sfw_hidden_appids"].includes(k)) { applyHomeLiveSetting(true); homeLiveRefresh(); }
   };
   const opts = [{ data: "ac", label: t("charging") }, { data: "always", label: t("always") }, { data: "off", label: t("off") }];
@@ -4593,7 +4688,7 @@ function QamContent() {
       selectedOption: s.music_provider || (s.standalone ? "auto" : "continue"), onChange: o => upd("music_provider", o.data) })) : null,
     s && IS_LINUX ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("brightness"), description: otherBrightnessBar()
       ? t("brightness_other") : t("brightness_desc"),
-      checked: s.brightness_bar !== false, disabled: otherBrightnessBar(), onChange: v => { brightBarOn = v; upd("brightness_bar", v); } })) : null,
+      checked: s.brightness_bar !== false, disabled: otherBrightnessBar(), onChange: v => upd("brightness_bar", v) })) : null,
     s && !s.standalone ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("home_live"), description: t("home_live_desc"), checked: s.home_live !== false, onChange: v => upd("home_live", v) })) : null,
     s && !s.standalone ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("home_music"), description: t("home_music_desc"), checked: s.home_music !== false, onChange: v => upd("home_music", v) })) : null,
     s ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("library_tabs"), description: t(otherTabMaster() ? "library_tabs_conflict" : "library_tabs_desc"), checked: s.library_tabs === true, disabled: otherTabMaster(), onChange: v => upd("library_tabs", v) })) : null,
@@ -4613,10 +4708,10 @@ function QamContent() {
     s ? h(ProfileSyncControls) : null,
     s ? h(TrophySettingsControls, { settings: s, update: upd }) : null,
     s && IS_LINUX ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("pdb_page"), description: t("pdb_page_desc"),
-      checked: s.pdb_button !== false, onChange: v => { pdbPrefs.pdb_button = v; upd("pdb_button", v); } })) : null,
+      checked: s.pdb_button !== false, onChange: v => upd("pdb_button", v) })) : null,
     s && IS_LINUX ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("pdb_tiles"), description: t("pdb_tiles_desc"),
-      checked: s.pdb_tiles !== false, onChange: v => { pdbPrefs.pdb_tiles = v; upd("pdb_tiles", v); } })) : null,
-    s && !s.standalone ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("hub_music"), description: t("hub_music_desc"), checked: !!s.hub_music, onChange: v => { upd("hub_music", v); if (v) applyHubMusic(); } })) : null));
+      checked: s.pdb_tiles !== false, onChange: v => upd("pdb_tiles", v) })) : null,
+    s && !s.standalone ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("hub_music"), description: t("hub_music_desc"), checked: !!s.hub_music, onChange: v => upd("hub_music", v) })) : null));
 }
 
 function HubIcon() {

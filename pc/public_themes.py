@@ -551,7 +551,10 @@ class PublicThemes:
                 if last_err is not None:
                     raise last_err
             finally:
-                tmp.unlink(missing_ok=True)
+                try:
+                    tmp.unlink(missing_ok=True)
+                except OSError:
+                    pass
 
     def _class_map(self, table, actual):
         have = set(actual) if actual else set()
