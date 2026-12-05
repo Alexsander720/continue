@@ -890,6 +890,35 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
             self.assertTrue(es._is_save_file_candidate(Path(good_name)), good_name)
             self.assertFalse(es._is_title_dir_non_save(Path(good_name)), good_name)
 
+    def test_r18_wsl_file_uri_percent_encoding_and_ostree_var_mnt_roothome(self):
+        """Regression (VERIFY-R17 #6): file://wsl.localhost, percent-encoded file:///, /var/roothome, and /var/mnt."""
+        import emulator_saves as es
+
+        user_tok = "alice" + "smith"
+        file_wsl_bazzite = "file://wsl.localhost/" + "/".join(["Bazzite", "var", "home", user_tok])
+        file_wsl_mnt = "file://wsl.localhost/" + "/".join(["Ubuntu", "mnt", "c", "Users", user_tok])
+        file_wsl_sub = "file://wsl.localhost/" + "/".join(["Bazzite", "var", "home", user_tok, "Emulation", "saves"])
+        file_127 = "file://127.0.0.1/" + "/".join(["mnt", "c", "Users", user_tok])
+        file_pct = "file:///Users%2F" + user_tok
+        sftp_pct = "sftp://nas.local/home%2F" + user_tok
+
+        self.assertEqual(es.safe_root_label(file_wsl_bazzite), "user-home")
+        self.assertEqual(es.safe_root_label(file_wsl_mnt), "user-home")
+        self.assertEqual(es.safe_root_label(file_wsl_sub), "saves")
+        self.assertEqual(es.safe_root_label(file_127), "user-home")
+        self.assertEqual(es.safe_root_label(file_pct), "user-home")
+        self.assertEqual(es.safe_root_label(sftp_pct), "network-share")
+        for sample in (file_wsl_bazzite, file_wsl_mnt, file_127, file_pct, sftp_pct):
+            self.assertNotIn("alice", es.safe_root_label(sample).lower(), sample)
+
+        # OSTree / Bazzite /var/roothome and /var/mnt[/<disk>] blocked; nested save dir allowed
+        self.assertTrue(es._is_forbidden_custom_root("/var/roothome"))
+        self.assertTrue(es._is_forbidden_custom_root("/var/roothome/saves"))
+        self.assertTrue(es._is_forbidden_custom_root("/var/mnt"))
+        self.assertTrue(es._is_forbidden_custom_root("/var/mnt/disk1"))
+        self.assertTrue(es._is_forbidden_custom_root("/var/mnt/c/Windows"))
+        self.assertTrue(es._is_forbidden_custom_root("/var/mnt/c/Users/" + user_tok))
+        self.assertFalse(es._is_forbidden_custom_root("/var/mnt/disk1/Emulation/saves"))
 
 
 if __name__ == "__main__":

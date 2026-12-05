@@ -67,7 +67,7 @@ _WIN_FORBIDDEN_SUBTREES = frozenset({
 _POSIX_FORBIDDEN_SUBTREES = frozenset({
     "proc", "sys", "dev", "etc", "usr", "bin", "sbin", "lib", "lib64", "boot", "root", "snap",
 })
-_POSIX_FORBIDDEN_VAR_SUBDIRS = frozenset({"log", "lib", "run", "cache", "spool", "db"})
+_POSIX_FORBIDDEN_VAR_SUBDIRS = frozenset({"log", "lib", "run", "cache", "spool", "db", "roothome"})
 _HOME_SHARE_NAMES = frozenset({"home", "homes", "users"})
 
 
@@ -100,6 +100,8 @@ def _is_forbidden_posix_parts(rel: list[str]) -> bool:
         return True
     if first == "var" and len(rel) >= 2 and rel[1] in _HOME_SHARE_NAMES and len(rel) <= 3:
         return True  # reject /var/home and Bazzite/Fedora Atomic /var/home/<user>
+    if first == "var" and len(rel) >= 2 and rel[1] == "mnt":
+        return _is_forbidden_posix_parts(rel[1:])  # reject /var/mnt, /var/mnt/<disk>, and OS/home roots inside it
     if first in _HOME_SHARE_NAMES and len(rel) <= 2:
         return True
     if first == "tmp" and len(rel) <= 1:
@@ -229,18 +231,27 @@ def _is_forbidden_custom_root(p: Path | str) -> bool:
 
 def safe_root_label(p: Path | str) -> str:
     """Return a privacy-safe basename for a root folder, never exposing full/UNC/URI/gvfs/kio-fuse/username paths."""
+    from urllib.parse import unquote
     raw = str(p).strip()
     if _ANY_URI_RE.match(raw):
-        raw = re.sub(r"[?#].*$", "", raw)
-    if raw.lower().startswith("file:///"):
+        raw = unquote(re.sub(r"[?#].*$", "", raw))
+    low = raw.lower()
+    if low.startswith("file:///"):
         rest = raw[8:]
         raw = rest if re.match(r"^[A-Za-z]:(?:[\\/]|$)", rest) else ("/" + rest.lstrip("/"))
-    elif raw.lower().startswith("file://localhost/"):
+    elif low.startswith("file://localhost/"):
         rest = raw[17:]
         raw = rest if re.match(r"^[A-Za-z]:(?:[\\/]|$)", rest) else ("/" + rest.lstrip("/"))
-    elif raw.lower().startswith("file://"):
+    elif low.startswith("file://127.0.0.1/"):
+        rest = raw[17:]
+        raw = rest if re.match(r"^[A-Za-z]:(?:[\\/]|$)", rest) else ("/" + rest.lstrip("/"))
+    elif low.startswith("file://"):
         rest = raw[7:]
         parts = [seg for seg in re.split(r"[\\/]+", rest) if seg]
+        if parts and parts[0].lower() in ("wsl.localhost", "wsl$"):
+            if len(parts) < 3:
+                return "root"
+            return safe_root_label("/" + "/".join(parts[2:]))
         if len(parts) < 3:
             return "network-share"
         if parts[1].lower() in _HOME_SHARE_NAMES and len(parts) <= 3:
@@ -309,6 +320,8 @@ def safe_root_label(p: Path | str) -> str:
     if len(segs) == 2 and segs[0].lower() in _HOME_SHARE_NAMES:
         return "user-home"
     if len(segs) == 3 and segs[0].lower() == "var" and segs[1].lower() in _HOME_SHARE_NAMES:
+        return "user-home"
+    if len(segs) == 5 and segs[0].lower() == "var" and segs[1].lower() == "mnt" and segs[3].lower() in _HOME_SHARE_NAMES:
         return "user-home"
     if len(segs) == 4 and segs[0].lower() == "mnt" and segs[2].lower() in _HOME_SHARE_NAMES:
         return "user-home"
