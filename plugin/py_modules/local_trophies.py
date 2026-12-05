@@ -614,10 +614,10 @@ def read_local_trophy_pack(
         tid = canonical_trophy_id(raw_id)
         if not tid or tid in seen_ids:
             continue
-        seen_ids.add(tid)
         name = _pick_i18n(entry.get("name"), lg, _MAX_TITLE_CHARS)
         if not name:
             continue
+        seen_ids.add(tid)
         desc = _pick_i18n(entry.get("desc") or entry.get("description"), lg, _MAX_DESC_CHARS)
         grade = _GRADE_MAP.get(str(entry.get("grade") or "achievement").strip().lower(), "achievement")
         hidden = bool(entry.get("hidden"))

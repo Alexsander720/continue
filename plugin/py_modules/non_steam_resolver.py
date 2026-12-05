@@ -235,15 +235,39 @@ _BRACKETED_TAG_TOKENS = frozenset({
     "rev", "v1", "v2", "ps3", "ps4", "ps2", "psp", "pc", "epic", "gog", "heroic", "lutris", "non", "steam",
 })
 _BRACKET_GROUP_RE = re.compile(r"\s*(?:\(([^()]{1,48})\)|\[([^\[\]]{1,48})\])")
+_BRACKET_REV_DISC_RE = re.compile(
+    r"^(?:rev\.?\s*[0-9a-z]{1,3}(?:\.[0-9a-z]{1,2})?"
+    r"|(?:disc|disk)\s*[0-9a-z]{1,2}(?:\s+of\s+\d{1,2})?"
+    r"|v(?:er\.?)?\s*\d+(?:\.\d+){0,3}[a-z]?)$"
+)
 _SAVESTATE_EXT_RE = re.compile(r"\.(?:s\d{1,2}|sav|state\d*)\Z", re.IGNORECASE)
 
 
-def _strip_bracketed_region_tags(raw: str) -> str:
-    """Strip only parenthesized/bracketed region/language/platform ROM tags (e.g. '(World)', '(En,Fr,De,Es,It)')."""
-    def _repl(match: re.Match[str]) -> str:
-        inner = match.group(1) if match.group(1) is not None else (match.group(2) or "")
-        toks = [tok for tok in _NON_ALNUM_RE.split(inner.lower()) if tok]
+def _is_bracketed_rom_tag(inner: str, *, is_square: bool = False) -> bool:
+    s = inner.strip()
+    if not s:
+        return False
+    if is_square and s == "!":
+        return True
+    parts = [p.strip().lower() for p in s.split(",") if p.strip()]
+    if not parts:
+        return False
+    for part in parts:
+        if _BRACKET_REV_DISC_RE.fullmatch(part):
+            continue
+        toks = [tok for tok in _NON_ALNUM_RE.split(part) if tok]
         if toks and all(tok in _BRACKETED_TAG_TOKENS for tok in toks):
+            continue
+        return False
+    return True
+
+
+def _strip_bracketed_region_tags(raw: str) -> str:
+    """Strip parenthesized/bracketed ROM tags (regions, languages, Rev/Disc/version, [!])."""
+    def _repl(match: re.Match[str]) -> str:
+        is_square = match.group(1) is None
+        inner = match.group(2) if is_square else match.group(1)
+        if _is_bracketed_rom_tag(inner or "", is_square=is_square):
             return " "
         return match.group(0)
     return _BRACKET_GROUP_RE.sub(_repl, raw)
@@ -314,7 +338,11 @@ def title_match_rank(candidate: str, target: str) -> int:
     stripped_c_raw = _strip_bracketed_region_tags(raw_c)
     stripped_t_raw = _strip_bracketed_region_tags(raw_t)
     if stripped_c_raw != raw_c or stripped_t_raw != raw_t:
-        return _rank_normalized_titles(normalize_title(stripped_c_raw), normalize_title(stripped_t_raw))
+        norm_sc = normalize_title(stripped_c_raw)
+        norm_st = normalize_title(stripped_t_raw)
+        if norm_sc and norm_sc == norm_st and len(norm_sc) >= 3:
+            return 1
+        return _rank_normalized_titles(norm_sc, norm_st)
     return 0
 
 

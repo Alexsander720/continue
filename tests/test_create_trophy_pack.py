@@ -238,6 +238,28 @@ class CreateTrophyPackCliTests(unittest.TestCase):
             self.assertEqual(dedup_pack["unlocked"], 1)
             self.assertEqual([it["id"] for it in dedup_pack["items"]], ["1", "2"])
 
+            # 10. Regression (VERIFY-R12 #3): a nameless/malformed first duplicate must NOT shadow
+            #     a subsequent valid entry with the same canonical ID or drop its unlock.
+            (tdir / "777010.json").write_text(json.dumps({
+                "title": {"en": "Shadow Guard"},
+                "items": [
+                    {"id": "1"},
+                    {"id": "01", "name": "Real Stage One", "grade": "gold"},
+                    {"id": "2", "name": "Two", "grade": "Gold"},
+                    {"id": "3", "name": "Three", "grade": " silver "},
+                ],
+            }), encoding="utf-8")
+            (tdir / "777010.log").write_text("1\t1700000000\n", encoding="utf-8")
+            shadow_pack = lt.read_local_trophy_pack(data, 777010, language="en", include_items=True)
+            self.assertIsNotNone(shadow_pack)
+            self.assertEqual(shadow_pack["total"], 3)
+            self.assertEqual(shadow_pack["unlocked"], 1)
+            self.assertEqual([(it["id"], it["name"], it["grade"]) for it in shadow_pack["items"]], [
+                ("1", "Real Stage One", "gold"),
+                ("2", "Two", "gold"),
+                ("3", "Three", "silver"),
+            ])
+
 
 if __name__ == "__main__":
     unittest.main()

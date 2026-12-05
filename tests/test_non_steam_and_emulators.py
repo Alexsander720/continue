@@ -349,6 +349,8 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                 ("Sonic", "Sonic Collection"),
                 ("Wreck", "Wreck-It"),
                 ("God of War", "God of War (2018)"),
+                ("Doom", "Doom II (USA)"),
+                ("Doom", "Doom Eternal"),
             ):
                 self.assertEqual(nsr.title_match_rank(a, b), 0, f"False match: {a!r} vs {b!r}")
                 self.assertEqual(nsr.title_match_rank(b, a), 0, f"False match: {b!r} vs {a!r}")
@@ -356,13 +358,31 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                 ("God of War III Remastered", "God of War III"),
                 ("Bloodborne Game of the Year Edition", "Bloodborne"),
                 ("Super Mario World (USA)", "Super Mario World"),
+                ("Super Mario World (USA) (Rev 1) [!]", "Super Mario World"),
+                ("Final Fantasy VII (USA) (Disc 1)", "Final Fantasy VII"),
                 ("Super Mario Bros. (World)", "Super Mario Bros."),
                 ("Castlevania (En,Fr,De,Es,It)", "Castlevania"),
                 ("Super Smash Bros. Ultimate Edition", "Super Smash Bros."),
                 ("Death Stranding Director's Cut", "Death Stranding"),
                 ("Hollow Knight (Epic)", "Hollow Knight"),
+                # Regression (VERIFY-R12 #2): 3-4 char game titles with bracketed ROM/No-Intro tags match cleanly
+                ("Halo (World)", "Halo"),
+                ("Doom (USA)", "Doom"),
+                ("Myst (USA) (Rev A)", "Myst"),
+                ("ICO (USA)", "ICO"),
+                ("Gris (En,Fr,De)", "Gris"),
+                ("Fez [Europe]", "Fez"),
+                ("Rez (Japan)", "Rez"),
+                ("Gex (USA) (v1.02)", "Gex"),
             ):
                 self.assertEqual(nsr.title_match_rank(a, b), 1, f"Expected edition match: {a!r} vs {b!r}")
+            # End-to-end custom emulator save lookup for 4-char ROM filename "Doom (USA).srm" (VERIFY-R12 #2)
+            doom_dir = root / "doom_roms"
+            doom_dir.mkdir()
+            (doom_dir / "Doom (USA).srm").write_bytes(b"DOOMSAVE")
+            doom_res = es.read_emulator_save("custom", display_name="Doom", roots_override={"custom": [doom_dir]})
+            self.assertIsNotNone(doom_res)
+            self.assertEqual(doom_res["save"]["progress"]["slot_count"], 1)
 
             # Regression (VERIFY-R9 #2 & VERIFY-R10 #1): real Dolphin GC/Wii roots WITHOUT roots_override,
             # deep Wii/title/00010000/<hex_tid>/data/banner.bin, StateSaves 4-char stem & AB_C rejection.
