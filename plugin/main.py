@@ -54,12 +54,22 @@ BG_MODES = ("auto", "trailer", "gameplay", "image", "steam")
 BG_SOURCES = ("steam", "youtube", "recording")
 
 _cache_io_lock = threading.RLock()
+_settings_io_lock = threading.RLock()
 
 
 def _read_json(path):
-    with open(path, encoding="utf-8") as stream:
-        value = json.load(stream)
-    return value if isinstance(value, dict) else {}
+    last_err = None
+    for attempt in range(5):
+        try:
+            with open(path, encoding="utf-8") as stream:
+                value = json.load(stream)
+            return value if isinstance(value, dict) else {}
+        except PermissionError as exc:
+            last_err = exc
+            time.sleep(0.01 * (attempt + 1))
+    if last_err is not None:
+        raise last_err
+    return {}
 
 
 def _atomic_json(path, value):
@@ -73,7 +83,17 @@ def _atomic_json(path, value):
             stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(tmp, path)
+        last_err = None
+        for attempt in range(8):
+            try:
+                os.replace(tmp, path)
+                last_err = None
+                break
+            except PermissionError as exc:
+                last_err = exc
+                time.sleep(0.015 * (attempt + 1))
+        if last_err is not None:
+            raise last_err
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
@@ -184,13 +204,15 @@ class Plugin:
         return manager
 
     def _write_settings(self, settings):
-        _atomic_json(self._settings_path(), settings)
+        with _settings_io_lock:
+            _atomic_json(self._settings_path(), settings)
 
-    async def get_settings(self):
-        try:
-            saved = _read_json(self._settings_path())
-        except Exception:
-            saved = {}
+    def _load_settings_sync(self):
+        with _settings_io_lock:
+            try:
+                saved = _read_json(self._settings_path())
+            except Exception:
+                saved = {}
         if not isinstance(saved, dict):
             saved = {}
         base = {**DEFAULTS, **STANDALONE_DEFAULTS} if self._is_standalone() else DEFAULTS
@@ -224,6 +246,9 @@ class Plugin:
             settings.pop("standalone", None)
         return settings
 
+    async def get_settings(self):
+        return self._load_settings_sync()
+
     # ───── «без видеозаставки» (03.10): своего выключателя у Steam нет — подставляем пустой ролик как локальную заставку ─────
     def _steam_root(self):
         from ddsaves._common import deck_home
@@ -249,17 +274,18 @@ class Plugin:
             return False
 
     async def set_setting(self, key, value):
-        s = await self.get_settings()
-        if not self._valid_setting(key, value, self._is_standalone()):
-            return s
-        if key == "tekken_id":
-            value = tekken_wavu.normalize_polaris_id(value) or ""
-        s[key] = value
-        try:
-            self._write_settings(s)
-        except OSError as e:
-            decky.logger.warning("settings: %s", type(e).__name__)
-            s["write_error"] = e.strerror or type(e).__name__
+        with _settings_io_lock:
+            s = await self.get_settings()
+            if not self._valid_setting(key, value, self._is_standalone()):
+                return s
+            if key == "tekken_id":
+                value = tekken_wavu.normalize_polaris_id(value) or ""
+            s[key] = value
+            try:
+                self._write_settings(s)
+            except OSError as e:
+                decky.logger.warning("settings: %s", type(e).__name__)
+                s["write_error"] = e.strerror or type(e).__name__
         if key in ("trophy_sound_enabled", "trophy_toast_enabled"):
             self._sync_trophy_watcher(s)
         return s
@@ -308,18 +334,19 @@ class Plugin:
         appid = _appid(appid)
         if appid is None or mode not in BG_MODES:
             return None
-        s = await self.get_settings()
-        m = dict(s.get("game_bg") or {})
-        if mode == "auto":
-            m.pop(str(appid), None)
-        else:
-            m[str(appid)] = mode
-        s["game_bg"] = m
-        try:
-            self._write_settings(s)
-        except OSError as e:
-            decky.logger.warning("game background setting: %s", e)
-            return None
+        with _settings_io_lock:
+            s = await self.get_settings()
+            m = dict(s.get("game_bg") or {})
+            if mode == "auto":
+                m.pop(str(appid), None)
+            else:
+                m[str(appid)] = mode
+            s["game_bg"] = m
+            try:
+                self._write_settings(s)
+            except OSError as e:
+                decky.logger.warning("game background setting: %s", e)
+                return None
         return mode
 
     async def set_game_source(self, appid, source):
@@ -327,18 +354,19 @@ class Plugin:
         appid = _appid(appid)
         if appid is None or not self._is_standalone() or source not in BG_SOURCES:
             return None
-        settings = await self.get_settings()
-        selected = dict(settings.get("game_source") or {})
-        if source == settings.get("bg_source", "steam"):
-            selected.pop(str(int(appid)), None)
-        else:
-            selected[str(int(appid))] = source
-        settings["game_source"] = selected
-        try:
-            self._write_settings(settings)
-        except OSError as e:
-            decky.logger.warning("game source setting: %s", e)
-            return None
+        with _settings_io_lock:
+            settings = await self.get_settings()
+            selected = dict(settings.get("game_source") or {})
+            if source == settings.get("bg_source", "steam"):
+                selected.pop(str(int(appid)), None)
+            else:
+                selected[str(int(appid))] = source
+            settings["game_source"] = selected
+            try:
+                self._write_settings(settings)
+            except OSError as e:
+                decky.logger.warning("game source setting: %s", e)
+                return None
         return source
 
     # ───── о чём игра (Steam Store, кэш на диске: работает офлайн) ─────

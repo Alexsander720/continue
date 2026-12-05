@@ -368,7 +368,7 @@ def test_stdlib_only_and_no_quota_io(root):
     import ast
     src = Path(mod.__file__).read_text(encoding="utf-8")
     tree = ast.parse(src)
-    allowed = {"copy", "json", "os", "re", "threading", "pathlib", "typing", "__future__"}
+    allowed = {"copy", "json", "os", "re", "tempfile", "threading", "time", "weakref", "pathlib", "typing", "__future__"}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for a in node.names:

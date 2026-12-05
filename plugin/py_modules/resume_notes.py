@@ -64,11 +64,15 @@ class ResumeNotes:
             self._lock = _LOCKS.setdefault(key, threading.Lock())
 
     def _load(self) -> dict:
-        try:
-            data = json.loads(self._path.read_text(encoding="utf-8-sig"))
-            return data if isinstance(data, dict) else {}
-        except (OSError, ValueError):
-            return {}
+        for attempt in range(5):
+            try:
+                data = json.loads(self._path.read_text(encoding="utf-8-sig"))
+                return data if isinstance(data, dict) else {}
+            except PermissionError:
+                time.sleep(0.01 * (attempt + 1))
+            except (OSError, ValueError):
+                return {}
+        return {}
 
     def _store(self, data: dict) -> None:
         """Atomically persist data: write to a tmp file then os.replace."""
@@ -84,7 +88,17 @@ class ResumeNotes:
                 f.write("\n")
                 f.flush()
                 os.fsync(f.fileno())
-            os.replace(tmp, str(self._path))
+            last_err: Optional[OSError] = None
+            for attempt in range(8):
+                try:
+                    os.replace(tmp, str(self._path))
+                    last_err = None
+                    break
+                except PermissionError as exc:
+                    last_err = exc
+                    time.sleep(0.015 * (attempt + 1))
+            if last_err is not None:
+                raise last_err
         finally:
             if os.path.exists(tmp):
                 try:

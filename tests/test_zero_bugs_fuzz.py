@@ -388,6 +388,83 @@ class ZeroBugsFuzzTests(unittest.TestCase):
                                 ast_violations.append(f"{p.name}:{sub.lineno}: {line.strip()}")
         self.assertEqual(ast_violations, [], "\n".join(ast_violations))
 
+    def test_concurrent_windows_json_stores_zero_permission_errors(self):
+        """Regression (VERIFY-R11 #2): parallel reads/writes on Windows must never raise PermissionError or drop rows."""
+        import concurrent.futures
+        import threading
+        import card_layout
+        import gamehub_bp
+        import public_preferences
+        from resume_notes import ResumeNotes
+
+        with tempfile.TemporaryDirectory(prefix="conc_stores_") as td:
+            root = Path(td)
+            # 1. 24 distinct PublicPreferences instances writing concurrently while readers hit settings.json
+            stop_readers = threading.Event()
+            settings_path = root / "settings.json"
+            def _bg_reader():
+                while not stop_readers.is_set():
+                    gamehub_bp.read_json(settings_path)
+            r_threads = [threading.Thread(target=_bg_reader, daemon=True) for _ in range(4)]
+            for th in r_threads:
+                th.start()
+            try:
+                def _write_pref(i: int):
+                    pp = public_preferences.PublicPreferences(root)
+                    return pp.set_card_preference(500000 + i, "facts", False)
+                with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+                    for f in [pool.submit(_write_pref, i) for i in range(24)]:
+                        f.result()
+            finally:
+                stop_readers.set()
+                for th in r_threads:
+                    th.join(timeout=2.0)
+            final_prefs = public_preferences.PublicPreferences(root)
+            for i in range(24):
+                self.assertFalse(final_prefs.get_card_preferences(500000 + i)["effective"]["facts"])
+
+            # 2. ResumeNotes: 24 concurrent writers + simultaneous raw readers
+            notes_path = root / "resume_notes.json"
+            stop_n = threading.Event()
+            def _n_reader():
+                while not stop_n.is_set():
+                    ResumeNotes(notes_path).get_entry("600000")
+            nt = [threading.Thread(target=_n_reader, daemon=True) for _ in range(3)]
+            for th in nt:
+                th.start()
+            try:
+                with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+                    futs = [pool.submit(lambda i: ResumeNotes(notes_path).set_entry(str(600000 + i), f"note-{i}", ""), i) for i in range(24)]
+                    for f in futs:
+                        f.result()
+            finally:
+                stop_n.set()
+                for th in nt:
+                    th.join(timeout=2.0)
+            rn = ResumeNotes(notes_path)
+            for i in range(24):
+                self.assertEqual(rn.get(str(600000 + i)), f"note-{i}")
+
+            # 3. card_layout: 24 concurrent writers + simultaneous readers
+            stop_c = threading.Event()
+            def _c_reader():
+                while not stop_c.is_set():
+                    card_layout.get_game_layout(root, 700000)
+            ct = [threading.Thread(target=_c_reader, daemon=True) for _ in range(3)]
+            for th in ct:
+                th.start()
+            try:
+                with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+                    futs = [pool.submit(card_layout.set_game_layout, root, 700000 + i, {"hidden_facts": [f"f{i}"]}) for i in range(24)]
+                    for f in futs:
+                        f.result()
+            finally:
+                stop_c.set()
+                for th in ct:
+                    th.join(timeout=2.0)
+            for i in range(24):
+                self.assertEqual(card_layout.get_game_layout(root, 700000 + i)["hidden_facts"], [f"f{i}"])
+
 
 if __name__ == "__main__":
     unittest.main()

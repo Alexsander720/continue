@@ -22,6 +22,7 @@ import shutil
 import socket
 import stat
 import sys
+import tempfile
 import threading
 import time
 import types
@@ -35,18 +36,65 @@ MEDIA_TYPES = {'.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
                '.opus': 'audio/ogg', '.m4a': 'audio/mp4', '.svg': 'image/svg+xml'}
 
 
-def read_json(path, default=None):
+_LOCAL_PATH_LOCKS = {}
+_LOCAL_PATH_LOCKS_GUARD = threading.Lock()
+
+
+def _path_lock(path):
     try:
-        return json.loads(Path(path).read_text(encoding='utf-8-sig'))
-    except (OSError, ValueError):
-        return default if default is not None else {}
+        import public_preferences as _pp
+        return _pp.lock_for_path(path)
+    except Exception:
+        key = os.path.normcase(os.path.abspath(str(path)))
+        with _LOCAL_PATH_LOCKS_GUARD:
+            lk = _LOCAL_PATH_LOCKS.get(key)
+            if lk is None:
+                lk = threading.RLock()
+                _LOCAL_PATH_LOCKS[key] = lk
+            return lk
+
+
+def read_json(path, default=None):
+    p = Path(path)
+    with _path_lock(p):
+        for attempt in range(5):
+            try:
+                return json.loads(p.read_text(encoding='utf-8-sig'))
+            except PermissionError:
+                time.sleep(0.01 * (attempt + 1))
+            except (OSError, ValueError):
+                return default if default is not None else {}
+    return default if default is not None else {}
 
 
 def write_json(path, value):
     path = Path(path)
-    tmp = path.with_suffix(path.suffix + '.tmp')
-    tmp.write_text(json.dumps(value, ensure_ascii=False) + '\n', encoding='utf-8', newline='\n')
-    os.replace(tmp, path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with _path_lock(path):
+        fd, tmp_name = tempfile.mkstemp(prefix='.' + path.stem + '.', suffix='.tmp', dir=str(path.parent))
+        tmp = Path(tmp_name)
+        try:
+            with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as fh:
+                fh.write(json.dumps(value, ensure_ascii=False) + '\n')
+                fh.flush()
+                os.fsync(fh.fileno())
+            last_err = None
+            for attempt in range(12):
+                try:
+                    os.replace(str(tmp), str(path))
+                    last_err = None
+                    break
+                except PermissionError as exc:
+                    last_err = exc
+                    time.sleep(0.015 * (attempt + 1))
+            if last_err is not None:
+                raise last_err
+        except Exception:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+            raise
 
 
 def is_windows():

@@ -9,6 +9,7 @@ import re
 import stat
 import tempfile
 import threading
+import time
 import unicodedata
 
 SECTION_KEYS = ("place", "objective", "achievements", "note", "screenshot")
@@ -102,11 +103,21 @@ def _path(data_dir):
 
 
 def _load(path):
-    try:
-        with path.open("rb") as stream:
-            data = stream.read(MAX_BYTES + 1)
-    except FileNotFoundError:
-        return {}
+    data = None
+    last_err = None
+    for attempt in range(5):
+        try:
+            with path.open("rb") as stream:
+                data = stream.read(MAX_BYTES + 1)
+            last_err = None
+            break
+        except FileNotFoundError:
+            return {}
+        except PermissionError as exc:
+            last_err = exc
+            time.sleep(0.01 * (attempt + 1))
+    if last_err is not None:
+        raise last_err
     if len(data) > MAX_BYTES:
         raise ValueError("Layout file too large")
     try:
@@ -145,7 +156,17 @@ def _store(data_dir, appid, layout):
                 stream.flush()
                 os.fsync(stream.fileno())
             _path(data_dir)
-            os.replace(temporary, path)
+            last_err = None
+            for attempt in range(8):
+                try:
+                    os.replace(temporary, path)
+                    last_err = None
+                    break
+                except PermissionError as exc:
+                    last_err = exc
+                    time.sleep(0.015 * (attempt + 1))
+            if last_err is not None:
+                raise last_err
         finally:
             if os.path.exists(temporary):
                 os.unlink(temporary)

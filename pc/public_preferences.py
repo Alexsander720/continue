@@ -66,9 +66,41 @@ import copy
 import json
 import os
 import re
+import tempfile
 import threading
+import time
+import weakref
 from pathlib import Path
 from typing import Any
+
+_PATH_LOCKS: "weakref.WeakValueDictionary[str, threading.RLock]" = weakref.WeakValueDictionary()
+_PATH_LOCKS_GUARD = threading.Lock()
+
+
+def lock_for_path(path: Path | str) -> threading.RLock:
+    key = os.path.normcase(os.path.abspath(str(path)))
+    with _PATH_LOCKS_GUARD:
+        lk = _PATH_LOCKS.get(key)
+        if lk is None:
+            lk = threading.RLock()
+            _PATH_LOCKS[key] = lk
+        return lk
+
+
+_lock_for_path = lock_for_path
+
+
+def _replace_with_retry(src: str, dst: str, attempts: int = 12) -> None:
+    last_err: OSError | None = None
+    for attempt in range(attempts):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError as exc:
+            last_err = exc
+            time.sleep(0.015 * (attempt + 1))
+    if last_err is not None:
+        raise last_err
 
 BOOL_KEYS = (
     "story",
@@ -193,9 +225,16 @@ def _read_raw_settings(path: Path) -> tuple[dict | None, bool]:
             return None, False  # missing -> not malformed, just absent
         if size > MAX_JSON_BYTES:
             return None, True
-        try:
-            text = path.read_text(encoding="utf-8-sig")
-        except OSError:
+        text = None
+        for attempt in range(5):
+            try:
+                text = path.read_text(encoding="utf-8-sig")
+                break
+            except PermissionError:
+                time.sleep(0.01 * (attempt + 1))
+            except OSError:
+                return None, False
+        if text is None:
             return None, False
         if len(text.encode("utf-8")) > MAX_JSON_BYTES + 1024:
             return None, True
@@ -554,6 +593,7 @@ class PublicPreferences:
         # No I/O at construction.
         self.root = Path(root).resolve()
         self._settings_lock = settings_lock if settings_lock is not None else threading.RLock()
+        self._path_lock = _lock_for_path(self.root / "settings.json")
 
     def call(self, method: str, args) -> Any:
         if not isinstance(args, (list, tuple)):
@@ -601,21 +641,22 @@ class PublicPreferences:
             raise ValueError("Cannot serialize settings") from exc
         if len(text.encode("utf-8")) > MAX_JSON_BYTES:
             raise ValueError("settings.json exceeds size limit")
-        tmp = path.with_suffix(path.suffix + ".tmp")
-        if _is_symlink(tmp):
-            try:
-                tmp.unlink()
-            except OSError:
-                raise ValueError("tmp symlink refused")
+        tmp_path: Path | None = None
         try:
-            tmp.write_text(text, encoding="utf-8", newline="\n")
-            os.replace(tmp, path)
+            fd, tmp_name = tempfile.mkstemp(prefix=".settings.", suffix=".tmp", dir=str(path.parent))
+            tmp_path = Path(tmp_name)
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(text)
+                fh.flush()
+                os.fsync(fh.fileno())
+            _replace_with_retry(str(tmp_path), str(path))
         except OSError as exc:
-            try:
-                if tmp.exists() and not _is_symlink(tmp):
-                    tmp.unlink()
-            except OSError:
-                pass
+            if tmp_path is not None:
+                try:
+                    if tmp_path.exists() and not _is_symlink(tmp_path):
+                        tmp_path.unlink()
+                except OSError:
+                    pass
             raise ValueError("Cannot write settings.json") from exc
 
     def _readback(self, appid: int | None, global_sparse: dict, games_sparse: dict) -> dict:
@@ -643,7 +684,7 @@ class PublicPreferences:
             aid = None
         else:
             aid = _strict_appid(appid)
-        with self._settings_lock:
+        with self._settings_lock, self._path_lock:
             gsparse, games = self._snapshot()
             return self._readback(aid, gsparse, games)
 
@@ -657,7 +698,7 @@ class PublicPreferences:
             if aid is None:
                 raise ValueError("Global preference cannot be null (use reset)")
             # clear per-game override key
-            with self._settings_lock:
+            with self._settings_lock, self._path_lock:
                 gsparse, games = self._snapshot()
                 entry = dict(games.get(str(aid), {}))
                 entry.pop(key, None)
@@ -673,7 +714,7 @@ class PublicPreferences:
                 self._persist(gsparse, games)
                 return self._readback(aid, gsparse, games)
         norm = _validate_value(key, value)
-        with self._settings_lock:
+        with self._settings_lock, self._path_lock:
             gsparse, games = self._snapshot()
             if aid is None:
                 gsparse = dict(gsparse)
@@ -694,7 +735,7 @@ class PublicPreferences:
             aid = None
         else:
             aid = _strict_appid(appid_or_none)
-        with self._settings_lock:
+        with self._settings_lock, self._path_lock:
             gsparse, games = self._snapshot()
             if aid is None:
                 gsparse = {}
