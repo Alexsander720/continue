@@ -55,6 +55,7 @@ function applyLang() {
   viewNote();
   renderPreset(currentPreset, false);
   if (typeof updateSwitcherLabels === "function") updateSwitcherLabels();
+  if (typeof syncV020TrophyLang === "function") syncV020TrophyLang();
   renderChips(); renderPower(); renderFaq(); renderCatalog(); fillDonate(); startLocale(); guideLinks();
   renderGame(cur, { soft: true });
   restartTerm();
@@ -782,6 +783,7 @@ if (jsonCopy) jsonCopy.onclick = () => {
 const sfwToggle = $("#sfwDemoToggle"), sfwScreen = $("#sfwScreen");
 if (sfwToggle && sfwScreen) sfwToggle.onchange = () => sfwScreen.classList.toggle("active", sfwToggle.checked);
 const v020TrophyBtn = $("#v020TrophyBtn"), v020TrophyToast = $("#v020TrophyToast"), v020TrophyCount = $("#v020TrophyCount"), v020TrophyName = $("#v020TrophyName"), v020TrophyGrade = $("#v020TrophyGrade");
+let syncV020TrophyLang = null;
 if (v020TrophyBtn && v020TrophyToast) {
   const TROPHY_SAMPLES = [
     { grade: "GOLD", cls: "tg-gold", en: "Relic Hunter", uk: "Мисливець за реліквіями", ru: "Охотник за реликвиями" },
@@ -789,6 +791,10 @@ if (v020TrophyBtn && v020TrophyToast) {
     { grade: "PLATINUM", cls: "tg-plat", en: "100% Master", uk: "Платина 100%", ru: "Платина 100%" },
   ];
   let trophyIdx = 0, trophyGot = 12;
+  syncV020TrophyLang = () => {
+    const item = TROPHY_SAMPLES[trophyIdx];
+    if (v020TrophyName && item) v020TrophyName.textContent = item[lang] || item.en;
+  };
   v020TrophyBtn.onclick = () => {
     trophyIdx = (trophyIdx + 1) % TROPHY_SAMPLES.length;
     trophyGot = trophyGot >= 48 ? 12 : trophyGot + 1;

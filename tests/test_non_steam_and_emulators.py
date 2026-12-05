@@ -374,6 +374,10 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                     self.assertTrue(got_roots["ok"])
                     self.assertEqual(got_roots["count"], 1)
                     self.assertNotIn(td, json.dumps(got_roots))
+                    # NUL bytes, newlines, and parent traversal rejected by set_custom_emu_roots
+                    for bad_root in ([str(custom_root) + "\x00evil"], [str(custom_root) + "\nevil"], [str(custom_root / ".." / "other")]):
+                        bad_res = await plugin.set_custom_emu_roots(bad_root)
+                        self.assertFalse(bad_res["ok"], f"Expected rejection for {bad_root!r}")
                     saved_c = await plugin.set_non_steam_link(
                         2900000105, {"emulator": "custom", "title_id": "A1B2C3D4E5F60001"}
                     )

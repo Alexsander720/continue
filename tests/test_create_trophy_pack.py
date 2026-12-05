@@ -70,6 +70,18 @@ class CreateTrophyPackCliTests(unittest.TestCase):
             self.assertNotEqual(r_bad.returncode, 0)
             self.assertIn("unsafe icon", r_bad.stderr)
 
+            # 5. Control-char / newline trophy_id and negative timestamp rejected cleanly
+            r_nl = subprocess.run(
+                [sys.executable, "-B", str(CLI), "unlock", "3100001", "1\n2", "--data-dir", str(data)],
+                capture_output=True, text=True, timeout=60,
+            )
+            self.assertNotEqual(r_nl.returncode, 0)
+            r_neg = subprocess.run(
+                [sys.executable, "-B", str(CLI), "unlock", "3100001", "2", "--data-dir", str(data), "--timestamp", "-5"],
+                capture_output=True, text=True, timeout=60,
+            )
+            self.assertNotEqual(r_neg.returncode, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

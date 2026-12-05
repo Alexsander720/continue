@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import tempfile
 import time
@@ -25,8 +26,13 @@ if str(PY_MODS) not in sys.path:
     sys.path.insert(0, str(PY_MODS))
 
 import local_trophies as lt  # noqa: E402
+from ddsaves._engines import bounded_read_bytes  # noqa: E402
 from non_steam_resolver import _is_unsafe_path  # noqa: E402
 from sfw import valid_appid  # noqa: E402
+
+
+def _bad_trophy_id(tid: str) -> bool:
+    return not tid or len(tid) > 32 or any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in tid)
 
 
 def cmd_init(appid: int, title: str, data_dir: Path, overwrite: bool = False) -> int:
@@ -37,8 +43,14 @@ def cmd_init(appid: int, title: str, data_dir: Path, overwrite: bool = False) ->
         print("Error: unsafe data directory", file=sys.stderr)
         return 1
     tdir = data_dir / "trophies"
+    if _is_unsafe_path(tdir, data_dir):
+        print("Error: unsafe trophies directory", file=sys.stderr)
+        return 1
     tdir.mkdir(parents=True, exist_ok=True)
     dest = tdir / f"{appid}.json"
+    if _is_unsafe_path(dest, data_dir):
+        print("Error: unsafe pack path", file=sys.stderr)
+        return 1
     if dest.exists() and not overwrite:
         print(f"Error: {dest.name} already exists (pass --overwrite to replace)", file=sys.stderr)
         return 1
@@ -76,7 +88,16 @@ def cmd_init(appid: int, title: str, data_dir: Path, overwrite: bool = False) ->
             },
         ],
     }
-    dest.write_text(json.dumps(pack, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    payload = (json.dumps(pack, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    fd, tmp_name = tempfile.mkstemp(prefix=".trophy_pack.", suffix=".tmp", dir=str(tdir))
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(payload)
+        os.replace(str(tmp), str(dest))
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        raise
     print(f"Created trophy pack: {dest}")
     return 0
 
@@ -86,11 +107,11 @@ def validate_pack_file(path: Path) -> tuple[bool, list[str]]:
     if _is_unsafe_path(path) or not path.is_file():
         return False, ["Pack file not found or unsafe path"]
     try:
-        raw = path.read_bytes()
+        raw = bounded_read_bytes(path, max_bytes=lt._MAX_PACK_BYTES)
+    except ValueError:
+        return False, [f"Pack exceeds {lt._MAX_PACK_BYTES} byte cap"]
     except OSError:
         return False, ["Could not read pack file"]
-    if len(raw) > lt._MAX_PACK_BYTES:
-        return False, [f"Pack exceeds {lt._MAX_PACK_BYTES} byte cap"]
     try:
         doc = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError) as exc:
@@ -106,8 +127,8 @@ def validate_pack_file(path: Path) -> tuple[bool, list[str]]:
             errors.append(f"Item #{idx} must be an object")
             continue
         tid = str(entry.get("id", "")).strip()
-        if not tid or len(tid) > 32:
-            errors.append(f"Item #{idx} has missing or overlong 'id'")
+        if _bad_trophy_id(tid):
+            errors.append(f"Item #{idx} has invalid or overlong 'id'")
         elif tid in seen_ids:
             errors.append(f"Duplicate trophy id: {tid}")
         else:
@@ -146,25 +167,39 @@ def cmd_unlock(appid: int, trophy_id: str, data_dir: Path, timestamp: int | None
     if not valid_appid(appid):
         print("Error: invalid appid", file=sys.stderr)
         return 1
-    tid = str(trophy_id).strip()
-    if not tid or len(tid) > 32 or any(ch.isspace() for ch in tid):
+    raw_tid = str(trophy_id)
+    if any(ch in ("\n", "\r", "\x00") for ch in raw_tid):
         print("Error: invalid trophy_id", file=sys.stderr)
+        return 1
+    tid = raw_tid.strip()
+    if _bad_trophy_id(tid):
+        print("Error: invalid trophy_id", file=sys.stderr)
+        return 1
+    ts = int(timestamp if timestamp is not None else time.time())
+    if ts < 0 or ts > 4_102_444_800:
+        print("Error: invalid timestamp", file=sys.stderr)
         return 1
     if _is_unsafe_path(data_dir):
         print("Error: unsafe data directory", file=sys.stderr)
         return 1
     tdir = data_dir / "trophies"
+    if _is_unsafe_path(tdir, data_dir):
+        print("Error: unsafe trophies directory", file=sys.stderr)
+        return 1
     tdir.mkdir(parents=True, exist_ok=True)
     log_path = tdir / f"{appid}.log"
     if _is_unsafe_path(log_path, data_dir):
         print("Error: unsafe log path", file=sys.stderr)
         return 1
     if not force and log_path.is_file():
-        existing = lt.parse_unlock_log(log_path.read_bytes())
+        try:
+            existing = lt.parse_unlock_log(bounded_read_bytes(log_path, max_bytes=lt._MAX_LOG_BYTES))
+        except (OSError, ValueError):
+            print("Error: unlock log unreadable or exceeds size limit", file=sys.stderr)
+            return 1
         if tid in existing:
             print(f"Already unlocked: {tid}")
             return 0
-    ts = int(timestamp if timestamp is not None else time.time())
     with log_path.open("a", encoding="utf-8", newline="\n") as fh:
         fh.write(f"{tid}\t{ts}\n")
     print(f"Unlocked trophy {tid} for appid {appid} at {ts}")

@@ -2388,17 +2388,20 @@ function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
+    let cancelled = false;
     setOpen(isNonSteam);
+    setEmu(""); setTid(""); setRaId("");
     setStatus(""); setIsErr(false);
     if (!validAid) return;
     call("get_non_steam_link", aid, String(name || "")).then(r => {
-      if (!mounted.current || !r?.ok) return;
+      if (cancelled || !mounted.current || !r?.ok) return;
       const lnk = r.link || {};
       const res = r.resolved || {};
       setEmu(String(lnk.emulator || res.emulator || ""));
       setTid(String(lnk.title_id || res.title_id || ""));
       setRaId(lnk.ra_game_id ? String(lnk.ra_game_id) : "");
     }).catch(() => {});
+    return () => { cancelled = true; };
   }, [aid, isNonSteam, name, validAid]);
   if (!validAid) return null;
   const emuOpts = NON_STEAM_EMU_OPTIONS.map(o => ({ data: o.data, label: o.label || t(o.labelKey) }));

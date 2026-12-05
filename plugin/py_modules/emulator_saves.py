@@ -147,11 +147,13 @@ def save_custom_emu_roots(data_dir: Path | str, roots: Any) -> dict[str, Any]:
     for item in roots[:_MAX_CUSTOM_ROOTS]:
         if not isinstance(item, str):
             raise ValueError("Invalid path entry")
+        if "\x00" in item or "\n" in item or "\r" in item or len(item) > 400:
+            raise ValueError("Invalid path entry")
         s = _CTRL_RE.sub("", item).strip()
-        if not s or "\x00" in s or len(s) > 400:
+        if not s:
             continue
         p = Path(s)
-        if not p.is_absolute() or _is_unsafe_path(p):
+        if ".." in p.parts or not p.is_absolute() or _is_unsafe_path(p):
             raise ValueError("Path must be an absolute non-symlink directory")
         key = str(p)
         if key not in seen:
