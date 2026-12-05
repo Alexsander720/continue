@@ -60,7 +60,12 @@ def read_json(path, default=None, *, raise_on_io_error=False):
     with _path_lock(p):
         for attempt in range(5):
             try:
-                return json.loads(p.read_text(encoding='utf-8-sig'))
+                text = p.read_text(encoding='utf-8-sig')
+                if not text.strip():
+                    if raise_on_io_error:
+                        raise ValueError('Malformed empty JSON file')
+                    return default if default is not None else {}
+                return json.loads(text)
             except FileNotFoundError:
                 return default if default is not None else {}
             except PermissionError as exc:
@@ -70,7 +75,9 @@ def read_json(path, default=None, *, raise_on_io_error=False):
                 if raise_on_io_error:
                     raise
                 return default if default is not None else {}
-            except ValueError:
+            except (ValueError, UnicodeDecodeError):
+                if raise_on_io_error:
+                    raise
                 return default if default is not None else {}
     if raise_on_io_error and last_err is not None:
         raise last_err
@@ -620,7 +627,9 @@ class Backend:
 
             def _settings_reader(self, path):
                 data = read_json(path, raise_on_io_error=True)
-                self._pc_last_raw_settings = data if isinstance(data, dict) else {}
+                if not isinstance(data, dict):
+                    raise ValueError('Expected JSON object in settings.json')
+                self._pc_last_raw_settings = data
                 return self._pc_last_raw_settings
 
             def _write_settings(self, settings):
@@ -722,7 +731,9 @@ class Backend:
                     else:
                         try:
                             saved = read_json(config.root / 'settings.json', raise_on_io_error=True)
-                        except OSError as exc:
+                            if not isinstance(saved, dict):
+                                raise ValueError('Expected JSON object in settings.json')
+                        except (OSError, ValueError, UnicodeDecodeError) as exc:
                             self._settings_read_err = exc
                             saved = {}
                 if not isinstance(saved, dict):

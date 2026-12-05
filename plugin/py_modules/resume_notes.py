@@ -58,7 +58,7 @@ class ResumeNotes:
 
     def __init__(self, path: str) -> None:
         self._path = Path(path)
-        self._last_load_error: Optional[OSError] = None
+        self._last_load_error: Optional[Exception] = None
         # HTTP and RPC can hold separate instances for the same notes file.
         key = os.path.normcase(str(self._path.resolve()))
         with _LOCKS_GUARD:
@@ -79,7 +79,8 @@ class ResumeNotes:
             except OSError as exc:
                 self._last_load_error = exc
                 return {}
-            except ValueError:
+            except (ValueError, UnicodeDecodeError) as exc:
+                self._last_load_error = exc
                 return {}
         if last_err is not None:
             self._last_load_error = last_err

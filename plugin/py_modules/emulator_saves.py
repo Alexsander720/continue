@@ -325,6 +325,8 @@ def load_custom_emu_roots(data_dir: Optional[Path | str], *, raise_on_io_error: 
                     raise
                 return []
             except ValueError:
+                if raise_on_io_error:
+                    raise
                 return []
         if last_err is not None:
             if raise_on_io_error:
@@ -332,12 +334,20 @@ def load_custom_emu_roots(data_dir: Optional[Path | str], *, raise_on_io_error: 
             return []
         if raw_bytes is None:
             return []
+        if not raw_bytes.strip():
+            if raise_on_io_error:
+                raise ValueError("Malformed empty custom roots store")
+            return []
         try:
-            raw = json.loads(raw_bytes.decode("utf-8"))
+            raw = json.loads(raw_bytes.decode("utf-8-sig"))
         except (ValueError, UnicodeDecodeError):
+            if raise_on_io_error:
+                raise
             return []
         entries = raw.get("roots") if isinstance(raw, dict) else raw
         if not isinstance(entries, list):
+            if raise_on_io_error:
+                raise ValueError("Expected JSON list in custom_emu_roots.json")
             return []
         out: list[Path] = []
         seen: set[str] = set()

@@ -844,6 +844,44 @@ class ZeroBugsFuzzTests(unittest.TestCase):
                     tr_cold = asyncio.run(p_cold.get_trophies(777010, "Adult Game"))
                     self.assertFalse(tr_cold.get("ok"))
                     self.assertEqual(tr_cold.get("error"), "sfw_hidden")
+
+                # 4. Regression (VERIFY-R14 #4): Corrupt/truncated JSON fails closed & never wipes stores
+                corrupt_bytes = b'{"sfw_mode": true, "sfw_hidden_appids": [777010'
+                sp.write_bytes(corrupt_bytes)
+                # Warm plugin keeps cached SFW snapshot & refuses overwrite in set_setting
+                card_warm_corrupt = asyncio.run(p_warm.get_card(777010, "Adult Game"))
+                self.assertTrue(card_warm_corrupt.get("sfw_hidden"))
+                res_set = asyncio.run(p_warm.set_setting("home_live", False))
+                self.assertTrue(res_set.get("write_error"))
+                self.assertEqual(sp.read_bytes(), corrupt_bytes)
+                self.assertIsNone(asyncio.run(p_warm.set_game_bg(367520, "image")))
+                self.assertEqual(sp.read_bytes(), corrupt_bytes)
+                # Cold plugin on corrupt settings.json fails closed too
+                p_cold_corrupt = main_mod.Plugin()
+                p_cold_corrupt._settings_path = lambda: str(sp)
+                p_cold_corrupt._hub_index = lambda: {}
+                self.assertTrue(asyncio.run(p_cold_corrupt.get_card(777010, "Adult Game")).get("sfw_hidden"))
+                # gamehub_bp.read_json(raise_on_io_error=True) raises ValueError on corrupt JSON
+                with self.assertRaises(ValueError):
+                    gamehub_bp.read_json(sp, raise_on_io_error=True)
+                # non_steam_links.json, custom_emu_roots.json, resume_notes.json, last_seen_cards.json refuse wipe
+                (root / "non_steam_links.json").write_bytes(b"{corrupt_links")
+                with self.assertRaises(ValueError):
+                    nsr.set_user_link(root, 2900000102, {"emulator": "rpcs3", "title_id": "BLUS30443"})
+                self.assertEqual((root / "non_steam_links.json").read_bytes(), b"{corrupt_links")
+                (root / "custom_emu_roots.json").write_bytes(b"[corrupt_roots")
+                with self.assertRaises(ValueError):
+                    es.save_custom_emu_roots(root, [dirs[3]], append=True)
+                self.assertEqual((root / "custom_emu_roots.json").read_bytes(), b"[corrupt_roots")
+                (root / "resume_notes.json").write_bytes(b"{corrupt_notes")
+                rn_c = ResumeNotes(str(root / "resume_notes.json"))
+                self.assertIsNone(rn_c.get("367520"))
+                with self.assertRaises(ValueError):
+                    rn_c.set_entry("367520", "Do not wipe", "")
+                self.assertEqual((root / "resume_notes.json").read_bytes(), b"{corrupt_notes")
+                (root / "last_seen_cards.json").write_bytes(b"{corrupt_delta")
+                self.assertEqual(session_delta.observe_and_recap(root, 500099, place="New", playtime_min=10), "")
+                self.assertEqual((root / "last_seen_cards.json").read_bytes(), b"{corrupt_delta")
             finally:
                 if old_decky is None:
                     sys.modules.pop("decky", None)

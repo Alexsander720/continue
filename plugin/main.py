@@ -61,9 +61,14 @@ def _read_json(path):
     last_err = None
     for attempt in range(5):
         try:
-            with open(path, encoding="utf-8") as stream:
-                value = json.load(stream)
-            return value if isinstance(value, dict) else {}
+            with open(path, encoding="utf-8-sig") as stream:
+                text = stream.read()
+            if not text.strip():
+                raise ValueError("Empty JSON file")
+            value = json.loads(text)
+            if not isinstance(value, dict):
+                raise ValueError("Expected JSON object")
+            return value
         except PermissionError as exc:
             last_err = exc
             time.sleep(0.01 * (attempt + 1))
@@ -216,12 +221,14 @@ class Plugin:
                 saved = reader(self._settings_path()) if reader is not None else _read_json(self._settings_path())
             except FileNotFoundError:
                 saved = {}
-            except OSError as exc:
+            except (OSError, ValueError, UnicodeDecodeError) as exc:
                 self._settings_read_err = exc
                 saved = {}
-            except Exception:
+            except Exception as exc:
+                self._settings_read_err = exc
                 saved = {}
         if not isinstance(saved, dict):
+            self._settings_read_err = ValueError("Expected JSON object in settings.json")
             saved = {}
         base = {**DEFAULTS, **STANDALONE_DEFAULTS} if self._is_standalone() else DEFAULTS
         settings = {**base, **saved}
@@ -297,7 +304,7 @@ class Plugin:
             read_err = getattr(self, "_settings_read_err", None)
             if read_err is not None:
                 decky.logger.warning("settings read error: %s", type(read_err).__name__)
-                s["write_error"] = read_err.strerror or type(read_err).__name__
+                s["write_error"] = getattr(read_err, "strerror", None) or type(read_err).__name__
                 return s
             if not self._valid_setting(key, value, self._is_standalone()):
                 return s

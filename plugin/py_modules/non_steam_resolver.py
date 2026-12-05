@@ -670,6 +670,8 @@ def load_user_links(data_dir: Path | str, *, raise_on_io_error: bool = False) ->
                     raise
                 return {}
             except ValueError:
+                if raise_on_io_error:
+                    raise
                 return {}
         if last_err is not None:
             if raise_on_io_error:
@@ -677,11 +679,19 @@ def load_user_links(data_dir: Path | str, *, raise_on_io_error: bool = False) ->
             return {}
         if raw_bytes is None:
             return {}
+        if not raw_bytes.strip():
+            if raise_on_io_error:
+                raise ValueError("Malformed empty link store")
+            return {}
         try:
-            raw = json.loads(raw_bytes.decode("utf-8"))
+            raw = json.loads(raw_bytes.decode("utf-8-sig"))
         except (ValueError, UnicodeDecodeError):
+            if raise_on_io_error:
+                raise
             return {}
         if not isinstance(raw, dict):
+            if raise_on_io_error:
+                raise ValueError("Expected JSON object in non_steam_links.json")
             return {}
         out: dict[str, dict[str, Any]] = {}
         for k, v in list(raw.items())[:_MAX_USER_LINKS]:

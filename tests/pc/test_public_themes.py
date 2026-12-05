@@ -352,3 +352,65 @@ def test_patch_value_preserves_components_dict(tmp_path):
     pt.call("themes_set", ["ThemeA", "Tint", "Grad"])
     st = json.loads((root / "themes.json").read_text(encoding="utf-8"))
     assert st["ThemeA"]["Tint"] == "Grad"
+
+
+def test_read_permission_error_and_corrupt_state_never_wipe_themes_json(tmp_path, monkeypatch):
+    """Regression (VERIFY-R14 #2): read-only themes_list/themes_css never overwrite themes.json on PermissionError/corrupt JSON."""
+    mod = load_mod()
+    assets = tmp_path / "assets"
+    for name in ("Clean Gameview", "Round"):
+        (assets / name).mkdir(parents=True)
+        (assets / name / "theme.json").write_text(json.dumps({"name": name}), encoding="utf-8")
+    (assets / "css_translations.json").write_text("{}", encoding="utf-8")
+    (assets / "defaults.json").write_text(json.dumps({
+        "Clean Gameview": {"active": True},
+        "Round": {"active": True},
+    }), encoding="utf-8")
+    root = tmp_path / "root"
+    root.mkdir()
+    pt = mod.PublicThemes(assets, root)
+    pt.call("themes_set", ["Round", None, False])
+    pt.call("themes_set", ["Clean Gameview", None, True])
+    state_file = root / "themes.json"
+    saved_before = state_file.read_bytes()
+
+    real_open = Path.open
+    calls = {"n": 0}
+
+    def transient_lock(self, *args, **kwargs):
+        if self == state_file and "rb" in args:
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise PermissionError("transient AV lock")
+        return real_open(self, *args, **kwargs)
+
+    monkeypatch.setattr(mod.time, "sleep", lambda _s: None)
+    # 1. Transient single PermissionError retries and returns real user state
+    monkeypatch.setattr(Path, "open", transient_lock)
+    lst_retry = {t["name"]: t["active"] for t in pt.call("themes_list", [])}
+    assert lst_retry["Round"] is False and lst_retry["Clean Gameview"] is True
+    assert state_file.read_bytes() == saved_before
+
+    # 2. Persistent PermissionError during themes_list / themes_css NEVER wipes disk; themes_set raises
+    def persistent_lock(self, *args, **kwargs):
+        if self == state_file and "rb" in args:
+            raise PermissionError("persistent AV lock")
+        return real_open(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", persistent_lock)
+    pt.call("themes_list", [])
+    pt.call("themes_css", [])
+    assert state_file.read_bytes() == saved_before
+    with pytest.raises(PermissionError):
+        pt.call("themes_set", ["Round", None, True])
+    assert state_file.read_bytes() == saved_before
+
+    # 3. Corrupt themes.json is not wiped by themes_list/themes_css and raises in themes_set
+    monkeypatch.setattr(Path, "open", real_open)
+    state_file.write_bytes(b"{truncated")
+    pt.call("themes_list", [])
+    pt.call("themes_css", [])
+    assert state_file.read_bytes() == b"{truncated"
+    with pytest.raises(ValueError):
+        pt.call("themes_set", ["Round", None, True])
+    assert state_file.read_bytes() == b"{truncated"

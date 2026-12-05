@@ -60,6 +60,8 @@ def _load_store(data_dir: Path, *, raise_on_io_error: bool = False) -> dict[str,
                 raise
             return {}
         except ValueError:
+            if raise_on_io_error:
+                raise
             return {}
     if last_err is not None:
         if raise_on_io_error:
@@ -67,11 +69,19 @@ def _load_store(data_dir: Path, *, raise_on_io_error: bool = False) -> dict[str,
         return {}
     if raw_bytes is None:
         return {}
+    if not raw_bytes.strip():
+        if raise_on_io_error:
+            raise ValueError("Malformed empty session delta store")
+        return {}
     try:
-        raw = json.loads(raw_bytes.decode("utf-8"))
+        raw = json.loads(raw_bytes.decode("utf-8-sig"))
     except (ValueError, UnicodeDecodeError):
+        if raise_on_io_error:
+            raise
         return {}
     if not isinstance(raw, dict):
+        if raise_on_io_error:
+            raise ValueError("Expected JSON object in last_seen_cards.json")
         return {}
     out: dict[str, dict[str, Any]] = {}
     for k, v in raw.items():

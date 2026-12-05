@@ -20,8 +20,12 @@ import json
 import os
 import re
 import secrets
+import threading
 import time
 from pathlib import Path
+
+_STATE_LOCKS_GUARD = threading.Lock()
+_STATE_LOCKS: dict[str, threading.RLock] = {}
 
 KINDS = ("bp", "menu", "qam")
 METHODS = frozenset({"themes_list", "themes_set", "themes_css"})
@@ -447,71 +451,107 @@ class PublicThemes:
             clean[name] = seeded
         return clean
 
-    def _load_state(self, themes):
+    def _state_lock(self):
+        key = os.path.normcase(os.path.abspath(str(self._state_path())))
+        with _STATE_LOCKS_GUARD:
+            lk = _STATE_LOCKS.get(key)
+            if lk is None:
+                lk = threading.RLock()
+                _STATE_LOCKS[key] = lk
+            return lk
+
+    def _load_state(self, themes, *, raise_on_error=False):
         state_path = self._state_path()
-        try:
-            if state_path.is_symlink():
-                raw = None
-            else:
-                with state_path.open('rb') as stream:
-                    raw = stream.read(MAX_STATE_BYTES + 1)
-        except OSError:
+        with self._state_lock():
             raw = None
-        st = {}
-        if raw is not None:
-            if len(raw) > MAX_STATE_BYTES or not raw.strip():
-                st = {}
+            read_err = None
+            if state_path.is_symlink():
+                read_err = ValueError("Refusing to read symlinked themes.json")
             else:
+                last_err = None
+                for attempt in range(5):
+                    try:
+                        with state_path.open('rb') as stream:
+                            raw = stream.read(MAX_STATE_BYTES + 1)
+                        last_err = None
+                        break
+                    except FileNotFoundError:
+                        raw = None
+                        last_err = None
+                        break
+                    except PermissionError as exc:
+                        last_err = exc
+                        time.sleep(0.01 * (attempt + 1))
+                    except OSError as exc:
+                        last_err = exc
+                        break
+                if last_err is not None:
+                    read_err = last_err
+            st = {}
+            if read_err is None and raw is not None:
+                if len(raw) > MAX_STATE_BYTES or not raw.strip():
+                    read_err = ValueError("Malformed or oversized themes.json")
+                else:
+                    try:
+                        node = json.loads(raw.decode("utf-8-sig"))
+                        if isinstance(node, dict) and _json_depth_ok(node):
+                            st = node
+                        else:
+                            read_err = ValueError("Malformed themes.json root")
+                    except (ValueError, UnicodeDecodeError) as exc:
+                        read_err = exc
+            if read_err is not None and raise_on_error:
+                raise read_err
+            defaults = self._load_defaults(themes)
+            changed = False
+            for name in themes:
+                if name not in st or not isinstance(st.get(name), dict):
+                    seed = {"active": False}
+                    for k, v in (defaults.get(name) or {}).items():
+                        if k != "active":
+                            seed[k] = v
+                    if isinstance((defaults.get(name) or {}).get("active"), bool):
+                        seed["active"] = (defaults[name]["active"] and name not in PC_OFF)
+                    if name in PC_OFF:
+                        seed["active"] = False
+                    st[name] = seed
+                    changed = True
+                else:
+                    if name in PC_OFF and st[name].get("active") is True and name not in defaults:
+                        pass  # explicit user toggle is honored; only seed defaults to off
+            if changed and read_err is None:
                 try:
-                    node = json.loads(raw.decode("utf-8"))
-                    st = node if isinstance(node, dict) and _json_depth_ok(node) else {}
-                except (ValueError, UnicodeDecodeError):
-                    st = {}
-        defaults = self._load_defaults(themes)
-        changed = False
-        for name in themes:
-            if name not in st or not isinstance(st.get(name), dict):
-                seed = {"active": False}
-                for k, v in (defaults.get(name) or {}).items():
-                    if k != "active":
-                        seed[k] = v
-                if isinstance((defaults.get(name) or {}).get("active"), bool):
-                    seed["active"] = (defaults[name]["active"] and name not in PC_OFF)
-                if name in PC_OFF:
-                    seed["active"] = False
-                st[name] = seed
-                changed = True
-            else:
-                if name in PC_OFF and st[name].get("active") is True and name not in defaults:
-                    pass  # explicit user toggle is honored; only seed defaults to off
-        if changed:
-            self._save_state(st)
-        return st
+                    self._save_state(st)
+                except OSError:
+                    if raise_on_error:
+                        raise
+            return st
 
     def _save_state(self, st):
         path = self._state_path()
-        if path.is_symlink():
-            raise ValueError("Refusing to write symlinked themes.json")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_name(f"{path.name}.{secrets.token_hex(6)}.tmp")
-        try:
-            with tmp.open("x", encoding="utf-8", newline="\n") as stream:
-                stream.write(json.dumps(st, ensure_ascii=False, indent=1))
-                stream.flush()
-                os.fsync(stream.fileno())
-            last_err = None
-            for attempt in range(8):
-                try:
-                    os.replace(tmp, path)
-                    last_err = None
-                    break
-                except PermissionError as exc:
-                    last_err = exc
-                    time.sleep(0.015 * (attempt + 1))
-            if last_err is not None:
-                raise last_err
-        finally:
-            tmp.unlink(missing_ok=True)
+        with self._state_lock():
+            if path.is_symlink():
+                raise ValueError("Refusing to write symlinked themes.json")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_name(f"{path.name}.{secrets.token_hex(6)}.tmp")
+            try:
+                with tmp.open("x", encoding="utf-8", newline="\n") as stream:
+                    stream.write(json.dumps(st, ensure_ascii=False, indent=1))
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                last_err = None
+                for attempt in range(8):
+                    try:
+                        os.replace(tmp, path)
+                        last_err = None
+                        break
+                    except PermissionError as exc:
+                        last_err = exc
+                        time.sleep(0.015 * (attempt + 1))
+                if last_err is not None:
+                    raise last_err
+            finally:
+                tmp.unlink(missing_ok=True)
 
     def _class_map(self, table, actual):
         have = set(actual) if actual else set()
@@ -564,25 +604,26 @@ class PublicThemes:
         themes = self._load_themes()
         if name not in themes:
             raise ValueError("unknown theme")
-        st = self._load_state(themes)
-        conf = st.get(name)
-        if not isinstance(conf, dict):
-            conf = st[name] = {"active": False}
-        if patch is None:
-            if type(value) is not bool:
-                raise ValueError("toggle value must be bool")
-            conf["active"] = value
-        else:
-            if not _bounded_str(patch, 1, MAX_PATCH_LEN):
-                raise ValueError("unknown patch")
-            if not isinstance(value, str) or not (1 <= len(value) <= MAX_VALUE_LEN):
-                raise ValueError("unknown patch value")
-            p = themes[name].patches.get(patch)
-            if p is None or value not in p["values"]:
-                raise ValueError("unknown patch value")
-            raw = conf.get(patch)
-            conf[patch] = {**raw, "value": value} if isinstance(raw, dict) else value
-        self._save_state(st)
+        with self._state_lock():
+            st = self._load_state(themes, raise_on_error=True)
+            conf = st.get(name)
+            if not isinstance(conf, dict):
+                conf = st[name] = {"active": False}
+            if patch is None:
+                if type(value) is not bool:
+                    raise ValueError("toggle value must be bool")
+                conf["active"] = value
+            else:
+                if not _bounded_str(patch, 1, MAX_PATCH_LEN):
+                    raise ValueError("unknown patch")
+                if not isinstance(value, str) or not (1 <= len(value) <= MAX_VALUE_LEN):
+                    raise ValueError("unknown patch value")
+                p = themes[name].patches.get(patch)
+                if p is None or value not in p["values"]:
+                    raise ValueError("unknown patch value")
+                raw = conf.get(patch)
+                conf[patch] = {**raw, "value": value} if isinstance(raw, dict) else value
+            self._save_state(st)
         return self.themes_list()
 
     def themes_css(self, actual_classes=None):
