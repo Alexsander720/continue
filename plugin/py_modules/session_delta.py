@@ -88,18 +88,24 @@ def _format_minutes_delta(mins: int) -> str:
     return t("minutes", m=mins)
 
 
-def format_recap(entry: dict[str, Any]) -> str:
+def format_recap(
+    entry: dict[str, Any],
+    *,
+    show_place: bool = True,
+    show_ach: bool = True,
+    show_playtime: bool = True,
+) -> str:
     """Format a localized 1-line recap string from a stored delta entry, or '' if empty."""
     parts: list[str] = []
     d_min = entry.get("delta_playtime_min")
-    if isinstance(d_min, int) and d_min >= 5:
+    if show_playtime and isinstance(d_min, int) and d_min >= 5:
         parts.append("+" + _format_minutes_delta(d_min))
     d_ach = entry.get("delta_ach")
-    if isinstance(d_ach, int) and d_ach > 0:
+    if show_ach and isinstance(d_ach, int) and d_ach > 0:
         parts.append(t("session_delta_ach", n=d_ach))
     prev_p = _clean_place(entry.get("prev_place"))
     cur_p = _clean_place(entry.get("place"))
-    if prev_p and cur_p and prev_p != cur_p:
+    if show_place and prev_p and cur_p and prev_p != cur_p:
         parts.append(f"{prev_p} → {cur_p}")
     if not parts:
         return ""
@@ -115,10 +121,13 @@ def observe_and_recap(
     ach_unlocked: Optional[int] = None,
     observed_at: Optional[float] = None,
     now: Optional[float] = None,
+    show_place: bool = True,
+    show_ach: bool = True,
+    show_playtime: bool = True,
 ) -> str:
     """Update per-game snapshot when forward progress occurs and return localized recap string.
 
-    Never raises; returns '' on first observation or when no delta exists.
+    Never raises; returns '' on first observation or when no visible delta exists.
     """
     try:
         if isinstance(appid, bool) or not valid_appid(appid):
@@ -170,7 +179,7 @@ def observe_and_recap(
                 }
                 store[aid] = updated
                 _save_store(root, store)
-                return format_recap(updated)
+                return format_recap(updated, show_place=show_place, show_ach=show_ach, show_playtime=show_playtime)
 
             # First time filling a previously missing baseline metric without fabricating a delta
             changed_baseline = False
@@ -191,7 +200,7 @@ def observe_and_recap(
             # Reuse last recorded delta for up to 30 days on subsequent views of the same session
             delta_ts = float(prev.get("delta_ts") or 0.0)
             if delta_ts > 0 and (ts_now - delta_ts) <= 30 * 86400:
-                return format_recap(prev)
+                return format_recap(prev, show_place=show_place, show_ach=show_ach, show_playtime=show_playtime)
             return ""
     except Exception:
         return ""

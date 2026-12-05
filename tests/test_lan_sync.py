@@ -307,6 +307,20 @@ class LanSyncTests(unittest.TestCase):
             peers_after = lan_sync.discover_lan_peers(timeout=0.35, port=disc_port, targets=("127.0.0.1",))
             self.assertEqual(peers_after, [])
 
+            # Regression (VERIFY #6): default bind_host="0.0.0.0" session responds with peer-matched loopback IP on 127.0.0.1
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as tmp_s2:
+                tmp_s2.bind(("0.0.0.0", 0))
+                disc_port_any = tmp_s2.getsockname()[1]
+            sess_any = lan_sync.LanShareSession(
+                root, ttl_seconds=30, advertise=True, discovery_port=disc_port_any,
+            )
+            try:
+                peers_any = lan_sync.discover_lan_peers(timeout=0.8, port=disc_port_any, targets=("127.0.0.1",))
+                self.assertEqual(len(peers_any), 1)
+                self.assertEqual(peers_any[0]["address"], f"127.0.0.1:{sess_any.port}")
+            finally:
+                sess_any.close()
+
             # VERIFY-R7 #4(a): UDP discovery MUST reject spoofed address where advertised host != UDP peer_ip
             spoof_ip = ".".join(("10", "99", "99", "99"))
             spoof_stop = threading.Event()

@@ -152,6 +152,18 @@ class SmartReturnMemoryTests(unittest.TestCase):
             self.assertNotIn("7777777", json.dumps(facts))
             self.assertNotIn(td, json.dumps(facts))
 
+            # Regression (VERIFY #3): AppID 400 (Portal) must NOT match 4000_workshop.vdf (Garry's Mod)
+            cc_dir = ud / "7777777" / "241100" / "remote" / "controller_config"
+            cc_dir.mkdir(parents=True)
+            gmod_vdf = vdf_text.replace("Attack", "Garrys Mod Noclip")
+            (cc_dir / "4000_workshop.vdf").write_text(gmod_vdf, encoding="utf-8")
+            with mock.patch.object(slf, "_steam_userdata_dirs", return_value=[ud]):
+                self.assertEqual(slf._read_steam_input_controls(400, language="en"), "")
+                self.assertIn("Garrys Mod Noclip", slf._read_steam_input_controls(4000, language="en"))
+            (cc_dir / "400_workshop.vdf").write_text(vdf_text, encoding="utf-8")
+            with mock.patch.object(slf, "_steam_userdata_dirs", return_value=[ud]):
+                self.assertEqual(slf._read_steam_input_controls(400, language="en"), en_out)
+
     def test_next_unhidden_achievement_prefers_active_stat_progress(self):
         import steam_local_facts as slf
         import card_layout
@@ -210,6 +222,112 @@ class SmartReturnMemoryTests(unittest.TestCase):
             )
             self.assertIsNone(filtered["universal"]["next_achievement_name"])
             self.assertIsNone(filtered["universal"]["auto_controls"])
+
+    def test_visibility_filters_for_session_recap_trophies_and_pc_prefs(self):
+        """Regression (VERIFY #5): hidden layout sections and PC PublicPreferences strip recap, trophies, and next_ach."""
+        import session_delta as sd
+        import card_layout
+        import ui_i18n
+
+        pc_dir = ROOT / "pc"
+        if str(pc_dir) not in sys.path:
+            sys.path.insert(0, str(pc_dir))
+        import public_preferences as pp
+
+        with tempfile.TemporaryDirectory(prefix="vis_leak_") as td, \
+             mock.patch.dict(os.environ, {"CONTINUE_LANG": "ru"}):
+            data = Path(td)
+            # Build a 30-day cached delta with playtime, achievements, and place transition
+            sd.observe_and_recap(data, 367520, place="Greenpath", playtime_min=100, ach_unlocked=5, now=1_733_000_000.0)
+            full_recap = sd.observe_and_recap(data, 367520, place="City of Tears", playtime_min=180, ach_unlocked=8, now=1_733_003_600.0)
+            self.assertIn("Greenpath → City of Tears", full_recap)
+            self.assertIn("+3 достиж.", full_recap)
+
+            # Subsequent view with place & achievements hidden must NEVER leak cached place or ach delta
+            only_pt = sd.observe_and_recap(
+                data, 367520, place="", playtime_min=180, ach_unlocked=None,
+                now=1_733_003_700.0, show_place=False, show_ach=False, show_playtime=True,
+            )
+            self.assertNotIn("Greenpath", only_pt)
+            self.assertNotIn("City of Tears", only_pt)
+            self.assertNotIn("достиж", only_pt)
+            self.assertIn("1 ч 20 мин", only_pt)
+
+            # All three hidden -> empty recap
+            empty_recap = sd.observe_and_recap(
+                data, 367520, place="", playtime_min=180, ach_unlocked=None,
+                now=1_733_003_800.0, show_place=False, show_ach=False, show_playtime=False,
+            )
+            self.assertEqual(empty_recap, "")
+
+            # PC PublicPreferences.filter_card strips trophies_summary, next_achievement_name, and disabled recap segments
+            sample_card = {
+                "appid": 367520,
+                "block": {"title": "City of Tears", "detail": "Saved"},
+                "facts": [],
+                "trophies_summary": {"unlocked": 3, "total": 10},
+                "session_recap": full_recap,
+                "universal": {
+                    "playtime_text": "3 ч",
+                    "playtime_minutes": 180,
+                    "next_achievement_name": "Secret Boss",
+                    "next_achievement_progress": "2/5",
+                },
+            }
+            all_off = pp.filter_card(sample_card, {"story": False, "achievements": False, "playtime": False})
+            self.assertNotIn("trophies_summary", all_off)
+            self.assertNotIn("session_recap", all_off)
+            self.assertNotIn("next_achievement_name", all_off["universal"])
+            self.assertNotIn("playtime_text", all_off["universal"])
+
+            story_off = pp.filter_card(sample_card, {"story": False})
+            self.assertNotIn("Greenpath", story_off["session_recap"])
+            self.assertIn("+3 достиж.", story_off["session_recap"])
+            self.assertIn("1 ч 20 мин", story_off["session_recap"])
+
+            ach_off = pp.filter_card(sample_card, {"achievements": False})
+            self.assertNotIn("trophies_summary", ach_off)
+            self.assertNotIn("next_achievement_name", ach_off["universal"])
+            self.assertNotIn("достиж", ach_off["session_recap"])
+            self.assertIn("Greenpath → City of Tears", ach_off["session_recap"])
+
+            # German and Simplified Chinese recap segments filter cleanly too
+            de_card = {"session_recap": "Letzte Sitzung: +1 Std. 20 Min. · +3 Erfolge · A → B"}
+            self.assertEqual(pp.filter_card(de_card, {"playtime": False, "achievements": False})["session_recap"], "Letzte Sitzung: A → B")
+            zh_card = {"session_recap": "上次游玩：+1 小时 20 分钟 · +3 成就 · A → B"}
+            self.assertEqual(pp.filter_card(zh_card, {"story": False, "playtime": False})["session_recap"], "上次游玩：+3 成就")
+
+            # Deck Plugin.get_card skips local_trophies entirely under Story focus preset (achievements: False)
+            import asyncio
+            import importlib.util
+            import logging
+            import types
+            import local_trophies as lt
+
+            card_layout.apply_layout_preset(data, 367520, "story")
+            fake_decky = types.SimpleNamespace(
+                DECKY_PLUGIN_RUNTIME_DIR=str(data),
+                DECKY_PLUGIN_SETTINGS_DIR=str(data),
+                DECKY_PLUGIN_DIR=str(ROOT / "plugin"),
+                logger=logging.getLogger("test_vis_plugin"),
+            )
+            fake_hltb = types.SimpleNamespace(HLTB=lambda *a, **k: None)
+            with mock.patch.dict(sys.modules, {"decky": fake_decky, "hltb": fake_hltb}):
+                spec = importlib.util.spec_from_file_location("test_vis_main", ROOT / "plugin" / "main.py")
+                main_mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(main_mod)
+                main_mod.DATA = str(data)
+                plugin = main_mod.Plugin()
+                with mock.patch.object(lt, "get_trophies", side_effect=AssertionError("must not query trophies when hidden")):
+                    async def _run():
+                        await plugin._main()
+                        try:
+                            c = await plugin.get_card(367520, "Hollow Knight")
+                            self.assertNotIn("trophies_summary", c)
+                            self.assertNotIn("достиж", c.get("session_recap") or "")
+                        finally:
+                            await plugin._unload()
+                    asyncio.run(_run())
 
 
 if __name__ == "__main__":

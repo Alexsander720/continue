@@ -2746,7 +2746,7 @@ function GameHubPanel({ appid }) {
     facts.push({ icon: "trophy", label: t("last_achievement"), value: card.universal.last_achievement_name });
   }
   // The backend layout owns chip visibility, including playtime and custom text.
-  if (card.trophies_summary?.total > 0 && card.layout_sections?.achievements !== false)
+  if (card.trophies_summary?.total > 0 && card.layout_sections?.achievements !== false && card.display?.achievements !== false)
     facts.push({ kind: "trophies", summary: card.trophies_summary, appid, name });
   facts.push(...(card.facts || []));
   if (card.sh2_dossier) facts.push({ kind: "sh2_ecg", dossier: card.sh2_dossier });
@@ -2768,7 +2768,7 @@ function GameHubPanel({ appid }) {
   return h("div", { ref: rootRef, className: "gh-root", "data-appid": String(appid), "data-progress-state": card?.progress_state || "loading" },
     h("style", null, CSS(accent, !!(block.title || facts.length || detail || card.media?.wall || videoRel))),
     card.sh2_dossier ? h("style", { key: "sh2css" }, SH2_ECG_CSS) : null,
-    card.trophies_summary?.total > 0 ? h("style", { key: "trcss" }, TROPHY_MODAL_CSS) : null,
+    card.trophies_summary?.total > 0 && card.layout_sections?.achievements !== false && card.display?.achievements !== false ? h("style", { key: "trcss" }, TROPHY_MODAL_CSS) : null,
     card.standalone ? h("style", null, gamePlayCss(card.visual?.accent, appid) + gameCardPaletteCss(card.visual?.palette, appid)) : null,
     bg,
     h("div", { className: "gh-shade" }),
@@ -2781,7 +2781,7 @@ function GameHubPanel({ appid }) {
       block.sub ? h("div", { className: "gh-sub" }, block.sub) : null,
       detail ? h("div", { className: "gh-detail" + (block.title ? "" : " gh-lead") }, detail) : null,
       renderEmptyState(card, language, h),
-      card.session_recap ? h("div", { className: "gh-session-recap", style: { fontSize: "11px", color: "#9fc5f8",
+      card.session_recap && !(card.display?.story === false && card.display?.achievements === false && card.display?.playtime === false) ? h("div", { className: "gh-session-recap", style: { fontSize: "11px", color: "#9fc5f8",
         lineHeight: "1.35", maxWidth: "90%", marginTop: "5px", pointerEvents: "none" } }, card.session_recap) : null,
       card.note ? h("div", { className: "gh-resume-note", style: { fontSize: "13px", color: "#dfe5ec", fontStyle: "italic",
         lineHeight: "1.45", maxWidth: "90%", marginTop: "8px", whiteSpace: "pre-wrap", wordBreak: "break-word",
@@ -2793,8 +2793,8 @@ function GameHubPanel({ appid }) {
       card.universal ? h("div", { className: "gh-universal", style: { fontSize: "12px", color: "#9fb0c2", marginTop: "6px",
         display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center", pointerEvents: "none" } },
         card.universal.last_played_text ? h("span", null, card.universal.last_played_text) : null,
-        card.universal.playtime_text ? h("span", null, card.universal.playtime_text) : null,
-        card.universal.next_achievement_name ? h("span", { style: { color: "#b6d8ff" } },
+        card.universal.playtime_text && card.display?.playtime !== false ? h("span", null, card.universal.playtime_text) : null,
+        card.universal.next_achievement_name && card.layout_sections?.achievements !== false && card.display?.achievements !== false ? h("span", { style: { color: "#b6d8ff" } },
           t("universal_next_achievement", card.universal.next_achievement_name + (card.universal.next_achievement_progress ? ` (${card.universal.next_achievement_progress})` : ""))) : null,
         card.universal.last_recording_marker ? h("span", { style: { color: "#cfe0ee" } }, card.universal.last_recording_marker)
           : (card.universal.recording_markers_count > 0 ? h("span", null, t("universal_recording_markers", card.universal.recording_markers_count)) : null),

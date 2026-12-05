@@ -1006,29 +1006,36 @@ class Plugin:
             universal.pop('screenshot_source', None)
         result = card_layout.apply_card_layout(ui_i18n.translate_card(card), appid, DATA, current)
         if isinstance(result, dict) and not result.get('sfw_hidden'):
-            try:
-                import local_trophies
-                _tr_summary = await asyncio.get_running_loop().run_in_executor(
-                    None,
-                    lambda: local_trophies.get_trophies(
-                        DATA,
-                        appid,
-                        shortcut_info=shortcut_info,
-                        display_name=name or (hub or {}).get("name") or "",
-                        include_items=False,
-                        ra_enabled=current.get("ra_enabled") is True,
-                    ),
-                )
-                if isinstance(_tr_summary, dict) and _tr_summary.get("total", 0) > 0:
-                    result["trophies_summary"] = _tr_summary
-            except Exception:
-                pass
+            _ls = result.get("layout_sections") or {}
+            _show_ach = _ls.get("achievements", True) is not False
+            _show_place = _ls.get("place", True) is not False
+            _show_playtime = current.get("hide_duplicate_playtime") is not True
+            if _show_ach:
+                try:
+                    import local_trophies
+                    _tr_summary = await asyncio.get_running_loop().run_in_executor(
+                        None,
+                        lambda: local_trophies.get_trophies(
+                            DATA,
+                            appid,
+                            shortcut_info=shortcut_info,
+                            display_name=name or (hub or {}).get("name") or "",
+                            include_items=False,
+                            ra_enabled=current.get("ra_enabled") is True,
+                        ),
+                    )
+                    if isinstance(_tr_summary, dict) and _tr_summary.get("total", 0) > 0:
+                        result["trophies_summary"] = _tr_summary
+                except Exception:
+                    pass
+            else:
+                result.pop("trophies_summary", None)
             try:
                 import session_delta
-                _sd_place = (result.get("block") or {}).get("title") or ""
+                _sd_place = ((result.get("block") or {}).get("title") or "") if _show_place else ""
                 _sd_univ = result.get("universal") or {}
                 _sd_tr = result.get("trophies_summary") or {}
-                _sd_ach = _sd_tr.get("unlocked") if isinstance(_sd_tr.get("unlocked"), int) else _sd_univ.get("achievements_unlocked")
+                _sd_ach = (_sd_tr.get("unlocked") if isinstance(_sd_tr.get("unlocked"), int) else _sd_univ.get("achievements_unlocked")) if _show_ach else None
                 _sd_obs = float((local or {}).get("save", {}).get("observed_at") or 0) if local and not local.get("error") else 0.0
                 _recap = await asyncio.get_running_loop().run_in_executor(
                     None,
@@ -1039,10 +1046,15 @@ class Plugin:
                         playtime_min=_sd_univ.get("playtime_minutes"),
                         ach_unlocked=_sd_ach,
                         observed_at=_sd_obs,
+                        show_place=_show_place,
+                        show_ach=_show_ach,
+                        show_playtime=_show_playtime,
                     ),
                 )
                 if _recap:
                     result["session_recap"] = _recap
+                else:
+                    result.pop("session_recap", None)
             except Exception:
                 pass
         if isinstance(result, dict) and not result.get('sfw_hidden') and int(appid) == 2124490:

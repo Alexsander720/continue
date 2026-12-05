@@ -440,6 +440,61 @@ def filter_card(card: Any, preferences: Any = None) -> Any:
         out["facts"] = kept
     elif "facts" in out and facts is None:
         out["facts"] = []
+
+    # trophies_summary, universal achievement/playtime fields, and session_recap visibility
+    if eff.get("achievements") is False:
+        out.pop("trophies_summary", None)
+    univ = out.get("universal")
+    if isinstance(univ, dict):
+        if eff.get("achievements") is False:
+            for k in (
+                "achievements_unlocked", "achievements_total",
+                "last_achievement_name", "last_achievement_ts", "last_achievement_text",
+                "next_achievement_name", "next_achievement_progress",
+            ):
+                univ.pop(k, None)
+        elif eff.get("latest_achievement") is False:
+            for k in ("last_achievement_name", "last_achievement_ts", "last_achievement_text"):
+                univ.pop(k, None)
+        if eff.get("playtime") is False:
+            univ.pop("playtime_text", None)
+            univ.pop("playtime_minutes", None)
+
+    recap = out.get("session_recap")
+    if isinstance(recap, str) and recap:
+        show_story = eff.get("story") is not False
+        show_ach = eff.get("achievements") is not False
+        show_pt = eff.get("playtime") is not False
+        if not (show_story and show_ach and show_pt):
+            if not show_story and not show_ach and not show_pt:
+                out.pop("session_recap", None)
+            else:
+                m_recap = re.match(r"^([^:：]+[:：]\s*)(.+)$", recap)
+                if not m_recap:
+                    out.pop("session_recap", None)
+                else:
+                    prefix, body = m_recap.group(1), m_recap.group(2)
+                    kept_segs = []
+                    for seg in body.split(" · "):
+                        s = seg.strip()
+                        if not s:
+                            continue
+                        if " → " in s:
+                            if show_story:
+                                kept_segs.append(s)
+                        elif re.fullmatch(r"\+\d+\s*(?:ach\.?|достиж\.?|досягн\.?|Erfolge|logros|conquistas|成就)", s, re.IGNORECASE):
+                            if show_ach:
+                                kept_segs.append(s)
+                        elif re.match(r"^\+\d+\s*(?:h|min|ч|мин|год|хв|Std\.?|Min\.?|小时|分钟)(?:\s|$)", s, re.IGNORECASE):
+                            if show_pt:
+                                kept_segs.append(s)
+                        else:
+                            if show_story:
+                                kept_segs.append(s)
+                    if kept_segs:
+                        out["session_recap"] = prefix + " · ".join(kept_segs)
+                    else:
+                        out.pop("session_recap", None)
     return out
 
 

@@ -407,6 +407,8 @@ class LanShareSession:
         self._server = ThreadingHTTPServer((bind_host, 0), _Handler)
         self._server.daemon_threads = True
         self.port = int(self._server.server_port)
+        self._bind_host = bind_host
+        self._explicit_display_host = display_host
         self.host = display_host or (bind_host if bind_host != "0.0.0.0" else detect_lan_ipv4())
         self.address = f"{self.host}:{self.port}"
         self.device_label = "Continue-PC" if os.name == "nt" else "Continue-Deck"
@@ -423,6 +425,21 @@ class LanShareSession:
         self._timer = threading.Timer(self.ttl_seconds, self.close)
         self._timer.daemon = True
         self._timer.start()
+
+    @staticmethod
+    def _local_ip_for_peer(peer_ip: str, fallback: str) -> str:
+        """Resolve the local IPv4 interface address that routes back to peer_ip."""
+        if peer_ip.startswith("127."):
+            return peer_ip
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as route_sock:
+                route_sock.connect((peer_ip, 80))
+                local_ip = route_sock.getsockname()[0]
+                if _is_lan_ipv4(local_ip):
+                    return local_ip
+        except OSError:
+            pass
+        return fallback
 
     def _start_discovery_responder(self, bind_host: str, discovery_port: int) -> None:
         """Listen for opt-in LAN UDP discovery probes ONLY while this share session is active.
@@ -460,10 +477,15 @@ class LanShareSession:
                     st = self.status()
                     if not st.get("active"):
                         break
+                    if self._bind_host == "0.0.0.0" and not self._explicit_display_host:
+                        adv_host = self._local_ip_for_peer(peer_ip, self.host)
+                        adv_addr = f"{adv_host}:{self.port}"
+                    else:
+                        adv_addr = self.address
                     reply = json.dumps({
                         "magic": DISCOVERY_MAGIC,
                         "protocol": PROTOCOL,
-                        "address": self.address,
+                        "address": adv_addr,
                         "device": self.device_label,
                         "expires_in": st["expires_in"],
                     }, separators=(",", ":")).encode("utf-8")
