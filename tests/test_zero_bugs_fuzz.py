@@ -332,6 +332,7 @@ class ZeroBugsFuzzTests(unittest.TestCase):
                 ("err FILE://SERVER01/Public/Alice/save.bin", ("FILE://", "SERVER01", "Alice", "save.bin")),
                 ("err //NAS-PRIVATE/JohnSmith_Saves/secret.zip", ("NAS-PRIVATE", "JohnSmith_Saves", "secret.zip")),
                 ("err smb://NAS-PRIVATE/JohnSmith_Saves/secret.zip", ("smb://", "NAS-PRIVATE", "JohnSmith_Saves", "secret.zip")),
+                ("ffmpeg: 'smb://NAS-PRIVATE/JohnSmith_Saves/John Smith/secret.zip'", ("smb://", "NAS-PRIVATE", "John Smith", "secret.zip")),
                 ("err SFTP://alice@nas-box/private/save.bin", ("SFTP://", "nas-box", "private", "save.bin")),
                 ("err " + "\\\\" + "NAS-HOME\\share\\JohnSmith\\media.zip", ("NAS-HOME", "JohnSmith", "media.zip")),
                 ("err /run/media/deck/SD card/x.zip", ("SD card", "x.zip", "/run/media")),

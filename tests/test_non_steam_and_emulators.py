@@ -520,9 +520,12 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                 "//NAS-PRIVATE/JohnSmith_Saves",
                 r"\\?\UNC\NAS-PRIVATE\JohnSmith_Saves",
                 r"\\.\UNC\NAS-PRIVATE\JohnSmith_Saves",
+                "file://NAS-PRIVATE/JohnSmith_Saves",
                 "smb://NAS-PRIVATE/JohnSmith_Saves",
                 "sftp://alice@nas-private/JohnSmith_Saves",
+                "/".join(["sftp://alice@nas-private", "home", "alice"]),
                 "/run/user/1000/gvfs/smb-share:server=nas-private,share=johnsmith_saves",
+                "/run/user/1000/kio-fuse-a1b2c3/smb/nas-private/johnsmith_saves",
             ):
                 unc_lbl = es.safe_root_label(raw_unc)
                 self.assertEqual(unc_lbl, "network-share", f"Unexpected label for {raw_unc!r}: {unc_lbl!r}")
@@ -530,11 +533,18 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                 self.assertNotIn("nas-private", unc_lbl)
                 self.assertNotIn("JohnSmith", unc_lbl)
                 self.assertNotIn("johnsmith", unc_lbl)
+                self.assertNotIn("alice", unc_lbl)
             self.assertEqual(es.safe_root_label(r"\\NAS-PRIVATE\JohnSmith_Saves\EmuFolder"), "EmuFolder")
             self.assertEqual(es.safe_root_label(r"\\?\UNC\NAS-PRIVATE\JohnSmith_Saves\EmuFolder"), "EmuFolder")
             self.assertEqual(es.safe_root_label("smb://NAS-PRIVATE/JohnSmith_Saves/EmuFolder"), "EmuFolder")
+            self.assertEqual(es.safe_root_label("/".join(["sftp://alice@nas-private", "home", "alice", "EmuFolder"])), "EmuFolder")
+            self.assertEqual(es.safe_root_label("file://NAS-PRIVATE/JohnSmith_Saves/EmuFolder"), "EmuFolder")
             self.assertEqual(
                 es.safe_root_label("/run/user/1000/gvfs/smb-share:server=nas-private,share=johnsmith_saves/EmuFolder"),
+                "EmuFolder",
+            )
+            self.assertEqual(
+                es.safe_root_label("/run/user/1000/kio-fuse-a1b2c3/smb/nas-private/johnsmith_saves/EmuFolder"),
                 "EmuFolder",
             )
             self.assertEqual(es.safe_root_label(r"\\?\C:\\"), "C:")
@@ -542,12 +552,17 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
             self.assertEqual(es.safe_root_label(r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\\"), "volume")
             self.assertEqual(es.safe_root_label(r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\MySaves"), "MySaves")
 
-            # Regression (VERIFY-R12 #4): drive roots & OS system directories must be rejected in save/load custom roots
+            # Regression (VERIFY-R12 #4 & VERIFY-R13 #4): drive roots, OS system trees, Volume GUID Windows,
+            # Windows admin shares (\\127.0.0.1\C$\...) and bare Linux mount/gvfs/kio-fuse roots must be rejected.
             win_users_bare = "C:" + os.sep + "Users"
             for bad_root in (
                 "C:\\",
                 r"\\?\C:\\",
                 r"\\?\C:\Windows\System32",
+                r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\Windows\System32",
+                r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\Program Files",
+                r"\\127.0.0.1\C$\Windows\System32",
+                r"\\127.0.0.1\ADMIN$\System32",
                 r"C:\Windows",
                 r"C:\Program Files",
                 win_users_bare,
@@ -555,11 +570,26 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                 "/etc",
                 "/proc",
                 "/home",
+                "/mnt",
+                "/media",
+                "/run",
+                "/tmp",
+                "/run/media/mmcblk0p1",
+                "/run/user/1000/gvfs/smb-share:server=nas,share=saves",
+                "/run/user/1000/kio-fuse-a1b2c3/smb/nas-private/johnsmith_saves",
                 "/var",
                 "/var/log",
                 r"\\NAS-PRIVATE\ShareOnly",
             ):
                 self.assertTrue(es._is_forbidden_custom_root(bad_root), f"Must forbid {bad_root!r}")
+            for ok_root in (
+                r"C:\Games\MyEmuSaves",
+                "/run/media/mmcblk0p1/Emulation",
+                "/tmp/my_saves",
+                "/run/user/1000/gvfs/smb-share:server=nas,share=saves/MyEmu",
+                "/run/user/1000/kio-fuse-a1b2c3/smb/nas-private/johnsmith_saves/MyEmu",
+            ):
+                self.assertFalse(es._is_forbidden_custom_root(ok_root), f"Must allow {ok_root!r}")
             forbid_data = root / "forbid_roots_data"
             if sys.platform == "win32":
                 for real_bad in ("C:\\", r"\\?\C:\Windows\System32", r"C:\Windows", win_users_bare):

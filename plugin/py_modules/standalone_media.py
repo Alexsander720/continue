@@ -759,7 +759,7 @@ class MediaManager:
         return out
 
     _PATH_TOKEN_RE = re.compile(
-        r"""(?i:file://)[^\r\n"'<>|]+|(?i:(?:smb|cifs|nfs|sftp|ftp|afp|davs?)://)[^\s"'<>|]+|(?:(?<![A-Za-z0-9_])[A-Za-z]:[\\/]|\\\\[^\\\r\n"'<>|]+\\)[^\r\n"'<>|]+|(?<![A-Za-z0-9_.:])//[^/\s"'<>|]+/[^\r\n"'<>|]+|(?<![A-Za-z0-9_.:/])/(?:Users|home|tmp|var|etc|mnt|opt|srv|root|run|media|data|sdcard|storage|usr)(?:/[^\r\n"'<>|]*)?|(?<![A-Za-z0-9_.:/])/(?:[A-Za-z0-9._-]+/)+[^\s"'<>|]+"""
+        r"""(?i:(?:file|smb|cifs|nfs|sftp|ftp|afp|davs?)://)[^\r\n"'<>|]+|(?:(?<![A-Za-z0-9_])[A-Za-z]:[\\/]|\\\\[^\\\r\n"'<>|]+\\)[^\r\n"'<>|]+|(?<![A-Za-z0-9_.:])//[^/\s"'<>|]+/[^\r\n"'<>|]+|(?<![A-Za-z0-9_.:/])/(?:Users|home|tmp|var|etc|mnt|opt|srv|root|run|media|data|sdcard|storage|usr)(?:/[^\r\n"'<>|]*)?|(?<![A-Za-z0-9_.:/])/(?:[A-Za-z0-9._-]+/)+[^\s"'<>|]+"""
     )
 
     @staticmethod
