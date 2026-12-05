@@ -241,7 +241,11 @@ class LiveTrophyToastTests(unittest.TestCase):
                 logger=logging.getLogger("test_toast_rpc"),
             )
             fake_hltb = types.SimpleNamespace(HLTB=lambda *a, **k: None)
-            with mock.patch.dict(sys.modules, {"decky": fake_decky, "hltb": fake_hltb}):
+            old_decky = sys.modules.get("decky")
+            old_hltb = sys.modules.get("hltb")
+            sys.modules["decky"] = fake_decky
+            sys.modules["hltb"] = fake_hltb
+            try:
                 spec = importlib.util.spec_from_file_location("test_main_toast_rpc", ROOT / "plugin" / "main.py")
                 mod = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(mod)
@@ -274,6 +278,15 @@ class LiveTrophyToastTests(unittest.TestCase):
                         self.assertIsNone(plugin._trophy_watcher)
                     finally:
                         asyncio.run(plugin._unload())
+            finally:
+                if old_decky is None:
+                    sys.modules.pop("decky", None)
+                else:
+                    sys.modules["decky"] = old_decky
+                if old_hltb is None:
+                    sys.modules.pop("hltb", None)
+                else:
+                    sys.modules["hltb"] = old_hltb
 
     def test_win32_toast_module_guards_and_smoke(self):
         import trophy_toast_win as ttw

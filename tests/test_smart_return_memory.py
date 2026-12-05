@@ -312,7 +312,11 @@ class SmartReturnMemoryTests(unittest.TestCase):
                 logger=logging.getLogger("test_vis_plugin"),
             )
             fake_hltb = types.SimpleNamespace(HLTB=lambda *a, **k: None)
-            with mock.patch.dict(sys.modules, {"decky": fake_decky, "hltb": fake_hltb}):
+            old_decky = sys.modules.get("decky")
+            old_hltb = sys.modules.get("hltb")
+            sys.modules["decky"] = fake_decky
+            sys.modules["hltb"] = fake_hltb
+            try:
                 spec = importlib.util.spec_from_file_location("test_vis_main", ROOT / "plugin" / "main.py")
                 main_mod = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(main_mod)
@@ -328,6 +332,15 @@ class SmartReturnMemoryTests(unittest.TestCase):
                         finally:
                             await plugin._unload()
                     asyncio.run(_run())
+            finally:
+                if old_decky is None:
+                    sys.modules.pop("decky", None)
+                else:
+                    sys.modules["decky"] = old_decky
+                if old_hltb is None:
+                    sys.modules.pop("hltb", None)
+                else:
+                    sys.modules["hltb"] = old_hltb
 
 
 if __name__ == "__main__":

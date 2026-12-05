@@ -291,16 +291,24 @@ def dur(sec) -> str:
 
 def aes_ecb_decrypt(key: bytes, data: bytes) -> Optional[bytes]:
     """AES-ECB: cryptography, если есть (ПК), иначе системный openssl (Дека). Паддинг PKCS7 снимаем сами."""
+    if not data or len(data) % 16 != 0:
+        return None
+    out: Optional[bytes] = None
     try:
         from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
         d = Cipher(algorithms.AES(key), modes.ECB()).decryptor()
         out = d.update(data) + d.finalize()
-    except ImportError:
+    except Exception:
+        out = None
+    if out is None:
         bits = len(key) * 8
         env = {**os.environ, "LD_LIBRARY_PATH": "/usr/lib:/usr/lib64:/lib:/lib64"}  # Decky подменяет библиотеки
         options = {'creationflags': subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}
-        r = subprocess.run(["openssl", "enc", "-d", f"-aes-{bits}-ecb", "-K", key.hex(), "-nosalt", "-nopad"],
-                           input=data, capture_output=True, timeout=20, env=env, **options)
+        try:
+            r = subprocess.run(["openssl", "enc", "-d", f"-aes-{bits}-ecb", "-K", key.hex(), "-nosalt", "-nopad"],
+                               input=data, capture_output=True, timeout=20, env=env, **options)
+        except (OSError, subprocess.SubprocessError):
+            return None
         if r.returncode != 0:
             return None
         out = r.stdout
