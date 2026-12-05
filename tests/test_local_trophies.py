@@ -214,7 +214,8 @@ class LocalTrophiesTests(unittest.TestCase):
             tdir.mkdir()
             (data_dir / "trophy_sound.wav").write_bytes(b"RIFF\x24\x00\x00\x00WAVEfmt ")
             log_file = tdir / "3989256847.log"
-            log_file.write_text("", encoding="utf-8")
+            # Existing baseline log (0 B logs at startup are treated as unseeded O_TRUNC protection)
+            log_file.write_text("0 1732000000\n", encoding="utf-8")
 
             ev = threading.Event()
             played: list[Path] = []
@@ -229,7 +230,8 @@ class LocalTrophiesTests(unittest.TestCase):
             watcher.start()
             try:
                 time.sleep(0.15)
-                log_file.write_text("1 1732000001\n", encoding="utf-8")
+                with open(log_file, "a", encoding="utf-8") as fh:
+                    fh.write("1 1732000001\n")
                 self.assertTrue(ev.wait(timeout=3.0), "TrophyWatcher did not detect trophy log growth")
                 self.assertEqual(unlocked[0], ["3989256847.log"])
                 self.assertEqual(len(played), 1)
