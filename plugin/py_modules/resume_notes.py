@@ -58,26 +58,14 @@ class ResumeNotes:
 
     def __init__(self, path: str) -> None:
         self._path = Path(path)
+        self._last_load_error: Optional[OSError] = None
         # HTTP and RPC can hold separate instances for the same notes file.
         key = os.path.normcase(str(self._path.resolve()))
         with _LOCKS_GUARD:
             self._lock = _LOCKS.setdefault(key, threading.Lock())
 
     def _load(self) -> dict:
-        for attempt in range(5):
-            try:
-                data = json.loads(self._path.read_text(encoding="utf-8-sig"))
-                return data if isinstance(data, dict) else {}
-            except FileNotFoundError:
-                return {}
-            except PermissionError:
-                time.sleep(0.01 * (attempt + 1))
-            except (OSError, ValueError):
-                return {}
-        return {}
-
-    def _load_for_write(self) -> dict:
-        """Read existing notes before mutation; absent file returns {}, read error raises."""
+        self._last_load_error = None
         last_err: Optional[OSError] = None
         for attempt in range(5):
             try:
@@ -88,10 +76,13 @@ class ResumeNotes:
             except PermissionError as exc:
                 last_err = exc
                 time.sleep(0.01 * (attempt + 1))
+            except OSError as exc:
+                self._last_load_error = exc
+                return {}
             except ValueError:
                 return {}
         if last_err is not None:
-            raise last_err
+            self._last_load_error = last_err
         return {}
 
     def _store(self, data: dict) -> None:
@@ -146,7 +137,9 @@ class ResumeNotes:
         appid = _validate_appid(appid)
         sanitized = _sanitize(note)
         with self._lock:
-            data = self._load_for_write()
+            data = self._load()
+            if self._last_load_error is not None:
+                raise self._last_load_error
             previous = data.get(appid)
             controls = _entry_to_controls(previous)
             if isinstance(previous, dict) and controls.strip():
@@ -186,7 +179,9 @@ class ResumeNotes:
         clean_note = _sanitize(note)
         clean_controls = _sanitize(controls, _MAX_CONTROLS_CHARS)
         with self._lock:
-            data = self._load_for_write()
+            data = self._load()
+            if self._last_load_error is not None:
+                raise self._last_load_error
             if not clean_note.strip() and not clean_controls.strip():
                 data.pop(appid, None)
                 stored = None
