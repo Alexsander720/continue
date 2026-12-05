@@ -357,24 +357,25 @@ class MediaHandler(BaseHTTPRequestHandler):
         origin = (self.headers.get('Origin') or '').strip()
         if not origin:
             return None
-        port = self.server.server_port
+        port = getattr(getattr(self, 'server', None), 'server_port', None)
         allowed_origins = {
             'https://steamloopback.host',
             'http://steamloopback.host',
-            f'http://127.0.0.1:{port}',
-            f'http://localhost:{port}',
         }
+        if port:
+            allowed_origins.add(f'http://127.0.0.1:{port}')
+            allowed_origins.add(f'http://localhost:{port}')
         return origin if origin.lower() in allowed_origins else None
 
     def _send_cors_headers(self):
-        origin = self._allowed_cors_origin()
+        origin = MediaHandler._allowed_cors_origin(self)
         if origin:
             self.send_header('Access-Control-Allow-Origin', origin)
             self.send_header('Vary', 'Origin')
             self.send_header('Access-Control-Allow-Private-Network', 'true')
 
     def do_OPTIONS(self):
-        origin = self._allowed_cors_origin()
+        origin = MediaHandler._allowed_cors_origin(self)
         if not origin:
             self.send_error(403, 'Cross-site preflight rejected')
             return
@@ -393,7 +394,7 @@ class MediaHandler(BaseHTTPRequestHandler):
         if fetch_site == 'cross-site':
             return True
         origin = (self.headers.get('Origin') or '').strip()
-        if origin and not self._allowed_cors_origin():
+        if origin and not MediaHandler._allowed_cors_origin(self):
             return True
         return False
 
@@ -467,7 +468,7 @@ class MediaHandler(BaseHTTPRequestHandler):
             return
         m = re.fullmatch(r'/api/note/(\d{1,10})', self.path.split('?', 1)[0])
         if m and hasattr(self.server, 'notes'):
-            if self._is_sfw_hidden(int(m.group(1))):
+            if MediaHandler._is_sfw_hidden(self, int(m.group(1))):
                 self.send_error(404)
                 return
             try:
@@ -525,7 +526,7 @@ class MediaHandler(BaseHTTPRequestHandler):
             return
         m = re.fullmatch(r'/api/note/(\d{1,10})', self.path.split('?', 1)[0])
         if m and hasattr(self.server, 'notes'):
-            if self._is_sfw_hidden(int(m.group(1))):
+            if MediaHandler._is_sfw_hidden(self, int(m.group(1))):
                 self.send_error(404)
                 return
             try:

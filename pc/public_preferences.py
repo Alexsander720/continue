@@ -600,16 +600,19 @@ class PublicPreferences:
         self._path_lock = _lock_for_path(self.root / "settings.json")
         self._sfw_hidden_fn = sfw_hidden_fn
 
-    def _is_sfw_hidden(self, appid: int) -> bool:
+    def _is_sfw_hidden(self, appid: int, *, raw_settings: dict | None = None, _has_raw: bool = False) -> bool:
         if callable(self._sfw_hidden_fn):
             try:
                 return bool(self._sfw_hidden_fn(int(appid)))
             except Exception:
                 return True
-        path = self._settings_path()
-        raw, malformed = _read_raw_settings(path)
-        if malformed:
-            return True
+        if _has_raw:
+            raw = raw_settings
+        else:
+            path = self._settings_path()
+            raw, malformed = _read_raw_settings(path)
+            if malformed:
+                return True
         if not isinstance(raw, dict) or raw.get("sfw_mode") is not True:
             return False
         s_aid = str(int(appid))
@@ -746,16 +749,14 @@ class PublicPreferences:
             aid = None
         else:
             aid = _strict_appid(appid_or_none)
-        if aid is not None and self._is_sfw_hidden(aid):
-            with self._settings_lock, self._path_lock:
-                gsparse, _games = self._snapshot()
-                return self._readback(None, gsparse, {})
         if value is None:
             if aid is None:
                 raise ValueError("Global preference cannot be null (use reset)")
             # clear per-game override key
             with self._settings_lock, self._path_lock:
                 raw, gsparse, games = self._snapshot_for_write()
+                if self._is_sfw_hidden(aid, raw_settings=raw, _has_raw=True):
+                    return self._readback(None, gsparse, {})
                 entry = dict(games.get(str(aid), {}))
                 entry.pop(key, None)
                 if entry:
@@ -772,6 +773,8 @@ class PublicPreferences:
         norm = _validate_value(key, value)
         with self._settings_lock, self._path_lock:
             raw, gsparse, games = self._snapshot_for_write()
+            if aid is not None and self._is_sfw_hidden(aid, raw_settings=raw, _has_raw=True):
+                return self._readback(None, gsparse, {})
             if aid is None:
                 gsparse = dict(gsparse)
                 gsparse[key] = norm
@@ -791,12 +794,10 @@ class PublicPreferences:
             aid = None
         else:
             aid = _strict_appid(appid_or_none)
-        if aid is not None and self._is_sfw_hidden(aid):
-            with self._settings_lock, self._path_lock:
-                gsparse, _games = self._snapshot()
-                return self._readback(None, gsparse, {})
         with self._settings_lock, self._path_lock:
             raw, gsparse, games = self._snapshot_for_write()
+            if aid is not None and self._is_sfw_hidden(aid, raw_settings=raw, _has_raw=True):
+                return self._readback(None, gsparse, {})
             if aid is None:
                 gsparse = {}
             else:

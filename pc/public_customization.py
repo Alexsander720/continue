@@ -833,20 +833,30 @@ class PublicCustomization:
             msg = _redact(_safe_err(err), key)
             raise RuntimeError(f"SteamGridDB request failed: {msg[:200]}") from None
 
-    def _is_sfw_hidden(self, appid: int) -> bool:
+    def _is_sfw_hidden(self, appid: int, *, strict_io: bool = False) -> bool:
+        if strict_io:
+            sp = self._settings_path()
+            if os.path.lexists(str(sp)):
+                with self._settings_lock:
+                    settings = _read_json_for_write(sp)
+            else:
+                settings = {}
+        else:
+            settings = None
         if callable(self._sfw_hidden_fn):
             try:
                 return bool(self._sfw_hidden_fn(appid))
             except Exception:
                 return True
-        sp = self._settings_path()
-        if not os.path.lexists(str(sp)):
-            return False
-        try:
-            with self._settings_lock:
-                settings = _read_json_for_write(sp)
-        except (OSError, ValueError, UnicodeDecodeError):
-            return True
+        if settings is None:
+            sp = self._settings_path()
+            if not os.path.lexists(str(sp)):
+                return False
+            try:
+                with self._settings_lock:
+                    settings = _read_json_for_write(sp)
+            except (OSError, ValueError, UnicodeDecodeError):
+                return True
         if settings.get("sfw_mode") is not True:
             return False
         s_aid = str(appid)
@@ -1361,7 +1371,7 @@ class PublicCustomization:
 
     def music_choose(self, appid: int, choice: str) -> dict:
         appid_int = _strict_appid(appid)
-        if self._is_sfw_hidden(appid_int):
+        if self._is_sfw_hidden(appid_int, strict_io=True):
             job_id = secrets.token_hex(16)
             with self._job_lock:
                 self._jobs[job_id] = {"done": True, "result": None, "error": "sfw_hidden"}
