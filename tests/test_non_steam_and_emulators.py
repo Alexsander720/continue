@@ -365,6 +365,13 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
             wii_hex_real = fake_home / "Documents" / "Dolphin Emulator" / "Wii" / "title" / "00010000" / "524d4745" / "data"
             wii_hex_real.mkdir(parents=True)
             (wii_hex_real / "banner.bin").write_bytes(b"WIIHEX")
+            # Populate noisy Dolphin Wii system dirs (shared1/shared2/sys/ticket > 256 files) to ensure
+            # Wii/title/00010000 priority still finds RMGE and never double-counts across nested roots.
+            for noisy in ("shared1", "shared2", "sys", "ticket", "meta"):
+                nd = fake_home / "Documents" / "Dolphin Emulator" / "Wii" / noisy
+                nd.mkdir(parents=True, exist_ok=True)
+                for idx in range(60):
+                    (nd / f"sys_{idx:03d}.app").write_bytes(b"0")
             emu_wii_real = fake_home / "Emulation" / "saves" / "dolphin" / "Wii" / "RMCJ"
             emu_wii_real.mkdir(parents=True)
             (emu_wii_real / "GameData.bin").write_bytes(b"WIISAVE")
@@ -387,7 +394,9 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                 self.assertTrue(any(p.name == "Wii" for p in real_roots), f"Missing Wii root: {real_roots}")
                 self.assertIsNotNone(es.read_emulator_save("dolphin", title_id="GALE"))
                 self.assertIsNotNone(es.read_emulator_save("dolphin", title_id="GALE01"))
-                self.assertIsNotNone(es.read_emulator_save("dolphin", title_id="RMGE"))
+                res_rmge = es.read_emulator_save("dolphin", title_id="RMGE")
+                self.assertIsNotNone(res_rmge)
+                self.assertEqual(res_rmge["save"]["progress"]["slot_count"], 1)
                 self.assertIsNotNone(es.read_emulator_save("dolphin", title_id="RMCJ"))
                 self.assertIsNotNone(es.read_emulator_save("dolphin", title_id="GZLE"))
             self.assertTrue(nsr.title_id_matches("GALE01.s01", "GALE", is_file=True))

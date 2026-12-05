@@ -198,6 +198,18 @@ class CreateTrophyPackCliTests(unittest.TestCase):
                 subprocess.run([sys.executable, "-B", str(CLI), "validate", str(dup_pack)], capture_output=True, text=True, timeout=60).returncode,
                 0,
             )
+            # Leading punctuation IDs ('-1', '..', '.hidden') must be rejected consistently
+            for bad_id in ("-1", "..", ".hidden", ":::"):
+                bad_id_pack = data / "bad_id.json"
+                bad_id_pack.write_text(json.dumps({
+                    "title": "BadID",
+                    "items": [{"id": bad_id, "name": {"en": "Nope"}}],
+                }), encoding="utf-8")
+                self.assertNotEqual(
+                    subprocess.run([sys.executable, "-B", str(CLI), "validate", str(bad_id_pack)], capture_output=True, text=True, timeout=60).returncode,
+                    0,
+                    f"Expected rejection for trophy_id={bad_id!r}",
+                )
 
 
 if __name__ == "__main__":

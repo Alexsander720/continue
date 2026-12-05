@@ -56,13 +56,15 @@ def _path_key(p: Path | str) -> str:
 
 def safe_root_label(p: Path | str) -> str:
     """Return a privacy-safe basename for a root folder, never exposing full/UNC paths."""
-    path_obj = Path(p)
+    raw = str(p).strip()
+    if raw.startswith("\\\\") or raw.startswith("//"):
+        parts = [seg for seg in re.split(r"[\\/]+", raw) if seg]
+        # parts[0] = server, parts[1] = share, parts[2+] = subfolder(s)
+        return parts[-1] if len(parts) >= 3 else "network-share"
+    path_obj = Path(raw)
     name = path_obj.name
     if name:
         return name
-    raw = str(path_obj).strip()
-    if raw.startswith("\\\\") or raw.startswith("//"):
-        return "network-share"
     drive = path_obj.drive
     if drive and len(drive) == 2 and drive[1] == ":":
         return drive
@@ -323,20 +325,33 @@ def _emu_save_roots(
             home / "Emulation" / "saves" / "pcsx2" / "states",
         ])
     elif emulator == "dolphin":
+        dolphin_subs = (
+            Path("StateSaves"),
+            Path("GC"),
+            Path("Wii") / "title" / "00010000",
+            Path("Wii") / "title" / "00010001",
+            Path("Wii"),
+        )
         if sys.platform == "win32":
             for base_doc in (docs, home / "OneDrive" / "Documents"):
-                for sub in ("StateSaves", "GC", "Wii"):
+                for sub in dolphin_subs:
                     candidates.append(base_doc / "Dolphin Emulator" / sub)
             if appdata:
-                for sub in ("StateSaves", "GC", "Wii"):
+                for sub in dolphin_subs:
                     candidates.append(appdata / "Dolphin Emulator" / sub)
             if localapp:
-                for sub in ("StateSaves", "GC", "Wii"):
+                for sub in dolphin_subs:
                     candidates.append(localapp / "Dolphin Emulator" / sub)
-        for sub in ("StateSaves", "GC", "Wii"):
+        for sub in dolphin_subs:
             candidates.append(home / ".local" / "share" / "dolphin-emu" / sub)
             candidates.append(home / ".var" / "app" / "org.DolphinEmu.dolphin-emu" / "data" / "dolphin-emu" / sub)
-        for sub in ("states", "GC", "Wii"):
+        for sub in (
+            Path("states"),
+            Path("GC"),
+            Path("Wii") / "title" / "00010000",
+            Path("Wii") / "title" / "00010001",
+            Path("Wii"),
+        ):
             candidates.append(home / "Emulation" / "saves" / "dolphin" / sub)
     elif emulator == "retroarch":
         if sys.platform == "win32" and appdata:
@@ -378,6 +393,7 @@ def _read_sfo_emulator(
     display_name: str,
 ) -> Optional[dict[str, Any]]:
     matched: list[tuple[int, float, dict[str, Any]]] = []
+    seen_sfo: set[str] = set()
     for root in roots:
         if _is_unsafe_path(root) or not root.is_dir():
             continue
@@ -409,6 +425,10 @@ def _read_sfo_emulator(
                             break
 
             for sfo_path, folder_key in sfo_candidates:
+                fkey = _path_key(sfo_path)
+                if fkey in seen_sfo:
+                    continue
+                seen_sfo.add(fkey)
                 try:
                     raw = bounded_read_bytes(sfo_path, max_bytes=_MAX_SFO_BYTES)
                     mtime = sfo_path.stat().st_mtime
@@ -463,6 +483,7 @@ def _read_timestamp_emulator(
 ) -> Optional[dict[str, Any]]:
     """Bounded timestamp & slot-count reader for PCSX2 / Dolphin / RetroArch / Custom."""
     matches: list[tuple[int, float]] = []
+    seen_files: set[str] = set()
 
     for root in roots:
         if _is_unsafe_path(root) or not root.is_dir():
@@ -504,10 +525,14 @@ def _read_timestamp_emulator(
                                 if sub.is_dir():
                                     sub_queue.append((sub, sdepth + 1))
                                 elif sub.is_file():
+                                    fkey = _path_key(sub)
+                                    if fkey in seen_files:
+                                        continue
                                     try:
                                         st = sub.stat()
                                     except OSError:
                                         continue
+                                    seen_files.add(fkey)
                                     matches.append((3, st.st_mtime))
                     else:
                         queue.append((entry, depth + 1))
@@ -518,10 +543,14 @@ def _read_timestamp_emulator(
                     else:
                         rank = title_match_rank(entry.stem, display_name)
                     if rank > 0:
+                        fkey = _path_key(entry)
+                        if fkey in seen_files:
+                            continue
                         try:
                             st = entry.stat()
                         except OSError:
                             continue
+                        seen_files.add(fkey)
                         matches.append((rank, st.st_mtime))
 
     if not matches:

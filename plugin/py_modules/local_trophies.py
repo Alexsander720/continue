@@ -57,8 +57,8 @@ _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 _JPEG_MAGIC = b"\xff\xd8\xff"
 _TROPUSR_MAGIC = b"\x81\x8f\x54\xad"
 _CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
-_TROPHY_ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,32}\Z")
-_LOG_LINE_RE = re.compile(r"^\s*([A-Za-z0-9_.:-]{1,32})\s+([0-9]{1,12})\s*\Z")
+_TROPHY_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,31}\Z")
+_LOG_LINE_RE = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9_.:-]{0,31})\s+([0-9]{1,12})\s*\Z")
 _ICON_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]{0,63}\.(?:png|jpg|jpeg)\Z", re.IGNORECASE)
 
 _GRADE_MAP = {
