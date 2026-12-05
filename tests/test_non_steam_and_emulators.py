@@ -857,6 +857,40 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
                 else:
                     sys.modules["aiohttp"] = old_aiohttp
 
+    def test_r17_bazzite_var_home_file_localhost_and_iso_zst_backups(self):
+        """Regression (VERIFY-R16 #7): Bazzite /var/home/<user>, file://localhost privacy, and .iso.zst.bak/.auto filtering."""
+        import emulator_saves as es
+
+        user_tok = "alice" + "smith"
+        bazzite_home = "/".join(["", "var", "home", user_tok])
+        bazzite_sub = "/".join(["", "var", "home", user_tok, "Emulation", "saves"])
+        wsl_bazzite = "\\\\" + "\\".join(["wsl.localhost", "Bazzite", "var", "home", user_tok])
+        file_mnt = "file://localhost/" + "/".join(["mnt", "c", "Users", "Alice" + "Smith"])
+        file_media = "file://localhost/" + "/".join(["media", user_tok])
+        file_run_media = "file://localhost/" + "/".join(["run", "media", user_tok])
+
+        self.assertTrue(es._is_forbidden_custom_root(bazzite_home))
+        self.assertTrue(es._is_forbidden_custom_root("/var/home"))
+        self.assertTrue(es._is_forbidden_custom_root(wsl_bazzite))
+        self.assertFalse(es._is_forbidden_custom_root(bazzite_sub))
+
+        self.assertEqual(es.safe_root_label(bazzite_home), "user-home")
+        self.assertEqual(es.safe_root_label(wsl_bazzite), "user-home")
+        self.assertEqual(es.safe_root_label(file_mnt), "user-home")
+        self.assertEqual(es.safe_root_label(file_media), "media")
+        self.assertEqual(es.safe_root_label(file_run_media), "media")
+        for sample in (bazzite_home, wsl_bazzite, file_mnt, file_media, file_run_media):
+            self.assertNotIn("alice", es.safe_root_label(sample).lower(), sample)
+
+        # .iso.zst.bak / .iso.zst.auto rejected as compressed disk backups; ZSNES .zst.bak stays valid
+        for bad_name in ("SLUS-21287.iso.zst.bak", "SLUS-21287.iso.zst.auto", "game.chd.zst.bak", "disk.tar.zst.auto"):
+            self.assertFalse(es._is_save_file_candidate(Path(bad_name)), bad_name)
+            self.assertTrue(es._is_title_dir_non_save(Path(bad_name)), bad_name)
+        for good_name in ("SuperMetroid.zst.bak", "SuperMetroid.zst.auto", "slot1.srm.bak", "GALE01.state.auto"):
+            self.assertTrue(es._is_save_file_candidate(Path(good_name)), good_name)
+            self.assertFalse(es._is_title_dir_non_save(Path(good_name)), good_name)
+
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -98,6 +98,8 @@ def _is_forbidden_posix_parts(rel: list[str]) -> bool:
         return True
     if first == "var" and (len(rel) == 1 or rel[1] in _POSIX_FORBIDDEN_VAR_SUBDIRS):
         return True
+    if first == "var" and len(rel) >= 2 and rel[1] in _HOME_SHARE_NAMES and len(rel) <= 3:
+        return True  # reject /var/home and Bazzite/Fedora Atomic /var/home/<user>
     if first in _HOME_SHARE_NAMES and len(rel) <= 2:
         return True
     if first == "tmp" and len(rel) <= 1:
@@ -233,13 +235,12 @@ def safe_root_label(p: Path | str) -> str:
     if raw.lower().startswith("file:///"):
         rest = raw[8:]
         raw = rest if re.match(r"^[A-Za-z]:(?:[\\/]|$)", rest) else ("/" + rest.lstrip("/"))
+    elif raw.lower().startswith("file://localhost/"):
+        rest = raw[17:]
+        raw = rest if re.match(r"^[A-Za-z]:(?:[\\/]|$)", rest) else ("/" + rest.lstrip("/"))
     elif raw.lower().startswith("file://"):
         rest = raw[7:]
         parts = [seg for seg in re.split(r"[\\/]+", rest) if seg]
-        if parts and parts[0].lower() == "localhost" and len(parts) >= 2 and re.match(r"^[A-Za-z]:$", parts[1]):
-            if len(parts) == 4 and parts[2].lower() in _HOME_SHARE_NAMES:
-                return "user-home"
-            return parts[-1] if len(parts) >= 3 else parts[1].upper()
         if len(parts) < 3:
             return "network-share"
         if parts[1].lower() in _HOME_SHARE_NAMES and len(parts) <= 3:
@@ -306,6 +307,8 @@ def safe_root_label(p: Path | str) -> str:
                 return "network-share"
             return after[-1]
     if len(segs) == 2 and segs[0].lower() in _HOME_SHARE_NAMES:
+        return "user-home"
+    if len(segs) == 3 and segs[0].lower() == "var" and segs[1].lower() in _HOME_SHARE_NAMES:
         return "user-home"
     if len(segs) == 4 and segs[0].lower() == "mnt" and segs[2].lower() in _HOME_SHARE_NAMES:
         return "user-home"
@@ -820,6 +823,9 @@ def _is_save_file_candidate(entry: Path) -> bool:
     if ext in _SAVE_FILE_EXTS or _SAVE_FILE_EXT_RE.fullmatch(ext):
         return True
     if ext in (".auto", ".bak"):
+        stem_path = Path(entry.stem)
+        if stem_path.suffix.lower() == ".zst" and Path(stem_path.stem).suffix.lower() in _ROM_OR_ARCHIVE_EXTS:
+            return False
         return bool(_SAVE_SECONDARY_EXT_RE.search(entry.stem))
     return False
 
@@ -831,6 +837,12 @@ def _is_title_dir_non_save(sub: Path) -> bool:
         return True
     if ext == ".zst" and Path(sub.stem).suffix.lower() in _ROM_OR_ARCHIVE_EXTS:
         return True
+    if ext in (".auto", ".bak"):
+        stem_path = Path(sub.stem)
+        if stem_path.suffix.lower() == ".zst" and Path(stem_path.stem).suffix.lower() in _ROM_OR_ARCHIVE_EXTS:
+            return True
+        if stem_path.suffix.lower() in _NON_SAVE_DIR_EXTS:
+            return True
     return False
 
 

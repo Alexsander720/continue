@@ -4578,7 +4578,7 @@ function CardLayoutEditor({appid, name='', settings={}, update, text=t}) {
   };
   const change=(action,id,v)=>run(cardLayoutChange(layout,action,id,v,facts.map(f=>f.id)));
   const changeSetting=async(key,value)=>{
-    try {await update(key,value);if(typeof sourceListeners!=='undefined'&&appid)sourceListeners.forEach(f=>f(appid));}
+    try {const ok=await update(key,value);if(ok===false)return;if(typeof sourceListeners!=='undefined'&&appid)sourceListeners.forEach(f=>f(appid));}
     catch{if(mounted.current)setError(text('card_layout_error'));}
   };
   const button=(title,fn,disabled=false)=>h(DFL.ButtonItem,{onClick:fn,disabled:busy||disabled},title);
@@ -4651,7 +4651,7 @@ function QamContent() {
   }, []);
   const upd = async (k, v) => {
     const ns = await call("set_setting", k, v);
-    if (!mounted.current) return;
+    if (!mounted.current) return false;
     if (ns?.write_error) {
       const clean = { ...ns }; delete clean.write_error;
       setS(clean);
@@ -4661,7 +4661,7 @@ function QamContent() {
       if (k === "brightness_bar") brightBarOn = clean.brightness_bar !== false;
       if (k === "pdb_button") pdbPrefs.pdb_button = clean.pdb_button !== false;
       if (k === "pdb_tiles") pdbPrefs.pdb_tiles = clean.pdb_tiles !== false;
-      return;
+      return false;
     }
     pluginSettings = ns || {}; setS(ns);
     settingsListeners.forEach(f => f(ns));
@@ -4679,6 +4679,7 @@ function QamContent() {
     if (k === "pdb_tiles") pdbPrefs.pdb_tiles = ns.pdb_tiles !== false;
     if (k === "hub_music" && ns.hub_music) applyHubMusic();
     if (["home_live", "home_music", "music_provider", "preset", "bg_source", "sfw_mode", "sfw_hidden_appids"].includes(k)) { applyHomeLiveSetting(true); homeLiveRefresh(); }
+    return true;
   };
   const opts = [{ data: "ac", label: t("charging") }, { data: "always", label: t("always") }, { data: "off", label: t("off") }];
   const presets = ["light", "balanced", "maximum"].map(x => ({ data: x, label: t(`preset_${x}`) }));
@@ -4691,8 +4692,15 @@ function QamContent() {
     else await upd("youtube_consent", false);
   };
   const themeConsent = async v => {
-    if (v) { const r = await call("install_ytdlp", true, true, "theme").catch(() => null); if (!mounted.current) return; setNotice(r?.ok ? "" : t(r?.deferred ? "media_deferred" : "media_setup_failed"));
-      const ns = await call("get_settings"); if (!mounted.current) return; pluginSettings = ns || {}; setS(ns); settingsListeners.forEach(f => f(ns)); await upd("home_music", !!ns.theme_music_consent); }
+    if (v) {
+      const r = await call("install_ytdlp", true, true, "theme").catch(() => null);
+      if (!mounted.current) return;
+      const ns = await call("get_settings");
+      if (!mounted.current) return;
+      pluginSettings = ns || {}; setS(ns); settingsListeners.forEach(f => f(ns));
+      if (r?.ok) await upd("home_music", !!ns.theme_music_consent);
+      else setNotice(t(r?.deferred ? "media_deferred" : "media_setup_failed"));
+    }
     else { await upd("theme_music_consent", false); await upd("home_music", false); }
     if (!mounted.current) return;
     if (v && viewing) {

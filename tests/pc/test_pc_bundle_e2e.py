@@ -972,6 +972,52 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   if (noteSourceNotified !== 0) throw new Error('NoteEditor fired sourceListeners on failed save');
   unmountHooks();
 
+  // 16. Regression (VERIFY-R16 #8): MusicPicker localizes theme_file_busy (no raw code) & CardLayoutEditor skips sourceListeners when update returns false
+  rpcHandler = (method, args) => {
+    if (method === 'music_current') return 'Abc123_XYZ9';
+    if (method === 'music_search') return [];
+    if (method === 'music_choose') return { job: 'busy_job_1', done: true, result: null, error: 'theme_file_busy' };
+    if (method === 'customization_job') return { done: true, result: null, error: 'theme_file_busy' };
+    return {};
+  };
+  resetHooks();
+  renderTree(E.MusicPicker, { appid: 367520, name: 'Hollow Knight', closeModal: () => {} });
+  await flush();
+  let mpTree = renderTree(E.MusicPicker, { appid: 367520, name: 'Hollow Knight', closeModal: () => {} });
+  const autoMusicBtn = findAll(mpTree, n => String(n.props?.className || '').includes('gh-mu-btn') && textOf(n) === E.t('pc_auto'))[0];
+  if (!autoMusicBtn) throw new Error('MusicPicker auto button not found');
+  await autoMusicBtn.props.onClick();
+  await flush();
+  mpTree = renderTree(E.MusicPicker, { appid: 367520, name: 'Hollow Knight', closeModal: () => {} });
+  const mpText = textOf(mpTree);
+  if (mpText.includes('theme_file_busy')) {
+    throw new Error('MusicPicker leaked raw theme_file_busy code to user: ' + mpText);
+  }
+  if (!mpText.includes(E.PC_SETTINGS_TEXT.en.theme_file_busy)) {
+    throw new Error('MusicPicker did not display localized theme_file_busy message: ' + mpText);
+  }
+  unmountHooks();
+
+  let clSrcCalls = 0;
+  const clSrcSpy = () => { clSrcCalls++; };
+  E.sourceListeners.add(clSrcSpy);
+  rpcHandler = (method) => {
+    if (method === 'get_card_layout') return { hidden_facts: [], fact_order: [], sections: { place: true, objective: true, achievements: true, note: true, screenshot: true }, custom_facts: [] };
+    if (method === 'get_card') return { available_facts: [] };
+    return {};
+  };
+  resetHooks();
+  renderTree(E.CardLayoutEditor, { appid: 367520, name: 'Hollow Knight', settings: { hide_duplicate_playtime: false, max_visible_facts: 0 }, update: async () => false, text: E.t });
+  await flush();
+  let clTree16 = renderTree(E.CardLayoutEditor, { appid: 367520, name: 'Hollow Knight', settings: { hide_duplicate_playtime: false, max_visible_facts: 0 }, update: async () => false, text: E.t });
+  const dupToggle = findAll(clTree16, n => n.type === sandbox.window.DFL.ToggleField && n.props?.label === E.t('hide_duplicate_playtime'))[0];
+  if (!dupToggle) throw new Error('CardLayoutEditor hide_duplicate_playtime toggle not found');
+  await dupToggle.props.onChange(true);
+  await flush();
+  E.sourceListeners.delete(clSrcSpy);
+  if (clSrcCalls !== 0) throw new Error('CardLayoutEditor fired sourceListeners when update returned false');
+  unmountHooks();
+
   console.log('PC_BUNDLE_E2E_OK');
   process.exit(0);
 })().catch(err => { console.error(err); process.exit(1); });

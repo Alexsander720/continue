@@ -343,11 +343,17 @@ function MusicPicker({ appid, name, closeModal }) {
   const mounted = useRef(true);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   useEffect(() => { call("music_current", appid).then(setCur).catch(() => {}); }, []);
+  const fmtMusicErr = raw => {
+    const code = String(raw || "").trim();
+    const tbl = (typeof PC_SETTINGS_TEXT === "object" && (PC_SETTINGS_TEXT[LANGUAGE] || PC_SETTINGS_TEXT.en)) || {};
+    if (code && typeof tbl[code] === "string") return tbl[code];
+    return code;
+  };
   useEffect(() => {
     let alive = true;
     if (kind === "query" && !q.trim()) { setList([]); return; }
     setList(null);
-    call("music_search", kind === "query" ? q.trim() : name, kind).then(r=>resolveCustomizationJob(r,()=>alive)).then(r => { if (!alive) return; setGate(Array.isArray(r) ? null : r); setList(Array.isArray(r) ? r : []); }).catch(e => alive && (setList([]), setErr(String(e.message || e))));
+    call("music_search", kind === "query" ? q.trim() : name, kind).then(r=>resolveCustomizationJob(r,()=>alive)).then(r => { if (!alive) return; setGate(Array.isArray(r) ? null : r); setList(Array.isArray(r) ? r : []); }).catch(e => alive && (setList([]), setErr(fmtMusicErr(e?.message || e))));
     return () => { alive = false; };
   }, [kind, qGo]);
   const pick = async v => {
@@ -364,7 +370,7 @@ function MusicPicker({ appid, name, closeModal }) {
         refreshMediaLatest(appid,name,null,()=>true).then(()=>sourceListeners.forEach(listener=>listener(appid))).catch(()=>{});
       }
       if (mounted.current) closeModal?.();
-    } catch (e) { setBusy(null); setErr(t("pc_music_failed") + (e.message || e)); }
+    } catch (e) { setBusy(null); setErr(t("pc_music_failed") + fmtMusicErr(e?.message || e)); }
   };
   const F = DFL.Focusable;
   const btn = (key, label, onAct, extra) => h(F, { key, className: "gh-mu-btn" + (extra || ""), onActivate: onAct, onClick: onAct }, label);
