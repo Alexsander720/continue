@@ -404,7 +404,10 @@ class LanShareSession:
                 if close_after:
                     threading.Thread(target=session._delayed_close, daemon=True).start()
 
-        self._server = ThreadingHTTPServer((bind_host, 0), _Handler)
+        class _LanHTTPServer(ThreadingHTTPServer):
+            request_queue_size = 64
+
+        self._server = _LanHTTPServer((bind_host, 0), _Handler)
         self._server.daemon_threads = True
         self.port = int(self._server.server_port)
         self._bind_host = bind_host

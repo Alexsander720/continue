@@ -149,9 +149,13 @@ class ControlHandler(BaseHTTPRequestHandler):
         self.server.stop_event.set()
 
 
+class _ControlHTTPServer(ThreadingHTTPServer):
+    request_queue_size = 64
+
+
 def serve_theme(config, session_factory, find_ws, write_json, stop_event=None):
     stop_event = stop_event or threading.Event()
-    server = ThreadingHTTPServer(('127.0.0.1', 0), ControlHandler)
+    server = _ControlHTTPServer(('127.0.0.1', 0), ControlHandler)
     server.version, server.token, server.stop_event = config.version, config.token, stop_event
     server.recording_key = secrets.token_hex(32)
     recordings = None
