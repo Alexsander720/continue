@@ -114,6 +114,8 @@ def _appid(value):
 
 
 class Plugin:
+    _settings_lock = _settings_io_lock
+
     async def _main(self):
         self._stopping = False
         os.makedirs(DATA, exist_ok=True)
@@ -335,6 +337,7 @@ class Plugin:
             return False
 
     async def set_setting(self, key, value):
+        wrote_ok = False
         with _settings_io_lock:
             s = await self.get_settings()
             read_err = getattr(self, "_settings_read_err", None)
@@ -346,13 +349,20 @@ class Plugin:
                 return s
             if key == "tekken_id":
                 value = tekken_wavu.normalize_polaris_id(value) or ""
+            had_key = key in s
+            prev_val = s.get(key)
             s[key] = value
             try:
                 self._write_settings(s)
+                wrote_ok = True
             except OSError as e:
+                if had_key:
+                    s[key] = prev_val
+                else:
+                    s.pop(key, None)
                 decky.logger.warning("settings: %s", type(e).__name__)
                 s["write_error"] = e.strerror or type(e).__name__
-        if key in ("trophy_sound_enabled", "trophy_toast_enabled", "sfw_mode", "sfw_hidden_appids"):
+        if wrote_ok and key in ("trophy_sound_enabled", "trophy_toast_enabled", "sfw_mode", "sfw_hidden_appids"):
             sync_tw = getattr(self, "_sync_trophy_watcher", None)
             if callable(sync_tw):
                 sync_tw(s)
@@ -384,6 +394,8 @@ class Plugin:
             return isinstance(value, str) and value in enums[key]
         if standalone and key == "disk_limit_gb":
             return type(value) is int and value in (1, 2, 4, 8)
+        if standalone and key == "music_volume":
+            return type(value) in (int, float) and 0 <= value <= 1
         if key == "game_bg" or (standalone and key == "game_source"):
             modes = BG_MODES if key == "game_bg" else BG_SOURCES
             return (isinstance(value, dict) and len(value) <= 10000
@@ -1638,12 +1650,16 @@ class Plugin:
             return {"ok": False, "deferred": "busy"}
         if not await asyncio.get_running_loop().run_in_executor(None, self._media_work_allowed):
             return {"ok": False, "deferred": "power_or_game"}
-        settings = await self.get_settings()
-        settings["theme_music_consent" if purpose == "theme" else "youtube_consent"] = True
-        try:
-            self._write_settings(settings)
-        except OSError as e:
-            return {"ok": False, "error": type(e).__name__}
+        with _settings_io_lock:
+            settings = await self.get_settings()
+            read_err = getattr(self, "_settings_read_err", None)
+            if read_err is not None:
+                return {"ok": False, "error": type(read_err).__name__}
+            settings["theme_music_consent" if purpose == "theme" else "youtube_consent"] = True
+            try:
+                self._write_settings(settings)
+            except OSError as e:
+                return {"ok": False, "error": type(e).__name__}
         try:
             async with lock:
                 return await asyncio.get_running_loop().run_in_executor(

@@ -99,3 +99,70 @@ def test_heavy_setup_waits_for_charging(tmp_path):
         await asyncio.sleep(0)
         return await p.music_job_status(job['job'])
     assert asyncio.run(check())['result']['deferred']=='charging_required'
+
+
+def test_set_setting_rollback_and_deck_music_never_wipe_on_read_or_write_errors(tmp_path, monkeypatch):
+    """Regression (VERIFY-R15 #1 & #2): failed writes roll back s[key] without syncing watcher; Deck music/ytdlp never wipe settings.json."""
+    p = plugin(tmp_path)
+    p._music_allowed = lambda: True
+    p._media_work_allowed = lambda: True
+    p._power_sync = lambda: {'ac': True, 'battery': 100}
+    sp = Path(p._settings_path())
+    sp.parent.mkdir(parents=True, exist_ok=True)
+    initial = {'sfw_mode': True, 'sfw_hidden_appids': [777010], 'music_volume': 0.6}
+    sp.write_text(json.dumps(initial), encoding='utf-8')
+    saved_before = sp.read_bytes()
+
+    # 1. Bug #1: _write_settings PermissionError rolls back s['sfw_mode'] to True and does NOT call _sync_trophy_watcher
+    synced = []
+    p._sync_trophy_watcher = lambda s: synced.append(dict(s))
+    orig_write = p._write_settings
+    p._write_settings = lambda _s: (_ for _ in ()).throw(PermissionError('disk locked'))
+    res = asyncio.run(p.set_setting('sfw_mode', False))
+    assert res.get('write_error')
+    assert res['sfw_mode'] is True, f"Unsaved False leaked in set_setting result: {res}"
+    assert synced == [], f"TrophyWatcher must not sync on failed write: {synced}"
+    assert sp.read_bytes() == saved_before
+
+    # DeckMusicPlugin.set_setting('music_volume') and set_music_choice return clean errors instead of raw PermissionError
+    vol_res = asyncio.run(p.set_setting('music_volume', 0.2))
+    assert vol_res.get('write_error') and vol_res['music_volume'] == 0.6
+    ch_res = asyncio.run(p.set_music_choice(42, 'none'))
+    assert ch_res.get('ok') is False and ch_res.get('error')
+    assert sp.read_bytes() == saved_before
+
+    # 2. Bug #2: corrupt settings.json must NOT be wiped by music_volume, set_music_choice, setup_deck_music, or install_ytdlp
+    p._write_settings = orig_write
+    corrupt = b'{"sfw_mode": true, "sfw_hidden_appids": [777010'
+    sp.write_bytes(corrupt)
+    vol_c = asyncio.run(p.set_setting('music_volume', 0.2))
+    assert vol_c.get('write_error')
+    assert sp.read_bytes() == corrupt
+    ch_c = asyncio.run(p.set_music_choice(42, 'none'))
+    assert ch_c.get('ok') is False
+    assert sp.read_bytes() == corrupt
+    yt_c = asyncio.run(p.install_ytdlp(True, False, 'youtube'))
+    assert yt_c.get('ok') is False
+    assert sp.read_bytes() == corrupt
+
+    class _Rt:
+        def prepare(self, consent):
+            return {'ok': True}
+
+    class _Mgr:
+        runtime = _Rt()
+        def install_ytdlp(self, *args):
+            return {'ok': True}
+
+    p._media = lambda: _Mgr()
+    async def _run_setup():
+        job = await p.setup_deck_music(True)
+        for _ in range(30):
+            st = await p.music_job_status(job['job'])
+            if st['done']:
+                return st['result']
+            await asyncio.sleep(0.01)
+        return {}
+    setup_res = asyncio.run(_run_setup())
+    assert setup_res.get('ok') is False
+    assert sp.read_bytes() == corrupt

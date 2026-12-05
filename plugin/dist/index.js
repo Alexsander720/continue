@@ -4512,14 +4512,16 @@ function QamContent() {
   const upd = async (k, v) => {
     const ns = await call("set_setting", k, v);
     if (!mounted.current) return;
-    pluginSettings = ns || {}; setS(ns);
-    settingsListeners.forEach(f => f(ns));
     if (ns?.write_error) {
+      const clean = { ...ns }; delete clean.write_error;
+      setS(clean);
       setNotice(t("settings_save_error") || String(ns.write_error));
-      if (k === "hide_launch_notice") applyLaunchNoticeSetting(!!ns.hide_launch_notice);
-      if (k === "home_installed_first") applyHomeSetting(!!ns.home_installed_first);
+      if (k === "hide_launch_notice") applyLaunchNoticeSetting(!!clean.hide_launch_notice);
+      if (k === "home_installed_first") applyHomeSetting(!!clean.home_installed_first);
       return;
     }
+    pluginSettings = ns || {}; setS(ns);
+    settingsListeners.forEach(f => f(ns));
     setNotice("");
     if (ns.standalone) {
       if (k === "bg_source" && viewing) {

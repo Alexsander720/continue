@@ -7,12 +7,18 @@ import threading
 from pathlib import Path
 
 
+_FALLBACK_SETTINGS_LOCK = threading.RLock()
+
+
 def app_id(value):
     return type(value) is int and 1<=value<=0xffffffff
 
 
 def with_music(Base,data):
     class DeckMusicPlugin(Base):
+        def _settings_lock_obj(self):
+            return getattr(self, '_settings_lock', None) or _FALLBACK_SETTINGS_LOCK
+
         async def get_settings(self):
             result=await super().get_settings()
             if self._is_standalone():
@@ -23,9 +29,9 @@ def with_music(Base,data):
 
         async def set_setting(self,key,value):
             if self._is_standalone() and key=='music_volume':
-                if type(value) in (int,float) and math.isfinite(value) and 0<=value<=1:
-                    settings=await self.get_settings();settings[key]=value;self._write_settings(settings)
-                return await self.get_settings()
+                if not (type(value) in (int,float) and math.isfinite(value) and 0<=value<=1):
+                    return await self.get_settings()
+                return await super().set_setting(key,value)
             if self._is_standalone() and key=='theme_music_consent' and value is False:
                 # Invalidate queued and active setup before any awaited settings I/O.
                 self._music_consent_epoch=getattr(self,'_music_consent_epoch',0)+1
@@ -116,10 +122,15 @@ def with_music(Base,data):
                 installed=await loop.run_in_executor(None,lambda:manager.install_ytdlp(True,force))
                 if cancelled():return {'ok':False,'error':'cancelled'}
                 if installed.get('ok'):
-                    settings=await self.get_settings()
-                    if cancelled():return {'ok':False,'error':'cancelled'}
-                    settings.update(theme_music_consent=True,hub_music=True,home_music=True)
-                    self._write_settings(settings)
+                    with self._settings_lock_obj():
+                        settings=await self.get_settings()
+                        if cancelled():return {'ok':False,'error':'cancelled'}
+                        read_err=getattr(self,'_settings_read_err',None)
+                        if read_err is not None:
+                            return {'ok':False,'error':getattr(read_err,'strerror',None) or type(read_err).__name__}
+                        settings.update(theme_music_consent=True,hub_music=True,home_music=True)
+                        try:self._write_settings(settings)
+                        except OSError as exc:return {'ok':False,'error':exc.strerror or type(exc).__name__}
                 return installed
             return self._music_job(('setup',force),prepare)
 
@@ -142,11 +153,18 @@ def with_music(Base,data):
 
         async def set_music_choice(self,appid,choice):
             if not self._is_standalone() or not app_id(appid) or choice not in ('auto','none'):return {'ok':False,'error':'invalid_choice'}
-            settings=await self.get_settings();choices=dict(settings.get('music_choices') or {})
-            if choice=='auto':choices.pop(str(appid),None)
-            else:choices[str(appid)]=choice
-            if len(choices)>10000:return {'ok':False,'error':'too_many_choices'}
-            settings['music_choices']=choices;self._write_settings(settings)
+            with self._settings_lock_obj():
+                settings=await self.get_settings()
+                read_err=getattr(self,'_settings_read_err',None)
+                if read_err is not None:
+                    return {'ok':False,'error':getattr(read_err,'strerror',None) or type(read_err).__name__}
+                choices=dict(settings.get('music_choices') or {})
+                if choice=='auto':choices.pop(str(appid),None)
+                else:choices[str(appid)]=choice
+                if len(choices)>10000:return {'ok':False,'error':'too_many_choices'}
+                settings['music_choices']=choices
+                try:self._write_settings(settings)
+                except OSError as exc:return {'ok':False,'error':exc.strerror or type(exc).__name__}
             manager=getattr(self,'_standalone_media',None)
             if manager:manager.invalidate_theme(appid)
             return {'ok':True,'settings':settings}
