@@ -1252,20 +1252,20 @@ class PublicCustomization:
                 invalidate(appid_int)
             with self._job_lock:
                 self._music_generation[appid_int] = self._music_generation.get(appid_int,0) + 1
-            # None suppresses playback through music_choices. Retain automatic
-            # audio for an immediate local Auto resume; discard custom overrides
-            # before their provenance is replaced by the None setting.
-            if self.music_current(appid_int) not in ('auto', 'none'):
-                self._delete_theme_files(appid_int)
             # settings_lock only; job_lock separately (no nesting).
+            # Persist settings FIRST; delete custom audio file ONLY after settings write succeeds.
             with self._settings_lock:
                 settings = _read_json_for_write(self._settings_path())
                 choices = settings.get("music_choices")
                 if not isinstance(choices, dict):
                     choices = {}
                     settings["music_choices"] = choices
+                prev_choice = choices.get(str(appid_int))
+                had_custom = bool(prev_choice and prev_choice not in ("auto", "none"))
                 choices[str(appid_int)] = "none"
                 _write_json(self._settings_path(), settings)
+            if had_custom:
+                self._delete_theme_files(appid_int)
             job_id = secrets.token_hex(16)
             with self._job_lock:
                 self._jobs[job_id] = {"done": True, "result": {"ok": True}, "error": None}
@@ -1285,18 +1285,19 @@ class PublicCustomization:
             with self._job_lock:
                 self._music_generation[appid_int] = self._music_generation.get(appid_int,0) + 1
             # Only a custom choice makes this committed file a custom override.
-            # None already removes custom files, so None -> Auto can reuse the
-            # prepared automatic theme without an external download.
-            if self.music_current(appid_int) not in ('auto', 'none'):
-                self._delete_theme_files(appid_int)
+            # Persist settings FIRST; delete custom audio file ONLY after settings write succeeds.
             with self._settings_lock:
                 settings = _read_json_for_write(self._settings_path())
                 choices = settings.get("music_choices")
                 if not isinstance(choices, dict):
                     choices = {}
                     settings["music_choices"] = choices
+                prev_choice = choices.get(str(appid_int))
+                had_custom = bool(prev_choice and prev_choice not in ("auto", "none"))
                 choices[str(appid_int)] = "auto"
                 _write_json(self._settings_path(), settings)
+            if had_custom:
+                self._delete_theme_files(appid_int)
             job_id = secrets.token_hex(16)
             with self._job_lock:
                 self._jobs[job_id] = {"done": True, "result": {"ok": True}, "error": None}

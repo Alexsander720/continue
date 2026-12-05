@@ -377,6 +377,70 @@ class LiveTrophyToastTests(unittest.TestCase):
         self.assertIn("startTrophyToastPoller()", bp_suffix)
         self.assertIn("__stopTrophyPoller()", bp_suffix)
 
+    def test_transient_read_permission_error_causes_zero_false_toast_storm(self):
+        """Regression (VERIFY-R13 #5b): transient PermissionError on trophy log must never re-toast old trophies."""
+        import trophy_watcher as tw
+
+        with tempfile.TemporaryDirectory(prefix="toast_storm_") as td:
+            data = Path(td)
+            tdir = data / "trophies"
+            tdir.mkdir()
+            (tdir / "888001.json").write_text(json.dumps({
+                "title": {"en": "Storm Guard"},
+                "items": [
+                    {"id": "1", "name": {"en": "Old One"}, "grade": "bronze"},
+                    {"id": "2", "name": {"en": "Old Two"}, "grade": "silver"},
+                    {"id": "3", "name": {"en": "Old Three"}, "grade": "gold"},
+                    {"id": "4", "name": {"en": "Truly New"}, "grade": "platinum"},
+                ],
+            }), encoding="utf-8")
+            log_path = tdir / "888001.log"
+            log_path.write_text("1\t1700000001\n2\t1700000002\n3\t1700000003\n", encoding="utf-8")
+
+            got: list[dict] = []
+            fail_reads = {"active": False}
+            real_read = tw.bounded_read_bytes
+
+            def _flaky_read(path, *a, **kw):
+                if fail_reads["active"] and Path(path).name == "888001.log":
+                    raise PermissionError("temporary game write lock")
+                return real_read(path, *a, **kw)
+
+            with mock.patch.object(tw, "bounded_read_bytes", side_effect=_flaky_read):
+                watcher = tw.TrophyWatcher(
+                    data,
+                    rpcs3_roots=[],
+                    shadps4_roots=[],
+                    sound_enabled=False,
+                    toast_enabled=True,
+                    win_overlay_enabled=False,
+                    on_toast=lambda ev: got.append(ev),
+                    poll_interval=0.1,
+                )
+                watcher.start()
+                try:
+                    time.sleep(0.25)
+                    self.assertEqual(got, [])
+
+                    # Simulate transient PermissionError coinciding with file mtime/size touch
+                    fail_reads["active"] = True
+                    log_path.write_text("1\t1700000001\n2\t1700000002\n3\t1700000003\n\n", encoding="utf-8")
+                    time.sleep(0.35)
+                    # Unlock file: old trophies #1..#3 must NOT re-fire!
+                    fail_reads["active"] = False
+                    time.sleep(0.35)
+                    self.assertEqual(got, [], f"False toast storm on old trophies: {got}")
+
+                    # Now unlock truly new trophy #4 -> ONLY #4 fires!
+                    log_path.write_text(
+                        "1\t1700000001\n2\t1700000002\n3\t1700000003\n4\t1700000004\n",
+                        encoding="utf-8",
+                    )
+                    self.assertTrue(_wait_until(lambda: len(got) >= 1, timeout=3.0))
+                    self.assertEqual([ev["name"] for ev in got], ["Truly New"])
+                finally:
+                    watcher.stop()
+
 
 if __name__ == "__main__":
     unittest.main()

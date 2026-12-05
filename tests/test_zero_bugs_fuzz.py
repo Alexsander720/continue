@@ -507,15 +507,30 @@ class ZeroBugsFuzzTests(unittest.TestCase):
                     prefs.reset_card_preferences(None)
             self.assertEqual(sp.read_bytes(), original_bytes)
 
-            # 2. PublicCustomization refuses overwrite when open raises PermissionError
-            cust = public_customization.PublicCustomization(root, lambda: None, lambda: True)
+            # 2. PublicCustomization refuses overwrite when open raises PermissionError,
+            #    and music_choose("none"/"auto") keeps custom theme file intact on settings read error (VERIFY-R13 #5a).
+            media_dir = root / "media"
+            media_dir.mkdir(parents=True, exist_ok=True)
+            custom_audio = media_dir / "367520_theme.m4a"
+            custom_audio.write_bytes(b"FAKEAUDIO")
+            sp_music = json.loads(sp.read_text(encoding="utf-8"))
+            sp_music["music_choices"]["367520"] = "dQw4w9WgXcQ"
+            sp.write_text(json.dumps(sp_music, indent=2), encoding="utf-8")
+            original_bytes = sp.read_bytes()
+            fake_media = types.SimpleNamespace(media=media_dir, invalidate_theme=lambda _aid: None)
+            cust = public_customization.PublicCustomization(root, lambda: fake_media, lambda: True)
             with mock.patch.object(Path, "open", side_effect=PermissionError("AV lock")), \
                  mock.patch.object(public_customization.time, "sleep", return_value=None):
                 with self.assertRaises(PermissionError):
                     cust._write_settings_key("music_volume", 0.5)
                 with self.assertRaises(PermissionError):
                     cust._save_settings({"music_volume": 0.5})
+                with self.assertRaises(PermissionError):
+                    cust.music_choose(367520, "none")
+                with self.assertRaises(PermissionError):
+                    cust.music_choose(367520, "auto")
             self.assertEqual(sp.read_bytes(), original_bytes)
+            self.assertTrue(custom_audio.is_file(), "Custom theme audio must not be deleted before settings.json write succeeds")
 
             # 3. Plugin.set_setting / set_game_bg / set_game_source never wipe sfw_mode on read PermissionError
             fake_decky = types.SimpleNamespace(

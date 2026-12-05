@@ -604,7 +604,7 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
     throw new Error('saveLink wiped reader_appid or existing fields: ' + JSON.stringify(savedLink));
   }
   // (b) Switch to Custom Emulator, type invalid TitleID 'AB', click Add save folder:
-  //     must preserve reader_appid/GALE01/5555, set emulator='custom', and show role='alert' error!
+  //     client pre-validation blocks partial write (0 custom folders added, savedLink untouched, role='alert' shown).
   const emuDd = findAll(nsTree, n => n.type === sandbox.window.DFL.DropdownItem)[0];
   emuDd.props.onChange({ data: 'custom' });
   nsTree = renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
@@ -616,26 +616,39 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   nsTree = renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
   await findAll(nsTree, n => n.type === sandbox.window.DFL.ButtonItem && textOf(n) === E.t('non_steam_custom_add_btn'))[0].props.onClick();
   await flush();
-  if (!savedLink || savedLink.emulator !== 'custom' || savedLink.reader_appid !== 367520 || savedLink.title_id !== 'GALE01' || savedLink.ra_game_id !== 5555) {
-    throw new Error('addCustomFolder with invalid TitleID wiped previous valid link fields: ' + JSON.stringify(savedLink));
+  if (!savedLink || savedLink.emulator !== 'dolphin' || savedLink.reader_appid !== 367520 || savedLink.title_id !== 'GALE01' || savedLink.ra_game_id !== 5555) {
+    throw new Error('addCustomFolder with invalid TitleID mutated previous valid link: ' + JSON.stringify(savedLink));
   }
   nsTree = renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
   const typoAlerts = findAll(nsTree, n => n.props?.role === 'alert').map(textOf);
-  const expectedCompositeAlert = `${E.t('non_steam_custom_added_msg')} — ${E.t('non_steam_err_msg')}`;
-  if (!typoAlerts.includes(expectedCompositeAlert)) {
-    throw new Error('Expected composite role="alert" when TitleID is invalid during addCustomFolder, got ' + JSON.stringify(typoAlerts));
+  if (!typoAlerts.includes(E.t('non_steam_err_msg'))) {
+    throw new Error('Expected role="alert" non_steam_err_msg on invalid TitleID, got ' + JSON.stringify(typoAlerts));
   }
-  // (c) Fix TitleID to valid 'GALE01' and add another folder -> green status non_steam_saved_msg
-  const nsFields2 = findAll(nsTree, n => n.type === sandbox.window.DFL.TextField);
-  nsFields2[0].props.onChange('C:\\Saves\\MyCustomSaves2');
-  nsFields2[1].props.onChange('GALE01');
+  // (b2) Regression (VERIFY-R13 #6): valid TitleID + invalid RA Game ID also refuses partial disk mutation (0 UI/disk desync)
+  const nsFieldsBadRa = findAll(nsTree, n => n.type === sandbox.window.DFL.TextField);
+  nsFieldsBadRa[1].props.onChange('GALE01');
+  nsFieldsBadRa[2].props.onChange('abc');
   nsTree = renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
   await findAll(nsTree, n => n.type === sandbox.window.DFL.ButtonItem && textOf(n) === E.t('non_steam_custom_add_btn'))[0].props.onClick();
   await flush();
+  if (savedLink.emulator !== 'dolphin' || savedLink.ra_game_id !== 5555) {
+    throw new Error('addCustomFolder with invalid RA ID caused partial disk mutation: ' + JSON.stringify(savedLink));
+  }
+  // (c) Fix TitleID to valid 'GALE01' and RA ID to '5555' and add folder -> green status non_steam_custom_added_msg
+  const nsFields2 = findAll(nsTree, n => n.type === sandbox.window.DFL.TextField);
+  nsFields2[0].props.onChange('C:\\Saves\\MyCustomSaves2');
+  nsFields2[1].props.onChange('GALE01');
+  nsFields2[2].props.onChange('5555');
+  nsTree = renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
+  await findAll(nsTree, n => n.type === sandbox.window.DFL.ButtonItem && textOf(n) === E.t('non_steam_custom_add_btn'))[0].props.onClick();
+  await flush();
+  if (savedLink.emulator !== 'custom' || savedLink.reader_appid !== 367520 || savedLink.title_id !== 'GALE01' || savedLink.ra_game_id !== 5555) {
+    throw new Error('Valid addCustomFolder did not persist expected custom link: ' + JSON.stringify(savedLink));
+  }
   nsTree = renderTree(E.NonSteamAndCommunityControls, { appid: 2900000111, name: 'Homebrew Game', pcStyle: true });
   const nsStatusAfterAdd = findAll(nsTree, n => n.props?.role === 'status').map(textOf);
-  if (!nsStatusAfterAdd.includes(E.t('non_steam_saved_msg'))) {
-    throw new Error('Expected non_steam_saved_msg after valid addCustomFolder, got ' + JSON.stringify(nsStatusAfterAdd));
+  if (!nsStatusAfterAdd.includes(E.t('non_steam_custom_added_msg'))) {
+    throw new Error('Expected non_steam_custom_added_msg after valid addCustomFolder, got ' + JSON.stringify(nsStatusAfterAdd));
   }
   // Limit error surfaces non_steam_custom_dirs_limit
   customLimitFail = true;

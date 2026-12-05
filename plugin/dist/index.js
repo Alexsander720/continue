@@ -2432,8 +2432,17 @@ function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
   }, [open, emu]);
   if (!validAid) return null;
   const emuOpts = NON_STEAM_EMU_OPTIONS.map(o => ({ data: o.data, label: o.label || t(o.labelKey) }));
+  const isValidTid = s => !s || (/^[A-Za-z0-9][A-Za-z0-9_-]{2,31}$/.test(s) && s.replace(/[-_]+/g, "").length >= 4);
+  const isValidRa = s => !s || /^[1-9][0-9]{0,7}$/.test(s);
   const addCustomFolder = async () => {
     if (busy || !customDir.trim()) return;
+    const tidTrim = tid.trim();
+    const raTrim = raId.trim();
+    if (!isValidTid(tidTrim) || !isValidRa(raTrim)) {
+      setIsErr(true);
+      setStatus(t("non_steam_err_msg"));
+      return;
+    }
     setBusy(true); setStatus(""); setIsErr(false);
     try {
       const r = await call("set_custom_emu_roots", [customDir.trim()], true);
@@ -2444,13 +2453,13 @@ function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
         const prev = savedLinkRef.current || {};
         const payload = { emulator: "custom" };
         if (prev.reader_appid) payload.reader_appid = prev.reader_appid;
-        if (tid.trim()) payload.title_id = tid.trim().toUpperCase();
-        if (raId.trim()) payload.ra_game_id = raId.trim();
+        if (tidTrim) payload.title_id = tidTrim.toUpperCase();
+        if (raTrim) payload.ra_game_id = raTrim;
         const lr = await call("set_non_steam_link", aid, payload).catch(() => null);
         if (!mounted.current) return;
         if (lr?.ok) {
           savedLinkRef.current = { ...(lr.link || payload) };
-          setStatus(t("non_steam_saved_msg"));
+          setStatus(t("non_steam_custom_added_msg"));
         } else {
           const preserved = { ...prev, emulator: "custom" };
           const lr2 = await call("set_non_steam_link", aid, preserved).catch(() => null);
@@ -2483,14 +2492,21 @@ function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
   };
   const saveLink = async () => {
     if (busy) return;
+    const tidTrim = tid.trim();
+    const raTrim = raId.trim();
+    if (!isValidTid(tidTrim) || !isValidRa(raTrim)) {
+      setIsErr(true);
+      setStatus(t("non_steam_err_msg"));
+      return;
+    }
     setBusy(true); setStatus(""); setIsErr(false);
     try {
       const prev = savedLinkRef.current || {};
       const payload = {};
       if (prev.reader_appid) payload.reader_appid = prev.reader_appid;
       if (emu) payload.emulator = emu;
-      if (tid.trim()) payload.title_id = tid.trim().toUpperCase();
-      if (raId.trim()) payload.ra_game_id = raId.trim();
+      if (tidTrim) payload.title_id = tidTrim.toUpperCase();
+      if (raTrim) payload.ra_game_id = raTrim;
       const r = await call("set_non_steam_link", aid, Object.keys(payload).length ? payload : null);
       if (!mounted.current) return;
       if (r?.ok) {
