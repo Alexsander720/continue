@@ -403,7 +403,7 @@ def test_r19_api_note_and_card_layout_cors_pna_and_options_post(tmp_path):
         ):
             req = urllib.request.Request(
                 url, data=payload, method=method,
-                headers={'Origin': origin, 'Content-Type': 'application/json'} if payload else {'Origin': origin},
+                headers={'Origin': origin, 'Sec-Fetch-Site': 'cross-site', 'Content-Type': 'application/json'} if payload else {'Origin': origin, 'Sec-Fetch-Site': 'cross-site'},
             )
             with urllib.request.urlopen(req, timeout=5) as resp:
                 assert resp.status == 200, (method, url)
@@ -411,22 +411,26 @@ def test_r19_api_note_and_card_layout_cors_pna_and_options_post(tmp_path):
                 assert resp.headers.get('Access-Control-Allow-Private-Network') == 'true', (method, url)
                 assert resp.headers.get('Vary') == 'Origin', (method, url)
 
-        # 3. Error response (404) from trusted origin still sends CORS/PNA; untrusted origin gets 403 and NO ACAO
+        # 3. Error response (404) from trusted origin still sends CORS/PNA; untrusted origin or no-Origin cross-site gets 403
         req_404 = urllib.request.Request(f'http://127.0.0.1:{port}/media/missing_999.jpg', headers={'Origin': origin})
         with pytest.raises(urllib.error.HTTPError) as exc_404:
             urllib.request.urlopen(req_404, timeout=5)
         assert exc_404.value.code == 404
         assert exc_404.value.headers.get('Access-Control-Allow-Origin') == origin
 
-        req_evil = urllib.request.Request(
-            f'http://127.0.0.1:{port}/api/note/367520',
-            data=b'{"note":"evil"}', method='POST',
-            headers={'Origin': 'https://evil.example', 'Content-Type': 'application/json'},
-        )
-        with pytest.raises(urllib.error.HTTPError) as exc_evil:
-            urllib.request.urlopen(req_evil, timeout=5)
-        assert exc_evil.value.code == 403
-        assert exc_evil.value.headers.get('Access-Control-Allow-Origin') is None
+        for bad_hdrs in (
+            {'Origin': 'https://evil.example', 'Sec-Fetch-Site': 'cross-site', 'Content-Type': 'application/json'},
+            {'Sec-Fetch-Site': 'cross-site', 'Content-Type': 'application/json'},
+        ):
+            req_evil = urllib.request.Request(
+                f'http://127.0.0.1:{port}/api/note/367520',
+                data=b'{"note":"evil"}', method='POST',
+                headers=bad_hdrs,
+            )
+            with pytest.raises(urllib.error.HTTPError) as exc_evil:
+                urllib.request.urlopen(req_evil, timeout=5)
+            assert exc_evil.value.code == 403
+            assert exc_evil.value.headers.get('Access-Control-Allow-Origin') is None
     finally:
         srv.shutdown()
         srv.server_close()

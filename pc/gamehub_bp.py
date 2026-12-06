@@ -406,11 +406,11 @@ class MediaHandler(BaseHTTPRequestHandler):
 
     def _is_cross_site_post(self):
         """Reject cross-site browser POSTs (CSRF) while allowing Steam loopback and local CLI clients."""
+        origin = (self.headers.get('Origin') or '').strip()
+        if origin:
+            return not MediaHandler._allowed_cors_origin(self)
         fetch_site = (self.headers.get('Sec-Fetch-Site') or '').strip().lower()
         if fetch_site == 'cross-site':
-            return True
-        origin = (self.headers.get('Origin') or '').strip()
-        if origin and not MediaHandler._allowed_cors_origin(self):
             return True
         return False
 
