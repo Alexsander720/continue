@@ -52,9 +52,18 @@ _SCHEMA_LANG_MAP = {
 
 # ─── Steam root discovery ───────────────────────────────────────────────────
 
-def _steam_userdata_dirs() -> list:
+def _steam_userdata_dirs(extra_userdata: Optional[list] = None) -> list:
     """Return existing, non-symlink Steam userdata directories for this platform."""
     candidates: list = []
+    explicit = os.environ.get("CONTINUE_STEAM_USERDATA_DIR", "").strip()
+    if explicit:
+        for part in explicit.split(os.pathsep):
+            if part.strip():
+                candidates.append(Path(part.strip()))
+    if extra_userdata:
+        for item in extra_userdata:
+            if item:
+                candidates.append(Path(item))
     if sys.platform == "win32":
         try:
             import winreg  # type: ignore
@@ -66,9 +75,7 @@ def _steam_userdata_dirs() -> list:
         for var in ("ProgramFiles(x86)", "ProgramFiles", "ProgramW6432"):
             base = os.environ.get(var, "")
             if base:
-                p = Path(base) / "Steam" / "userdata"
-                if p not in candidates:
-                    candidates.append(p)
+                candidates.append(Path(base) / "Steam" / "userdata")
     else:
         try:
             from ddsaves._common import deck_home  # type: ignore
@@ -79,7 +86,29 @@ def _steam_userdata_dirs() -> list:
             home / ".local" / "share" / "Steam" / "userdata",
             home / ".steam" / "steam" / "userdata",
         ])
-    return [p for p in candidates if not p.is_symlink() and p.is_dir()]
+    out: list = []
+    seen: set = set()
+    for p in candidates:
+        try:
+            key = os.path.normcase(str(p))
+        except Exception:
+            continue
+        if key in seen:
+            continue
+        seen.add(key)
+        if not p.is_symlink() and p.is_dir():
+            out.append(p)
+    return out
+
+
+def _resolve_userdata_dirs(extra_userdata: Optional[list] = None) -> list:
+    """Call _steam_userdata_dirs with extra_userdata while staying compatible with 0-arg test stubs."""
+    if not extra_userdata:
+        return list(_steam_userdata_dirs())
+    try:
+        return list(_steam_userdata_dirs(extra_userdata))
+    except TypeError:
+        return list(_steam_userdata_dirs())
 
 
 def _uid_dirs(userdata: Path):
@@ -181,13 +210,13 @@ def _app_node(vdf: dict, appid_str: str) -> Optional[dict]:
 
 # ─── Data readers ────────────────────────────────────────────────────────────
 
-def _read_app_data(appid: int) -> Tuple[Optional[int], Optional[int]]:
+def _read_app_data(appid: int, extra_userdata: Optional[list] = None) -> Tuple[Optional[int], Optional[int]]:
     """
     Return (last_played_ts, playtime_minutes) from localconfig.vdf, or (None, None).
     Skips oversized files (> 16 MiB) and symlinks.
     """
     appid_str = str(appid)
-    for userdata in _steam_userdata_dirs():
+    for userdata in _resolve_userdata_dirs(extra_userdata):
         for uid_dir in _uid_dirs(userdata):
             vdf_path = uid_dir / "config" / "localconfig.vdf"
             if vdf_path.is_symlink() or not vdf_path.is_file():
@@ -225,7 +254,7 @@ def _read_app_data(appid: int) -> Tuple[Optional[int], Optional[int]]:
     return None, None
 
 
-def _latest_screenshot(appid: int) -> Optional[Tuple[float, Path]]:
+def _latest_screenshot(appid: int, extra_userdata: Optional[list] = None) -> Optional[Tuple[float, Path]]:
     """
     Return (mtime, path) for the most recent .jpg/.png screenshot, or None.
     Skips symlinks; scans at most _MAX_SCREENSHOT_SCAN entries per directory.
@@ -233,7 +262,7 @@ def _latest_screenshot(appid: int) -> Optional[Tuple[float, Path]]:
     appid_str = str(appid)
     best_mtime: Optional[float] = None
     best_path: Optional[Path] = None
-    for userdata in _steam_userdata_dirs():
+    for userdata in _resolve_userdata_dirs(extra_userdata):
         for uid_dir in _uid_dirs(userdata):
             shots_dir = uid_dir / "760" / "remote" / appid_str / "screenshots"
             if shots_dir.is_symlink() or not shots_dir.is_dir():
@@ -390,11 +419,11 @@ def _pick_ach_name(name_node: object, language: str) -> str:
     return _CTRL_RE.sub("", raw).strip()[:_MAX_ACH_NAME_CHARS]
 
 
-def _steam_stats_dirs() -> list:
+def _steam_stats_dirs(extra_userdata: Optional[list] = None) -> list:
     """Return existing, non-symlink Steam appcache/stats directories paired with _steam_userdata_dirs()."""
     out: list = []
     seen: set = set()
-    for userdata in _steam_userdata_dirs():
+    for userdata in _resolve_userdata_dirs(extra_userdata):
         steam_root = userdata.parent
         stats_dir = steam_root / "appcache" / "stats"
         key = str(stats_dir)
@@ -409,7 +438,7 @@ def _steam_stats_dirs() -> list:
     return out
 
 
-def _read_local_achievements(appid: int, language: Optional[str] = None) -> dict:
+def _read_local_achievements(appid: int, language: Optional[str] = None, extra_userdata: Optional[list] = None) -> dict:
     """
     Read offline Steam achievement progress and latest unlocked achievement from
     appcache/stats/UserGameStatsSchema_<appid>.bin + UserGameStats_<uid>_<appid>.bin.
@@ -420,7 +449,7 @@ def _read_local_achievements(appid: int, language: Optional[str] = None) -> dict
     user_re = re.compile(r"UserGameStats_[0-9]{1,12}_" + re.escape(appid_str) + r"\.bin\Z")
     best: Optional[Tuple[Tuple[int, int, float], dict]] = None
 
-    for steam_root, stats_dir in _steam_stats_dirs():
+    for steam_root, stats_dir in _steam_stats_dirs(extra_userdata):
         schema_path = stats_dir / f"UserGameStatsSchema_{appid_str}.bin"
         if schema_path.is_symlink() or not schema_path.is_file():
             continue
@@ -680,11 +709,11 @@ def parse_steam_input_controls(text: str, language: Optional[str] = None) -> str
     return " · ".join(bindings)[:140]
 
 
-def _read_steam_input_controls(appid: int, language: Optional[str] = None) -> str:
+def _read_steam_input_controls(appid: int, language: Optional[str] = None, extra_userdata: Optional[list] = None) -> str:
     """Locate and parse local offline Steam Input controller bindings for appid."""
     appid_str = str(appid)
     candidates: list[Tuple[float, Path, Path]] = []
-    for userdata in _steam_userdata_dirs():
+    for userdata in _resolve_userdata_dirs(extra_userdata):
         for uid_dir in _uid_dirs(userdata):
             for folder in (
                 uid_dir / "config" / "controller_configs" / "apps" / appid_str,
@@ -726,7 +755,7 @@ def _read_steam_input_controls(appid: int, language: Optional[str] = None) -> st
     return ""
 
 
-def _latest_clip_thumbnail(appid: int) -> Optional[Tuple[float, Path, Path]]:
+def _latest_clip_thumbnail(appid: int, extra_userdata: Optional[list] = None) -> Optional[Tuple[float, Path, Path]]:
     """
     Return (mtime, path, userdata) for the most recent Steam Game Recording
     clip thumbnail (gamerecordings/clips/clip_<appid>_*/thumbnail.{jpg,jpeg,png}),
@@ -737,7 +766,7 @@ def _latest_clip_thumbnail(appid: int) -> Optional[Tuple[float, Path, Path]]:
     best_mtime: Optional[float] = None
     best_path: Optional[Path] = None
     best_userdata: Optional[Path] = None
-    for userdata in _steam_userdata_dirs():
+    for userdata in _resolve_userdata_dirs(extra_userdata):
         for uid_dir in _uid_dirs(userdata):
             clips_dir = uid_dir / "gamerecordings" / "clips"
             if clips_dir.is_symlink() or not clips_dir.is_dir():
@@ -790,7 +819,7 @@ def _parse_int_field(value: object) -> Optional[int]:
     return None
 
 
-def _read_recording_context(appid: int) -> dict:
+def _read_recording_context(appid: int, extra_userdata: Optional[list] = None) -> dict:
     """
     Read offline Steam Game Recording clips and timeline JSON metadata from
     userdata/<uid>/gamerecordings/{timelines,clips}.
@@ -851,7 +880,7 @@ def _read_recording_context(appid: int) -> dict:
         ):
             seen_timelines[path.name] = rec
 
-    for userdata in _steam_userdata_dirs():
+    for userdata in _resolve_userdata_dirs(extra_userdata):
         for uid_dir in _uid_dirs(userdata):
             gr_dir = uid_dir / "gamerecordings"
             if gr_dir.is_symlink() or not gr_dir.is_dir():
@@ -931,7 +960,7 @@ def _read_recording_context(appid: int) -> dict:
 
 # ─── Public API ──────────────────────────────────────────────────────────────
 
-def get_facts(appid: int, *, language: Optional[str] = None) -> dict:
+def get_facts(appid: int, *, language: Optional[str] = None, extra_userdata: Optional[list] = None) -> dict:
     """
     Return a dict of local Steam facts for appid.  Never raises.
 
@@ -959,7 +988,7 @@ def get_facts(appid: int, *, language: Optional[str] = None) -> dict:
         return {}
     result: dict = {}
     try:
-        last_played, playtime = _read_app_data(appid)
+        last_played, playtime = _read_app_data(appid, extra_userdata=extra_userdata)
         if last_played:
             result["last_played_ts"] = last_played
         if playtime:
@@ -967,7 +996,7 @@ def get_facts(appid: int, *, language: Optional[str] = None) -> dict:
     except Exception:
         pass
     try:
-        shot = _latest_screenshot(appid)
+        shot = _latest_screenshot(appid, extra_userdata=extra_userdata)
         if shot is not None:
             mtime, path = shot
             result["has_screenshot"] = True
@@ -975,7 +1004,7 @@ def get_facts(appid: int, *, language: Optional[str] = None) -> dict:
             result["screenshot_path"] = str(path)
             result["screenshot_source"] = "screenshot"
         else:
-            clip = _latest_clip_thumbnail(appid)
+            clip = _latest_clip_thumbnail(appid, extra_userdata=extra_userdata)
             if clip is not None:
                 mtime, path, _ud = clip
                 result["has_screenshot"] = True
@@ -985,19 +1014,19 @@ def get_facts(appid: int, *, language: Optional[str] = None) -> dict:
     except Exception:
         pass
     try:
-        ach = _read_local_achievements(appid, language=language)
+        ach = _read_local_achievements(appid, language=language, extra_userdata=extra_userdata)
         if ach:
             result.update(ach)
     except Exception:
         pass
     try:
-        rec = _read_recording_context(appid)
+        rec = _read_recording_context(appid, extra_userdata=extra_userdata)
         if rec:
             result.update(rec)
     except Exception:
         pass
     try:
-        auto_ctrl = _read_steam_input_controls(appid, language=language)
+        auto_ctrl = _read_steam_input_controls(appid, language=language, extra_userdata=extra_userdata)
         if auto_ctrl:
             result["auto_controls"] = auto_ctrl
     except Exception:
@@ -1005,7 +1034,7 @@ def get_facts(appid: int, *, language: Optional[str] = None) -> dict:
     return result
 
 
-def read_latest_screenshot_preview(appid: int) -> dict:
+def read_latest_screenshot_preview(appid: int, *, extra_userdata: Optional[list] = None) -> dict:
     """
     Return a base64 data-URL preview for the most recent screenshot (or Game
     Recording clip thumbnail fallback), or {ok:False}.
@@ -1025,7 +1054,7 @@ def read_latest_screenshot_preview(appid: int) -> dict:
     best_userdata: Optional[Path] = None
     source = "screenshot"
 
-    for userdata in _steam_userdata_dirs():
+    for userdata in _resolve_userdata_dirs(extra_userdata):
         for uid_dir in _uid_dirs(userdata):
             shots_dir = uid_dir / "760" / "remote" / appid_str / "screenshots"
             if shots_dir.is_symlink() or not shots_dir.is_dir():
@@ -1052,7 +1081,7 @@ def read_latest_screenshot_preview(appid: int) -> dict:
                 continue
 
     if best_path is None or best_mtime is None or best_userdata is None:
-        clip = _latest_clip_thumbnail(appid)
+        clip = _latest_clip_thumbnail(appid, extra_userdata=extra_userdata)
         if clip is not None:
             best_mtime, best_path, best_userdata = clip
             source = "clip"

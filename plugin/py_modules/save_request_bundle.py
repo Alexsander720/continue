@@ -137,7 +137,7 @@ def _game_name(appid, libraries):
     return None
 
 
-def _redact_name(value, home, libraries):
+def _redact_name(value, home, libraries, extra_userdata=None):
     if value is None:
         return None
     try:
@@ -151,6 +151,8 @@ def _redact_name(value, home, libraries):
         pass
     for library in libraries:
         names.update(p.name for p in _children(library / 'userdata'))
+    for ud in (extra_userdata or ()):
+        names.update(p.name for p in _children(ud))
     # Remove full home/Steam roots before shorter identity fragments.
     for path in (home, runtime_home, *libraries):
         for form in (str(path), path.as_posix()):
@@ -183,8 +185,10 @@ def _profile_roots(home):
     return list(dict.fromkeys(roots))
 
 
-def _discover(appid, libraries, home, game_name):
+def _discover(appid, libraries, home, game_name, extra_userdata=None):
     sources = []
+    for ud in (extra_userdata or ()):
+        sources.extend(p / appid / 'remote' for p in _children(ud))
     for library in libraries:
         sources.extend(p / appid / 'remote' for p in _children(library / 'userdata'))
         user = library / 'steamapps/compatdata' / appid / 'pfx/drive_c/users/steamuser'
@@ -252,17 +256,48 @@ def _default_out(home):
     raise ValueError('No writable Desktop/Downloads directory; choose --out')
 
 
-def collect_bundle(appid, *, out=None, save_dir=None, dry_run=False, libraries=None, home=None):
+def _expand_steam_root(steam_root):
+    libs = []
+    if not steam_root:
+        return libs
+    root = Path(steam_root)
+    if _safe(root) and root.is_dir():
+        libs.append(root)
+        vdf = root / 'steamapps' / 'libraryfolders.vdf'
+        try:
+            if _safe(vdf) and vdf.is_file():
+                text = _read(vdf, 256 * 1024).decode('utf-8', errors='replace')
+                for match in re.findall(r'"path"\s+"([^"\n]+)"', text):
+                    cand = Path(match.replace('\\\\', '\\'))
+                    if _safe(cand) and cand.is_dir():
+                        libs.append(cand)
+        except (OSError, ValueError):
+            pass
+    return libs
+
+
+def collect_bundle(appid, *, out=None, save_dir=None, dry_run=False, libraries=None, home=None, steam_root=None):
     """Return redacted summary only. Explicit directories replace auto-discovery.
 
     libraries/home are injectable for offline synthetic tests. Caps apply to all
     selected saves together; exceeding them fails rather than silently truncating.
     """
     appid = _appid(appid)
+    extra_userdata = []
     if home is None or libraries is None:
         from ddsaves._common import deck_home, steam_libraries
         home = Path(home) if home is not None else (Path.home() if is_windows() else deck_home())
-        libraries = steam_libraries() if libraries is None else libraries
+        if libraries is None:
+            discovered = _expand_steam_root(steam_root)
+            explicit_ud = os.environ.get('CONTINUE_STEAM_USERDATA_DIR', '').strip()
+            if explicit_ud:
+                for part in explicit_ud.split(os.pathsep):
+                    if part.strip():
+                        p_ud = Path(part.strip())
+                        extra_userdata.append(p_ud)
+                        discovered.extend(_expand_steam_root(p_ud.parent))
+            discovered.extend(steam_libraries())
+            libraries = discovered
     home, libraries = Path(home), list(dict.fromkeys(Path(p) for p in libraries))
     game_name = _game_name(appid, libraries)
     if save_dir is not None:
@@ -271,7 +306,7 @@ def collect_bundle(appid, *, out=None, save_dir=None, dry_run=False, libraries=N
             raise ValueError('Save directory must exist without symlinks or junctions')
         sources = [source]
     else:
-        sources = _discover(appid, libraries, home, game_name)
+        sources = _discover(appid, libraries, home, game_name, extra_userdata=extra_userdata)
     files, total = [], 0
     for source_index, path, size in _files(sources):
         if len(files) >= MAX_FILES or total + size > MAX_TOTAL_BYTES:
@@ -289,7 +324,7 @@ def collect_bundle(appid, *, out=None, save_dir=None, dry_run=False, libraries=N
         relative = 'saves/source-%03d/file-%04d%s' % (source_index, index, suffix)
         listing.append({'path': relative, 'size': len(data), 'sha256': hashlib.sha256(data).hexdigest()})
         payloads.append((relative, data))
-    manifest = {'appid': appid, 'game_name': _redact_name(game_name, home, libraries),
+    manifest = {'appid': appid, 'game_name': _redact_name(game_name, home, libraries, extra_userdata=extra_userdata),
                 'platform': 'windows' if is_windows() else 'linux' if sys.platform.startswith('linux') else 'other',
                 'file_count': len(listing), 'files': listing}
     archive_name = 'continue-save-request-' + appid + '.zip'

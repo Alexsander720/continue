@@ -362,11 +362,27 @@ def _home_dir() -> Path:
         return Path.home()
 
 
-def _rpcs3_trophy_roots(roots_override: Optional[list[Path]] = None) -> list[Path]:
+def _rpcs3_trophy_roots(
+    roots_override: Optional[list[Path]] = None,
+    data_dir: Optional[Path | str] = None,
+) -> list[Path]:
     if roots_override is not None:
         return [Path(p) for p in roots_override]
     explicit = os.environ.get("CONTINUE_RPCS3_TROPHY_DIR")
     candidates: list[Path] = [Path(explicit)] if explicit else []
+    if data_dir is not None:
+        try:
+            import emulator_saves as es
+            for emu_key in ("rpcs3", "custom"):
+                for cr in es._emu_save_roots(emu_key, data_dir=data_dir):
+                    pcr = Path(cr)
+                    candidates.extend([
+                        pcr.parent / "trophy",
+                        pcr / "trophy",
+                        pcr / "dev_hdd0" / "home" / "00000001" / "trophy",
+                    ])
+        except Exception:
+            pass
     home = _home_dir()
     appdata = Path(os.environ.get("APPDATA", "")) if os.environ.get("APPDATA") else None
     localapp = Path(os.environ.get("LOCALAPPDATA", "")) if os.environ.get("LOCALAPPDATA") else None
@@ -379,14 +395,42 @@ def _rpcs3_trophy_roots(roots_override: Optional[list[Path]] = None) -> list[Pat
         home / ".config" / "rpcs3" / "dev_hdd0" / "home" / "00000001" / "trophy",
         home / ".var" / "app" / "net.rpcs3.RPCS3" / "config" / "rpcs3" / "dev_hdd0" / "home" / "00000001" / "trophy",
     ])
-    return [p for p in candidates if not _is_unsafe_path(p) and p.is_dir()]
+    out: list[Path] = []
+    seen: set[str] = set()
+    for p in candidates:
+        if _is_unsafe_path(p) or not p.is_dir():
+            continue
+        key = os.path.normcase(str(p))
+        if key not in seen:
+            seen.add(key)
+            out.append(p)
+    return out
 
 
-def _shadps4_trophy_roots(roots_override: Optional[list[Path]] = None) -> list[Path]:
+def _shadps4_trophy_roots(
+    roots_override: Optional[list[Path]] = None,
+    data_dir: Optional[Path | str] = None,
+) -> list[Path]:
     if roots_override is not None:
         return [Path(p) for p in roots_override]
     explicit = os.environ.get("CONTINUE_SHADPS4_TROPHY_DIR")
     candidates: list[Path] = [Path(explicit)] if explicit else []
+    if data_dir is not None:
+        try:
+            import emulator_saves as es
+            for emu_key in ("shadps4", "custom"):
+                for cr in es._emu_save_roots(emu_key, data_dir=data_dir):
+                    pcr = Path(cr)
+                    candidates.extend([
+                        pcr,
+                        pcr / "game_data",
+                        pcr / "user" / "game_data",
+                        pcr / "user" / "trophy",
+                        pcr.parent / "game_data",
+                        pcr.parent / "trophy",
+                    ])
+        except Exception:
+            pass
     home = _home_dir()
     appdata = Path(os.environ.get("APPDATA", "")) if os.environ.get("APPDATA") else None
     if sys.platform == "win32" and appdata:
@@ -400,7 +444,16 @@ def _shadps4_trophy_roots(roots_override: Optional[list[Path]] = None) -> list[P
         home / ".local" / "share" / "shadPS4" / "game_data",
         home / ".local" / "share" / "shadPS4" / "user" / "trophy",
     ])
-    return [p for p in candidates if not _is_unsafe_path(p) and p.is_dir()]
+    out: list[Path] = []
+    seen: set[str] = set()
+    for p in candidates:
+        if _is_unsafe_path(p) or not p.is_dir():
+            continue
+        key = os.path.normcase(str(p))
+        if key not in seen:
+            seen.add(key)
+            out.append(p)
+    return out
 
 
 def _trophy_match_rank(folder_name: str, xml_title: str, title_id: Optional[str], display_name: str) -> int:
@@ -417,6 +470,7 @@ def rpcs3_sfo_title_for_serial(
     serial: Optional[str],
     *,
     roots_override: Optional[list[Path]] = None,
+    data_dir: Optional[Path | str] = None,
 ) -> str:
     """Resolve a PS3 disc/digital serial (e.g. BLUS30428) to its savedata PARAM.SFO TITLE."""
     norm = re.sub(r"[^A-Z0-9]", "", str(serial or "").upper())
@@ -438,14 +492,23 @@ def rpcs3_sfo_title_for_serial(
             seen_roots.add(key)
             sd_roots.append(cand)
 
-    for t_root in _rpcs3_trophy_roots(roots_override):
+    for t_root in _rpcs3_trophy_roots(roots_override, data_dir=data_dir):
         _add_sd(Path(t_root).parent / "savedata")
     if roots_override is None:
         try:
-            for sr in es._emu_save_roots("rpcs3"):
+            for sr in es._emu_save_roots("rpcs3", data_dir=data_dir):
                 _add_sd(Path(sr))
         except Exception:
             pass
+        if data_dir is not None:
+            try:
+                for cr in es._emu_save_roots("custom", data_dir=data_dir):
+                    pcr = Path(cr)
+                    _add_sd(pcr)
+                    _add_sd(pcr / "savedata")
+                    _add_sd(pcr / "dev_hdd0" / "home" / "00000001" / "savedata")
+            except Exception:
+                pass
 
     for sd_root in sd_roots:
         if _is_unsafe_path(sd_root) or not sd_root.is_dir():
@@ -481,12 +544,13 @@ def read_rpcs3_trophies(
     language: Optional[str] = None,
     include_items: bool = True,
     roots_override: Optional[list[Path]] = None,
+    data_dir: Optional[Path | str] = None,
 ) -> Optional[dict[str, Any]]:
     lg = _active_lang(language)
     sfm_names = _PS_LANG_SFM.get(lg, ("TROPCONF.SFM",))
     sfo_title: Optional[str] = None
     best: Optional[tuple[int, float, Path, Path, str, list[dict[str, Any]]]] = None
-    for root in _rpcs3_trophy_roots(roots_override):
+    for root in _rpcs3_trophy_roots(roots_override, data_dir=data_dir):
         if _is_unsafe_path(root) or not root.is_dir():
             continue
         try:
@@ -514,7 +578,7 @@ def read_rpcs3_trophies(
             rank = _trophy_match_rank(folder.name, title, title_id, display_name)
             if rank <= 0 and title_id:
                 if sfo_title is None:
-                    sfo_title = rpcs3_sfo_title_for_serial(title_id, roots_override=roots_override)
+                    sfo_title = rpcs3_sfo_title_for_serial(title_id, roots_override=roots_override, data_dir=data_dir)
                 if sfo_title:
                     rank = title_match_rank(title, sfo_title)
             if rank <= 0:
@@ -570,10 +634,11 @@ def read_shadps4_trophies(
     language: Optional[str] = None,
     include_items: bool = True,
     roots_override: Optional[list[Path]] = None,
+    data_dir: Optional[Path | str] = None,
 ) -> Optional[dict[str, Any]]:
     _ = _active_lang(language)
     best: Optional[tuple[int, float, Path, Path, str, list[dict[str, Any]]]] = None
-    for root in _shadps4_trophy_roots(roots_override):
+    for root in _shadps4_trophy_roots(roots_override, data_dir=data_dir):
         if _is_unsafe_path(root) or not root.is_dir():
             continue
         try:
@@ -922,6 +987,10 @@ def _ssl_context() -> ssl.SSLContext:
 
 # ─── Unified Entry Points ───────────────────────────────────────────────────
 
+_PS3_SERIAL_RE = re.compile(r"^(?:NPWR\d{5}|B[CL][A-Z]{2}\d{5}|NP[A-Z]{2}\d{5})")
+_PS4_SERIAL_RE = re.compile(r"^(?:CUSA|PCJS|PLAS|PLJM|PCAS)\d{5}")
+
+
 def get_trophies(
     data_dir: Path | str,
     appid: Any,
@@ -944,15 +1013,28 @@ def get_trophies(
         info = shortcut_info or {}
         emu = info.get("emulator")
         tid = info.get("title_id")
+        tid_norm = re.sub(r"[^A-Z0-9]", "", str(tid or "").upper())
         name = display_name or info.get("display_name") or ""
 
         # 2. Native console emulator trophies (RPCS3 PS3 / shadPS4 PS4)
-        if emu == "rpcs3" or (tid and str(tid).upper().startswith("NPWR")):
-            res = read_rpcs3_trophies(title_id=tid, display_name=name, language=language, include_items=include_items)
+        if emu == "rpcs3" or (tid_norm and _PS3_SERIAL_RE.match(tid_norm)):
+            res = read_rpcs3_trophies(
+                title_id=tid,
+                display_name=name,
+                language=language,
+                include_items=include_items,
+                data_dir=data_dir,
+            )
             if res is not None:
                 return res
-        if emu == "shadps4" or (tid and str(tid).upper().startswith("CUSA")):
-            res = read_shadps4_trophies(title_id=tid, display_name=name, language=language, include_items=include_items)
+        if emu == "shadps4" or (tid_norm and _PS4_SERIAL_RE.match(tid_norm)):
+            res = read_shadps4_trophies(
+                title_id=tid,
+                display_name=name,
+                language=language,
+                include_items=include_items,
+                data_dir=data_dir,
+            )
             if res is not None:
                 return res
 

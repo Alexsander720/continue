@@ -244,7 +244,7 @@ class TrophyWatcher:
 
     def _rpcs3_sfo_title_for_serial(self, serial: str) -> str:
         """Resolve a PS3 disc/digital serial (e.g. BLUS30428) to its PARAM.SFO TITLE."""
-        return lt.rpcs3_sfo_title_for_serial(serial, roots_override=self._rpcs3_roots)
+        return lt.rpcs3_sfo_title_for_serial(serial, roots_override=self._rpcs3_roots, data_dir=self.data_dir)
 
     def _matched_appids_for_emulator(
         self,
@@ -284,7 +284,7 @@ class TrophyWatcher:
                 link_emu = str(v.get("emulator") or "").lower()
                 if title_id and link_tid and nsr.title_id_matches(title_id, link_tid, is_file=False):
                     _add(k)
-                elif (not link_emu or link_emu == "rpcs3") and _sfo_matches_title(link_tid):
+                elif link_emu in ("", "rpcs3", "custom") and _sfo_matches_title(link_tid):
                     _add(k)
 
             # 2. Steam Non-Steam shortcuts.vdf (TitleID serial, display-title, or RPCS3 PARAM.SFO TITLE match)
@@ -538,7 +538,7 @@ class TrophyWatcher:
                 pass
 
         # 2. RPCS3 TROPUSR.DAT
-        for root in lt._rpcs3_trophy_roots(self._rpcs3_roots):
+        for root in lt._rpcs3_trophy_roots(self._rpcs3_roots, data_dir=self.data_dir):
             try:
                 for folder in list(root.iterdir())[:_MAX_WATCHED_DIRS]:
                     if _is_unsafe_path(folder, root) or not folder.is_dir():
@@ -551,7 +551,7 @@ class TrophyWatcher:
                 continue
 
         # 3. shadPS4 Xml/TROP.XML
-        for root in lt._shadps4_trophy_roots(self._shadps4_roots):
+        for root in lt._shadps4_trophy_roots(self._shadps4_roots, data_dir=self.data_dir):
             try:
                 for folder in list(root.iterdir())[:_MAX_WATCHED_DIRS]:
                     if _is_unsafe_path(folder, root) or not folder.is_dir():

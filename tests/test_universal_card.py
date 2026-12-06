@@ -632,6 +632,52 @@ class GetUniversalFactsTests(unittest.TestCase):
             self.assertIn("last_played_text", result)
             self.assertIsInstance(result["last_played_text"], str)
 
+    def test_r19_custom_steam_root_propagates_to_facts_screenshot_and_tester_report(self):
+        """Regression (VERIFY-R18 #4): Plugin._steam_root() feeds steam_local_facts, screenshot preview, and tester_report."""
+        import steam_local_facts as slf
+        import tester_report
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            custom_steam = root / "CustomSteam"
+            cfg_dir = custom_steam / "userdata" / "55555" / "config"
+            cfg_dir.mkdir(parents=True)
+            fake_ts = int(time.time()) - 3600
+            (cfg_dir / "localconfig.vdf").write_text(
+                f'"UserLocalConfigStore" {{ "Software" {{ "Valve" {{ "Steam" {{ "apps" {{ "367520" {{ "LastPlayed" "{fake_ts}" "Playtime" "185" }} }} }} }} }} }}',
+                encoding="utf-8",
+            )
+            shots_dir = custom_steam / "userdata" / "55555" / "760" / "remote" / "367520" / "screenshots"
+            shots_dir.mkdir(parents=True)
+            (shots_dir / "shot01.png").write_bytes(b"\x89PNG\r\n\x1a\ncustomsteamshot")
+            (custom_steam / "steamapps").mkdir(parents=True)
+            (custom_steam / "steamapps" / "appmanifest_367520.acf").write_text(
+                '"AppState" { "appid" "367520" "name" "Hollow Knight" }',
+                encoding="utf-8",
+            )
+
+            plugin = _make_plugin(tmpdir)
+            plugin._steam_root = lambda: str(custom_steam)
+            self._run(plugin._main())
+
+            # Zero default OS Steam roots — ONLY custom _steam_root() exists
+            from ddsaves import _common as _dds_common
+            with mock.patch.object(slf, "_steam_userdata_dirs", lambda extra_userdata=None: list(extra_userdata or [])), \
+                 mock.patch.object(_dds_common, "steam_libraries", return_value=[]):
+                ufacts = self._run(asyncio.wait_for(plugin.get_universal_facts(367520), 5))
+                self.assertEqual(ufacts.get("last_played_ts"), fake_ts)
+                self.assertEqual(ufacts.get("playtime_minutes"), 185)
+                self.assertTrue(ufacts.get("has_screenshot"))
+
+                shot = self._run(asyncio.wait_for(plugin.get_universal_screenshot(367520), 5))
+                self.assertTrue(shot.get("ok"), f"Screenshot not found on custom --steam: {shot}")
+                self.assertEqual(shot.get("mime"), "image/png")
+
+                fake_decky = types.SimpleNamespace(DECKY_VERSION="0.0-test", logger=types.SimpleNamespace(handlers=[]))
+                report = tester_report.collect(plugin, {}, fake_decky, root / "runtime")
+                game_appids = [g.get("appid") for g in report.get("games", [])]
+                self.assertIn(367520, game_appids, f"tester_report missed game on custom --steam: {report.get('games')}")
+
 
 # ─── Non-Steam AppID (uint32) support ────────────────────────────────────────
 

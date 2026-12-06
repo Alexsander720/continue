@@ -235,14 +235,33 @@ def collect(plugin, settings, decky, data_dir):
             if not (isinstance(f, str) and re.match(r'^([1-9][0-9]{0,9})(?:[_\-.]|$)', f)
                     and _is_sfw_hidden(plugin, int(re.match(r'^([1-9][0-9]{0,9})', f).group(1)), settings))
         ]
-    report = {'schema': 1, 'versions': versions(plugin._plugin_dir(), decky, plugin._steam_root()),
+    libs = []
+    steam_root = plugin._steam_root()
+    if steam_root:
+        sr_path = Path(steam_root)
+        if not sr_path.is_symlink() and (sr_path / 'steamapps').is_dir():
+            libs.append(sr_path)
+            vdf = sr_path / 'steamapps' / 'libraryfolders.vdf'
+            try:
+                if not vdf.is_symlink() and vdf.is_file():
+                    text = vdf.read_text(encoding='utf-8', errors='replace')[:262144]
+                    for m in re.findall(r'"path"\s+"([^"\n]+)"', text):
+                        cand = Path(m.replace('\\\\', '\\'))
+                        if not cand.is_symlink() and (cand / 'steamapps').is_dir():
+                            libs.append(cand)
+            except OSError:
+                pass
+    for lib in steam_libraries():
+        if lib not in libs:
+            libs.append(lib)
+    report = {'schema': 1, 'versions': versions(plugin._plugin_dir(), decky, steam_root),
               'language': lang(), 'settings': safe_settings,
               'log_tail': '\n'.join(logs)[-MAX_LOG_BYTES:],
-              'games': game_results(steam_libraries(), deck_saves.READERS, deck_saves.read, data_dir, skip_appid=skip_fn),
+              'games': game_results(libs, deck_saves.READERS, deck_saves.read, data_dir, skip_appid=skip_fn),
               'background_cache': safe_cache,
               'privacy': 'Only this reviewed JSON is saved. No save files, account IDs, usernames, or media files.',
               'unavailable_versions': 'null means not available locally; no external requests were made'}
-    return sanitize(report, privacy_names(plugin._steam_root()))
+    return sanitize(report, privacy_names(steam_root))
 
 
 def windows_known_folder(folder_id):

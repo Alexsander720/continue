@@ -200,6 +200,34 @@ class SaveRequestTests(unittest.TestCase):
         self.assertTrue(json.loads(proc.stdout)['dry_run'])
         self.assertEqual(list(self.out.iterdir()), [])
 
+    def test_r19_custom_steam_root_and_env_userdata_discovery(self):
+        """Regression (VERIFY-R18 #4): collect_bundle honors custom steam_root and CONTINUE_STEAM_USERDATA_DIR."""
+        import sys
+        py_mods = str(ROOT / 'plugin/py_modules')
+        if py_mods not in sys.path:
+            sys.path.insert(0, py_mods)
+        from ddsaves import _common
+
+        custom_steam = self.root / 'custom_steam_install'
+        (custom_steam / 'steamapps').mkdir(parents=True)
+        (custom_steam / 'steamapps' / 'appmanifest_456.acf').write_text(
+            '"AppState" { "name" "Custom Root Game" }', encoding='utf-8'
+        )
+        self.save(custom_steam / 'userdata' / '99887766' / '456' / 'remote' / 'cloud.sav', b'cloud-bytes')
+
+        # Also test non-'userdata'-named explicit CONTINUE_STEAM_USERDATA_DIR
+        alt_ud = self.root / 'portable_ud_folder'
+        self.save(alt_ud / '55443322' / '456' / 'remote' / 'extra.sav', b'extra-bytes')
+
+        with patch.object(_common, 'steam_libraries', return_value=[]), \
+             patch.dict(os.environ, {'CONTINUE_STEAM_USERDATA_DIR': str(alt_ud)}, clear=False):
+            res = self.module.collect_bundle('456', dry_run=True, home=self.home, steam_root=custom_steam)
+        self.assertTrue(res['ok'])
+        self.assertEqual(res['file_count'], 2)
+        self.assertEqual(res['game_name'], 'Custom Root Game')
+        self.assertNotIn('99887766', json.dumps(res))
+        self.assertNotIn('55443322', json.dumps(res))
+
 
 if __name__ == '__main__':
     unittest.main()

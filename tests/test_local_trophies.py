@@ -486,6 +486,112 @@ class LocalTrophiesTests(unittest.TestCase):
                 else:
                     sys.modules["decky"] = old_decky
 
+    def test_r19_custom_emu_ps3_ps4_serials_and_custom_emu_roots(self):
+        """Regression (VERIFY-R18 #4): emulator='custom' matches PS3/PS4 disc serials and custom_emu_roots.json."""
+        import struct
+        import emulator_saves as es
+        import local_trophies as lt
+
+        def _build_sfo(entries: dict[str, str]) -> bytes:
+            items = sorted(entries.items())
+            key_blob = b""
+            data_blob = b""
+            index_blob = b""
+            for k, v in items:
+                k_off = len(key_blob)
+                key_blob += k.encode("utf-8") + b"\x00"
+                v_raw = v.encode("utf-8") + b"\x00"
+                d_off = len(data_blob)
+                data_blob += v_raw
+                index_blob += struct.pack("<HHIII", k_off, 0x0204, len(v_raw), len(v_raw), d_off)
+            key_table_off = 20 + len(index_blob)
+            data_table_off = key_table_off + len(key_blob)
+            header = struct.pack("<4sIIII", b"\x00PSF", 0x00000101, key_table_off, data_table_off, len(items))
+            return header + index_blob + key_blob + data_blob
+
+        with tempfile.TemporaryDirectory(prefix="lt_r19_") as td:
+            root = Path(td)
+            data_dir = root / "data"
+            data_dir.mkdir()
+            empty_home = root / "empty_home"
+            empty_home.mkdir()
+
+            # Custom RPCS3 root (only listed in custom_emu_roots.json — no env var, no default OS path)
+            custom_rpcs3 = root / "portable_rpcs3" / "dev_hdd0" / "home" / "00000001"
+            trop_dir = custom_rpcs3 / "trophy" / "NPWR00123_00"
+            save_dir = custom_rpcs3 / "savedata" / "BLUS30443-SLOT0"
+            trop_dir.mkdir(parents=True)
+            save_dir.mkdir(parents=True)
+            (trop_dir / "TROPCONF.SFM").write_text(
+                '<?xml version="1.0"?><trophyconf><title-name>Demon Souls Custom</title-name>'
+                '<trophy id="0" ttype="P" hidden="no"><name>Toughest Soul</name><detail>All trophies</detail></trophy>'
+                '</trophyconf>',
+                encoding="utf-8",
+            )
+            (save_dir / "PARAM.SFO").write_bytes(_build_sfo({"TITLE": "Demon Souls Custom", "TITLE_ID": "BLUS30443"}))
+
+            # Custom shadPS4 root (only listed in custom_emu_roots.json) with PCJS disc serial
+            custom_ps4 = root / "portable_shadps4"
+            ps4_xml = custom_ps4 / "user" / "game_data" / "PCJS66019" / "trophyfiles" / "trophy00" / "Xml"
+            ps4_xml.mkdir(parents=True)
+            (ps4_xml / "TROP.XML").write_text(
+                '<?xml version="1.0"?><trophyconf><title-name>Gravity Rush JP</title-name>'
+                '<trophy id="0" ttype="G" hidden="no" unlocked="true" timestamp="1731000000"><name>Sky Queen</name><detail>Fly</detail></trophy>'
+                '</trophyconf>',
+                encoding="utf-8",
+            )
+
+            es.save_custom_emu_roots(data_dir, [str(custom_rpcs3 / "savedata"), str(custom_ps4)])
+
+            old_rpcs3 = os.environ.pop("CONTINUE_RPCS3_TROPHY_DIR", None)
+            old_ps4 = os.environ.pop("CONTINUE_SHADPS4_TROPHY_DIR", None)
+            old_appdata = os.environ.get("APPDATA")
+            old_local = os.environ.get("LOCALAPPDATA")
+            os.environ["APPDATA"] = str(empty_home / "appdata")
+            os.environ["LOCALAPPDATA"] = str(empty_home / "local")
+            try:
+                with mock.patch.object(lt, "_home_dir", return_value=empty_home), \
+                     mock.patch.object(es, "_home_dir", return_value=empty_home):
+                    # Direct SFO lookup honors data_dir -> custom_emu_roots.json
+                    self.assertEqual(
+                        lt.rpcs3_sfo_title_for_serial("BLUS30443", data_dir=data_dir),
+                        "Demon Souls Custom",
+                    )
+                    # get_trophies with emulator='custom' + PS3 disc serial resolves via custom_emu_roots.json
+                    ps3_res = lt.get_trophies(
+                        data_dir,
+                        2900001901,
+                        shortcut_info={"emulator": "custom", "title_id": "BLUS30443"},
+                        display_name="Несовпадающее Имя",
+                    )
+                    self.assertIsNotNone(ps3_res)
+                    self.assertEqual(ps3_res["source"], "rpcs3")
+                    self.assertEqual(ps3_res["title"], "Demon Souls Custom")
+
+                    # get_trophies with emulator='custom' + PS4 non-CUSA serial (PCJS66019)
+                    ps4_res = lt.get_trophies(
+                        data_dir,
+                        2900001902,
+                        shortcut_info={"emulator": "custom", "title_id": "PCJS66019"},
+                        display_name="Несовпадающее PS4",
+                    )
+                    self.assertIsNotNone(ps4_res)
+                    self.assertEqual(ps4_res["source"], "shadps4")
+                    self.assertEqual(ps4_res["unlocked"], 1)
+            finally:
+                if old_rpcs3 is not None:
+                    os.environ["CONTINUE_RPCS3_TROPHY_DIR"] = old_rpcs3
+                if old_ps4 is not None:
+                    os.environ["CONTINUE_SHADPS4_TROPHY_DIR"] = old_ps4
+                if old_appdata is None:
+                    os.environ.pop("APPDATA", None)
+                else:
+                    os.environ["APPDATA"] = old_appdata
+                if old_local is None:
+                    os.environ.pop("LOCALAPPDATA", None)
+                else:
+                    os.environ["LOCALAPPDATA"] = old_local
+
 
 if __name__ == "__main__":
     unittest.main()

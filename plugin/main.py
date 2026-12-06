@@ -1160,8 +1160,9 @@ class Plugin:
             pass
         if settings.get("universal_steam_facts", True):
             try:
+                ud_dirs = self._shortcut_userdata_dirs()
                 ufacts = await asyncio.get_running_loop().run_in_executor(
-                    None, steam_local_facts.get_facts, appid)
+                    None, lambda: steam_local_facts.get_facts(appid, extra_userdata=ud_dirs))
                 universal = {}
                 if ufacts.get("last_played_ts"):
                     universal["last_played_ts"] = ufacts["last_played_ts"]
@@ -1205,7 +1206,7 @@ class Plugin:
                     if settings.get("universal_screenshot", True):
                         try:
                             shot = await asyncio.get_running_loop().run_in_executor(
-                                None, steam_local_facts.read_latest_screenshot_preview, appid)
+                                None, lambda: steam_local_facts.read_latest_screenshot_preview(appid, extra_userdata=ud_dirs))
                             if shot.get("ok"):
                                 universal["screenshot_data_url"] = shot["data_url"]
                                 universal["screenshot_mtime"] = shot["mtime"]
@@ -1704,8 +1705,9 @@ class Plugin:
         if self._sfw_hidden(appid, settings) or settings.get('universal_steam_facts') is False:
             return {}
         try:
+            ud_dirs = self._shortcut_userdata_dirs()
             facts = await asyncio.get_running_loop().run_in_executor(
-                None, steam_local_facts.get_facts, appid)
+                None, lambda: steam_local_facts.get_facts(appid, extra_userdata=ud_dirs))
             result = {}
             if facts.get("last_played_ts"):
                 result["last_played_ts"] = facts["last_played_ts"]
@@ -1758,8 +1760,9 @@ class Plugin:
         if not settings.get("universal_screenshot", True):
             return {"ok": False, "error": "disabled"}
         try:
+            ud_dirs = self._shortcut_userdata_dirs()
             result = await asyncio.get_running_loop().run_in_executor(
-                None, steam_local_facts.read_latest_screenshot_preview, appid)
+                None, lambda: steam_local_facts.read_latest_screenshot_preview(appid, extra_userdata=ud_dirs))
             settings = await self.get_settings()
             if self._sfw_hidden(appid, settings):
                 return {"ok": False, "error": "sfw_mode"}
@@ -1909,8 +1912,9 @@ class Plugin:
                 return {"ok": False, "error": "sfw_hidden"}
         import save_request_bundle
         try:
+            sr = self._steam_root()
             return await asyncio.get_running_loop().run_in_executor(
-                None, save_request_bundle.collect_bundle, appid)
+                None, lambda: save_request_bundle.collect_bundle(appid, steam_root=sr))
         except ValueError as error:
             return {"ok": False, "error": str(error)}
         except OSError:
