@@ -920,6 +920,50 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
         self.assertTrue(es._is_forbidden_custom_root("/var/mnt/c/Users/" + user_tok))
         self.assertFalse(es._is_forbidden_custom_root("/var/mnt/disk1/Emulation/saves"))
 
+    def test_r19_block_dev_media_trailing_dot_nested_network_and_dot_collapse(self):
+        """Regression (VERIFY-R18 #5): 7 username leak paths + . / .. normalization in forbidden checks and safe_root_label."""
+        import emulator_saves as es
+
+        user_tok = "alice" + "smith"
+        # All 7 confirmed leak cases + IPv6/port file:// + gvfs share=home
+        leak_samples = (
+            "/".join(["", "run", "media", "mmcblk0p1", "Users", user_tok]),
+            "/".join(["", "media", "nvme0n1p1", "Users", user_tok]),
+            "/".join(["", "home", user_tok, "."]),
+            "/".join(["", "var", "home", user_tok, "."]),
+            "file://" + "/".join(["", "Users", user_tok, "."]),
+            "file://[::1]" + "/".join(["", "Users", user_tok, "."]),
+            "file://localhost:8080" + "/".join(["", "Users", user_tok, "."]),
+            "smb://nas.local/" + "/".join(["mnt", "c", "Users", user_tok]),
+            "\\\\" + "\\".join(["nas.local", "mnt", "c", "Users", user_tok]),
+            "/".join(["", "run", "user", "1000", "gvfs", "smb-share:server=nas,share=home", user_tok]),
+        )
+        for sample in leak_samples:
+            lbl = es.safe_root_label(sample)
+            self.assertNotIn("alice", lbl.lower(), f"Username leaked for {sample!r}: {lbl!r}")
+            self.assertIn(lbl, ("user-home", "network-share"), f"Unexpected label for {sample!r}: {lbl!r}")
+
+        # Dot / parent-segment collapse prevents bypassing _is_forbidden_posix_parts / _is_forbidden_unc_parts / _is_forbidden_custom_root
+        self.assertTrue(es._is_forbidden_posix_parts(["home", user_tok, "."]))
+        self.assertTrue(es._is_forbidden_posix_parts(["var", "home", user_tok, "."]))
+        self.assertTrue(es._is_forbidden_posix_parts(["home", user_tok, "saves", ".."]))
+        self.assertTrue(es._is_forbidden_unc_parts(["server", "Users", user_tok, "."]))
+        self.assertTrue(es._is_forbidden_unc_parts(["nas.local", "mnt", "c", "Users", user_tok]))
+        self.assertTrue(es._is_forbidden_custom_root("/".join(["", "run", "media", "mmcblk0p1", "Users", user_tok])))
+        self.assertTrue(es._is_forbidden_custom_root("/".join(["", "media", "nvme0n1p1", "Users", user_tok])))
+        self.assertTrue(es._is_forbidden_custom_root("/".join(["", "home", user_tok, "."])))
+        self.assertTrue(es._is_forbidden_custom_root("/".join(["", "var", "home", user_tok, "."])))
+        self.assertTrue(es._is_forbidden_custom_root("\\\\" + "\\".join(["nas.local", "mnt", "c", "Users", user_tok])))
+        self.assertTrue(es._is_forbidden_custom_root("/".join(["", "run", "user", "1000", "gvfs", "smb-share:server=nas,share=home", user_tok])))
+
+        # Valid nested game save directories under the same mounts remain allowed and return their clean basename
+        ok_block = "/".join(["", "run", "media", "mmcblk0p1", "Users", user_tok, "Emulation"])
+        ok_net = "\\\\" + "\\".join(["nas.local", "mnt", "c", "Users", user_tok, "Emulation"])
+        self.assertFalse(es._is_forbidden_custom_root(ok_block))
+        self.assertFalse(es._is_forbidden_custom_root(ok_net))
+        self.assertEqual(es.safe_root_label(ok_block), "Emulation")
+        self.assertEqual(es.safe_root_label(ok_net), "Emulation")
+
 
 if __name__ == "__main__":
     unittest.main()

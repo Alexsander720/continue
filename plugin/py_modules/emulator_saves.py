@@ -71,26 +71,49 @@ _POSIX_FORBIDDEN_VAR_SUBDIRS = frozenset({"log", "lib", "run", "cache", "spool",
 _HOME_SHARE_NAMES = frozenset({"home", "homes", "users"})
 
 
+def _collapse_dot_segments(segs: list[str]) -> list[str]:
+    """Lexically normalize '.' and '..' path segments without consulting the host OS filesystem."""
+    out: list[str] = []
+    for seg in segs:
+        if not seg or seg == ".":
+            continue
+        if seg == "..":
+            if out:
+                out.pop()
+            continue
+        out.append(seg)
+    return out
+
+
 def _is_forbidden_unc_parts(parts: list[str]) -> bool:
-    if len(parts) < 3:
+    if len(parts) < 2 or parts[0] in (".", "..") or parts[1] in (".", ".."):
+        return True
+    rest = _collapse_dot_segments(parts[2:])
+    norm = [parts[0], parts[1], *rest]
+    if len(norm) < 3:
         return True  # reject bare \\SERVER or \\SERVER\Share root
-    if _WIN_ADMIN_SHARE_RE.match(parts[1]):
+    if _WIN_ADMIN_SHARE_RE.match(norm[1]):
         return True  # reject \\host\C$\..., \\host\ADMIN$\...
-    host_low = parts[0].lower()
+    host_low = norm[0].lower()
     if host_low in ("wsl.localhost", "wsl$"):
-        return _is_forbidden_posix_parts([seg.lower() for seg in parts[2:]])
-    share_low = parts[1].lower()
-    if share_low in _HOME_SHARE_NAMES and len(parts) <= 3:
+        return _is_forbidden_posix_parts([seg.lower() for seg in norm[2:]])
+    share_low = norm[1].lower()
+    if share_low in _HOME_SHARE_NAMES and len(norm) <= 3:
         return True  # reject \\SERVER\Users\<user>, \\SERVER\home\<user>, \\SERVER\homes\<user>
-    sub0 = parts[2].lower()
+    sub0 = norm[2].lower()
     if sub0 in _WIN_FORBIDDEN_SUBTREES:
         return True
-    if sub0 in _HOME_SHARE_NAMES and len(parts) <= 4:
+    if sub0 in _HOME_SHARE_NAMES and len(norm) <= 4:
+        return True
+    if share_low in ("mnt", "media", "run", "var") and _is_forbidden_posix_parts([seg.lower() for seg in norm[1:]]):
+        return True
+    if sub0 in ("mnt", "media", "run", "var") and _is_forbidden_posix_parts([seg.lower() for seg in norm[2:]]):
         return True
     return False
 
 
 def _is_forbidden_posix_parts(rel: list[str]) -> bool:
+    rel = _collapse_dot_segments([seg.lower() for seg in rel])
     if not rel:
         return True
     first = rel[0]
@@ -144,6 +167,8 @@ def _is_forbidden_posix_parts(rel: list[str]) -> bool:
                 after = rel[4:]
                 if len(after) <= 1:
                     return True
+                if re.search(r"(?:^|[,:])share=(?:home|homes|users)(?:,|$)", after[0], re.IGNORECASE) and len(after) <= 2:
+                    return True
                 if after[1] in _POSIX_FORBIDDEN_SUBTREES:
                     return True
                 if after[1] in _HOME_SHARE_NAMES and len(after) <= 3:
@@ -179,14 +204,15 @@ def _is_forbidden_custom_root(p: Path | str) -> bool:
             return True
     elif re.match(r"^Volume\{[^}]+\}(?:[\\/]|$)", raw_norm, flags=re.IGNORECASE):
         parts = [seg for seg in re.split(r"[\\/]+", raw_norm) if seg]
-        if len(parts) < 2:
+        rel = _collapse_dot_segments(parts[1:])
+        if not rel:
             return True
-        sub0 = parts[1].lower()
-        if sub0 in _WIN_FORBIDDEN_SUBTREES or (sub0 in _HOME_SHARE_NAMES and len(parts) <= 3):
+        sub0 = rel[0].lower()
+        if sub0 in _WIN_FORBIDDEN_SUBTREES or (sub0 in _HOME_SHARE_NAMES and len(rel) <= 2):
             return True
     elif re.match(r"^[A-Za-z]:(?:[\\/]|$)", raw_norm):
         parts = [seg.lower() for seg in re.split(r"[\\/]+", raw_norm) if seg]
-        rel = parts[1:]
+        rel = _collapse_dot_segments(parts[1:])
         if not rel:
             return True
         if rel[0] in _WIN_FORBIDDEN_SUBTREES:
@@ -210,14 +236,15 @@ def _is_forbidden_custom_root(p: Path | str) -> bool:
                 return True
         elif re.match(r"^Volume\{[^}]+\}(?:[\\/]|$)", rp_str, flags=re.IGNORECASE):
             rparts = [seg for seg in re.split(r"[\\/]+", rp_str) if seg]
-            if len(rparts) < 2:
+            rrel = _collapse_dot_segments(rparts[1:])
+            if not rrel:
                 return True
-            rsub0 = rparts[1].lower()
-            if rsub0 in _WIN_FORBIDDEN_SUBTREES or (rsub0 in _HOME_SHARE_NAMES and len(rparts) <= 3):
+            rsub0 = rrel[0].lower()
+            if rsub0 in _WIN_FORBIDDEN_SUBTREES or (rsub0 in _HOME_SHARE_NAMES and len(rrel) <= 2):
                 return True
         elif re.match(r"^[A-Za-z]:(?:[\\/]|$)", rp_str):
             rparts = [seg.lower() for seg in re.split(r"[\\/]+", rp_str) if seg]
-            rrel = rparts[1:]
+            rrel = _collapse_dot_segments(rparts[1:])
             if not rrel or rrel[0] in _WIN_FORBIDDEN_SUBTREES or (rrel[0] in _HOME_SHARE_NAMES and len(rrel) <= 2):
                 return True
         elif rp_str.startswith("/"):
@@ -229,6 +256,37 @@ def _is_forbidden_custom_root(p: Path | str) -> bool:
     return False
 
 
+def _safe_network_parts_label(parts: list[str]) -> str:
+    """Privacy-safe label for [host, share, *rest] from UNC, file://host/..., or smb://... URIs."""
+    if not parts:
+        return "network-share"
+    if parts[0].lower() in ("wsl.localhost", "wsl$"):
+        if len(parts) < 3:
+            return "root"
+        rest_wsl = _collapse_dot_segments(parts[2:])
+        return safe_root_label("/" + "/".join(rest_wsl)) if rest_wsl else "root"
+    if len(parts) < 2 or parts[0] in (".", "..") or parts[1] in (".", ".."):
+        return "network-share"
+    rest = _collapse_dot_segments(parts[2:])
+    norm = [parts[0], parts[1], *rest]
+    if len(norm) < 3:
+        return "network-share"
+    if norm[1].lower() in _HOME_SHARE_NAMES and len(norm) <= 3:
+        return "network-share"
+    if norm[2].lower() in _HOME_SHARE_NAMES and len(norm) <= 4:
+        return "network-share"
+    # Delegate share+subpath (and subpath) to POSIX label rules so /mnt/c/Users/<user> etc. never leak usernames
+    for sub in (norm[1:], norm[2:]):
+        if sub and sub[0].lower() in ("mnt", "media", "run", "var", "home", "homes", "users"):
+            delegated = safe_root_label("/" + "/".join(sub))
+            if delegated in ("user-home", "media", "root", "network-share"):
+                return "network-share"
+    tail = norm[-1]
+    if _GVFS_SHARE_RE.search(tail):
+        return "network-share"
+    return tail
+
+
 def safe_root_label(p: Path | str) -> str:
     """Return a privacy-safe basename for a root folder, never exposing full/UNC/URI/gvfs/kio-fuse/username paths."""
     from urllib.parse import unquote
@@ -236,78 +294,54 @@ def safe_root_label(p: Path | str) -> str:
     if _ANY_URI_RE.match(raw):
         raw = unquote(re.sub(r"[?#].*$", "", raw))
     low = raw.lower()
-    if low.startswith("file:///"):
-        rest = raw[8:]
-        raw = rest if re.match(r"^[A-Za-z]:(?:[\\/]|$)", rest) else ("/" + rest.lstrip("/"))
-    elif low.startswith("file://localhost/"):
-        rest = raw[17:]
-        raw = rest if re.match(r"^[A-Za-z]:(?:[\\/]|$)", rest) else ("/" + rest.lstrip("/"))
-    elif low.startswith("file://127.0.0.1/"):
-        rest = raw[17:]
+    m_local_file = re.match(r"^file://(?:\[::1\]|localhost|127\.0\.0\.1)?(?::\d+)?/(.*)$", raw, flags=re.IGNORECASE)
+    if m_local_file:
+        rest = m_local_file.group(1)
         raw = rest if re.match(r"^[A-Za-z]:(?:[\\/]|$)", rest) else ("/" + rest.lstrip("/"))
     elif low.startswith("file://"):
         rest = raw[7:]
         parts = [seg for seg in re.split(r"[\\/]+", rest) if seg]
-        if parts and parts[0].lower() in ("wsl.localhost", "wsl$"):
-            if len(parts) < 3:
-                return "root"
-            return safe_root_label("/" + "/".join(parts[2:]))
-        if len(parts) < 3:
-            return "network-share"
-        if parts[1].lower() in _HOME_SHARE_NAMES and len(parts) <= 3:
-            return "network-share"
-        if parts[2].lower() in _HOME_SHARE_NAMES and len(parts) <= 4:
-            return "network-share"
-        return parts[-1]
+        return _safe_network_parts_label(parts)
     elif _NET_URI_RE.match(raw):
         rest = _NET_URI_RE.sub("", raw)
         parts = [seg for seg in re.split(r"[\\/]+", rest) if seg]
-        # parts[0] = server/user@host, parts[1] = share or 'home', parts[2+] = subfolder(s)
-        if len(parts) < 3:
-            return "network-share"
-        if parts[1].lower() in _HOME_SHARE_NAMES and len(parts) <= 3:
-            return "network-share"
-        if parts[2].lower() in _HOME_SHARE_NAMES and len(parts) <= 4:
-            return "network-share"
-        return parts[-1]
+        return _safe_network_parts_label(parts)
     # Normalize Windows extended-length prefixes (\\?\UNC\..., \\.\UNC\..., \\?\C:\...)
     raw_norm = re.sub(r"^(?:\\\\|//)[?.][\\/]UNC[\\/]", r"\\\\", raw, flags=re.IGNORECASE)
     if raw_norm == raw:
         raw_norm = re.sub(r"^(?:\\\\|//)[?.][\\/]", "", raw)
     if raw_norm.startswith("\\\\") or raw_norm.startswith("//"):
         parts = [seg for seg in re.split(r"[\\/]+", raw_norm) if seg]
-        # WSL UNC (\\wsl.localhost\Distro\...) -> delegate to POSIX label rules
-        if len(parts) >= 3 and parts[0].lower() in ("wsl.localhost", "wsl$"):
-            return safe_root_label("/" + "/".join(parts[2:]))
-        # parts[0] = server, parts[1] = share, parts[2+] = subfolder(s)
-        if len(parts) < 3:
-            return "network-share"
-        if parts[1].lower() in _HOME_SHARE_NAMES and len(parts) <= 3:
-            return "network-share"
-        if parts[2].lower() in _HOME_SHARE_NAMES and len(parts) <= 4:
-            return "network-share"
-        return parts[-1]
+        return _safe_network_parts_label(parts)
     if re.match(r"^Volume\{[^}]+\}(?:[\\/]|$)", raw_norm, flags=re.IGNORECASE):
         parts = [seg for seg in re.split(r"[\\/]+", raw_norm) if seg]
-        if len(parts) < 2:
+        rel = _collapse_dot_segments(parts[1:])
+        if not rel:
             return "volume"
-        if parts[1].lower() in _HOME_SHARE_NAMES and len(parts) <= 3:
+        if rel[0].lower() in _HOME_SHARE_NAMES and len(rel) <= 2:
             return "user-home"
-        return parts[-1]
+        return rel[-1]
     if re.match(r"^[A-Za-z]:(?:[\\/]|$)", raw_norm):
         parts = [seg for seg in re.split(r"[\\/]+", raw_norm) if seg]
-        if len(parts) < 2:
+        rel = _collapse_dot_segments(parts[1:])
+        if not rel:
             return parts[0].upper()
-        if parts[1].lower() in _HOME_SHARE_NAMES and len(parts) == 3:
+        if rel[0].lower() in _HOME_SHARE_NAMES and len(rel) == 2:
             return "user-home"
-        return parts[-1]
-    segs = [seg for seg in re.split(r"[\\/]+", raw_norm) if seg]
+        return rel[-1]
+    segs = _collapse_dot_segments([seg for seg in re.split(r"[\\/]+", raw_norm) if seg])
+    if not segs:
+        return "root"
     for idx, seg in enumerate(segs):
         if seg.lower() == "gvfs":
             after = segs[idx + 1:]  # [mount_token, *rest]
             if len(after) <= 1:
                 return "network-share"
+            if re.search(r"(?:^|[,:])share=(?:home|homes|users)(?:,|$)", after[0], re.IGNORECASE) and len(after) <= 2:
+                return "network-share"
             if after[1].lower() in _HOME_SHARE_NAMES and len(after) <= 3:
+                return "network-share"
+            if after[1].lower() in ("mnt", "media", "run", "var") and safe_root_label("/" + "/".join(after[1:])) in ("user-home", "media", "root", "network-share"):
                 return "network-share"
             return after[-1]
         if _KIO_FUSE_RE.match(seg):
@@ -315,6 +349,8 @@ def safe_root_label(p: Path | str) -> str:
             if len(after) <= 3:
                 return "network-share"
             if after[2].lower() in _HOME_SHARE_NAMES and len(after) <= 4:
+                return "network-share"
+            if after[2].lower() in ("mnt", "media", "run", "var") and safe_root_label("/" + "/".join(after[2:])) in ("user-home", "media", "root", "network-share"):
                 return "network-share"
             return after[-1]
     if len(segs) == 2 and segs[0].lower() in _HOME_SHARE_NAMES:
@@ -329,20 +365,18 @@ def safe_root_label(p: Path | str) -> str:
         return "media"
     if len(segs) == 3 and segs[0].lower() == "run" and segs[1].lower() == "media" and not _BLOCK_DEV_RE.match(segs[2]):
         return "media"
+    if len(segs) == 4 and segs[0].lower() == "media" and _BLOCK_DEV_RE.match(segs[1]) and segs[2].lower() in _HOME_SHARE_NAMES:
+        return "user-home"
+    if len(segs) == 5 and segs[0].lower() == "run" and segs[1].lower() == "media" and _BLOCK_DEV_RE.match(segs[2]) and segs[3].lower() in _HOME_SHARE_NAMES:
+        return "user-home"
     if len(segs) == 5 and segs[0].lower() == "media" and segs[3].lower() in _HOME_SHARE_NAMES:
         return "user-home"
     if len(segs) == 6 and segs[0].lower() == "run" and segs[1].lower() == "media" and segs[4].lower() in _HOME_SHARE_NAMES:
         return "user-home"
-    path_obj = Path(raw_norm)
-    name = path_obj.name
-    if name:
-        if _GVFS_SHARE_RE.search(name):
-            return "network-share"
-        return name
-    drive = path_obj.drive
-    if drive and len(drive) == 2 and drive[1] == ":":
-        return drive.upper()
-    return "root"
+    tail = segs[-1]
+    if _GVFS_SHARE_RE.search(tail):
+        return "network-share"
+    return tail
 
 
 def _emu_display_name(emulator: str) -> str:
