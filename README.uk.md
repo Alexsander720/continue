@@ -16,7 +16,7 @@
 
 Continue? перетворює статичну сторінку гри на **Steam Deck** (Decky Loader) та у **Windows Big Picture** на живий титульний екран: за логотипом грає твій запис Steam Game Recording або трейлер, а картка офлайн читає останнє збереження й показує розділ, локацію, мету та зібрані предмети.
 
-[Встановлення на Steam Deck](docs/install-deck.uk.md) · [Встановлення на Windows ПК](docs/install-pc.uk.md) · [Linux Desktop (експериментально)](docs/install-linux.md) · [Швидке встановлення](docs/quick-install.uk.md) · [Останній реліз (`v0.1.7`)](https://github.com/Alexsander720/continue/releases/latest) · [Інтерактивне демо на сайті](https://alexsander720.github.io/continue/)
+[Встановлення на Steam Deck](docs/install-deck.uk.md) · [Встановлення на Windows ПК](docs/install-pc.uk.md) · [Linux Desktop (експериментально)](docs/install-linux.md) · [Швидке встановлення](docs/quick-install.uk.md) · [Останній реліз (`v0.2.0`)](https://github.com/Alexsander720/continue/releases/latest) · [Інтерактивне демо на сайті](https://alexsander720.github.io/continue/)
 
 > **Хочеш додати свою гру?** Надішли 2–4 збереження з одного проходження в [GitHub Discussions](https://github.com/Alexsander720/continue/discussions) або створи читач сам (вручну чи за допомогою ШІ) за [гайдом за 15 хвилин](docs/add-a-game.md).
 
@@ -121,7 +121,7 @@ Steam показує, яка гра в тебе є і коли ти її зап�
 
 Поля нижче взято із зафіксованих golden-еталонів. Відсутні у фікстурі значення не вигадуються.
 
-У дереві v0.2.0: **37 вбудованих читачів + необов’язкова TEKKEN 8 (Wavu) + Community JSON readers (6 стартових шаблонів на 7 мовах) + Universal Card для будь-якої гри Steam**. Нотатки Resume, налаштування полів картки та нагадування про керування доступні для будь-якої гри.
+У релізі `v0.2.0`: **37 вбудованих читачів + необов’язкова TEKKEN 8 (Wavu) + Community JSON readers (6 стартових шаблонів на 7 мовах) + Universal Card для КОЖНОЇ гри Steam** (**Універсальний радар сейвів, авто-читач без коду та read-only бекап-ZIP**, **Журнал проходження на 12 сесій + нагадування перерви і темп сюжету HLTB**, нотатки Resume, налаштування полів картки, офлайн-керування Steam Input, живі трофеї та опційний **плавний запуск у стилі PS5** на Windows).
 
 |   | Гра | Доведені поля в golden-еталонах |
 | :-: |---|---|
@@ -180,11 +180,11 @@ Alice: Madness Returns не зареєстрована: наявні матер�
 
 ## Встановлення, оновлення та видалення
 
-**Steam Deck:** завантаж `continue-deck-0.1.7.zip` і відповідний `.sha256` із [останнього релізу](https://github.com/Alexsander720/continue/releases/latest) (або запусти інсталятор в 1 команду `bash deck/install_deck.sh` / ярлик `deck/Install-Continue.desktop` у Desktop Mode — перевіряє SHA-256, захищений від zip-slip/симлінків, робить атомарний відкат і перезапускає `plugin_loader.service`). ZIP не потрібно розпаковувати вручну при встановленні через Decky. Continue? поширюється напряму через GitHub Releases, а не через магазин Decky (правила магазину не приймають плагіни з ШІ-кодом; подробиці у [нотатці про Decky Store](docs/decky-store-checklist.md)). Встанови ZIP або пряме посилання на цей файл через **Decky → Налаштування → Розробник → Встановити з URL/ZIP**. Під час поширення релізу контрольна сума має бути поруч із ZIP. Встановлення, відновлення, оновлення й видалення описано в [інструкції для Steam Deck](docs/install-deck.uk.md).
+**Steam Deck:** завантаж `continue-deck-0.2.0.zip` і відповідний `.sha256` із [останнього релізу](https://github.com/Alexsander720/continue/releases/latest) (або запусти інсталятор в 1 команду `bash deck/install_deck.sh` / ярлик `deck/Install-Continue.desktop` у Desktop Mode — перевіряє SHA-256, захищений від zip-slip/симлінків, робить атомарний відкат і перезапускає `plugin_loader.service`). ZIP не потрібно розпаковувати вручну при встановленні через Decky. Continue? поширюється напряму через GitHub Releases, а не через магазин Decky (правила магазину не приймають плагіни з ШІ-кодом; подробиці у [нотатці про Decky Store](docs/decky-store-checklist.md)). Встанови ZIP або пряме посилання на цей файл через **Decky → Налаштування → Розробник → Встановити з URL/ZIP**. Під час поширення релізу контрольна сума має бути поруч із ZIP. Встановлення, відновлення, оновлення й видалення описано в [інструкції для Steam Deck](docs/install-deck.uk.md).
 
 У списку плагінів Decky назва — **Continue** (Decky не завантажує назви з `?`); у самому інтерфейсі — **Continue?**.
 
-**Windows / Big Picture:** ПК-пакет випущено як `continue-pc-0.1.7.zip` (разом із `.sha256`) в [останньому релізі](https://github.com/Alexsander720/continue/releases/latest). Для Steam Deck випускається окремий пакет `continue-deck-0.1.7.zip`. Потрібен Steam із увімкненим локальним налагоджувальним портом (`127.0.0.1:8080`, це робить `setup.cmd` за твоєю згодою). Подробиці, перевірка статусу, відкат і видалення — в [інструкції для ПК](docs/install-pc.uk.md) та [шпаргалці швидкого встановлення](docs/quick-install.uk.md), чесні обмеження альфи — у [розділі запитань](#faq).
+**Windows / Big Picture:** ПК-пакет випущено як `continue-pc-0.2.0.zip` (разом із `.sha256`) в [останньому релізі](https://github.com/Alexsander720/continue/releases/latest). Для Steam Deck випускається окремий пакет `continue-deck-0.2.0.zip`. Потрібен Steam із увімкненим локальним налагоджувальним портом (`127.0.0.1:8080`, це робить `setup.cmd` за твоєю згодою). Подробиці, перевірка статусу, відкат і видалення — в [інструкції для ПК](docs/install-pc.uk.md) та [шпаргалці швидкого встановлення](docs/quick-install.uk.md), чесні обмеження альфи — у [розділі запитань](#faq).
 
 <a id="sync"></a>
 
@@ -295,7 +295,7 @@ python tools/preview.py
 <details>
 <summary><b>Можна вже встановити Continue?</b></summary>
 
-Так. Для Steam Deck завантаж `continue-deck-0.1.7.zip` з [останнього релізу](https://github.com/Alexsander720/continue/releases/latest) і дотримуйся [інструкції для Steam Deck](docs/install-deck.uk.md). Для Windows / Big Picture завантаж `continue-pc-0.1.7.zip` із того самого [останнього релізу](https://github.com/Alexsander720/continue/releases/latest) і скористайся [інструкцією для ПК](docs/install-pc.uk.md) або [шпаргалкою швидкого встановлення](docs/quick-install.uk.md). Чесні обмеження альфи: ПК-версія перевірена на Windows 11 на машині автора та в автотестах, але на чистій Windows 10/ARM64 і з різними антивірусами поки не перевірялася. Якщо Python 3.10+ немає, `setup.cmd` завантажить офіційний embeddable Python у профіль користувача; він же за згодою вмикає локальний налагоджувальний порт Steam, SmartScreen може попереджати про непідписані скрипти, а YouTube іноді тимчасово обмежує запити з домашнього IP.
+Так. Для Steam Deck завантаж `continue-deck-0.2.0.zip` з [останнього релізу](https://github.com/Alexsander720/continue/releases/latest) і дотримуйся [інструкції для Steam Deck](docs/install-deck.uk.md). Для Windows / Big Picture завантаж `continue-pc-0.2.0.zip` із того самого [останнього релізу](https://github.com/Alexsander720/continue/releases/latest) і скористайся [інструкцією для ПК](docs/install-pc.uk.md) або [шпаргалкою швидкого встановлення](docs/quick-install.uk.md). Чесні обмеження альфи: ПК-версія перевірена на Windows 11 на машині автора та в автотестах, але на чистій Windows 10/ARM64 і з різними антивірусами поки не перевірялася. Якщо Python 3.10+ немає, `setup.cmd` завантажить офіційний embeddable Python у профіль користувача; він же за згодою вмикає локальний налагоджувальний порт Steam, SmartScreen може попереджати про непідписані скрипти, а YouTube іноді тимчасово обмежує запити з домашнього IP.
 
 </details>
 

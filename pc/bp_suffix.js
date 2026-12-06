@@ -335,8 +335,104 @@ function patchPcVisuals() {
     return fn.call(this, type, props, key);
   });
 }
+function _pcEncodeCanvasBmp24(cv) {
+  const w = cv.width, h = cv.height;
+  const ctx = cv.getContext('2d');
+  if (!ctx || w < 16 || h < 16) return null;
+  const rgba = ctx.getImageData(0, 0, w, h).data;
+  const stride = ((w * 3 + 3) & ~3);
+  const imgSize = stride * h;
+  const buf = new ArrayBuffer(54 + imgSize);
+  const dv = new DataView(buf);
+  const u8 = new Uint8Array(buf);
+  dv.setUint8(0, 0x42); dv.setUint8(1, 0x4D);
+  dv.setUint32(2, 54 + imgSize, true);
+  dv.setUint32(10, 54, true);
+  dv.setUint32(14, 40, true);
+  dv.setInt32(18, w, true);
+  dv.setInt32(22, h, true);
+  dv.setUint16(26, 1, true);
+  dv.setUint16(28, 24, true);
+  dv.setUint32(34, imgSize, true);
+  for (let y = 0; y < h; y++) {
+    const srcRow = (h - 1 - y) * w * 4;
+    let dst = 54 + y * stride;
+    for (let x = 0; x < w; x++) {
+      const s = srcRow + x * 4;
+      u8[dst++] = rgba[s + 2];
+      u8[dst++] = rgba[s + 1];
+      u8[dst++] = rgba[s];
+    }
+  }
+  let bin = '';
+  for (let i = 0; i < u8.length; i += 8192) bin += String.fromCharCode(...u8.subarray(i, i + 8192));
+  return btoa(bin);
+}
+function _pcCaptureStageBmpB64(doc) {
+  try {
+    const root = doc?.querySelector?.('.gh-root');
+    const src = root?.querySelector('video.gh-bg') || root?.querySelector('img.gh-bg');
+    if (!src) return null;
+    const sw = src.videoWidth || src.naturalWidth || 0;
+    const sh = src.videoHeight || src.naturalHeight || 0;
+    if (sw < 32 || sh < 32) return null;
+    const cv = doc.createElement('canvas');
+    cv.width = 640; cv.height = 360;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return null;
+    const sr = sw / sh, tr = 640 / 360;
+    let sx = 0, sy = 0, cw = sw, ch = sh;
+    if (sr > tr) { cw = sh * tr; sx = (sw - cw) * 0.5; }
+    else { ch = sw / tr; sy = (sh - ch) * 0.5; }
+    ctx.drawImage(src, sx, sy, cw, ch, 0, 0, 640, 360);
+    return _pcEncodeCanvasBmp24(cv);
+  } catch { return null; }
+}
+function patchLaunchCurtain() {
+  let lastTrigger = 0;
+  const onClick = (ev) => {
+    try {
+      if (!pluginSettings || pluginSettings.launch_curtain !== true) return;
+      const now = Date.now();
+      if (now - lastTrigger < 3500) return;
+      const aid = currentAppId();
+      if (!aid) return;
+      const btn = ev.target?.closest?.('button, [role="button"], .Focusable');
+      if (!btn) return;
+      const txt = String(btn.textContent || '').trim().toLowerCase();
+      if (!txt || txt.length > 40) return;
+      const isPlay = txt === String(t('pc_continue') || '').toLowerCase()
+        || /^(play|играть|грати|spielen|jugar|jogar|开始游戏|continue|продолжить|продовжити)$/i.test(txt);
+      if (!isPlay) return;
+      lastTrigger = now;
+      const doc = btn.ownerDocument || uiDocument();
+      const title = window.appStore?.GetAppOverviewByAppID?.(aid)?.display_name || '';
+      const bmp_b64 = _pcCaptureStageBmpB64(doc);
+      fetch(DATA + 'api/launch_curtain', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ appid: aid, title, bmp_b64 }),
+      }).catch(() => {});
+    } catch {}
+  };
+  const docs = new Set();
+  const attach = () => {
+    const d = uiDocument();
+    if (d && typeof d.addEventListener === 'function' && !docs.has(d)) {
+      d.addEventListener('click', onClick, true);
+      docs.add(d);
+    }
+  };
+  attach();
+  const timer = setInterval(attach, 2500);
+  return () => {
+    clearInterval(timer);
+    for (const d of docs) { try { d.removeEventListener?.('click', onClick, true); } catch {} }
+    docs.clear();
+  };
+}
 try { window.__ghPC?.unload?.(PcPage); } catch (error) { log('unload', error); }
-const __stopTab = patchLibraryDefaultTab(), __stopPage = patchAppPagePC(), __stopButtons = patchAppButtons(), __stopVisuals = patchPcVisuals(), __stopBattery = patchPadBattery(), __stopLaunchNotice = ensureLaunchNoticeHidden(), __stopTrophyPoller = startTrophyToastPoller();
+const __stopTab = patchLibraryDefaultTab(), __stopPage = patchAppPagePC(), __stopButtons = patchAppButtons(), __stopVisuals = patchPcVisuals(), __stopBattery = patchPadBattery(), __stopLaunchNotice = ensureLaunchNoticeHidden(), __stopTrophyPoller = startTrophyToastPoller(), __stopLaunchCurtain = patchLaunchCurtain();
 ensureGlobalStyle();
 const __pcGlyphSettingsChanged=(s)=>{
   pcRefreshControllerGlyphs();
@@ -371,7 +467,7 @@ window.__ghPC = {
     __ghGlobalStyle?.remove();
     for (const [node, original] of __pcOriginalLabels) { if (node.textContent === t('pc_continue')) node.textContent = original; }
     __pcOriginalLabels.clear();
-    __stopTrophyPoller(); __stopLaunchNotice(); __stopBattery(); __stopButtons(); __stopPage(); __stopTab();
+    __stopLaunchCurtain(); __stopTrophyPoller(); __stopLaunchNotice(); __stopBattery(); __stopButtons(); __stopPage(); __stopTab();
     if (next) __ghSwap.forEach(update => update(next));
     __ghPending.forEach(p => p.reject(new Error('Continue? unloaded'))); __ghPending.clear();
     return next ? Promise.resolve(true) : restorePcStartupMovie();

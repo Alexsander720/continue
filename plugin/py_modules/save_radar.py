@@ -1,0 +1,1021 @@
+"""Universal Save Radar, Zero-Code Auto-Reader Discovery & Read-Only Save Backup ZIP.
+
+Works offline for ANY Steam game using Steam's own ``remotecache.vdf`` metadata and
+``userdata/<uid>/<appid>/remote/`` files — pure Python stdlib only, strictly read-only
+on game saves and Steam directories, with Microsoft Name Surrogate (0x20000000)
+symlink/junction guards and bounded memory/file caps.
+
+Privacy contract:
+- Never returns or logs OS usernames, SteamIDs, or absolute filesystem paths.
+- Never stores raw save bytes in ``DATA/save_radar.json`` — only bounded scalar
+  field snapshots (max 200 fields/game, max 256 games LRU) for cross-session diffing.
+- Save Backup ZIPs are strictly read-only copies written atomically to Desktop/Downloads
+  with a sanitized ``backup-manifest.json`` (relative names only).
+"""
+from __future__ import annotations
+
+import configparser
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import stat
+import sys
+import tempfile
+import threading
+import time
+import zipfile
+from pathlib import Path
+from typing import Any, Optional
+
+import community_readers
+import profile_sync
+import steam_local_facts
+from ddsaves import _common
+from ddsaves._engines import bounded_read_bytes
+from non_steam_resolver import _is_unsafe_path
+from sfw import valid_appid
+
+_MAX_VDF_BYTES = 2 * 1024 * 1024
+_MAX_SAVE_BYTES = 16 * 1024 * 1024
+_MAX_STORE_BYTES = 2 * 1024 * 1024
+_MAX_STORE_GAMES = 256
+_MAX_FIELDS_PER_GAME = 200
+_MAX_FLAT_KEYS = 10_000
+_MAX_DISCOVERED = 8
+_MAX_BACKUP_FILES = 64
+_MAX_BACKUP_TOTAL_BYTES = 64 * 1024 * 1024
+_MAX_VAL_CHARS = 96
+_LOCK = threading.Lock()
+
+_CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
+_SAFE_ID_RE = re.compile(r"[^a-z0-9_]+")
+_VDF_TOK_RE = re.compile(r'"((?:[^"\\]|\\.)*)"|([{}])')
+
+_SKIP_EXTS = frozenset({
+    ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".ico", ".dds",
+    ".mp4", ".webm", ".mkv", ".wav", ".ogg", ".mp3", ".log", ".tmp",
+    ".bak", ".old", ".lock", ".lck", ".vdf", ".exe", ".dll", ".so",
+})
+_SKIP_NAMES = frozenset({
+    "steam_autocloud.vdf", "remotecache.vdf", "options.ini", "options.json",
+    "settings.ini", "settings.json", "config.ini", "config.json", "video.cfg",
+    "graphics.ini", "graphics.json", "audio.ini", "input.ini", "keybinds.json",
+    "user_settings.json", "prefs.json", "preferences.json",
+})
+_NOISE_KEY_RE = re.compile(
+    r"(?:steam|user_?id|account|token|secret|pass|email|guid|uuid|checksum|crc|hash|"
+    r"timestamp|last_?save|save_?time|date|version|build|window|width|height|screen|"
+    r"resolution|fullscreen|vsync|volume|audio|music|sfx|bright|gamma|fov|mouse|"
+    r"sensitiv|invert|keybind|gamepad|lang|locale|camera|pos_?[xyz]|rot_?[xyz]|quat)",
+    re.I,
+)
+_PLACE_HINTS = ("zone", "area", "region", "location", "map", "room", "scene", "world", "place", "biome", "stage")
+_CHAPTER_HINTS = ("chapter", "act", "episode", "mission_name", "arc")
+_OBJ_HINTS = ("quest", "objective", "mission", "task", "goal")
+
+_KNOWN_LABELS: dict[str, tuple[str, dict[str, str]]] = {
+    "level":     ("level",  {"en": "Level",     "ru": "Уровень",    "uk": "Рівень",     "de": "Stufe",       "es": "Nivel",      "pt-br": "Nível",      "zh-cn": "等级"}),
+    "chapter":   ("book",   {"en": "Chapter",   "ru": "Глава",      "uk": "Розділ",     "de": "Kapitel",     "es": "Capítulo",   "pt-br": "Capítulo",   "zh-cn": "章节"}),
+    "act":       ("book",   {"en": "Act",       "ru": "Акт",        "uk": "Акт",        "de": "Akt",         "es": "Acto",       "pt-br": "Ato",        "zh-cn": "幕"}),
+    "day":       ("clock",  {"en": "Day",       "ru": "День",       "uk": "День",       "de": "Tag",         "es": "Día",        "pt-br": "Dia",        "zh-cn": "天数"}),
+    "gold":      ("gem",    {"en": "Gold",      "ru": "Золото",     "uk": "Золото",     "de": "Gold",        "es": "Oro",        "pt-br": "Ouro",       "zh-cn": "金币"}),
+    "money":     ("gem",    {"en": "Money",     "ru": "Деньги",     "uk": "Гроші",      "de": "Geld",        "es": "Dinero",     "pt-br": "Dinheiro",   "zh-cn": "金钱"}),
+    "coins":     ("gem",    {"en": "Coins",     "ru": "Монеты",     "uk": "Монети",     "de": "Münzen",      "es": "Monedas",    "pt-br": "Moedas",     "zh-cn": "硬币"}),
+    "souls":     ("star",   {"en": "Souls",     "ru": "Души",       "uk": "Душі",       "de": "Seelen",      "es": "Almas",      "pt-br": "Almas",      "zh-cn": "灵魂"}),
+    "xp":        ("trend",  {"en": "XP",        "ru": "Опыт",       "uk": "Досвід",     "de": "EP",          "es": "EXP",        "pt-br": "EXP",        "zh-cn": "经验"}),
+    "kills":     ("sword",  {"en": "Kills",     "ru": "Убийства",   "uk": "Вбивства",   "de": "Kills",       "es": "Bajas",      "pt-br": "Abates",     "zh-cn": "击杀"}),
+    "deaths":    ("skull",  {"en": "Deaths",    "ru": "Смертей",    "uk": "Смертей",    "de": "Tode",        "es": "Muertes",    "pt-br": "Mortes",     "zh-cn": "死亡次数"}),
+    "health":    ("heart",  {"en": "Health",    "ru": "Здоровье",   "uk": "Здоров'я",   "de": "Gesundheit",  "es": "Salud",      "pt-br": "Saúde",      "zh-cn": "生命"}),
+    "hp":        ("heart",  {"en": "HP",        "ru": "Здоровье",   "uk": "Здоров'я",   "de": "LP",          "es": "PS",         "pt-br": "PV",         "zh-cn": "生命值"}),
+    "score":     ("star",   {"en": "Score",     "ru": "Счёт",       "uk": "Рахунок",    "de": "Punkte",      "es": "Puntuación", "pt-br": "Pontuação",  "zh-cn": "得分"}),
+    "rank":      ("badge",  {"en": "Rank",      "ru": "Ранг",       "uk": "Ранг",       "de": "Rang",        "es": "Rango",      "pt-br": "Ranque",     "zh-cn": "段位"}),
+    "floor":     ("flag",   {"en": "Floor",     "ru": "Этаж",       "uk": "Поверх",     "de": "Etage",       "es": "Piso",       "pt-br": "Andar",      "zh-cn": "层数"}),
+    "wave":      ("flag",   {"en": "Wave",      "ru": "Волна",      "uk": "Хвиля",      "de": "Welle",       "es": "Oleada",     "pt-br": "Onda",       "zh-cn": "波次"}),
+    "stars":     ("star",   {"en": "Stars",     "ru": "Звёзды",     "uk": "Зірки",      "de": "Sterne",      "es": "Estrellas",  "pt-br": "Estrelas",   "zh-cn": "星星"}),
+    "gems":      ("gem",    {"en": "Gems",      "ru": "Кристаллы",  "uk": "Кристали",   "de": "Edelsteine",  "es": "Gemas",      "pt-br": "Gemas",      "zh-cn": "宝石"}),
+    "stage":     ("flag",   {"en": "Stage",     "ru": "Этап",       "uk": "Етап",       "de": "Abschnitt",   "es": "Fase",       "pt-br": "Fase",       "zh-cn": "关卡"}),
+    "area":      ("flag",   {"en": "Area",      "ru": "Локация",    "uk": "Локація",    "de": "Gebiet",      "es": "Zona",       "pt-br": "Área",       "zh-cn": "区域"}),
+    "location":  ("flag",   {"en": "Location",  "ru": "Локация",    "uk": "Локація",    "de": "Ort",         "es": "Ubicación",  "pt-br": "Local",      "zh-cn": "位置"}),
+    "quest":     ("scroll", {"en": "Quest",     "ru": "Задание",    "uk": "Завдання",   "de": "Quest",       "es": "Misión",     "pt-br": "Missão",     "zh-cn": "任务"}),
+    "mission":   ("scroll", {"en": "Mission",   "ru": "Миссия",     "uk": "Місія",      "de": "Mission",     "es": "Misión",     "pt-br": "Missão",     "zh-cn": "任务"}),
+    "objective": ("target", {"en": "Objective", "ru": "Цель",       "uk": "Ціль",       "de": "Ziel",        "es": "Objetivo",   "pt-br": "Objetivo",   "zh-cn": "目标"}),
+}
+
+# Steam Cloud root id -> community_readers root token (when directly supported)
+_STEAM_ROOT_TO_COMMUNITY: dict[int, str] = {
+    0: "remote",
+    2: "documents",
+    3: "localappdata",
+    4: "appdata",
+    5: "saved_games",
+    9: "linux_data",
+    10: "linux_data",
+}
+
+
+def _clean_text(value: Any, limit: int = _MAX_VAL_CHARS) -> str:
+    if not isinstance(value, str):
+        return ""
+    return _CTRL_RE.sub("", value).strip()[:limit]
+
+
+def _normalize_rel_path(raw: str) -> Optional[str]:
+    if not isinstance(raw, str):
+        return None
+    s = raw.replace("\\", "/").strip().lstrip("/")
+    if not s or len(s) > 512:
+        return None
+    parts = [p for p in s.split("/") if p]
+    if not parts or len(parts) > 24:
+        return None
+    for part in parts:
+        if part in (".", "..") or part.endswith((" ", ".")):
+            return None
+        if re.search(r'[\\:*?"<>|\x00-\x1f\x7f]', part):
+            return None
+        if re.fullmatch(r"(?i:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?", part):
+            return None
+    return "/".join(parts)
+
+
+def _is_save_candidate_name(rel_path: str) -> bool:
+    base = rel_path.rsplit("/", 1)[-1].lower()
+    if not base or base in _SKIP_NAMES or base.startswith("."):
+        return False
+    ext = Path(base).suffix.lower()
+    if ext in _SKIP_EXTS:
+        return False
+    return True
+
+
+def _parse_vdf_dict(text: str) -> dict[str, Any]:
+    """Minimal iterative Valve KeyValues parser (bounded, non-recursive)."""
+    tokens: list[tuple[str, str]] = []
+    for m in _VDF_TOK_RE.finditer(text):
+        if m.group(1) is not None:
+            raw = m.group(1).replace("\\\\", "\\").replace('\\"', '"')
+            tokens.append(("str", raw))
+        else:
+            tokens.append(("brace", m.group(2)))
+    root: dict[str, Any] = {}
+    stack: list[dict[str, Any]] = [root]
+    i = 0
+    n = len(tokens)
+    while i < n:
+        kind, val = tokens[i]
+        if kind == "brace":
+            if val == "}" and len(stack) > 1:
+                stack.pop()
+            i += 1
+            continue
+        if i + 1 >= n:
+            break
+        nxt_kind, nxt_val = tokens[i + 1]
+        if nxt_kind == "brace" and nxt_val == "{":
+            if len(stack) < 12:
+                child: dict[str, Any] = {}
+                stack[-1][val] = child
+                stack.append(child)
+            i += 2
+        elif nxt_kind == "str":
+            stack[-1][val] = nxt_val
+            i += 2
+        else:
+            i += 1
+    return root
+
+
+def _resolve_root_dirs(root_id: int, appid: str, uid_dir: Path) -> list[Path]:
+    """Resolve candidate base directories for a Steam Cloud root ID (Windows + Linux/Proton)."""
+    out: list[Path] = []
+    if root_id == 0:
+        out.append(uid_dir / appid / "remote")
+    elif root_id == 2:  # WinMyDocuments
+        out.extend(_common.documents_dirs())
+        out.extend(p / "drive_c" / "users" / "steamuser" / "Documents" for p in _common.proton_prefixes(appid))
+        out.extend(p / "drive_c" / "users" / "steamuser" / "My Documents" for p in _common.proton_prefixes(appid))
+    elif root_id == 3:  # WinAppDataLocal
+        la = os.environ.get("LOCALAPPDATA", "")
+        if la:
+            out.append(Path(la))
+        out.extend(p / "drive_c" / "users" / "steamuser" / "AppData" / "Local" for p in _common.proton_prefixes(appid))
+    elif root_id == 4:  # WinAppDataRoaming
+        ap = os.environ.get("APPDATA", "")
+        if ap:
+            out.append(Path(ap))
+        out.extend(p / "drive_c" / "users" / "steamuser" / "AppData" / "Roaming" for p in _common.proton_prefixes(appid))
+    elif root_id == 5:  # WinSavedGames
+        if sys.platform == "win32":
+            out.append(Path.home() / "Saved Games")
+        out.extend(p / "drive_c" / "users" / "steamuser" / "Saved Games" for p in _common.proton_prefixes(appid))
+    elif root_id in (9, 10):  # LinuxHome / XDG Data
+        xdg = os.environ.get("XDG_DATA_HOME", "")
+        if xdg:
+            out.append(Path(xdg))
+        out.append(Path.home() / ".local" / "share")
+    elif root_id == 12:  # WinAppDataLocalLow
+        if sys.platform == "win32":
+            out.append(Path.home() / "AppData" / "LocalLow")
+        out.extend(p / "drive_c" / "users" / "steamuser" / "AppData" / "LocalLow" for p in _common.proton_prefixes(appid))
+    seen: set[str] = set()
+    unique: list[Path] = []
+    for d in out:
+        try:
+            key = os.path.normcase(os.path.abspath(str(d)))
+        except OSError:
+            continue
+        if key in seen:
+            continue
+        seen.add(key)
+        if not _is_unsafe_path(d) and d.is_dir():
+            unique.append(d)
+    return unique
+
+
+def discover_save_files(
+    appid: Any,
+    *,
+    extra_userdata: Optional[list] = None,
+) -> list[dict[str, Any]]:
+    """Discover local save files for any Steam AppID via remotecache.vdf + remote/ folder.
+
+    Returns internal candidate descriptors sorted newest-first. Callers must NEVER expose
+    ``path`` to API responses or logs.
+    """
+    if isinstance(appid, bool) or not valid_appid(appid):
+        return []
+    aid = str(int(appid))
+    found: list[dict[str, Any]] = []
+    seen_paths: set[str] = set()
+
+    def _add_candidate(path: Path, rel: str, root_id: int, vdf_ts: int = 0) -> None:
+        if len(found) >= _MAX_BACKUP_FILES * 2:
+            return
+        if not _is_save_candidate_name(rel):
+            return
+        try:
+            norm = os.path.normcase(os.path.abspath(str(path)))
+        except OSError:
+            return
+        if norm in seen_paths:
+            return
+        if _is_unsafe_path(path):
+            return
+        try:
+            st = path.lstat()
+        except OSError:
+            return
+        if not stat.S_ISREG(st.st_mode) or st.st_size <= 0 or st.st_size > _MAX_SAVE_BYTES:
+            return
+        seen_paths.add(norm)
+        mtime = int(st.st_mtime) if st.st_mtime > 0 else vdf_ts
+        found.append({
+            "path": path,
+            "rel_path": rel,
+            "root_id": root_id,
+            "community_root": _STEAM_ROOT_TO_COMMUNITY.get(root_id),
+            "mtime": mtime,
+            "size": int(st.st_size),
+        })
+
+    for ud in steam_local_facts._resolve_userdata_dirs(extra_userdata):
+        for uid_dir in steam_local_facts._uid_dirs(ud):
+            app_dir = uid_dir / aid
+            if _is_unsafe_path(app_dir, ud) or not app_dir.is_dir():
+                continue
+            rc_path = app_dir / "remotecache.vdf"
+            if not _is_unsafe_path(rc_path, app_dir) and rc_path.is_file():
+                try:
+                    raw = bounded_read_bytes(rc_path, max_bytes=_MAX_VDF_BYTES)
+                    parsed = _parse_vdf_dict(raw.decode("utf-8", errors="replace"))
+                    top = parsed.get(aid) or (next(iter(parsed.values())) if len(parsed) == 1 else {})
+                    if isinstance(top, dict):
+                        for rel_raw, meta in top.items():
+                            if not isinstance(meta, dict):
+                                continue
+                            rel = _normalize_rel_path(rel_raw)
+                            if not rel:
+                                continue
+                            try:
+                                root_id = int(meta.get("root", 0))
+                            except (TypeError, ValueError):
+                                root_id = 0
+                            try:
+                                vdf_ts = int(meta.get("localtime") or meta.get("time") or 0)
+                            except (TypeError, ValueError):
+                                vdf_ts = 0
+                            for base in _resolve_root_dirs(root_id, aid, uid_dir):
+                                cand = base.joinpath(*rel.split("/"))
+                                _add_candidate(cand, rel, root_id, vdf_ts)
+                except Exception:
+                    pass
+
+            # Fallback: scan userdata/<uid>/<appid>/remote directly
+            rem_dir = app_dir / "remote"
+            if not _is_unsafe_path(rem_dir, app_dir) and rem_dir.is_dir():
+                scanned = 0
+                try:
+                    for root_s, dirs, files in os.walk(rem_dir, followlinks=False):
+                        rp = Path(root_s)
+                        if _is_unsafe_path(rp, rem_dir):
+                            dirs[:] = []
+                            continue
+                        dirs[:] = [d for d in dirs if not d.startswith(".")][:16]
+                        for fn in files:
+                            scanned += 1
+                            if scanned > 128:
+                                break
+                            fp = rp / fn
+                            try:
+                                rel_raw = fp.relative_to(rem_dir).as_posix()
+                            except ValueError:
+                                continue
+                            rel = _normalize_rel_path(rel_raw)
+                            if rel:
+                                _add_candidate(fp, rel, 0)
+                        if scanned > 128:
+                            break
+                except OSError:
+                    pass
+
+    found.sort(key=lambda item: (item["mtime"], item["size"]), reverse=True)
+    return found
+
+
+def detect_save_format(path: Path, data: bytes) -> str:
+    if data.startswith(b"GVAS"):
+        return "gvas"
+    if data.startswith(b"SQLite format 3\x00"):
+        return "sqlite"
+    stripped = data.lstrip(b"\xef\xbb\xbf \t\r\n")
+    ext = path.suffix.lower()
+    if stripped.startswith((b"{", b"[")) and ext != ".ini":
+        return "json"
+    if stripped.startswith(b"<"):
+        return "xml"
+    if ext in (".ini", ".cfg", ".conf") or re.match(rb"^\[[^\]\r\n]{1,120}\]\r?\n", stripped):
+        return "ini"
+    if ext == ".json":
+        return "json"
+    if ext == ".xml":
+        return "xml"
+    return "binary"
+
+
+def _flatten_mapping(obj: Any, prefix: str = "", out: Optional[dict[str, Any]] = None, depth: int = 0) -> dict[str, Any]:
+    if out is None:
+        out = {}
+    if depth > 10 or len(out) >= _MAX_FLAT_KEYS:
+        return out
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            ks = _clean_text(str(k), 64)
+            if not ks:
+                continue
+            key = f"{prefix}.{ks}" if prefix else ks
+            if isinstance(v, (dict, list)):
+                _flatten_mapping(v, key, out, depth + 1)
+            elif isinstance(v, bool):
+                out[key] = v
+            elif isinstance(v, (int, float)) and abs(float(v)) < 1e12:
+                out[key] = v
+            elif isinstance(v, str):
+                sv = _clean_text(v)
+                if sv:
+                    out[key] = sv
+            if len(out) >= _MAX_FLAT_KEYS:
+                return out
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj[:32]):
+            key = f"{prefix}.{i}" if prefix else str(i)
+            if isinstance(v, (dict, list)):
+                _flatten_mapping(v, key, out, depth + 1)
+            elif isinstance(v, (bool, int, float)):
+                out[key] = v
+            elif isinstance(v, str):
+                sv = _clean_text(v)
+                if sv:
+                    out[key] = sv
+            if len(out) >= _MAX_FLAT_KEYS:
+                return out
+    return out
+
+
+def _extract_ini(data: bytes) -> dict[str, Any]:
+    text = data.decode("utf-8", errors="replace").lstrip("\ufeff")
+    cp = configparser.RawConfigParser(interpolation=None, strict=False)
+    cp.optionxform = str
+    cp.read_string(text)
+    out: dict[str, Any] = {}
+    for sec in cp.sections():
+        for k, v in cp.items(sec):
+            val_s = _clean_text(v.strip().strip('"'))
+            if not val_s:
+                continue
+            fk = f"{sec}.{k}"
+            if re.fullmatch(r"-?\d{1,11}", val_s):
+                out[fk] = int(val_s)
+            elif re.fullmatch(r"-?\d{1,9}\.\d{1,6}", val_s):
+                out[fk] = float(val_s)
+            else:
+                out[fk] = val_s
+            if len(out) >= _MAX_FLAT_KEYS:
+                return out
+    return out
+
+
+def _extract_xml(data: bytes) -> dict[str, Any]:
+    try:
+        import pyexpat as _expat
+    except ImportError:
+        try:
+            from xml.parsers import expat as _expat
+        except ImportError:
+            return {}
+    out: dict[str, Any] = {}
+    stack: list[str] = []
+    text_buf: list[str] = []
+
+    def _reject(*_args: Any) -> None:
+        raise ValueError("XML declarations/entities forbidden")
+
+    def _start(name: str, attrs: dict[str, str]) -> None:
+        if len(stack) >= 12 or len(out) >= _MAX_FLAT_KEYS:
+            stack.append("")
+            text_buf.append("")
+            return
+        stack.append(name)
+        text_buf.append("")
+        prefix = ".".join(s for s in stack if s)
+        for ak, av in attrs.items():
+            if len(out) >= _MAX_FLAT_KEYS:
+                break
+            sv = _clean_text(av)
+            if sv:
+                out[f"{prefix}.@{ak}"] = int(sv) if re.fullmatch(r"-?\d{1,11}", sv) else sv
+
+    def _char(chunk: str) -> None:
+        if text_buf and len(text_buf[-1]) < _MAX_VAL_CHARS:
+            text_buf[-1] += chunk
+
+    def _end(_name: str) -> None:
+        if not stack:
+            return
+        prefix = ".".join(s for s in stack if s)
+        txt = _clean_text(text_buf.pop())
+        stack.pop()
+        if prefix and txt and len(out) < _MAX_FLAT_KEYS:
+            out[prefix] = int(txt) if re.fullmatch(r"-?\d{1,11}", txt) else txt
+
+    parser = _expat.ParserCreate()
+    parser.StartElementHandler = _start
+    parser.CharacterDataHandler = _char
+    parser.EndElementHandler = _end
+    parser.StartDoctypeDeclHandler = _reject
+    parser.EntityDeclHandler = _reject
+    parser.ExternalEntityRefHandler = _reject
+    parser.Parse(data, True)
+    return out
+
+
+def _extract_sqlite(data: bytes) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    fd, tmp_name = tempfile.mkstemp(prefix="continue-radar-", suffix=".sqlite")
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+        conn = sqlite3.connect(f"file:{tmp_name}?mode=ro", uri=True, timeout=1.0)
+        try:
+            cur = conn.cursor()
+            tables = [r[0] for r in cur.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()[:24]]
+            for tbl in tables:
+                if not re.fullmatch(r"[A-Za-z0-9_]+", str(tbl)):
+                    continue
+                try:
+                    cols = [r[1] for r in cur.execute(f'PRAGMA table_info("{tbl}")').fetchall()[:32]]
+                    rows = cur.execute(f'SELECT * FROM "{tbl}" LIMIT 3').fetchall()
+                except sqlite3.Error:
+                    continue
+                for ri, row in enumerate(rows):
+                    for col, val in zip(cols, row):
+                        if val is None or isinstance(val, bytes):
+                            continue
+                        key = f"{tbl}.{col}" if ri == 0 else f"{tbl}[{ri}].{col}"
+                        if isinstance(val, (int, float)):
+                            out[key] = val
+                        elif isinstance(val, str):
+                            sv = _clean_text(val)
+                            if sv:
+                                out[key] = sv
+                        if len(out) >= _MAX_FLAT_KEYS:
+                            return out
+        finally:
+            conn.close()
+    finally:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+    return out
+
+
+def _extract_gvas(data: bytes) -> dict[str, Any]:
+    try:
+        from ddsaves import gvas
+        parsed = gvas.parse(data)
+        props = parsed.get("properties") if isinstance(parsed, dict) else parsed
+        return _flatten_mapping(props)
+    except Exception:
+        return {}
+
+
+def extract_fields(path: Path, data: bytes) -> tuple[str, dict[str, Any]]:
+    fmt = detect_save_format(path, data)
+    try:
+        if fmt == "json":
+            return fmt, _flatten_mapping(json.loads(data.decode("utf-8-sig", errors="replace")))
+        if fmt == "ini":
+            return fmt, _extract_ini(data)
+        if fmt == "xml":
+            return fmt, _extract_xml(data)
+        if fmt == "sqlite":
+            return fmt, _extract_sqlite(data)
+        if fmt == "gvas":
+            return fmt, _extract_gvas(data)
+    except Exception:
+        pass
+    return fmt, {}
+
+
+def _is_interesting_field(key: str, val: Any) -> bool:
+    if not key or len(key) > 120 or _NOISE_KEY_RE.search(key):
+        return False
+    if isinstance(val, bool):
+        return False
+    if isinstance(val, (int, float)):
+        # Exclude likely Unix timestamps (10-digit epoch seconds)
+        if 1_400_000_000 <= float(val) <= 2_500_000_000:
+            return False
+        return -1_000_000 <= float(val) <= 100_000_000
+    if isinstance(val, str):
+        if len(val) < 2 or len(val) > 64:
+            return False
+        if "/" in val or "\\" in val or "://" in val or "@" in val:
+            return False
+        if re.fullmatch(r"[0-9a-fA-F-]{16,}", val):
+            return False
+        return True
+    return False
+
+
+def _filter_interesting(fields: dict[str, Any]) -> dict[str, Any]:
+    scored: list[tuple[int, str, Any]] = []
+    for k, v in fields.items():
+        if not _is_interesting_field(k, v):
+            continue
+        leaf = k.rsplit(".", 1)[-1].lower()
+        score = 1
+        if any(h in leaf for h in _KNOWN_LABELS):
+            score += 5
+        if any(h in leaf for h in _PLACE_HINTS + _CHAPTER_HINTS + _OBJ_HINTS):
+            score += 4
+        if isinstance(v, (int, float)):
+            score += 2
+        scored.append((score, k, v))
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    return {k: v for _, k, v in scored[:_MAX_FIELDS_PER_GAME]}
+
+
+def _classify_field(key: str, val: Any) -> tuple[str, str, dict[str, str]]:
+    """Return (role, icon, 7-lang label dict) for a discovered field."""
+    leaf = _SAFE_ID_RE.sub("_", key.rsplit(".", 1)[-1].lower()).strip("_") or "field"
+    if isinstance(val, str):
+        if any(h in leaf for h in _PLACE_HINTS):
+            return "place", "flag", _KNOWN_LABELS["location"][1]
+        if any(h in leaf for h in _CHAPTER_HINTS):
+            return "chapter", "book", _KNOWN_LABELS["chapter"][1]
+        if any(h in leaf for h in _OBJ_HINTS):
+            return "objective", "target", _KNOWN_LABELS["objective"][1]
+    for token, (icon, labels) in _KNOWN_LABELS.items():
+        if leaf == token or leaf.endswith("_" + token) or leaf.startswith(token + "_"):
+            return "fact", icon, labels
+    pretty = " ".join(w.capitalize() for w in leaf.split("_") if w)[:32] or "Progress"
+    return "fact", "star", {code: pretty for code in community_readers.LANGS}
+
+
+def _load_store(data_dir: Path) -> dict[str, dict[str, Any]]:
+    path = data_dir / "save_radar.json"
+    if _is_unsafe_path(path, data_dir):
+        return {}
+    try:
+        raw = bounded_read_bytes(path, max_bytes=_MAX_STORE_BYTES)
+        parsed = json.loads(raw.decode("utf-8-sig"))
+    except Exception:
+        return {}
+    if not isinstance(parsed, dict):
+        return {}
+    return {str(int(k)): v for k, v in parsed.items() if valid_appid(k) and isinstance(v, dict)}
+
+
+def _save_store(data_dir: Path, store: dict[str, dict[str, Any]]) -> None:
+    if _is_unsafe_path(data_dir):
+        return
+    data_dir.mkdir(parents=True, exist_ok=True)
+    dest = data_dir / "save_radar.json"
+    if _is_unsafe_path(dest, data_dir):
+        return
+    if len(store) > _MAX_STORE_GAMES:
+        ordered = sorted(store.items(), key=lambda kv: float(kv[1].get("updated_at") or 0), reverse=True)
+        store = dict(ordered[:_MAX_STORE_GAMES])
+    payload = json.dumps(store, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    if len(payload) > _MAX_STORE_BYTES:
+        return
+    profile_sync._atomic_write_bytes(dest, payload)
+
+
+def _diff_fields(before: dict[str, Any], after: dict[str, Any]) -> list[dict[str, Any]]:
+    """Prove fields that changed meaningfully between two save snapshots."""
+    lang_code = _common.lang()
+    proven: list[tuple[int, dict[str, Any]]] = []
+    for k, v_after in after.items():
+        if k not in before:
+            continue
+        v_before = before[k]
+        if type(v_before) is not type(v_after):
+            if not (isinstance(v_before, (int, float)) and isinstance(v_after, (int, float))):
+                continue
+        if v_before == v_after:
+            continue
+        role, icon, labels = _classify_field(k, v_after)
+        score = 2
+        if role in ("place", "chapter", "objective"):
+            score += 6
+        if any(tok in k.lower() for tok in _KNOWN_LABELS):
+            score += 5
+        if isinstance(v_before, (int, float)) and isinstance(v_after, (int, float)) and v_after > v_before:
+            score += 3
+        proven.append((score, {
+            "key": k,
+            "role": role,
+            "icon": icon,
+            "labels": labels,
+            "label": labels.get(lang_code) or labels["en"],
+            "before": v_before,
+            "after": v_after,
+        }))
+    proven.sort(key=lambda item: (-item[0], item[1]["key"]))
+    return [item[1] for item in proven[:_MAX_DISCOVERED]]
+
+
+def observe_save_radar(
+    data_dir: Path | str,
+    appid: Any,
+    *,
+    extra_userdata: Optional[list] = None,
+    last_played_ts: Optional[int] = None,
+    now: Optional[float] = None,
+) -> dict[str, Any]:
+    """Scan local Steam saves for ``appid`` (read-only), update field baseline, return safe summary.
+
+    Never raises; never exposes paths, SteamIDs, or usernames.
+    """
+    try:
+        if isinstance(appid, bool) or not valid_appid(appid):
+            return {}
+        aid = str(int(appid))
+        candidates = discover_save_files(aid, extra_userdata=extra_userdata)
+        if not candidates:
+            return {}
+
+        ts_now = float(now if now is not None else time.time())
+        newest = candidates[0]
+        last_saved_ts = int(newest["mtime"])
+        result: dict[str, Any] = {
+            "save_files_count": len(candidates),
+            "last_saved_ts": last_saved_ts,
+            "last_saved_text": steam_local_facts.format_relative_time(last_saved_ts, now=ts_now) if last_saved_ts > 0 else "",
+            "backup_ready": True,
+        }
+        if (
+            isinstance(last_played_ts, int)
+            and not isinstance(last_played_ts, bool)
+            and last_played_ts > last_saved_ts + 900
+            and (ts_now - last_played_ts) < 30 * 86400
+        ):
+            result["unsaved_play_minutes"] = min(24 * 60, (last_played_ts - last_saved_ts) // 60)
+
+        # Inspect top candidate (preferring open-format files if multiple exist)
+        chosen = newest
+        chosen_fmt = ""
+        chosen_fields: dict[str, Any] = {}
+        for cand in candidates[:4]:
+            try:
+                raw = bounded_read_bytes(cand["path"], max_bytes=_MAX_SAVE_BYTES)
+            except Exception:
+                continue
+            fmt, fields = extract_fields(cand["path"], raw)
+            if fmt != "binary" and fields:
+                chosen = cand
+                chosen_fmt = fmt
+                chosen_fields = _filter_interesting(fields)
+                break
+            if not chosen_fmt:
+                chosen_fmt = fmt
+
+        result["save_format"] = chosen_fmt
+        if chosen_fmt in ("json", "ini", "xml", "sqlite", "gvas") and chosen_fields:
+            sig = f"{chosen['rel_path']}:{chosen['mtime']}:{chosen['size']}"
+            root = Path(data_dir)
+            with _LOCK:
+                store = _load_store(root)
+                entry = store.get(aid) or {}
+                prev_sig = entry.get("sig")
+                prev_fields = entry.get("fields") if isinstance(entry.get("fields"), dict) else None
+                discovered = entry.get("discovered") if isinstance(entry.get("discovered"), list) else []
+
+                if prev_fields is None:
+                    entry = {
+                        "sig": sig,
+                        "format": chosen_fmt,
+                        "community_root": chosen.get("community_root"),
+                        "rel_path": chosen["rel_path"],
+                        "fields": chosen_fields,
+                        "discovered": [],
+                        "snapshots": 1,
+                        "updated_at": ts_now,
+                    }
+                    store[aid] = entry
+                    _save_store(root, store)
+                elif prev_sig != sig:
+                    new_diff = _diff_fields(prev_fields, chosen_fields)
+                    if new_diff:
+                        discovered = new_diff
+                    entry = {
+                        "sig": sig,
+                        "format": chosen_fmt,
+                        "community_root": chosen.get("community_root"),
+                        "rel_path": chosen["rel_path"],
+                        "fields": chosen_fields,
+                        "discovered": discovered,
+                        "snapshots": int(entry.get("snapshots") or 1) + 1,
+                        "updated_at": ts_now,
+                    }
+                    store[aid] = entry
+                    _save_store(root, store)
+
+                lang_code = _common.lang()
+                can_compile = bool(
+                    discovered
+                    and entry.get("format") in ("json", "ini", "xml")
+                    and entry.get("community_root") in community_readers.ROOTS
+                    and entry.get("rel_path")
+                )
+                result["snapshots"] = int(entry.get("snapshots") or 1)
+                result["auto_reader_ready"] = can_compile
+                result["discovered_count"] = len(discovered)
+                if discovered:
+                    result["discovered_preview"] = [
+                        {
+                            "key": d.get("key", ""),
+                            "role": d.get("role", "fact"),
+                            "label": (d.get("labels") or {}).get(lang_code) or d.get("label") or d.get("key", ""),
+                            "before": d.get("before"),
+                            "after": d.get("after"),
+                        }
+                        for d in discovered[:6]
+                        if isinstance(d, dict)
+                    ]
+        return result
+    except Exception:
+        return {}
+
+
+def _valid_cr_path(fmt: str, raw_key: str) -> Optional[str]:
+    if fmt == "xml":
+        if "@" in raw_key:
+            return None
+        parts = raw_key.split(".")
+        if not 1 <= len(parts) <= 32 or any(not re.fullmatch(r"[A-Za-z0-9_:-]+", p) for p in parts):
+            return None
+        return "/".join(parts)
+    if fmt == "ini":
+        parts = raw_key.split(".")
+        if len(parts) != 2 or any(not re.fullmatch(r"[A-Za-z0-9_:-]+", p) for p in parts):
+            return None
+        return raw_key
+    parts = raw_key.split(".")
+    if not 1 <= len(parts) <= 32 or any(not re.fullmatch(r"[A-Za-z0-9_:-]+", p) for p in parts):
+        return None
+    return raw_key
+
+
+def build_auto_reader_spec(data_dir: Path | str, appid: Any, *, game_name: str = "") -> Optional[dict[str, Any]]:
+    """Build a schema-valid 7-language Community JSON Reader spec from proven Save Radar fields."""
+    if isinstance(appid, bool) or not valid_appid(appid):
+        return None
+    aid = str(int(appid))
+    store = _load_store(Path(data_dir))
+    entry = store.get(aid)
+    if not isinstance(entry, dict):
+        return None
+    fmt = entry.get("format")
+    croot = entry.get("community_root")
+    rel = _normalize_rel_path(str(entry.get("rel_path") or ""))
+    discovered = entry.get("discovered")
+    if fmt not in ("json", "ini", "xml") or croot not in community_readers.ROOTS or not rel or not isinstance(discovered, list) or not discovered:
+        return None
+
+    spec: dict[str, Any] = {
+        "version": 1,
+        "format": fmt,
+        "root": croot,
+        "path": rel,
+        "facts": [],
+    }
+    used_ids: set[str] = set()
+    for d in discovered[:_MAX_DISCOVERED]:
+        if not isinstance(d, dict) or not isinstance(d.get("key"), str):
+            continue
+        cr_path = _valid_cr_path(fmt, d["key"])
+        if not cr_path:
+            continue
+        role = d.get("role", "fact")
+        if role == "place" and "place" not in spec:
+            spec["place"] = {"path": cr_path}
+            continue
+        if role == "objective" and "objective" not in spec:
+            spec["objective"] = {"path": cr_path}
+            continue
+        fid = _SAFE_ID_RE.sub("_", d["key"].rsplit(".", 1)[-1].lower()).strip("_") or "stat"
+        if not fid[0].isalpha():
+            fid = "f_" + fid
+        fid = fid[:48]
+        if fid in used_ids:
+            fid = f"{fid}_{len(used_ids) + 1}"
+        used_ids.add(fid)
+        labels = d.get("labels") if isinstance(d.get("labels"), dict) else {}
+        clean_labels = {
+            code: _clean_text(str(labels.get(code) or labels.get("en") or fid), 40) or fid
+            for code in community_readers.LANGS
+        }
+        spec["facts"].append({
+            "id": fid,
+            "label": clean_labels,
+            "path": cr_path,
+        })
+        if len(spec["facts"]) >= 6:
+            break
+
+    if not spec["facts"] and "place" not in spec and "objective" not in spec:
+        return None
+    try:
+        community_readers._schema(spec)
+    except ValueError:
+        return None
+    return spec
+
+
+def approve_auto_reader(data_dir: Path | str, appid: Any, *, game_name: str = "") -> dict[str, Any]:
+    """Compile and install the auto-discovered Community JSON Reader for ``appid``."""
+    spec = build_auto_reader_spec(data_dir, appid, game_name=game_name)
+    if not spec:
+        return {"ok": False, "error": "no_discovered_fields"}
+    try:
+        res = community_readers.import_reader_spec(Path(data_dir), int(appid), spec)
+        if isinstance(res, dict) and res.get("ok"):
+            return {
+                "ok": True,
+                "appid": int(appid),
+                "facts_count": len(spec.get("facts") or []),
+                "has_place": "place" in spec,
+            }
+        return {"ok": False, "error": str((res or {}).get("error") or "import_failed")}
+    except Exception:
+        return {"ok": False, "error": "import_failed"}
+
+
+def _pick_export_dir(export_dir: Optional[Path] = None) -> Optional[tuple[Path, str]]:
+    if export_dir is not None:
+        p = Path(export_dir)
+        if profile_sync._check_safe_dir(p):
+            return p, p.name or "export"
+        return None
+    for label, cand in profile_sync.default_exchange_dirs():
+        if profile_sync._check_safe_dir(cand):
+            return cand, label
+    return None
+
+
+def export_auto_reader_file(
+    data_dir: Path | str,
+    appid: Any,
+    *,
+    game_name: str = "",
+    export_dir: Optional[Path] = None,
+) -> dict[str, Any]:
+    """Write a shareable sanitized ``continue-reader-<appid>.json`` to Desktop/Downloads."""
+    spec = build_auto_reader_spec(data_dir, appid, game_name=game_name)
+    if not spec:
+        return {"ok": False, "error": "no_discovered_fields"}
+    dest_info = _pick_export_dir(export_dir)
+    if not dest_info:
+        return {"ok": False, "error": "no_export_dir"}
+    out_dir, loc_label = dest_info
+    fname = f"continue-reader-{int(appid)}.json"
+    dest = out_dir / fname
+    payload = (json.dumps(spec, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    try:
+        profile_sync._atomic_write_bytes(dest, payload)
+        return {"ok": True, "filename": fname, "location": loc_label, "facts_count": len(spec.get("facts") or [])}
+    except Exception:
+        return {"ok": False, "error": "write_error"}
+
+
+def export_save_backup(
+    data_dir: Path | str,
+    appid: Any,
+    *,
+    extra_userdata: Optional[list] = None,
+    export_dir: Optional[Path] = None,
+    now: Optional[float] = None,
+) -> dict[str, Any]:
+    """Create a strictly read-only timestamped Save Backup ZIP on Desktop/Downloads.
+
+    Never writes to game folders. Zero SteamIDs, usernames, or absolute paths in ZIP or response.
+    """
+    if isinstance(appid, bool) or not valid_appid(appid):
+        return {"ok": False, "error": "invalid_appid"}
+    aid = str(int(appid))
+    candidates = discover_save_files(aid, extra_userdata=extra_userdata)
+    if not candidates:
+        return {"ok": False, "error": "no_saves_found"}
+    dest_info = _pick_export_dir(export_dir)
+    if not dest_info:
+        return {"ok": False, "error": "no_export_dir"}
+    out_dir, loc_label = dest_info
+    ts = time.localtime(now if now is not None else time.time())
+    fname = f"continue-save-backup-{aid}-{time.strftime('%Y%m%d-%H%M%S', ts)}.zip"
+    dest = out_dir / fname
+
+    files_meta: list[dict[str, Any]] = []
+    entries: list[tuple[str, bytes]] = []
+    total_bytes = 0
+    for cand in candidates[:_MAX_BACKUP_FILES]:
+        if total_bytes >= _MAX_BACKUP_TOTAL_BYTES:
+            break
+        try:
+            raw = bounded_read_bytes(cand["path"], max_bytes=min(_MAX_SAVE_BYTES, _MAX_BACKUP_TOTAL_BYTES - total_bytes))
+        except Exception:
+            continue
+        root_tag = cand.get("community_root") or f"root{cand['root_id']}"
+        arc_name = f"saves/{root_tag}/{cand['rel_path']}"
+        entries.append((arc_name, raw))
+        total_bytes += len(raw)
+        files_meta.append({
+            "root": root_tag,
+            "rel_path": cand["rel_path"],
+            "size": len(raw),
+            "mtime": int(cand["mtime"]),
+        })
+
+    if not entries:
+        return {"ok": False, "error": "no_saves_found"}
+
+    manifest = {
+        "schema_version": 1,
+        "appid": int(aid),
+        "created_at": int(now if now is not None else time.time()),
+        "file_count": len(entries),
+        "total_bytes": total_bytes,
+        "files": files_meta,
+    }
+    try:
+        safe_dest = profile_sync._check_safe_path(dest)
+        fd, tmp_name = tempfile.mkstemp(prefix=".continue-backup-", suffix=".tmp", dir=str(safe_dest.parent))
+        os.close(fd)
+        try:
+            with zipfile.ZipFile(tmp_name, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("backup-manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+                for arc_name, raw in entries:
+                    zf.writestr(arc_name, raw)
+            digest = hashlib.sha256(Path(tmp_name).read_bytes()).hexdigest()
+            os.replace(tmp_name, str(safe_dest))
+        finally:
+            if os.path.exists(tmp_name):
+                try:
+                    os.unlink(tmp_name)
+                except OSError:
+                    pass
+        return {
+            "ok": True,
+            "appid": int(aid),
+            "filename": fname,
+            "location": loc_label,
+            "file_count": len(entries),
+            "total_bytes": total_bytes,
+            "sha256": digest,
+        }
+    except Exception:
+        return {"ok": False, "error": "write_error"}

@@ -419,7 +419,7 @@ class Plugin:
         if key == "tekken_id":
             return (isinstance(value, str) and len(value) <= 24
                     and (not value.strip() or tekken_wavu.normalize_polaris_id(value) is not None))
-        booleans = {"library_tabs", "home_installed_first", "home_live", "home_music", "hub_music", "brightness_bar", "pdb_button", "pdb_tiles", "hide_launch_notice", "universal_steam_facts", "universal_screenshot", "sfw_mode"}
+        booleans = {"library_tabs", "home_installed_first", "home_live", "home_music", "hub_music", "brightness_bar", "pdb_button", "pdb_tiles", "hide_launch_notice", "universal_steam_facts", "universal_screenshot", "sfw_mode", "launch_curtain"}
         if key == "sfw_hidden_appids":
             return isinstance(value, list) and len(value) <= 10000 and all(valid_appid(x) for x in value)
         if key in booleans or (standalone and key == "recording_enabled"):
@@ -1214,6 +1214,14 @@ class Plugin:
                                     universal["screenshot_source"] = shot["source"]
                         except Exception:
                             pass
+                if ufacts.get("last_played_ts"):
+                    try:
+                        import session_delta as _sd_gap
+                        _gap_txt = _sd_gap.format_return_gap(ufacts["last_played_ts"])
+                        if _gap_txt:
+                            universal["return_gap_text"] = _gap_txt
+                    except Exception:
+                        pass
                 if universal:
                     card["universal"] = universal
             except Exception:
@@ -1284,6 +1292,19 @@ class Plugin:
                     result.pop("session_recap", None)
             except Exception:
                 pass
+            if current.get("universal_steam_facts") is not False:
+                try:
+                    import save_radar as _sr
+                    _ud_sr = self._shortcut_userdata_dirs()
+                    _lp_ts = (result.get("universal") or {}).get("last_played_ts")
+                    _radar = await asyncio.get_running_loop().run_in_executor(
+                        None,
+                        lambda: _sr.observe_save_radar(DATA, appid, extra_userdata=_ud_sr, last_played_ts=_lp_ts),
+                    )
+                    if isinstance(_radar, dict) and _radar.get("save_files_count", 0) > 0:
+                        result["save_radar"] = _radar
+                except Exception:
+                    pass
         if isinstance(result, dict) and not result.get('sfw_hidden') and int(appid) == 2124490:
             if local and not local.get('error'):
                 _raw_dos = (local.get('save') or {}).get('progress', {}).get('sh2_dossier')
@@ -1451,6 +1472,103 @@ class Plugin:
             )
         except (ValueError, TypeError, OSError):
             return {"ok": False, "error": "invalid_spec"}
+
+    async def get_save_radar(self, appid):
+        """Read-only Universal Save Radar summary + auto-discovered fields for any Steam AppID."""
+        aid = _appid(appid)
+        if aid is None:
+            return {"ok": False, "error": "invalid_appid"}
+        settings = await self.get_settings()
+        if await self._sfw_hidden_verified(aid, settings):
+            return {"ok": False, "error": "sfw_hidden"}
+        try:
+            import save_radar
+            ud_dirs = self._shortcut_userdata_dirs()
+            ufacts = await asyncio.get_running_loop().run_in_executor(
+                None, lambda: steam_local_facts.get_facts(aid, extra_userdata=ud_dirs)
+            )
+            radar = await asyncio.get_running_loop().run_in_executor(
+                None,
+                lambda: save_radar.observe_save_radar(
+                    DATA, aid, extra_userdata=ud_dirs, last_played_ts=(ufacts or {}).get("last_played_ts")
+                ),
+            )
+            return {"ok": True, "appid": aid, **(radar or {})}
+        except Exception:
+            return {"ok": False, "error": "scan_failed"}
+
+    async def approve_auto_reader(self, appid, name=""):
+        """Compile & install a schema-valid Community JSON Reader from Save Radar discovered fields."""
+        aid = _appid(appid)
+        if aid is None:
+            return {"ok": False, "error": "invalid_appid"}
+        settings = await self.get_settings()
+        if await self._sfw_hidden_verified(aid, settings):
+            return {"ok": False, "error": "sfw_hidden"}
+        try:
+            import save_radar
+            return await asyncio.get_running_loop().run_in_executor(
+                None, lambda: save_radar.approve_auto_reader(DATA, aid, game_name=str(name or ""))
+            )
+        except Exception:
+            return {"ok": False, "error": "import_failed"}
+
+    async def export_auto_reader_file(self, appid, name=""):
+        """Write shareable continue-reader-<appid>.json to Desktop/Downloads."""
+        aid = _appid(appid)
+        if aid is None:
+            return {"ok": False, "error": "invalid_appid"}
+        settings = await self.get_settings()
+        if await self._sfw_hidden_verified(aid, settings):
+            return {"ok": False, "error": "sfw_hidden"}
+        try:
+            import save_radar
+            return await asyncio.get_running_loop().run_in_executor(
+                None, lambda: save_radar.export_auto_reader_file(DATA, aid, game_name=str(name or ""))
+            )
+        except Exception:
+            return {"ok": False, "error": "write_error"}
+
+    async def export_save_backup(self, appid):
+        """Strictly read-only save backup ZIP written atomically to Desktop/Downloads."""
+        aid = _appid(appid)
+        if aid is None:
+            return {"ok": False, "error": "invalid_appid"}
+        settings = await self.get_settings()
+        if await self._sfw_hidden_verified(aid, settings):
+            return {"ok": False, "error": "sfw_hidden"}
+        try:
+            import save_radar
+            ud_dirs = self._shortcut_userdata_dirs()
+            return await asyncio.get_running_loop().run_in_executor(
+                None, lambda: save_radar.export_save_backup(DATA, aid, extra_userdata=ud_dirs)
+            )
+        except Exception:
+            return {"ok": False, "error": "write_error"}
+
+    async def get_session_journal(self, appid):
+        """Return chronological Playthrough Journal entries & return-gap text for appid."""
+        aid = _appid(appid)
+        if aid is None:
+            return {"ok": False, "error": "invalid_appid", "sessions": []}
+        settings = await self.get_settings()
+        if await self._sfw_hidden_verified(aid, settings):
+            return {"ok": False, "error": "sfw_hidden", "sessions": []}
+        try:
+            import session_delta
+            ud_dirs = self._shortcut_userdata_dirs()
+            journal = await asyncio.get_running_loop().run_in_executor(
+                None, lambda: session_delta.get_session_journal(DATA, aid)
+            )
+            ufacts = await asyncio.get_running_loop().run_in_executor(
+                None, lambda: steam_local_facts.get_facts(aid, extra_userdata=ud_dirs)
+            )
+            gap = session_delta.format_return_gap((ufacts or {}).get("last_played_ts"))
+            if isinstance(journal, dict):
+                journal["return_gap_text"] = gap
+            return journal
+        except Exception:
+            return {"ok": False, "error": "read_error", "sessions": []}
 
     async def get_trophies(self, appid, name=""):
         """Return full local/emulator trophy list (RPCS3, shadPS4, local pack, opt-in RA)."""

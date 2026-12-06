@@ -22,10 +22,11 @@ from typing import Any, Optional
 from ddsaves._engines import bounded_read_bytes
 from non_steam_resolver import _is_unsafe_path
 from sfw import valid_appid
-from ui_i18n import t
+from ui_i18n import date_text, t
 
 _MAX_FILE_BYTES = 512 * 1024
 _MAX_GAMES = 500
+_MAX_HISTORY = 12
 _MAX_PLACE_CHARS = 96
 _CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
 _LOCK = threading.Lock()
@@ -214,6 +215,17 @@ def observe_and_recap(
             place_moved = bool(cur_place and prev_place and cur_place != prev_place and (cur_obs == 0.0 or cur_obs >= prev_obs))
 
             if d_pt >= 5 or d_ach > 0 or place_moved:
+                prev_hist = prev.get("history") if isinstance(prev.get("history"), list) else []
+                hist_entry = {
+                    "ts": int(ts_now),
+                    "delta_playtime_min": d_pt if d_pt >= 5 else 0,
+                    "delta_ach": d_ach if d_ach > 0 else 0,
+                    "prev_place": prev_place if place_moved else "",
+                    "place": cur_place or prev_place,
+                    "total_playtime_min": cur_pt if cur_pt is not None else prev_pt,
+                    "total_ach": cur_ach if cur_ach is not None else prev_ach,
+                }
+                next_hist = (prev_hist + [hist_entry])[-_MAX_HISTORY:]
                 updated = {
                     "place": cur_place or prev_place,
                     "playtime_min": cur_pt if cur_pt is not None else prev_pt,
@@ -224,6 +236,7 @@ def observe_and_recap(
                     "delta_ach": d_ach if d_ach > 0 else 0,
                     "delta_ts": ts_now,
                     "updated_at": ts_now,
+                    "history": next_hist,
                 }
                 store[aid] = updated
                 _save_store(root, store)
@@ -252,3 +265,83 @@ def observe_and_recap(
             return ""
     except Exception:
         return ""
+
+
+def format_return_gap(last_played_ts: Any, *, now: Optional[float] = None) -> str:
+    """Return a concise localized 'Back after N days/months' pill when away >= 7 days."""
+    if isinstance(last_played_ts, bool) or not isinstance(last_played_ts, (int, float)):
+        return ""
+    ts = float(last_played_ts)
+    if ts <= 0:
+        return ""
+    ref = float(now if now is not None else time.time())
+    age = ref - ts
+    if age < 7 * 86400 or age > 10 * 365 * 86400:
+        return ""
+    days = int(age // 86400)
+    if days >= 60:
+        return t("return_gap_months", n=max(2, round(days / 30)))
+    return t("return_gap_days", n=days)
+
+
+def get_session_journal(data_dir: Path | str, appid: Any) -> dict[str, Any]:
+    """Return chronological Playthrough Journal entries (newest first) for ``appid``."""
+    try:
+        if isinstance(appid, bool) or not valid_appid(appid):
+            return {"ok": False, "error": "invalid_appid", "sessions": []}
+        aid = str(int(appid))
+        store = _load_store(Path(data_dir))
+        entry = store.get(aid)
+        if not isinstance(entry, dict):
+            return {"ok": True, "appid": int(aid), "sessions": [], "total_sessions": 0}
+        raw_hist = entry.get("history")
+        items: list[dict[str, Any]] = []
+        if isinstance(raw_hist, list) and raw_hist:
+            src = raw_hist
+        elif entry.get("delta_ts"):
+            src = [{
+                "ts": int(entry.get("delta_ts") or 0),
+                "delta_playtime_min": entry.get("delta_playtime_min") or 0,
+                "delta_ach": entry.get("delta_ach") or 0,
+                "prev_place": entry.get("prev_place") or "",
+                "place": entry.get("place") or "",
+            }]
+        else:
+            src = []
+        for h_item in reversed(src[-_MAX_HISTORY:]):
+            if not isinstance(h_item, dict):
+                continue
+            ts_val = int(h_item.get("ts") or 0)
+            parts: list[str] = []
+            d_min = h_item.get("delta_playtime_min")
+            if isinstance(d_min, int) and d_min >= 5:
+                parts.append("+" + _format_minutes_delta(d_min))
+            d_ach = h_item.get("delta_ach")
+            if isinstance(d_ach, int) and d_ach > 0:
+                parts.append(t("session_delta_ach_one") if d_ach == 1 else t("session_delta_ach", n=d_ach))
+            prev_p = _clean_place(h_item.get("prev_place"))
+            cur_p = _clean_place(h_item.get("place"))
+            if prev_p and cur_p and prev_p != cur_p:
+                parts.append(f"{prev_p} → {cur_p}")
+            elif cur_p:
+                parts.append(cur_p)
+            if not parts:
+                continue
+            items.append({
+                "ts": ts_val,
+                "date_text": date_text(ts_val) if ts_val > 0 else "",
+                "summary": " · ".join(parts),
+                "delta_playtime_min": int(d_min) if isinstance(d_min, int) and d_min > 0 else 0,
+                "delta_ach": int(d_ach) if isinstance(d_ach, int) and d_ach > 0 else 0,
+                "prev_place": prev_p,
+                "place": cur_p,
+            })
+        return {
+            "ok": True,
+            "appid": int(aid),
+            "sessions": items,
+            "total_sessions": len(items),
+            "current_place": _clean_place(entry.get("place")),
+        }
+    except Exception:
+        return {"ok": False, "error": "read_error", "sessions": []}

@@ -482,6 +482,59 @@ class MediaHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.server.stop_event.set()
             return
+        if self.path.split('?', 1)[0] == '/api/launch_curtain':
+            try:
+                length = int(self.headers.get('Content-Length') or 0)
+                if length < 0 or length > 4 * 1024 * 1024:
+                    self.send_error(413)
+                    return
+                body = self.rfile.read(length) if length > 0 else b'{}'
+                data = json.loads(body.decode('utf-8', 'replace'))
+                if not isinstance(data, dict):
+                    raise ValueError('Expected JSON object')
+                preview = bool(data.get('preview'))
+                aid_raw = data.get('appid')
+                if not preview:
+                    from sfw import valid_appid
+                    if not valid_appid(aid_raw):
+                        self.send_error(400)
+                        return
+                    if MediaHandler._is_sfw_hidden(self, int(aid_raw)):
+                        self.send_error(404)
+                        return
+                    backend_obj = getattr(self.server, 'backend', None)
+                    settings_obj = backend_obj.call('get_settings', []) if backend_obj is not None else {}
+                    if not isinstance(settings_obj, dict) or settings_obj.get('launch_curtain') is not True:
+                        raw = json.dumps({'ok': True, 'started': False, 'disabled': True}).encode('utf-8')
+                        self.send_response(200)
+                        self.send_header('Content-Type', 'application/json')
+                        self.send_header('Content-Length', str(len(raw)))
+                        self._send_cors_headers()
+                        self.end_headers()
+                        self.wfile.write(raw)
+                        return
+                import launch_curtain
+                res = launch_curtain.start_curtain(
+                    bmp_b64=data.get('bmp_b64'),
+                    title=str(data.get('title') or ''),
+                    max_wait_s=1.4 if preview else 9.0,
+                    preview_only=preview,
+                )
+            except (ValueError, KeyError, UnicodeDecodeError, OverflowError, RecursionError):
+                self.send_error(400)
+                return
+            except Exception:
+                self.send_error(500)
+                return
+            raw = json.dumps(res).encode('utf-8')
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(raw)))
+            self.send_header('Cache-Control', 'no-store')
+            self._send_cors_headers()
+            self.end_headers()
+            self.wfile.write(raw)
+            return
         m = re.fullmatch(r'/api/note/(\d{1,10})', self.path.split('?', 1)[0])
         if m and hasattr(self.server, 'notes'):
             if MediaHandler._is_sfw_hidden(self, int(m.group(1))):
@@ -724,6 +777,8 @@ class Backend:
               'lan_share_start', 'lan_share_status', 'lan_share_stop', 'lan_share_discover', 'lan_receive_profile',
               'get_non_steam_link', 'set_non_steam_link', 'get_custom_emu_roots', 'set_custom_emu_roots',
               'get_trophies', 'set_ra_credentials', 'import_community_reader',
+              'get_save_radar', 'approve_auto_reader', 'export_auto_reader_file', 'export_save_backup',
+              'get_session_journal', 'test_launch_curtain',
               'poll_trophy_toasts', 'test_trophy_toast',
               'refresh_tekken_wavu'}
 
@@ -1068,6 +1123,17 @@ class Backend:
                         result[new] = info
                 return result
 
+            async def test_launch_curtain(self, name=''):
+                import launch_curtain
+                return await asyncio.get_running_loop().run_in_executor(
+                    None,
+                    lambda: launch_curtain.start_curtain(
+                        title=str(name or 'Continue?'),
+                        max_wait_s=1.4,
+                        preview_only=True,
+                    ),
+                )
+
             async def check_update(self, force=False):
                 if not is_windows():
                     return {'platform': 'pc', 'available': False, 'current': config.version, 'latest': None,
@@ -1159,6 +1225,8 @@ class Backend:
             'reset_card_layout', 'apply_card_layout_preset',
             'get_non_steam_link', 'set_non_steam_link',
             'get_custom_emu_roots', 'set_custom_emu_roots',
+            'get_save_radar', 'approve_auto_reader', 'export_auto_reader_file',
+            'export_save_backup', 'get_session_journal', 'test_launch_curtain',
             'collect_save_request_bundle', 'get_settings',
             'poll_trophy_toasts', 'get_music_files', 'get_theme',
         }
