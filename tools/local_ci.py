@@ -75,7 +75,7 @@ def main() -> int:
     )
     for folder in folders:
         run([sys.executable, "-I", "tools/run_game_tests.py", folder.name])
-        run([sys.executable, "tools/gate/check_cards.py", "--allow-missing-stages", folder.name])
+        run([sys.executable, "tools/gate/check_cards.py", "--allow-missing-stages", "--timeout", "15", folder.name])
     research_folders = sorted(
         path for path in (ROOT / "research" / "games").glob("*")
         if path.is_dir() and ((path / "game.json").is_file() or (path / "test_reader.py").is_file())

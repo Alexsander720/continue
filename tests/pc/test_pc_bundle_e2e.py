@@ -213,7 +213,7 @@ sandbox.window.webpackChunksteamui.push = ([, , fn]) => fn(reqFn);
 const tailIdx = bundleCode.lastIndexOf('})();');
 if (tailIdx < 0) throw new Error('Expected IIFE closing })();');
 const instrumented = bundleCode.slice(0, tailIdx)
-  + '\n;window.__E2E__ = { I18N, PC_SETTINGS_TEXT, PC_SETTINGS_CSS, DM_TEXT, __pcSettingsStyle, psText, t, NoteEditor, ProfileSyncControls, UpdateRow, CardLayoutEditor, CustomCardFactEditor, TekkenWavuSettings, ArtPicker, MusicPicker, NonSteamAndCommunityControls, TrophySettingsControls, PcSettings, PcSettingsButton, QamContent, DeckMusicSection, GameBgPicker, setViewing, enablePcMusic, bgListeners, settingsListeners, pdbPrefs, pdbGet, pdbCache, hero4k, pcHeroCache, pcHeroOriginals, pcResetHeroCacheForSfw, sfwSuppressed, sfwRememberMetadata, setPluginSettings: s => { pluginSettings = s; }, getBrightBarOn: () => brightBarOn, dispatchLiveTrophyToast, sourceListeners, LANGUAGE };\n'
+  + '\n;window.__E2E__ = { I18N, PC_SETTINGS_TEXT, PC_SETTINGS_CSS, DM_TEXT, __pcSettingsStyle, psText, t, NoteEditor, ProfileSyncControls, UpdateRow, CardLayoutEditor, CustomCardFactEditor, TekkenWavuSettings, ArtPicker, MusicPicker, HubAppButtons, fmtCustomizationErr, HERO_RE, patchHomeLive, NonSteamAndCommunityControls, TrophySettingsControls, PcSettings, PcSettingsButton, QamContent, DeckMusicSection, GameBgPicker, setViewing, enablePcMusic, bgListeners, settingsListeners, pdbPrefs, pdbGet, pdbCache, hero4k, pcHeroCache, pcHeroOriginals, pcResetHeroCacheForSfw, sfwSuppressed, sfwRememberMetadata, setPluginSettings: s => { pluginSettings = s; }, getBrightBarOn: () => brightBarOn, dispatchLiveTrophyToast, sourceListeners, LANGUAGE };\n'
   + bundleCode.slice(tailIdx);
 vm.runInNewContext(instrumented, sandbox);
 
@@ -1150,6 +1150,140 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
     throw new Error(`GameBgPicker fired listeners on null write failure: bg=${gbgBgCalls} src=${gbgSrcCalls}`);
   }
   unmountHooks();
+
+  // 18. Regression (VERIFY-R18 #2, #6, #7, #8):
+  //     (a) CardLayoutEditor preserves label/value draft on failed set_card_layout & clears on success;
+  //         applyPreset & loadLayout reject {error:'sfw_hidden'} cleanly.
+  let failCardLayoutWrite = true;
+  rpcHandler = (method, args) => {
+    if (method === 'get_card_layout') return { hidden_facts: [], fact_order: [], sections: { place: true, objective: true, achievements: true, note: true, screenshot: true }, custom_facts: [] };
+    if (method === 'get_card') return { available_facts: [] };
+    if (method === 'set_card_layout') return failCardLayoutWrite ? { error: 'write_failed' } : { hidden_facts: [], fact_order: [], sections: { place: true, objective: true, achievements: true, note: true, screenshot: true }, custom_facts: args[1]?.custom_facts || [] };
+    if (method === 'apply_card_layout_preset') return { error: 'sfw_hidden' };
+    return {};
+  };
+  resetHooks();
+  renderTree(E.CardLayoutEditor, { appid: 367520, name: 'Hollow Knight', settings: {}, update: async () => true, text: E.psText });
+  await flush();
+  let cl18 = renderTree(E.CardLayoutEditor, { appid: 367520, name: 'Hollow Knight', settings: {}, update: async () => true, text: E.psText });
+  let cl18Fields = findAll(cl18, n => n.type === sandbox.window.DFL.TextField);
+  cl18Fields[0].props.onChange('Boss Goal');
+  cl18Fields[1].props.onChange('Radiant NKG');
+  cl18 = renderTree(E.CardLayoutEditor, { appid: 367520, name: 'Hollow Knight', settings: {}, update: async () => true, text: E.psText });
+  let cl18AddBtn = findAll(cl18, n => n.type === sandbox.window.DFL.ButtonItem && textOf(n) === E.psText('card_layout_add'))[0];
+  await cl18AddBtn.props.onClick();
+  await flush();
+  cl18 = renderTree(E.CardLayoutEditor, { appid: 367520, name: 'Hollow Knight', settings: {}, update: async () => true, text: E.psText });
+  cl18Fields = findAll(cl18, n => n.type === sandbox.window.DFL.TextField);
+  if (cl18Fields[0].props.value !== 'Boss Goal' || cl18Fields[1].props.value !== 'Radiant NKG') {
+    throw new Error(`CardLayoutEditor wiped draft on write failure: ${cl18Fields[0].props.value} / ${cl18Fields[1].props.value}`);
+  }
+  if (findAll(cl18, n => n.props?.role === 'alert').length === 0) {
+    throw new Error('CardLayoutEditor did not render role="alert" on write failure');
+  }
+  // applyPreset error must not corrupt layout state
+  const cl18PresetBtn = findAll(cl18, n => n.type === sandbox.window.DFL.ButtonItem && textOf(n) === E.psText('card_preset_compact'))[0];
+  await cl18PresetBtn.props.onClick();
+  await flush();
+  cl18 = renderTree(E.CardLayoutEditor, { appid: 367520, name: 'Hollow Knight', settings: {}, update: async () => true, text: E.psText });
+  if (findAll(cl18, n => n.type === sandbox.window.DFL.TextField).length !== 2) {
+    throw new Error('CardLayoutEditor crashed or lost fields after applyPreset {error:"sfw_hidden"}');
+  }
+  // Now succeed -> draft clears cleanly
+  failCardLayoutWrite = false;
+  cl18AddBtn = findAll(cl18, n => n.type === sandbox.window.DFL.ButtonItem && textOf(n) === E.psText('card_layout_add'))[0];
+  await cl18AddBtn.props.onClick();
+  await flush();
+  cl18 = renderTree(E.CardLayoutEditor, { appid: 367520, name: 'Hollow Knight', settings: {}, update: async () => true, text: E.psText });
+  cl18Fields = findAll(cl18, n => n.type === sandbox.window.DFL.TextField);
+  if (cl18Fields[0].props.value !== '' || cl18Fields[1].props.value !== '') {
+    throw new Error(`CardLayoutEditor did not clear draft on success: ${cl18Fields[0].props.value} / ${cl18Fields[1].props.value}`);
+  }
+  unmountHooks();
+
+  //     (b) sfw_hidden localized in all 7 languages (PC_SETTINGS_TEXT & DM_TEXT),
+  //         ArtPicker & MusicPicker never display raw 'sfw_hidden', MusicPicker has no dead duplicate btn('setup'),
+  //         and HubAppButtons hides Art/Music buttons when sfwSuppressed is true.
+  for (const lg of langs) {
+    if (!E.PC_SETTINGS_TEXT[lg]?.sfw_hidden || E.PC_SETTINGS_TEXT[lg].sfw_hidden === 'sfw_hidden') {
+      throw new Error(`Missing localized PC_SETTINGS_TEXT.${lg}.sfw_hidden`);
+    }
+    if (!E.DM_TEXT[lg]?.sfw_hidden || E.DM_TEXT[lg].sfw_hidden === 'sfw_hidden') {
+      throw new Error(`Missing localized DM_TEXT.${lg}.sfw_hidden`);
+    }
+  }
+  if (E.MusicPicker.toString().includes("btn('setup'") || E.MusicPicker.toString().includes('btn("setup"')) {
+    throw new Error('Dead unreachable btn("setup") block still present in MusicPicker');
+  }
+  E.setPluginSettings({ sfw_mode: true, sfw_hidden_appids: [777010] });
+  const leakedYoutubeCalls = [];
+  rpcHandler = (method, args) => {
+    if (method === 'music_search') leakedYoutubeCalls.push(args);
+    if (method === 'sgdb_list') return { items: [], error: 'sfw_hidden' };
+    return {};
+  };
+  const savedStore18 = sandbox.window.SteamUIStore;
+  const savedModalRaw18 = sandbox.window.DFL.showModalRaw;
+  sandbox.window.DFL.showModalRaw = () => {};
+  // Hidden 18+ appid 777010: HubAppButtons must NOT render gh-art or gh-music
+  sandbox.window.SteamUIStore = { WindowStore: { GamepadUIMainWindowInstance: { m_history: { location: { pathname: '/library/app/777010' } } } } };
+  resetHooks();
+  const hbHidden = expandStateless(renderTree(E.HubAppButtons, {}));
+  const hbHiddenArtMus = findAll(hbHidden, n => n.props?.key === 'gh-art' || n.props?.key === 'gh-music');
+  if (hbHiddenArtMus.length !== 0) {
+    throw new Error('HubAppButtons rendered Art/Music buttons for SFW-hidden appid 777010');
+  }
+  unmountHooks();
+  // Verified SFW appid 367520: HubAppButtons MUST render gh-art and gh-music
+  E.sfwRememberMetadata(367520, { is_adult: false, content_descriptors: { ids: [] } });
+  sandbox.window.SteamUIStore = { WindowStore: { GamepadUIMainWindowInstance: { m_history: { location: { pathname: '/library/app/367520' } } } } };
+  resetHooks();
+  const hbOk = expandStateless(renderTree(E.HubAppButtons, {}));
+  const hbOkArtMus = findAll(hbOk, n => n.props?.key === 'gh-art' || n.props?.key === 'gh-music');
+  if (hbOkArtMus.length !== 2) {
+    throw new Error('HubAppButtons missing Art/Music buttons for SFW-safe appid 367520: ' + hbOkArtMus.length);
+  }
+  unmountHooks();
+  sandbox.window.SteamUIStore = savedStore18;
+  sandbox.window.DFL.showModalRaw = savedModalRaw18;
+
+  resetHooks();
+  renderTree(E.ArtPicker, { appid: 777010, name: 'Hidden 18+ Game', closeModal: () => {} });
+  await flush();
+  const apSfwTree = renderTree(E.ArtPicker, { appid: 777010, name: 'Hidden 18+ Game', closeModal: () => {} });
+  const apSfwTxt = textOf(apSfwTree);
+  if (apSfwTxt.includes('sfw_hidden') || !apSfwTxt.includes(E.PC_SETTINGS_TEXT.en.sfw_hidden)) {
+    throw new Error('ArtPicker leaked raw sfw_hidden or missed localized message: ' + apSfwTxt);
+  }
+  unmountHooks();
+
+  resetHooks();
+  renderTree(E.MusicPicker, { appid: 777010, name: 'Hidden 18+ Game', closeModal: () => {} });
+  await flush();
+  const mpSfwTree = renderTree(E.MusicPicker, { appid: 777010, name: 'Hidden 18+ Game', closeModal: () => {} });
+  const mpSfwTxt = textOf(mpSfwTree);
+  if (leakedYoutubeCalls.length !== 0) {
+    throw new Error('MusicPicker leaked hidden 18+ game title to music_search: ' + JSON.stringify(leakedYoutubeCalls));
+  }
+  if (mpSfwTxt.includes('sfw_hidden') || !mpSfwTxt.includes(E.PC_SETTINGS_TEXT.en.sfw_hidden)) {
+    throw new Error('MusicPicker leaked raw sfw_hidden or missed localized message: ' + mpSfwTxt);
+  }
+  unmountHooks();
+  E.setPluginSettings({ sfw_mode: false, sfw_hidden_appids: [] });
+
+  //     (c) HERO_RE matches 1x/2x jpg/jpeg/png/webp and hashed assets; patchHomeLive.findHero skips non-hero /media/*
+  for (const goodUrl of [
+    'https://steamloopback.host/assets/367520/library_hero.jpg',
+    'https://steamloopback.host/assets/367520/library_hero_2x.jpg',
+    'https://steamloopback.host/assets/367520/abcdef0123/library_hero_2x.png',
+    'https://steamloopback.host/assets/367520/library_hero.webp',
+  ]) {
+    const m = goodUrl.match(E.HERO_RE);
+    if (!m || m[1] !== '367520') throw new Error(`HERO_RE failed to match ${goodUrl}`);
+  }
+  if (!E.patchHomeLive.toString().includes('if (!heroId(im)) continue;')) {
+    throw new Error('patchHomeLive.findHero missing if (!heroId(im)) continue; guard');
+  }
 
   console.log('PC_BUNDLE_E2E_OK');
   process.exit(0);

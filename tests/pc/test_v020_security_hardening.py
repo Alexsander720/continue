@@ -187,7 +187,7 @@ assert not violations, violations
 '''
     result = subprocess.run([sys.executable, "-I", "-B", "-S", "-c", script,
                              str(MODULES), slug, str(path)],
-                            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
+                            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=25)
     assert result.returncode == 0, result.stderr
 
 

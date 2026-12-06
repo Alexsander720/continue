@@ -3429,6 +3429,7 @@ function patchHomeLive() {
     const vw = doc.documentElement.clientWidth;
     let best = null, bo = 0.5;
     for (const im of doc.querySelectorAll('img[src*="library_hero"], img[src*="/hero4k/"], img[src*="/media/"], img[data-continue-hero-original]')) {
+      if (!heroId(im)) continue;
       const r = im.getBoundingClientRect();
       if (r.width < vw * 0.85) continue;
       const o = parseFloat(doc.defaultView.getComputedStyle(im).opacity);
@@ -4370,6 +4371,7 @@ DM_TEXT['zh-cn']={
   theme_file_busy:'音频文件正在使用中。请关闭其他播放器后重试。'
 };
 DM_TEXT['zh-cn'].consent=DM_TEXT['zh-cn'].detail+' 将可选媒体工具下载到 Continue?，然后在 YouTube 上查找主题音乐。无需账号，不会修改 SteamOS。';
+for (const [_l,_m] of Object.entries({en:'Hidden while Safe / Stream mode is enabled.',ru:'Скрыто, пока включён режим безопасности / стрима.',uk:'Приховано, поки ввімкнено режим безпеки / стриму.',de:'Ausgeblendet, solange der Safe-/Stream-Modus aktiv ist.',es:'Oculto mientras el modo seguro / stream está activado.','pt-br':'Oculto enquanto o modo seguro / stream está ativado.','zh-cn':'安全 / 直播模式开启时已隐藏。'})) { if (DM_TEXT[_l]) DM_TEXT[_l].sfw_hidden=_m; }
 function createDeckMusicPlayer(doc,url,volume,busy,userApi) {
   let closed=false,sleeping=false,pending=false,generation=0,ramp=null,removed=false;
   const audio=doc.createElement('audio');audio.src=url;audio.loop=true;audio.preload='auto';audio.hidden=true;
@@ -4573,27 +4575,31 @@ function CardLayoutEditor({appid, name='', settings={}, update, text=t}) {
   const [label,setLabel]=useState(''),[value,setValue]=useState('');
   const mounted=useRef(false),pending=useRef(false);
   useEffect(()=>{mounted.current=true;setLayout(null);setFacts([]);setError('');
-    const loadLayout=()=>{if(appid)Promise.all([call('get_card_layout',appid),call('get_card',appid,name)]).then(([l,c])=>{if(mounted.current){setLayout(l);setFacts(c?.available_facts||[]);}}).catch(()=>{if(mounted.current)setError(text('card_layout_error'));});};
+    const loadLayout=()=>{if(appid)Promise.all([call('get_card_layout',appid),call('get_card',appid,name)]).then(([l,c])=>{if(mounted.current){if(l&&typeof l==='object'&&!l.error){setLayout(l);setFacts(c?.available_facts||[]);}else{setLayout(null);setFacts([]);}}}).catch(()=>{if(mounted.current)setError(text('card_layout_error'));});};
     loadLayout();
     const onSource=id=>{if(mounted.current&&id==null)loadLayout();};
     if(typeof sourceListeners!=='undefined')sourceListeners.add(onSource);
     return ()=>{mounted.current=false;if(typeof sourceListeners!=='undefined')sourceListeners.delete(onSource);};},[appid]);
   const run=async(next,reset=false)=>{
-    if(pending.current)return;pending.current=true;setBusy(true);setError('');
+    if(pending.current)return false;pending.current=true;setBusy(true);setError('');
     try {const stored=reset?await call('reset_card_layout',appid):await call('set_card_layout',appid,next);
+      if(!stored||typeof stored!=='object'||stored.error)throw new Error(stored?.error||'write_failed');
       const card=await call('get_card',appid,name);
       if(mounted.current){setLayout(stored);setFacts(card?.available_facts||[]);}
       if(typeof sourceListeners!=='undefined')sourceListeners.forEach(f=>f(appid));
-    }catch{if(mounted.current)setError(text('card_layout_error'));}
+      return true;
+    }catch{if(mounted.current)setError(text('card_layout_error'));return false;}
     finally{pending.current=false;if(mounted.current)setBusy(false);}
   };
   const applyPreset=async preset=>{
-    if(pending.current)return;pending.current=true;setBusy(true);setError('');
+    if(pending.current)return false;pending.current=true;setBusy(true);setError('');
     try {const stored=await call('apply_card_layout_preset',appid,preset);
+      if(!stored||typeof stored!=='object'||stored.error)throw new Error(stored?.error||'write_failed');
       const card=await call('get_card',appid,name);
       if(mounted.current){setLayout(stored);setFacts(card?.available_facts||[]);}
       if(typeof sourceListeners!=='undefined')sourceListeners.forEach(f=>f(appid));
-    }catch{if(mounted.current)setError(text('card_layout_error'));}
+      return true;
+    }catch{if(mounted.current)setError(text('card_layout_error'));return false;}
     finally{pending.current=false;if(mounted.current)setBusy(false);}
   };
   const change=(action,id,v)=>run(cardLayoutChange(layout,action,id,v,facts.map(f=>f.id)));
@@ -4616,7 +4622,7 @@ function CardLayoutEditor({appid, name='', settings={}, update, text=t}) {
       ...['place','objective','achievements','note','screenshot'].map(k=>h(DFL.ToggleField,{key:k,label:text('card_layout_'+k),checked:layout.sections[k]!==false,disabled:busy,onChange:v=>change('section',k,v)})),
       ...layout.custom_facts.map(f=>h(CustomCardFactEditor,{key:f.id,fact:f,busy,text,save:v=>change('edit',f.id,v),remove:()=>change('remove',f.id),increment:n=>change('increment',f.id,n)})),
       input(text('card_layout_label'),label,setLabel,40),input(text('card_layout_value'),value,setValue,60),
-      button(text('card_layout_add'),()=>{change('add',null,{label:label.trim(),value});setLabel('');setValue('');},!label.trim()||layout.custom_facts.length>=8),
+      button(text('card_layout_add'),async()=>{if(await change('add',null,{label:label.trim(),value})){if(mounted.current){setLabel('');setValue('');}}},!label.trim()||layout.custom_facts.length>=8),
       button(text('card_layout_reset'),()=>run(null,true))):null,
     error?h('div',{role:'alert'},error):null);
 }

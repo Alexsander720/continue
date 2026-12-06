@@ -148,7 +148,7 @@ function translateHubTheme(cls, css, winH) {
   return out.join("\n");
 }
 const PC_GAME_STYLES = typeof __PC_GAME_STYLES__ === 'undefined' ? {} : __PC_GAME_STYLES__;
-const HERO_RE = /\/assets\/(\d+)\/(?:[0-9a-f]+\/)?library_hero\.jpg/;
+const HERO_RE = /\/assets\/(\d+)\/(?:[0-9a-f]+\/)?library_hero(?:_2x)?\.(?:jpe?g|png|webp)/i;
 const pcHeroCache = new Map(), pcHeroTimers = new Set(), pcHeroOriginals = new Map();
 let _pcHeroSfwSig = '';
 function _pcCurrentSfwSig(s) {
@@ -237,6 +237,16 @@ const ART_SVG = h("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentC
   h("rect", { x: 3, y: 4, width: 18, height: 16, rx: 2, style: { fill: "none" } }), h("circle", { cx: 8.5, cy: 9.5, r: 1.6 }),
   h("path", { d: "M21 16l-5-5-8 8", style: { fill: "none" } }));   // Steam заливает фигуры в кнопках — рамку держим контуром
 
+function fmtCustomizationErr(raw) {
+  const code = String(raw || "").trim();
+  if (!code) return "";
+  const psTbl = (typeof PC_SETTINGS_TEXT === "object" && (PC_SETTINGS_TEXT[LANGUAGE] || PC_SETTINGS_TEXT.en)) || {};
+  if (typeof psTbl[code] === "string") return psTbl[code];
+  const dmTbl = (typeof DM_TEXT === "object" && (DM_TEXT[LANGUAGE] || DM_TEXT.en)) || {};
+  if (typeof dmTbl[code] === "string") return dmTbl[code];
+  return code;
+}
+
 function ArtPicker({ appid, name, closeModal }) {
   useLanguage();
   const [key, setKey] = useState('');
@@ -267,7 +277,7 @@ function ArtPicker({ appid, name, closeModal }) {
       if (sfwBlocked()) { setBusy(null); return; }
       await SteamClient.Apps.SetCustomArtworkForApp(appid, r.b64, r.fmt, asset);
       closeModal?.();
-    } catch (e) { setBusy(null); setSt(s => ({ ...s, error: t("pc_art_failed") + (e.message || e) })); }
+    } catch (e) { setBusy(null); setSt(s => ({ ...s, error: t("pc_art_failed") + fmtCustomizationErr(e.message || e) })); }
   };
   const reset = async () => {
     if (sfwBlocked() || st.error === "sfw_hidden") return;
@@ -312,7 +322,7 @@ function ArtPicker({ appid, name, closeModal }) {
         h(F, { key: "reset", className: "gh-art-reset", style: { marginLeft: "auto" }, onActivate: reset, onClick: reset }, t('pc_reset_art'))),
       h(F, { className: "gh-art-grid", "flow-children": "column" },
         st.items === null ? h("div", { className: "gh-art-msg" }, t('pc_art_loading')) : null,
-        st.error && !st.setup_required ? h("div", { className: "gh-art-msg" }, st.error) : null,
+        st.error && !st.setup_required ? h("div", { className: "gh-art-msg" }, fmtCustomizationErr(st.error)) : null,
         ...rows.map((row, ri) => h(F, { key: ri, className: "gh-art-row", "flow-children": "row" },
           ...row.map(it => h(F, { key: it.id, className: "gh-art-it " + kind + (busy === it.id ? " busy" : ""),
             style: { width: tw + "px", height: th + "px" }, onActivate: () => apply(it), onClick: () => apply(it) },
@@ -348,22 +358,16 @@ function MusicPicker({ appid, name, closeModal }) {
   const mounted = useRef(true);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   useEffect(() => { call("music_current", appid).then(setCur).catch(() => {}); }, []);
-  const fmtMusicErr = raw => {
-    const code = String(raw || "").trim();
-    const tbl = (typeof PC_SETTINGS_TEXT === "object" && (PC_SETTINGS_TEXT[LANGUAGE] || PC_SETTINGS_TEXT.en)) || {};
-    if (code && typeof tbl[code] === "string") return tbl[code];
-    return code;
-  };
   useEffect(() => {
     let alive = true;
     if (sfwSuppressed(appid, null, pluginSettings)) {
       setList([]);
-      setErr(fmtMusicErr("sfw_hidden"));
+      setErr(fmtCustomizationErr("sfw_hidden"));
       return () => { alive = false; };
     }
     if (kind === "query" && !q.trim()) { setList([]); return; }
     setList(null);
-    call("music_search", kind === "query" ? q.trim() : name, kind, appid).then(r=>resolveCustomizationJob(r,()=>alive)).then(r => { if (!alive) return; setGate(Array.isArray(r) ? null : r); setList(Array.isArray(r) ? r : []); }).catch(e => alive && (setList([]), setErr(fmtMusicErr(e?.message || e))));
+    call("music_search", kind === "query" ? q.trim() : name, kind, appid).then(r=>resolveCustomizationJob(r,()=>alive)).then(r => { if (!alive) return; setGate(Array.isArray(r) ? null : r); setList(Array.isArray(r) ? r : []); }).catch(e => alive && (setList([]), setErr(fmtCustomizationErr(e?.message || e))));
     return () => { alive = false; };
   }, [kind, qGo]);
   const pick = async v => {
@@ -380,7 +384,7 @@ function MusicPicker({ appid, name, closeModal }) {
         refreshMediaLatest(appid,name,null,()=>true).then(()=>sourceListeners.forEach(listener=>listener(appid))).catch(()=>{});
       }
       if (mounted.current) closeModal?.();
-    } catch (e) { setBusy(null); setErr(t("pc_music_failed") + fmtMusicErr(e?.message || e)); }
+    } catch (e) { setBusy(null); setErr(t("pc_music_failed") + fmtCustomizationErr(e?.message || e)); }
   };
   const F = DFL.Focusable;
   const btn = (key, label, onAct, extra) => h(F, { key, className: "gh-mu-btn" + (extra || ""), onActivate: onAct, onClick: onAct }, label);
@@ -418,15 +422,6 @@ function MusicPicker({ appid, name, closeModal }) {
           h("input", { ref: inRef, className: "gh-mu-in", type: "text", value: q, placeholder: t('pc_song_query'), spellCheck: false,
             onChange: e => setQ(e.target.value), onKeyDown: e => { if (e.key === "Enter") { setKind("query"); setQGo(n => n + 1); } } })),
         btn("go", t('pc_search'), () => { setKind("query"); setQGo(n => n + 1); }, kind === "query" ? " on" : "")),
-      gate?.consent_required || gate?.setup_required ? h(F, { className: 'gh-mu-row', 'flow-children': 'column' },
-        h('p', null, t('pc_music_consent')),
-        btn('setup', t('pc_music_setup'), async () => {
-          setBusy('setup'); setErr(null);
-          try { const installed = await enablePcMusic();
-            if (!installed?.ok) throw new Error(installed?.error || t('pc_wait_game'));
-            setGate(null); setQGo(n => n + 1);
-          } catch (e) { setErr(fmtMusicErr(e?.message || e)); } finally { setBusy(null); }
-        })) : null,
       gate?.deferred ? h('p', null, t('pc_wait_game')) : null,
       err ? h("p", null, err) : null,
       list === null ? h("p", null, t('pc_youtube_search')) : (list.length ? null : h("p", null, t('pc_empty'))),

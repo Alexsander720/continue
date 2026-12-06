@@ -117,6 +117,7 @@ DM_TEXT['zh-cn']={
   theme_file_busy:'音频文件正在使用中。请关闭其他播放器后重试。'
 };
 DM_TEXT['zh-cn'].consent=DM_TEXT['zh-cn'].detail+' 将可选媒体工具下载到 Continue?，然后在 YouTube 上查找主题音乐。无需账号，不会修改 SteamOS。';
+for (const [_l,_m] of Object.entries({en:'Hidden while Safe / Stream mode is enabled.',ru:'Скрыто, пока включён режим безопасности / стрима.',uk:'Приховано, поки ввімкнено режим безпеки / стриму.',de:'Ausgeblendet, solange der Safe-/Stream-Modus aktiv ist.',es:'Oculto mientras el modo seguro / stream está activado.','pt-br':'Oculto enquanto o modo seguro / stream está ativado.','zh-cn':'安全 / 直播模式开启时已隐藏。'})) { if (DM_TEXT[_l]) DM_TEXT[_l].sfw_hidden=_m; }
 function createDeckMusicPlayer(doc,url,volume,busy,userApi) {
   let closed=false,sleeping=false,pending=false,generation=0,ramp=null,removed=false;
   const audio=doc.createElement('audio');audio.src=url;audio.loop=true;audio.preload='auto';audio.hidden=true;
