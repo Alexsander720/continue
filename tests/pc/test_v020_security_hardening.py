@@ -334,6 +334,7 @@ def test_universal_rpc_omits_internal_screenshot_path(local_vdf):
         "_adult_game": staticmethod(lambda *a: False),
         "_sfw_hidden": staticmethod(lambda *a: False),
         "_sfw_hidden_verified": staticmethod(_sfw_verified),
+        "_shortcut_userdata_dirs": staticmethod(lambda: []),
     })()
     result = asyncio.run(ns["get_universal_facts"](stub, 123))
     assert result["has_screenshot"] is True

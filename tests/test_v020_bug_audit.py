@@ -155,7 +155,7 @@ def test_screenshot_toggle_during_read_discards_preview(audit_backend, monkeypat
     main, plugin = audit_backend
     plugin.get_settings = AsyncMock(side_effect=[{}, {'universal_screenshot': False}])
     monkeypatch.setattr(main.steam_local_facts, 'read_latest_screenshot_preview',
-                        lambda _: {'ok': True, 'data_url': 'synthetic preview'})
+                        lambda *_, **__: {'ok': True, 'data_url': 'synthetic preview'})
     assert asyncio.run(plugin.get_universal_screenshot(42)) == {'ok': False, 'error': 'disabled'}
 
 
