@@ -40,17 +40,106 @@ _CLASS_REGISTERED = False
 _CLASS_NAME = "ContinueUniversalLaunchCurtainWnd"
 _PAINT_STATE: dict[int, tuple[Optional[tuple[int, int, bytes, bytes]], str, int, int]] = {}
 _GLOBAL_WNDPROC = None
+_WIN32_APIS: Optional[tuple[Any, Any, Any]] = None
+
+
+def _get_win32() -> tuple[Any, Any, Any]:
+    """Return module-private WinDLL handles with explicit 64-bit-safe argtypes/restypes.
+
+    Never mutates the global ``ctypes.windll.*`` singletons so other Win32 ctypes
+    modules in the same process (e.g. ``pc/trophy_toast_win.py``) cannot collide on
+    local ``WNDCLASSEXW`` / ``PAINTSTRUCT`` structure types.
+    """
+    global _WIN32_APIS
+    if _WIN32_APIS is not None:
+        return _WIN32_APIS
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    user32.DefWindowProcW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
+    user32.DefWindowProcW.restype = ctypes.c_ssize_t
+    user32.RegisterClassExW.argtypes = [ctypes.c_void_p]
+    user32.RegisterClassExW.restype = wt.ATOM
+    user32.CreateWindowExW.argtypes = [
+        wt.DWORD, wt.LPCWSTR, wt.LPCWSTR, wt.DWORD,
+        ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        wt.HWND, wt.HMENU, wt.HINSTANCE, wt.LPVOID,
+    ]
+    user32.CreateWindowExW.restype = wt.HWND
+    user32.DestroyWindow.argtypes = [wt.HWND]
+    user32.DestroyWindow.restype = wt.BOOL
+    user32.BeginPaint.argtypes = [wt.HWND, ctypes.c_void_p]
+    user32.BeginPaint.restype = wt.HDC
+    user32.EndPaint.argtypes = [wt.HWND, ctypes.c_void_p]
+    user32.EndPaint.restype = wt.BOOL
+    user32.FillRect.argtypes = [wt.HDC, ctypes.POINTER(wt.RECT), wt.HBRUSH]
+    user32.FillRect.restype = ctypes.c_int
+    user32.DrawTextW.argtypes = [wt.HDC, wt.LPCWSTR, ctypes.c_int, ctypes.POINTER(wt.RECT), wt.UINT]
+    user32.DrawTextW.restype = ctypes.c_int
+    user32.SetLayeredWindowAttributes.argtypes = [wt.HWND, wt.COLORREF, ctypes.c_ubyte, wt.DWORD]
+    user32.SetLayeredWindowAttributes.restype = wt.BOOL
+    user32.ShowWindow.argtypes = [wt.HWND, ctypes.c_int]
+    user32.ShowWindow.restype = wt.BOOL
+    user32.UpdateWindow.argtypes = [wt.HWND]
+    user32.UpdateWindow.restype = wt.BOOL
+    user32.PeekMessageW.argtypes = [ctypes.POINTER(wt.MSG), wt.HWND, wt.UINT, wt.UINT, wt.UINT]
+    user32.PeekMessageW.restype = wt.BOOL
+    user32.TranslateMessage.argtypes = [ctypes.POINTER(wt.MSG)]
+    user32.TranslateMessage.restype = wt.BOOL
+    user32.DispatchMessageW.argtypes = [ctypes.POINTER(wt.MSG)]
+    user32.DispatchMessageW.restype = ctypes.c_ssize_t
+    user32.GetSystemMetrics.argtypes = [ctypes.c_int]
+    user32.GetSystemMetrics.restype = ctypes.c_int
+    user32.IsWindowVisible.argtypes = [wt.HWND]
+    user32.IsWindowVisible.restype = wt.BOOL
+    user32.GetWindowRect.argtypes = [wt.HWND, ctypes.POINTER(wt.RECT)]
+    user32.GetWindowRect.restype = wt.BOOL
+    user32.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
+    user32.GetWindowThreadProcessId.restype = wt.DWORD
+
+    gdi32.SetStretchBltMode.argtypes = [wt.HDC, ctypes.c_int]
+    gdi32.SetStretchBltMode.restype = ctypes.c_int
+    gdi32.StretchDIBits.argtypes = [
+        wt.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        ctypes.c_void_p, ctypes.c_void_p, wt.UINT, wt.DWORD,
+    ]
+    gdi32.StretchDIBits.restype = ctypes.c_int
+    gdi32.CreateSolidBrush.argtypes = [wt.COLORREF]
+    gdi32.CreateSolidBrush.restype = wt.HBRUSH
+    gdi32.CreateFontW.argtypes = [
+        ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        wt.DWORD, wt.DWORD, wt.DWORD, wt.DWORD, wt.DWORD, wt.DWORD, wt.DWORD, wt.DWORD, wt.LPCWSTR,
+    ]
+    gdi32.CreateFontW.restype = wt.HFONT
+    gdi32.SelectObject.argtypes = [wt.HDC, wt.HGDIOBJ]
+    gdi32.SelectObject.restype = wt.HGDIOBJ
+    gdi32.DeleteObject.argtypes = [wt.HGDIOBJ]
+    gdi32.DeleteObject.restype = wt.BOOL
+    gdi32.SetBkMode.argtypes = [wt.HDC, ctypes.c_int]
+    gdi32.SetBkMode.restype = ctypes.c_int
+    gdi32.SetTextColor.argtypes = [wt.HDC, wt.COLORREF]
+    gdi32.SetTextColor.restype = wt.COLORREF
+
+    kernel32.GetModuleHandleW.argtypes = [wt.LPCWSTR]
+    kernel32.GetModuleHandleW.restype = wt.HMODULE
+    kernel32.OpenProcess.argtypes = [wt.DWORD, wt.BOOL, wt.DWORD]
+    kernel32.OpenProcess.restype = wt.HANDLE
+    kernel32.QueryFullProcessImageNameW.argtypes = [wt.HANDLE, wt.DWORD, wt.LPWSTR, ctypes.POINTER(wt.DWORD)]
+    kernel32.QueryFullProcessImageNameW.restype = wt.BOOL
+    kernel32.CloseHandle.argtypes = [wt.HANDLE]
+    kernel32.CloseHandle.restype = wt.BOOL
+
+    _WIN32_APIS = (user32, gdi32, kernel32)
+    return _WIN32_APIS
 
 
 def _ensure_wnd_class():
     global _CLASS_REGISTERED, _GLOBAL_WNDPROC
     if _CLASS_REGISTERED or os.name != "nt":
         return _CLASS_REGISTERED
-    user32 = ctypes.windll.user32
-    gdi32 = ctypes.windll.gdi32
-    kernel32 = ctypes.windll.kernel32
-    user32.DefWindowProcW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
-    user32.DefWindowProcW.restype = ctypes.c_ssize_t
+    user32, gdi32, kernel32 = _get_win32()
     WNDPROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM)
 
     class PAINTSTRUCT(ctypes.Structure):
@@ -113,7 +202,7 @@ def _ensure_wnd_class():
     wc.lpfnWndProc = _GLOBAL_WNDPROC
     wc.hInstance = hinst
     wc.lpszClassName = _CLASS_NAME
-    if user32.RegisterClassExW(ctypes.byref(wc)):
+    if user32.RegisterClassExW(ctypes.byref(wc)) or ctypes.get_last_error() == 1410:  # ERROR_CLASS_ALREADY_EXISTS
         _CLASS_REGISTERED = True
     return _CLASS_REGISTERED
 
@@ -165,7 +254,7 @@ def _snapshot_large_windows(min_w: int = 640, min_h: int = 360) -> set[int]:
     """Return HWNDs of currently visible large top-level windows (Windows only)."""
     if os.name != "nt":
         return set()
-    user32 = ctypes.windll.user32
+    user32, _gdi32, _kernel32 = _get_win32()
     found: set[int] = set()
     WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
 
@@ -188,8 +277,7 @@ def _snapshot_large_windows(min_w: int = 640, min_h: int = 360) -> set[int]:
 def _hwnd_exe_name(hwnd: int) -> str:
     if os.name != "nt":
         return ""
-    user32 = ctypes.windll.user32
-    kernel32 = ctypes.windll.kernel32
+    user32, _gdi32, kernel32 = _get_win32()
     pid = ctypes.c_ulong()
     user32.GetWindowThreadProcessId(wt.HWND(hwnd), ctypes.byref(pid))
     if not pid.value or pid.value == os.getpid():
@@ -228,11 +316,14 @@ def _run_curtain_win32(
 ) -> None:
     if os.name != "nt":
         return
-    user32 = ctypes.windll.user32
-    kernel32 = ctypes.windll.kernel32
-    with _LOCK:
-        if not _ensure_wnd_class():
-            return
+    try:
+        user32, _gdi32, kernel32 = _get_win32()
+        with _LOCK:
+            if not _ensure_wnd_class():
+                return
+    except Exception as exc:
+        log.debug("launch curtain init failed: %s", type(exc).__name__)
+        return
 
     parsed_bmp = parse_bmp24(bmp_bytes) if bmp_bytes else None
     mon_w = int(user32.GetSystemMetrics(0) or 1920)
@@ -327,7 +418,7 @@ def start_curtain(
     preview_only: bool = False,
 ) -> dict[str, Any]:
     """Start a non-blocking Win32 launch transition curtain. Pure no-op on non-Windows."""
-    if os.name != "nt":
+    if os.name != "nt" or os.environ.get("CONTINUE_NO_LAUNCH_CURTAIN") == "1":
         return {"ok": True, "supported": False, "started": False}
     bmp = decode_bmp_b64(bmp_b64) if bmp_b64 else None
     clean_title = "".join(ch for ch in str(title or "") if ord(ch) >= 32).strip()[:80]

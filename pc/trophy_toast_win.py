@@ -116,9 +116,12 @@ def _run_win32_toast(
     if not _TOAST_LOCK.acquire(timeout=8.0):
         return False
     try:
-        user32 = ctypes.windll.user32
-        gdi32 = ctypes.windll.gdi32
-        kernel32 = ctypes.windll.kernel32
+        # Use private WinDLL instances so setting argtypes for local Struct types
+        # (WNDCLASSEXW / PAINTSTRUCT) never collides with other ctypes users
+        # (e.g. pc/launch_curtain.py) sharing ctypes.windll.user32.
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 
         # Constants
         WS_POPUP = 0x80000000

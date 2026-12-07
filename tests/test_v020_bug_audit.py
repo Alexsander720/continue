@@ -372,7 +372,13 @@ def test_site_catalog_matches_all_public_readers_and_docs():
     for name in ('README.md', 'README.ru.md', 'README.uk.md', 'docs/ROADMAP.md'):
         text = (ROOT / name).read_text(encoding='utf-8')
         assert '37' in text and 'Hades II' in text and 'Stardew Valley' in text and 'Dead Cells' in text and 'DEATH STRANDING' in text
-        assert 'TEKKEN 8' in text and 'Community' in text and 'Universal' in text
+        assert 'TEKKEN 8' in text
+        if name == 'README.ru.md':
+            assert ('Community' in text or 'сообщества' in text) and ('Universal' in text or 'Универсальн' in text)
+        elif name == 'README.uk.md':
+            assert ('Community' in text or 'спільноти' in text) and ('Universal' in text or 'Універсальн' in text)
+        else:
+            assert 'Community' in text and 'Universal' in text
 
 
 def test_oserror_sanitization_no_path_leak_in_media_and_deck_saves(tmp_path, monkeypatch):

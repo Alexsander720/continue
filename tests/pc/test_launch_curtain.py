@@ -141,3 +141,29 @@ def test_launch_curtain_http_route_csrf_disabled_and_sfw(tmp_path: Path, monkeyp
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_private_windll_isolates_register_class_from_global_windll(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression: launch_curtain and trophy_toast_win must never collide via ctypes.windll.user32."""
+    import ctypes
+
+    if launch_curtain.os.name != "nt":
+        pytest.skip("Win32-only regression")
+
+    # Simulate another Win32 module polluting global ctypes.windll.user32.RegisterClassExW.argtypes
+    class _ForeignStruct(ctypes.Structure):
+        _fields_ = [("x", ctypes.c_int)]
+
+    orig_argtypes = ctypes.windll.user32.RegisterClassExW.argtypes
+    monkeypatch.setattr(launch_curtain, "_CLASS_REGISTERED", False)
+    try:
+        ctypes.windll.user32.RegisterClassExW.argtypes = [ctypes.POINTER(_ForeignStruct)]
+        assert launch_curtain._ensure_wnd_class() is True
+    finally:
+        ctypes.windll.user32.RegisterClassExW.argtypes = orig_argtypes
+
+    # Also verify CONTINUE_NO_LAUNCH_CURTAIN=1 suppresses Win32 curtain cleanly
+    monkeypatch.setenv("CONTINUE_NO_LAUNCH_CURTAIN", "1")
+    res = launch_curtain.start_curtain(title="Suppressed", preview_only=True)
+    assert res == {"ok": True, "supported": False, "started": False}
+
