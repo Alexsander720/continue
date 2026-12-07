@@ -1299,7 +1299,9 @@ class Plugin:
                     _lp_ts = (result.get("universal") or {}).get("last_played_ts")
                     _radar = await asyncio.get_running_loop().run_in_executor(
                         None,
-                        lambda: _sr.observe_save_radar(DATA, appid, extra_userdata=_ud_sr, last_played_ts=_lp_ts),
+                        lambda: _sr.observe_save_radar(
+                            DATA, appid, extra_userdata=_ud_sr, last_played_ts=_lp_ts, game_name=str(name or "")
+                        ),
                     )
                     if isinstance(_radar, dict) and _radar.get("save_files_count", 0) > 0:
                         result["save_radar"] = _radar
@@ -1473,7 +1475,7 @@ class Plugin:
         except (ValueError, TypeError, OSError):
             return {"ok": False, "error": "invalid_spec"}
 
-    async def get_save_radar(self, appid):
+    async def get_save_radar(self, appid, name=""):
         """Read-only Universal Save Radar summary + auto-discovered fields for any Steam AppID."""
         aid = _appid(appid)
         if aid is None:
@@ -1490,14 +1492,18 @@ class Plugin:
             radar = await asyncio.get_running_loop().run_in_executor(
                 None,
                 lambda: save_radar.observe_save_radar(
-                    DATA, aid, extra_userdata=ud_dirs, last_played_ts=(ufacts or {}).get("last_played_ts")
+                    DATA,
+                    aid,
+                    extra_userdata=ud_dirs,
+                    last_played_ts=(ufacts or {}).get("last_played_ts"),
+                    game_name=str(name or ""),
                 ),
             )
             return {"ok": True, "appid": aid, **(radar or {})}
         except Exception:
             return {"ok": False, "error": "scan_failed"}
 
-    async def approve_auto_reader(self, appid, name=""):
+    async def approve_auto_reader(self, appid, name="", selected_keys=None):
         """Compile & install a schema-valid Community JSON Reader from Save Radar discovered fields."""
         aid = _appid(appid)
         if aid is None:
@@ -1507,13 +1513,15 @@ class Plugin:
             return {"ok": False, "error": "sfw_hidden"}
         try:
             import save_radar
+            keys = selected_keys if isinstance(selected_keys, list) else None
             return await asyncio.get_running_loop().run_in_executor(
-                None, lambda: save_radar.approve_auto_reader(DATA, aid, game_name=str(name or ""))
+                None,
+                lambda: save_radar.approve_auto_reader(DATA, aid, game_name=str(name or ""), selected_keys=keys),
             )
         except Exception:
             return {"ok": False, "error": "import_failed"}
 
-    async def export_auto_reader_file(self, appid, name=""):
+    async def export_auto_reader_file(self, appid, name="", selected_keys=None):
         """Write shareable continue-reader-<appid>.json to Desktop/Downloads."""
         aid = _appid(appid)
         if aid is None:
@@ -1523,13 +1531,15 @@ class Plugin:
             return {"ok": False, "error": "sfw_hidden"}
         try:
             import save_radar
+            keys = selected_keys if isinstance(selected_keys, list) else None
             return await asyncio.get_running_loop().run_in_executor(
-                None, lambda: save_radar.export_auto_reader_file(DATA, aid, game_name=str(name or ""))
+                None,
+                lambda: save_radar.export_auto_reader_file(DATA, aid, game_name=str(name or ""), selected_keys=keys),
             )
         except Exception:
             return {"ok": False, "error": "write_error"}
 
-    async def export_save_backup(self, appid):
+    async def export_save_backup(self, appid, name=""):
         """Strictly read-only save backup ZIP written atomically to Desktop/Downloads."""
         aid = _appid(appid)
         if aid is None:
@@ -1541,7 +1551,10 @@ class Plugin:
             import save_radar
             ud_dirs = self._shortcut_userdata_dirs()
             return await asyncio.get_running_loop().run_in_executor(
-                None, lambda: save_radar.export_save_backup(DATA, aid, extra_userdata=ud_dirs)
+                None,
+                lambda: save_radar.export_save_backup(
+                    DATA, aid, extra_userdata=ud_dirs, game_name=str(name or "")
+                ),
             )
         except Exception:
             return {"ok": False, "error": "write_error"}

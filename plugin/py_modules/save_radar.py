@@ -68,7 +68,8 @@ _NOISE_KEY_RE = re.compile(
     r"(?:steam|user_?id|account|token|secret|pass|email|guid|uuid|checksum|crc|hash|"
     r"timestamp|last_?save|save_?time|date|version|build|window|width|height|screen|"
     r"resolution|fullscreen|vsync|volume|audio|music|sfx|bright|gamma|fov|mouse|"
-    r"sensitiv|invert|keybind|gamepad|lang|locale|camera|pos_?[xyz]|rot_?[xyz]|quat)",
+    r"sensitiv|invert|keybind|gamepad|lang|locale|camera|pos_?[xyz]|rot_?[xyz]|quat|"
+    r"slot_?(?:index|id|num)|save_?slot_?(?:index|id|num))",
     re.I,
 )
 _PLACE_HINTS = ("zone", "area", "region", "location", "map", "room", "scene", "world", "place", "biome", "stage")
@@ -110,9 +111,48 @@ _STEAM_ROOT_TO_COMMUNITY: dict[int, str] = {
     3: "localappdata",
     4: "appdata",
     5: "saved_games",
-    9: "linux_data",
+    9: "saved_games",
     10: "linux_data",
+    11: "linux_data",
 }
+
+_STEAM_ID_SEG_RE = re.compile(r"^[0-9]{7,20}$")
+_NORM_NAME_RE = re.compile(r"[^a-z0-9]+")
+
+
+def _mask_rel_path(rel: str, placeholder: str = "user") -> str:
+    """Replace numeric SteamID64 / AccountID path segments so exports never leak user IDs."""
+    parts = [placeholder if _STEAM_ID_SEG_RE.fullmatch(p) else p for p in rel.split("/") if p]
+    return "/".join(parts)
+
+
+def _norm_game_name(name: str) -> str:
+    return _NORM_NAME_RE.sub("", str(name or "").lower())
+
+
+def _steam_install_dirs(appid: str) -> list[Path]:
+    """Resolve Steam GameInstall root (root=1) strictly read-only via appmanifest_<appid>.acf."""
+    out: list[Path] = []
+    acf_name = f"appmanifest_{appid}.acf"
+    for lib in _common.steam_libraries()[:32]:
+        sa = lib / "steamapps"
+        acf = sa / acf_name
+        if _is_unsafe_path(acf, lib) or not acf.is_file():
+            continue
+        try:
+            raw = bounded_read_bytes(acf, max_bytes=256 * 1024).decode("utf-8", errors="replace")
+        except Exception:
+            continue
+        m = re.search(r'"installdir"\s+"([^"\r\n]{1,256})"', raw)
+        if not m:
+            continue
+        install_rel = _normalize_rel_path(m.group(1))
+        if not install_rel:
+            continue
+        cand = sa / "common" / install_rel
+        if not _is_unsafe_path(cand, lib) and cand.is_dir():
+            out.append(cand)
+    return out
 
 
 def _clean_text(value: Any, limit: int = _MAX_VAL_CHARS) -> str:
@@ -190,35 +230,42 @@ def _parse_vdf_dict(text: str) -> dict[str, Any]:
 def _resolve_root_dirs(root_id: int, appid: str, uid_dir: Path) -> list[Path]:
     """Resolve candidate base directories for a Steam Cloud root ID (Windows + Linux/Proton)."""
     out: list[Path] = []
+    aid_int = int(appid)
+    proton_users = _common.proton_user(aid_int) if root_id in (2, 3, 4, 5, 9, 12) else []
     if root_id == 0:
         out.append(uid_dir / appid / "remote")
+    elif root_id == 1:  # GameInstall (steamapps/common/<installdir>)
+        out.extend(_steam_install_dirs(appid))
     elif root_id == 2:  # WinMyDocuments
         out.extend(_common.documents_dirs())
-        out.extend(p / "drive_c" / "users" / "steamuser" / "Documents" for p in _common.proton_prefixes(appid))
-        out.extend(p / "drive_c" / "users" / "steamuser" / "My Documents" for p in _common.proton_prefixes(appid))
+        out.extend(p / "Documents" for p in proton_users)
+        out.extend(p / "My Documents" for p in proton_users)
     elif root_id == 3:  # WinAppDataLocal
         la = os.environ.get("LOCALAPPDATA", "")
         if la:
             out.append(Path(la))
-        out.extend(p / "drive_c" / "users" / "steamuser" / "AppData" / "Local" for p in _common.proton_prefixes(appid))
+        out.extend(p / "AppData" / "Local" for p in proton_users)
     elif root_id == 4:  # WinAppDataRoaming
         ap = os.environ.get("APPDATA", "")
         if ap:
             out.append(Path(ap))
-        out.extend(p / "drive_c" / "users" / "steamuser" / "AppData" / "Roaming" for p in _common.proton_prefixes(appid))
-    elif root_id == 5:  # WinSavedGames
+        out.extend(p / "AppData" / "Roaming" for p in proton_users)
+    elif root_id in (5, 9):  # WinSavedGames (9 in real Steam Cloud; 5 kept for compat)
         if sys.platform == "win32":
             out.append(Path.home() / "Saved Games")
-        out.extend(p / "drive_c" / "users" / "steamuser" / "Saved Games" for p in _common.proton_prefixes(appid))
-    elif root_id in (9, 10):  # LinuxHome / XDG Data
+        out.extend(p / "Saved Games" for p in proton_users)
+    elif root_id in (10, 11):  # LinuxHome / LinuxXdgDataHome
         xdg = os.environ.get("XDG_DATA_HOME", "")
         if xdg:
             out.append(Path(xdg))
-        out.append(Path.home() / ".local" / "share")
+        home = _common.deck_home()
+        if root_id == 10:
+            out.append(home)
+        out.append(home / ".local" / "share")
     elif root_id == 12:  # WinAppDataLocalLow
         if sys.platform == "win32":
             out.append(Path.home() / "AppData" / "LocalLow")
-        out.extend(p / "drive_c" / "users" / "steamuser" / "AppData" / "LocalLow" for p in _common.proton_prefixes(appid))
+        out.extend(p / "AppData" / "LocalLow" for p in proton_users)
     seen: set[str] = set()
     unique: list[Path] = []
     for d in out:
@@ -234,12 +281,94 @@ def _resolve_root_dirs(root_id: int, appid: str, uid_dir: Path) -> list[Path]:
     return unique
 
 
+def _discover_local_fallback_by_name(appid: str, game_name: str, add_cb) -> None:
+    """Strictly bounded read-only local save lookup by normalized game title (non-Cloud fallback)."""
+    norm_target = _norm_game_name(game_name)
+    if len(norm_target) < 4:
+        return
+    home = _common.deck_home() if os.name != "nt" else Path.home()
+    roots: list[tuple[int, Path]] = []
+    for d in _common.documents_dirs()[:2]:
+        roots.append((2, d / "My Games"))
+        roots.append((2, d))
+    if sys.platform == "win32":
+        roots.append((9, home / "Saved Games"))
+        la = os.environ.get("LOCALAPPDATA", "")
+        ap = os.environ.get("APPDATA", "")
+        if la:
+            roots.append((3, Path(la)))
+        if ap:
+            roots.append((4, Path(ap)))
+        roots.append((12, home / "AppData" / "LocalLow"))
+    else:
+        roots.append((11, home / ".local" / "share"))
+
+    matched_dirs: list[tuple[int, Path, Path]] = []
+    for root_id, base in roots:
+        if _is_unsafe_path(base) or not base.is_dir():
+            continue
+        try:
+            with os.scandir(base) as it:
+                for idx, entry in enumerate(it):
+                    if idx >= 128 or len(matched_dirs) >= 4:
+                        break
+                    if not entry.is_dir(follow_symlinks=False):
+                        continue
+                    enorm = _norm_game_name(entry.name)
+                    if enorm == norm_target or (len(enorm) >= 5 and len(norm_target) >= 6 and (enorm in norm_target or norm_target in enorm)):
+                        matched_dirs.append((root_id, base, Path(entry.path)))
+                    elif root_id == 12 and len(matched_dirs) < 4:
+                        # LocalLow commonly nests <Publisher>/<GameName>
+                        try:
+                            with os.scandir(entry.path) as sub_it:
+                                for sidx, sub in enumerate(sub_it):
+                                    if sidx >= 24 or len(matched_dirs) >= 4:
+                                        break
+                                    if sub.is_dir(follow_symlinks=False) and _norm_game_name(sub.name) == norm_target:
+                                        matched_dirs.append((root_id, base, Path(sub.path)))
+                        except OSError:
+                            pass
+        except OSError:
+            continue
+
+    for root_id, base, match_dir in matched_dirs:
+        scanned = 0
+        try:
+            for root_s, dirs, files in os.walk(match_dir, followlinks=False):
+                rp = Path(root_s)
+                if _is_unsafe_path(rp, base):
+                    dirs[:] = []
+                    continue
+                rel_depth = len(rp.relative_to(match_dir).parts)
+                if rel_depth >= 3:
+                    dirs[:] = []
+                else:
+                    dirs[:] = [d for d in dirs if not d.startswith(".") and d.lower() not in ("logs", "cache", "crashes", "shadercache")][:12]
+                for fn in files:
+                    scanned += 1
+                    if scanned > 48:
+                        break
+                    fp = rp / fn
+                    try:
+                        rel_raw = fp.relative_to(base).as_posix()
+                    except ValueError:
+                        continue
+                    rel = _normalize_rel_path(rel_raw)
+                    if rel:
+                        add_cb(fp, rel, root_id)
+                if scanned > 48:
+                    break
+        except OSError:
+            continue
+
+
 def discover_save_files(
     appid: Any,
     *,
     extra_userdata: Optional[list] = None,
+    game_name: str = "",
 ) -> list[dict[str, Any]]:
-    """Discover local save files for any Steam AppID via remotecache.vdf + remote/ folder.
+    """Discover local save files for any Steam AppID via remotecache.vdf + remote/ + bounded local fallback.
 
     Returns internal candidate descriptors sorted newest-first. Callers must NEVER expose
     ``path`` to API responses or logs.
@@ -280,7 +409,12 @@ def discover_save_files(
             "size": int(st.st_size),
         })
 
-    for ud in steam_local_facts._resolve_userdata_dirs(extra_userdata):
+    ud_fn = getattr(steam_local_facts, "_resolve_userdata_dirs", None)
+    if callable(ud_fn):
+        ud_list = ud_fn(extra_userdata)
+    else:
+        ud_list = [Path(p) for p in (extra_userdata or []) if p] + list(getattr(steam_local_facts, "_steam_userdata_dirs", lambda: [])())
+    for ud in ud_list:
         for uid_dir in steam_local_facts._uid_dirs(ud):
             app_dir = uid_dir / aid
             if _is_unsafe_path(app_dir, ud) or not app_dir.is_dir():
@@ -339,6 +473,9 @@ def discover_save_files(
                             break
                 except OSError:
                     pass
+
+    if not found and game_name:
+        _discover_local_fallback_by_name(aid, game_name, _add_candidate)
 
     found.sort(key=lambda item: (item["mtime"], item["size"]), reverse=True)
     return found
@@ -524,9 +661,13 @@ def _extract_sqlite(data: bytes) -> dict[str, Any]:
 def _extract_gvas(data: bytes) -> dict[str, Any]:
     try:
         from ddsaves import gvas
-        parsed = gvas.parse(data)
-        props = parsed.get("properties") if isinstance(parsed, dict) else parsed
-        return _flatten_mapping(props)
+        parsed = gvas.read(data)
+        if not isinstance(parsed, dict):
+            return {}
+        props = parsed.get("props")
+        if props is None:
+            props = parsed.get("properties") or parsed
+        return _flatten_mapping(gvas.unwrap(props))
     except Exception:
         return {}
 
@@ -590,7 +731,9 @@ def _filter_interesting(fields: dict[str, Any]) -> dict[str, Any]:
 
 def _classify_field(key: str, val: Any) -> tuple[str, str, dict[str, str]]:
     """Return (role, icon, 7-lang label dict) for a discovered field."""
-    leaf = _SAFE_ID_RE.sub("_", key.rsplit(".", 1)[-1].lower()).strip("_") or "field"
+    raw_leaf = key.rsplit(".", 1)[-1]
+    split_camel = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", raw_leaf)
+    leaf = _SAFE_ID_RE.sub("_", split_camel.lower()).strip("_") or "field"
     if isinstance(val, str):
         if any(h in leaf for h in _PLACE_HINTS):
             return "place", "flag", _KNOWN_LABELS["location"][1]
@@ -676,6 +819,7 @@ def observe_save_radar(
     extra_userdata: Optional[list] = None,
     last_played_ts: Optional[int] = None,
     now: Optional[float] = None,
+    game_name: str = "",
 ) -> dict[str, Any]:
     """Scan local Steam saves for ``appid`` (read-only), update field baseline, return safe summary.
 
@@ -685,7 +829,7 @@ def observe_save_radar(
         if isinstance(appid, bool) or not valid_appid(appid):
             return {}
         aid = str(int(appid))
-        candidates = discover_save_files(aid, extra_userdata=extra_userdata)
+        candidates = discover_save_files(aid, extra_userdata=extra_userdata, game_name=game_name)
         if not candidates:
             return {}
 
@@ -697,6 +841,15 @@ def observe_save_radar(
             "last_saved_ts": last_saved_ts,
             "last_saved_text": steam_local_facts.format_relative_time(last_saved_ts, now=ts_now) if last_saved_ts > 0 else "",
             "backup_ready": True,
+            "save_files_preview": [
+                {
+                    "name": _mask_rel_path(c["rel_path"]).rsplit("/", 1)[-1][:64],
+                    "root": c.get("community_root") or f"root{c['root_id']}",
+                    "size": int(c["size"]),
+                    "mtime": int(c["mtime"]),
+                }
+                for c in candidates[:6]
+            ],
         }
         if (
             isinstance(last_played_ts, int)
@@ -706,23 +859,38 @@ def observe_save_radar(
         ):
             result["unsaved_play_minutes"] = min(24 * 60, (last_played_ts - last_saved_ts) // 60)
 
-        # Inspect top candidate (preferring open-format files if multiple exist)
-        chosen = newest
+        # Inspect top candidates (up to 6) to pick open-format newest + optional older slot for instant diff
+        open_slots: list[tuple[dict[str, Any], str, dict[str, Any]]] = []
         chosen_fmt = ""
-        chosen_fields: dict[str, Any] = {}
-        for cand in candidates[:4]:
+        for cand in candidates[:6]:
             try:
                 raw = bounded_read_bytes(cand["path"], max_bytes=_MAX_SAVE_BYTES)
             except Exception:
                 continue
             fmt, fields = extract_fields(cand["path"], raw)
-            if fmt != "binary" and fields:
-                chosen = cand
-                chosen_fmt = fmt
-                chosen_fields = _filter_interesting(fields)
-                break
             if not chosen_fmt:
                 chosen_fmt = fmt
+            if fmt != "binary" and fields:
+                filtered = _filter_interesting(fields)
+                if filtered:
+                    open_slots.append((cand, fmt, filtered))
+                    if len(open_slots) >= 4:
+                        break
+
+        chosen = open_slots[0][0] if open_slots else newest
+        if open_slots:
+            chosen_fmt = open_slots[0][1]
+        chosen_fields = open_slots[0][2] if open_slots else {}
+
+        # Instant multi-slot diff: if 2+ open-format slots of same format exist with distinct timestamps,
+        # compare oldest vs newest immediately so user gets Auto-Reader on first open without waiting!
+        instant_diff: list[dict[str, Any]] = []
+        if len(open_slots) >= 2:
+            same_fmt = [s for s in open_slots if s[1] == chosen_fmt]
+            if len(same_fmt) >= 2:
+                older_cand, _, older_fields = same_fmt[-1]
+                if older_cand["rel_path"] != chosen["rel_path"] or older_cand["mtime"] != chosen["mtime"]:
+                    instant_diff = _diff_fields(older_fields, chosen_fields)
 
         result["save_format"] = chosen_fmt
         if chosen_fmt in ("json", "ini", "xml", "sqlite", "gvas") and chosen_fields:
@@ -736,20 +904,21 @@ def observe_save_radar(
                 discovered = entry.get("discovered") if isinstance(entry.get("discovered"), list) else []
 
                 if prev_fields is None:
+                    discovered = instant_diff
                     entry = {
                         "sig": sig,
                         "format": chosen_fmt,
                         "community_root": chosen.get("community_root"),
                         "rel_path": chosen["rel_path"],
                         "fields": chosen_fields,
-                        "discovered": [],
-                        "snapshots": 1,
+                        "discovered": discovered,
+                        "snapshots": 2 if discovered else 1,
                         "updated_at": ts_now,
                     }
                     store[aid] = entry
                     _save_store(root, store)
                 elif prev_sig != sig:
-                    new_diff = _diff_fields(prev_fields, chosen_fields)
+                    new_diff = _diff_fields(prev_fields, chosen_fields) or instant_diff
                     if new_diff:
                         discovered = new_diff
                     entry = {
@@ -764,17 +933,25 @@ def observe_save_radar(
                     }
                     store[aid] = entry
                     _save_store(root, store)
+                elif not discovered and instant_diff:
+                    discovered = instant_diff
+                    entry["discovered"] = discovered
+                    entry["snapshots"] = max(2, int(entry.get("snapshots") or 1))
+                    entry["updated_at"] = ts_now
+                    store[aid] = entry
+                    _save_store(root, store)
 
                 lang_code = _common.lang()
                 can_compile = bool(
                     discovered
-                    and entry.get("format") in ("json", "ini", "xml")
+                    and entry.get("format") in ("json", "ini", "xml", "gvas")
                     and entry.get("community_root") in community_readers.ROOTS
                     and entry.get("rel_path")
                 )
                 result["snapshots"] = int(entry.get("snapshots") or 1)
                 result["auto_reader_ready"] = can_compile
                 result["discovered_count"] = len(discovered)
+                result["instant_multi_slot"] = bool(instant_diff)
                 if discovered:
                     result["discovered_preview"] = [
                         {
@@ -784,7 +961,7 @@ def observe_save_radar(
                             "before": d.get("before"),
                             "after": d.get("after"),
                         }
-                        for d in discovered[:6]
+                        for d in discovered[:8]
                         if isinstance(d, dict)
                     ]
         return result
@@ -811,7 +988,14 @@ def _valid_cr_path(fmt: str, raw_key: str) -> Optional[str]:
     return raw_key
 
 
-def build_auto_reader_spec(data_dir: Path | str, appid: Any, *, game_name: str = "") -> Optional[dict[str, Any]]:
+def build_auto_reader_spec(
+    data_dir: Path | str,
+    appid: Any,
+    *,
+    game_name: str = "",
+    selected_keys: Optional[list[str]] = None,
+    for_share: bool = False,
+) -> Optional[dict[str, Any]]:
     """Build a schema-valid 7-language Community JSON Reader spec from proven Save Radar fields."""
     if isinstance(appid, bool) or not valid_appid(appid):
         return None
@@ -824,8 +1008,12 @@ def build_auto_reader_spec(data_dir: Path | str, appid: Any, *, game_name: str =
     croot = entry.get("community_root")
     rel = _normalize_rel_path(str(entry.get("rel_path") or ""))
     discovered = entry.get("discovered")
-    if fmt not in ("json", "ini", "xml") or croot not in community_readers.ROOTS or not rel or not isinstance(discovered, list) or not discovered:
+    if fmt not in ("json", "ini", "xml", "gvas") or croot not in community_readers.ROOTS or not rel or not isinstance(discovered, list) or not discovered:
         return None
+    if for_share:
+        rel = _mask_rel_path(rel, placeholder="YOUR_STEAM_ID")
+
+    allow_set = {str(k) for k in selected_keys} if isinstance(selected_keys, (list, tuple, set)) and len(selected_keys) > 0 else None
 
     spec: dict[str, Any] = {
         "version": 1,
@@ -837,6 +1025,8 @@ def build_auto_reader_spec(data_dir: Path | str, appid: Any, *, game_name: str =
     used_ids: set[str] = set()
     for d in discovered[:_MAX_DISCOVERED]:
         if not isinstance(d, dict) or not isinstance(d.get("key"), str):
+            continue
+        if allow_set is not None and d["key"] not in allow_set:
             continue
         cr_path = _valid_cr_path(fmt, d["key"])
         if not cr_path:
@@ -877,9 +1067,15 @@ def build_auto_reader_spec(data_dir: Path | str, appid: Any, *, game_name: str =
     return spec
 
 
-def approve_auto_reader(data_dir: Path | str, appid: Any, *, game_name: str = "") -> dict[str, Any]:
+def approve_auto_reader(
+    data_dir: Path | str,
+    appid: Any,
+    *,
+    game_name: str = "",
+    selected_keys: Optional[list[str]] = None,
+) -> dict[str, Any]:
     """Compile and install the auto-discovered Community JSON Reader for ``appid``."""
-    spec = build_auto_reader_spec(data_dir, appid, game_name=game_name)
+    spec = build_auto_reader_spec(data_dir, appid, game_name=game_name, selected_keys=selected_keys, for_share=False)
     if not spec:
         return {"ok": False, "error": "no_discovered_fields"}
     try:
@@ -913,10 +1109,11 @@ def export_auto_reader_file(
     appid: Any,
     *,
     game_name: str = "",
+    selected_keys: Optional[list[str]] = None,
     export_dir: Optional[Path] = None,
 ) -> dict[str, Any]:
     """Write a shareable sanitized ``continue-reader-<appid>.json`` to Desktop/Downloads."""
-    spec = build_auto_reader_spec(data_dir, appid, game_name=game_name)
+    spec = build_auto_reader_spec(data_dir, appid, game_name=game_name, selected_keys=selected_keys, for_share=True)
     if not spec:
         return {"ok": False, "error": "no_discovered_fields"}
     dest_info = _pick_export_dir(export_dir)
@@ -940,6 +1137,7 @@ def export_save_backup(
     extra_userdata: Optional[list] = None,
     export_dir: Optional[Path] = None,
     now: Optional[float] = None,
+    game_name: str = "",
 ) -> dict[str, Any]:
     """Create a strictly read-only timestamped Save Backup ZIP on Desktop/Downloads.
 
@@ -948,7 +1146,7 @@ def export_save_backup(
     if isinstance(appid, bool) or not valid_appid(appid):
         return {"ok": False, "error": "invalid_appid"}
     aid = str(int(appid))
-    candidates = discover_save_files(aid, extra_userdata=extra_userdata)
+    candidates = discover_save_files(aid, extra_userdata=extra_userdata, game_name=game_name)
     if not candidates:
         return {"ok": False, "error": "no_saves_found"}
     dest_info = _pick_export_dir(export_dir)
@@ -961,6 +1159,7 @@ def export_save_backup(
 
     files_meta: list[dict[str, Any]] = []
     entries: list[tuple[str, bytes]] = []
+    used_arc: set[str] = set()
     total_bytes = 0
     for cand in candidates[:_MAX_BACKUP_FILES]:
         if total_bytes >= _MAX_BACKUP_TOTAL_BYTES:
@@ -970,12 +1169,16 @@ def export_save_backup(
         except Exception:
             continue
         root_tag = cand.get("community_root") or f"root{cand['root_id']}"
-        arc_name = f"saves/{root_tag}/{cand['rel_path']}"
+        safe_rel = _mask_rel_path(cand["rel_path"], placeholder="user")
+        arc_name = f"saves/{root_tag}/{safe_rel}"
+        if arc_name in used_arc:
+            arc_name = f"saves/{root_tag}/{len(used_arc)}_{safe_rel}"
+        used_arc.add(arc_name)
         entries.append((arc_name, raw))
         total_bytes += len(raw)
         files_meta.append({
             "root": root_tag,
-            "rel_path": cand["rel_path"],
+            "rel_path": safe_rel,
             "size": len(raw),
             "mtime": int(cand["mtime"]),
         })

@@ -1188,13 +1188,13 @@ Object.assign(I18N["de"], {settings_save_error:"Einstellung konnte nicht gespeic
 Object.assign(I18N["es"], {settings_save_error:"No se pudo guardar el ajuste. Inténtalo de nuevo."});
 Object.assign(I18N["pt-br"], {settings_save_error:"Não foi possível salvar a configuração. Tente novamente."});
 Object.assign(I18N["zh-cn"], {settings_save_error:"无法保存设置，请重试。"});
-Object.assign(I18N["en"], {save_radar_title:"Save Radar & Auto-Reader",save_radar_scan:"Scan saves now",save_radar_none:"No Steam Cloud / local saves detected yet.",save_radar_files:"{0} save files · {1}",save_radar_baseline:"Baseline captured — play & save once more to auto-detect progress fields.",save_radar_ready:"Detected {0} live progress fields across your saves!",save_radar_approve:"Enable Auto-Detected Card",save_radar_approved:"Auto-reader enabled! Card updated.",save_radar_export_reader:"Export Reader JSON",save_radar_exported_reader:"Exported {0} ({1})",save_radar_backup:"Backup Saves (ZIP)",save_radar_backup_ok:"Saved backup {0} ({1} files) in {2}",save_radar_backup_err:"Could not create save backup.",save_radar_saved_short:"Saved: {0}",save_radar_unsaved_short:"Played {0} min since save",journal_btn:"Playthrough Journal",journal_title:"Playthrough Journal",journal_empty:"Play a few sessions to build your automatic timeline.",journal_note_hdr:"Resume note",journal_controls_hdr:"Controls",journal_sessions_hdr:"Recent sessions",journal_close:"Close"});
-Object.assign(I18N["ru"], {save_radar_title:"Радар сейвов и Авто-ридер",save_radar_scan:"Просканировать сейвы",save_radar_none:"Локальные сейвы Steam Cloud пока не найдены.",save_radar_files:"Файлов сейва: {0} · {1}",save_radar_baseline:"Снимок базы создан — сыграй и сохранись ещё раз для авто-поиска полей.",save_radar_ready:"Найдено {0} живых полей прогресса по твоим сейвам!",save_radar_approve:"Включить авто-карточку",save_radar_approved:"Авто-ридер включён! Карточка обновлена.",save_radar_export_reader:"Экспорт JSON-ридера",save_radar_exported_reader:"Сохранено {0} ({1})",save_radar_backup:"Бэкап сейвов (ZIP)",save_radar_backup_ok:"Бэкап {0} ({1} файлов) сохранён в {2}",save_radar_backup_err:"Не удалось создать бэкап сейвов.",save_radar_saved_short:"Сейв: {0}",save_radar_unsaved_short:"Играли {0} мин после сейва",journal_btn:"Журнал прохождения",journal_title:"Журнал прохождения",journal_empty:"Сыграй пару сессий — история прохождения соберётся автоматически.",journal_note_hdr:"Заметка",journal_controls_hdr:"Управление",journal_sessions_hdr:"Последние сессии",journal_close:"Закрыть"});
-Object.assign(I18N["uk"], {save_radar_title:"Радар збережень і Авто-рідер",save_radar_scan:"Сканувати збереження",save_radar_none:"Локальні збереження Steam Cloud поки не знайдено.",save_radar_files:"Файлів збережень: {0} · {1}",save_radar_baseline:"Базовий знімок зроблено — пограй і збережися ще раз для авто-пошуку полів.",save_radar_ready:"Знайдено {0} живих полів прогресу за твоїми збереженнями!",save_radar_approve:"Увімкнути авто-картку",save_radar_approved:"Авто-рідер увімкнено! Картку оновлено.",save_radar_export_reader:"Експорт JSON-рідера",save_radar_exported_reader:"Збережено {0} ({1})",save_radar_backup:"Бекап збережень (ZIP)",save_radar_backup_ok:"Бекап {0} ({1} файлів) збережено в {2}",save_radar_backup_err:"Не вдалося створити бекап збережень.",save_radar_saved_short:"Збереження: {0}",save_radar_unsaved_short:"Грали {0} хв після збереження",journal_btn:"Журнал проходження",journal_title:"Журнал проходження",journal_empty:"Пограй кілька сесій — історія проходження збереться автоматично.",journal_note_hdr:"Нотатка",journal_controls_hdr:"Керування",journal_sessions_hdr:"Останні сесії",journal_close:"Закрити"});
-Object.assign(I18N["de"], {save_radar_title:"Save-Radar & Auto-Reader",save_radar_scan:"Spielstände scannen",save_radar_none:"Noch keine lokalen Steam-Cloud-Spielstände erkannt.",save_radar_files:"{0} Spielstandsdateien · {1}",save_radar_baseline:"Basis erfasst — einmal weiterspielen und speichern für automatische Felderkennung.",save_radar_ready:"{0} aktive Fortschrittsfelder automatisch erkannt!",save_radar_approve:"Auto-Karte aktivieren",save_radar_approved:"Auto-Reader aktiviert! Karte aktualisiert.",save_radar_export_reader:"Reader-JSON exportieren",save_radar_exported_reader:"{0} exportiert ({1})",save_radar_backup:"Spielstände sichern (ZIP)",save_radar_backup_ok:"Backup {0} ({1} Dateien) in {2} gespeichert",save_radar_backup_err:"Spielstand-Backup fehlgeschlagen.",save_radar_saved_short:"Gespeichert: {0}",save_radar_unsaved_short:"{0} Min. seit Speichern",journal_btn:"Spieltagebuch",journal_title:"Spieltagebuch",journal_empty:"Spiele einige Sitzungen für eine automatische Chronik.",journal_note_hdr:"Notiz",journal_controls_hdr:"Steuerung",journal_sessions_hdr:"Letzte Sitzungen",journal_close:"Schließen"});
-Object.assign(I18N["es"], {save_radar_title:"Radar de guardados y Auto-lector",save_radar_scan:"Escanear guardados",save_radar_none:"Aún no se detectan guardados locales de Steam Cloud.",save_radar_files:"{0} archivos de guardado · {1}",save_radar_baseline:"Base guardada — juega y guarda una vez más para detectar campos automáticamente.",save_radar_ready:"¡{0} campos de progreso detectados automáticamente!",save_radar_approve:"Activar tarjeta automática",save_radar_approved:"¡Auto-lector activado! Tarjeta actualizada.",save_radar_export_reader:"Exportar lector JSON",save_radar_exported_reader:"Exportado {0} ({1})",save_radar_backup:"Copia de guardados (ZIP)",save_radar_backup_ok:"Copia {0} ({1} archivos) guardada en {2}",save_radar_backup_err:"No se pudo crear la copia de seguridad.",save_radar_saved_short:"Guardado: {0}",save_radar_unsaved_short:"{0} min sin guardar",journal_btn:"Diario de partida",journal_title:"Diario de partida",journal_empty:"Juega varias sesiones para generar tu línea temporal.",journal_note_hdr:"Nota",journal_controls_hdr:"Controles",journal_sessions_hdr:"Sesiones recientes",journal_close:"Cerrar"});
-Object.assign(I18N["pt-br"], {save_radar_title:"Radar de Saves e Auto-Leitor",save_radar_scan:"Escanear saves",save_radar_none:"Nenhum save local do Steam Cloud detectado ainda.",save_radar_files:"{0} arquivos de save · {1}",save_radar_baseline:"Base capturada — jogue e salve mais uma vez para detectar campos automaticamente.",save_radar_ready:"{0} campos de progresso detectados automaticamente!",save_radar_approve:"Ativar cartão automático",save_radar_approved:"Auto-leitor ativado! Cartão atualizado.",save_radar_export_reader:"Exportar leitor JSON",save_radar_exported_reader:"Exportado {0} ({1})",save_radar_backup:"Backup dos saves (ZIP)",save_radar_backup_ok:"Backup {0} ({1} arquivos) salvo em {2}",save_radar_backup_err:"Não foi possível criar o backup.",save_radar_saved_short:"Salvo: {0}",save_radar_unsaved_short:"{0} min após salvar",journal_btn:"Diário de jornada",journal_title:"Diário de jornada",journal_empty:"Jogue algumas sessões para montar sua linha do tempo.",journal_note_hdr:"Nota",journal_controls_hdr:"Controles",journal_sessions_hdr:"Sessões recentes",journal_close:"Fechar"});
-Object.assign(I18N["zh-cn"], {save_radar_title:"存档雷达与自动读取器",save_radar_scan:"立即扫描存档",save_radar_none:"暂未检测到本地 Steam 云存档。",save_radar_files:"{0} 个存档文件 · {1}",save_radar_baseline:"已记录基线 — 再游玩并存档一次即可自动识别进度字段。",save_radar_ready:"已自动识别 {0} 个实时进度字段！",save_radar_approve:"启用自动进度卡片",save_radar_approved:"自动读取器已启用，卡片已更新。",save_radar_export_reader:"导出读取器 JSON",save_radar_exported_reader:"已导出 {0}（{1}）",save_radar_backup:"备份存档（ZIP）",save_radar_backup_ok:"已将备份 {0}（{1} 个文件）保存至 {2}",save_radar_backup_err:"无法创建存档备份。",save_radar_saved_short:"存档：{0}",save_radar_unsaved_short:"存档后已玩 {0} 分钟",journal_btn:"游玩日志",journal_title:"游玩日志",journal_empty:"游玩几轮后将自动生成进度时间线。",journal_note_hdr:"备注",journal_controls_hdr:"操作提示",journal_sessions_hdr:"近期游玩记录",journal_close:"关闭"});
+Object.assign(I18N["en"], {save_radar_title:"Save Radar & Auto-Reader",save_radar_scan:"Scan saves now",save_radar_none:"No Steam Cloud / local saves detected yet.",save_radar_files:"{0} save files · {1}",save_radar_files_hdr:"Detected save files",save_radar_fields_hdr:"Auto-proven progress fields",save_radar_baseline:"Baseline captured — play & save once more to auto-detect progress fields.",save_radar_ready:"Detected {0} live progress fields across your saves!",save_radar_approve:"Enable Auto-Detected Card",save_radar_approved:"Auto-reader enabled! Card updated.",save_radar_export_reader:"Export Reader JSON",save_radar_exported_reader:"Exported {0} ({1})",save_radar_backup:"Backup Saves (ZIP)",save_radar_backup_ok:"Saved backup {0} ({1} files) in {2}",save_radar_backup_err:"Could not create save backup.",save_radar_saved_short:"Saved: {0}",save_radar_unsaved_short:"Played {0} min since save",journal_btn:"Playthrough Journal",journal_title:"Playthrough Journal",journal_empty:"Play a few sessions to build your automatic timeline.",journal_note_hdr:"Resume note",journal_controls_hdr:"Controls",journal_sessions_hdr:"Recent sessions",journal_close:"Close"});
+Object.assign(I18N["ru"], {save_radar_title:"Радар сейвов и Авто-ридер",save_radar_scan:"Просканировать сейвы",save_radar_none:"Локальные сейвы Steam Cloud пока не найдены.",save_radar_files:"Файлов сейва: {0} · {1}",save_radar_files_hdr:"Найденные файлы сейвов",save_radar_fields_hdr:"Авто-доказанные поля прогресса",save_radar_baseline:"Снимок базы создан — сыграй и сохранись ещё раз для авто-поиска полей.",save_radar_ready:"Найдено {0} живых полей прогресса по твоим сейвам!",save_radar_approve:"Включить авто-карточку",save_radar_approved:"Авто-ридер включён! Карточка обновлена.",save_radar_export_reader:"Экспорт JSON-ридера",save_radar_exported_reader:"Сохранено {0} ({1})",save_radar_backup:"Бэкап сейвов (ZIP)",save_radar_backup_ok:"Бэкап {0} ({1} файлов) сохранён в {2}",save_radar_backup_err:"Не удалось создать бэкап сейвов.",save_radar_saved_short:"Сейв: {0}",save_radar_unsaved_short:"Играли {0} мин после сейва",journal_btn:"Журнал прохождения",journal_title:"Журнал прохождения",journal_empty:"Сыграй пару сессий — история прохождения соберётся автоматически.",journal_note_hdr:"Заметка",journal_controls_hdr:"Управление",journal_sessions_hdr:"Последние сессии",journal_close:"Закрыть"});
+Object.assign(I18N["uk"], {save_radar_title:"Радар збережень і Авто-рідер",save_radar_scan:"Сканувати збереження",save_radar_none:"Локальні збереження Steam Cloud поки не знайдено.",save_radar_files:"Файлів збережень: {0} · {1}",save_radar_files_hdr:"Знайдені файли збережень",save_radar_fields_hdr:"Авто-доведені поля прогресу",save_radar_baseline:"Базовий знімок зроблено — пограй і збережися ще раз для авто-пошуку полів.",save_radar_ready:"Знайдено {0} живих полів прогресу за твоїми збереженнями!",save_radar_approve:"Увімкнути авто-картку",save_radar_approved:"Авто-рідер увімкнено! Картку оновлено.",save_radar_export_reader:"Експорт JSON-рідера",save_radar_exported_reader:"Збережено {0} ({1})",save_radar_backup:"Бекап збережень (ZIP)",save_radar_backup_ok:"Бекап {0} ({1} файлів) збережено в {2}",save_radar_backup_err:"Не вдалося створити бекап збережень.",save_radar_saved_short:"Збереження: {0}",save_radar_unsaved_short:"Грали {0} хв після збереження",journal_btn:"Журнал проходження",journal_title:"Журнал проходження",journal_empty:"Пограй кілька сесій — історія проходження збереться автоматично.",journal_note_hdr:"Нотатка",journal_controls_hdr:"Керування",journal_sessions_hdr:"Останні сесії",journal_close:"Закрити"});
+Object.assign(I18N["de"], {save_radar_title:"Save-Radar & Auto-Reader",save_radar_scan:"Spielstände scannen",save_radar_none:"Noch keine lokalen Steam-Cloud-Spielstände erkannt.",save_radar_files:"{0} Spielstandsdateien · {1}",save_radar_files_hdr:"Erkannte Spielstandsdateien",save_radar_fields_hdr:"Automatisch erkannte Felder",save_radar_baseline:"Basis erfasst — einmal weiterspielen und speichern für automatische Felderkennung.",save_radar_ready:"{0} aktive Fortschrittsfelder automatisch erkannt!",save_radar_approve:"Auto-Karte aktivieren",save_radar_approved:"Auto-Reader aktiviert! Karte aktualisiert.",save_radar_export_reader:"Reader-JSON exportieren",save_radar_exported_reader:"{0} exportiert ({1})",save_radar_backup:"Spielstände sichern (ZIP)",save_radar_backup_ok:"Backup {0} ({1} Dateien) in {2} gespeichert",save_radar_backup_err:"Spielstand-Backup fehlgeschlagen.",save_radar_saved_short:"Gespeichert: {0}",save_radar_unsaved_short:"{0} Min. seit Speichern",journal_btn:"Spieltagebuch",journal_title:"Spieltagebuch",journal_empty:"Spiele einige Sitzungen für eine automatische Chronik.",journal_note_hdr:"Notiz",journal_controls_hdr:"Steuerung",journal_sessions_hdr:"Letzte Sitzungen",journal_close:"Schließen"});
+Object.assign(I18N["es"], {save_radar_title:"Radar de guardados y Auto-lector",save_radar_scan:"Escanear guardados",save_radar_none:"Aún no se detectan guardados locales de Steam Cloud.",save_radar_files:"{0} archivos de guardado · {1}",save_radar_files_hdr:"Archivos de guardado detectados",save_radar_fields_hdr:"Campos de progreso verificados",save_radar_baseline:"Base guardada — juega y guarda una vez más para detectar campos automáticamente.",save_radar_ready:"¡{0} campos de progreso detectados automáticamente!",save_radar_approve:"Activar tarjeta automática",save_radar_approved:"¡Auto-lector activado! Tarjeta actualizada.",save_radar_export_reader:"Exportar lector JSON",save_radar_exported_reader:"Exportado {0} ({1})",save_radar_backup:"Copia de guardados (ZIP)",save_radar_backup_ok:"Copia {0} ({1} archivos) guardada en {2}",save_radar_backup_err:"No se pudo crear la copia de seguridad.",save_radar_saved_short:"Guardado: {0}",save_radar_unsaved_short:"{0} min sin guardar",journal_btn:"Diario de partida",journal_title:"Diario de partida",journal_empty:"Juega varias sesiones para generar tu línea temporal.",journal_note_hdr:"Nota",journal_controls_hdr:"Controles",journal_sessions_hdr:"Sesiones recientes",journal_close:"Cerrar"});
+Object.assign(I18N["pt-br"], {save_radar_title:"Radar de Saves e Auto-Leitor",save_radar_scan:"Escanear saves",save_radar_none:"Nenhum save local do Steam Cloud detectado ainda.",save_radar_files:"{0} arquivos de save · {1}",save_radar_files_hdr:"Arquivos de save detectados",save_radar_fields_hdr:"Campos de progresso comprovados",save_radar_baseline:"Base capturada — jogue e salve mais uma vez para detectar campos automaticamente.",save_radar_ready:"{0} campos de progresso detectados automaticamente!",save_radar_approve:"Ativar cartão automático",save_radar_approved:"Auto-leitor ativado! Cartão atualizado.",save_radar_export_reader:"Exportar leitor JSON",save_radar_exported_reader:"Exportado {0} ({1})",save_radar_backup:"Backup dos saves (ZIP)",save_radar_backup_ok:"Backup {0} ({1} arquivos) salvo em {2}",save_radar_backup_err:"Não foi possível criar o backup.",save_radar_saved_short:"Salvo: {0}",save_radar_unsaved_short:"{0} min após salvar",journal_btn:"Diário de jornada",journal_title:"Diário de jornada",journal_empty:"Jogue algumas sessões para montar sua linha do tempo.",journal_note_hdr:"Nota",journal_controls_hdr:"Controles",journal_sessions_hdr:"Sessões recentes",journal_close:"Fechar"});
+Object.assign(I18N["zh-cn"], {save_radar_title:"存档雷达与自动读取器",save_radar_scan:"立即扫描存档",save_radar_none:"暂未检测到本地 Steam 云存档。",save_radar_files:"{0} 个存档文件 · {1}",save_radar_files_hdr:"检测到的存档文件",save_radar_fields_hdr:"自动验证的进度字段",save_radar_baseline:"已记录基线 — 再游玩并存档一次即可自动识别进度字段。",save_radar_ready:"已自动识别 {0} 个实时进度字段！",save_radar_approve:"启用自动进度卡片",save_radar_approved:"自动读取器已启用，卡片已更新。",save_radar_export_reader:"导出读取器 JSON",save_radar_exported_reader:"已导出 {0}（{1}）",save_radar_backup:"备份存档（ZIP）",save_radar_backup_ok:"已将备份 {0}（{1} 个文件）保存至 {2}",save_radar_backup_err:"无法创建存档备份。",save_radar_saved_short:"存档：{0}",save_radar_unsaved_short:"存档后已玩 {0} 分钟",journal_btn:"游玩日志",journal_title:"游玩日志",journal_empty:"游玩几轮后将自动生成进度时间线。",journal_note_hdr:"备注",journal_controls_hdr:"操作提示",journal_sessions_hdr:"近期游玩记录",journal_close:"关闭"});
 // I18N_END
 Object.assign(I18N["en"], {"sh2_vital_fine":"Fine","sh2_vital_caution":"Caution","sh2_vital_danger":"Danger","sh2_vital_critical":"Critical","sh2_vital_unknown":"Unknown","sh2_condition_label":"Condition","sh2_dossier_label":"Survival Dossier","sh2_vitals_tab":"Vitals & Combat","sh2_pocket_tab":"Pocket & Archive","sh2_diff_unknown":"—","sh2_health_label":"Health","sh2_drinks_label":"Drinks","sh2_syringes_label":"Syringes","sh2_combat_diff_label":"Combat diff.","sh2_puzzle_diff_label":"Puzzle diff.","sh2_weapons_label":"Weapons","sh2_ammo_label":"Loose ammo","sh2_pocket_label":"Pocket","sh2_photos_label":"Polaroids","sh2_memos_label":"Memos","sh2_maps_label":"Maps","sh2_glimpses_label":"Glimpses","sh2_kills_label":"Kills","sh2_distance_label":"Distance"});
 Object.assign(I18N["ru"], {"sh2_vital_fine":"Норма","sh2_vital_caution":"Осторожно","sh2_vital_danger":"Опасно","sh2_vital_critical":"Критично","sh2_vital_unknown":"Неизвестно","sh2_condition_label":"Состояние","sh2_dossier_label":"Досье выжившего","sh2_vitals_tab":"Состояние и бой","sh2_pocket_tab":"Карманы и архив","sh2_diff_unknown":"—","sh2_health_label":"Здоровье","sh2_drinks_label":"Напитки","sh2_syringes_label":"Шприцы","sh2_combat_diff_label":"Боевой","sh2_puzzle_diff_label":"Загадки","sh2_weapons_label":"Оружие","sh2_ammo_label":"Патроны","sh2_pocket_label":"Карманы","sh2_photos_label":"Поляроиды","sh2_memos_label":"Записки","sh2_maps_label":"Карты","sh2_glimpses_label":"Взгляды","sh2_kills_label":"Убийства","sh2_distance_label":"Путь"});
@@ -2738,6 +2738,7 @@ function GameHubPanel({ appid }) {
   const [settings, setSettings] = useState({ live_bg: "always" });
   const [steamLogo, setSteamLogo] = useState(null);
   const [logoFailed, setLogoFailed] = useState(false);
+  const [radarOpen, setRadarOpen] = useState(false);
   const [, setTick] = useState(0);
   const rootRef = useRef(null), videoRef = useRef(null), panelRef = useRef(null), barRef = useRef(null), logoRef = useRef(null), shotRef = useRef(null);
   const ach = useAchievements(appid);
@@ -2746,7 +2747,7 @@ function GameHubPanel({ appid }) {
 
   useEffect(() => {
     let alive = true;
-    setCard(null); setHltb(null); setAbout(null);
+    setCard(null); setHltb(null); setAbout(null); setRadarOpen(false);
     (async () => {
       try {
         const [c, p, s] = await Promise.all([cardWithinDeadline(() => localizedCall("get_card", appid, name), appid, name), cardWithinDeadline(() => call("get_power"), appid, name), cardWithinDeadline(() => call("get_settings"), appid, name)]);
@@ -2968,8 +2969,20 @@ function GameHubPanel({ appid }) {
         card.universal?.return_gap_text ? h("span", { style: { color: "#f2cf8d", fontWeight: 600 } }, card.universal.return_gap_text) : null,
         card.universal?.last_played_text ? h("span", null, card.universal.last_played_text) : null,
         card.universal?.playtime_text && card.display?.playtime !== false ? h("span", null, card.universal.playtime_text) : null,
-        card.save_radar?.unsaved_play_minutes > 0 ? h("span", { style: { color: "#f2b880" } }, t("save_radar_unsaved_short", card.save_radar.unsaved_play_minutes))
-          : (card.save_radar?.last_saved_text ? h("span", { style: { color: "#a4d4bc" } }, t("save_radar_saved_short", card.save_radar.last_saved_text)) : null),
+        card.save_radar?.save_files_count > 0 ? h((typeof DFL !== "undefined" && DFL?.Focusable) || "span", {
+          role: "button", tabIndex: 0, focusClassName: "sh2-dos-focused",
+          onClick: e => { e?.stopPropagation?.(); setRadarOpen(true); },
+          onActivate: () => setRadarOpen(true),
+          style: {
+            pointerEvents: "auto", cursor: "pointer", padding: "1px 7px", borderRadius: "999px",
+            background: card.save_radar.auto_reader_ready ? "rgba(158,230,184,.16)" : (card.save_radar.unsaved_play_minutes > 0 ? "rgba(242,184,128,.16)" : "rgba(164,212,188,.12)"),
+            border: "1px solid " + (card.save_radar.auto_reader_ready ? "rgba(158,230,184,.45)" : (card.save_radar.unsaved_play_minutes > 0 ? "rgba(242,184,128,.4)" : "rgba(164,212,188,.3)")),
+            color: card.save_radar.unsaved_play_minutes > 0 ? "#f2b880" : (card.save_radar.auto_reader_ready ? "#9ee6b8" : "#a4d4bc"),
+            fontWeight: card.save_radar.auto_reader_ready ? 600 : 500,
+          },
+        }, card.save_radar.unsaved_play_minutes > 0
+          ? t("save_radar_unsaved_short", card.save_radar.unsaved_play_minutes)
+          : (card.save_radar.last_saved_text ? t("save_radar_saved_short", card.save_radar.last_saved_text) : t("save_radar_files", card.save_radar.save_files_count, (card.save_radar.save_format || "").toUpperCase()))) : null,
         card.universal?.next_achievement_name && card.layout_sections?.achievements !== false && card.display?.achievements !== false ? h("span", { style: { color: "#b6d8ff" } },
           t("universal_next_achievement", card.universal.next_achievement_name + (card.universal.next_achievement_progress ? ` (${card.universal.next_achievement_progress})` : ""))) : null,
         card.universal?.last_recording_marker ? h("span", { style: { color: "#cfe0ee" } }, card.universal.last_recording_marker)
@@ -3003,7 +3016,8 @@ function GameHubPanel({ appid }) {
         : f.kind === "sh2_ecg" ? h(Sh2EcgPill, { key: i, dossier: f.dossier })
         : f.kind === "trophies" ? h(TrophyPill, { key: i, summary: f.summary, appid: f.appid, name: f.name })
         : h("div", { key: i, className: "gh-fact" + (f.label === t("last_achievement") ? " gh-wide" : "") }, h(Icon, { name: f.icon }),
-            h("div", null, h("div", { className: "gh-fl" }, f.label), h("div", { className: "gh-fv" }, f.value))))) : null);
+            h("div", null, h("div", { className: "gh-fl" }, f.label), h("div", { className: "gh-fv" }, f.value))))) : null,
+    radarOpen ? h(React.Fragment, null, h("style", null, SH2_ECG_CSS), h(SaveRadarModal, { appid, name, initialRadar: card?.save_radar || null, onClose: () => setRadarOpen(false) })) : null);
 }
 
 // Внешний монитор / док (02.10: CFORCE 1920×1080 → Steam рисует 1500×844 CSS при DPR 1.28). Панель посчитана в CSS-px
@@ -4171,36 +4185,50 @@ function PlaythroughJournalModal({ appid, name = "", onClose }) {
         : h("div", { style: { fontSize: "12px", color: "#8fa0b0", padding: "6px 0" } }, t("journal_empty"))));
 }
 
-function SaveRadarControls({ appid, name = "", pcStyle = false }) {
+function SaveRadarModal({ appid, name = "", initialRadar = null, onClose }) {
   useLanguage();
   const aid = Number(appid);
-  const validAid = Number.isInteger(aid) && aid > 0;
-  const [open, setOpen] = useState(false);
-  const [journalOpen, setJournalOpen] = useState(false);
-  const [radar, setRadar] = useState(null);
+  const [radar, setRadar] = useState(initialRadar);
+  const [selected, setSelected] = useState(() => {
+    const keys = (initialRadar?.discovered_preview || []).map(f => f.key).filter(Boolean);
+    return new Set(keys);
+  });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [isErr, setIsErr] = useState(false);
   const mounted = useRef(true);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  useEffect(() => { setRadar(null); setMsg(""); setIsErr(false); setOpen(false); }, [aid]);
+  useEffect(() => {
+    mounted.current = true;
+    const onKey = e => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => { mounted.current = false; window.removeEventListener("keydown", onKey); };
+  }, [onClose]);
   const scan = async () => {
-    if (busy || !validAid) return;
+    if (busy) return;
     setBusy(true); setMsg(""); setIsErr(false);
     try {
-      const r = await call("get_save_radar", aid);
+      const r = await call("get_save_radar", aid, String(name || ""));
       if (!mounted.current) return;
-      setRadar(r && r.ok ? r : { save_files_count: 0 });
-    } catch { if (mounted.current) { setRadar({ save_files_count: 0 }); } }
+      const next = r && r.ok ? r : { save_files_count: 0 };
+      setRadar(next);
+      setSelected(new Set((next.discovered_preview || []).map(f => f.key).filter(Boolean)));
+    } catch { if (mounted.current) setRadar({ save_files_count: 0 }); }
     finally { if (mounted.current) setBusy(false); }
   };
-  useEffect(() => { if (open && !radar && validAid) scan(); }, [open, validAid]);
-  if (!validAid) return null;
+  useEffect(() => { if (!radar) scan(); }, [aid]);
+  const toggleKey = (k) => {
+    setSelected(prev => {
+      const n = new Set(prev);
+      if (n.has(k)) { if (n.size > 1) n.delete(k); } else n.add(k);
+      return n;
+    });
+  };
+  const selectedKeys = Array.from(selected);
   const approve = async () => {
     if (busy) return;
     setBusy(true); setMsg(""); setIsErr(false);
     try {
-      const r = await call("approve_auto_reader", aid, String(name || ""));
+      const r = await call("approve_auto_reader", aid, String(name || ""), selectedKeys);
       if (!mounted.current) return;
       if (r?.ok) { setMsg(t("save_radar_approved")); sourceListeners.forEach(f => { try { f(aid); } catch {} }); }
       else { setIsErr(true); setMsg(t("save_radar_none")); }
@@ -4211,7 +4239,7 @@ function SaveRadarControls({ appid, name = "", pcStyle = false }) {
     if (busy) return;
     setBusy(true); setMsg(""); setIsErr(false);
     try {
-      const r = await call("export_auto_reader_file", aid, String(name || ""));
+      const r = await call("export_auto_reader_file", aid, String(name || ""), selectedKeys);
       if (!mounted.current) return;
       if (r?.ok) setMsg(t("save_radar_exported_reader", r.filename, r.location));
       else { setIsErr(true); setMsg(t("save_radar_backup_err")); }
@@ -4222,38 +4250,76 @@ function SaveRadarControls({ appid, name = "", pcStyle = false }) {
     if (busy) return;
     setBusy(true); setMsg(""); setIsErr(false);
     try {
-      const r = await call("export_save_backup", aid);
+      const r = await call("export_save_backup", aid, String(name || ""));
       if (!mounted.current) return;
       if (r?.ok) setMsg(t("save_radar_backup_ok", r.filename, r.file_count, r.location));
       else { setIsErr(true); setMsg(t("save_radar_backup_err")); }
     } catch { if (mounted.current) { setIsErr(true); setMsg(t("save_radar_backup_err")); } }
     finally { if (mounted.current) setBusy(false); }
   };
-  return h("div", { className: "gh-save-radar-controls", style: { padding: pcStyle ? "8px 0" : "4px 0" } },
-    h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: () => setJournalOpen(true) }, t("journal_btn")),
-    h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: () => setOpen(o => !o) }, t("save_radar_title")),
-    open ? h("div", { style: { marginTop: "6px", padding: "8px 10px", borderRadius: "6px", background: "rgba(255,255,255,.04)" } },
+  const FocusEl = (typeof DFL !== "undefined" && DFL?.Focusable) || "div";
+  const btnStyle = (primary) => ({
+    padding: "7px 12px", borderRadius: "6px", fontSize: "12px", fontWeight: 600, cursor: busy ? "default" : "pointer",
+    textAlign: "center", opacity: busy ? 0.55 : 1,
+    background: primary ? "rgba(158,230,184,.22)" : "rgba(255,255,255,.08)",
+    border: "1px solid " + (primary ? "rgba(158,230,184,.5)" : "rgba(255,255,255,.16)"),
+    color: primary ? "#b8f4cc" : "#e4e9ef",
+  });
+  const fields = Array.isArray(radar?.discovered_preview) ? radar.discovered_preview : [];
+  const files = Array.isArray(radar?.save_files_preview) ? radar.save_files_preview : [];
+  return h("div", { className: "sh2-dos-overlay", onClick: onClose, style: { zIndex: 9150 } },
+    h(FocusEl, { className: "sh2-dos-box", "flow-children": "column", onCancel: onClose, onClick: e => e.stopPropagation(), style: { minWidth: "360px", maxWidth: "560px" } },
+      h(FocusEl, { className: "sh2-dos-close", role: "button", tabIndex: 0, focusClassName: "sh2-dos-focused",
+        onActivate: onClose, onCancel: onClose, onClick: onClose, "aria-label": t("journal_close") }, "×"),
+      h("div", { className: "sh2-dos-title" }, t("save_radar_title") + (name ? ` · ${name}` : "")),
       radar && radar.save_files_count > 0
         ? h("div", null,
-            h("div", { style: { fontSize: "12px", color: "#cfe0ee", marginBottom: "6px" } },
-              t("save_radar_files", radar.save_files_count, radar.last_saved_text || (radar.save_format || "").toUpperCase())),
-            radar.auto_reader_ready && Array.isArray(radar.discovered_preview)
-              ? h("div", { style: { marginBottom: "8px" } },
-                  h("div", { style: { fontSize: "12px", color: "#9ee6b8", marginBottom: "4px", fontWeight: 600 } },
-                    t("save_radar_ready", radar.discovered_count || radar.discovered_preview.length)),
-                  ...radar.discovered_preview.map((f, i) => h("div", { key: i, style: { fontSize: "11px", color: "#b8cadc", padding: "2px 0" } },
-                    `${f.label}: ${f.before} → ${f.after}`)),
-                  h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: approve }, t("save_radar_approve")),
-                  h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: exportReader }, t("save_radar_export_reader")))
+            h("div", { style: { fontSize: "12px", color: "#cfe0ee", marginBottom: "8px", display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" } },
+              h("span", null, t("save_radar_files", radar.save_files_count, radar.last_saved_text || (radar.save_format || "").toUpperCase())),
+              radar.save_format ? h("span", { style: { padding: "1px 6px", borderRadius: "4px", background: "rgba(255,255,255,.08)", fontSize: "10px", textTransform: "uppercase" } }, radar.save_format) : null,
+              radar.unsaved_play_minutes > 0 ? h("span", { style: { color: "#f2b880", fontWeight: 600 } }, t("save_radar_unsaved_short", radar.unsaved_play_minutes)) : null),
+            radar.auto_reader_ready && fields.length
+              ? h("div", { style: { marginBottom: "10px" } },
+                  h("div", { className: "sh2-dos-sec" }, t("save_radar_fields_hdr")),
+                  ...fields.map((f, i) => {
+                    const checked = selected.has(f.key);
+                    return h(FocusEl, { key: f.key || i, className: "sh2-dos-row", role: "checkbox", "aria-checked": checked, tabIndex: 0,
+                      focusClassName: "sh2-dos-focused", onClick: () => toggleKey(f.key), onActivate: () => toggleKey(f.key),
+                      style: { cursor: "pointer", padding: "5px 6px", borderRadius: "4px", alignItems: "center", gap: "8px" } },
+                      h("span", { className: "sh2-dos-lbl", style: { color: checked ? "#9ee6b8" : "#6c7c8c" } }, (checked ? "☑ " : "☐ ") + f.label),
+                      h("span", { className: "sh2-dos-val", style: { fontSize: "12px", color: checked ? "#e8edf3" : "#778796" } }, `${f.before} → ${f.after}`));
+                  }),
+                  h("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "8px" } },
+                    h(FocusEl, { role: "button", tabIndex: 0, focusClassName: "sh2-dos-focused", onClick: approve, onActivate: approve, style: btnStyle(true) }, t("save_radar_approve")),
+                    h(FocusEl, { role: "button", tabIndex: 0, focusClassName: "sh2-dos-focused", onClick: exportReader, onActivate: exportReader, style: btnStyle(false) }, t("save_radar_export_reader"))))
               : (radar.save_format && radar.save_format !== "binary"
-                  ? h("div", { style: { fontSize: "11px", color: "#9fb0c2", marginBottom: "6px" } }, t("save_radar_baseline"))
+                  ? h("div", { style: { fontSize: "12px", color: "#9fb0c2", marginBottom: "8px" } }, t("save_radar_baseline"))
                   : null),
-            h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: backupSaves }, t("save_radar_backup")),
-            h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: scan }, t("save_radar_scan")))
+            files.length ? h("div", { style: { marginBottom: "10px" } },
+              h("div", { className: "sh2-dos-sec" }, t("save_radar_files_hdr")),
+              ...files.map((f, i) => h("div", { key: i, className: "sh2-dos-row", style: { fontSize: "11px" } },
+                h("span", { className: "sh2-dos-lbl" }, f.name),
+                h("span", { className: "sh2-dos-val", style: { fontWeight: 400, color: "#9fb0c2" } }, `${Math.max(1, Math.round((f.size || 0) / 1024))} KB`)))) : null,
+            h("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "6px" } },
+              h(FocusEl, { role: "button", tabIndex: 0, focusClassName: "sh2-dos-focused", onClick: backupSaves, onActivate: backupSaves, style: btnStyle(false) }, t("save_radar_backup")),
+              h(FocusEl, { role: "button", tabIndex: 0, focusClassName: "sh2-dos-focused", onClick: scan, onActivate: scan, style: btnStyle(false) }, t("save_radar_scan"))))
         : h("div", null,
-            h("div", { style: { fontSize: "12px", color: "#9fb0c2", marginBottom: "6px" } }, t("save_radar_none")),
-            h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: scan }, t("save_radar_scan")))) : null,
-    msg ? h("div", { role: isErr ? "alert" : "status", style: { fontSize: "12px", marginTop: "6px", color: isErr ? "#f0a890" : "#9ee6b8" } }, msg) : null,
+            h("div", { style: { fontSize: "12px", color: "#9fb0c2", marginBottom: "8px" } }, t("save_radar_none")),
+            h(FocusEl, { role: "button", tabIndex: 0, focusClassName: "sh2-dos-focused", onClick: scan, onActivate: scan, style: btnStyle(false) }, t("save_radar_scan"))),
+      msg ? h("div", { role: isErr ? "alert" : "status", style: { fontSize: "12px", marginTop: "10px", color: isErr ? "#f0a890" : "#9ee6b8" } }, msg) : null));
+}
+
+function SaveRadarControls({ appid, name = "", pcStyle = false }) {
+  useLanguage();
+  const aid = Number(appid);
+  const validAid = Number.isInteger(aid) && aid > 0;
+  const [radarModalOpen, setRadarModalOpen] = useState(false);
+  const [journalOpen, setJournalOpen] = useState(false);
+  if (!validAid) return null;
+  return h("div", { className: "gh-save-radar-controls", style: { padding: pcStyle ? "8px 0" : "4px 0" } },
+    h(DFL.ButtonItem, { layout: "below", onClick: () => setJournalOpen(true) }, t("journal_btn")),
+    h(DFL.ButtonItem, { layout: "below", onClick: () => setRadarModalOpen(true) }, t("save_radar_title")),
+    radarModalOpen ? h(React.Fragment, null, h("style", null, SH2_ECG_CSS), h(SaveRadarModal, { appid: aid, name, onClose: () => setRadarModalOpen(false) })) : null,
     journalOpen ? h(React.Fragment, null, h("style", null, SH2_ECG_CSS), h(PlaythroughJournalModal, { appid: aid, name, onClose: () => setJournalOpen(false) })) : null);
 }
 

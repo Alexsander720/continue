@@ -175,15 +175,75 @@ class SaveRadarTests(unittest.TestCase):
             self.assertEqual(fact_vals.get("level"), "7")
             self.assertEqual(fact_vals.get("gold"), "910")
 
-            # Export shareable community reader JSON
+            # Export shareable community reader JSON with selected_keys filter
             export_dir = base / "exports"
             export_dir.mkdir()
-            exp_r = save_radar.export_auto_reader_file(data_dir, appid, export_dir=export_dir)
+            exp_r = save_radar.export_auto_reader_file(
+                data_dir, appid, selected_keys=["player.location", "player.level"], export_dir=export_dir
+            )
             self.assertTrue(exp_r["ok"])
             exp_file = export_dir / exp_r["filename"]
             self.assertTrue(exp_file.is_file())
             exported_spec = json.loads(exp_file.read_text(encoding="utf-8"))
             community_readers._schema(exported_spec)
+            self.assertEqual([f["id"] for f in exported_spec["facts"]], ["level"])
+
+    def test_instant_multi_slot_diff_and_steamid_path_masking(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            data_dir = base / "data"
+            ud = base / "userdata"
+            uid_dir = ud / "12345678"
+            appid = 992233
+            app_dir = uid_dir / str(appid)
+            # Numeric 17-digit folder segment simulating Steam Cloud SteamID64 subfolder
+            acct_seg = "12345678901234567"
+            slot_dir = app_dir / "remote" / "MyGame" / acct_seg
+            slot_dir.mkdir(parents=True)
+            s1 = slot_dir / "autosave1.json"
+            s2 = slot_dir / "autosave2.json"
+            s1.write_text(json.dumps({"level": 2, "gold": 100, "area": "Village"}), encoding="utf-8")
+            s2.write_text(json.dumps({"level": 5, "gold": 480, "area": "Fortress"}), encoding="utf-8")
+            os.utime(s1, (1_760_000_000, 1_760_000_000))
+            os.utime(s2, (1_760_005_000, 1_760_005_000))
+
+            # Single first-open scan MUST immediately prove changed fields across the 2 slots!
+            r = save_radar.observe_save_radar(data_dir, appid, extra_userdata=[ud], now=1_760_006_000)
+            self.assertTrue(r["auto_reader_ready"])
+            self.assertTrue(r["instant_multi_slot"])
+            self.assertEqual(r["save_files_count"], 2)
+            self.assertNotIn(acct_seg, json.dumps(r))
+
+            # Exported shareable reader masks numeric account segment to YOUR_STEAM_ID
+            export_dir = base / "exports"
+            export_dir.mkdir()
+            exp = save_radar.export_auto_reader_file(data_dir, appid, export_dir=export_dir)
+            self.assertTrue(exp["ok"])
+            spec_txt = (export_dir / exp["filename"]).read_text(encoding="utf-8")
+            self.assertNotIn(acct_seg, spec_txt)
+            self.assertIn("YOUR_STEAM_ID", spec_txt)
+            community_readers._schema(json.loads(spec_txt))
+
+            # Backup ZIP also masks numeric account segment to 'user'
+            bk = save_radar.export_save_backup(data_dir, appid, extra_userdata=[ud], export_dir=export_dir)
+            self.assertTrue(bk["ok"])
+            with zipfile.ZipFile(export_dir / bk["filename"]) as zf:
+                all_names = "\n".join(zf.namelist())
+                manifest_txt = zf.read("backup-manifest.json").decode("utf-8")
+                self.assertNotIn(acct_seg, all_names)
+                self.assertNotIn(acct_seg, manifest_txt)
+                self.assertIn("/user/", all_names)
+
+            # Verify declarative GVAS format is accepted by community_readers._schema
+            gvas_spec = {
+                "version": 1,
+                "format": "gvas",
+                "root": "localappdata",
+                "path": "DemoUE/Saved/SaveGames/slot0.sav",
+                "place": {"path": "LocationName"},
+                "facts": [{"id": "level", "label": {"en": "Level"}, "path": "PlayerLevel"}],
+            }
+            community_readers._schema(gvas_spec)
 
     def test_ini_xml_sqlite_extractors_and_xxe_rejected(self) -> None:
         # INI

@@ -202,7 +202,7 @@ def _text(value):
 def _schema(spec):
     if not isinstance(spec, dict) or set(spec) - {'version', 'format', 'root', 'path', 'place', 'objective', 'facts'}:
         raise ValueError('invalid definition')
-    if type(spec.get('version')) is not int or spec['version'] != 1 or spec.get('format') not in ('json', 'ini', 'xml', 'regex'):
+    if type(spec.get('version')) is not int or spec['version'] != 1 or spec.get('format') not in ('json', 'ini', 'xml', 'regex', 'gvas'):
         raise ValueError('unsupported definition')
     if spec.get('root') not in ROOTS:
         raise ValueError('unknown root')
@@ -392,17 +392,22 @@ def _xml(text):
 
 
 def _card(spec, content, source, observed):
-    text = content.decode('utf-8-sig', 'strict')
     fmt = spec['format']
-    if fmt == 'regex' and len(content) > MAX_REGEX_TEXT:
-        raise ValueError('regex text too large')
-    if fmt == 'json':
-        parsed = json.loads(text)
-    elif fmt == 'ini':
-        parsed = configparser.ConfigParser(interpolation=None, strict=True)
-        parsed.read_string(text)
-    elif fmt == 'xml':
-        parsed = _xml(text)
+    if fmt == 'gvas':
+        from ddsaves import gvas
+        parsed = gvas.unwrap((gvas.read(content) or {}).get('props') or {})
+        text = ''
+    else:
+        text = content.decode('utf-8-sig', 'strict')
+        if fmt == 'regex' and len(content) > MAX_REGEX_TEXT:
+            raise ValueError('regex text too large')
+        if fmt == 'json':
+            parsed = json.loads(text)
+        elif fmt == 'ini':
+            parsed = configparser.ConfigParser(interpolation=None, strict=True)
+            parsed.read_string(text)
+        elif fmt == 'xml':
+            parsed = _xml(text)
 
     def value(field):
         if field is None:
