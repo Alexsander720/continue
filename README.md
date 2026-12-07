@@ -14,7 +14,7 @@
 
 - Customize card fields per game: hide or reorder details and sections, and add your own chips and counters.
 
-Continue? turns every Steam game page on **Steam Deck** (Decky Loader) and **Windows/Linux Big Picture** into a live title screen: **37 built-in save readers** plus **Adaptive Auto-Theming**, **Universal Iconic Fact Cards**, **Universal Save Radar + Zero-Code Auto-Reader** (JSON/INI/XML/GVAS/SQLite/MessagePack/ZIP/gzip/zlib with automatic multi-slot & cross-user SteamID wildcards, **7-language "Since last session" diff line**, and **Read-Only Steam Cloud conflict warnings**), **1-Click Read-Only Save Backup ZIP** (Steam + Emulators), and **Playthrough Journal** work across your entire library offline.
+Continue? turns every Steam game page on **Steam Deck** (Decky Loader) and **Windows/Linux Big Picture** into a live title screen: **37 built-in save readers** plus **Adaptive Auto-Theming**, **Universal Iconic Fact Cards** (offline achievements, next achievement progress, screenshots, Game Recording clips, resume notes, and Steam Input controls), **Non-Steam / emulator support with live local trophies**, and **encrypted PC ↔ Deck Wi-Fi sync** work across your entire library offline.
 
 [Install on Steam Deck](docs/install-deck.md) · [Install on Windows PC](docs/install-pc.md) · [Linux Desktop (experimental)](docs/install-linux.md) · [Quick install](docs/quick-install.md) · [Latest release (`v0.2.0`)](https://github.com/Alexsander720/continue/releases/latest) · [Interactive site demo](https://alexsander720.github.io/continue/)
 
@@ -92,27 +92,26 @@ The plugin reads saves and never writes them. Its display is based on the last s
 
 ## Highlights
 
-<table>
-<tr>
-<td width="50%"><a href="docs/img/v020-save-radar.png"><img src="docs/img/v020-save-radar.gif" alt="Continue? v0.2.0 Save Radar, Zero-Code Auto-Reader, Since-Last-Session diff, Steam Cloud conflict alert, and Read-Only Backup ZIP"></a></td>
-<td width="50%"><a href="docs/img/v020-journal.png"><img src="docs/img/v020-journal.gif" alt="Continue? v0.2.0 12-Session Playthrough Journal, Return-Gap welcome pill, and HowLongToBeat Story Pace"></a></td>
-</tr>
-<tr>
-<td valign="top"><b>Save Radar, Cloud Guard &amp; Backup ZIP (v0.2.0)</b><br>Read-only save discovery for any game, 7-language <i>Since last session</i> line, Steam Cloud conflict warning before launch, zero-code Auto-Reader, and 1-click backup ZIP. <a href="docs/img/v020-save-radar.png">Full-res PNG</a></td>
-<td valign="top"><b>Playthrough Journal &amp; Return-Gap (v0.2.0)</b><br>Offline 12-session timeline, warm <i>Back after N days</i> badge, Resume Note + Controls cheat sheet, and HLTB Story Pace. <a href="docs/img/v020-journal.png">Full-res PNG</a></td>
-</tr>
-</table>
+<div align="center">
+
+<img src="docs/img/before-after-steam.png" alt="Before and after on the same Steam Big Picture game page: Stock Steam vs Continue? with live video background and real save progress (Until Dawn)" width="100%">
+
+<sub>Same Steam Big Picture page — stock Steam on the left, Continue? on the right (real local save, live background).</sub>
+
+</div>
 
 <br>
 
 <table>
 <tr>
-<td width="50%"><a href="docs/img/v020-adaptive-card.png"><img src="docs/img/v020-adaptive-card.png" alt="Continue? v0.2.0 Adaptive Auto-Theming and Universal Iconic Card on Steam Big Picture"></a></td>
-<td width="50%"><a href="docs/img/before-after-steam.png"><img src="docs/img/before-after-steam.png" alt="Before and after on the same Steam Big Picture game page: Stock Steam vs Continue? with live video background and real save progress (Until Dawn)"></a></td>
+<td width="33%"><img src="docs/img/hl-facts-en.jpg" alt="Until Dawn: chapter, collectibles and surviving characters."></td>
+<td width="33%"><img src="docs/img/hl-gameplay-en.jpg" alt="God of War Ragnarök: the author's Steam recording behind the logo."></td>
+<td width="33%"><img src="docs/img/hl-pc-en.jpg" alt="Windows Big Picture TV layout with saved context beside Continue."></td>
 </tr>
 <tr>
-<td valign="top"><b>Adaptive Auto-Theming &amp; Iconic Cards (v0.2.0)</b><br>Genre-matched WCAG-verified palette, live hero-art accent refinement, Steam Cloud guard, and iconic offline fact tiles for every game.</td>
-<td valign="top"><b>Stock Steam vs. Continue?</b><br>Same Steam Big Picture page — stock Steam on the left, Continue? on the right (real local save, live background).</td>
+<td valign="top"><b>Saved context and facts</b><br>Until Dawn: chapter, collectibles and surviving characters.</td>
+<td valign="top"><b>Live gameplay background</b><br>God of War Ragnarök: your own Steam recording behind the logo.</td>
+<td valign="top"><b>Steam Deck &amp; Windows PC</b><br>Windows Big Picture TV layout with saved context beside Continue.</td>
 </tr>
 </table>
 
@@ -122,7 +121,7 @@ The plugin reads saves and never writes them. Its display is based on the last s
 
 The fields below come from the committed golden snapshots. Values that are absent in a fixture are not invented.
 
-Release `v0.2.0` ships **37 built-in save readers + opt-in TEKKEN 8 (Wavu) + Community JSON readers (with 6 starter 7-language templates) + Universal Card for EVERY Steam game** (with **Universal Save Radar, Zero-Code Auto-Reader, 7-language "Since last session" line, Read-Only Steam Cloud conflict guard & Save Backup ZIP**, **12-Session Playthrough Journal + Return-Gap & HLTB Story Pace**, Resume Notes, per-game card field customization, offline Steam Input controls, live trophies, and an opt-in **PS5-style Seamless Launch Curtain** on Windows).
+Release `v0.2.0` ships **37 built-in save readers + opt-in TEKKEN 8 (Wavu) + Community JSON readers (with 6 starter 7-language templates) + Universal Adaptive Card for EVERY Steam game** (offline achievements, screenshots & clips, Return-Gap & HLTB Story Pace, Resume Notes, per-game card field customization, offline Steam Input controls, live local trophies, encrypted Wi-Fi LAN sync, and an opt-in **PS5-style Seamless Launch Curtain** on Windows).
 
 |   | Game | Proven fields shown by the golden snapshots |
 | :-: |---|---|

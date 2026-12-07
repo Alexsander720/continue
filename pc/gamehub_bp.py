@@ -777,8 +777,7 @@ class Backend:
               'lan_share_start', 'lan_share_status', 'lan_share_stop', 'lan_share_discover', 'lan_receive_profile',
               'get_non_steam_link', 'set_non_steam_link', 'get_custom_emu_roots', 'set_custom_emu_roots',
               'get_trophies', 'set_ra_credentials', 'import_community_reader',
-              'get_save_radar', 'approve_auto_reader', 'export_auto_reader_file', 'export_save_backup',
-              'get_session_journal', 'test_launch_curtain',
+              'test_launch_curtain',
               'poll_trophy_toasts', 'test_trophy_toast',
               'refresh_tekken_wavu'}
 
@@ -1229,8 +1228,7 @@ class Backend:
             'reset_card_layout', 'apply_card_layout_preset',
             'get_non_steam_link', 'set_non_steam_link',
             'get_custom_emu_roots', 'set_custom_emu_roots',
-            'get_save_radar', 'approve_auto_reader', 'export_auto_reader_file',
-            'export_save_backup', 'get_session_journal', 'test_launch_curtain',
+            'test_launch_curtain',
             'collect_save_request_bundle', 'get_settings',
             'poll_trophy_toasts', 'get_music_files', 'get_theme',
         }

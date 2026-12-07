@@ -1188,20 +1188,13 @@ Object.assign(I18N["de"], {settings_save_error:"Einstellung konnte nicht gespeic
 Object.assign(I18N["es"], {settings_save_error:"No se pudo guardar el ajuste. Inténtalo de nuevo."});
 Object.assign(I18N["pt-br"], {settings_save_error:"Não foi possível salvar a configuração. Tente novamente."});
 Object.assign(I18N["zh-cn"], {settings_save_error:"无法保存设置，请重试。"});
-Object.assign(I18N["en"], {save_radar_title:"Save Radar & Auto-Reader",save_radar_scan:"Scan saves now",save_radar_scanning:"Scanning saves…",save_radar_none:"No Steam Cloud / local saves detected yet.",save_radar_files:"{0} save files · {1}",save_radar_files_hdr:"Detected save files",save_radar_more_files:"… and {0} more",save_radar_where_hdr:"Where you left off",save_radar_stale_recap_hdr:"Quick recap",save_radar_just_now:"just now",save_radar_fields_hdr:"Auto-proven progress fields",save_radar_last_backup:"Last backup: {0}",save_radar_baseline:"Baseline captured — play & save once more to auto-detect progress fields.",save_radar_ready:"Detected {0} live progress fields across your saves!",save_radar_approve:"Enable Auto-Detected Card",save_radar_approved:"Auto-reader enabled! Card updated.",save_radar_approve_err:"Could not enable auto-reader for these fields.",save_radar_export_reader:"Export Reader JSON",save_radar_exported_reader:"Exported {0} ({1})",save_radar_backup:"Backup Saves (ZIP)",save_radar_backup_ok:"Saved backup {0} ({1} files) in {2}",save_radar_backup_err:"Could not create save backup.",save_radar_saved_short:"Saved: {0}",save_radar_unsaved_short:"Played {0} min since save",journal_btn:"Playthrough Journal",journal_title:"Playthrough Journal",journal_loading:"Loading journal…",journal_empty:"Play a few sessions to build your automatic timeline.",journal_note_hdr:"Resume note",journal_controls_hdr:"Controls",journal_sessions_hdr:"Recent sessions",journal_close:"Close"});
-Object.assign(I18N["ru"], {save_radar_title:"Радар сейвов и Авточитатель",save_radar_scan:"Просканировать сейвы",save_radar_scanning:"Сканирую сейвы…",save_radar_none:"Локальные сейвы Steam Cloud пока не найдены.",save_radar_files:"Файлов сейва: {0} · {1}",save_radar_files_hdr:"Найденные файлы сейвов",save_radar_more_files:"… и ещё {0}",save_radar_where_hdr:"Где ты остановился",save_radar_stale_recap_hdr:"Краткое содержание того, что было",save_radar_just_now:"только что",save_radar_fields_hdr:"Автоматически подтверждённые поля прогресса",save_radar_last_backup:"Последний бэкап: {0}",save_radar_baseline:"Снимок базы создан — сыграй и сохранись ещё раз для автопоиска полей.",save_radar_ready:"Найдено {0} живых полей прогресса по твоим сейвам!",save_radar_approve:"Включить автокарточку",save_radar_approved:"Авточитатель включён! Карточка обновлена.",save_radar_approve_err:"Не удалось включить авточитатель для этих полей.",save_radar_export_reader:"Экспорт JSON-читателя",save_radar_exported_reader:"Сохранено {0} ({1})",save_radar_backup:"Бэкап сейвов (ZIP)",save_radar_backup_ok:"Бэкап {0} ({1} файлов) сохранён в {2}",save_radar_backup_err:"Не удалось создать бэкап сейвов.",save_radar_saved_short:"Сейв: {0}",save_radar_unsaved_short:"Играли {0} мин после сейва",journal_btn:"Журнал прохождения",journal_title:"Журнал прохождения",journal_loading:"Загружаю журнал…",journal_empty:"Сыграй пару сессий — история прохождения соберётся автоматически.",journal_note_hdr:"Заметка",journal_controls_hdr:"Управление",journal_sessions_hdr:"Последние сессии",journal_close:"Закрыть"});
-Object.assign(I18N["uk"], {save_radar_title:"Радар збережень і Авточитач",save_radar_scan:"Сканувати збереження",save_radar_scanning:"Сканую збереження…",save_radar_none:"Локальні збереження Steam Cloud поки не знайдено.",save_radar_files:"Файлів збережень: {0} · {1}",save_radar_files_hdr:"Знайдені файли збережень",save_radar_more_files:"… і ще {0}",save_radar_where_hdr:"Де ти зупинився",save_radar_stale_recap_hdr:"Короткий підсумок того, що було",save_radar_just_now:"щойно",save_radar_fields_hdr:"Автоматично підтверджені поля прогресу",save_radar_last_backup:"Останній бекап: {0}",save_radar_baseline:"Базовий знімок зроблено — пограй і збережися ще раз для автопошуку полів.",save_radar_ready:"Знайдено {0} живих полів прогресу за твоїми збереженнями!",save_radar_approve:"Увімкнути автокартку",save_radar_approved:"Авточитач увімкнено! Картку оновлено.",save_radar_approve_err:"Не вдалося ввімкнути авточитач для цих полів.",save_radar_export_reader:"Експорт JSON-читача",save_radar_exported_reader:"Збережено {0} ({1})",save_radar_backup:"Бекап збережень (ZIP)",save_radar_backup_ok:"Бекап {0} ({1} файлів) збережено в {2}",save_radar_backup_err:"Не вдалося створити бекап збережень.",save_radar_saved_short:"Збереження: {0}",save_radar_unsaved_short:"Грали {0} хв після збереження",journal_btn:"Журнал проходження",journal_title:"Журнал проходження",journal_loading:"Завантажую журнал…",journal_empty:"Пограй кілька сесій — історія проходження збереться автоматично.",journal_note_hdr:"Нотатка",journal_controls_hdr:"Керування",journal_sessions_hdr:"Останні сесії",journal_close:"Закрити"});
-Object.assign(I18N["de"], {save_radar_title:"Save-Radar & Auto-Reader",save_radar_scan:"Spielstände scannen",save_radar_scanning:"Spielstände werden gescannt…",save_radar_none:"Noch keine lokalen Steam-Cloud-Spielstände erkannt.",save_radar_files:"{0} Spielstandsdateien · {1}",save_radar_files_hdr:"Erkannte Spielstandsdateien",save_radar_more_files:"… und {0} weitere",save_radar_where_hdr:"Wo du aufgehört hast",save_radar_stale_recap_hdr:"Kurzer Rückblick",save_radar_just_now:"gerade eben",save_radar_fields_hdr:"Automatisch erkannte Felder",save_radar_last_backup:"Letztes Backup: {0}",save_radar_baseline:"Basis erfasst — einmal weiterspielen und speichern für automatische Felderkennung.",save_radar_ready:"{0} aktive Fortschrittsfelder automatisch erkannt!",save_radar_approve:"Auto-Karte aktivieren",save_radar_approved:"Auto-Reader aktiviert! Karte aktualisiert.",save_radar_approve_err:"Auto-Reader konnte für diese Felder nicht aktiviert werden.",save_radar_export_reader:"Reader-JSON exportieren",save_radar_exported_reader:"{0} exportiert ({1})",save_radar_backup:"Spielstände sichern (ZIP)",save_radar_backup_ok:"Backup {0} ({1} Dateien) in {2} gespeichert",save_radar_backup_err:"Spielstand-Backup fehlgeschlagen.",save_radar_saved_short:"Gespeichert: {0}",save_radar_unsaved_short:"{0} Min. seit Speichern",journal_btn:"Spieltagebuch",journal_title:"Spieltagebuch",journal_loading:"Tagebuch wird geladen…",journal_empty:"Spiele einige Sitzungen für eine automatische Chronik.",journal_note_hdr:"Notiz",journal_controls_hdr:"Steuerung",journal_sessions_hdr:"Letzte Sitzungen",journal_close:"Schließen"});
-Object.assign(I18N["es"], {save_radar_title:"Radar de guardados y Auto-lector",save_radar_scan:"Escanear guardados",save_radar_scanning:"Escaneando guardados…",save_radar_none:"Aún no se detectan guardados locales de Steam Cloud.",save_radar_files:"{0} archivos de guardado · {1}",save_radar_files_hdr:"Archivos de guardado detectados",save_radar_more_files:"… y {0} más",save_radar_where_hdr:"Dónde lo dejaste",save_radar_stale_recap_hdr:"Resumen rápido",save_radar_just_now:"ahora mismo",save_radar_fields_hdr:"Campos de progreso verificados",save_radar_last_backup:"Última copia: {0}",save_radar_baseline:"Base guardada — juega y guarda una vez más para detectar campos automáticamente.",save_radar_ready:"¡{0} campos de progreso detectados automáticamente!",save_radar_approve:"Activar tarjeta automática",save_radar_approved:"¡Auto-lector activado! Tarjeta actualizada.",save_radar_approve_err:"No se pudo activar el auto-lector para estos campos.",save_radar_export_reader:"Exportar lector JSON",save_radar_exported_reader:"Exportado {0} ({1})",save_radar_backup:"Copia de guardados (ZIP)",save_radar_backup_ok:"Copia {0} ({1} archivos) guardada en {2}",save_radar_backup_err:"No se pudo crear la copia de seguridad.",save_radar_saved_short:"Guardado: {0}",save_radar_unsaved_short:"{0} min sin guardar",journal_btn:"Diario de partida",journal_title:"Diario de partida",journal_loading:"Cargando diario…",journal_empty:"Juega varias sesiones para generar tu línea temporal.",journal_note_hdr:"Nota",journal_controls_hdr:"Controles",journal_sessions_hdr:"Sesiones recientes",journal_close:"Cerrar"});
-Object.assign(I18N["pt-br"], {save_radar_title:"Radar de Saves e Auto-Leitor",save_radar_scan:"Escanear saves",save_radar_scanning:"Escaneando saves…",save_radar_none:"Nenhum save local do Steam Cloud detectado ainda.",save_radar_files:"{0} arquivos de save · {1}",save_radar_files_hdr:"Arquivos de save detectados",save_radar_more_files:"… e mais {0}",save_radar_where_hdr:"Onde você parou",save_radar_stale_recap_hdr:"Resumo rápido",save_radar_just_now:"agora mesmo",save_radar_fields_hdr:"Campos de progresso comprovados",save_radar_last_backup:"Último backup: {0}",save_radar_baseline:"Base capturada — jogue e salve mais uma vez para detectar campos automaticamente.",save_radar_ready:"{0} campos de progresso detectados automaticamente!",save_radar_approve:"Ativar cartão automático",save_radar_approved:"Auto-leitor ativado! Cartão atualizado.",save_radar_approve_err:"Não foi possível ativar o auto-leitor para esses campos.",save_radar_export_reader:"Exportar leitor JSON",save_radar_exported_reader:"Exportado {0} ({1})",save_radar_backup:"Backup dos saves (ZIP)",save_radar_backup_ok:"Backup {0} ({1} arquivos) salvo em {2}",save_radar_backup_err:"Não foi possível criar o backup.",save_radar_saved_short:"Salvo: {0}",save_radar_unsaved_short:"{0} min após salvar",journal_btn:"Diário de jornada",journal_title:"Diário de jornada",journal_loading:"Carregando diário…",journal_empty:"Jogue algumas sessões para montar sua linha do tempo.",journal_note_hdr:"Nota",journal_controls_hdr:"Controles",journal_sessions_hdr:"Sessões recentes",journal_close:"Fechar"});
-Object.assign(I18N["zh-cn"], {save_radar_title:"存档雷达与自动读取器",save_radar_scan:"立即扫描存档",save_radar_scanning:"正在扫描存档…",save_radar_none:"暂未检测到本地 Steam 云存档。",save_radar_files:"{0} 个存档文件 · {1}",save_radar_files_hdr:"检测到的存档文件",save_radar_more_files:"… 另有 {0} 个",save_radar_where_hdr:"上次进度",save_radar_stale_recap_hdr:"前情提要",save_radar_just_now:"刚刚",save_radar_fields_hdr:"自动验证的进度字段",save_radar_last_backup:"上次备份：{0}",save_radar_baseline:"已记录基线 — 再游玩并存档一次即可自动识别进度字段。",save_radar_ready:"已自动识别 {0} 个实时进度字段！",save_radar_approve:"启用自动进度卡片",save_radar_approved:"自动读取器已启用，卡片已更新。",save_radar_approve_err:"无法为这些字段启用自动读取器。",save_radar_export_reader:"导出读取器 JSON",save_radar_exported_reader:"已导出 {0}（{1}）",save_radar_backup:"备份存档（ZIP）",save_radar_backup_ok:"已将备份 {0}（{1} 个文件）保存至 {2}",save_radar_backup_err:"无法创建存档备份。",save_radar_saved_short:"存档：{0}",save_radar_unsaved_short:"存档后已玩 {0} 分钟",journal_btn:"游玩日志",journal_title:"游玩日志",journal_loading:"正在加载日志…",journal_empty:"游玩几轮后将自动生成进度时间线。",journal_note_hdr:"备注",journal_controls_hdr:"操作提示",journal_sessions_hdr:"近期游玩记录",journal_close:"关闭"});
-Object.assign(I18N["en"], {fact_next_goal:"Next achievement",fact_save_radar:"Saves",fact_auto_reader_ready:"⚡ Auto-Reader ({0})",fact_recording:"Recording",save_radar_btn:"Save Radar",return_gap_days:"Back after {0} d",return_gap_months:"Back after {0} mo"});
-Object.assign(I18N["ru"], {fact_next_goal:"Следующее достижение",fact_save_radar:"Сохранения",fact_auto_reader_ready:"⚡ Авточитатель ({0})",fact_recording:"Запись игры",save_radar_btn:"Радар сейвов",return_gap_days:"Спустя {0} дн.",return_gap_months:"Спустя {0} мес."});
-Object.assign(I18N["uk"], {fact_next_goal:"Наступне досягнення",fact_save_radar:"Збереження",fact_auto_reader_ready:"⚡ Авточитач ({0})",fact_recording:"Запис гри",save_radar_btn:"Радар збережень",return_gap_days:"Через {0} дн.",return_gap_months:"Через {0} міс."});
-Object.assign(I18N["de"], {fact_next_goal:"Nächster Erfolg",fact_save_radar:"Spielstände",fact_auto_reader_ready:"⚡ Auto-Reader ({0})",fact_recording:"Aufnahme",save_radar_btn:"Save-Radar",return_gap_days:"Zurück nach {0} T.",return_gap_months:"Zurück nach {0} Mon."});
-Object.assign(I18N["es"], {fact_next_goal:"Siguiente logro",fact_save_radar:"Guardados",fact_auto_reader_ready:"⚡ Auto-lector ({0})",fact_recording:"Grabación",save_radar_btn:"Radar de guardados",return_gap_days:"Vuelves tras {0} d",return_gap_months:"Vuelves tras {0} m"});
-Object.assign(I18N["pt-br"], {fact_next_goal:"Próxima conquista",fact_save_radar:"Saves",fact_auto_reader_ready:"⚡ Auto-leitor ({0})",fact_recording:"Gravação",save_radar_btn:"Radar de Saves",return_gap_days:"Volta após {0} d",return_gap_months:"Volta após {0} m"});
-Object.assign(I18N["zh-cn"], {fact_next_goal:"下一个成就",fact_save_radar:"存档",fact_auto_reader_ready:"⚡ 自动读取器 ({0})",fact_recording:"游戏录制",save_radar_btn:"存档雷达",return_gap_days:"阔别 {0} 天回归",return_gap_months:"阔别 {0} 个月回归"});
+Object.assign(I18N["en"], {fact_next_goal:"Next achievement",fact_recording:"Recording",return_gap_days:"Back after {0} d",return_gap_months:"Back after {0} mo"});
+Object.assign(I18N["ru"], {fact_next_goal:"Следующее достижение",fact_recording:"Запись игры",return_gap_days:"Спустя {0} дн.",return_gap_months:"Спустя {0} мес."});
+Object.assign(I18N["uk"], {fact_next_goal:"Наступне досягнення",fact_recording:"Запис гри",return_gap_days:"Через {0} дн.",return_gap_months:"Через {0} міс."});
+Object.assign(I18N["de"], {fact_next_goal:"Nächster Erfolg",fact_recording:"Aufnahme",return_gap_days:"Zurück nach {0} T.",return_gap_months:"Zurück nach {0} Mon."});
+Object.assign(I18N["es"], {fact_next_goal:"Siguiente logro",fact_recording:"Grabación",return_gap_days:"Vuelves tras {0} d",return_gap_months:"Vuelves tras {0} m"});
+Object.assign(I18N["pt-br"], {fact_next_goal:"Próxima conquista",fact_recording:"Gravação",return_gap_days:"Volta após {0} d",return_gap_months:"Volta após {0} m"});
+Object.assign(I18N["zh-cn"], {fact_next_goal:"下一个成就",fact_recording:"游戏录制",return_gap_days:"阔别 {0} 天回归",return_gap_months:"阔别 {0} 个月回归"});
 // I18N_END
 Object.assign(I18N["en"], {"sh2_vital_fine":"Fine","sh2_vital_caution":"Caution","sh2_vital_danger":"Danger","sh2_vital_critical":"Critical","sh2_vital_unknown":"Unknown","sh2_condition_label":"Condition","sh2_dossier_label":"Survival Dossier","sh2_vitals_tab":"Vitals & Combat","sh2_pocket_tab":"Pocket & Archive","sh2_diff_unknown":"—","sh2_health_label":"Health","sh2_drinks_label":"Drinks","sh2_syringes_label":"Syringes","sh2_combat_diff_label":"Combat diff.","sh2_puzzle_diff_label":"Puzzle diff.","sh2_weapons_label":"Weapons","sh2_ammo_label":"Loose ammo","sh2_pocket_label":"Pocket","sh2_photos_label":"Polaroids","sh2_memos_label":"Memos","sh2_maps_label":"Maps","sh2_glimpses_label":"Glimpses","sh2_kills_label":"Kills","sh2_distance_label":"Distance"});
 Object.assign(I18N["ru"], {"sh2_vital_fine":"Норма","sh2_vital_caution":"Осторожно","sh2_vital_danger":"Опасно","sh2_vital_critical":"Критично","sh2_vital_unknown":"Неизвестно","sh2_condition_label":"Состояние","sh2_dossier_label":"Досье выжившего","sh2_vitals_tab":"Состояние и бой","sh2_pocket_tab":"Карманы и архив","sh2_diff_unknown":"—","sh2_health_label":"Здоровье","sh2_drinks_label":"Напитки","sh2_syringes_label":"Шприцы","sh2_combat_diff_label":"Боевой","sh2_puzzle_diff_label":"Загадки","sh2_weapons_label":"Оружие","sh2_ammo_label":"Патроны","sh2_pocket_label":"Карманы","sh2_photos_label":"Поляроиды","sh2_memos_label":"Записки","sh2_maps_label":"Карты","sh2_glimpses_label":"Отголоски прошлого","sh2_kills_label":"Убийства","sh2_distance_label":"Путь"});
@@ -1359,24 +1352,6 @@ function resolveCardReturnGap(ov, card, nowSec = Date.now() / 1000) {
   const bkTs = Number(card?.universal?.last_played_ts || 0);
   if (Number.isFinite(bkTs) && bkTs > 0) return formatReturnGap(bkTs, nowSec);
   return card?.universal?.return_gap_text || "";
-}
-function saveRadarCardSignal(sr) {
-  if (!sr || !(sr.save_files_count > 0)) return null;
-  if (sr.unsaved_play_minutes > 0) {
-    return {
-      kind: "unsaved",
-      icon: "shield",
-      text: t("save_radar_unsaved_short", sr.unsaved_play_minutes),
-    };
-  }
-  if (sr.auto_reader_ready) {
-    return {
-      kind: "auto_reader",
-      icon: "bolt",
-      text: t("fact_auto_reader_ready", sr.discovered_count || 1),
-    };
-  }
-  return null;
 }
 // END CARD META HELPERS
 
@@ -2871,8 +2846,6 @@ function GameHubPanel({ appid }) {
   const [settings, setSettings] = useState({ live_bg: "always" });
   const [steamLogo, setSteamLogo] = useState(null);
   const [logoFailed, setLogoFailed] = useState(false);
-  const [radarOpen, setRadarOpen] = useState(false);
-  const [journalOpen, setJournalOpen] = useState(false);
   const [liveAccent, setLiveAccent] = useState(null);
   const [, setTick] = useState(0);
   const rootRef = useRef(null), videoRef = useRef(null), panelRef = useRef(null), barRef = useRef(null), logoRef = useRef(null), shotRef = useRef(null);
@@ -2882,7 +2855,7 @@ function GameHubPanel({ appid }) {
 
   useEffect(() => {
     let alive = true;
-    setCard(null); setHltb(null); setAbout(null); setRadarOpen(false); setJournalOpen(false); setLiveAccent(null);
+    setCard(null); setHltb(null); setAbout(null); setLiveAccent(null);
     (async () => {
       try {
         const [c, p, s] = await Promise.all([cardWithinDeadline(() => localizedCall("get_card", appid, name), appid, name), cardWithinDeadline(() => call("get_power"), appid, name), cardWithinDeadline(() => call("get_settings"), appid, name)]);
@@ -3064,11 +3037,11 @@ function GameHubPanel({ appid }) {
     : "";
   if (universalKicker) block = { ...block, kicker: universalKicker };
 
-  // порядок = важность: достижения, факты сейва; для игр без ридера — живые иконные плитки из Steam и Save Radar
+  // порядок = важность: достижения, факты сейва; для игр без ридера — живые иконные плитки из Steam
   const isUniversalCard = !block.title && !(card.facts || []).length;
   const maxUniversalFacts = Math.max(1, Math.min(4, Number(card.layout_max_facts) || 4));
   const facts = [];
-  let promotedNextAch = false, promotedSaveRadar = false, promotedRecMarker = false;
+  let promotedNextAch = false, promotedRecMarker = false;
   if (card.layout_sections?.achievements !== false) {
   if (ach) facts.push({ icon: card.ach_icon || "trophy", label: t("achievements"), value: `${ach.got} / ${ach.total} · ${Math.round(ach.got * 100 / ach.total)}%` });
   if (!ach && card.universal?.achievements_total > 0 && card.universal?.achievements_unlocked > 0 && card.display?.achievements !== false)
@@ -3080,11 +3053,6 @@ function GameHubPanel({ appid }) {
     const nxtVal = card.universal.next_achievement_name + (card.universal.next_achievement_progress ? ` · ${card.universal.next_achievement_progress}` : "");
     facts.push({ icon: "target", label: t("fact_next_goal"), value: nxtVal });
   }
-  }
-  const srSignal = saveRadarCardSignal(card.save_radar);
-  if (isUniversalCard && srSignal && card.display?.facts !== false && facts.length < maxUniversalFacts) {
-    promotedSaveRadar = true;
-    facts.push({ kind: "save_radar", icon: srSignal.icon, label: t("fact_save_radar"), value: srSignal.text });
   }
   if (isUniversalCard && card.universal?.last_recording_marker && facts.length < maxUniversalFacts) {
     promotedRecMarker = true;
@@ -3112,23 +3080,7 @@ function GameHubPanel({ appid }) {
 
   const returnGapText = resolveCardReturnGap(ov, card);
   const universalItems = [
-    returnGapText ? h((typeof DFL !== "undefined" && DFL?.Focusable) || "span", {
-      key: "gap", role: "button", tabIndex: 0, focusClassName: "sh2-dos-focused",
-      onClick: e => { e?.stopPropagation?.(); setJournalOpen(true); },
-      onActivate: () => setJournalOpen(true),
-      style: { color: "#f2cf8d", fontWeight: 600, pointerEvents: "auto", cursor: "pointer", borderRadius: "4px" } }, returnGapText) : null,
-    !promotedSaveRadar && srSignal ? h((typeof DFL !== "undefined" && DFL?.Focusable) || "span", {
-      key: "sr", role: "button", tabIndex: 0, focusClassName: "sh2-dos-focused",
-      onClick: e => { e?.stopPropagation?.(); setRadarOpen(true); },
-      onActivate: () => setRadarOpen(true),
-      style: {
-        pointerEvents: "auto", cursor: "pointer", padding: "1px 7px", borderRadius: "999px",
-        background: srSignal.kind === "unsaved" ? "rgba(242,184,128,.16)" : "rgba(158,230,184,.16)",
-        border: "1px solid " + (srSignal.kind === "unsaved" ? "rgba(242,184,128,.4)" : "rgba(158,230,184,.45)"),
-        color: srSignal.kind === "unsaved" ? "#f2b880" : "#9ee6b8",
-        fontWeight: srSignal.kind === "auto_reader" ? 600 : 500,
-      },
-    }, srSignal.text) : null,
+    returnGapText ? h("span", { key: "gap", style: { color: "#f2cf8d", fontWeight: 600 } }, returnGapText) : null,
     !promotedNextAch && card.universal?.next_achievement_name && card.layout_sections?.achievements !== false && card.display?.achievements !== false ? h("span", { key: "next-ach", style: { color: "#b6d8ff" } },
       t("universal_next_achievement", card.universal.next_achievement_name + (card.universal.next_achievement_progress ? ` (${card.universal.next_achievement_progress})` : ""))) : null,
     !promotedRecMarker && card.universal?.last_recording_marker ? h("span", { key: "rec-marker", style: { color: "#cfe0ee" } }, card.universal.last_recording_marker)
@@ -3155,33 +3107,9 @@ function GameHubPanel({ appid }) {
       block.sub ? h("div", { className: "gh-sub" }, block.sub) : null,
       detail ? h("div", { className: "gh-detail" + (block.title ? "" : " gh-lead") }, detail) : null,
       renderEmptyState(card, language, h, playedMins),
-      card.save_radar?.cloud_conflict ? h((typeof DFL !== "undefined" && DFL?.Focusable) || "div", {
-        className: "gh-cloud-conflict", role: "alert", tabIndex: 0, focusClassName: "sh2-dos-focused",
-        onClick: e => { e?.stopPropagation?.(); setRadarOpen(true); },
-        onActivate: () => setRadarOpen(true),
-        onKeyDown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setRadarOpen(true); } },
-        style: {
-          marginTop: "7px", maxWidth: "96%", padding: "6px 10px", borderRadius: "7px",
-          fontSize: "12px", fontWeight: 600, lineHeight: "1.35",
-          background: "rgba(240, 118, 84, 0.22)", border: "1px solid rgba(255, 160, 122, 0.68)",
-          color: "#ffd6c4", pointerEvents: "auto", cursor: "pointer", display: "inline-flex",
-          alignItems: "center", gap: "6px", boxShadow: "0 4px 16px rgba(0,0,0,.45)",
-        } }, "⚠ " + (card.save_radar.cloud_conflict.texts?.[language] || card.save_radar.cloud_conflict.text || "")) : null,
-      (card.save_radar?.session_diff_labels?.[language] || card.save_radar?.session_diff_text) && card.display?.story !== false ? h((typeof DFL !== "undefined" && DFL?.Focusable) || "div", {
-        className: "gh-save-diff", role: "button", tabIndex: 0, focusClassName: "sh2-dos-focused",
-        onClick: e => { e?.stopPropagation?.(); setRadarOpen(true); },
-        onActivate: () => setRadarOpen(true),
-        onKeyDown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setRadarOpen(true); } },
-        style: {
-          fontSize: "12px", color: "#a8ebd0", fontWeight: 500, lineHeight: "1.35",
-          maxWidth: "94%", marginTop: "5px", pointerEvents: "auto", cursor: "pointer",
-          display: "inline-block", borderRadius: "4px", textShadow: "0 1px 6px rgba(0,0,0,.85)",
-        } }, card.save_radar.session_diff_labels?.[language] || card.save_radar.session_diff_text) : null,
-      card.session_recap && !(card.display?.story === false && card.display?.achievements === false && card.display?.playtime === false) ? h((typeof DFL !== "undefined" && DFL?.Focusable) || "div", {
-        className: "gh-session-recap", role: "button", tabIndex: 0, focusClassName: "sh2-dos-focused",
-        onClick: e => { e?.stopPropagation?.(); setJournalOpen(true); },
-        onActivate: () => setJournalOpen(true),
-        style: { fontSize: "11px", color: "#9fc5f8", lineHeight: "1.35", maxWidth: "90%", marginTop: "5px", pointerEvents: "auto", cursor: "pointer", display: "inline-block", borderRadius: "4px" } }, card.session_recap) : null,
+      card.session_recap && !(card.display?.story === false && card.display?.achievements === false && card.display?.playtime === false) ? h("div", {
+        className: "gh-session-recap",
+        style: { fontSize: "11px", color: "#9fc5f8", lineHeight: "1.35", maxWidth: "90%", marginTop: "5px", pointerEvents: "none" } }, card.session_recap) : null,
       card.note ? h("div", { className: "gh-resume-note", style: { fontSize: "13px", color: "#dfe5ec", fontStyle: "italic",
         lineHeight: "1.45", maxWidth: "90%", marginTop: "8px", whiteSpace: "pre-wrap", wordBreak: "break-word",
         pointerEvents: "none" } }, card.note) : null,
@@ -3215,16 +3143,8 @@ function GameHubPanel({ appid }) {
               })))))
         : f.kind === "sh2_ecg" ? h(Sh2EcgPill, { key: i, dossier: f.dossier })
         : f.kind === "trophies" ? h(TrophyPill, { key: i, summary: f.summary, appid: f.appid, name: f.name })
-        : f.kind === "save_radar" ? h((typeof DFL !== "undefined" && DFL?.Focusable) || "div", {
-            key: i, className: "gh-fact gh-fact-btn", role: "button", tabIndex: 0, focusClassName: "gh-tr-focused",
-            onClick: e => { e?.stopPropagation?.(); setRadarOpen(true); }, onActivate: () => setRadarOpen(true),
-            onKeyDown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setRadarOpen(true); } },
-          }, h(Icon, { name: f.icon }),
-            h("div", null, h("div", { className: "gh-fl" }, f.label), h("div", { className: "gh-fv" }, f.value)))
         : h("div", { key: i, className: "gh-fact" + (f.label === t("last_achievement") ? " gh-wide" : "") }, h(Icon, { name: f.icon }),
-            h("div", null, h("div", { className: "gh-fl" }, f.label), h("div", { className: "gh-fv" }, f.value))))) : null,
-    radarOpen ? h(React.Fragment, null, h("style", null, SH2_ECG_CSS), h(SaveRadarModal, { appid, name, initialRadar: card?.save_radar || null, onClose: () => setRadarOpen(false) })) : null,
-    journalOpen ? h(React.Fragment, null, h("style", null, SH2_ECG_CSS), h(PlaythroughJournalModal, { appid, name, onClose: () => setJournalOpen(false), onOpenRadar: () => { setJournalOpen(false); setRadarOpen(true); } })) : null);
+            h("div", null, h("div", { className: "gh-fl" }, f.label), h("div", { className: "gh-fv" }, f.value))))) : null);
 }
 
 // Внешний монитор / док (02.10: CFORCE 1920×1080 → Steam рисует 1500×844 CSS при DPR 1.28). Панель посчитана в CSS-px
@@ -4351,251 +4271,6 @@ function NoteEditor({ appid: explicitAppid = null, pcStyle = false, text = t } =
         (note || controls) ? h(DFL.ButtonItem, { disabled: busy, onClick: clear }, t("resume_note_clear")) : null))));
 }
 
-function PlaythroughJournalModal({ appid, name = "", onClose, onOpenRadar = null }) {
-  const language = useLanguage();
-  const [journal, setJournal] = useState(null);
-  const [entry, setEntry] = useState(null);
-  useEffect(() => {
-    const onKey = e => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  useEffect(() => {
-    let alive = true;
-    setJournal(null);
-    setEntry(null);
-    Promise.allSettled([
-      localizedCall("get_session_journal", Number(appid)),
-      localizedCall("get_resume_entry", Number(appid)),
-    ]).then(([jRes, eRes]) => {
-      if (!alive) return;
-      if (jRes.status === "fulfilled") setJournal(jRes.value || { sessions: [] });
-      else setJournal({ sessions: [] });
-      if (eRes.status === "fulfilled") setEntry(eRes.value || {});
-    });
-    return () => { alive = false; };
-  }, [appid, language]);
-  const FocusEl = (typeof DFL !== "undefined" && DFL?.Focusable) || "div";
-  const sessions = Array.isArray(journal?.sessions) ? journal.sessions : [];
-  const ov = window.appStore?.GetAppOverviewByAppID?.(Number(appid));
-  const ovLastPlayed = steamOverviewLastPlayed(ov);
-  const gapText = ovLastPlayed > 0
-    ? formatReturnGap(ovLastPlayed)
-    : ((ov && ov.app_type === 1 && ov.rt_last_time_played === 0 && ov.rt_last_time_locally_played === 0 && ov.minutes_playtime_forever === 0) ? "" : (journal?.return_gap_text || ""));
-  return h("div", { className: "sh2-dos-overlay", onClick: onClose, style: { zIndex: 9100 } },
-    h(FocusEl, { className: "sh2-dos-box", "flow-children": "column", onCancel: onClose, onClick: e => e.stopPropagation(), style: { minWidth: "340px", maxWidth: "540px" } },
-      h(FocusEl, { className: "sh2-dos-close", role: "button", tabIndex: 0, focusClassName: "sh2-dos-focused",
-        onActivate: onClose, onCancel: onClose, onClick: onClose, "aria-label": t("journal_close") }, "×"),
-      h("div", { className: "sh2-dos-title" }, t("journal_title") + (name ? ` · ${name}` : "")),
-      gapText ? h("div", { style: { display: "inline-block", marginBottom: "10px", padding: "3px 9px", borderRadius: "999px",
-        background: "rgba(242,207,141,.16)", border: "1px solid rgba(242,207,141,.38)", color: "#f2cf8d", fontSize: "11px", fontWeight: 600 } }, gapText) : null,
-      entry?.note ? h("div", { style: { marginBottom: "10px" } },
-        h("div", { className: "sh2-dos-sec" }, t("journal_note_hdr")),
-        h("div", { style: { fontSize: "13px", color: "#e4e9ef", fontStyle: "italic", whiteSpace: "pre-wrap" } }, entry.note)) : null,
-      entry?.controls ? h("div", { style: { marginBottom: "10px" } },
-        h("div", { className: "sh2-dos-sec" }, t("journal_controls_hdr")),
-        h("div", { style: { fontSize: "12px", color: "#9fb0c2", borderLeft: "2px solid #4a6070", paddingLeft: "8px", whiteSpace: "pre-wrap" } }, entry.controls)) : null,
-      h("div", { className: "sh2-dos-sec" }, t("journal_sessions_hdr")),
-      journal === null
-        ? h("div", { style: { fontSize: "12px", color: "#8fa0b0", padding: "6px 0" } }, t("journal_loading"))
-        : (sessions.length
-          ? sessions.map((s, i) => h("div", { key: i, className: "sh2-dos-row", style: { alignItems: "baseline", gap: "10px" } },
-              h("span", { className: "sh2-dos-lbl", style: { fontSize: "11px", whiteSpace: "nowrap" } }, s.date_text || `#${sessions.length - i}`),
-              h("span", { className: "sh2-dos-val", style: { fontSize: "12px", maxWidth: "74%" } }, s.summary)))
-          : h("div", { style: { fontSize: "12px", color: "#8fa0b0", padding: "6px 0" } }, t("journal_empty"))),
-      typeof onOpenRadar === "function" ? h("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "12px" } },
-        h(FocusEl, {
-          className: "gh-journal-radar-btn", role: "button", tabIndex: 0, focusClassName: "sh2-dos-focused",
-          onClick: e => { e?.stopPropagation?.(); onOpenRadar(); },
-          onActivate: () => onOpenRadar(),
-          onKeyDown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpenRadar(); } },
-          style: {
-            padding: "7px 12px", borderRadius: "6px", fontSize: "12px", fontWeight: 600, cursor: "pointer",
-            background: "rgba(164,212,188,.14)", border: "1px solid rgba(164,212,188,.4)", color: "#b8f4cc",
-          },
-        }, t("save_radar_btn"))) : null));
-}
-
-function SaveRadarModal({ appid, name = "", initialRadar = null, onClose }) {
-  const language = useLanguage();
-  const aid = Number(appid);
-  const [radar, setRadar] = useState(initialRadar);
-  const [selected, setSelected] = useState(() => {
-    const keys = (initialRadar?.discovered_preview || []).map(f => f.key).filter(Boolean);
-    return new Set(keys);
-  });
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
-  const [isErr, setIsErr] = useState(false);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    const onKey = e => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => { mounted.current = false; window.removeEventListener("keydown", onKey); };
-  }, [onClose]);
-  const reqSeq = useRef(0);
-  const scan = async (force = false) => {
-    const isForced = force === true;
-    if (busy && !isForced) return;
-    const seq = ++reqSeq.current;
-    setBusy(true); setMsg(""); setIsErr(false);
-    try {
-      const r = await localizedCall("get_save_radar", aid, String(name || ""));
-      if (!mounted.current || reqSeq.current !== seq) return;
-      const next = r && r.ok ? r : { save_files_count: 0 };
-      setRadar(next);
-      setSelected(new Set((next.discovered_preview || []).map(f => f.key).filter(Boolean)));
-    } catch { if (mounted.current && reqSeq.current === seq) setRadar({ save_files_count: 0 }); }
-    finally { if (mounted.current && reqSeq.current === seq) setBusy(false); }
-  };
-  const prevAid = useRef(aid);
-  useEffect(() => {
-    reqSeq.current += 1;
-    if (prevAid.current !== aid) {
-      prevAid.current = aid;
-      setRadar(null);
-      setSelected(new Set());
-    }
-    setMsg("");
-    scan(true);
-  }, [aid, name, language]);
-  const toggleKey = (k) => {
-    setSelected(prev => {
-      const n = new Set(prev);
-      if (n.has(k)) { if (n.size > 1) n.delete(k); } else n.add(k);
-      return n;
-    });
-  };
-  const selectedKeys = Array.from(selected);
-  const approve = async () => {
-    if (busy) return;
-    const seq = ++reqSeq.current;
-    setBusy(true); setMsg(""); setIsErr(false);
-    try {
-      const r = await localizedCall("approve_auto_reader", aid, String(name || ""), selectedKeys);
-      if (!mounted.current || reqSeq.current !== seq) return;
-      if (r?.ok) { setMsg(t("save_radar_approved")); sourceListeners.forEach(f => { try { f(aid); } catch {} }); }
-      else { setIsErr(true); setMsg(t("save_radar_approve_err")); }
-    } catch { if (mounted.current && reqSeq.current === seq) { setIsErr(true); setMsg(t("save_radar_approve_err")); } }
-    finally { if (mounted.current && reqSeq.current === seq) setBusy(false); }
-  };
-  const exportReader = async () => {
-    if (busy) return;
-    const seq = ++reqSeq.current;
-    setBusy(true); setMsg(""); setIsErr(false);
-    try {
-      const r = await localizedCall("export_auto_reader_file", aid, String(name || ""), selectedKeys);
-      if (!mounted.current || reqSeq.current !== seq) return;
-      if (r?.ok) setMsg(t("save_radar_exported_reader", r.filename, r.location));
-      else { setIsErr(true); setMsg(t("save_radar_backup_err")); }
-    } catch { if (mounted.current && reqSeq.current === seq) { setIsErr(true); setMsg(t("save_radar_backup_err")); } }
-    finally { if (mounted.current && reqSeq.current === seq) setBusy(false); }
-  };
-  const backupSaves = async () => {
-    if (busy) return;
-    const seq = ++reqSeq.current;
-    setBusy(true); setMsg(""); setIsErr(false);
-    try {
-      const r = await localizedCall("export_save_backup", aid, String(name || ""));
-      if (!mounted.current || reqSeq.current !== seq) return;
-      if (r?.ok) {
-        setMsg(t("save_radar_backup_ok", r.filename, r.file_count, r.location));
-        setRadar(prev => prev ? { ...prev, last_backup_text: t("save_radar_just_now"), last_backup_files: r.file_count } : prev);
-      }
-      else { setIsErr(true); setMsg(t("save_radar_backup_err")); }
-    } catch { if (mounted.current && reqSeq.current === seq) { setIsErr(true); setMsg(t("save_radar_backup_err")); } }
-    finally { if (mounted.current && reqSeq.current === seq) setBusy(false); }
-  };
-  const FocusEl = (typeof DFL !== "undefined" && DFL?.Focusable) || "div";
-  const btnStyle = (primary) => ({
-    padding: "7px 12px", borderRadius: "6px", fontSize: "12px", fontWeight: 600, cursor: busy ? "default" : "pointer",
-    textAlign: "center", opacity: busy ? 0.55 : 1,
-    background: primary ? "rgba(158,230,184,.22)" : "rgba(255,255,255,.08)",
-    border: "1px solid " + (primary ? "rgba(158,230,184,.5)" : "rgba(255,255,255,.16)"),
-    color: primary ? "#b8f4cc" : "#e4e9ef",
-  });
-  const fields = Array.isArray(radar?.discovered_preview) ? radar.discovered_preview : [];
-  const files = Array.isArray(radar?.save_files_preview) ? radar.save_files_preview : [];
-  const staleRecap = radar?.stale_save_recap_labels?.[language] || radar?.stale_save_recap || "";
-  return h("div", { className: "sh2-dos-overlay", onClick: onClose, style: { zIndex: 9150 } },
-    h(FocusEl, { className: "sh2-dos-box", "flow-children": "column", onCancel: onClose, onClick: e => e.stopPropagation(), style: { minWidth: "360px", maxWidth: "560px" } },
-      h(FocusEl, { className: "sh2-dos-close", role: "button", tabIndex: 0, focusClassName: "sh2-dos-focused",
-        onActivate: onClose, onCancel: onClose, onClick: onClose, "aria-label": t("journal_close") }, "×"),
-      h("div", { className: "sh2-dos-title" }, t("save_radar_title") + (name ? ` · ${name}` : "")),
-      (radar?.where_summary_labels?.[language] || radar?.where_summary) ? h("div", { style: {
-        marginBottom: "8px", padding: "7px 10px", borderRadius: "7px", fontSize: "12.5px", fontWeight: 600,
-        background: "rgba(159, 197, 248, 0.12)", border: "1px solid rgba(159, 197, 248, 0.34)", color: "#e6f0ff",
-      } }, h("span", { style: { color: "#9fc5f8", marginRight: "6px" } }, t("save_radar_where_hdr") + ":"), radar.where_summary_labels?.[language] || radar.where_summary) : null,
-      staleRecap ? h("div", { style: {
-        marginBottom: "8px", padding: "7px 10px", borderRadius: "7px", fontSize: "12px", lineHeight: 1.4,
-        background: "rgba(242, 207, 141, 0.11)", border: "1px solid rgba(242, 207, 141, 0.34)", color: "#f6dfa8",
-      } }, h("div", { style: { fontSize: "10.5px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "#f2cf8d", marginBottom: "2px" } }, t("save_radar_stale_recap_hdr")), staleRecap) : null,
-      radar?.cloud_conflict ? h("div", { role: "alert", style: {
-        marginBottom: "10px", padding: "8px 10px", borderRadius: "7px", fontSize: "12px", fontWeight: 600,
-        background: "rgba(240, 118, 84, 0.2)", border: "1px solid rgba(255, 160, 122, 0.6)", color: "#ffd6c4",
-      } }, "⚠ " + (radar.cloud_conflict.texts?.[language] || radar.cloud_conflict.text || "")) : null,
-      (radar?.session_diff_labels?.[language] || radar?.session_diff_text) ? h("div", { style: {
-        marginBottom: "8px", padding: "6px 9px", borderRadius: "6px", fontSize: "12px",
-        background: "rgba(130, 224, 170, 0.1)", border: "1px solid rgba(130, 224, 170, 0.28)", color: "#b6f2d6",
-      } }, radar.session_diff_labels?.[language] || radar.session_diff_text) : null,
-      radar === null
-        ? h("div", { style: { fontSize: "12px", color: "#9fb0c2", padding: "6px 0" } }, t("save_radar_scanning"))
-        : (radar.save_files_count > 0
-        ? h("div", null,
-            h("div", { style: { fontSize: "12px", color: "#cfe0ee", marginBottom: "8px", display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" } },
-              h("span", null, t("save_radar_files", radar.save_files_count, radar.last_saved_text || (radar.save_format || "").toUpperCase())),
-              radar.save_format ? h("span", { style: { padding: "1px 6px", borderRadius: "4px", background: "rgba(255,255,255,.08)", fontSize: "10px", textTransform: "uppercase" } }, radar.save_format) : null,
-              radar.last_backup_text ? h("span", { style: { color: "#9ee6b8", fontSize: "11px" } }, t("save_radar_last_backup", radar.last_backup_text)) : null,
-              radar.unsaved_play_minutes > 0 ? h("span", { style: { color: "#f2b880", fontWeight: 600 } }, t("save_radar_unsaved_short", radar.unsaved_play_minutes)) : null),
-            radar.auto_reader_ready && fields.length
-              ? h("div", { style: { marginBottom: "10px" } },
-                  h("div", { className: "sh2-dos-sec" }, t("save_radar_fields_hdr")),
-                  ...fields.map((f, i) => {
-                    const checked = selected.has(f.key);
-                    return h(FocusEl, { key: f.key || i, className: "sh2-dos-row", role: "checkbox", "aria-checked": checked, tabIndex: 0,
-                      focusClassName: "sh2-dos-focused", onClick: () => toggleKey(f.key), onActivate: () => toggleKey(f.key),
-                      style: { cursor: "pointer", padding: "5px 6px", borderRadius: "4px", alignItems: "center", gap: "8px" } },
-                      h("span", { className: "sh2-dos-lbl", style: { color: checked ? "#9ee6b8" : "#6c7c8c" } }, (checked ? "☑ " : "☐ ") + f.label),
-                      h("span", { className: "sh2-dos-val", style: { fontSize: "12px", color: checked ? "#e8edf3" : "#778796" } }, `${f.before} → ${f.after}`));
-                  }),
-                  h("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "8px" } },
-                    h(FocusEl, { role: "button", tabIndex: 0, focusClassName: "sh2-dos-focused", onClick: approve, onActivate: approve, style: btnStyle(true) }, t("save_radar_approve")),
-                    h(FocusEl, { role: "button", tabIndex: 0, focusClassName: "sh2-dos-focused", onClick: exportReader, onActivate: exportReader, style: btnStyle(false) }, t("save_radar_export_reader"))))
-              : (radar.save_format && radar.save_format !== "binary"
-                  ? h("div", { style: { fontSize: "12px", color: "#9fb0c2", marginBottom: "8px" } }, t("save_radar_baseline"))
-                  : null),
-            files.length ? h("div", { style: { marginBottom: "10px" } },
-              h("div", { className: "sh2-dos-sec" }, t("save_radar_files_hdr")),
-              ...files.map((f, i) => h("div", { key: i, className: "sh2-dos-row", style: { fontSize: "11px" } },
-                h("span", { className: "sh2-dos-lbl" }, f.name),
-                h("span", { className: "sh2-dos-val", style: { fontWeight: 400, color: "#9fb0c2" } }, `${Math.max(1, Math.round((f.size || 0) / 1024))} KB`))),
-              (radar.save_files_count > files.length)
-                ? h("div", { style: { fontSize: "11px", color: "#8ca0b5", paddingTop: "4px", fontStyle: "italic" } }, t("save_radar_more_files", radar.save_files_count - files.length))
-                : null) : null,
-            h("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "6px" } },
-              h(FocusEl, { role: "button", tabIndex: 0, focusClassName: "sh2-dos-focused", onClick: backupSaves, onActivate: backupSaves, style: btnStyle(false) }, t("save_radar_backup")),
-              h(FocusEl, { role: "button", tabIndex: 0, focusClassName: "sh2-dos-focused", onClick: () => scan(false), onActivate: () => scan(false), style: btnStyle(false) }, t("save_radar_scan"))))
-        : h("div", null,
-            h("div", { style: { fontSize: "12px", color: "#9fb0c2", marginBottom: "8px" } }, t("save_radar_none")),
-            h(FocusEl, { role: "button", tabIndex: 0, focusClassName: "sh2-dos-focused", onClick: () => scan(false), onActivate: () => scan(false), style: btnStyle(false) }, t("save_radar_scan")))),
-      msg ? h("div", { role: isErr ? "alert" : "status", style: { fontSize: "12px", marginTop: "10px", color: isErr ? "#f0a890" : "#9ee6b8" } }, msg) : null));
-}
-
-function SaveRadarControls({ appid, name = "", pcStyle = false }) {
-  useLanguage();
-  const aid = Number(appid);
-  const validAid = Number.isInteger(aid) && aid > 0;
-  const [radarModalOpen, setRadarModalOpen] = useState(false);
-  const [journalOpen, setJournalOpen] = useState(false);
-  if (!validAid) return null;
-  return h("div", { className: "gh-save-radar-controls", style: { padding: pcStyle ? "8px 0" : "4px 0" } },
-    h(DFL.ButtonItem, { layout: "below", onClick: () => setJournalOpen(true) }, t("journal_btn")),
-    h(DFL.ButtonItem, { layout: "below", onClick: () => setRadarModalOpen(true) }, t("save_radar_title")),
-    radarModalOpen ? h(React.Fragment, null, h("style", null, SH2_ECG_CSS), h(SaveRadarModal, { appid: aid, name, onClose: () => setRadarModalOpen(false) })) : null,
-    journalOpen ? h(React.Fragment, null, h("style", null, SH2_ECG_CSS), h(PlaythroughJournalModal, { appid: aid, name, onClose: () => setJournalOpen(false), onOpenRadar: () => { setJournalOpen(false); setRadarModalOpen(true); } })) : null);
-}
-
 // Обновления (08.10): бэкенд раз в сутки смотрит GitHub Releases; ставит сам Decky — свой диалог и проверка sha256.
 const firstLine = t => (String(t).split(String.fromCharCode(10)).find(x => x.trim()) || "").trim();
 function UpdateRow() {
@@ -5241,7 +4916,6 @@ function QamContent() {
   if (s?.standalone && dialog) return h(ReviewDialog, { ...dialog, busy: reportBusy, cancel: () => setDialog(null) });
   return h(React.Fragment, null, h(NowPlaying), h(GameBgPicker), h(NoteEditor), h(CollectSaveBundle),
     h(DFL.PanelSection,null,h(DFL.PanelSectionRow,null,typeof CardLayoutEditor==='function'?h(CardLayoutEditor,{key:cardGame?.appid||0,appid:cardGame?.appid,name:cardGame?.name,settings:s||{},update:upd}):null),
-      cardGame?.appid ? h(DFL.PanelSectionRow,null,h(SaveRadarControls,{key:'sr-'+cardGame.appid,appid:cardGame.appid,name:cardGame.name})) : null,
       cardGame?.appid ? h(DFL.PanelSectionRow,null,h(NonSteamAndCommunityControls,{key:'ns-'+cardGame.appid,appid:cardGame.appid,name:cardGame.name})) : null),
     s && Number(viewing?.appid)===1778820 ? h(DFL.PanelSection,{title:t('tekken_wavu_title')},
       h(DFL.PanelSectionRow,null,h(TekkenWavuSettings,{settings:s,update:upd}))) : null,

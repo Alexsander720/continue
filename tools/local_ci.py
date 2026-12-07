@@ -103,7 +103,6 @@ def main() -> int:
             "Continue/dist/index.js",
             "Continue/py_modules/card_layout.py",
             "Continue/py_modules/profile_sync.py",
-            "Continue/py_modules/save_radar.py",
             "Continue/py_modules/steam_local_facts.py",
         ):
             if req not in deck_names:
@@ -137,7 +136,6 @@ def main() -> int:
             "Continue/plugin/py_modules/hltb.py",
             "Continue/plugin/py_modules/card_layout.py",
             "Continue/plugin/py_modules/profile_sync.py",
-            "Continue/plugin/py_modules/save_radar.py",
             "Continue/plugin/py_modules/steam_local_facts.py",
             "Continue/setup.cmd",
             "Continue/LICENSE",

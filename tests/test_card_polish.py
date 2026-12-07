@@ -1,7 +1,7 @@
 """Tests for v0.2.0 card polish (Tasks A-E):
 - A: Steam overview time/playtime precedence + active account selection
 - B: Single return_gap (>= 14 days) in .gh-universal, no duplicate last_played_text / playtime_text
-- C: Actionable-only Save Radar pill (unsaved_play_minutes / auto_reader_ready) + Journal modal Radar button
+- C: SaveRadarModal / PlaythroughJournalModal removed from shipped UI
 - D: Honest empty state save_not_found (playtime > 0) vs no_save (playtime == 0) across all 7 languages
 - E: SD-card / multi-library compatdata discovery for Undertale (391540) and native Linux dirs
 """
@@ -85,8 +85,7 @@ function extractHelpers(src) {
     '\nthis.setL = l => { LANGUAGE = l; }; this.t = t; this.EMPTY_TEXT = EMPTY_TEXT;' +
     'this.emptyState = emptyState; this.emptyMessage = emptyMessage; this.renderEmptyState = renderEmptyState;' +
     'this.steamOverviewLastPlayed = steamOverviewLastPlayed; this.resolveCardPlaytime = resolveCardPlaytime;' +
-    'this.formatReturnGap = formatReturnGap; this.resolveCardReturnGap = resolveCardReturnGap;' +
-    'this.saveRadarCardSignal = saveRadarCardSignal;',
+    'this.formatReturnGap = formatReturnGap; this.resolveCardReturnGap = resolveCardReturnGap;',
     ctx
   );
   return ctx;
@@ -132,32 +131,8 @@ for (const [label, src] of [['deck', deckSrc], ['pc', pcSrc]]) {
   if (panelBody.includes('card.universal?.last_played_text') || panelBody.includes('card.universal?.playtime_text')) {
     throw new Error(label + ': GameHubPanel still renders last_played_text or playtime_text');
   }
-  if (panelBody.includes('save_radar_saved_short') || panelBody.includes('save_radar_files')) {
-    throw new Error(label + ': GameHubPanel still renders plain Save Radar file/date text');
-  }
-
-  // --- Task C: Save Radar pill actionable-only ---
-  const plainRadar = { save_files_count: 3, last_saved_text: '40 дн. назад', save_format: 'json', unsaved_play_minutes: 0, auto_reader_ready: false };
-  if (ctx.saveRadarCardSignal(plainRadar) !== null) throw new Error(label + ': plain radar must return null');
-
-  const unsavedRadar = { save_files_count: 2, last_saved_text: '1 дн. назад', unsaved_play_minutes: 25, auto_reader_ready: false };
-  const unsavedSig = ctx.saveRadarCardSignal(unsavedRadar);
-  if (!unsavedSig || unsavedSig.kind !== 'unsaved' || !unsavedSig.text.includes('25')) {
-    throw new Error(label + ': unsaved radar signal wrong: ' + JSON.stringify(unsavedSig));
-  }
-
-  const autoRadar = { save_files_count: 2, last_saved_text: '1 дн. назад', unsaved_play_minutes: 0, auto_reader_ready: true, discovered_count: 4 };
-  const autoSig = ctx.saveRadarCardSignal(autoRadar);
-  if (!autoSig || autoSig.kind !== 'auto_reader' || !autoSig.text.includes('4')) {
-    throw new Error(label + ': auto_reader signal wrong: ' + JSON.stringify(autoSig));
-  }
-
-  // PlaythroughJournalModal must expose Save Radar button
-  const journalStart = src.indexOf('function PlaythroughJournalModal(');
-  const journalEnd = src.indexOf('function SaveRadarModal(', journalStart);
-  const journalBody = src.slice(journalStart, journalEnd);
-  if (!journalBody.includes('onOpenRadar') || !journalBody.includes('save_radar_btn')) {
-    throw new Error(label + ': PlaythroughJournalModal missing onOpenRadar / save_radar_btn');
+  if (panelBody.includes('SaveRadarModal') || panelBody.includes('PlaythroughJournalModal') || src.includes('function SaveRadarModal(') || src.includes('function PlaythroughJournalModal(')) {
+    throw new Error(label + ': SaveRadarModal / PlaythroughJournalModal must stay removed');
   }
 
   // --- Task D: Honest empty state ---
@@ -175,7 +150,6 @@ for (const [label, src] of [['deck', deckSrc], ['pc', pcSrc]]) {
       throw new Error(label + ': save_not_found broken for ' + lang);
     }
     ctx.setL(lang);
-    if (!ctx.t('save_radar_btn')) throw new Error(label + ': missing save_radar_btn for ' + lang);
     if (!ctx.formatReturnGap(NOW - 20 * 86400, NOW)) throw new Error(label + ': formatReturnGap failed for ' + lang);
   }
 }
@@ -187,57 +161,6 @@ console.log('CARD_POLISH_FRONTEND_OK');
             pc_file.write_text(pc_bundle, encoding="utf-8", newline="\n")
             out = self._run_node(probe, str(ROOT / "plugin" / "dist" / "index.js"), str(pc_file))
         self.assertIn("CARD_POLISH_FRONTEND_OK", out)
-
-    def test_playthrough_journal_modal_opens_save_radar(self) -> None:
-        """Render PlaythroughJournalModal in Node VM and verify clicking Save Radar invokes onOpenRadar."""
-        probe = r"""
-const fs = require('fs');
-const vm = require('vm');
-const src = fs.readFileSync(process.argv[1], 'utf8');
-
-const i18nChunk = src.slice(src.indexOf('const I18N = {'), src.indexOf('// I18N_END'));
-const metaChunk = src.slice(src.indexOf('// BEGIN CARD META HELPERS'), src.indexOf('// END CARD META HELPERS'));
-const jStart = src.indexOf('function PlaythroughJournalModal(');
-const jEnd = src.indexOf('function SaveRadarModal(', jStart);
-const journalChunk = src.slice(jStart, jEnd);
-
-let states = [], idx = 0;
-const React = {
-  createElement(type, props, ...children) {
-    return { type, props: props || {}, children: children.flat(Infinity).filter(Boolean) };
-  },
-};
-const ctx = {
-  h: React.createElement,
-  useLanguage: () => 'ru',
-  useState: init => { const i = idx++; if (!(i in states)) states[i] = typeof init === 'function' ? init() : init; return [states[i], v => { states[i] = v; }]; },
-  useEffect: () => {},
-  localizedCall: () => Promise.resolve({ sessions: [] }),
-  window: { addEventListener() {}, removeEventListener() {}, appStore: { GetAppOverviewByAppID: () => ({ rt_last_time_played: 0 }) } },
-  DFL: undefined,
-};
-vm.runInNewContext(i18nChunk + '\nLANGUAGE = "ru";\n' + metaChunk + '\n' + journalChunk + '\nthis.PlaythroughJournalModal = PlaythroughJournalModal;', ctx);
-
-let opened = 0;
-const tree = ctx.PlaythroughJournalModal({ appid: 391540, name: 'Undertale', onClose: () => {}, onOpenRadar: () => { opened += 1; } });
-
-function find(node, pred) {
-  if (!node || typeof node !== 'object') return null;
-  if (pred(node)) return node;
-  for (const c of (node.children || [])) { const r = find(c, pred); if (r) return r; }
-  return null;
-}
-const btn = find(tree, n => n.props && n.props.className === 'gh-journal-radar-btn');
-if (!btn) throw new Error('Save Radar button not found in PlaythroughJournalModal');
-if (btn.children[0] !== 'Радар сейвов') throw new Error('Unexpected RU button label: ' + JSON.stringify(btn.children));
-btn.props.onClick({ stopPropagation() {} });
-if (opened !== 1) throw new Error('onOpenRadar not called on click');
-btn.props.onActivate();
-if (opened !== 2) throw new Error('onOpenRadar not called onActivate');
-console.log('JOURNAL_RADAR_BUTTON_OK');
-"""
-        out = self._run_node(probe, str(ROOT / "plugin" / "dist" / "index.js"))
-        self.assertIn("JOURNAL_RADAR_BUTTON_OK", out)
 
 
 class SdCardLibrariesDiscoveryTests(unittest.TestCase):
@@ -334,33 +257,6 @@ class SdCardLibrariesDiscoveryTests(unittest.TestCase):
                 found = undertale.find(None)
                 self.assertIsNotNone(found)
                 self.assertEqual(found.resolve(), save_file.resolve())
-
-    def test_save_radar_fallback_reaches_third_sd_card_library(self) -> None:
-        """Task E: save_radar._discover_local_fallback_by_name must not truncate proton_user at [:2]."""
-        import save_radar
-        from ddsaves import _common
-
-        with tempfile.TemporaryDirectory(prefix="sr_sd_") as td:
-            base = Path(td)
-            p1 = base / "lib1" / "steamuser"
-            p2 = base / "lib2" / "steamuser"
-            p3 = base / "SD32G" / "steamuser"
-            game_dir = p3 / "Saved Games" / "Hollow Test Game"
-            game_dir.mkdir(parents=True)
-            save_file = game_dir / "slot0.sav"
-            save_file.write_bytes(b'{"level": 5}')
-
-            found: list[Path] = []
-            with mock.patch.object(_common, "proton_user", return_value=[p1, p2, p3]), \
-                 mock.patch.object(_common, "documents_dirs", return_value=[]), \
-                 mock.patch.object(_common, "deck_home", return_value=base / "empty_home"), \
-                 mock.patch("save_radar.sys.platform", "linux"):
-                save_radar._discover_local_fallback_by_name(
-                    "391540",
-                    "Hollow Test Game",
-                    lambda path, *_: found.append(path),
-                )
-            self.assertEqual([p.resolve() for p in found], [save_file.resolve()])
 
 
 if __name__ == "__main__":

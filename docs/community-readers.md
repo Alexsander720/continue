@@ -6,7 +6,7 @@ The appid must contain ASCII digits only, with no leading zero, in the range 1â€
 
 ## Starter templates, Save Inspector & validator CLI
 
-Six ready-to-adapt, 7-language templates live in [`examples/community_readers/`](../examples/community_readers/README.md). Supported declarative formats are `json`, `ini`, `xml`, `regex`, Unreal Engine `gvas`, `sqlite`, and `msgpack` (with transparent bounded `gzip`/`zlib` decompression and `UTF-16` support). You can also auto-discover fields right inside Continue? using **Save Radar & Auto-Reader** (zero code, instant multi-slot diffing, automatic `slot_pattern` & `YOUR_STEAM_ID` wildcard export), or generate a reader from two saves on the command line:
+Six ready-to-adapt, 7-language templates live in [`examples/community_readers/`](../examples/community_readers/README.md). Supported declarative formats are `json`, `ini`, `xml`, `regex`, Unreal Engine `gvas`, `sqlite`, and `msgpack` (with transparent bounded `gzip`/`zlib` decompression and `UTF-16` support). Generate a reader from two saves on the command line:
 
 ```bash
 python tools/inspect_save.py save_stage1.json save_stage2.json --root documents --path MyGame/save.json --out 999999.json

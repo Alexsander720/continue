@@ -171,7 +171,6 @@ class ZeroBugsFuzzTests(unittest.TestCase):
                     "save_tester_report", "export_profile_file", "import_latest_profile",
                     "collect_save_request_bundle", "ensure_blank_movie", "update_music_loader",
                     "test_trophy_toast", "test_launch_curtain",
-                    "export_save_backup", "export_auto_reader_file",
                 }
                 single_hostile = [[], [None], [float("inf")], [float("nan")], ["a\x00b"], ["../x"], [{}]]
                 for mname in sorted(gamehub_bp.Backend.PUBLIC - skip_side_effect):

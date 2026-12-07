@@ -87,8 +87,6 @@ I18N = {
         "session_delta_ach_one": "+1 достиж.",
         "return_gap_days": "Спустя {n} дн.",
         "return_gap_months": "Спустя {n} мес.",
-        "save_radar_saved": "Сейв: {when}",
-        "save_radar_unsaved": "Играли {m} мин после сейва",
     },
     "en": {
         "months": ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"),
@@ -164,8 +162,6 @@ I18N = {
         "session_delta_ach_one": "+1 ach.",
         "return_gap_days": "Back after {n} d",
         "return_gap_months": "Back after {n} mo",
-        "save_radar_saved": "Saved: {when}",
-        "save_radar_unsaved": "Played {m} min since save",
     },
     "uk": {
         "months": ("січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"),
@@ -241,8 +237,6 @@ I18N = {
         "session_delta_ach_one": "+1 досягн.",
         "return_gap_days": "Через {n} дн.",
         "return_gap_months": "Через {n} міс.",
-        "save_radar_saved": "Збереження: {when}",
-        "save_radar_unsaved": "Грали {m} хв після збереження",
     },
     "de": {
         "months": ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"),
@@ -318,8 +312,6 @@ I18N = {
         "session_delta_ach_one": "+1 Erfolg",
         "return_gap_days": "Zurück nach {n} T.",
         "return_gap_months": "Zurück nach {n} Mon.",
-        "save_radar_saved": "Gespeichert: {when}",
-        "save_radar_unsaved": "{m} Min. seit Speichern",
     },
     "es": {
         "months": ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"),
@@ -395,8 +387,6 @@ I18N = {
         "session_delta_ach_one": "+1 logro",
         "return_gap_days": "Vuelves tras {n} d",
         "return_gap_months": "Vuelves tras {n} m",
-        "save_radar_saved": "Guardado: {when}",
-        "save_radar_unsaved": "{m} min sin guardar",
     },
     "pt-br": {
         "months": ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"),
@@ -472,8 +462,6 @@ I18N = {
         "session_delta_ach_one": "+1 conquista",
         "return_gap_days": "Volta após {n} d",
         "return_gap_months": "Volta após {n} m",
-        "save_radar_saved": "Salvo: {when}",
-        "save_radar_unsaved": "{m} min após salvar",
     },
     "zh-cn": {
         "months": ("1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"),
@@ -549,8 +537,6 @@ I18N = {
         "session_delta_ach_one": "+1 成就",
         "return_gap_days": "阔别 {n} 天回归",
         "return_gap_months": "阔别 {n} 个月回归",
-        "save_radar_saved": "存档：{when}",
-        "save_radar_unsaved": "存档后已玩 {m} 分钟",
     },
 }
 
