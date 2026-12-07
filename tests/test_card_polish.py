@@ -1,6 +1,6 @@
 """Tests for v0.2.0 card polish (Tasks A-E):
 - A: Steam overview time/playtime precedence + active account selection
-- B: Single return_gap (>= 14 days) in .gh-universal, no duplicate last_played_text / playtime_text
+- B: No time-gap / last-played / playtime text in .gh-universal (Steam's own row already shows launch date and playtime)
 - C: SaveRadarModal / PlaythroughJournalModal removed from shipped UI
 - D: Honest empty state save_not_found (playtime > 0) vs no_save (playtime == 0) across all 7 languages
 - E: SD-card / multi-library compatdata discovery for Undertale (391540) and native Linux dirs
@@ -84,8 +84,7 @@ function extractHelpers(src) {
     i18nChunk + '\n' + emptyChunk + '\n' + metaChunk +
     '\nthis.setL = l => { LANGUAGE = l; }; this.t = t; this.EMPTY_TEXT = EMPTY_TEXT;' +
     'this.emptyState = emptyState; this.emptyMessage = emptyMessage; this.renderEmptyState = renderEmptyState;' +
-    'this.steamOverviewLastPlayed = steamOverviewLastPlayed; this.resolveCardPlaytime = resolveCardPlaytime;' +
-    'this.formatReturnGap = formatReturnGap; this.resolveCardReturnGap = resolveCardReturnGap;',
+    'this.resolveCardPlaytime = resolveCardPlaytime;',
     ctx
   );
   return ctx;
@@ -102,27 +101,16 @@ for (const [label, src] of [['deck', deckSrc], ['pc', pcSrc]]) {
   const ovRecent = { app_type: 1, rt_last_time_played: NOW - 5 * 86400, rt_last_time_locally_played: NOW - 3 * 86400, minutes_playtime_forever: 912 };
   const staleCard = {
     progress_state: 'no_save',
-    universal: { last_played_ts: NOW - 960 * 86400, return_gap_text: 'Спустя 32 мес.', playtime_minutes: 1, last_played_text: '32 мес. назад', playtime_text: '1 мин' },
+    universal: { last_played_ts: NOW - 960 * 86400, playtime_minutes: 1, last_played_text: '32 мес. назад', playtime_text: '1 мин' },
   };
-  if (ctx.steamOverviewLastPlayed(ovRecent) !== NOW - 3 * 86400) throw new Error(label + ': steamOverviewLastPlayed wrong');
   if (ctx.resolveCardPlaytime(ovRecent, staleCard) !== 912) throw new Error(label + ': resolveCardPlaytime should prefer ov');
-  // Recent ov (3 days ago) MUST suppress stale 32-month backend return_gap_text
-  if (ctx.resolveCardReturnGap(ovRecent, staleCard, NOW) !== '') throw new Error(label + ': recent ov must suppress stale return_gap');
-
-  // Steam overview with 57 days ago -> renders 57-day gap, ignoring stale 32-month backend
-  const ov57 = { app_type: 1, rt_last_time_played: NOW - 57 * 86400, minutes_playtime_forever: 144 };
-  const gap57 = ctx.resolveCardReturnGap(ov57, staleCard, NOW);
-  if (gap57 !== 'Спустя 57 дн.') throw new Error(label + ': expected Спустя 57 дн., got ' + gap57);
 
   // Steam overview explicitly unplayed (app_type=1, all 0) overrides stale backend
   const ovZero = { app_type: 1, rt_last_time_played: 0, rt_last_time_locally_played: 0, minutes_playtime_forever: 0 };
   if (ctx.resolveCardPlaytime(ovZero, staleCard) !== 0) throw new Error(label + ': unplayed steam ov must return 0');
-  if (ctx.resolveCardReturnGap(ovZero, staleCard, NOW) !== '') throw new Error(label + ': unplayed steam ov must suppress gap');
 
-  // --- Task B: Return gap threshold >= 14 days ---
-  if (ctx.formatReturnGap(NOW - 13 * 86400, NOW) !== '') throw new Error(label + ': 13 days must be empty');
-  if (ctx.formatReturnGap(NOW - 14 * 86400, NOW) !== 'Спустя 14 дн.') throw new Error(label + ': 14 days failed');
-  if (ctx.formatReturnGap(NOW - 67 * 86400, NOW) !== 'Спустя 2 мес.') throw new Error(label + ': 67 days failed');
+  // --- Task B: the "Back after N days" gap feature is removed entirely (owner decision 07.12.2026) ---
+  if (/return_gap|ReturnGap|steamOverviewLastPlayed/.test(src)) throw new Error(label + ': return-gap feature must stay removed');
 
   // Source check: last_played_text and playtime_text must NOT be rendered in gh-universal
   const panelStart = src.indexOf('function GameHubPanel(');
@@ -149,8 +137,6 @@ for (const [label, src] of [['deck', deckSrc], ['pc', pcSrc]]) {
     if (!msg || msg === ctx.EMPTY_TEXT[lang].no_save || msg !== ctx.EMPTY_TEXT[lang].save_not_found) {
       throw new Error(label + ': save_not_found broken for ' + lang);
     }
-    ctx.setL(lang);
-    if (!ctx.formatReturnGap(NOW - 20 * 86400, NOW)) throw new Error(label + ': formatReturnGap failed for ' + lang);
   }
 }
 

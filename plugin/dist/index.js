@@ -1188,13 +1188,13 @@ Object.assign(I18N["de"], {settings_save_error:"Einstellung konnte nicht gespeic
 Object.assign(I18N["es"], {settings_save_error:"No se pudo guardar el ajuste. Inténtalo de nuevo."});
 Object.assign(I18N["pt-br"], {settings_save_error:"Não foi possível salvar a configuração. Tente novamente."});
 Object.assign(I18N["zh-cn"], {settings_save_error:"无法保存设置，请重试。"});
-Object.assign(I18N["en"], {fact_next_goal:"Next achievement",fact_recording:"Recording",return_gap_days:"Back after {0} d",return_gap_months:"Back after {0} mo"});
-Object.assign(I18N["ru"], {fact_next_goal:"Следующее достижение",fact_recording:"Запись игры",return_gap_days:"Спустя {0} дн.",return_gap_months:"Спустя {0} мес."});
-Object.assign(I18N["uk"], {fact_next_goal:"Наступне досягнення",fact_recording:"Запис гри",return_gap_days:"Через {0} дн.",return_gap_months:"Через {0} міс."});
-Object.assign(I18N["de"], {fact_next_goal:"Nächster Erfolg",fact_recording:"Aufnahme",return_gap_days:"Zurück nach {0} T.",return_gap_months:"Zurück nach {0} Mon."});
-Object.assign(I18N["es"], {fact_next_goal:"Siguiente logro",fact_recording:"Grabación",return_gap_days:"Vuelves tras {0} d",return_gap_months:"Vuelves tras {0} m"});
-Object.assign(I18N["pt-br"], {fact_next_goal:"Próxima conquista",fact_recording:"Gravação",return_gap_days:"Volta após {0} d",return_gap_months:"Volta após {0} m"});
-Object.assign(I18N["zh-cn"], {fact_next_goal:"下一个成就",fact_recording:"游戏录制",return_gap_days:"阔别 {0} 天回归",return_gap_months:"阔别 {0} 个月回归"});
+Object.assign(I18N["en"], {fact_next_goal:"Next achievement",fact_recording:"Recording"});
+Object.assign(I18N["ru"], {fact_next_goal:"Следующее достижение",fact_recording:"Запись игры"});
+Object.assign(I18N["uk"], {fact_next_goal:"Наступне досягнення",fact_recording:"Запис гри"});
+Object.assign(I18N["de"], {fact_next_goal:"Nächster Erfolg",fact_recording:"Aufnahme"});
+Object.assign(I18N["es"], {fact_next_goal:"Siguiente logro",fact_recording:"Grabación"});
+Object.assign(I18N["pt-br"], {fact_next_goal:"Próxima conquista",fact_recording:"Gravação"});
+Object.assign(I18N["zh-cn"], {fact_next_goal:"下一个成就",fact_recording:"游戏录制"});
 // I18N_END
 Object.assign(I18N["en"], {"sh2_vital_fine":"Fine","sh2_vital_caution":"Caution","sh2_vital_danger":"Danger","sh2_vital_critical":"Critical","sh2_vital_unknown":"Unknown","sh2_condition_label":"Condition","sh2_dossier_label":"Survival Dossier","sh2_vitals_tab":"Vitals & Combat","sh2_pocket_tab":"Pocket & Archive","sh2_diff_unknown":"—","sh2_health_label":"Health","sh2_drinks_label":"Drinks","sh2_syringes_label":"Syringes","sh2_combat_diff_label":"Combat diff.","sh2_puzzle_diff_label":"Puzzle diff.","sh2_weapons_label":"Weapons","sh2_ammo_label":"Loose ammo","sh2_pocket_label":"Pocket","sh2_photos_label":"Polaroids","sh2_memos_label":"Memos","sh2_maps_label":"Maps","sh2_glimpses_label":"Glimpses","sh2_kills_label":"Kills","sh2_distance_label":"Distance"});
 Object.assign(I18N["ru"], {"sh2_vital_fine":"Норма","sh2_vital_caution":"Осторожно","sh2_vital_danger":"Опасно","sh2_vital_critical":"Критично","sh2_vital_unknown":"Неизвестно","sh2_condition_label":"Состояние","sh2_dossier_label":"Досье выжившего","sh2_vitals_tab":"Состояние и бой","sh2_pocket_tab":"Карманы и архив","sh2_diff_unknown":"—","sh2_health_label":"Здоровье","sh2_drinks_label":"Напитки","sh2_syringes_label":"Шприцы","sh2_combat_diff_label":"Боевой","sh2_puzzle_diff_label":"Загадки","sh2_weapons_label":"Оружие","sh2_ammo_label":"Патроны","sh2_pocket_label":"Карманы","sh2_photos_label":"Поляроиды","sh2_memos_label":"Записки","sh2_maps_label":"Карты","sh2_glimpses_label":"Отголоски прошлого","sh2_kills_label":"Убийства","sh2_distance_label":"Путь"});
@@ -1322,12 +1322,6 @@ async function cardWithinDeadline(load, appid, name, ms = 2500) {
 // END EMPTY STATE UX
 
 // BEGIN CARD META HELPERS — shared by Deck and the generated PC bundle.
-function steamOverviewLastPlayed(ov) {
-  const a = Number(ov?.rt_last_time_played || 0);
-  const b = Number(ov?.rt_last_time_locally_played || 0);
-  const ts = Math.max(Number.isFinite(a) ? a : 0, Number.isFinite(b) ? b : 0);
-  return ts > 0 ? ts : 0;
-}
 function resolveCardPlaytime(ov, card) {
   if (ov && typeof ov.minutes_playtime_forever === "number" && Number.isFinite(ov.minutes_playtime_forever) && ov.minutes_playtime_forever >= 0) {
     if (ov.minutes_playtime_forever > 0) return ov.minutes_playtime_forever;
@@ -1335,23 +1329,6 @@ function resolveCardPlaytime(ov, card) {
   }
   const bk = Number(card?.universal?.playtime_minutes || 0);
   return Number.isFinite(bk) && bk > 0 ? bk : 0;
-}
-function formatReturnGap(lastPlayedTs, nowSec = Date.now() / 1000) {
-  const ts = Number(lastPlayedTs);
-  if (!Number.isFinite(ts) || ts <= 0) return "";
-  const age = Number(nowSec) - ts;
-  if (!Number.isFinite(age) || age < 14 * 86400 || age > 10 * 365 * 86400) return "";
-  const days = Math.floor(age / 86400);
-  if (days >= 60) return t("return_gap_months", Math.max(2, Math.round(days / 30)));
-  return t("return_gap_days", days);
-}
-function resolveCardReturnGap(ov, card, nowSec = Date.now() / 1000) {
-  const ovTs = steamOverviewLastPlayed(ov);
-  if (ovTs > 0) return formatReturnGap(ovTs, nowSec);
-  if (ov && ov.app_type === 1 && ov.rt_last_time_played === 0 && ov.rt_last_time_locally_played === 0 && ov.minutes_playtime_forever === 0) return "";
-  const bkTs = Number(card?.universal?.last_played_ts || 0);
-  if (Number.isFinite(bkTs) && bkTs > 0) return formatReturnGap(bkTs, nowSec);
-  return card?.universal?.return_gap_text || "";
 }
 // END CARD META HELPERS
 
@@ -3078,9 +3055,7 @@ function GameHubPanel({ appid }) {
       onTimeUpdate: e => limitVideoWindow(e.currentTarget, card.media, videoRel, !!card.standalone) })
     : (mode !== "steam" && card.media?.wall ? h("img", { className: "gh-bg", src: DATA + card.media.wall }) : null);
 
-  const returnGapText = resolveCardReturnGap(ov, card);
   const universalItems = [
-    returnGapText ? h("span", { key: "gap", style: { color: "#f2cf8d", fontWeight: 600 } }, returnGapText) : null,
     !promotedNextAch && card.universal?.next_achievement_name && card.layout_sections?.achievements !== false && card.display?.achievements !== false ? h("span", { key: "next-ach", style: { color: "#b6d8ff" } },
       t("universal_next_achievement", card.universal.next_achievement_name + (card.universal.next_achievement_progress ? ` (${card.universal.next_achievement_progress})` : ""))) : null,
     !promotedRecMarker && card.universal?.last_recording_marker ? h("span", { key: "rec-marker", style: { color: "#cfe0ee" } }, card.universal.last_recording_marker)

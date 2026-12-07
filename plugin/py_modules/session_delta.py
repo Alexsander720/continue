@@ -305,21 +305,3 @@ def observe_and_recap(
     except Exception:
         return ""
 
-
-def format_return_gap(last_played_ts: Any, *, now: Optional[float] = None) -> str:
-    """Return a concise localized 'Back after N days/months' pill when away >= 14 days."""
-    if isinstance(last_played_ts, bool) or not isinstance(last_played_ts, (int, float)):
-        return ""
-    ts = float(last_played_ts)
-    if not math.isfinite(ts) or ts <= 0:
-        return ""
-    ref = _safe_float(now, float("nan")) if now is not None else float(time.time())
-    if not math.isfinite(ref):
-        return ""
-    age = ref - ts
-    if not math.isfinite(age) or age < 14 * 86400 or age > 10 * 365 * 86400:
-        return ""
-    days = int(age // 86400)
-    if days >= 60:
-        return t("return_gap_months", n=max(2, round(days / 30)))
-    return t("return_gap_days", n=days)

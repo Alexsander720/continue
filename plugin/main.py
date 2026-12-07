@@ -1229,14 +1229,6 @@ class Plugin:
                                     universal["screenshot_source"] = shot["source"]
                         except Exception:
                             pass
-                if ufacts.get("last_played_ts"):
-                    try:
-                        import session_delta as _sd_gap
-                        _gap_txt = _sd_gap.format_return_gap(ufacts["last_played_ts"])
-                        if _gap_txt:
-                            universal["return_gap_text"] = _gap_txt
-                    except Exception:
-                        pass
                 if universal:
                     card["universal"] = universal
             except Exception:
