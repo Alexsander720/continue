@@ -8,8 +8,11 @@ import json
 import os
 from pathlib import Path
 import re
+import sqlite3
 import stat
+import tempfile
 import time
+import zlib
 
 from ddsaves import _common
 from reader_sandbox import validate_card
@@ -202,7 +205,7 @@ def _text(value):
 def _schema(spec):
     if not isinstance(spec, dict) or set(spec) - {'version', 'format', 'root', 'path', 'place', 'objective', 'facts'}:
         raise ValueError('invalid definition')
-    if type(spec.get('version')) is not int or spec['version'] != 1 or spec.get('format') not in ('json', 'ini', 'xml', 'regex', 'gvas'):
+    if type(spec.get('version')) is not int or spec['version'] != 1 or spec.get('format') not in ('json', 'ini', 'xml', 'regex', 'gvas', 'sqlite'):
         raise ValueError('unsupported definition')
     if spec.get('root') not in ROOTS:
         raise ValueError('unknown root')
@@ -245,8 +248,10 @@ def _schema(spec):
                     or not 1 <= len(path.split(separator)) <= 32
                     or any(not re.fullmatch(r'[A-Za-z0-9_:-]+', p) for p in path.split(separator))):
                 raise ValueError('invalid extraction path')
-            if spec['format'] == 'ini' and len(path.split('.')) != 2:
-                raise ValueError('ini needs section.key')
+            if spec['format'] in ('ini', 'sqlite') and len(path.split('.')) != 2:
+                raise ValueError('ini/sqlite needs section.key or table.column')
+            if spec['format'] == 'sqlite' and any(not re.fullmatch(r'[A-Za-z0-9_]+', p) for p in path.split('.')):
+                raise ValueError('invalid sqlite identifier')
     return parts
 
 
@@ -391,21 +396,88 @@ def _xml(text):
     return values
 
 
+def _decompress_bounded(content, limit):
+    if content.startswith(b'\x1f\x8b'):
+        dc = zlib.decompressobj(16 + zlib.MAX_WBITS)
+        out = dc.decompress(content, limit + 1)
+        if len(out) > limit or dc.unconsumed_tail:
+            raise ValueError('decompressed save too large')
+        return out
+    if len(content) >= 6 and content[0] == 0x78 and content[1] in (0x01, 0x5E, 0x9C, 0xDA):
+        try:
+            dc = zlib.decompressobj()
+            out = dc.decompress(content, limit + 1)
+            if len(out) <= limit and not dc.unconsumed_tail and out:
+                return out
+        except zlib.error:
+            pass
+    return content
+
+
+def _decode_text(content):
+    if content.startswith((b'\xff\xfe', b'\xfe\xff')):
+        return content.decode('utf-16', 'strict').lstrip('\ufeff')
+    return content.decode('utf-8-sig', 'strict')
+
+
+def _read_sqlite_fields(content, paths):
+    values = {}
+    if not content.startswith(b'SQLite format 3\x00'):
+        raise ValueError('not a sqlite database')
+    fd, tmp_name = tempfile.mkstemp(prefix='continue-cr-', suffix='.sqlite')
+    try:
+        with os.fdopen(fd, 'wb') as fh:
+            fh.write(content)
+        conn = sqlite3.connect(f'file:{tmp_name}?mode=ro', uri=True, timeout=1.0)
+        try:
+            cur = conn.cursor()
+            for p in paths:
+                tbl, col = p.split('.')
+                if not (re.fullmatch(r'[A-Za-z0-9_]+', tbl) and re.fullmatch(r'[A-Za-z0-9_]+', col)):
+                    continue
+                try:
+                    row = cur.execute(f'SELECT "{col}" FROM "{tbl}" LIMIT 1').fetchone()
+                except sqlite3.Error:
+                    continue
+                if row and row[0] is not None and not isinstance(row[0], bytes):
+                    values[p] = row[0]
+        finally:
+            conn.close()
+    finally:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+    return values
+
+
 def _card(spec, content, source, observed):
     fmt = spec['format']
+    if fmt != 'sqlite':
+        content = _decompress_bounded(content, MAX_SAVE)
     if fmt == 'gvas':
         from ddsaves import gvas
         parsed = gvas.unwrap((gvas.read(content) or {}).get('props') or {})
         text = ''
+    elif fmt == 'sqlite':
+        req_paths = [
+            f.get('path') for f in ([spec.get('place'), spec.get('objective')] + list(spec.get('facts', [])))
+            if isinstance(f, dict) and isinstance(f.get('path'), str)
+        ]
+        parsed = _read_sqlite_fields(content, req_paths)
+        text = ''
     else:
-        text = content.decode('utf-8-sig', 'strict')
+        text = _decode_text(content)
         if fmt == 'regex' and len(content) > MAX_REGEX_TEXT:
             raise ValueError('regex text too large')
         if fmt == 'json':
             parsed = json.loads(text)
         elif fmt == 'ini':
             parsed = configparser.ConfigParser(interpolation=None, strict=True)
-            parsed.read_string(text)
+            try:
+                parsed.read_string(text)
+            except configparser.MissingSectionHeaderError:
+                parsed.read_string('[root]\n' + text)
         elif fmt == 'xml':
             parsed = _xml(text)
 
@@ -419,7 +491,7 @@ def _card(spec, content, source, observed):
             elif fmt == 'ini':
                 section, key = path.split('.')
                 raw = parsed.get(section, key, fallback=None)
-            elif fmt == 'xml':
+            elif fmt in ('xml', 'sqlite'):
                 raw = parsed.get(path)
             else:
                 raw = parsed

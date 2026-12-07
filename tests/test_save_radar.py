@@ -80,6 +80,7 @@ class SaveRadarTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
             data_dir = base / "data"
+            data_dir.mkdir()
             ud = base / "userdata"
             uid_dir = ud / "12345678"
             appid = 991234
@@ -192,6 +193,7 @@ class SaveRadarTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
             data_dir = base / "data"
+            data_dir.mkdir()
             ud = base / "userdata"
             uid_dir = ud / "12345678"
             appid = 992233
@@ -245,6 +247,95 @@ class SaveRadarTests(unittest.TestCase):
             }
             community_readers._schema(gvas_spec)
 
+    def test_universal_codecs_gzip_zlib_utf16_base64_zip_sqlite_and_backup_history(self) -> None:
+        import base64
+        import gzip
+        import io
+        import zlib
+
+        # 1. gzip-compressed JSON
+        gz_json = gzip.compress(json.dumps({"hero": {"level": 18, "zone": "Frostpeak"}}).encode("utf-8"))
+        fmt, fields = save_radar.extract_fields(Path("save.dat"), gz_json)
+        self.assertEqual(fmt, "json")
+        self.assertEqual(fields["hero.level"], 18)
+        self.assertEqual(fields["hero.zone"], "Frostpeak")
+
+        # 2. zlib-compressed XML
+        zl_xml = zlib.compress(b"<save><player><gold>777</gold></player></save>")
+        fmt, fields = save_radar.extract_fields(Path("slot.sav"), zl_xml)
+        self.assertEqual(fmt, "xml")
+        self.assertEqual(fields["save.player.gold"], 777)
+
+        # 3. UTF-16LE BOM INI (headerless key=value too!)
+        u16_ini = "level=22\narea=Harbor\n".encode("utf-16")
+        fmt, fields = save_radar.extract_fields(Path("save.cfg"), u16_ini)
+        self.assertEqual(fmt, "ini")
+        self.assertEqual(fields["root.level"], 22)
+        self.assertEqual(fields["root.area"], "Harbor")
+
+        # 4. Base64-encoded JSON (e.g. RPG Maker / Web saves)
+        b64_json = base64.b64encode(json.dumps({"chapter": 4, "coins": 320}).encode("utf-8"))
+        fmt, fields = save_radar.extract_fields(Path("file1.rpgsave"), b64_json)
+        self.assertEqual(fmt, "json")
+        self.assertEqual(fields["chapter"], 4)
+        self.assertEqual(fields["coins"], 320)
+
+        # 5. ZIP-packaged save container
+        zbuf = io.BytesIO()
+        with zipfile.ZipFile(zbuf, "w") as zf:
+            zf.writestr("meta.json", json.dumps({"day": 31, "stars": 9}))
+        fmt, fields = save_radar.extract_fields(Path("world.zip"), zbuf.getvalue())
+        self.assertEqual(fmt, "zip")
+        self.assertEqual(fields["meta.day"], 31)
+        self.assertEqual(fields["meta.stars"], 9)
+
+        # 6. Declarative SQLite + gzipped JSON read end-to-end via community_readers!
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            data_dir = base / "data"
+            data_dir.mkdir()
+            ud = base / "userdata"
+            appid = 994455
+            rem = ud / "12345678" / str(appid) / "remote"
+            rem.mkdir(parents=True)
+            db_path = rem / "progress.db"
+            conn = sqlite3.connect(db_path)
+            conn.execute("CREATE TABLE hero (level INT, zone TEXT)")
+            conn.execute("INSERT INTO hero VALUES (25, 'Obsidian Gate')")
+            conn.commit()
+            conn.close()
+            sql_spec = {
+                "version": 1,
+                "format": "sqlite",
+                "root": "remote",
+                "path": "progress.db",
+                "place": {"path": "hero.zone"},
+                "facts": [{"id": "level", "label": {"en": "Level"}, "path": "hero.level"}],
+            }
+            res_imp = community_readers.import_reader_spec(data_dir, appid, sql_spec)
+            self.assertTrue(res_imp["ok"])
+            old_roots = _common.steam_roots
+            try:
+                _common.steam_roots = lambda: [base]
+                card = community_readers.read(appid, data_dir=data_dir)
+            finally:
+                _common.steam_roots = old_roots
+            self.assertIsNotNone(card)
+            self.assertEqual(card["place"], "Obsidian Gate")
+            self.assertEqual(card["facts"][0]["value"], "25")
+
+            # 7. Backup history persisted & surfaced by observe_save_radar
+            out_dir = base / "Desktop"
+            out_dir.mkdir()
+            t_bk = 1_765_000_000
+            bk = save_radar.export_save_backup(data_dir, appid, extra_userdata=[ud], export_dir=out_dir, now=t_bk)
+            self.assertTrue(bk["ok"])
+            r_after = save_radar.observe_save_radar(data_dir, appid, extra_userdata=[ud], now=t_bk + 300)
+            self.assertEqual(r_after.get("last_backup_ts"), t_bk)
+            self.assertTrue(r_after.get("last_backup_text"))
+            self.assertEqual(r_after.get("last_backup_files"), 1)
+            self.assertEqual(r_after.get("last_backup_sha"), bk["sha256"][:12])
+
     def test_ini_xml_sqlite_extractors_and_xxe_rejected(self) -> None:
         # INI
         fmt_ini, f_ini = save_radar.extract_fields(
@@ -285,6 +376,7 @@ class SaveRadarTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
             data_dir = base / "data"
+            data_dir.mkdir()
             ud = base / "userdata"
             uid_dir = ud / "987654321"
             appid = 880011

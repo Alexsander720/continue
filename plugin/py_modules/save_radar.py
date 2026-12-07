@@ -14,8 +14,10 @@ Privacy contract:
 """
 from __future__ import annotations
 
+import base64
 import configparser
 import hashlib
+import io
 import json
 import os
 import re
@@ -26,6 +28,7 @@ import tempfile
 import threading
 import time
 import zipfile
+import zlib
 from pathlib import Path
 from typing import Any, Optional
 
@@ -481,18 +484,78 @@ def discover_save_files(
     return found
 
 
+def _unwrap_compressed(data: bytes) -> bytes:
+    """Transparently decompress bounded gzip/zlib streams (zip-bomb safe, max _MAX_SAVE_BYTES)."""
+    if data.startswith(b"\x1f\x8b"):
+        try:
+            dc = zlib.decompressobj(16 + zlib.MAX_WBITS)
+            out = dc.decompress(data, _MAX_SAVE_BYTES + 1)
+            if len(out) <= _MAX_SAVE_BYTES and not dc.unconsumed_tail and out:
+                return out
+        except zlib.error:
+            return data
+    if len(data) >= 6 and data[0] == 0x78 and data[1] in (0x01, 0x5E, 0x9C, 0xDA):
+        try:
+            dc = zlib.decompressobj()
+            out = dc.decompress(data, _MAX_SAVE_BYTES + 1)
+            if len(out) <= _MAX_SAVE_BYTES and not dc.unconsumed_tail and out:
+                return out
+        except zlib.error:
+            return data
+    return data
+
+
+def _decode_text_bytes(data: bytes) -> str:
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        try:
+            return data.decode("utf-16", errors="replace").lstrip("\ufeff")
+        except UnicodeError:
+            pass
+    return data.decode("utf-8-sig", errors="replace").lstrip("\ufeff")
+
+
+def _try_base64_json(data: bytes) -> Optional[bytes]:
+    if len(data) < 12 or len(data) > 2 * 1024 * 1024:
+        return None
+    stripped = data.strip()
+    if not stripped.startswith((b"eyJ", b"W3s", b"eyB")):
+        return None
+    try:
+        dec = base64.b64decode(stripped, validate=True)
+    except Exception:
+        return None
+    if dec.lstrip().startswith((b"{", b"[")):
+        return dec
+    return None
+
+
 def detect_save_format(path: Path, data: bytes) -> str:
-    if data.startswith(b"GVAS"):
+    raw = _unwrap_compressed(data)
+    if raw.startswith(b"GVAS"):
         return "gvas"
-    if data.startswith(b"SQLite format 3\x00"):
+    if raw.startswith(b"SQLite format 3\x00"):
         return "sqlite"
-    stripped = data.lstrip(b"\xef\xbb\xbf \t\r\n")
+    if raw.startswith(b"PK\x03\x04"):
+        return "zip"
+    if _try_base64_json(raw) is not None:
+        return "json"
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        txt = _decode_text_bytes(raw).lstrip()
+        if txt.startswith(("{", "[")):
+            return "json"
+        if txt.startswith("<"):
+            return "xml"
+        if re.match(r"^\[[^\]\r\n]{1,120}\]\r?\n", txt) or re.match(r"^[A-Za-z_][A-Za-z0-9_.-]{0,48}\s*=", txt):
+            return "ini"
+    stripped = raw.lstrip(b"\xef\xbb\xbf \t\r\n")
     ext = path.suffix.lower()
     if stripped.startswith((b"{", b"[")) and ext != ".ini":
         return "json"
     if stripped.startswith(b"<"):
         return "xml"
     if ext in (".ini", ".cfg", ".conf") or re.match(rb"^\[[^\]\r\n]{1,120}\]\r?\n", stripped):
+        return "ini"
+    if ext in (".txt", ".sav", ".dat") and re.match(rb"^[A-Za-z_][A-Za-z0-9_.-]{0,48}\s*=\s*[^\r\n]{1,120}\r?\n", stripped):
         return "ini"
     if ext == ".json":
         return "json"
@@ -541,10 +604,13 @@ def _flatten_mapping(obj: Any, prefix: str = "", out: Optional[dict[str, Any]] =
 
 
 def _extract_ini(data: bytes) -> dict[str, Any]:
-    text = data.decode("utf-8", errors="replace").lstrip("\ufeff")
+    text = _decode_text_bytes(data)
     cp = configparser.RawConfigParser(interpolation=None, strict=False)
     cp.optionxform = str
-    cp.read_string(text)
+    try:
+        cp.read_string(text)
+    except configparser.MissingSectionHeaderError:
+        cp.read_string("[root]\n" + text)
     out: dict[str, Any] = {}
     for sec in cp.sections():
         for k, v in cp.items(sec):
@@ -672,19 +738,53 @@ def _extract_gvas(data: bytes) -> dict[str, Any]:
         return {}
 
 
+def _extract_zip_container(data: bytes) -> dict[str, Any]:
+    """Read-only bounded extraction from ZIP-packaged save containers (e.g. .zip/.sav)."""
+    out: dict[str, Any] = {}
+    total_read = 0
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            members = [
+                info for info in zf.infolist()[:32]
+                if not info.is_dir() and 0 < info.file_size <= _MAX_SAVE_BYTES
+                and Path(info.filename).suffix.lower() in (".json", ".xml", ".ini", ".cfg")
+                and ".backup." not in info.filename.lower()
+            ]
+            for info in members[:8]:
+                if total_read + info.file_size > _MAX_SAVE_BYTES or len(out) >= _MAX_FLAT_KEYS:
+                    break
+                inner = zf.read(info)
+                total_read += len(inner)
+                sub_fmt, sub_fields = extract_fields(Path(info.filename), inner)
+                if sub_fmt != "binary" and sub_fields:
+                    stem = _SAFE_ID_RE.sub("_", Path(info.filename).stem.lower()).strip("_") or "save"
+                    for k, v in sub_fields.items():
+                        out[f"{stem}.{k}"] = v
+                        if len(out) >= _MAX_FLAT_KEYS:
+                            break
+    except Exception:
+        pass
+    return out
+
+
 def extract_fields(path: Path, data: bytes) -> tuple[str, dict[str, Any]]:
-    fmt = detect_save_format(path, data)
+    raw = _unwrap_compressed(data)
+    fmt = detect_save_format(path, raw)
     try:
         if fmt == "json":
-            return fmt, _flatten_mapping(json.loads(data.decode("utf-8-sig", errors="replace")))
+            b64 = _try_base64_json(raw)
+            txt = _decode_text_bytes(b64 if b64 is not None else raw)
+            return fmt, _flatten_mapping(json.loads(txt))
         if fmt == "ini":
-            return fmt, _extract_ini(data)
+            return fmt, _extract_ini(raw)
         if fmt == "xml":
-            return fmt, _extract_xml(data)
+            return fmt, _extract_xml(_decode_text_bytes(raw).encode("utf-8"))
         if fmt == "sqlite":
-            return fmt, _extract_sqlite(data)
+            return fmt, _extract_sqlite(raw)
         if fmt == "gvas":
-            return fmt, _extract_gvas(data)
+            return fmt, _extract_gvas(raw)
+        if fmt == "zip":
+            return fmt, _extract_zip_container(raw)
     except Exception:
         pass
     return fmt, {}
@@ -893,15 +993,28 @@ def observe_save_radar(
                     instant_diff = _diff_fields(older_fields, chosen_fields)
 
         result["save_format"] = chosen_fmt
-        if chosen_fmt in ("json", "ini", "xml", "sqlite", "gvas") and chosen_fields:
+        root = Path(data_dir)
+        # Attach last backup info (even for binary saves!)
+        with _LOCK:
+            _existing_store = _load_store(root)
+            _existing_entry = _existing_store.get(aid) if isinstance(_existing_store.get(aid), dict) else {}
+            _lb = _existing_entry.get("last_backup") if isinstance(_existing_entry.get("last_backup"), dict) else None
+            if _lb and isinstance(_lb.get("ts"), int) and _lb["ts"] > 0:
+                result["last_backup_ts"] = _lb["ts"]
+                result["last_backup_text"] = steam_local_facts.format_relative_time(_lb["ts"], now=ts_now)
+                result["last_backup_files"] = int(_lb.get("file_count") or 0)
+                if _lb.get("sha256_short"):
+                    result["last_backup_sha"] = str(_lb["sha256_short"])
+
+        if chosen_fmt in ("json", "ini", "xml", "sqlite", "gvas", "zip") and chosen_fields:
             sig = f"{chosen['rel_path']}:{chosen['mtime']}:{chosen['size']}"
-            root = Path(data_dir)
             with _LOCK:
                 store = _load_store(root)
                 entry = store.get(aid) or {}
                 prev_sig = entry.get("sig")
                 prev_fields = entry.get("fields") if isinstance(entry.get("fields"), dict) else None
                 discovered = entry.get("discovered") if isinstance(entry.get("discovered"), list) else []
+                prev_backup = entry.get("last_backup")
 
                 if prev_fields is None:
                     discovered = instant_diff
@@ -915,6 +1028,8 @@ def observe_save_radar(
                         "snapshots": 2 if discovered else 1,
                         "updated_at": ts_now,
                     }
+                    if prev_backup:
+                        entry["last_backup"] = prev_backup
                     store[aid] = entry
                     _save_store(root, store)
                 elif prev_sig != sig:
@@ -931,6 +1046,8 @@ def observe_save_radar(
                         "snapshots": int(entry.get("snapshots") or 1) + 1,
                         "updated_at": ts_now,
                     }
+                    if prev_backup:
+                        entry["last_backup"] = prev_backup
                     store[aid] = entry
                     _save_store(root, store)
                 elif not discovered and instant_diff:
@@ -944,7 +1061,7 @@ def observe_save_radar(
                 lang_code = _common.lang()
                 can_compile = bool(
                     discovered
-                    and entry.get("format") in ("json", "ini", "xml", "gvas")
+                    and entry.get("format") in ("json", "ini", "xml", "gvas", "sqlite")
                     and entry.get("community_root") in community_readers.ROOTS
                     and entry.get("rel_path")
                 )
@@ -977,9 +1094,10 @@ def _valid_cr_path(fmt: str, raw_key: str) -> Optional[str]:
         if not 1 <= len(parts) <= 32 or any(not re.fullmatch(r"[A-Za-z0-9_:-]+", p) for p in parts):
             return None
         return "/".join(parts)
-    if fmt == "ini":
+    if fmt in ("ini", "sqlite"):
         parts = raw_key.split(".")
-        if len(parts) != 2 or any(not re.fullmatch(r"[A-Za-z0-9_:-]+", p) for p in parts):
+        pat = r"[A-Za-z0-9_]+" if fmt == "sqlite" else r"[A-Za-z0-9_:-]+"
+        if len(parts) != 2 or any(not re.fullmatch(pat, p) for p in parts):
             return None
         return raw_key
     parts = raw_key.split(".")
@@ -1008,7 +1126,7 @@ def build_auto_reader_spec(
     croot = entry.get("community_root")
     rel = _normalize_rel_path(str(entry.get("rel_path") or ""))
     discovered = entry.get("discovered")
-    if fmt not in ("json", "ini", "xml", "gvas") or croot not in community_readers.ROOTS or not rel or not isinstance(discovered, list) or not discovered:
+    if fmt not in ("json", "ini", "xml", "gvas", "sqlite") or croot not in community_readers.ROOTS or not rel or not isinstance(discovered, list) or not discovered:
         return None
     if for_share:
         rel = _mask_rel_path(rel, placeholder="YOUR_STEAM_ID")
@@ -1211,6 +1329,24 @@ def export_save_backup(
                     os.unlink(tmp_name)
                 except OSError:
                     pass
+        try:
+            root = Path(data_dir)
+            ts_bk = int(now if now is not None else time.time())
+            with _LOCK:
+                store = _load_store(root)
+                entry = store.get(aid) if isinstance(store.get(aid), dict) else {}
+                entry["last_backup"] = {
+                    "ts": ts_bk,
+                    "filename": fname,
+                    "file_count": len(entries),
+                    "total_bytes": total_bytes,
+                    "sha256_short": digest[:12],
+                }
+                entry["updated_at"] = max(float(entry.get("updated_at") or 0.0), float(ts_bk))
+                store[aid] = entry
+                _save_store(root, store)
+        except Exception:
+            pass
         return {
             "ok": True,
             "appid": int(aid),
