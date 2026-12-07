@@ -167,3 +167,83 @@ def test_private_windll_isolates_register_class_from_global_windll(monkeypatch: 
     res = launch_curtain.start_curtain(title="Suppressed", preview_only=True)
     assert res == {"ok": True, "supported": False, "started": False}
 
+
+def test_parse_bmp24_synthesizes_canonical_40_byte_header_for_v5_bmp() -> None:
+    """Regression (Adversarial #1a): BITMAPV5HEADER (dib_sz=124, biClrUsed>0) must produce biSize=40, biClrUsed=0."""
+    w, h = 32, 24
+    stride = ((w * 3 + 3) // 4) * 4
+    img_size = stride * h
+    pixel_off = 14 + 124
+    file_hdr = struct.pack("<2sIHHI", b"BM", pixel_off + img_size, 0, 0, pixel_off)
+    dib_hdr = struct.pack("<IiiHHIIiiII", 124, w, -h, 1, 24, 0, img_size, 0, 0, 256, 256) + b"\x00" * (124 - 40)
+    bmp_v5 = file_hdr + dib_hdr + (b"\x11\x22\x33" * w + b"\x00" * (stride - w * 3)) * h
+    parsed = launch_curtain.parse_bmp24(bmp_v5)
+    assert parsed is not None
+    pw, ph, hdr, pixels = parsed
+    assert (pw, ph) == (32, 24)
+    assert len(hdr) == 40
+    bi_size, bi_w, bi_h, planes, bpp, comp, size_img, _x, _y, clr_used, clr_imp = struct.unpack("<IiiHHIIiiII", hdr)
+    assert bi_size == 40
+    assert (bi_w, bi_h, planes, bpp, comp, size_img, clr_used, clr_imp) == (32, -24, 1, 24, 0, img_size, 0, 0)
+    assert len(pixels) == img_size
+
+
+def test_launch_curtain_http_preview_cannot_bypass_optin_or_sfw(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression (Adversarial #1b): preview=True on POST /api/launch_curtain must NOT bypass appid/SFW/opt-in checks."""
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    stop_event = threading.Event()
+    srv = gamehub_bp.media_server(data_dir, 0, token="curtain-tok2", stop_event=stop_event, version="0.2.0")
+
+    class _DummyBackend:
+        def __init__(self) -> None:
+            self.settings = {"launch_curtain": False, "sfw_mode": True}
+
+        def is_sfw_hidden(self, appid: int) -> bool:
+            return int(appid) == 555444
+
+        def call(self, method: str, args: list):
+            return dict(self.settings) if method == "get_settings" else {}
+
+    srv.backend = _DummyBackend()
+    port = srv.server_address[1]
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    started: list[dict] = []
+    monkeypatch.setattr(launch_curtain, "start_curtain", lambda **kw: (started.append(kw), {"ok": True, "started": True})[1])
+    try:
+        url = f"http://127.0.0.1:{port}/api/launch_curtain"
+        # Missing appid with preview=True -> 400
+        req_bad = urllib.request.Request(
+            url, data=json.dumps({"preview": True, "title": "Spoof"}).encode("utf-8"),
+            method="POST", headers={"Content-Type": "application/json"},
+        )
+        with pytest.raises(urllib.error.HTTPError) as exc_bad:
+            urllib.request.urlopen(req_bad, timeout=5)
+        assert exc_bad.value.code == 400
+        exc_bad.value.close()
+
+        # SFW-hidden appid with preview=True -> 404
+        req_sfw = urllib.request.Request(
+            url, data=json.dumps({"preview": True, "appid": 555444, "title": "Hidden"}).encode("utf-8"),
+            method="POST", headers={"Content-Type": "application/json"},
+        )
+        with pytest.raises(urllib.error.HTTPError) as exc_sfw:
+            urllib.request.urlopen(req_sfw, timeout=5)
+        assert exc_sfw.value.code == 404
+        exc_sfw.value.close()
+
+        # Valid appid with preview=True when launch_curtain=False -> disabled, never started
+        req_off = urllib.request.Request(
+            url, data=json.dumps({"preview": True, "appid": 12345, "title": "Demo"}).encode("utf-8"),
+            method="POST", headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req_off, timeout=5) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+        assert body["started"] is False and body["disabled"] is True
+        assert started == []
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+

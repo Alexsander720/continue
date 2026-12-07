@@ -99,8 +99,15 @@ def _read_file(path, limit):
             # No FILE_SHARE_DELETE on parent dirs: parents cannot be renamed/replaced while pinned.
             # On the leaf file itself, allow FILE_SHARE_DELETE (7) and omit FILE_FLAG_OPEN_REPARSE_POINT
             # so OneDrive cloud-only placeholders hydrate cleanly and game saves aren't blocked.
+            leaf_before = None
             for component in (*reversed(path.parents), path):
                 leaf = component == path
+                if leaf:
+                    if not _unlinked(component):
+                        raise ValueError('linked path')
+                    leaf_before = os.lstat(component)
+                    if not stat.S_ISREG(leaf_before.st_mode):
+                        raise ValueError('nonregular or oversized file')
                 handle = create(
                     str(component),
                     0x80000000 if leaf else 0,
@@ -117,6 +124,10 @@ def _read_file(path, limit):
                     raise ValueError('linked path')
             fd = msvcrt.open_osfhandle(handles[-1], os.O_RDONLY | os.O_BINARY)
             handles.pop()
+            if leaf_before is not None:
+                leaf_after = os.fstat(fd)
+                if (leaf_after.st_dev, leaf_after.st_ino) != (leaf_before.st_dev, leaf_before.st_ino):
+                    raise ValueError('linked path')
         else:
             fd = os.open(path.anchor, os.O_RDONLY | os.O_DIRECTORY)
             for index, component in enumerate(path.parts[1:]):
@@ -511,6 +522,9 @@ def _read_sqlite_fields(content, paths, source_path=None):
         uri = f'{tmp_db.as_uri()}?mode=ro' if not has_wal else tmp_db.as_posix()
         conn = sqlite3.connect(uri, uri=(not has_wal), timeout=0.5)
         try:
+            if hasattr(conn, 'setlimit'):
+                conn.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 65536)
+                conn.setlimit(sqlite3.SQLITE_LIMIT_SQL_LENGTH, 65536)
             deadline = time.monotonic() + 0.5
             conn.set_progress_handler(lambda: 1 if time.monotonic() > deadline else 0, 1000)
             try:

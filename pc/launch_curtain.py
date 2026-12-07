@@ -227,7 +227,9 @@ def parse_bmp24(bmp_bytes: bytes) -> Optional[tuple[int, int, bytes, bytes]]:
     expected = row_stride * h
     if pixel_off + expected > len(bmp_bytes):
         return None
-    bmi_hdr = bytes(bmp_bytes[14:54])
+    # Always synthesize a canonical 40-byte BITMAPINFOHEADER (biSize=40, biClrUsed=0)
+    # so GDI StretchDIBits never reads past the 40-byte buffer on BITMAPV4/V5HEADER inputs.
+    bmi_hdr = struct.pack("<IiiHHIIiiII", 40, w, h_raw, 1, 24, 0, expected, 0, 0, 0, 0)
     pixels = bytes(bmp_bytes[pixel_off : pixel_off + expected])
     return w, h, bmi_hdr, pixels
 

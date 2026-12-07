@@ -4295,9 +4295,12 @@ function PlaythroughJournalModal({ appid, name = "", onClose }) {
   const [journal, setJournal] = useState(null);
   const [entry, setEntry] = useState(null);
   useEffect(() => {
-    let alive = true;
     const onKey = e => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  useEffect(() => {
+    let alive = true;
     Promise.allSettled([
       call("get_session_journal", Number(appid)),
       call("get_resume_entry", Number(appid)),
@@ -4306,8 +4309,8 @@ function PlaythroughJournalModal({ appid, name = "", onClose }) {
       if (jRes.status === "fulfilled") setJournal(jRes.value || { sessions: [] });
       if (eRes.status === "fulfilled") setEntry(eRes.value || {});
     });
-    return () => { alive = false; window.removeEventListener("keydown", onKey); };
-  }, [appid, onClose]);
+    return () => { alive = false; };
+  }, [appid]);
   const FocusEl = (typeof DFL !== "undefined" && DFL?.Focusable) || "div";
   const sessions = Array.isArray(journal?.sessions) ? journal.sessions : [];
   return h("div", { className: "sh2-dos-overlay", onClick: onClose, style: { zIndex: 9100 } },

@@ -492,33 +492,31 @@ class MediaHandler(BaseHTTPRequestHandler):
                 data = json.loads(body.decode('utf-8', 'replace'))
                 if not isinstance(data, dict):
                     raise ValueError('Expected JSON object')
-                preview = bool(data.get('preview'))
                 aid_raw = data.get('appid')
-                if not preview:
-                    from sfw import valid_appid
-                    if not valid_appid(aid_raw):
-                        self.send_error(400)
-                        return
-                    if MediaHandler._is_sfw_hidden(self, int(aid_raw)):
-                        self.send_error(404)
-                        return
-                    backend_obj = getattr(self.server, 'backend', None)
-                    settings_obj = backend_obj.call('get_settings', []) if backend_obj is not None else {}
-                    if not isinstance(settings_obj, dict) or settings_obj.get('launch_curtain') is not True:
-                        raw = json.dumps({'ok': True, 'started': False, 'disabled': True}).encode('utf-8')
-                        self.send_response(200)
-                        self.send_header('Content-Type', 'application/json')
-                        self.send_header('Content-Length', str(len(raw)))
-                        self._send_cors_headers()
-                        self.end_headers()
-                        self.wfile.write(raw)
-                        return
+                from sfw import valid_appid
+                if not valid_appid(aid_raw):
+                    self.send_error(400)
+                    return
+                if MediaHandler._is_sfw_hidden(self, int(aid_raw)):
+                    self.send_error(404)
+                    return
+                backend_obj = getattr(self.server, 'backend', None)
+                settings_obj = backend_obj.call('get_settings', []) if backend_obj is not None else {}
+                if not isinstance(settings_obj, dict) or settings_obj.get('launch_curtain') is not True:
+                    raw = json.dumps({'ok': True, 'started': False, 'disabled': True}).encode('utf-8')
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.send_header('Content-Length', str(len(raw)))
+                    self._send_cors_headers()
+                    self.end_headers()
+                    self.wfile.write(raw)
+                    return
                 import launch_curtain
                 res = launch_curtain.start_curtain(
                     bmp_b64=data.get('bmp_b64'),
                     title=str(data.get('title') or ''),
-                    max_wait_s=1.4 if preview else 9.0,
-                    preview_only=preview,
+                    max_wait_s=9.0,
+                    preview_only=False,
                 )
             except (ValueError, KeyError, UnicodeDecodeError, OverflowError, RecursionError):
                 self.send_error(400)

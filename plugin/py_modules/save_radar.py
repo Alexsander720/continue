@@ -1382,7 +1382,7 @@ def _extract_ini(data: bytes) -> dict[str, Any]:
     return out
 
 
-def _extract_xml(data: bytes) -> dict[str, Any]:
+def _extract_xml(data: bytes | str) -> dict[str, Any]:
     try:
         import pyexpat as _expat
     except ImportError:
@@ -1458,6 +1458,9 @@ def _extract_sqlite(data: bytes, source_path: Optional[Path] = None) -> dict[str
         uri = f"{tmp_db.as_uri()}?mode=ro" if not has_wal else tmp_db.as_posix()
         conn = sqlite3.connect(uri, uri=(not has_wal), timeout=0.5)
         try:
+            if hasattr(conn, "setlimit"):
+                conn.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 65536)
+                conn.setlimit(sqlite3.SQLITE_LIMIT_SQL_LENGTH, 65536)
             deadline = time.monotonic() + 0.5
             conn.set_progress_handler(lambda: 1 if time.monotonic() > deadline else 0, 1000)
             try:
@@ -1532,13 +1535,18 @@ def _extract_zip_container(data: bytes, _zip_depth: int = 0) -> dict[str, Any]:
                 and ".backup." not in info.filename.lower()
             ]
             for info in members[:8]:
-                if total_read + info.file_size > _MAX_SAVE_BYTES or len(out) >= _MAX_FLAT_KEYS:
+                rem = _MAX_SAVE_BYTES - total_read
+                if rem <= 0 or len(out) >= _MAX_FLAT_KEYS:
                     break
-                inner = zf.read(info)
+                with zf.open(info, "r") as mf:
+                    inner = mf.read(rem + 1)
+                if len(inner) > rem:
+                    break
                 total_read += len(inner)
-                sub_fmt, sub_fields = extract_fields(Path(info.filename), inner, _zip_depth=_zip_depth + 1)
-                if sub_fmt not in ("binary", "zip") and sub_fields:
-                    stem = _SAFE_ID_RE.sub("_", Path(info.filename).stem.lower()).strip("_") or "save"
+                safe_name = Path(info.filename).name or "save"
+                sub_fmt, sub_fields = extract_fields(Path(safe_name), inner, _zip_depth=_zip_depth + 1)
+                if sub_fmt not in ("binary", "zip", "sqlite") and sub_fields:
+                    stem = _SAFE_ID_RE.sub("_", Path(safe_name).stem.lower()).strip("_") or "save"
                     for k, v in sub_fields.items():
                         out[f"{stem}.{k}"] = v
                         if len(out) >= _MAX_FLAT_KEYS:
@@ -1566,9 +1574,9 @@ def extract_fields(path: Path, data: bytes, _zip_depth: int = 0) -> tuple[str, d
         if fmt == "ini":
             return fmt, _extract_ini(raw)
         if fmt == "xml":
-            return fmt, _extract_xml(_decode_text_bytes(raw).encode("utf-8"))
+            return fmt, _extract_xml(_decode_text_bytes(raw))
         if fmt == "sqlite":
-            return fmt, _extract_sqlite(raw, source_path=path)
+            return fmt, _extract_sqlite(raw, source_path=(None if _zip_depth > 0 else path))
         if fmt == "gvas":
             return fmt, _extract_gvas(raw)
         if fmt == "msgpack":

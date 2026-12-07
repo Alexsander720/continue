@@ -1236,6 +1236,93 @@ class SaveRadarTests(unittest.TestCase):
                 self.assertIsNotNone(got)
                 self.assertEqual(calls["n"], 2)
 
+    def test_adversarial_81f6181b_zip_wal_bomb_sqlite_limit_utf16_xml(self) -> None:
+        """Regression suite for adversarial audit 81f6181b (#2 ZIP->WAL read, #3 ZIP bomb, #4 SQLite limit, #5 UTF-16 XML)."""
+        import io
+        import sqlite3
+        import tracemalloc
+        import zipfile
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+
+            # #2: Untrusted ZIP member with absolute host path + SQLite body MUST NOT read host -wal sidecar!
+            secret_db = base / "secret.json"
+            conn = sqlite3.connect(str(secret_db))
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("CREATE TABLE t (secret TEXT)")
+            conn.execute("INSERT INTO t VALUES ('BASE_ONLY')")
+            conn.commit()
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            base_db_bytes = secret_db.read_bytes()
+            # Keep connection open so WAL stays on disk without checkpointing
+            conn.execute("UPDATE t SET secret = 'LEAKED_FROM_HOST_WAL'")
+            conn.commit()
+            wal_path = base / "secret.json-wal"
+            self.assertTrue(wal_path.is_file() and wal_path.stat().st_size > 0)
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_STORED) as zf:
+                zf.writestr(str(secret_db), base_db_bytes)
+            zip_bytes = buf.getvalue()
+            try:
+                out_zip = save_radar._extract_zip_container(zip_bytes)
+                self.assertNotIn("LEAKED_FROM_HOST_WAL", json.dumps(out_zip))
+                self.assertEqual(out_zip, {})
+            finally:
+                conn.close()
+
+            # #3: ZIP bomb (spoofed ZipInfo.file_size=64 wrapping 32 MiB zeros) MUST NOT allocate unbounded RAM!
+            bomb_buf = io.BytesIO()
+            with zipfile.ZipFile(bomb_buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("slot.json", b" " * (32 * 1024 * 1024))
+            raw_bomb = bytearray(bomb_buf.getvalue())
+            # Patch uncompressed size (32 MiB = 0x02000000 LE) to spoofed 64 bytes in local + central headers
+            target_sz = (32 * 1024 * 1024).to_bytes(4, "little")
+            fake_sz = (64).to_bytes(4, "little")
+            idx = 0
+            while True:
+                pos = raw_bomb.find(target_sz, idx)
+                if pos < 0:
+                    break
+                raw_bomb[pos : pos + 4] = fake_sz
+                idx = pos + 4
+            tracemalloc.start()
+            try:
+                out_bomb = save_radar._extract_zip_container(bytes(raw_bomb))
+                _cur, peak = tracemalloc.get_traced_memory()
+            finally:
+                tracemalloc.stop()
+            self.assertEqual(out_bomb, {})
+            self.assertLess(peak, 40 * 1024 * 1024, f"ZIP bomb peak RAM too high: {peak}")
+
+            # #4: SQLite generated column hex(zeroblob(30_000_000)) MUST be blocked by SQLITE_LIMIT_LENGTH!
+            dos_db = base / "dos.sqlite"
+            c2 = sqlite3.connect(str(dos_db))
+            try:
+                c2.execute("CREATE TABLE stats (id INT, level TEXT GENERATED ALWAYS AS (hex(zeroblob(30000000))) VIRTUAL)")
+                c2.execute("INSERT INTO stats (id) VALUES (1)")
+                c2.commit()
+            finally:
+                c2.close()
+            dos_bytes = dos_db.read_bytes()
+            tracemalloc.start()
+            try:
+                sr_res = save_radar._extract_sqlite(dos_bytes)
+                cr_res = community_readers._read_sqlite_fields(dos_bytes, ["stats.level"], source_path=dos_db)
+                _cur2, peak2 = tracemalloc.get_traced_memory()
+            finally:
+                tracemalloc.stop()
+            self.assertNotIn("stats.level", sr_res)
+            self.assertEqual(cr_res, {})
+            self.assertLess(peak2, 16 * 1024 * 1024, f"SQLite limit peak RAM too high: {peak2}")
+
+            # #5: UTF-16 XML with explicit encoding="utf-16" declaration parses cleanly in save_radar!
+            xml_u16 = '<?xml version="1.0" encoding="utf-16"?><Save><Player><Level>42</Level><Area>Citadel</Area></Player></Save>'.encode("utf-16")
+            fmt, fields = save_radar.extract_fields(Path("save.xml"), xml_u16)
+            self.assertEqual(fmt, "xml")
+            self.assertEqual(fields.get("Save.Player.Level"), 42)
+            self.assertEqual(fields.get("Save.Player.Area"), "Citadel")
+
 
 if __name__ == "__main__":
     unittest.main()
