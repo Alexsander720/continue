@@ -159,6 +159,13 @@ def test_private_windll_isolates_register_class_from_global_windll(monkeypatch: 
     try:
         ctypes.windll.user32.RegisterClassExW.argtypes = [ctypes.POINTER(_ForeignStruct)]
         assert launch_curtain._ensure_wnd_class() is True
+        # Regression (7ade5d4e #5, #6): EnumWindows has explicit argtypes & re-entry preserves _GLOBAL_WNDPROC on 1410
+        u32, _g32, _k32 = launch_curtain._get_win32()
+        assert u32.EnumWindows.argtypes is not None
+        first_cb = launch_curtain._GLOBAL_WNDPROC
+        monkeypatch.setattr(launch_curtain, "_CLASS_REGISTERED", False)
+        assert launch_curtain._ensure_wnd_class() is True
+        assert launch_curtain._GLOBAL_WNDPROC is first_cb
     finally:
         ctypes.windll.user32.RegisterClassExW.argtypes = orig_argtypes
 

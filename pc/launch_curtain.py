@@ -97,6 +97,8 @@ def _get_win32() -> tuple[Any, Any, Any]:
     user32.GetWindowRect.restype = wt.BOOL
     user32.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
     user32.GetWindowThreadProcessId.restype = wt.DWORD
+    user32.EnumWindows.argtypes = [ctypes.c_void_p, wt.LPARAM]
+    user32.EnumWindows.restype = wt.BOOL
 
     gdi32.SetStretchBltMode.argtypes = [wt.HDC, ctypes.c_int]
     gdi32.SetStretchBltMode.restype = ctypes.c_int
@@ -175,7 +177,7 @@ def _ensure_wnd_class():
                                 -max(28, mon_h // 24), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI"
                             )
                             old_f = gdi32.SelectObject(hdc, hfont) if hfont else None
-                            user32.DrawTextW(hdc, title[:80], -1, ctypes.byref(rc), 0x25)
+                            user32.DrawTextW(hdc, title[:80], -1, ctypes.byref(rc), 0x0825)  # DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX
                             if old_f:
                                 gdi32.SelectObject(hdc, old_f)
                             if hfont:
@@ -195,14 +197,18 @@ def _ensure_wnd_class():
             ("lpszMenuName", wt.LPCWSTR), ("lpszClassName", wt.LPCWSTR), ("hIconSm", wt.HICON),
         ]
 
-    _GLOBAL_WNDPROC = WNDPROC(_wnd_proc)
+    cb = WNDPROC(_wnd_proc)
     hinst = kernel32.GetModuleHandleW(None)
     wc = WNDCLASSEXW()
     wc.cbSize = ctypes.sizeof(WNDCLASSEXW)
-    wc.lpfnWndProc = _GLOBAL_WNDPROC
+    wc.lpfnWndProc = cb
     wc.hInstance = hinst
     wc.lpszClassName = _CLASS_NAME
-    if user32.RegisterClassExW(ctypes.byref(wc)) or ctypes.get_last_error() == 1410:  # ERROR_CLASS_ALREADY_EXISTS
+    atom = user32.RegisterClassExW(ctypes.byref(wc))
+    if atom:
+        _GLOBAL_WNDPROC = cb
+        _CLASS_REGISTERED = True
+    elif ctypes.get_last_error() == 1410:  # ERROR_CLASS_ALREADY_EXISTS: preserve original callback
         _CLASS_REGISTERED = True
     return _CLASS_REGISTERED
 
@@ -258,16 +264,16 @@ def _snapshot_large_windows(min_w: int = 640, min_h: int = 360) -> set[int]:
         return set()
     user32, _gdi32, _kernel32 = _get_win32()
     found: set[int] = set()
-    WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    WNDENUMPROC = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
 
     def _cb(hwnd, _lp):
         if not user32.IsWindowVisible(hwnd):
-            return True
+            return 1
         rc = wt.RECT()
         if user32.GetWindowRect(hwnd, ctypes.byref(rc)):
             if (rc.right - rc.left) >= min_w and (rc.bottom - rc.top) >= min_h:
                 found.add(int(hwnd))
-        return True
+        return 1
 
     try:
         user32.EnumWindows(WNDENUMPROC(_cb), 0)

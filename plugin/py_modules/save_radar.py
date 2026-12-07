@@ -132,7 +132,9 @@ _STEAM_ROOT_TO_COMMUNITY: dict[int, str] = {
     4: "appdata",
     9: "saved_games",
     11: "documents",
+    12: "locallow",
     15: "linux_data",
+    16: "linux_config",
 }
 
 _STEAM_ID_SEG_RE = re.compile(r"^[0-9]{7,20}$")
@@ -533,8 +535,20 @@ def _format_playtime_delta(delta_min: int, lang_code: str) -> str:
     return f"+{rem} {um}" if lang_code in ("ru", "uk", "de", "es", "pt-br") else f"+{rem}{um}"
 
 
-def _mask_rel_path(rel: str, placeholder: str = "user") -> str:
+def _mask_rel_path(rel: str, placeholder: str = "user", known_uids: Optional[set[str]] = None) -> str:
     """Replace numeric SteamID64 / AccountID path segments and embedded IDs in filenames so exports never leak user IDs."""
+    uid_tokens: list[str] = []
+    if known_uids:
+        for u in sorted(known_uids, key=len, reverse=True):
+            us = str(u).strip()
+            if us.isdigit() and len(us) >= 5:
+                uid_tokens.append(us)
+                try:
+                    ui = int(us)
+                    if 0 < ui < 0x100000000:
+                        uid_tokens.append(str(0x0110000100000000 + ui))
+                except ValueError:
+                    pass
     parts = []
     for p in rel.split("/"):
         if not p:
@@ -542,7 +556,11 @@ def _mask_rel_path(rel: str, placeholder: str = "user") -> str:
         if _STEAM_ID_SEG_RE.fullmatch(p):
             parts.append(placeholder)
         else:
-            parts.append(_STEAM_ANY_ID_RE.sub(placeholder, p))
+            cleaned = _STEAM_ANY_ID_RE.sub(placeholder, p)
+            for tok in uid_tokens:
+                if tok in cleaned:
+                    cleaned = re.sub(rf"(?<!\d){re.escape(tok)}(?!\d)", placeholder, cleaned)
+            parts.append(cleaned)
     return "/".join(parts)
 
 
@@ -1016,6 +1034,11 @@ def discover_save_files(
             if stripped:
                 croot = "linux_data"
                 rel_eff = stripped
+        elif root_id == 14 and rel.startswith(".config/"):
+            stripped = rel[len(".config/"):]
+            if stripped:
+                croot = "linux_config"
+                rel_eff = stripped
         item: dict[str, Any] = {
             "path": path,
             "rel_path": rel_eff,
@@ -1028,8 +1051,11 @@ def discover_save_files(
         }
         if vdf_meta:
             item["vdf"] = vdf_meta
+        if current_uid[0]:
+            item["_uid"] = current_uid[0]
         found.append(item)
 
+    current_uid = [""]
     ud_fn = getattr(steam_local_facts, "_resolve_userdata_dirs", None)
     if callable(ud_fn):
         ud_list = ud_fn(extra_userdata)
@@ -1037,6 +1063,7 @@ def discover_save_files(
         ud_list = [Path(p) for p in (extra_userdata or []) if p] + list(getattr(steam_local_facts, "_steam_userdata_dirs", lambda: [])())
     for ud in ud_list:
         for uid_dir in steam_local_facts._uid_dirs(ud):
+            current_uid[0] = uid_dir.name if uid_dir.name.isdigit() and len(uid_dir.name) >= 5 else ""
             app_dir = uid_dir / aid
             if _is_unsafe_path(app_dir, ud) or not app_dir.is_dir():
                 continue
@@ -1474,8 +1501,12 @@ def _extract_sqlite(data: bytes, source_path: Optional[Path] = None) -> dict[str
                 if not re.fullmatch(r"[A-Za-z0-9_]+", str(tbl)):
                     continue
                 try:
-                    cols = [r[1] for r in cur.execute(f'PRAGMA table_info("{tbl}")').fetchall()[:32]]
-                    rows = cur.execute(f'SELECT * FROM "{tbl}" LIMIT 3').fetchall()
+                    raw_cols = [r[1] for r in cur.execute(f'PRAGMA table_info("{tbl}")').fetchall()[:32]]
+                    cols = [c for c in raw_cols if re.fullmatch(r"[A-Za-z0-9_]+", str(c))]
+                    if not cols:
+                        continue
+                    col_sql = ", ".join(f'"{c}"' for c in cols)
+                    rows = cur.execute(f'SELECT {col_sql} FROM "{tbl}" LIMIT 3').fetchall()
                 except sqlite3.Error:
                     continue
                 for ri, row in enumerate(rows):
@@ -1531,6 +1562,7 @@ def _extract_zip_container(data: bytes, _zip_depth: int = 0) -> dict[str, Any]:
             members = [
                 info for info in zf.infolist()[:32]
                 if not info.is_dir() and 0 < info.file_size <= _MAX_SAVE_BYTES
+                and info.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
                 and Path(info.filename).suffix.lower() in (".json", ".xml", ".ini", ".cfg")
                 and ".backup." not in info.filename.lower()
             ]
@@ -1574,9 +1606,24 @@ def extract_fields(path: Path, data: bytes, _zip_depth: int = 0) -> tuple[str, d
         if fmt == "ini":
             return fmt, _extract_ini(raw)
         if fmt == "xml":
+            is_utf16_like = raw.startswith((b"\xff\xfe", b"\xfe\xff", b"<\x00", b"\x00<"))
+            strict_utf8 = False
+            if not is_utf16_like:
+                try:
+                    raw.decode("utf-8-sig")
+                    strict_utf8 = True
+                except UnicodeDecodeError:
+                    strict_utf8 = False
+            if is_utf16_like or not strict_utf8:
+                try:
+                    return fmt, _extract_xml(raw)
+                except Exception:
+                    pass
             return fmt, _extract_xml(_decode_text_bytes(raw))
         if fmt == "sqlite":
-            return fmt, _extract_sqlite(raw, source_path=(None if _zip_depth > 0 else path))
+            if _zip_depth >= 1:
+                return "binary", {}
+            return fmt, _extract_sqlite(raw, source_path=path)
         if fmt == "gvas":
             return fmt, _extract_gvas(raw)
         if fmt == "msgpack":
@@ -2012,7 +2059,7 @@ def _build_where_summary(
     for code in community_readers.LANGS:
         parts: list[str] = []
         p_txt = _humanize_value(raw_place, appid=appid, lang_code=code, max_len=40) if raw_place is not None else ""
-        if not p_txt and hint_place and code == lang_code:
+        if not p_txt and hint_place:
             p_txt = hint_place
         if p_txt:
             parts.append(p_txt)
@@ -2023,11 +2070,11 @@ def _build_where_summary(
                 ch_txt = _humanize_value(raw_chapter, appid=appid, lang_code=code, max_len=32)
                 if ch_txt:
                     parts.append(ch_txt)
-        elif hint_chap and code == lang_code:
+        elif hint_chap:
             parts.append(hint_chap)
         if raw_percent is not None:
             parts.append(f"{raw_percent}%")
-        elif hint_pct and code == lang_code:
+        elif hint_pct:
             parts.append(hint_pct)
         if last_saved_ts > 0:
             rel_t = _format_rel_time(last_saved_ts, now_ts, code)
@@ -2131,11 +2178,12 @@ def observe_save_radar(
 
         cloud_conflict = _detect_cloud_conflict(all_candidates, lang_code=lang_code)
 
+        known_uids = {str(c["_uid"]) for c in all_candidates if c.get("_uid")}
         newest = candidates[0]
         last_saved_ts = int(newest["mtime"])
         preview_files = [
             {
-                "name": _mask_rel_path(c["rel_path"]).rsplit("/", 1)[-1][:64],
+                "name": _mask_rel_path(c["rel_path"], known_uids=known_uids).rsplit("/", 1)[-1][:64],
                 "root": c.get("root_label") or c.get("community_root") or f"root{c['root_id']}",
                 "size": int(c["size"]),
                 "mtime": int(c["mtime"]),
@@ -2273,7 +2321,11 @@ def observe_save_radar(
 
         if chosen_fmt in ("json", "ini", "xml", "sqlite", "gvas", "msgpack", "zip") and chosen_fields:
             slot_pattern = _infer_slot_pattern([s[0]["rel_path"] for s in open_slots if s[1] == chosen_fmt], chosen["rel_path"])
-            masked_rel = _mask_rel_path(chosen["rel_path"], placeholder="YOUR_STEAM_ID")
+            if slot_pattern and known_uids:
+                masked_pat = _mask_rel_path(slot_pattern, placeholder="YOUR_STEAM_ID", known_uids=known_uids)
+                if "YOUR_STEAM_ID" in masked_pat:
+                    slot_pattern = ""
+            masked_rel = _mask_rel_path(chosen["rel_path"], placeholder="YOUR_STEAM_ID", known_uids=known_uids)
             raw_base = chosen["rel_path"].rsplit("/", 1)[-1]
             masked_base = masked_rel.rsplit("/", 1)[-1]
             has_inline_id_in_filename = ("YOUR_STEAM_ID" in masked_base) and (masked_base != "YOUR_STEAM_ID")
@@ -2378,9 +2430,15 @@ def observe_save_radar(
                     store[aid] = entry
                     _save_store(root, store)
 
+                fmt_e = str(entry.get("format") or "")
+                has_compilable_field = any(
+                    isinstance(d, dict) and _valid_cr_path(fmt_e, str(d.get("key") or "")) is not None
+                    for d in discovered
+                )
                 can_compile = bool(
                     discovered
-                    and entry.get("format") in ("json", "ini", "xml", "gvas", "sqlite", "msgpack")
+                    and has_compilable_field
+                    and fmt_e in ("json", "ini", "xml", "gvas", "sqlite", "msgpack")
                     and entry.get("community_root") in community_readers.ROOTS
                     and entry.get("rel_path")
                     and (not has_inline_id_in_filename or bool(slot_pattern))
@@ -2717,8 +2775,9 @@ def export_save_backup(
             unstable_count += 1
             continue
         raw, _ = stable
+        known_uids = {str(c["_uid"]) for c in candidates if c.get("_uid")}
         root_tag = cand.get("root_label") or cand.get("community_root") or f"root{cand['root_id']}"
-        safe_rel = _mask_rel_path(cand["rel_path"], placeholder="user")
+        safe_rel = _mask_rel_path(cand["rel_path"], placeholder="user", known_uids=known_uids)
         arc_name = f"saves/{root_tag}/{safe_rel}"
         if arc_name in used_arc:
             arc_name = f"saves/{root_tag}/{len(used_arc)}_{safe_rel}"

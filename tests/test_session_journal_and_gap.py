@@ -130,6 +130,56 @@ class SessionJournalAndGapTests(unittest.TestCase):
 
             asyncio.run(_run())
 
+    def test_audit_7ade5d4e_eviction_nan_inf_and_bool_guards(self) -> None:
+        """Regression: >512 KiB store evicts oldest entries (never freezes), NaN/Inf/bool never crash or fabricate deltas."""
+        import json as _json
+        with tempfile.TemporaryDirectory() as td:
+            data_dir = Path(td)
+            # #4: Fill 320 games x 12 history entries (~720 KiB > 512 KiB cap) -> newest game MUST persist!
+            big_store = {}
+            for i in range(320):
+                aid = str(100000 + i)
+                big_store[aid] = {
+                    "place": f"District_{i}_LongAreaName_XYZ",
+                    "playtime_min": 100 + i,
+                    "ach_unlocked": 5,
+                    "observed_at": 1_760_000_000 + i,
+                    "updated_at": 1_760_000_000 + i,
+                    "history": [
+                        {
+                            "ts": 1_760_000_000 + i + h,
+                            "delta_playtime_min": 30,
+                            "delta_ach": 1,
+                            "prev_place": f"PrevArea_{i}_{h}_LongName",
+                            "place": f"NextArea_{i}_{h}_LongName",
+                            "total_playtime_min": 100 + h * 30,
+                            "total_ach": h,
+                        }
+                        for h in range(12)
+                    ],
+                }
+            session_delta._save_store(data_dir, big_store)
+            dest = data_dir / "last_seen_cards.json"
+            self.assertTrue(dest.is_file())
+            self.assertLessEqual(dest.stat().st_size, session_delta._MAX_FILE_BYTES)
+            loaded = _json.loads(dest.read_text(encoding="utf-8"))
+            self.assertIn("100319", loaded)
+            self.assertNotIn("100000", loaded)
+
+            # #8: NaN / Inf never crash format_return_gap or pollute store with Infinity JSON
+            self.assertEqual(session_delta.format_return_gap(float("nan")), "")
+            self.assertEqual(session_delta.format_return_gap(float("inf")), "")
+            self.assertEqual(session_delta.format_return_gap(1_700_000_000, now=float("nan")), "")
+            session_delta.observe_and_recap(data_dir, 999111, place="Start", observed_at=float("inf"), now=1_765_000_000)
+            rec = session_delta.observe_and_recap(data_dir, 999111, place="Next", observed_at=1_765_000_100, now=1_765_000_200)
+            self.assertIn("Start → Next", rec)
+            raw_txt = dest.read_text(encoding="utf-8")
+            self.assertNotIn("Infinity", raw_txt)
+            self.assertNotIn("NaN", raw_txt)
+
+            # Bool must NOT count as int +1 achievement
+            self.assertEqual(session_delta.format_recap({"delta_ach": True, "delta_playtime_min": True}), "")
+
 
 if __name__ == "__main__":
     unittest.main()

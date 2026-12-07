@@ -11,6 +11,7 @@ or saved location/chapter progressed, produces a concise 7-language recap line
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import tempfile
@@ -91,6 +92,19 @@ def _load_store(data_dir: Path, *, raise_on_io_error: bool = False) -> dict[str,
     return out
 
 
+def _safe_float(val: Any, default: float = 0.0) -> float:
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        return default
+    f = float(val)
+    return f if math.isfinite(f) else default
+
+
+def _safe_pos_int(val: Any) -> Optional[int]:
+    if isinstance(val, bool) or not isinstance(val, int):
+        return None
+    return val
+
+
 def _save_store(data_dir: Path, store: dict[str, dict[str, Any]]) -> None:
     if _is_unsafe_path(data_dir):
         return
@@ -98,11 +112,27 @@ def _save_store(data_dir: Path, store: dict[str, dict[str, Any]]) -> None:
     dest = data_dir / "last_seen_cards.json"
     if _is_unsafe_path(dest, data_dir):
         return
-    if len(store) > _MAX_GAMES:
-        # Keep the newest _MAX_GAMES entries by updated_at
-        ordered = sorted(store.items(), key=lambda kv: float(kv[1].get("updated_at") or 0), reverse=True)
-        store = dict(ordered[:_MAX_GAMES])
-    payload = json.dumps(store, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    ordered = sorted(store.items(), key=lambda kv: _safe_float(kv[1].get("updated_at") if isinstance(kv[1], dict) else 0), reverse=True)
+    if len(ordered) > _MAX_GAMES:
+        ordered = ordered[:_MAX_GAMES]
+    store = dict(ordered)
+    payload = json.dumps(store, ensure_ascii=False, separators=(",", ":"), sort_keys=True, allow_nan=False).encode("utf-8")
+    while len(payload) > _MAX_FILE_BYTES and len(ordered) > 1:
+        # Drop oldest ~10% (at least 1) so the store never freezes past ~230 games
+        drop = max(1, len(ordered) // 10)
+        ordered = ordered[:-drop]
+        store = dict(ordered)
+        payload = json.dumps(store, ensure_ascii=False, separators=(",", ":"), sort_keys=True, allow_nan=False).encode("utf-8")
+    if len(payload) > _MAX_FILE_BYTES and len(ordered) == 1:
+        k_only, v_only = ordered[0]
+        if isinstance(v_only, dict) and isinstance(v_only.get("history"), list):
+            trimmed = dict(v_only)
+            hist = list(v_only["history"])
+            while hist and len(payload) > _MAX_FILE_BYTES:
+                hist.pop(0)
+                trimmed["history"] = hist
+                store = {k_only: trimmed}
+                payload = json.dumps(store, ensure_ascii=False, separators=(",", ":"), sort_keys=True, allow_nan=False).encode("utf-8")
     if len(payload) > _MAX_FILE_BYTES:
         return
     fd, tmp_name = tempfile.mkstemp(prefix=".last_seen.", suffix=".tmp", dir=str(data_dir))
@@ -146,11 +176,11 @@ def format_recap(
 ) -> str:
     """Format a localized 1-line recap string from a stored delta entry, or '' if empty."""
     parts: list[str] = []
-    d_min = entry.get("delta_playtime_min")
-    if show_playtime and isinstance(d_min, int) and d_min >= 5:
+    d_min = _safe_pos_int(entry.get("delta_playtime_min"))
+    if show_playtime and d_min is not None and d_min >= 5:
         parts.append("+" + _format_minutes_delta(d_min))
-    d_ach = entry.get("delta_ach")
-    if show_ach and isinstance(d_ach, int) and d_ach > 0:
+    d_ach = _safe_pos_int(entry.get("delta_ach"))
+    if show_ach and d_ach is not None and d_ach > 0:
         parts.append(t("session_delta_ach_one") if d_ach == 1 else t("session_delta_ach", n=d_ach))
     prev_p = _clean_place(entry.get("prev_place"))
     cur_p = _clean_place(entry.get("place"))
@@ -185,11 +215,14 @@ def observe_and_recap(
         cur_place = _clean_place(place)
         cur_pt = int(playtime_min) if isinstance(playtime_min, int) and not isinstance(playtime_min, bool) and playtime_min > 0 else None
         cur_ach = int(ach_unlocked) if isinstance(ach_unlocked, int) and not isinstance(ach_unlocked, bool) and ach_unlocked >= 0 else None
-        cur_obs = float(observed_at) if isinstance(observed_at, (int, float)) and not isinstance(observed_at, bool) and observed_at > 0 else 0.0
+        raw_obs = _safe_float(observed_at, 0.0)
+        cur_obs = raw_obs if raw_obs > 0 else 0.0
         if not cur_place and cur_pt is None and cur_ach is None:
             return ""
 
-        ts_now = float(now if now is not None else time.time())
+        ts_now = _safe_float(now, 0.0) if now is not None else float(time.time())
+        if ts_now <= 0:
+            ts_now = float(time.time())
         root = Path(data_dir)
         with _LOCK:
             store = _load_store(root, raise_on_io_error=True)
@@ -205,13 +238,13 @@ def observe_and_recap(
                 _save_store(root, store)
                 return ""
 
-            prev_pt = prev.get("playtime_min")
-            prev_ach = prev.get("ach_unlocked")
+            prev_pt = _safe_pos_int(prev.get("playtime_min"))
+            prev_ach = _safe_pos_int(prev.get("ach_unlocked"))
             prev_place = _clean_place(prev.get("place"))
-            prev_obs = float(prev.get("observed_at") or 0.0)
+            prev_obs = max(0.0, _safe_float(prev.get("observed_at"), 0.0))
 
-            d_pt = (cur_pt - prev_pt) if (cur_pt is not None and isinstance(prev_pt, int) and cur_pt > prev_pt) else 0
-            d_ach = (cur_ach - prev_ach) if (cur_ach is not None and isinstance(prev_ach, int) and cur_ach > prev_ach) else 0
+            d_pt = (cur_pt - prev_pt) if (cur_pt is not None and prev_pt is not None and cur_pt > prev_pt) else 0
+            d_ach = (cur_ach - prev_ach) if (cur_ach is not None and prev_ach is not None and cur_ach > prev_ach) else 0
             place_moved = bool(cur_place and prev_place and cur_place != prev_place and (cur_obs == 0.0 or cur_obs >= prev_obs))
 
             if d_pt >= 5 or d_ach > 0 or place_moved:
@@ -246,6 +279,8 @@ def observe_and_recap(
             changed_baseline = False
             if cur_place and not prev_place:
                 prev["place"] = cur_place
+                if cur_obs > prev_obs:
+                    prev["observed_at"] = cur_obs
                 changed_baseline = True
             if cur_pt is not None and prev_pt is None:
                 prev["playtime_min"] = cur_pt
@@ -259,7 +294,7 @@ def observe_and_recap(
                 _save_store(root, store)
 
             # Reuse last recorded delta for up to 30 days on subsequent views of the same session
-            delta_ts = float(prev.get("delta_ts") or 0.0)
+            delta_ts = _safe_float(prev.get("delta_ts"), 0.0)
             if delta_ts > 0 and (ts_now - delta_ts) <= 30 * 86400:
                 return format_recap(prev, show_place=show_place, show_ach=show_ach, show_playtime=show_playtime)
             return ""
@@ -272,11 +307,13 @@ def format_return_gap(last_played_ts: Any, *, now: Optional[float] = None) -> st
     if isinstance(last_played_ts, bool) or not isinstance(last_played_ts, (int, float)):
         return ""
     ts = float(last_played_ts)
-    if ts <= 0:
+    if not math.isfinite(ts) or ts <= 0:
         return ""
-    ref = float(now if now is not None else time.time())
+    ref = _safe_float(now, float("nan")) if now is not None else float(time.time())
+    if not math.isfinite(ref):
+        return ""
     age = ref - ts
-    if age < 7 * 86400 or age > 10 * 365 * 86400:
+    if not math.isfinite(age) or age < 7 * 86400 or age > 10 * 365 * 86400:
         return ""
     days = int(age // 86400)
     if days >= 60:
@@ -298,11 +335,11 @@ def get_session_journal(data_dir: Path | str, appid: Any) -> dict[str, Any]:
         items: list[dict[str, Any]] = []
         if isinstance(raw_hist, list) and raw_hist:
             src = raw_hist
-        elif entry.get("delta_ts"):
+        elif _safe_float(entry.get("delta_ts"), 0.0) > 0:
             src = [{
-                "ts": int(entry.get("delta_ts") or 0),
-                "delta_playtime_min": entry.get("delta_playtime_min") or 0,
-                "delta_ach": entry.get("delta_ach") or 0,
+                "ts": int(_safe_float(entry.get("delta_ts"), 0.0)),
+                "delta_playtime_min": _safe_pos_int(entry.get("delta_playtime_min")) or 0,
+                "delta_ach": _safe_pos_int(entry.get("delta_ach")) or 0,
                 "prev_place": entry.get("prev_place") or "",
                 "place": entry.get("place") or "",
             }]
@@ -311,13 +348,14 @@ def get_session_journal(data_dir: Path | str, appid: Any) -> dict[str, Any]:
         for h_item in reversed(src[-_MAX_HISTORY:]):
             if not isinstance(h_item, dict):
                 continue
-            ts_val = int(h_item.get("ts") or 0)
+            ts_f = _safe_float(h_item.get("ts"), 0.0)
+            ts_val = int(ts_f) if 0 < ts_f < 4_102_444_800 else 0
             parts: list[str] = []
-            d_min = h_item.get("delta_playtime_min")
-            if isinstance(d_min, int) and d_min >= 5:
+            d_min = _safe_pos_int(h_item.get("delta_playtime_min"))
+            if d_min is not None and d_min >= 5:
                 parts.append("+" + _format_minutes_delta(d_min))
-            d_ach = h_item.get("delta_ach")
-            if isinstance(d_ach, int) and d_ach > 0:
+            d_ach = _safe_pos_int(h_item.get("delta_ach"))
+            if d_ach is not None and d_ach > 0:
                 parts.append(t("session_delta_ach_one") if d_ach == 1 else t("session_delta_ach", n=d_ach))
             prev_p = _clean_place(h_item.get("prev_place"))
             cur_p = _clean_place(h_item.get("place"))
@@ -327,12 +365,16 @@ def get_session_journal(data_dir: Path | str, appid: Any) -> dict[str, Any]:
                 parts.append(cur_p)
             if not parts:
                 continue
+            try:
+                d_txt = date_text(ts_val) if ts_val > 0 else ""
+            except (OverflowError, OSError, ValueError):
+                d_txt = ""
             items.append({
                 "ts": ts_val,
-                "date_text": date_text(ts_val) if ts_val > 0 else "",
+                "date_text": d_txt,
                 "summary": " · ".join(parts),
-                "delta_playtime_min": int(d_min) if isinstance(d_min, int) and d_min > 0 else 0,
-                "delta_ach": int(d_ach) if isinstance(d_ach, int) and d_ach > 0 else 0,
+                "delta_playtime_min": int(d_min) if d_min is not None and d_min > 0 else 0,
+                "delta_ach": int(d_ach) if d_ach is not None and d_ach > 0 else 0,
                 "prev_place": prev_p,
                 "place": cur_p,
             })

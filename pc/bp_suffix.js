@@ -368,10 +368,13 @@ function _pcEncodeCanvasBmp24(cv) {
   for (let i = 0; i < u8.length; i += 8192) bin += String.fromCharCode(...u8.subarray(i, i + 8192));
   return btoa(bin);
 }
-function _pcCaptureStageBmpB64(doc) {
+function _pcCaptureStageBmpB64(doc, aid) {
   try {
-    const root = doc?.querySelector?.('.gh-root');
-    const src = root?.querySelector('video.gh-bg') || root?.querySelector('img.gh-bg');
+    const sel = aid ? `.gh-root[data-appid="${Number(aid)}"]` : '.gh-root';
+    const root = doc?.querySelector?.(sel) || doc?.querySelector?.('.gh-root');
+    const vid = root?.querySelector('video.gh-bg');
+    const img = root?.querySelector('img.gh-bg');
+    const src = (vid && vid.readyState >= 2 && vid.videoWidth >= 32 && vid.videoHeight >= 32) ? vid : img;
     if (!src) return null;
     const sw = src.videoWidth || src.naturalWidth || 0;
     const sh = src.videoHeight || src.naturalHeight || 0;
@@ -397,8 +400,14 @@ function patchLaunchCurtain() {
       if (now - lastTrigger < 3500) return;
       const aid = currentAppId();
       if (!aid) return;
+      if (typeof sfwSuppressed === 'function' && sfwSuppressed(aid, null, pluginSettings)) return;
       const btn = ev.target?.closest?.('button, [role="button"], .Focusable');
       if (!btn) return;
+      if (btn.disabled || btn.getAttribute?.('aria-disabled') === 'true') return;
+      const playCls = DFL?.appActionButtonClasses?.PlayButtonContainer;
+      if (playCls && !btn.closest?.('.' + playCls)) return;
+      const disCls = DFL?.appActionButtonClasses?.Disabled;
+      if (disCls && btn.closest?.('.' + disCls)) return;
       const txt = String(btn.textContent || '').trim().toLowerCase();
       if (!txt || txt.length > 40) return;
       const isPlay = txt === String(t('pc_continue') || '').toLowerCase()
@@ -407,7 +416,7 @@ function patchLaunchCurtain() {
       lastTrigger = now;
       const doc = btn.ownerDocument || uiDocument();
       const title = window.appStore?.GetAppOverviewByAppID?.(aid)?.display_name || '';
-      const bmp_b64 = _pcCaptureStageBmpB64(doc);
+      const bmp_b64 = _pcCaptureStageBmpB64(doc, aid);
       fetch(DATA + 'api/launch_curtain', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -417,6 +426,9 @@ function patchLaunchCurtain() {
   };
   const docs = new Set();
   const attach = () => {
+    for (const old of Array.from(docs)) {
+      try { if (!old?.defaultView || old.defaultView.closed) docs.delete(old); } catch { docs.delete(old); }
+    }
     const d = uiDocument();
     if (d && typeof d.addEventListener === 'function' && !docs.has(d)) {
       d.addEventListener('click', onClick, true);

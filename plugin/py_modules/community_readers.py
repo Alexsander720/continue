@@ -22,7 +22,7 @@ MAX_SPEC = 64 * 1024
 MAX_SAVE = 16 * 1024 * 1024
 MAX_REGEX_TEXT = 256 * 1024
 LANGS = {'en', 'ru', 'uk', 'de', 'es', 'pt-br', 'zh-cn'}
-ROOTS = {'documents', 'appdata', 'localappdata', 'saved_games', 'linux_data', 'linux_config', 'proton', 'remote'}
+ROOTS = {'documents', 'appdata', 'localappdata', 'locallow', 'saved_games', 'linux_data', 'linux_config', 'proton', 'remote'}
 
 
 def app_id(value):
@@ -177,18 +177,32 @@ def _libraries():
 def _roots(appid, kind):
     home = _common.deck_home()
     native = {'documents': 'Documents', 'appdata': 'AppData/Roaming', 'localappdata': 'AppData/Local',
-              'saved_games': 'Saved Games', 'linux_data': '.local/share', 'linux_config': '.config'}
+              'locallow': 'AppData/LocalLow', 'saved_games': 'Saved Games',
+              'linux_data': '.local/share', 'linux_config': '.config'}
     if kind in native:
         paths = [home / native[kind]]
+        if kind == 'linux_data' and os.environ.get('XDG_DATA_HOME'):
+            xp = Path(os.environ['XDG_DATA_HOME'])
+            if xp.is_absolute() and xp not in paths:
+                paths = [xp] + paths
+        elif kind == 'linux_config' and os.environ.get('XDG_CONFIG_HOME'):
+            xp = Path(os.environ['XDG_CONFIG_HOME'])
+            if xp.is_absolute() and xp not in paths:
+                paths = [xp] + paths
         if os.name == 'nt':
             if kind == 'documents':
                 paths = _common.documents_dirs() + paths
             elif kind in ('appdata', 'localappdata'):
                 value = os.environ.get('APPDATA' if kind == 'appdata' else 'LOCALAPPDATA')
                 paths = [Path(value)] + paths if value else paths
+            elif kind == 'locallow':
+                if os.environ.get('USERPROFILE'):
+                    paths = [Path(os.environ['USERPROFILE']) / 'AppData/LocalLow'] + paths
+                elif os.environ.get('LOCALAPPDATA'):
+                    paths = [Path(os.environ['LOCALAPPDATA']).parent / 'LocalLow'] + paths
             elif kind == 'saved_games' and os.environ.get('USERPROFILE'):
                 paths = [Path(os.environ['USERPROFILE']) / 'Saved Games'] + paths
-        if kind in ('documents', 'appdata', 'localappdata', 'saved_games'):
+        if kind in ('documents', 'appdata', 'localappdata', 'locallow', 'saved_games'):
             paths += [p / 'steamapps/compatdata' / appid / 'pfx/drive_c/users/steamuser' / native[kind]
                       for p in _libraries()]
         return paths
@@ -562,8 +576,10 @@ def _read_sqlite_fields(content, paths, source_path=None):
 
 def _card(spec, content, source, observed):
     fmt = spec['format']
-    if fmt != 'sqlite':
-        content = _decompress_bounded(content, MAX_SAVE)
+    was_compressed = content.startswith(b'\x1f\x8b') or (
+        len(content) >= 6 and content[0] == 0x78 and content[1] in (0x01, 0x5E, 0x9C, 0xDA)
+    )
+    content = _decompress_bounded(content, MAX_SAVE)
     if fmt == 'gvas':
         from ddsaves import gvas
         parsed = gvas.unwrap((gvas.read(content) or {}).get('props') or {})
@@ -578,7 +594,7 @@ def _card(spec, content, source, observed):
             f.get('path') for f in ([spec.get('place'), spec.get('objective')] + list(spec.get('facts', [])))
             if isinstance(f, dict) and isinstance(f.get('path'), str)
         ]
-        parsed = _read_sqlite_fields(content, req_paths, source_path=source)
+        parsed = _read_sqlite_fields(content, req_paths, source_path=(None if was_compressed else source))
         text = ''
     elif fmt == 'json':
         parsed = _decode_json_bytes(content)

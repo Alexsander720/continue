@@ -1323,6 +1323,165 @@ class SaveRadarTests(unittest.TestCase):
             self.assertEqual(fields.get("Save.Player.Level"), 42)
             self.assertEqual(fields.get("Save.Player.Area"), "Citadel")
 
+            # Audit 7ade5d4e #1: ZIP_BZIP2 / ZIP_LZMA bombs MUST be skipped (only STORED/DEFLATED allowed)!
+            bz_buf = io.BytesIO()
+            with zipfile.ZipFile(bz_buf, "w", compression=zipfile.ZIP_BZIP2) as zf:
+                zf.writestr("slot.json", b'{"level": 99}')
+            self.assertEqual(save_radar._extract_zip_container(bz_buf.getvalue()), {})
+
+            # Audit 7ade5d4e #2: Wide virtual generated columns MUST NOT inflate RAM or misalign zip(cols, row)!
+            wide_db = base / "wide.sqlite"
+            cw = sqlite3.connect(str(wide_db))
+            try:
+                gen_cols = ", ".join(f"g{i} TEXT GENERATED ALWAYS AS (hex(zeroblob(32000))) VIRTUAL" for i in range(60))
+                cw.execute(f"CREATE TABLE t ({gen_cols}, real_col TEXT)")
+                cw.execute("INSERT INTO t (real_col) VALUES ('hello')")
+                cw.commit()
+            finally:
+                cw.close()
+            wide_res = save_radar._extract_sqlite(wide_db.read_bytes())
+            self.assertEqual(wide_res.get("t.real_col"), "hello")
+            self.assertFalse(any(k.startswith("t.g") for k in wide_res))
+            # SQLite inside ZIP short-circuits immediately without invoking _extract_sqlite
+            with mock.patch.object(save_radar, "_extract_sqlite", side_effect=AssertionError("must not run inside ZIP")):
+                self.assertEqual(save_radar.extract_fields(Path("x.json"), wide_db.read_bytes(), _zip_depth=1), ("binary", {}))
+
+            # Audit 7ade5d4e #7: BOM-less UTF-16LE & ISO-8859-1 XML preserve non-ASCII characters cleanly!
+            xml_u16_nobom = '<?xml version="1.0" encoding="utf-16"?><Save><Area>Café</Area></Save>'.encode("utf-16-le")
+            _, f_nobom = save_radar.extract_fields(Path("nb.xml"), xml_u16_nobom)
+            self.assertEqual(f_nobom.get("Save.Area"), "Café")
+            xml_latin1 = '<?xml version="1.0" encoding="iso-8859-1"?><Save><Area>Café</Area></Save>'.encode("iso-8859-1")
+            _, f_l1 = save_radar.extract_fields(Path("l1.xml"), xml_latin1)
+            self.assertEqual(f_l1.get("Save.Area"), "Café")
+
+    def test_verify_r20_fixes_gzip_sqlite_ready_steam3_roots_and_deadlock(self) -> None:
+        """Regression suite for VERIFY-R20 #2 (ABBA deadlock), #4 (gzip SQLite + auto_reader_ready), #5a (Steam3 UID), #6 (roots & hint labels)."""
+        import concurrent.futures
+        import gzip
+        import sqlite3
+        import zipfile
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            data_dir = base / "data"
+            data_dir.mkdir()
+            ud = base / "userdata"
+
+            # #4a: Gzip-compressed SQLite save compiles AND reads back via community_readers.read()!
+            aid_gz = 996101
+            rem_gz = ud / "44448559" / str(aid_gz) / "remote"
+            rem_gz.mkdir(parents=True)
+            db_tmp = base / "state.sqlite"
+            def _make_gz_db(area: str, lvl: int) -> bytes:
+                if db_tmp.exists():
+                    db_tmp.unlink()
+                c = sqlite3.connect(str(db_tmp))
+                try:
+                    c.execute("CREATE TABLE stats (area TEXT, level INT)")
+                    c.execute("INSERT INTO stats VALUES (?, ?)", (area, lvl))
+                    c.commit()
+                finally:
+                    c.close()
+                return gzip.compress(db_tmp.read_bytes())
+
+            f_gz = rem_gz / "save.db.gz"
+            f_gz.write_bytes(_make_gz_db("Forest", 1))
+            os.utime(f_gz, (1_760_000_000, 1_760_000_000))
+            with mock.patch.object(save_radar.steam_local_facts, "_resolve_userdata_dirs", return_value=[ud]), \
+                 mock.patch.object(community_readers._common, "steam_roots", return_value=[base]):
+                save_radar.observe_save_radar(data_dir, aid_gz, extra_userdata=[ud], now=1_760_000_100)
+                f_gz.write_bytes(_make_gz_db("Castle", 7))
+                os.utime(f_gz, (1_760_000_500, 1_760_000_500))
+                r_gz = save_radar.observe_save_radar(data_dir, aid_gz, extra_userdata=[ud], now=1_760_000_600)
+                self.assertTrue(r_gz.get("auto_reader_ready"))
+                app_res = save_radar.approve_auto_reader(data_dir, aid_gz, game_name="GzSql")
+                self.assertTrue(app_res.get("ok"), app_res)
+                card = community_readers.read(aid_gz, data_dir)
+                self.assertIsNotNone(card)
+                self.assertEqual(card.get("place"), "Castle")
+
+            # #4b: Uncompilable keys (XML @attr, JSON key with space) MUST set auto_reader_ready=False!
+            aid_attr = 996102
+            rem_at = ud / "44448559" / str(aid_attr) / "remote"
+            rem_at.mkdir(parents=True)
+            fx = rem_at / "state.xml"
+            fx.write_text('<Save level="1" area="Camp"/>', encoding="utf-8")
+            os.utime(fx, (1_760_000_000, 1_760_000_000))
+            with mock.patch.object(save_radar.steam_local_facts, "_resolve_userdata_dirs", return_value=[ud]):
+                save_radar.observe_save_radar(data_dir, aid_attr, extra_userdata=[ud], now=1_760_000_100)
+                fx.write_text('<Save level="5" area="Ruins"/>', encoding="utf-8")
+                os.utime(fx, (1_760_000_500, 1_760_000_500))
+                r_at = save_radar.observe_save_radar(data_dir, aid_attr, extra_userdata=[ud], now=1_760_000_600)
+                self.assertFalse(r_at.get("auto_reader_ready"))
+
+            # #5a: Steam3 AccountID (44448559) inside filename MUST be masked everywhere (preview, store, backup ZIP)!
+            aid_s3 = 996103
+            rem_s3 = ud / "44448559" / str(aid_s3) / "remote"
+            rem_s3.mkdir(parents=True)
+            fs3 = rem_s3 / "user_44448559.json"
+            fs3.write_text('{"level": 1, "area": "A"}', encoding="utf-8")
+            os.utime(fs3, (1_760_000_000, 1_760_000_000))
+            exp_dir = base / "exports"
+            exp_dir.mkdir()
+            with mock.patch.object(save_radar.steam_local_facts, "_resolve_userdata_dirs", return_value=[ud]):
+                save_radar.observe_save_radar(data_dir, aid_s3, extra_userdata=[ud], now=1_760_000_100)
+                fs3.write_text('{"level": 2, "area": "B"}', encoding="utf-8")
+                os.utime(fs3, (1_760_000_500, 1_760_000_500))
+                r_s3 = save_radar.observe_save_radar(data_dir, aid_s3, extra_userdata=[ud], now=1_760_000_600)
+                self.assertNotIn("44448559", json.dumps(r_s3))
+                self.assertFalse(r_s3.get("auto_reader_ready"))
+                bk = save_radar.export_save_backup(data_dir, aid_s3, extra_userdata=[ud], export_dir=exp_dir)
+                self.assertTrue(bk.get("ok"), bk)
+                with zipfile.ZipFile(exp_dir / bk["filename"]) as zf:
+                    self.assertNotIn("44448559", " ".join(zf.namelist()))
+                    self.assertNotIn("44448559", zf.read("backup-manifest.json").decode("utf-8"))
+
+            # #6: roots 12 (locallow) & 16 (linux_config) + XDG env + where_summary_labels card_hint across all 7 langs
+            self.assertEqual(save_radar._STEAM_ROOT_TO_COMMUNITY.get(12), "locallow")
+            self.assertEqual(save_radar._STEAM_ROOT_TO_COMMUNITY.get(16), "linux_config")
+            self.assertIn("locallow", community_readers.ROOTS)
+            xdg_d = base / "xdg_data"
+            xdg_c = base / "xdg_cfg"
+            with mock.patch.dict(os.environ, {"XDG_DATA_HOME": str(xdg_d), "XDG_CONFIG_HOME": str(xdg_c)}):
+                self.assertEqual(community_readers._roots("123", "linux_data")[0], xdg_d)
+                self.assertEqual(community_readers._roots("123", "linux_config")[0], xdg_c)
+            _, wl = save_radar._build_where_summary(
+                {}, [], appid="996104", last_saved_ts=0, now_ts=1_760_000_000,
+                lang_code="en", card_hint={"place": "Foggy Shrine", "chapter": "Chapter 3"},
+            )
+            self.assertEqual(len(wl), 7)
+            for code in community_readers.LANGS:
+                self.assertIn("Foggy Shrine", wl[code])
+
+            # #2: 2-thread ABBA deadlock check (Backend.gate <-> self.loop) finishes well under 10s!
+            pc_dir = str(ROOT / "pc")
+            if pc_dir not in sys.path:
+                sys.path.insert(0, pc_dir)
+            import gamehub_bp
+            rt_root = base / "pc_rt"
+            rt_root.mkdir()
+            orig_rj = gamehub_bp.read_json
+            with mock.patch.object(
+                gamehub_bp, "read_json",
+                side_effect=lambda p, **kw: {"channel": "public", "version": "0.2.0"} if Path(p).name == "RELEASE.json" else orig_rj(p, **kw),
+            ):
+                cfg = gamehub_bp.Config(ROOT, root=rt_root, steam=base)
+            be = gamehub_bp.Backend(cfg)
+            try:
+                def _loop_set_lang():
+                    for i in range(12):
+                        be.call("set_lang", ["en" if i % 2 == 0 else "ru"])
+                def _loop_get_card():
+                    for _ in range(12):
+                        be.call("get_card", [413150, "Stardew Valley"])
+                with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                    f1 = pool.submit(_loop_set_lang)
+                    f2 = pool.submit(_loop_get_card)
+                    f1.result(timeout=15)
+                    f2.result(timeout=15)
+            finally:
+                be.close()
+
 
 if __name__ == "__main__":
     unittest.main()

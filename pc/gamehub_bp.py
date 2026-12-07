@@ -736,6 +736,8 @@ def build_bundle(config):
         ('  const detail = block.title ? (lead || "") : lead;', '  const detail = card.display?.description === false ? "" : (block.title ? (lead || "") : lead);'),
         ('    if (audioFor === appid) return;', '    if (audioFor === appid && (audio || musicTimer)) return;'),
         ('        fadeTo(a, 0.5);', '        fadeTo(a, Math.max(0,Math.min(1,settings.music_volume ?? 0.4)));'),
+        ('h("video", { key: videoRel, ref: videoRef, className: "gh-bg", src: DATA + videoRel,', 'h("video", { key: videoRel, ref: videoRef, className: "gh-bg", crossOrigin: "anonymous", src: DATA + videoRel,'),
+        ('h("img", { className: "gh-bg", src: DATA + card.media.wall })', 'h("img", { className: "gh-bg", crossOrigin: "anonymous", src: DATA + card.media.wall })'),
     ]:
         if body.count(original) != 1:
             raise ValueError('Expected single public panel display insertion')
@@ -865,11 +867,14 @@ class Backend:
                             fact['icon'] = 'backpack'
                 can_continue = bool(isinstance(card,dict) and (card.get('block') or {}).get('title'))
                 _be = getattr(self, '_pc_backend', None)
-                preferences = (
-                    _be.preferences.get_card_preferences(appid)['effective']
-                    if _be is not None and hasattr(_be, 'preferences')
-                    else getattr(self, '_pc_display_snapshot', None)
-                )
+                if _be is not None and hasattr(_be, 'preferences'):
+                    # Offload get_card_preferences off the asyncio loop thread to prevent
+                    # ABBA deadlock between self.loop and Backend.gate (_settings_lock).
+                    preferences = (await asyncio.get_running_loop().run_in_executor(
+                        None, _be.preferences.get_card_preferences, appid
+                    ))['effective']
+                else:
+                    preferences = getattr(self, '_pc_display_snapshot', None)
                 progress_state = card.get('progress_state') if isinstance(card, dict) else None
                 card = filter_card(card, preferences)
                 if isinstance(card, dict):
@@ -881,11 +886,12 @@ class Backend:
             async def get_card_fields(self, appid, name=''):
                 card = await super().get_card(appid, name)
                 _be = getattr(self, '_pc_backend', None)
-                preferences = (
-                    _be.preferences.get_card_preferences(appid)['effective']
-                    if _be is not None and hasattr(_be, 'preferences')
-                    else getattr(self, '_pc_display_snapshot', None)
-                )
+                if _be is not None and hasattr(_be, 'preferences'):
+                    preferences = (await asyncio.get_running_loop().run_in_executor(
+                        None, _be.preferences.get_card_preferences, appid
+                    ))['effective']
+                else:
+                    preferences = getattr(self, '_pc_display_snapshot', None)
                 return card_fields(card, preferences)
 
             async def ensure_blank_movie(self):
