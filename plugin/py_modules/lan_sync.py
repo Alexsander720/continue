@@ -29,7 +29,6 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
-import io
 import ipaddress
 import json
 import math
@@ -38,11 +37,11 @@ import re
 import secrets
 import socket
 import struct
+import sys
 import threading
 import time
 import urllib.error
 import urllib.request
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple, Union
 
@@ -220,25 +219,6 @@ def _server_proof(k_s2c: bytes, server_nonce: str, client_nonce: str, sha256_hex
     return hmac.new(k_s2c, msg, "sha256").hexdigest()
 
 
-class _DeadlineRawIO(io.RawIOBase):
-    """Raw socket reader enforcing a strict total wall-clock request deadline (defeats drip-feed)."""
-
-    def __init__(self, sock: socket.socket, deadline: float, per_read_timeout: float) -> None:
-        self._sock = sock
-        self._deadline = deadline
-        self._per_read = per_read_timeout
-
-    def readable(self) -> bool:
-        return True
-
-    def readinto(self, b) -> int:
-        rem = self._deadline - time.monotonic()
-        if rem <= 0:
-            raise socket.timeout("request deadline exceeded")
-        self._sock.settimeout(min(self._per_read, max(0.01, rem)))
-        return self._sock.recv_into(b)
-
-
 class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         raise urllib.error.HTTPError(req.full_url, code, "Redirects blocked", headers, fp)
@@ -261,6 +241,140 @@ def _read_limited(resp, limit: int) -> bytes:
             raise ValueError("payload_too_large")
         chunks.append(chunk)
     return b"".join(chunks)
+
+
+_HTTP_STATUS = {
+    200: "OK",
+    400: "Bad Request",
+    403: "Forbidden",
+    404: "Not Found",
+    409: "Conflict",
+    501: "Not Implemented",
+}
+_HTTP_HEADER_NAME = re.compile(r"^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
+
+
+def _read_socket_line(conn: socket.socket, deadline: float, per_read_timeout: float, limit: int) -> bytes:
+    """Read one CRLF-terminated HTTP line under the request-wide deadline."""
+    line = bytearray()
+    while len(line) <= limit:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise socket.timeout("request deadline exceeded")
+        conn.settimeout(min(per_read_timeout, max(0.01, remaining)))
+        chunk = conn.recv(1)
+        if not chunk:
+            if not line:
+                return b""
+            raise ValueError("truncated_http_line")
+        line.extend(chunk)
+        if chunk == b"\n":
+            if not line.endswith(b"\r\n"):
+                raise ValueError("invalid_http_line")
+            return bytes(line[:-2])
+    raise ValueError("http_line_too_long")
+
+
+def _read_http_request(conn: socket.socket, deadline: float, per_read_timeout: float):
+    request_line = _read_socket_line(conn, deadline, per_read_timeout, 8192)
+    if not request_line:
+        return None
+    try:
+        parts = request_line.decode("iso-8859-1").split()
+    except UnicodeDecodeError:
+        raise ValueError("invalid_request_line")
+    if len(parts) != 3 or parts[2] not in ("HTTP/1.0", "HTTP/1.1"):
+        raise ValueError("invalid_request_line")
+    method, path, version = parts
+    headers = {}
+    total = 0
+    while True:
+        line = _read_socket_line(conn, deadline, per_read_timeout, 8192)
+        total += len(line) + 2
+        if total > 16384:
+            raise ValueError("http_headers_too_large")
+        if line == b"":
+            break
+        if line[:1] in (b" ", b"\t") or b":" not in line:
+            raise ValueError("invalid_http_header")
+        raw_name, raw_value = line.split(b":", 1)
+        name = raw_name.decode("ascii", errors="strict")
+        if not _HTTP_HEADER_NAME.fullmatch(name):
+            raise ValueError("invalid_http_header")
+        value = raw_value.decode("iso-8859-1").strip(" \t")
+        headers.setdefault(name.lower(), []).append(value)
+    return method.upper(), path, version, headers
+
+
+def _send_json_response(conn: socket.socket, code: int, payload: Dict[str, Any]) -> None:
+    raw = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    now = time.gmtime()
+    weekday = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")[now.tm_wday]
+    month = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")[now.tm_mon - 1]
+    date = f"{weekday}, {now.tm_mday:02d} {month} {now.tm_year:04d} {now.tm_hour:02d}:{now.tm_min:02d}:{now.tm_sec:02d} GMT"
+    headers = (
+        f"HTTP/1.1 {code} {_HTTP_STATUS[code]}\r\n"
+        f"Server: BaseHTTP/0.6 Python/{sys.version.split()[0]}\r\n"
+        f"Date: {date}\r\n"
+        "Content-Type: application/json; charset=utf-8\r\n"
+        f"Content-Length: {len(raw)}\r\n"
+        "Cache-Control: no-store\r\n"
+        "Connection: close\r\n"
+        "\r\n"
+    ).encode("ascii")
+    conn.sendall(headers + raw)
+
+
+class _LanHTTPServer:
+    """Small IPv4 accept loop replacing Decky's unavailable http.server/socketserver."""
+
+    def __init__(self, address, handler, request_timeout):
+        self._handler = handler
+        # Keep the timeout visible for diagnostics/tests that used the old handler class.
+        self.RequestHandlerClass = type("_LanRequestHandler", (), {"timeout": request_timeout})
+        self._stopping = threading.Event()
+        self._socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            self._socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            self._socket.bind(address)
+            self._socket.listen(64)
+            self._socket.settimeout(0.2)
+        except Exception:
+            self._socket.close()
+            raise
+        self.server_port = int(self._socket.getsockname()[1])
+
+    def serve_forever(self, poll_interval=0.05):
+        while not self._stopping.is_set():
+            try:
+                conn, peer = self._socket.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            threading.Thread(target=self._serve_one, args=(conn, peer),
+                             name="continue-lan-client", daemon=True).start()
+
+    def _serve_one(self, conn, peer):
+        try:
+            self._handler(conn, peer)
+        except (OSError, ValueError):
+            pass
+        finally:
+            try:
+                conn.close()
+            except OSError:
+                pass
+
+    def shutdown(self):
+        self._stopping.set()
+
+    def server_close(self):
+        self._stopping.set()
+        try:
+            self._socket.close()
+        except OSError:
+            pass
 
 
 class LanShareSession:
@@ -312,103 +426,98 @@ class LanShareSession:
 
         session = self
 
-        class _Handler(BaseHTTPRequestHandler):
-            protocol_version = "HTTP/1.1"
-            timeout = min(SOCKET_READ_TIMEOUT_SECONDS, session.request_deadline)
+        def _handle_client(conn: socket.socket, client_address) -> None:
+            deadline = time.monotonic() + session.request_deadline
+            per_read_timeout = min(SOCKET_READ_TIMEOUT_SECONDS, session.request_deadline)
+            try:
+                request = _read_http_request(conn, deadline, per_read_timeout)
+            except ValueError:
+                _send_json_response(conn, 400, {"ok": False, "error": "bad_request"})
+                return
+            except OSError:
+                return
+            if request is None:
+                return
+            method, request_path, _version, headers = request
 
-            def setup(self):
-                self._req_deadline = time.monotonic() + session.request_deadline
-                self.request.settimeout(self.timeout)
-                self.connection = self.request
-                self.rfile = io.BufferedReader(_DeadlineRawIO(self.connection, self._req_deadline, self.timeout), buffer_size=4096)
-                self.wfile = self.connection.makefile("wb", self.wbufsize)
+            client_ip = client_address[0] if client_address else ""
+            if (not _is_lan_ipv4(client_ip)
+                    or any(value for value in headers.get("origin", ()))
+                    or any(value.lower() == "cross-site" for value in headers.get("sec-fetch-site", ()))):
+                _send_json_response(conn, 403, {"ok": False, "error": "forbidden"})
+                return
 
-            def log_message(self, fmt, *args):
-                pass
-
-            def _send_json(self, code: int, payload: Dict[str, Any]) -> None:
-                raw = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
-                self.send_response(code)
-                self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.send_header("Content-Length", str(len(raw)))
-                self.send_header("Cache-Control", "no-store")
-                self.send_header("Connection", "close")
-                self.end_headers()
-                self.wfile.write(raw)
-
-            def _check_peer(self) -> bool:
-                client_ip = self.client_address[0] if self.client_address else ""
-                if not _is_lan_ipv4(client_ip):
-                    self._send_json(403, {"ok": False, "error": "forbidden"})
-                    return False
-                if self.headers.get("Origin") or self.headers.get("Sec-Fetch-Site") == "cross-site":
-                    self._send_json(403, {"ok": False, "error": "forbidden"})
-                    return False
-                return True
-
-            def do_GET(self):
-                if not self._check_peer():
-                    return
-                if self.path != "/continue-lan/v2/challenge":
-                    self._send_json(404, {"ok": False, "error": "not_found"})
+            if method == "GET":
+                if request_path != "/continue-lan/v2/challenge":
+                    _send_json_response(conn, 404, {"ok": False, "error": "not_found"})
                     return
                 challenge, err = session._issue_challenge()
                 if err or challenge is None:
-                    self._send_json(403, {"ok": False, "error": err or "expired"})
+                    _send_json_response(conn, 403, {"ok": False, "error": err or "expired"})
                     return
                 nonce, dh_pub_hex = challenge
-                self._send_json(200, {"ok": True, "protocol": PROTOCOL, "nonce": nonce, "dh_pub": dh_pub_hex})
+                _send_json_response(conn, 200, {
+                    "ok": True, "protocol": PROTOCOL, "nonce": nonce, "dh_pub": dh_pub_hex,
+                })
+                return
+            if method != "POST":
+                _send_json_response(conn, 501, {"ok": False, "error": "not_implemented"})
+                return
+            if request_path != "/continue-lan/v2/profile":
+                _send_json_response(conn, 404, {"ok": False, "error": "not_found"})
+                return
 
-            def do_POST(self):
-                if not self._check_peer():
-                    return
-                if self.path != "/continue-lan/v2/profile":
-                    self._send_json(404, {"ok": False, "error": "not_found"})
-                    return
-                try:
-                    length = int(self.headers.get("Content-Length", "0"))
-                except ValueError:
-                    self._send_json(400, {"ok": False, "error": "bad_request"})
-                    return
-                if length <= 0 or length > MAX_REQUEST_BYTES:
-                    self._send_json(400, {"ok": False, "error": "bad_request"})
-                    return
-                try:
-                    chunks = []
-                    remaining = length
-                    while remaining > 0:
-                        if time.monotonic() >= self._req_deadline:
-                            raise socket.timeout("request deadline exceeded")
-                        piece = self.rfile.read(min(remaining, 4096))
-                        if not piece:
-                            raise ValueError("truncated_body")
-                        chunks.append(piece)
-                        remaining -= len(piece)
-                    body = json.loads(b"".join(chunks).decode("utf-8"))
-                except (OSError, UnicodeDecodeError, ValueError):
-                    self._send_json(400, {"ok": False, "error": "bad_request"})
-                    return
-                if not isinstance(body, dict):
-                    self._send_json(400, {"ok": False, "error": "bad_request"})
-                    return
-                nonce = body.get("nonce")
-                client_nonce = body.get("client_nonce")
-                client_dh_pub = body.get("dh_pub")
-                proof = body.get("proof")
-                preview = bool(body.get("preview", True))
-                exp_sha = body.get("expected_sha256")
-                code, reply, close_after = session._verify_and_serve(
-                    nonce, client_nonce, client_dh_pub, proof, preview, exp_sha
-                )
-                self._send_json(code, reply)
-                if close_after:
-                    threading.Thread(target=session._delayed_close, daemon=True).start()
+            lengths = headers.get("content-length", ())
+            try:
+                if "transfer-encoding" in headers or len(lengths) > 1:
+                    raise ValueError("ambiguous body length")
+                raw_length = lengths[0] if lengths else "0"
+                if not re.fullmatch(r"[0-9]+", raw_length):
+                    raise ValueError("invalid body length")
+                length = int(raw_length)
+            except ValueError:
+                _send_json_response(conn, 400, {"ok": False, "error": "bad_request"})
+                return
+            if length <= 0 or length > MAX_REQUEST_BYTES:
+                _send_json_response(conn, 400, {"ok": False, "error": "bad_request"})
+                return
+            try:
+                chunks = []
+                remaining = length
+                while remaining > 0:
+                    time_left = deadline - time.monotonic()
+                    if time_left <= 0:
+                        raise socket.timeout("request deadline exceeded")
+                    conn.settimeout(min(per_read_timeout, max(0.01, time_left)))
+                    piece = conn.recv(min(remaining, 4096))
+                    if not piece:
+                        raise ValueError("truncated_body")
+                    chunks.append(piece)
+                    remaining -= len(piece)
+                body = json.loads(b"".join(chunks).decode("utf-8"))
+            except (OSError, UnicodeDecodeError, ValueError):
+                _send_json_response(conn, 400, {"ok": False, "error": "bad_request"})
+                return
+            if not isinstance(body, dict):
+                _send_json_response(conn, 400, {"ok": False, "error": "bad_request"})
+                return
+            nonce = body.get("nonce")
+            client_nonce = body.get("client_nonce")
+            client_dh_pub = body.get("dh_pub")
+            proof = body.get("proof")
+            preview = bool(body.get("preview", True))
+            exp_sha = body.get("expected_sha256")
+            code, reply, close_after = session._verify_and_serve(
+                nonce, client_nonce, client_dh_pub, proof, preview, exp_sha
+            )
+            _send_json_response(conn, code, reply)
+            if close_after:
+                threading.Thread(target=session._delayed_close, daemon=True).start()
 
-        class _LanHTTPServer(ThreadingHTTPServer):
-            request_queue_size = 64
-
-        self._server = _LanHTTPServer((bind_host, 0), _Handler)
-        self._server.daemon_threads = True
+        self._server = _LanHTTPServer(
+            (bind_host, 0), _handle_client,
+            min(SOCKET_READ_TIMEOUT_SECONDS, self.request_deadline),
+        )
         self.port = int(self._server.server_port)
         self._bind_host = bind_host
         self._explicit_display_host = display_host

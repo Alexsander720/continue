@@ -6,7 +6,7 @@ Polaris IDs are case-sensitive. Wavu's API window is inclusive at ``before``.
 from __future__ import annotations
 
 from datetime import datetime
-from html.parser import HTMLParser
+import html as _html
 import json
 import math
 import os
@@ -18,6 +18,11 @@ import time
 import urllib.parse
 import urllib.request
 import zlib
+
+try:
+    from html.parser import HTMLParser as _HTMLParser
+except ImportError:  # Decky's frozen Python omits html.parser.
+    _HTMLParser = None
 
 BASE_URL = "https://wank.wavu.wiki"
 MAX_AGE_S = 1800
@@ -110,7 +115,89 @@ def fetch_url(url, max_bytes, timeout=TIMEOUT_S):
         return payload
 
 
-class _ProfileHTML(HTMLParser):
+if _HTMLParser is None:
+    class _HTMLParser:
+        """Small tolerant fallback for the limited profile markup we consume."""
+        _ATTR = re.compile(r"([^\s=/>]+)(?:\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+)))?")
+        _TAG_NAME = re.compile(r"^\s*([A-Za-z][\w:-]*)")
+
+        def __init__(self, convert_charrefs=True):
+            self._raw_tag = None
+
+        @staticmethod
+        def _tag_end(data, start):
+            quote = None
+            for index in range(start, len(data)):
+                char = data[index]
+                if quote:
+                    if char == quote:
+                        quote = None
+                elif char in ("'", '\"'):
+                    quote = char
+                elif char == ">":
+                    return index
+            return -1
+
+        def _start(self, body, self_closing=False):
+            match = self._TAG_NAME.match(body)
+            if not match:
+                return False
+            tag = match.group(1).lower()
+            attrs = []
+            for attr in self._ATTR.finditer(body, match.end()):
+                name = attr.group(1).lower()
+                value = next((part for part in attr.groups()[1:] if part is not None), None)
+                attrs.append((name, _html.unescape(value) if value is not None else None))
+            self.handle_starttag(tag, attrs)
+            if tag in ("script", "style") and not self_closing:
+                self._raw_tag = tag
+            if self_closing:
+                self.handle_endtag(tag)
+            return True
+
+        def feed(self, data):
+            index = 0
+            while index < len(data):
+                if self._raw_tag:
+                    closing = re.search(r"</\s*" + re.escape(self._raw_tag) + r"\s*[^>]*>", data[index:], re.I)
+                    if closing is None:
+                        return
+                    index += closing.start()
+                if data.startswith("<!--", index):
+                    end = data.find("-->", index + 4)
+                    index = len(data) if end < 0 else end + 3
+                    continue
+                if data[index] != "<":
+                    end = data.find("<", index)
+                    if end < 0:
+                        end = len(data)
+                    self.handle_data(_html.unescape(data[index:end]))
+                    index = end
+                    continue
+                end = self._tag_end(data, index + 1)
+                if end < 0:
+                    self.handle_data("<")
+                    index += 1
+                    continue
+                token = data[index + 1:end]
+                index = end + 1
+                if token.startswith(("!", "?")):
+                    continue
+                if token.startswith("/"):
+                    match = self._TAG_NAME.match(token[1:])
+                    if match:
+                        tag = match.group(1).lower()
+                        self.handle_endtag(tag)
+                        if tag == self._raw_tag:
+                            self._raw_tag = None
+                    continue
+                self_closing = token.rstrip().endswith("/")
+                if self_closing:
+                    token = token.rstrip()[:-1]
+                self._start(token, self_closing)
+
+
+class _ProfileHTML(_HTMLParser):
     """Extract table cells and replay timestamps; ignore scripts and names."""
     def __init__(self):
         super().__init__(convert_charrefs=True)

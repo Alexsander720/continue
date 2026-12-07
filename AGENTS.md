@@ -106,6 +106,8 @@ It runs your reader on every stage and checks mechanically:
 - **Downloaded saves only.** No executables, trainers or scripts from the internet.
 - Do not edit shared code (`ddsaves/_common.py`, `plugin/`, `pc/`) in a game PR. Propose such changes separately.
 
+Decky's embedded Python lacks `html.parser`, `http.server`, `socketserver`, `xml.etree`, `xml.dom` — never import them in `plugin/` code; `tests/test_decky_stdlib_guard.py` enforces this.
+
 ## Icons
 
 Continue? icons are flat white silhouettes on transparency, one subject per icon, no background, no text:
