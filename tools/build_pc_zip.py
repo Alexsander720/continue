@@ -134,7 +134,7 @@ def build(root: Path, version: str, candidate: str = "") -> tuple[Path, Path]:
         entries["Continue/NOTICE.md"] = (root / notice_name).read_bytes()
         entries["Continue/plugin/LICENSE"] = entries["Continue/LICENSE"]
         entries["Continue/plugin/NOTICE.md"] = entries["Continue/NOTICE.md"]
-        entries["Continue/setup.cmd"] = b'@echo off\ncall "%~dp0pc\\setup.cmd"\n'
+        entries["Continue/setup.cmd"] = b'@echo off\ncall "%~dp0pc\\setup.cmd" %*\n'
 
         # 4. Docs
         for name in ("install-pc.md", "install-pc.ru.md", "install-pc.uk.md", "install-linux.md", "add-a-game.md", "community-readers.md", "pc-first-start.md", "pc-first-start.ru.md", "pc-first-start.uk.md"):

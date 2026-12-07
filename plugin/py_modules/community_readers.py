@@ -3,6 +3,7 @@
 All paths originate in a fixed root registry. Invalid definitions/saves fail closed.
 Community values are observations, never automatically marked as proven fields.
 """
+import base64
 import configparser
 import json
 import os
@@ -95,17 +96,27 @@ def _read_file(path, limit):
             create.restype = wintypes.HANDLE
             close = kernel.CloseHandle
             close.argtypes = [wintypes.HANDLE]
-            # No FILE_SHARE_DELETE: parents cannot be renamed or replaced while pinned.
+            # No FILE_SHARE_DELETE on parent dirs: parents cannot be renamed/replaced while pinned.
+            # On the leaf file itself, allow FILE_SHARE_DELETE (7) and omit FILE_FLAG_OPEN_REPARSE_POINT
+            # so OneDrive cloud-only placeholders hydrate cleanly and game saves aren't blocked.
             for component in (*reversed(path.parents), path):
                 leaf = component == path
-                handle = create(str(component), 0x80000000 if leaf else 0, 3, None, 3,
-                                0x00200000 | 0x02000000, None)
+                handle = create(
+                    str(component),
+                    0x80000000 if leaf else 0,
+                    7 if leaf else 3,
+                    None,
+                    3,
+                    0x08000000 if leaf else (0x00200000 | 0x02000000),
+                    None,
+                )
                 if handle == wintypes.HANDLE(-1).value:
                     raise OSError('cannot open guarded file')
                 handles.append(handle)
                 if not _unlinked(component):
                     raise ValueError('linked path')
-            fd = msvcrt.open_osfhandle(handles.pop(), os.O_RDONLY | os.O_BINARY)
+            fd = msvcrt.open_osfhandle(handles[-1], os.O_RDONLY | os.O_BINARY)
+            handles.pop()
         else:
             fd = os.open(path.anchor, os.O_RDONLY | os.O_DIRECTORY)
             for index, component in enumerate(path.parts[1:]):
@@ -202,16 +213,43 @@ def _text(value):
     return value.get(os.environ.get('CONTINUE_LANG', 'en').lower(), value['en'])
 
 
+def _validate_slot_pattern(value):
+    if value is None:
+        return None
+    if not isinstance(value, str) or not 2 <= len(value) <= 128 or value.count('*') != 1:
+        raise ValueError('invalid slot_pattern')
+    if value.endswith((' ', '.')) or not re.fullmatch(r'[A-Za-z0-9_.*-]+', value):
+        raise ValueError('invalid slot_pattern')
+    prefix, suffix = value.split('*', 1)
+    if not prefix and not suffix:
+        raise ValueError('invalid slot_pattern')
+    for sample in (value.replace('*', ''), value.replace('*', '0')):
+        if re.fullmatch(r'(?i:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?', sample):
+            raise ValueError('invalid slot_pattern')
+    return value
+
+
 def _schema(spec):
-    if not isinstance(spec, dict) or set(spec) - {'version', 'format', 'root', 'path', 'place', 'objective', 'facts'}:
+    if not isinstance(spec, dict) or set(spec) - {
+        'version', 'format', 'root', 'path', 'place', 'objective', 'facts',
+        'slot_pattern', 'account_dir_wildcard',
+    }:
         raise ValueError('invalid definition')
-    if type(spec.get('version')) is not int or spec['version'] != 1 or spec.get('format') not in ('json', 'ini', 'xml', 'regex', 'gvas', 'sqlite'):
+    if type(spec.get('version')) is not int or spec['version'] != 1 or spec.get('format') not in (
+        'json', 'ini', 'xml', 'regex', 'gvas', 'sqlite', 'msgpack'
+    ):
         raise ValueError('unsupported definition')
     if spec.get('root') not in ROOTS:
         raise ValueError('unknown root')
     parts = _parts(spec.get('path'))
     if spec['root'] == 'proton' and parts[0] not in ('AppData', 'Documents', 'Saved Games'):
         raise ValueError('proton user data only')
+    if 'slot_pattern' in spec:
+        _validate_slot_pattern(spec['slot_pattern'])
+    if 'account_dir_wildcard' in spec and type(spec['account_dir_wildcard']) is not bool:
+        raise ValueError('invalid account_dir_wildcard')
+    if spec.get('account_dir_wildcard') and parts.count('YOUR_STEAM_ID') > 1:
+        raise ValueError('too many account wildcards')
     facts = spec.get('facts', [])
     if not isinstance(facts, list) or len(facts) > 32:
         raise ValueError('too many facts')
@@ -366,7 +404,10 @@ def _regex(pattern, text):
 
 def _xml(text):
     # Expat is independent of ElementTree on Decky's reduced Python runtime.
-    from xml.parsers import expat
+    try:
+        import pyexpat as expat
+    except ImportError:
+        from xml.parsers import expat
     parser = expat.ParserCreate()
     values, stack, chunks = {}, [], []
 
@@ -398,16 +439,21 @@ def _xml(text):
 
 def _decompress_bounded(content, limit):
     if content.startswith(b'\x1f\x8b'):
-        dc = zlib.decompressobj(16 + zlib.MAX_WBITS)
-        out = dc.decompress(content, limit + 1)
+        try:
+            dc = zlib.decompressobj(16 + zlib.MAX_WBITS)
+            out = dc.decompress(content, limit + 1)
+        except zlib.error as exc:
+            raise ValueError('corrupt gzip save') from exc
         if len(out) > limit or dc.unconsumed_tail:
             raise ValueError('decompressed save too large')
+        if not dc.eof:
+            raise ValueError('truncated gzip save')
         return out
     if len(content) >= 6 and content[0] == 0x78 and content[1] in (0x01, 0x5E, 0x9C, 0xDA):
         try:
             dc = zlib.decompressobj()
             out = dc.decompress(content, limit + 1)
-            if len(out) <= limit and not dc.unconsumed_tail and out:
+            if dc.eof and len(out) <= limit and not dc.unconsumed_tail and out:
                 return out
         except zlib.error:
             pass
@@ -420,19 +466,63 @@ def _decode_text(content):
     return content.decode('utf-8-sig', 'strict')
 
 
-def _read_sqlite_fields(content, paths):
+def _decode_json_bytes(content):
+    stripped = content.strip()
+    if 12 <= len(stripped) <= 2 * 1024 * 1024 and stripped.startswith((b'eyJ', b'W3s', b'eyB')):
+        try:
+            dec = base64.b64decode(stripped, validate=True)
+            if dec.lstrip().startswith((b'{', b'[')):
+                return json.loads(_decode_text(dec))
+        except (ValueError, UnicodeDecodeError):
+            pass
+    try:
+        return json.loads(_decode_text(content))
+    except (ValueError, UnicodeDecodeError):
+        if 16 <= len(content) <= 4 * 1024 * 1024:
+            idx = content[:128].find(b'{')
+            if idx > 0:
+                tail = content[idx:].rstrip(b'\x00 \t\r\n')
+                if tail.endswith(b'}'):
+                    return json.loads(tail.decode('utf-8', 'strict'))
+        raise
+
+
+def _read_sqlite_fields(content, paths, source_path=None):
     values = {}
     if not content.startswith(b'SQLite format 3\x00'):
         raise ValueError('not a sqlite database')
-    fd, tmp_name = tempfile.mkstemp(prefix='continue-cr-', suffix='.sqlite')
+    tmp_dir = tempfile.mkdtemp(prefix='continue-cr-')
+    tmp_db = Path(tmp_dir) / 'save.sqlite'
     try:
-        with os.fdopen(fd, 'wb') as fh:
-            fh.write(content)
-        conn = sqlite3.connect(f'file:{tmp_name}?mode=ro', uri=True, timeout=1.0)
+        tmp_db.write_bytes(content)
+        has_wal = False
+        if source_path is not None:
+            sp = Path(source_path)
+            for ext in ('-wal', '-shm'):
+                sidecar = sp.with_name(sp.name + ext)
+                try:
+                    if _unlinked(sidecar) and sidecar.is_file():
+                        sc_bytes, _ = _read_file(sidecar, MAX_SAVE)
+                        (Path(tmp_dir) / ('save.sqlite' + ext)).write_bytes(sc_bytes)
+                        if ext == '-wal' and sc_bytes:
+                            has_wal = True
+                except OSError:
+                    continue
+        uri = f'{tmp_db.as_uri()}?mode=ro' if not has_wal else tmp_db.as_posix()
+        conn = sqlite3.connect(uri, uri=(not has_wal), timeout=0.5)
         try:
+            deadline = time.monotonic() + 0.5
+            conn.set_progress_handler(lambda: 1 if time.monotonic() > deadline else 0, 1000)
+            try:
+                conn.execute('PRAGMA trusted_schema = OFF')
+                conn.execute('PRAGMA query_only = ON')
+            except sqlite3.Error:
+                pass
             cur = conn.cursor()
             for p in paths:
-                tbl, col = p.split('.')
+                if '.' not in p:
+                    continue
+                tbl, col = p.split('.', 1)
                 if not (re.fullmatch(r'[A-Za-z0-9_]+', tbl) and re.fullmatch(r'[A-Za-z0-9_]+', col)):
                     continue
                 try:
@@ -444,8 +534,13 @@ def _read_sqlite_fields(content, paths):
         finally:
             conn.close()
     finally:
+        for fn in ('save.sqlite-wal', 'save.sqlite-shm', 'save.sqlite'):
+            try:
+                (Path(tmp_dir) / fn).unlink(missing_ok=True)
+            except OSError:
+                pass
         try:
-            os.unlink(tmp_name)
+            os.rmdir(tmp_dir)
         except OSError:
             pass
     return values
@@ -459,20 +554,26 @@ def _card(spec, content, source, observed):
         from ddsaves import gvas
         parsed = gvas.unwrap((gvas.read(content) or {}).get('props') or {})
         text = ''
+    elif fmt == 'msgpack':
+        parsed = _common.msgpack_unpack(content)
+        if not isinstance(parsed, (dict, list)):
+            raise ValueError('invalid msgpack root')
+        text = ''
     elif fmt == 'sqlite':
         req_paths = [
             f.get('path') for f in ([spec.get('place'), spec.get('objective')] + list(spec.get('facts', [])))
             if isinstance(f, dict) and isinstance(f.get('path'), str)
         ]
-        parsed = _read_sqlite_fields(content, req_paths)
+        parsed = _read_sqlite_fields(content, req_paths, source_path=source)
+        text = ''
+    elif fmt == 'json':
+        parsed = _decode_json_bytes(content)
         text = ''
     else:
         text = _decode_text(content)
         if fmt == 'regex' and len(content) > MAX_REGEX_TEXT:
             raise ValueError('regex text too large')
-        if fmt == 'json':
-            parsed = json.loads(text)
-        elif fmt == 'ini':
+        if fmt == 'ini':
             parsed = configparser.ConfigParser(interpolation=None, strict=True)
             try:
                 parsed.read_string(text)
@@ -496,7 +597,12 @@ def _card(spec, content, source, observed):
             else:
                 raw = parsed
                 for part in path.split('.'):
-                    raw = raw[int(part)] if isinstance(raw, list) and part.isascii() and part.isdigit() else raw[part]
+                    if isinstance(raw, list) and part.isascii() and part.isdigit():
+                        raw = raw[int(part)]
+                    elif isinstance(raw, dict) and part not in raw and part.isascii() and part.isdigit() and int(part) in raw:
+                        raw = raw[int(part)]
+                    else:
+                        raw = raw[part]
         except (KeyError, IndexError, TypeError, ValueError):
             return None
         if raw is None or type(raw) not in (str, int, float, bool):
@@ -525,6 +631,77 @@ def _card(spec, content, source, observed):
                           'progress': {}, 'proven': [], 'unproven': []})
 
 
+def _expand_account_dirs(root, parts, wildcard):
+    if not wildcard or 'YOUR_STEAM_ID' not in parts:
+        return [root.joinpath(*parts)]
+    idx = parts.index('YOUR_STEAM_ID')
+    before, after = parts[:idx], parts[idx + 1:]
+    parent = root.joinpath(*before) if before else root
+    try:
+        if not _unlinked(parent) or not parent.is_dir():
+            return []
+        dirs = []
+        with os.scandir(parent) as it:
+            for count, entry in enumerate(it):
+                if count >= 64:
+                    break
+                if not re.fullmatch(r'[0-9]{1,20}', entry.name):
+                    continue
+                try:
+                    if not entry.is_dir(follow_symlinks=False):
+                        continue
+                    cand_dir = parent / entry.name
+                    if not _unlinked(cand_dir):
+                        continue
+                    mtime = entry.stat(follow_symlinks=False).st_mtime
+                except OSError:
+                    continue
+                dirs.append((mtime, cand_dir.joinpath(*after) if after else cand_dir))
+        dirs.sort(key=lambda item: item[0], reverse=True)
+        return [p for _, p in dirs[:16]]
+    except OSError:
+        return []
+
+
+def _expand_slot_files(target_path, slot_pattern):
+    if not slot_pattern:
+        return [target_path]
+    parent = target_path.parent
+    prefix, suffix = slot_pattern.split('*', 1)
+    icase = os.name == 'nt'
+    pfx = prefix.lower() if icase else prefix
+    sfx = suffix.lower() if icase else suffix
+    min_len = len(prefix) + len(suffix)
+    matches = []
+    try:
+        if _unlinked(parent) and parent.is_dir():
+            with os.scandir(parent) as it:
+                for count, entry in enumerate(it):
+                    if count >= 256:
+                        break
+                    name = entry.name
+                    cmp_name = name.lower() if icase else name
+                    if len(name) < min_len or not (cmp_name.startswith(pfx) and cmp_name.endswith(sfx)):
+                        continue
+                    try:
+                        if not entry.is_file(follow_symlinks=False):
+                            continue
+                        cand = parent / name
+                        if not _unlinked(cand):
+                            continue
+                        mtime = entry.stat(follow_symlinks=False).st_mtime
+                    except OSError:
+                        continue
+                    matches.append((mtime, cand))
+    except OSError:
+        pass
+    matches.sort(key=lambda item: item[0], reverse=True)
+    ordered = [p for _, p in matches[:4]]
+    if target_path not in ordered:
+        ordered.append(target_path)
+    return ordered
+
+
 def read(appid, data_dir):
     """Return a validated raw save card or None; never run definition-supplied code."""
     try:
@@ -533,16 +710,20 @@ def read(appid, data_dir):
         content, _ = _read_file(definition, MAX_SPEC)
         spec = json.loads(content.decode('utf-8-sig'))
         parts = _schema(spec)
+        acct_wc = bool(spec.get('account_dir_wildcard'))
+        slot_pat = spec.get('slot_pattern')
+        limit = MAX_REGEX_TEXT if spec['format'] == 'regex' else MAX_SAVE
         for root in _roots(appid, spec['root']):
-            path = root.joinpath(*parts)
-            try:
-                content, observed = _read_file(path, MAX_REGEX_TEXT if spec['format'] == 'regex' else MAX_SAVE)
-                result = _card(spec, content, path, observed)
-                if result:
-                    return result
-            except (OSError, ValueError, RecursionError, configparser.Error):
-                continue
-    except (OSError, ValueError, TypeError, RecursionError, configparser.Error, re.error):
+            for target_path in _expand_account_dirs(root, parts, acct_wc):
+                for path in _expand_slot_files(target_path, slot_pat):
+                    try:
+                        content, observed = _read_file(path, limit)
+                        result = _card(spec, content, path, observed)
+                        if result:
+                            return result
+                    except (OSError, ValueError, TypeError, zlib.error, RecursionError, configparser.Error):
+                        continue
+    except (OSError, ValueError, TypeError, zlib.error, RecursionError, configparser.Error, re.error):
         pass
     return None
 
@@ -600,23 +781,24 @@ def import_reader_spec(data_dir, appid, spec):
 
 
 def import_reader_from_downloads(data_dir, appid, *, search_dirs=None):
-    """Find and install '<appid>.json' from Downloads/Desktop after strict schema + symlink validation."""
+    """Find and install 'continue-reader-<appid>.json' or '<appid>.json' from Downloads/Desktop after strict validation."""
     aid = app_id(appid)
     if search_dirs is not None:
         dirs = [Path(d) for d in search_dirs]
     else:
         import profile_sync
-        dirs = list(profile_sync._exchange_dirs())
-    fname = aid + '.json'
+        dirs = [Path(p) for _label, p in profile_sync.default_exchange_dirs()]
+    fnames = (f'continue-reader-{aid}.json', aid + '.json')
     candidates = []
     for folder in dirs:
-        try:
-            cand = Path(os.path.abspath(os.fspath(folder))) / fname
-            if not _unlinked(cand) or not cand.is_file():
+        for fname in fnames:
+            try:
+                cand = Path(os.path.abspath(os.fspath(folder))) / fname
+                if not _unlinked(cand) or not cand.is_file():
+                    continue
+                candidates.append((cand.stat().st_mtime, cand))
+            except OSError:
                 continue
-            candidates.append((cand.stat().st_mtime, cand))
-        except OSError:
-            continue
     candidates.sort(key=lambda item: -item[0])
     for _mtime, cand in candidates[:8]:
         try:

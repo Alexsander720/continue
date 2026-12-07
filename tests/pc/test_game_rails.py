@@ -79,6 +79,53 @@ def test_shared_native_button_and_image_lifecycle():
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def test_adaptive_game_visual_genre_deterministic_wcag_and_css_safety():
+    mod = load_visuals()
+    # Genre-matched moods (EN + Cyrillic + CJK)
+    horror = mod.adaptive_game_visual(900001, name='Nightmare Mansion', about={'genres': ['Horror', 'Action']})
+    scifi = mod.adaptive_game_visual(900002, name='Neon Station', about={'genres': ['Sci-Fi', 'Cyberpunk']})
+    rpg = mod.adaptive_game_visual(900003, name='Elder Blade', about={'genres': ['Ролевые игры']})
+    offline = mod.adaptive_game_visual(900004)
+    assert horror['mood'] == 'horror' and horror['adaptive'] is True
+    assert scifi['mood'] == 'scifi' and scifi['adaptive'] is True
+    assert rpg['mood'] == 'fantasy' and rpg['adaptive'] is True
+    assert offline['adaptive'] is True and offline == mod.adaptive_game_visual(900004)
+    # L3 word-boundary check: "Sports" / "starts here" must NOT misfire on "rts" -> tactical!
+    sports = mod.adaptive_game_visual(900005, name='Pro Tour', about={'genres': ['Sports'], 'short': 'Your career starts here.'})
+    assert sports['mood'] == 'action', sports
+    # Invalid appids fail closed
+    for bad in (0, -1, True, 'bad', 0x100000000):
+        assert mod.adaptive_game_visual(bad) == {}
+
+    # Verify EVERY adaptive palette accent has WCAG >= 5.0 contrast on #0b1016 AND gameAdaptiveCss rejects injection!
+    script = r"""
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const s=fs.readFileSync('plugin/dist/index.js','utf8');
+const c=vm.createContext({DFL:{appActionButtonClasses:{PlayButtonContainer:'p',ButtonChild:'c',ButtonText:'t'}}});
+vm.runInContext(s.slice(s.indexOf('// Shared game visuals start'),s.indexOf('// Shared game visuals end')),c);
+const palettes=JSON.parse(process.argv[1]);
+for(const p of palettes){
+  c.v=p;
+  assert(vm.runInContext('gameColorContrast(v.accent,"#0b1016")>=5.0',c),'low contrast '+p.accent);
+  const css=vm.runInContext('gameAdaptiveCss(v,900001,null)',c);
+  assert(css.includes('.gh-rule:not(.gh-has-rail)')&&css.includes(p.accent)&&css.includes(p.shade_rgb));
+}
+// Bespoke rail or palette must NEVER be overridden by gameAdaptiveCss
+assert.equal(vm.runInContext('gameAdaptiveCss({adaptive:true,accent:"#7cd4e8",rail:"data:image/png;base64,AA=="},108710,null)',c),'');
+assert.equal(vm.runInContext('gameAdaptiveCss({adaptive:true,accent:"#7cd4e8",palette:"courier-blue"},1850570,null)',c),'');
+// Malicious liveAccent or shade_rgb falls back cleanly (zero CSS injection)
+const safe=vm.runInContext('gameAdaptiveCss({adaptive:true,accent:"#7cd4e8",shade_rgb:"1,2,3;body{display:none}"},900001,"red;body{display:none}")',c);
+assert(!safe.includes('display:none')&&safe.includes('#7cd4e8')&&safe.includes('6,8,12'));
+console.log('ADAPTIVE_VISUALS_OK');
+"""
+    palettes = [
+        {'adaptive': True, 'accent': acc, 'shade_rgb': shade, 'mood': mood}
+        for mood, acc, shade, _ in mod._ADAPTIVE_PALETTES
+    ]
+    res = subprocess.run(['node', '-e', script, json.dumps(palettes)], cwd=ROOT, capture_output=True, text=True, encoding='utf-8')
+    assert res.returncode == 0 and 'ADAPTIVE_VISUALS_OK' in res.stdout, res.stdout + res.stderr
+
+
 def test_candidate_archives_exclude_backups_and_preserve_semver(tmp_path):
     spec = importlib.util.spec_from_file_location('rails_build_fixture', ROOT / 'tests/test_pc_build.py')
     fixture_module = importlib.util.module_from_spec(spec)

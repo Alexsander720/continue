@@ -4,9 +4,9 @@ Run Continue? without Decky in a Linux desktop session with Steam Big Picture. T
 
 Requires Bash, Python **3.10+**, and an ordinary desktop user account. A systemd user session is optional. No administrator privileges, pip packages or game launches are required.
 
-## Install from this checkout
+## Install from this checkout or PC package
 
-The already-published v0.1.7 ZIPs predate this installer. Use a complete source checkout containing `pc/install_linux.sh`, `plugin/`, `pc/`, and `plugin/dist/index.js`. Future PC packages also include the installer; extract the whole package before running it.
+The `v0.2.0` PC package (`continue-pc-0.2.0.zip`) and any complete source checkout include `pc/install_linux.sh`, `plugin/`, `pc/`, and `plugin/dist/index.js`. Extract the whole package before running it.
 
 From the repository/package root:
 

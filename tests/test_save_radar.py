@@ -439,6 +439,803 @@ class SaveRadarTests(unittest.TestCase):
 
             asyncio.run(_run())
 
+    def test_slot_pattern_account_wildcard_msgpack_prefixed_json_and_emulator_backup(self) -> None:
+        # 1. Binary-header-prefixed JSON (e.g. 16-byte header + UTF-8 JSON)
+        prefixed = b"\x01\x02\x03\x04SAVE\x00\x00\x00\x00\xde\xad\xbe\xef" + json.dumps(
+            {"zone": "Iron Coast", "level": 19, "gold": 1250}
+        ).encode("utf-8") + b"\x00\x00"
+        fmt_pj, f_pj = save_radar.extract_fields(Path("slot0.sav"), prefixed)
+        self.assertEqual(fmt_pj, "json")
+        self.assertEqual(f_pj["zone"], "Iron Coast")
+        self.assertEqual(f_pj["level"], 19)
+
+        # 2. MessagePack map save (fixmap of 3 keys: area, level, gold)
+        def _mp_str(s: str) -> bytes:
+            b = s.encode("utf-8")
+            return bytes([0xA0 | len(b)]) + b
+
+        mp_payload = (
+            b"\x83"
+            + _mp_str("area") + _mp_str("Moonlit Keep")
+            + _mp_str("level") + bytes([24])
+            + _mp_str("gold") + b"\xcd\x03\xe8"  # uint16 1000
+        )
+        fmt_mp, f_mp = save_radar.extract_fields(Path("meta_0.mp"), mp_payload)
+        self.assertEqual(fmt_mp, "msgpack")
+        self.assertEqual(f_mp["area"], "Moonlit Keep")
+        self.assertEqual(f_mp["level"], 24)
+        self.assertEqual(f_mp["gold"], 1000)
+
+        # 3. Auto-reader emits slot_pattern + account_dir_wildcard and works across Steam accounts & future slots!
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            data_dir = base / "data"
+            data_dir.mkdir()
+            ud = base / "userdata"
+            appid = 993344
+            acct_a = "12345678901234561"
+            slot_dir_a = ud / "11111" / str(appid) / "remote" / "RPG" / acct_a
+            slot_dir_a.mkdir(parents=True)
+            s1 = slot_dir_a / "SaveSlot1.json"
+            s2 = slot_dir_a / "SaveSlot2.json"
+            s1.write_text(json.dumps({"area": "Village", "level": 3, "gold": 80}), encoding="utf-8")
+            s2.write_text(json.dumps({"area": "Citadel", "level": 8, "gold": 420}), encoding="utf-8")
+            os.utime(s1, (1_760_000_000, 1_760_000_000))
+            os.utime(s2, (1_760_005_000, 1_760_005_000))
+
+            r = save_radar.observe_save_radar(data_dir, appid, extra_userdata=[ud], now=1_760_006_000)
+            self.assertTrue(r["auto_reader_ready"])
+            spec = save_radar.build_auto_reader_spec(data_dir, appid, for_share=True)
+            self.assertIsNotNone(spec)
+            self.assertEqual(spec.get("slot_pattern"), "SaveSlot*.json")
+            self.assertTrue(spec.get("account_dir_wildcard"))
+            self.assertIn("YOUR_STEAM_ID", spec["path"])
+            self.assertNotIn(acct_a, json.dumps(spec))
+
+            # Install that exact shared spec for a DIFFERENT user (different SteamID + newer SaveSlot9.json)!
+            base_b = base / "user_b"
+            data_b = base_b / "data"
+            data_b.mkdir(parents=True)
+            acct_b = "98765432109876542"
+            slot_dir_b = base_b / "userdata" / "22222" / str(appid) / "remote" / "RPG" / acct_b
+            slot_dir_b.mkdir(parents=True)
+            s9 = slot_dir_b / "SaveSlot9.json"
+            s9.write_text(json.dumps({"area": "Final Peak", "level": 42, "gold": 9999}), encoding="utf-8")
+            os.utime(s9, (1_770_000_000, 1_770_000_000))
+
+            imp = community_readers.import_reader_spec(data_b, appid, spec)
+            self.assertTrue(imp["ok"])
+            old_roots = _common.steam_roots
+            try:
+                _common.steam_roots = lambda: [base_b]
+                card_b = community_readers.read(appid, data_dir=data_b)
+            finally:
+                _common.steam_roots = old_roots
+            self.assertIsNotNone(card_b)
+            self.assertEqual(card_b["place"], "Final Peak")
+            fmap = {f["id"]: f["value"] for f in card_b["facts"]}
+            self.assertEqual(fmap.get("level"), "42")
+            self.assertEqual(fmap.get("gold"), "9999")
+
+            # Also verify msgpack community reader end-to-end
+            mp_appid = 993345
+            mp_dir = base_b / "userdata" / "22222" / str(mp_appid) / "remote"
+            mp_dir.mkdir(parents=True)
+            (mp_dir / "meta_0.mp").write_bytes(mp_payload)
+            mp_spec = {
+                "version": 1,
+                "format": "msgpack",
+                "root": "remote",
+                "path": "meta_0.mp",
+                "place": {"path": "area"},
+                "facts": [{"id": "level", "label": {"en": "Level"}, "path": "level"}],
+            }
+            self.assertTrue(community_readers.import_reader_spec(data_b, mp_appid, mp_spec)["ok"])
+            old_roots = _common.steam_roots
+            try:
+                _common.steam_roots = lambda: [base_b]
+                mp_card = community_readers.read(mp_appid, data_dir=data_b)
+            finally:
+                _common.steam_roots = old_roots
+            self.assertIsNotNone(mp_card)
+            self.assertEqual(mp_card["place"], "Moonlit Keep")
+            self.assertEqual(mp_card["facts"][0]["value"], "24")
+
+            # Reject unsafe slot_pattern & invalid account_dir_wildcard
+            for bad_pat in ("*", "../a*.sav", "a*b*.sav", "foo/bar*.sav", "CON*.sav", "a*.sav."):
+                with self.assertRaises(ValueError):
+                    community_readers._schema({**mp_spec, "slot_pattern": bad_pat})
+            with self.assertRaises(ValueError):
+                community_readers._schema({**mp_spec, "account_dir_wildcard": "yes"})
+
+            # 4. Non-Steam / Emulator Save Radar & Read-Only Backup ZIP
+            emu_root = base / "emu_rpcs3"
+            game_save = emu_root / "BLUS30001-AUTO"
+            game_save.mkdir(parents=True)
+            (game_save / "DATA.BIN").write_bytes(b"PS3_SAVE_DATA_MOCK")
+            out_emu = base / "emu_exports"
+            out_emu.mkdir()
+            sc_info = {"emulator": "rpcs3", "title_id": "BLUS30001", "display_name": "Demon Game"}
+            non_steam_id = 0x80001234
+            with mock.patch.dict(os.environ, {"CONTINUE_EMU_RPCS3_DIR": str(emu_root)}):
+                emu_radar = save_radar.observe_save_radar(
+                    data_dir, non_steam_id, extra_userdata=[], game_name="Demon Game", shortcut_info=sc_info
+                )
+                self.assertEqual(emu_radar.get("save_files_count"), 1)
+                self.assertTrue(emu_radar.get("backup_ready"))
+                emu_bk = save_radar.export_save_backup(
+                    data_dir, non_steam_id, extra_userdata=[], export_dir=out_emu,
+                    game_name="Demon Game", shortcut_info=sc_info,
+                )
+                self.assertTrue(emu_bk["ok"], emu_bk)
+                with zipfile.ZipFile(out_emu / emu_bk["filename"]) as zf:
+                    self.assertIn("saves/emu_rpcs3/BLUS30001-AUTO/DATA.BIN", zf.namelist())
+
+    def test_session_diff_seven_languages_and_store_privacy(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            data_dir = base / "data"
+            data_dir.mkdir()
+            ud = base / "userdata"
+            appid = 995511
+            acct_seg = "12345678901234568"
+            rem = ud / "12345678" / str(appid) / "remote" / "Game" / acct_seg
+            rem.mkdir(parents=True)
+            s = rem / "slot1.json"
+            t1 = 1_761_000_000
+            s.write_text(json.dumps({
+                "chapter": 1,
+                "location": "Ashwood",
+                "level": 4,
+                "PlayerStateRecord": {"Data": {"0": 11, "1": 22}, "CompTransform": {"Rotation": {"0": 1.0}}},
+            }), encoding="utf-8")
+            os.utime(s, (t1, t1))
+
+            r1 = save_radar.observe_save_radar(
+                data_dir, appid, extra_userdata=[ud], now=t1 + 100, playtime_minutes=120
+            )
+            self.assertEqual(r1["save_files_count"], 1)
+            # Local save_radar.json MUST mask numeric account segment and drop raw Data.0/CompTransform noise
+            store_raw = (data_dir / "save_radar.json").read_text(encoding="utf-8")
+            self.assertNotIn(acct_seg, store_raw)
+            self.assertIn("YOUR_STEAM_ID", store_raw)
+            self.assertNotIn("Data.0", store_raw)
+            self.assertNotIn("CompTransform", store_raw)
+
+            # Advance session: chapter 1->2, location Ashwood->Citadel, level 4->7, playtime +45 min
+            t2 = t1 + 3600
+            s.write_text(json.dumps({
+                "chapter": 2,
+                "location": "Citadel",
+                "level": 7,
+            }), encoding="utf-8")
+            os.utime(s, (t2, t2))
+
+            r2 = save_radar.observe_save_radar(
+                data_dir, appid, extra_userdata=[ud], now=t2 + 60, playtime_minutes=165
+            )
+            self.assertTrue(r2.get("session_diff_text"))
+            labels = r2.get("session_diff_labels") or {}
+            self.assertEqual(set(labels.keys()), set(community_readers.LANGS))
+            self.assertIn("Since last session:", labels["en"])
+            self.assertIn("1 → 2", labels["en"])
+            self.assertIn("+45m", labels["en"])
+            self.assertIn("С прошлой сессии:", labels["ru"])
+            self.assertIn("+45 мин", labels["ru"])
+            self.assertIn("З минулої сесії:", labels["uk"])
+            self.assertIn("+45 хв", labels["uk"])
+            self.assertIn("Seit letzter Sitzung:", labels["de"])
+            self.assertIn("Desde la última sesión:", labels["es"])
+            self.assertIn("Desde a última sessão:", labels["pt-br"])
+            self.assertIn("自上次游玩以来：", labels["zh-cn"])
+            self.assertNotIn(acct_seg, json.dumps(r2))
+
+            # Auto-reader spec still sets account_dir_wildcard=True even though rel_path was persisted masked!
+            spec = save_radar.build_auto_reader_spec(data_dir, appid)
+            self.assertIsNotNone(spec)
+            self.assertTrue(spec.get("account_dir_wildcard"))
+            self.assertIn("YOUR_STEAM_ID", spec["path"])
+            community_readers._schema(spec)
+
+    def test_steam_cloud_conflict_detection_readonly_and_no_false_positives(self) -> None:
+        import hashlib
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            data_dir = base / "data"
+            data_dir.mkdir()
+            ud = base / "userdata"
+            appid = 995522
+            app_dir = ud / "12345678" / str(appid)
+            rem = app_dir / "remote"
+            rem.mkdir(parents=True)
+
+            save_file = rem / "save0.json"
+            payload = json.dumps({"level": 10, "area": "Harbor"}).encode("utf-8")
+            save_file.write_bytes(payload)
+            sha1_hex = hashlib.sha1(payload).hexdigest()
+            t0 = 1_762_000_000
+            os.utime(save_file, (t0, t0))
+
+            def write_vdf(localtime: int, remotetime: int, syncstate: int, size: int, sha: str, extra: str = "") -> None:
+                vdf = (
+                    f'"{appid}"\n{{\n'
+                    f'    "save0.json"\n    {{\n'
+                    f'        "root" "0"\n'
+                    f'        "size" "{size}"\n'
+                    f'        "localtime" "{localtime}"\n'
+                    f'        "time" "{remotetime}"\n'
+                    f'        "remotetime" "{remotetime}"\n'
+                    f'        "sha" "{sha}"\n'
+                    f'        "syncstate" "{syncstate}"\n'
+                    f'    }}\n'
+                    f'{extra}}}\n'
+                )
+                (app_dir / "remotecache.vdf").write_text(vdf, encoding="utf-8")
+
+            # 1. Clean in-sync (15s upload latency like real Steam) -> NO conflict
+            write_vdf(t0, t0 + 15, 1, len(payload), sha1_hex)
+            st_before = (save_file.lstat().st_mtime_ns, save_file.lstat().st_size, hashlib.sha256(save_file.read_bytes()).hexdigest())
+            r_sync = save_radar.observe_save_radar(data_dir, appid, extra_userdata=[ud], now=t0 + 100)
+            self.assertNotIn("cloud_conflict", r_sync)
+
+            # 2. Timestamp-only touch with IDENTICAL SHA-1 -> NO false positive
+            os.utime(save_file, (t0 + 900, t0 + 900))
+            r_same_sha = save_radar.observe_save_radar(data_dir, appid, extra_userdata=[ud], now=t0 + 1000)
+            self.assertNotIn("cloud_conflict", r_same_sha)
+
+            # 3. Local save modified offline (newer + different bytes) -> local_newer
+            payload2 = json.dumps({"level": 12, "area": "Lighthouse"}).encode("utf-8")
+            save_file.write_bytes(payload2)
+            os.utime(save_file, (t0 + 1200, t0 + 1200))
+            r_loc = save_radar.observe_save_radar(data_dir, appid, extra_userdata=[ud], now=t0 + 1300)
+            cc_loc = r_loc.get("cloud_conflict")
+            self.assertIsNotNone(cc_loc)
+            self.assertEqual(cc_loc["state"], "local_newer")
+            self.assertEqual(set(cc_loc["texts"].keys()), set(community_readers.LANGS))
+
+            # 4a. Steam Cloud placeholder stub (syncstate=2, size=0 or zero sha) -> NO false positive!
+            os.utime(save_file, (t0, t0))
+            save_file.write_bytes(payload)
+            os.utime(save_file, (t0, t0))
+            write_vdf(t0, t0 + 3600, 2, 0, "0" * 40)
+            r_stub = save_radar.observe_save_radar(data_dir, appid, extra_userdata=[ud], now=t0 + 3700)
+            self.assertNotIn("cloud_conflict", r_stub)
+
+            # 4b. Cloud newer with real non-zero sha + size (syncstate=2) -> cloud_newer
+            write_vdf(t0, t0 + 3600, 2, len(payload), "a" * 40)
+            r_cld = save_radar.observe_save_radar(data_dir, appid, extra_userdata=[ud], now=t0 + 3700)
+            self.assertEqual((r_cld.get("cloud_conflict") or {}).get("state"), "cloud_newer")
+
+            # 5. Explicit Steam conflict (syncstate=4) -> conflict
+            write_vdf(t0, t0 + 3600, 4, len(payload), "0" * 40)
+            r_conf = save_radar.observe_save_radar(data_dir, appid, extra_userdata=[ud], now=t0 + 3700)
+            self.assertEqual((r_conf.get("cloud_conflict") or {}).get("state"), "conflict")
+
+            # Read-only invariant: save_file untouched after repeated conflict scans
+            st_after = (save_file.lstat().st_mtime_ns, save_file.lstat().st_size, hashlib.sha256(save_file.read_bytes()).hexdigest())
+            self.assertEqual(st_before, st_after)
+
+    def test_opus_adversarial_regressions_h1_m1_m6_l1_l9(self) -> None:
+        import base64
+        import gzip
+        import io
+        import time as _time
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            data_dir = base / "data"
+            data_dir.mkdir()
+            ud = base / "userdata"
+
+            # H1 + M2: SteamWorld Dig MUST NOT touch LocalAppData/Steam cookies; exact Documents/My Games keeps 'My Games/' prefix
+            fake_docs = base / "Documents"
+            (fake_docs / "My Games" / "SteamWorld Dig").mkdir(parents=True)
+            (fake_docs / "My Games" / "SteamWorld Dig" / "slot1.sav").write_text('{"level": 3, "area": "Mine"}', encoding="utf-8")
+            (fake_docs / "My Games" / "SteamWorld Dig" / "Cookies").write_text('{"secret": "nope"}', encoding="utf-8")
+            fake_la = base / "LocalAppData"
+            (fake_la / "Steam" / "config").mkdir(parents=True)
+            (fake_la / "Steam" / "config" / "loginusers.json").write_text('{"token": "secret"}', encoding="utf-8")
+            with mock.patch.object(_common, "documents_dirs", return_value=[fake_docs]), \
+                 mock.patch.dict(os.environ, {"LOCALAPPDATA": str(fake_la), "APPDATA": str(fake_la)}):
+                cands = save_radar.discover_save_files(996601, extra_userdata=[], game_name="SteamWorld Dig")
+                rels = [c["rel_path"] for c in cands]
+                self.assertEqual(rels, ["My Games/SteamWorld Dig/slot1.sav"])
+                self.assertEqual(cands[0]["community_root"], "documents")
+
+            # M1: base64 JSON, prefixed JSON, repeated XML tags, int-key msgpack agree between radar & reader; duplicate INI fails closed in BOTH!
+            b64_payload = base64.b64encode(b'{"level": 11, "zone": "Crypt"}')
+            pref_payload = b"\x01\x02\x03\x04\x00\x00\x00\x20" + b'{"level": 14, "zone": "Keep"}'
+            dup_ini = b"[Player]\nLevel=5\nLevel=8\nArea=Town\n"
+            self.assertEqual(save_radar.extract_fields(Path("dup.ini"), dup_ini)[1], {})
+            rep_xml = b"<save><level>1</level><level>9</level><zone>Harbor</zone></save>"
+            mp_int = b"\x82\xa5stats\x81\x05\x2a\xa4area\xa4Peak"
+            # Verify XML first-wins parity
+            _, xml_fields = save_radar.extract_fields(Path("s.xml"), rep_xml)
+            self.assertEqual(xml_fields["save.level"], 1)
+            for idx, (fmt, fname, raw_b, want_val, path_key) in enumerate([
+                ("json", "b64.sav", b64_payload, "11", "level"),
+                ("json", "pref.sav", pref_payload, "14", "level"),
+                ("xml", "rep.xml", rep_xml, "1", "save/level"),
+                ("msgpack", "mp.mpk", mp_int, "42", "stats.5"),
+            ]):
+                aid = 996610 + idx
+                rem = ud / "12345678" / str(aid) / "remote"
+                rem.mkdir(parents=True)
+                (rem / fname).write_bytes(raw_b)
+                spec = {
+                    "version": 1, "format": fmt, "root": "remote", "path": fname,
+                    "facts": [{"id": "val", "label": {"en": "Val"}, "path": path_key}],
+                }
+                self.assertTrue(community_readers.import_reader_spec(data_dir, aid, spec)["ok"])
+                old_roots = _common.steam_roots
+                try:
+                    _common.steam_roots = lambda: [base]
+                    card = community_readers.read(aid, data_dir=data_dir)
+                finally:
+                    _common.steam_roots = old_roots
+                self.assertIsNotNone(card, f"M1 failed for {fmt}/{fname}")
+                self.assertEqual(card["facts"][0]["value"], want_val)
+
+            # M3 + L4: Filename with embedded numeric ID masked; 1.json/2.json NEVER infers '*.json'
+            synth_id = "12345678901234567"
+            self.assertNotIn(synth_id, save_radar._mask_rel_path(f"Game/{synth_id}.sav"))
+            self.assertIsNone(save_radar._infer_slot_pattern(["1.json", "2.json"], "2.json"))
+            self.assertIsNone(save_radar._infer_slot_pattern([f"{synth_id}_slot1.sav", f"{synth_id}_slot2.sav"], f"{synth_id}_slot2.sav"))
+            self.assertFalse(save_radar._is_interesting_field(f"players.{synth_id}.level", 5))
+
+            # M4: Corrupt newest gzip slot falls through to valid older slot
+            aid_gz = 996620
+            rem_gz = ud / "12345678" / str(aid_gz) / "remote"
+            rem_gz.mkdir(parents=True)
+            good_slot = rem_gz / "slot1.json"
+            bad_slot = rem_gz / "slot2.json"
+            good_slot.write_bytes(gzip.compress(b'{"level": 19, "area": "Summit"}'))
+            bad_slot.write_bytes(b"\x1f\x8b\x08\x00CORRUPT_HALF_WRITTEN_GZIP")
+            os.utime(good_slot, (1_760_000_000, 1_760_000_000))
+            os.utime(bad_slot, (1_760_005_000, 1_760_005_000))
+            gz_spec = {
+                "version": 1, "format": "json", "root": "remote", "path": "slot1.json",
+                "slot_pattern": "slot*.json", "place": {"path": "area"},
+                "facts": [{"id": "level", "label": {"en": "Level"}, "path": "level"}],
+            }
+            self.assertTrue(community_readers.import_reader_spec(data_dir, aid_gz, gz_spec)["ok"])
+            old_roots = _common.steam_roots
+            try:
+                _common.steam_roots = lambda: [base]
+                card_gz = community_readers.read(aid_gz, data_dir=data_dir)
+            finally:
+                _common.steam_roots = old_roots
+            self.assertIsNotNone(card_gz)
+            self.assertEqual(card_gz["place"], "Summit")
+
+            # M5: export_auto_reader_file ('continue-reader-<appid>.json') round-trips through import_reader_from_downloads()!
+            dl_dir = base / "Downloads"
+            dl_dir.mkdir()
+            (dl_dir / "continue-reader-996621.json").write_text(json.dumps({
+                "version": 1, "format": "json", "root": "remote", "path": "save.json",
+                "facts": [{"id": "level", "label": {"en": "Level"}, "path": "level"}],
+            }), encoding="utf-8")
+            with mock.patch("profile_sync.default_exchange_dirs", return_value=[("Downloads", dl_dir)]):
+                imp = community_readers.import_reader_from_downloads(data_dir, 996621)
+                self.assertTrue(imp["ok"], imp)
+
+            # M6: SQLite WAL live value read + recursive CTE view aborts in <1.5s
+            aid_wal = 996622
+            rem_wal = ud / "12345678" / str(aid_wal) / "remote"
+            rem_wal.mkdir(parents=True)
+            wal_db = rem_wal / "wal.db"
+            c = sqlite3.connect(wal_db)
+            c.execute("PRAGMA journal_mode=WAL")
+            c.execute("CREATE TABLE hero (zone TEXT, level INT)")
+            c.execute("INSERT INTO hero VALUES ('WAL_LIVE', 33)")
+            c.execute("CREATE VIEW hang AS WITH RECURSIVE cnt(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM cnt) SELECT x FROM cnt")
+            c.commit()
+            try:
+                # Keep connection open so WAL has live uncommitted checkpoint data!
+                _, sr_wal = save_radar.extract_fields(wal_db, wal_db.read_bytes())
+                self.assertEqual(sr_wal.get("hero.zone"), "WAL_LIVE")
+                t0 = _time.monotonic()
+                vals_hang = community_readers._read_sqlite_fields(wal_db.read_bytes(), ["hang.x", "hero.zone"], source_path=wal_db)
+                self.assertLess(_time.monotonic() - t0, 2.0)
+                self.assertEqual(vals_hang.get("hero.zone"), "WAL_LIVE")
+            finally:
+                c.close()
+
+            # L1: 400-digit integer inside JSON object or array NEVER crashes radar
+            huge = "9" * 400
+            raw_huge = f'{{"level": 7, "big": {huge}, "arr": [{huge}, 5]}}'.encode("utf-8")
+            fmt_h, fields_h = save_radar.extract_fields(Path("huge.json"), raw_huge)
+            self.assertEqual(fmt_h, "json")
+            self.assertEqual(fields_h.get("level"), 7)
+            self.assertEqual(save_radar._filter_interesting(fields_h).get("level"), 7)
+
+            # L5: Nested ZIP inside ZIP stops at depth 1
+            inner_buf = io.BytesIO()
+            with zipfile.ZipFile(inner_buf, "w") as iz:
+                iz.writestr("deep.json", '{"level": 99}')
+            outer_buf = io.BytesIO()
+            with zipfile.ZipFile(outer_buf, "w") as oz:
+                oz.writestr("nested.json", inner_buf.getvalue())
+            _, nested_fields = save_radar.extract_fields(Path("outer.zip"), outer_buf.getvalue())
+            self.assertEqual(nested_fields, {})
+
+            # L9: Same-second backups get unique filenames instead of overwriting
+            bk_dir = base / "Backups"
+            bk_dir.mkdir()
+            b1 = save_radar.export_save_backup(data_dir, aid_gz, extra_userdata=[ud], export_dir=bk_dir, now=1_765_000_123)
+            b2 = save_radar.export_save_backup(data_dir, aid_gz, extra_userdata=[ud], export_dir=bk_dir, now=1_765_000_123)
+            self.assertTrue(b1["ok"] and b2["ok"])
+            self.assertNotEqual(b1["filename"], b2["filename"])
+            self.assertTrue((bk_dir / b1["filename"]).is_file() and (bk_dir / b2["filename"]).is_file())
+
+    def test_claude_0600_review_unsaved_gap_localization_where_summary_and_files_more(self) -> None:
+        """Regression test for Night-Watch 06:00 + 06:30 review items #1-#7."""
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            data_dir = base / "data"
+            data_dir.mkdir()
+            ud = base / "userdata"
+            appid = 2947440  # SILENT HILL f — has proven silent_hill_f.json localization table!
+            rem = ud / "12345678" / str(appid) / "remote"
+            rem.mkdir(parents=True)
+
+            # Create 10 save slots to verify save_files_more = 4 (10 - 6)
+            t_save = 1_758_000_000  # ~15 months before t_now
+            t_now = t_save + 15 * 30 * 86400
+            for idx in range(8):
+                p = rem / f"ExtraSlot{idx}.json"
+                p.write_text(json.dumps({"LocationName": "EntranceHall", "GameProgressTag": "Progress.Story.Ch01"}), encoding="utf-8")
+                os.utime(p, (t_save - 2000 + idx * 10, t_save - 2000 + idx * 10))
+            s_old = rem / "SaveSlot1.json"
+            s_old.write_text(json.dumps({"LocationName": "EntranceHall", "GameProgressTag": "Progress.Story.Ch01"}), encoding="utf-8")
+            os.utime(s_old, (t_save - 500, t_save - 500))
+            s_new = rem / "SaveSlot2.json"
+            s_new.write_text(json.dumps({"LocationName": "OldDistrict", "GameProgressTag": "Progress.Story.Ch01"}), encoding="utf-8")
+            os.utime(s_new, (t_save, t_save))
+
+            # #1: Save is 15 months older than last_played_ts -> MUST NOT emit fake clamped 1440 min!
+            with mock.patch.object(save_radar.steam_local_facts, "_resolve_userdata_dirs", return_value=[ud]):
+                with mock.patch.dict(os.environ, {"CONTINUE_LANG": "ru"}):
+                    r_old = save_radar.observe_save_radar(
+                        data_dir, appid, extra_userdata=[ud], last_played_ts=int(t_now - 3600), now=t_now
+                    )
+                self.assertNotIn("unsaved_play_minutes", r_old)
+                self.assertEqual(r_old["save_files_count"], 10)
+                self.assertEqual(len(r_old["save_files_preview"]), 6)
+                self.assertEqual(r_old["save_files_more"], 4)
+
+                # #3 & #6: Proven SILENT HILL f Russian names in diff & discovered_preview, NO "Локация " prefix, NO raw CamelCase!
+                self.assertEqual(r_old["session_diff_text"], "С прошлой сессии: Большой зал → Эбисугаока-хоммати")
+                self.assertEqual(r_old["session_diff_labels"]["en"], "Since last session: Grand Hall → Ebisugaoka-honmachi")
+                # Non-RU languages stay strictly Cyrillic-free (verified EN fallback matching reader header)
+                for non_cyr in ("en", "de", "es", "pt-br", "zh-cn"):
+                    self.assertIn("Grand Hall → Ebisugaoka-honmachi", r_old["session_diff_labels"][non_cyr])
+                    self.assertFalse(any("\u0400" <= ch <= "\u04ff" for ch in r_old["session_diff_labels"][non_cyr]))
+                prev0 = r_old["discovered_preview"][0]
+                self.assertEqual(prev0["before"], "Большой зал")
+                self.assertEqual(prev0["after"], "Эбисугаока-хоммати")
+
+                # Header "Where you left off" summary includes localized place + chapter + relative save time
+                self.assertIn("Эбисугаока-хоммати", r_old["where_summary"])
+                self.assertIn("Глава 1", r_old["where_summary"])
+                self.assertIn("15 мес. назад", r_old["where_summary"])
+                self.assertIn("Ebisugaoka-honmachi", r_old["where_summary_labels"]["en"])
+                self.assertIn("Chapter 1", r_old["where_summary_labels"]["en"])
+
+                # #1 positive check: real 45-min single-session gap AFTER save -> emits exact 45 (not clamped!)
+                r_real_gap = save_radar.observe_save_radar(
+                    data_dir, appid, extra_userdata=[ud], last_played_ts=t_save + 45 * 60, now=t_save + 50 * 60
+                )
+                self.assertEqual(r_real_gap.get("unsaved_play_minutes"), 45)
+
+                # #1 boundary check: 7-hour gap (>6h) -> suppressed (not clamped to 1440!)
+                r_over_6h = save_radar.observe_save_radar(
+                    data_dir, appid, extra_userdata=[ud], last_played_ts=t_save + 7 * 3600, now=t_save + 8 * 3600
+                )
+                self.assertNotIn("unsaved_play_minutes", r_over_6h)
+
+            # Universal CamelCase / snake_case humanizer for unknown game (no bundled table)
+            self.assertEqual(save_radar._humanize_value("EntranceHall", appid="9999999"), "Entrance Hall")
+            self.assertEqual(save_radar._humanize_value("Map_OldDistrict", appid="9999999"), "Old District")
+            self.assertEqual(save_radar._humanize_value("dark_shrine_02", appid="9999999"), "dark shrine 02")
+
+    def test_opus_d772be4e_concurrency_roots_and_edge_cases(self) -> None:
+        """Regression suite covering all 9 defects from Opus 5.5 Save Radar audit d772be4e."""
+        import gzip
+        from ddsaves import _engines
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            data_dir = base / "data"
+            data_dir.mkdir()
+            ud = base / "userdata"
+
+            # #1: Truncated gzip stream rejected via dc.eof in BOTH save_radar and community_readers
+            full_gz = gzip.compress(b'{"level": 12, "area": "OldDistrict"}')
+            trunc_gz = full_gz[:-10]
+            self.assertEqual(save_radar._unwrap_compressed(trunc_gz), b"")
+            self.assertEqual(save_radar.extract_fields(Path("trunc.sav"), trunc_gz)[1], {})
+            with self.assertRaises(ValueError):
+                community_readers._decompress_bounded(trunc_gz, 1024 * 1024)
+
+            # #4: Windows FILE_SHARE_DELETE allows rename-aside + replace (UE/Unity save pattern) & unlink while _open_regular holds handle!
+            live_save = base / "live_save.json"
+            bak_save = base / "live_save.json.bak"
+            tmp_save = base / "live_save.tmp"
+            live_save.write_text('{"level": 1}', encoding="utf-8")
+            tmp_save.write_text('{"level": 2}', encoding="utf-8")
+            with _engines._open_regular(live_save) as fd:
+                os.rename(live_save, bak_save)
+                os.replace(tmp_save, live_save)
+                data_old = os.read(fd, 1024)
+            self.assertEqual(data_old, b'{"level": 1}')
+            self.assertEqual(live_save.read_text(encoding="utf-8"), '{"level": 2}')
+
+            # #5: Timestamp in filename preserved; inline Steam64 masked & NOT falsely auto_reader_ready!
+            self.assertEqual(save_radar._mask_rel_path("autosave_1733500000.json", "YOUR_STEAM_ID"), "autosave_1733500000.json")
+            self.assertEqual(save_radar._mask_rel_path("76561198012345678_profile.json", "YOUR_STEAM_ID"), "YOUR_STEAM_ID_profile.json")
+            aid_inline = 997701
+            rem_in = ud / "12345678" / str(aid_inline) / "remote"
+            rem_in.mkdir(parents=True)
+            f_in = rem_in / "76561198012345678_profile.json"
+            f_in.write_text('{"level": 1, "area": "Camp"}', encoding="utf-8")
+            os.utime(f_in, (1_760_000_000, 1_760_000_000))
+            with mock.patch.object(save_radar.steam_local_facts, "_resolve_userdata_dirs", return_value=[ud]):
+                save_radar.observe_save_radar(data_dir, aid_inline, extra_userdata=[ud], now=1_760_000_100)
+                f_in.write_text('{"level": 2, "area": "Ruins"}', encoding="utf-8")
+                os.utime(f_in, (1_760_000_500, 1_760_000_500))
+                r_in = save_radar.observe_save_radar(data_dir, aid_inline, extra_userdata=[ud], now=1_760_000_600)
+                self.assertFalse(r_in.get("auto_reader_ready"))
+                self.assertIsNone(save_radar.build_auto_reader_spec(data_dir, aid_inline))
+
+            # #3: Locked/unreadable newest slot MUST NOT fall back to older slot and roll back progress!
+            aid_lock = 997702
+            rem_lk = ud / "12345678" / str(aid_lock) / "remote"
+            rem_lk.mkdir(parents=True)
+            old_slot = rem_lk / "slot1.json"
+            new_slot = rem_lk / "slot2.json"
+            old_slot.write_text('{"level": 3, "area": "Swamp"}', encoding="utf-8")
+            new_slot.write_text('{"level": 40, "area": "Citadel"}', encoding="utf-8")
+            os.utime(old_slot, (1_760_001_000, 1_760_001_000))
+            os.utime(new_slot, (1_760_002_000, 1_760_002_000))
+            with mock.patch.object(save_radar.steam_local_facts, "_resolve_userdata_dirs", return_value=[ud]):
+                r_ok = save_radar.observe_save_radar(data_dir, aid_lock, extra_userdata=[ud], now=1_760_002_100)
+                self.assertIn("Citadel", r_ok.get("where_summary", ""))
+                orig_stable = save_radar._read_stable_bytes
+                def _deny_newest(p, **kw):
+                    if Path(p).name == "slot2.json":
+                        return None
+                    return orig_stable(p, **kw)
+                with mock.patch.object(save_radar, "_read_stable_bytes", side_effect=_deny_newest):
+                    r_lk = save_radar.observe_save_radar(data_dir, aid_lock, extra_userdata=[ud], now=1_760_002_300)
+                self.assertNotIn("Citadel → Swamp", r_lk.get("session_diff_text", ""))
+                self.assertNotIn("40 → 3", r_lk.get("session_diff_text", ""))
+
+            # #7: Cross-slot character mixup (newer slot has lower level than older slot) suppresses fake regression diff!
+            aid_mix = 997703
+            rem_mx = ud / "12345678" / str(aid_mix) / "remote"
+            rem_mx.mkdir(parents=True)
+            s_hi = rem_mx / "char_main.json"
+            s_lo = rem_mx / "char_alt.json"
+            s_hi.write_text('{"level": 40, "area": "Citadel"}', encoding="utf-8")
+            s_lo.write_text('{"level": 2, "area": "TutorialCave"}', encoding="utf-8")
+            os.utime(s_hi, (1_760_001_000, 1_760_001_000))
+            os.utime(s_lo, (1_760_002_000, 1_760_002_000))
+            with mock.patch.object(save_radar.steam_local_facts, "_resolve_userdata_dirs", return_value=[ud]):
+                r_mx = save_radar.observe_save_radar(data_dir, aid_mix, extra_userdata=[ud], now=1_760_002_100)
+                self.assertTrue(r_mx.get("auto_reader_ready"))
+                self.assertNotIn("session_diff_text", r_mx)
+
+            # #6: Valve ERemoteStorageFileRoot table maps 5->SteamUserBaseStorage, 10->ProgramData, 11->Documents, 14/15/16->Linux
+            self.assertEqual(save_radar._STEAM_ROOT_TO_COMMUNITY.get(15), "linux_data")
+            self.assertEqual(save_radar._STEAM_ROOT_TO_COMMUNITY.get(11), "documents")
+            self.assertIsNone(save_radar._STEAM_ROOT_TO_COMMUNITY.get(5))
+            uid_dir = ud / "12345678"
+            (uid_dir / "997704").mkdir(parents=True)
+            r5 = save_radar._resolve_root_dirs(5, "997704", uid_dir)
+            self.assertEqual(r5, [uid_dir / "997704"])
+            fake_home = base / "linux_home"
+            (fake_home / ".local" / "share").mkdir(parents=True)
+            (fake_home / ".config").mkdir(parents=True)
+            with mock.patch.object(_common, "deck_home", return_value=fake_home), \
+                 mock.patch.dict(os.environ, {"XDG_DATA_HOME": "", "XDG_CONFIG_HOME": ""}):
+                self.assertIn(fake_home, save_radar._resolve_root_dirs(14, "997704", uid_dir))
+                self.assertIn(fake_home / ".local" / "share", save_radar._resolve_root_dirs(15, "997704", uid_dir))
+                self.assertIn(fake_home / ".config", save_radar._resolve_root_dirs(16, "997704", uid_dir))
+
+            # #9: Playtime delta persists even for binary saves!
+            aid_bin = 997705
+            rem_bn = ud / "12345678" / str(aid_bin) / "remote"
+            rem_bn.mkdir(parents=True)
+            bf = rem_bn / "save.bin"
+            bf.write_bytes(b"\x00\x01\x02\x03BINARY_ENCRYPTED_BLOB_1234567890")
+            os.utime(bf, (1_760_005_000, 1_760_005_000))
+            with mock.patch.object(save_radar.steam_local_facts, "_resolve_userdata_dirs", return_value=[ud]):
+                r_b1 = save_radar.observe_save_radar(data_dir, aid_bin, extra_userdata=[ud], playtime_minutes=100, now=1_760_005_100)
+                self.assertNotIn("session_diff_text", r_b1)
+                r_b2 = save_radar.observe_save_radar(data_dir, aid_bin, extra_userdata=[ud], playtime_minutes=160, now=1_760_006_100)
+                self.assertIn("+1h", (r_b2.get("session_diff_labels") or {}).get("en", ""))
+
+    def test_universal_ue_locres_reader_seven_languages_and_fallback(self) -> None:
+        """Universal read-only UE4/UE5 .locres parser resolves official strings for ANY GVAS game across all 7 langs."""
+        import struct
+
+        def _fstr(text: str) -> bytes:
+            if not text:
+                return struct.pack("<i", 0)
+            if text.isascii():
+                b = text.encode("utf-8") + b"\x00"
+                return struct.pack("<i", len(b)) + b
+            b = text.encode("utf-16-le") + b"\x00\x00"
+            return struct.pack("<i", -(len(b) // 2)) + b
+
+        def _build_locres(mapping: dict[str, str], version: int = 3) -> bytes:
+            strings = list(mapping.values())
+            keys = list(mapping.keys())
+            body = bytearray()
+            if version >= 2:
+                body += struct.pack("<I", len(keys))
+            body += struct.pack("<I", 1)  # 1 namespace
+            if version >= 2:
+                body += struct.pack("<I", 0)  # ns hash
+            body += _fstr("GameLoc")
+            body += struct.pack("<I", len(keys))
+            for idx, k in enumerate(keys):
+                if version >= 2:
+                    body += struct.pack("<I", idx)  # key hash
+                body += _fstr(k)
+                body += struct.pack("<I", idx)  # src hash
+                body += struct.pack("<I", idx)  # string table index
+            header_prefix_len = 16 + 1 + 8
+            string_offset = header_prefix_len + len(body)
+            str_tbl = bytearray()
+            str_tbl += struct.pack("<I", len(strings))
+            for s in strings:
+                str_tbl += _fstr(s)
+                if version >= 2:
+                    str_tbl += struct.pack("<I", 1)  # refcount
+            return save_radar._LOCRES_MAGIC + bytes([version]) + struct.pack("<q", string_offset) + bytes(body) + bytes(str_tbl)
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            aid = "998877"  # Arbitrary unknown UE5 game (no bundled ddsaves/data table!)
+            game_dir = base / "GenericUE5Game"
+            loc_base = game_dir / "MyUE5Proj" / "Content" / "Localization" / "Game"
+            for folder, val_a, val_b in [
+                ("en", "Sunken Vestibule", "Clockwork Tower"),
+                ("ru", "Затонувший вестибюль", "Часовая башня"),
+                ("uk", "Затонулий вестибюль", "Годинникова вежа"),
+                ("de", "Versunkenes Foyer", "Uhrturm"),
+                ("es", "Vestíbulo hundido", "Torre del reloj"),
+                ("pt-BR", "Vestíbulo Submerso", "Torre do Relógio"),
+                ("zh-Hans", "沉没前厅", "钟楼"),
+            ]:
+                ldir = loc_base / folder
+                ldir.mkdir(parents=True)
+                (ldir / "Game.locres").write_bytes(
+                    _build_locres({"Str_Loc_Fog_SunkenHall": val_a, "ClockTower": val_b})
+                )
+
+            with mock.patch.object(save_radar, "_steam_install_dirs", return_value=[game_dir]):
+                save_radar._UE_LOCRES_CACHE.clear()
+                self.assertEqual(save_radar._humanize_value("SunkenHall", appid=aid, lang_code="en"), "Sunken Vestibule")
+                self.assertEqual(save_radar._humanize_value("SunkenHall", appid=aid, lang_code="ru"), "Затонувший вестибюль")
+                self.assertEqual(save_radar._humanize_value("SunkenHall", appid=aid, lang_code="uk"), "Затонулий вестибюль")
+                self.assertEqual(save_radar._humanize_value("SunkenHall", appid=aid, lang_code="de"), "Versunkenes Foyer")
+                self.assertEqual(save_radar._humanize_value("SunkenHall", appid=aid, lang_code="es"), "Vestíbulo hundido")
+                self.assertEqual(save_radar._humanize_value("SunkenHall", appid=aid, lang_code="pt-br"), "Vestíbulo Submerso")
+                self.assertEqual(save_radar._humanize_value("SunkenHall", appid=aid, lang_code="zh-cn"), "沉没前厅")
+                self.assertEqual(save_radar._humanize_value("ClockTower", appid=aid, lang_code="ru"), "Часовая башня")
+                # Missing token falls back cleanly to CamelCase humanization (never invents translation!)
+                self.assertEqual(save_radar._humanize_value("HiddenSanctum", appid=aid, lang_code="ru"), "Hidden Sanctum")
+                # Corrupt/truncated .locres fails closed safely
+                self.assertEqual(save_radar._parse_ue_locres(save_radar._LOCRES_MAGIC + b"\x03\x00\x00"), {})
+
+    def test_ultra_adversarial_1fddcffd_regressions(self) -> None:
+        """Regression tests for all 8 HIGH/MEDIUM findings from adversarial diff audit 1fddcffd."""
+        import hashlib
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            data_dir = base / "data"
+            data_dir.mkdir()
+            ud = base / "userdata"
+
+            # #1: export_save_backup skips files exceeding 64 MiB total cap without failing 'save_in_use'
+            aid_cap = 998901
+            rem_cap = ud / "12345678" / str(aid_cap) / "remote"
+            rem_cap.mkdir(parents=True)
+            for idx in range(5):
+                (rem_cap / f"slot{idx}.bin").write_bytes(b"X" * (1024 * 64))
+            bk_dir = base / "Backups"
+            bk_dir.mkdir()
+            with mock.patch.object(save_radar.steam_local_facts, "_resolve_userdata_dirs", return_value=[ud]), \
+                 mock.patch.object(save_radar, "_MAX_BACKUP_TOTAL_BYTES", 200 * 1024):
+                res_bk = save_radar.export_save_backup(data_dir, aid_cap, extra_userdata=[ud], export_dir=bk_dir)
+                self.assertTrue(res_bk.get("ok"), res_bk)
+                self.assertEqual(res_bk["file_count"], 3)  # 3 * 64 KiB = 192 KiB <= 200 KiB cap; 4th & 5th skipped cleanly!
+
+            # #2: 'character.hp' MUST NOT match 'act' -> no hallucinated 'Chapter 85' & no false regression on HP drop
+            where_txt, _ = save_radar._build_where_summary(
+                {"character.hp": 85, "character.gold": 500, "location": "Citadel"},
+                [], appid="998902", last_saved_ts=1_760_000_000, now_ts=1_760_000_100, lang_code="en"
+            )
+            self.assertIn("Citadel", where_txt)
+            self.assertNotIn("Chapter", where_txt)
+
+            # #3: Integer stats (1 -> 2) MUST NEVER be translated by .locres 'Chapter_1' stripped keys
+            with mock.patch.object(save_radar, "_load_installed_ue_locres", return_value={"1": "The Awakening", "2": "Abyss"}):
+                self.assertEqual(save_radar._humanize_value(1, appid="998902", lang_code="en"), "1")
+                self.assertEqual(save_radar._humanize_value("2", appid="998902", lang_code="en"), "2")
+
+            # #4: _build_session_diff returns safely (no KeyError: 'en') when 'en' collapses equal while 'ru' differs
+            disc_collapse = [{
+                "key": "LocationName", "role": "place", "label": "Location",
+                "labels": {"en": "Location", "ru": "Локация"},
+                "before": "ZoneA", "after": "ZoneB",
+            }]
+            fake_tbl = {"ZoneA": {"en": "Same Hall", "ru": "Зал А"}, "ZoneB": {"en": "Same Hall", "ru": "Зал Б"}}
+            with mock.patch.object(save_radar, "_load_game_loc_table", return_value=fake_tbl), \
+                 mock.patch.object(save_radar, "_load_installed_ue_locres", return_value={}):
+                t_en, _, _ = save_radar._build_session_diff(disc_collapse, lang_code="en", appid="998903")
+                self.assertEqual(t_en, "")
+                t_ru, _, _ = save_radar._build_session_diff(disc_collapse, lang_code="ru", appid="998903")
+                self.assertIn("Зал А → Зал Б", t_ru)
+
+            # #5: newest_unreadable MUST honor persisted diff_reliable=False
+            aid_unr = 998904
+            rem_unr = ud / "12345678" / str(aid_unr) / "remote"
+            rem_unr.mkdir(parents=True)
+            f1 = rem_unr / "main.json"
+            f2 = rem_unr / "alt.json"
+            f1.write_text('{"level": 40, "area": "Citadel"}', encoding="utf-8")
+            f2.write_text('{"level": 2, "area": "Cave"}', encoding="utf-8")
+            os.utime(f1, (1_760_001_000, 1_760_001_000))
+            os.utime(f2, (1_760_002_000, 1_760_002_000))
+            with mock.patch.object(save_radar.steam_local_facts, "_resolve_userdata_dirs", return_value=[ud]):
+                r1 = save_radar.observe_save_radar(data_dir, aid_unr, extra_userdata=[ud], now=1_760_002_100)
+                self.assertNotIn("session_diff_text", r1)
+                with mock.patch.object(save_radar, "_read_stable_bytes", return_value=None):
+                    r2 = save_radar.observe_save_radar(data_dir, aid_unr, extra_userdata=[ud], now=1_760_002_300)
+                self.assertNotIn("session_diff_text", r2)
+
+            # #6: 6 identical synced (syncstate=1) files with remotetime skew NEVER trigger false conflict on file #5/#6
+            aid_sync6 = 998905
+            app6 = ud / "12345678" / str(aid_sync6)
+            rem6 = app6 / "remote"
+            rem6.mkdir(parents=True)
+            t0 = 1_762_000_000
+            entries_vdf = []
+            for idx in range(6):
+                p = rem6 / f"s{idx}.json"
+                raw = f'{{"slot": {idx}, "level": 5}}'.encode("utf-8")
+                p.write_bytes(raw)
+                os.utime(p, (t0, t0))
+                sha1 = hashlib.sha1(raw).hexdigest()
+                entries_vdf.append(
+                    f'    "s{idx}.json" {{ "root" "0" "size" "{len(raw)}" "localtime" "{t0}" "remotetime" "{t0 + 600}" "sha" "{sha1}" "syncstate" "1" }}'
+                )
+            (app6 / "remotecache.vdf").write_text(f'"{aid_sync6}" {{\n' + "\n".join(entries_vdf) + "\n}\n", encoding="utf-8")
+            with mock.patch.object(save_radar.steam_local_facts, "_resolve_userdata_dirs", return_value=[ud]):
+                r6 = save_radar.observe_save_radar(data_dir, aid_sync6, extra_userdata=[ud], now=t0 + 700)
+                self.assertNotIn("cloud_conflict", r6)
+
+            # #7: _read_stable_bytes retries transient OSError when retries=2
+            retry_file = base / "retry.json"
+            retry_file.write_text('{"level": 9}', encoding="utf-8")
+            calls = {"n": 0}
+            orig_br = save_radar.bounded_read_bytes
+            def _flaky_read(p, max_bytes=save_radar._MAX_SAVE_BYTES):
+                calls["n"] += 1
+                if calls["n"] == 1:
+                    raise PermissionError("transient lock")
+                return orig_br(p, max_bytes=max_bytes)
+            with mock.patch.object(save_radar, "bounded_read_bytes", side_effect=_flaky_read):
+                got = save_radar._read_stable_bytes(retry_file, retries=2)
+                self.assertIsNotNone(got)
+                self.assertEqual(calls["n"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

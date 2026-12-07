@@ -102,9 +102,45 @@ def _open_regular(path):
                 parent = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
                 descriptors.append(parent)
             fd = os.open(target.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+        elif os.name == "nt":
+            # Open with FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE (0x7) so a running
+            # game's atomic MoveFileExW/os.replace save write NEVER gets WinError 5 while we read.
+            import ctypes
+            import msvcrt
+            from ctypes import wintypes
+            before = target.lstat()
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            create_file = kernel32.CreateFileW
+            create_file.argtypes = [
+                wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
+            ]
+            create_file.restype = wintypes.HANDLE
+            close_handle = kernel32.CloseHandle
+            close_handle.argtypes = [wintypes.HANDLE]
+            handle = create_file(
+                str(target),
+                0x80000000,   # GENERIC_READ
+                0x00000007,   # FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE
+                None,
+                3,            # OPEN_EXISTING
+                0x08000000,   # FILE_FLAG_SEQUENTIAL_SCAN
+                None,
+            )
+            if handle == wintypes.HANDLE(-1).value:
+                raise ctypes.WinError(ctypes.get_last_error())
+            try:
+                fd = msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
+            except Exception:
+                close_handle(handle)
+                raise
+            descriptors.append(fd)
+            opened = os.fstat(fd)
+            _checked_path(target)
+            if (before.st_dev, before.st_ino) != (opened.st_dev, opened.st_ino):
+                raise UnsafePathError("save changed during open")
+            descriptors.pop()
         else:
-            # Windows stdlib cannot atomically pin all parent directories.
-            # Reject reparse points and compare identity before/after opening.
             before = target.lstat()
             fd = os.open(target, os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0))
             descriptors.append(fd)

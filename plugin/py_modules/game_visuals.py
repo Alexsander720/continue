@@ -106,3 +106,68 @@ def game_visual(assets, appid):
     except (OSError, ValueError, TypeError, KeyError):
         pass
     return result
+
+
+# Curated editorial dark-cinema palettes (every accent >= 7:1 WCAG contrast on #0b1016).
+_ADAPTIVE_PALETTES = (
+    ("horror",  "#e68484", "12,4,6",  ("horror", "zombie", "gore", "psychological", "vampire", "gothic", "nightmare", "ужас", "хоррор", "жахи", "恐怖")),
+    ("scifi",   "#7cd4e8", "4,10,16", ("sci-fi", "cyberpunk", "space", "futuristic", "mecha", "robot", "alien", "научная фантастика", "киберпанк", "наукова фантастика", "科幻", "赛博")),
+    ("arcane",  "#c6aef0", "8,6,14",  ("roguelike", "roguelite", "metroidvania", "occult", "supernatural", "anime", "jrpg", "рогалик", "аниме", "аніме", "肉鸽", "动漫")),
+    ("noir",    "#dcd5c4", "7,7,9",   ("detective", "noir", "visual novel", "narrative", "mystery", "point & click", "детектив", "новелл", "剧情", "悬疑")),
+    ("nature",  "#98d4b2", "5,11,8",  ("survival", "open world", "crafting", "farming", "hunting", "exploration", "выживание", "виживання", "生存", "开放世界")),
+    ("tactical","#8fc2e8", "5,9,14",  ("strategy", "tactical", "simulation", "management", "city builder", "turn-based", "rts", "стратег", "симулятор", "策略", "模拟")),
+    ("fantasy", "#e5c37a", "11,8,4",  ("rpg", "role-playing", "fantasy", "medieval", "souls", "mythology", "magic", "ролевые", "рольові", "фэнтези", "角色扮演")),
+    ("cozy",    "#84d4cf", "5,11,12", ("cozy", "casual", "puzzle", "platformer", "relaxing", "rhythm", "indie", "головолом", "платформер", "казуальн", "инди", "休闲", "解谜")),
+    ("action",  "#f0aa6e", "12,7,4",  ("action", "shooter", "fps", "fighting", "racing", "sports", "combat", "экшен", "гонки", "бойовик", "шутер", "动作", "竞速")),
+    ("ember",   "#e8b288", "11,7,5",  ()),
+)
+
+
+def adaptive_game_visual(appid, *, name="", about=None):
+    """Offline, deterministic editorial theme for ANY game without a bespoke game_styles.json entry.
+
+    Uses cached Steam Store genres/description keywords when available, or a deterministic
+    curated cinema palette keyed by AppID. Zero network calls, pure stdlib, strictly bounded.
+    """
+    if isinstance(appid, bool) or not re.fullmatch(r"[1-9][0-9]{0,9}", str(appid)):
+        return {}
+    aid = int(appid)
+    if aid > 0xFFFFFFFF:
+        return {}
+
+    haystack_parts = []
+    if isinstance(about, dict):
+        genres = about.get("genres")
+        if isinstance(genres, list):
+            haystack_parts.extend(str(g) for g in genres[:6] if isinstance(g, str))
+        short = about.get("short")
+        if isinstance(short, str) and short:
+            haystack_parts.append(short[:240])
+    if isinstance(name, str) and name:
+        haystack_parts.append(name[:120])
+    haystack = " ".join(haystack_parts).lower()
+
+    def _kw_match(kw, text):
+        if kw.isascii():
+            return bool(re.search(rf"(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])", text))
+        return kw in text
+
+    chosen = None
+    if haystack:
+        for mood, accent, shade_rgb, keywords in _ADAPTIVE_PALETTES:
+            if keywords and any(_kw_match(kw, haystack) for kw in keywords):
+                chosen = (mood, accent, shade_rgb)
+                break
+    if chosen is None:
+        idx = ((aid * 2654435761) >> 16) % len(_ADAPTIVE_PALETTES)
+        mood, accent, shade_rgb, _ = _ADAPTIVE_PALETTES[idx]
+        chosen = (mood, accent, shade_rgb)
+
+    mood, accent, shade_rgb = chosen
+    return {
+        "accent": accent,
+        "shade_rgb": shade_rgb,
+        "mood": mood,
+        "adaptive": True,
+        "fallback": "legacy",
+    }

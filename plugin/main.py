@@ -1104,8 +1104,23 @@ class Plugin:
                 "media": dict((hub or {}).get("media") or {}), "accent": (hub or {}).get("accent"), "source": None,
                 "adult_game": adult}
         if self._is_standalone():
-            from game_visuals import game_visual
-            card["visual"] = game_visual(os.path.join(self._plugin_dir(), "assets"), appid)
+            from game_visuals import adaptive_game_visual, game_visual
+            vis = game_visual(os.path.join(self._plugin_dir(), "assets"), appid)
+            if not vis:
+                _about_row = None
+                try:
+                    _ac = self._about_cache()
+                    _lang_k = ui_i18n.lang()
+                    _s_aid = str(appid)
+                    _about_row = (
+                        _ac.get(_s_aid if _lang_k == "ru" else f"{_s_aid}:{_lang_k}")
+                        or _ac.get(f"{_s_aid}:en")
+                        or _ac.get(_s_aid)
+                    )
+                except Exception:
+                    _about_row = None
+                vis = adaptive_game_visual(appid, name=card.get("name") or "", about=_about_row)
+            card["visual"] = vis
             media = await asyncio.get_running_loop().run_in_executor(None, self._media().media_for, appid, settings)
             card["media"].update(media)
             card["standalone"] = True
@@ -1296,14 +1311,18 @@ class Plugin:
                 try:
                     import save_radar as _sr
                     _ud_sr = self._shortcut_userdata_dirs()
-                    _lp_ts = (result.get("universal") or {}).get("last_played_ts")
+                    _u_sr = result.get("universal") or {}
+                    _lp_ts = _u_sr.get("last_played_ts")
+                    _pt_min = _u_sr.get("playtime_minutes")
                     _radar = await asyncio.get_running_loop().run_in_executor(
                         None,
                         lambda: _sr.observe_save_radar(
-                            DATA, appid, extra_userdata=_ud_sr, last_played_ts=_lp_ts, game_name=str(name or "")
+                            DATA, appid, extra_userdata=_ud_sr, last_played_ts=_lp_ts,
+                            game_name=str(name or ""), shortcut_info=shortcut_info,
+                            playtime_minutes=_pt_min,
                         ),
                     )
-                    if isinstance(_radar, dict) and _radar.get("save_files_count", 0) > 0:
+                    if isinstance(_radar, dict) and (_radar.get("save_files_count", 0) > 0 or _radar.get("cloud_conflict")):
                         result["save_radar"] = _radar
                 except Exception:
                     pass
@@ -1472,7 +1491,7 @@ class Plugin:
             return await asyncio.get_running_loop().run_in_executor(
                 None, lambda: community_readers.import_reader_from_downloads(DATA, aid)
             )
-        except (ValueError, TypeError, OSError):
+        except Exception:
             return {"ok": False, "error": "invalid_spec"}
 
     async def get_save_radar(self, appid, name=""):
@@ -1486,6 +1505,19 @@ class Plugin:
         try:
             import save_radar
             ud_dirs = self._shortcut_userdata_dirs()
+            sc_info = None
+            if aid >= 0x80000000:
+                try:
+                    import non_steam_resolver
+                    sc_info = await asyncio.get_running_loop().run_in_executor(
+                        None,
+                        lambda: non_steam_resolver.resolve_shortcut(
+                            aid, name=str(name or ""), data_dir=DATA,
+                            known_reader_appids=set(deck_saves.READERS), userdata_dirs=ud_dirs,
+                        ),
+                    )
+                except Exception:
+                    sc_info = None
             ufacts = await asyncio.get_running_loop().run_in_executor(
                 None, lambda: steam_local_facts.get_facts(aid, extra_userdata=ud_dirs)
             )
@@ -1497,6 +1529,8 @@ class Plugin:
                     extra_userdata=ud_dirs,
                     last_played_ts=(ufacts or {}).get("last_played_ts"),
                     game_name=str(name or ""),
+                    shortcut_info=sc_info,
+                    playtime_minutes=(ufacts or {}).get("playtime_minutes"),
                 ),
             )
             return {"ok": True, "appid": aid, **(radar or {})}
@@ -1550,10 +1584,23 @@ class Plugin:
         try:
             import save_radar
             ud_dirs = self._shortcut_userdata_dirs()
+            sc_info = None
+            if aid >= 0x80000000:
+                try:
+                    import non_steam_resolver
+                    sc_info = await asyncio.get_running_loop().run_in_executor(
+                        None,
+                        lambda: non_steam_resolver.resolve_shortcut(
+                            aid, name=str(name or ""), data_dir=DATA,
+                            known_reader_appids=set(deck_saves.READERS), userdata_dirs=ud_dirs,
+                        ),
+                    )
+                except Exception:
+                    sc_info = None
             return await asyncio.get_running_loop().run_in_executor(
                 None,
                 lambda: save_radar.export_save_backup(
-                    DATA, aid, extra_userdata=ud_dirs, game_name=str(name or "")
+                    DATA, aid, extra_userdata=ud_dirs, game_name=str(name or ""), shortcut_info=sc_info,
                 ),
             )
         except Exception:

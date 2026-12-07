@@ -47,7 +47,7 @@ Do not use a branch/archive URL or the `.sha256` URL in the ZIP field.
 - **Preset:** Light is the default. Light and Balanced cap generated video at 720p; Maximum caps it at 1080p. Light suppresses Home video and uses a still image on battery. Maximum permits video everywhere.
 - **Cache:** choose 1, 2, 4, or 8 GB separately from the preset. Old background files are evicted within that budget.
 - **Library tabs:** turn on **Continue? tabs** in the plugin settings, then reopen the library to see **Installed** on this device and **From PC** for other connected Steam clients. The option is off by default and stays inactive while TabMaster is present.
-- **Language:** the interface follows Steam and supports English, Ukrainian, and Russian. Game text follows the proof available in that game's files.
+- **Language:** the interface follows Steam and supports English, Ukrainian, Russian, German, Spanish, Brazilian Portuguese, and Simplified Chinese. Game text follows the proof available in that game's files.
 - **Brightness:** Continue?'s brightness bar can be disabled. If the separate Brightness Bar plugin is active, Continue? avoids drawing a duplicate.
 
 ## Updates
@@ -76,4 +76,4 @@ Uninstalling must not modify saves or game files. If you want a diagnostic repor
 
 ## Music setup
 
-Open Continue? in Decky's menu → **Music** → **Enable automatic music**. First setup: ~180 MB, about half a minute; connect the charger at 30% battery or below. Confirm the optional tools download, then individual themes. Tools stay inside Continue? data; SteamOS and PATH are unchanged. Themes prepare for games you open. Choose volume and playback on Home/game pages. For the open game, choose Automatic theme or No music. After setup, audio preparation works on battery above 15%; video preparation still waits for charging. Downloads pause during a running game. If preparation fails, use Try again or Update music downloader; a verified previous downloader can be restored. The new flow is a local 0.1.4 candidate; actual Deck audio/controller/suspend acceptance is pending.
+Open Continue? in Decky's menu → **Music** → **Enable automatic music**. First setup: ~180 MB, about half a minute; connect the charger at 30% battery or below. Confirm the optional tools download, then individual themes. Tools stay inside Continue? data; SteamOS and PATH are unchanged. Themes prepare for games you open. Choose volume and playback on Home/game pages. For the open game, choose Automatic theme or No music. After setup, audio preparation works on battery above 15%; video preparation still waits for charging. Downloads pause during a running game. If preparation fails, use Try again or Update music downloader; a verified previous downloader can be restored.

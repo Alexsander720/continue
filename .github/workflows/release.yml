@@ -97,6 +97,8 @@ jobs:
           gh release create "$VERIFIED_TAG" \
             "dist/continue-deck-${VERIFIED_VERSION}.zip" \
             "dist/continue-deck-${VERIFIED_VERSION}.zip.sha256" \
+            "dist/continue-pc-${VERIFIED_VERSION}.zip" \
+            "dist/continue-pc-${VERIFIED_VERSION}.zip.sha256" \
             --repo "$CONTINUE_REPO" --verify-tag --draft \
             --title "Continue? ${VERIFIED_TAG}" \
             --notes "Draft build (${VERIFIED_COMMIT}); review checks and Steam Deck acceptance before publishing."

@@ -68,7 +68,7 @@ See `games/graveyard_keeper_2/` for a clean real-world community reader example 
 
 ## Collect a Save-Request Bundle
 
-To request support without writing a reader, use the collector from a complete checkout or a future PC package (the published v0.1.7 ZIPs predate it):
+To request support without writing a reader, use the collector from a complete checkout or the `v0.2.0` PC package:
 
 ```bash
 python pc/collect_save.py 123456 --dry-run

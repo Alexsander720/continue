@@ -6,7 +6,7 @@ The appid must contain ASCII digits only, with no leading zero, in the range 1â€
 
 ## Starter templates, Save Inspector & validator CLI
 
-Six ready-to-adapt, 7-language templates covering all 4 supported formats (`json`, `ini`, `xml`, `regex`) live in [`examples/community_readers/`](../examples/community_readers/README.md). To auto-generate a reader from two saves taken at different stages of a playthrough (supports `json`, `ini`, `xml`, `sqlite`, and Unreal Engine `gvas`), run:
+Six ready-to-adapt, 7-language templates live in [`examples/community_readers/`](../examples/community_readers/README.md). Supported declarative formats are `json`, `ini`, `xml`, `regex`, Unreal Engine `gvas`, `sqlite`, and `msgpack` (with transparent bounded `gzip`/`zlib` decompression and `UTF-16` support). You can also auto-discover fields right inside Continue? using **Save Radar & Auto-Reader** (zero code, instant multi-slot diffing, automatic `slot_pattern` & `YOUR_STEAM_ID` wildcard export), or generate a reader from two saves on the command line:
 
 ```bash
 python tools/inspect_save.py save_stage1.json save_stage2.json --root documents --path MyGame/save.json --out 999999.json
@@ -52,9 +52,12 @@ The cards show `Forest` and `Level: 7`, or `Reach the village` and `Chapter: 2`.
 
 ## Format and bounds
 
-The only top-level keys are `version` (currently `1`), `format`, `root`, `path`, optional `place`, optional `objective`, and optional `facts` (up to 32). Unknown keys are rejected. `place` and `objective` are extraction objects; each fact additionally requires a unique English `id` (`a-z`, digits and underscores; starts with a letter, up to 64 characters) and `label`.
+The only top-level keys are `version` (currently `1`), `format`, `root`, `path`, optional `slot_pattern`, optional `account_dir_wildcard`, optional `place`, optional `objective`, and optional `facts` (up to 32). Unknown keys are rejected. `place` and `objective` are extraction objects; each fact additionally requires a unique English `id` (`a-z`, digits and underscores; starts with a letter, up to 64 characters) and `label`.
 
-Each extraction object contains `path` (or `pattern` for regex), and may contain `map`, `prefix`, and `suffix`. JSON paths use dotted keys and zero-based list indexes, for example `slots.0.chapter`. INI paths use `section.key`; interpolation is disabled. XML paths include the document root and use `/`, without XPath expressions, attributes or wildcards. Missing paths and non-scalar values are omitted. A `map` uses string keys, including for numeric source values, and omits unknown enum values. Prefix and suffix concatenate directly with the mapped/extracted value.
+- **`slot_pattern`** (optional string, e.g. `"SaveSlot*.sav"`): single-directory filename glob with exactly one `*` (only `[A-Za-z0-9_.-*]`, max 256 scanned files, symlinks rejected). When set, Continue? automatically selects the newest matching slot file in `path`'s parent directory instead of locking onto one slot number.
+- **`account_dir_wildcard`** (optional boolean): when `true`, a single literal `YOUR_STEAM_ID` segment in `path` dynamically resolves against numeric-only (`[0-9]{1,20}`) user directories (max 64, symlinks rejected, newest first) so shared readers work for every Steam user without editing paths.
+
+Each extraction object contains `path` (or `pattern` for regex), and may contain `map`, `prefix`, and `suffix`. JSON, GVAS, and MessagePack paths use dotted keys and zero-based list indexes, for example `slots.0.chapter`. INI paths use `section.key` (headerless files fall back to `root.key`; interpolation is disabled). SQLite paths use `table.column` (strictly read-only `mode=ro`). XML paths include the document root and use `/`, without XPath expressions, attributes or wildcards. Missing paths and non-scalar values are omitted. A `map` uses string keys, including for numeric source values, and omits unknown enum values. Prefix and suffix concatenate directly with the mapped/extracted value.
 
 Labels, mapped values, prefixes and suffixes accept either a string or a language dictionary with required `en` fallback and optional `ru`, `uk`, `de`, `es`, `pt-br`, `zh-cn` entries. Each text is limited to 512 characters. The current Continue? language is selected automatically.
 
@@ -75,7 +78,7 @@ Labels, mapped values, prefixes and suffixes accept either a string or a languag
 
 Paths are literal relative paths with `/` separators. Absolute paths, `..`, `.`, empty components, backslashes, wildcards, device names, alternate data streams and trailing spaces/dots are forbidden. Definitions cannot supply a root directory, environment substitution, network address or Python import. Symlinks, junctions and reparse points are rejected in every component of both definition and save paths, including ancestors of allowed roots. If Proton's Documents is a link, use an unlinked supported location instead. The first readable matching save in root discovery order is used.
 
-Definitions are limited to 64 KiB; saves to 16 MiB. Files are opened read-only and copied into a bounded memory buffer before parsing. Only regular files are accepted. Output goes through `reader_sandbox.validate_card()`. No save, game file or Steam file is modified; no game is launched. Encrypted/compressed saves are unsupported; this format does not decrypt or execute anything.
+Definitions are limited to 64 KiB; saves to 16 MiB. Files are opened read-only and copied into a bounded memory buffer before parsing. Only regular files are accepted. Output goes through `reader_sandbox.validate_card()`. No save, game file or Steam file is modified; no game is launched. Bounded `gzip` and `zlib` streams are transparently decompressed (capped at 16 MiB); encrypted saves are unsupported â€” this format never decrypts or executes anything.
 
 Community declarations are not verified built-in readers: their values are not automatically marked `proven`. Verify field meanings against multiple saves, use names/totals from your own game files, and keep personal saves and copyrighted tables out of contributions. To contribute a verified Python reader, follow [Add a game](add-a-game.md).
 
