@@ -908,9 +908,16 @@ class SaveRadarTests(unittest.TestCase):
                 # #3 & #6: Proven SILENT HILL f Russian names in diff & discovered_preview, NO "Локация " prefix, NO raw CamelCase!
                 self.assertEqual(r_old["session_diff_text"], "С прошлой сессии: Большой зал → Эбисугаока-хоммати")
                 self.assertEqual(r_old["session_diff_labels"]["en"], "Since last session: Grand Hall → Ebisugaoka-honmachi")
-                # Non-RU languages stay strictly Cyrillic-free (verified EN fallback matching reader header)
-                for non_cyr in ("en", "de", "es", "pt-br", "zh-cn"):
-                    self.assertIn("Grand Hall → Ebisugaoka-honmachi", r_old["session_diff_labels"][non_cyr])
+                # Non-RU languages use official Konami Game.locres translations (strictly Cyrillic-free)
+                expected_official = {
+                    "en": "Grand Hall → Ebisugaoka-honmachi",
+                    "de": "Große Halle → Ebisugaoka-honmachi",
+                    "es": "Gran sala → Ebisugaoka-honmachi",
+                    "pt-br": "Saguão de Entrada → Ebisugaoka-honmachi",
+                    "zh-cn": "大厅 → 戎之丘本区",
+                }
+                for non_cyr, expected_phrase in expected_official.items():
+                    self.assertIn(expected_phrase, r_old["session_diff_labels"][non_cyr])
                     self.assertFalse(any("\u0400" <= ch <= "\u04ff" for ch in r_old["session_diff_labels"][non_cyr]))
                 prev0 = r_old["discovered_preview"][0]
                 self.assertEqual(prev0["before"], "Большой зал")
@@ -1400,21 +1407,40 @@ class SaveRadarTests(unittest.TestCase):
                 self.assertIsNotNone(card)
                 self.assertEqual(card.get("place"), "Castle")
 
-            # #4b: Uncompilable keys (XML @attr, JSON key with space) MUST set auto_reader_ready=False!
+            # #4b: XML @attr is now supported end-to-end; JSON keys with spaces & dotted INI sections MUST set auto_reader_ready=False!
             aid_attr = 996102
             rem_at = ud / "44448559" / str(aid_attr) / "remote"
             rem_at.mkdir(parents=True)
             fx = rem_at / "state.xml"
             fx.write_text('<Save level="1" area="Camp"/>', encoding="utf-8")
             os.utime(fx, (1_760_000_000, 1_760_000_000))
-            with mock.patch.object(save_radar.steam_local_facts, "_resolve_userdata_dirs", return_value=[ud]):
+            with mock.patch.object(save_radar.steam_local_facts, "_resolve_userdata_dirs", return_value=[ud]), \
+                 mock.patch.object(community_readers._common, "steam_roots", return_value=[base]):
                 save_radar.observe_save_radar(data_dir, aid_attr, extra_userdata=[ud], now=1_760_000_100)
                 fx.write_text('<Save level="5" area="Ruins"/>', encoding="utf-8")
                 os.utime(fx, (1_760_000_500, 1_760_000_500))
                 r_at = save_radar.observe_save_radar(data_dir, aid_attr, extra_userdata=[ud], now=1_760_000_600)
-                self.assertFalse(r_at.get("auto_reader_ready"))
+                self.assertTrue(r_at.get("auto_reader_ready"))
+                app_at = save_radar.approve_auto_reader(data_dir, aid_attr, game_name="XmlAttr")
+                self.assertTrue(app_at.get("ok"), app_at)
+                card_at = community_readers.read(aid_attr, data_dir)
+                self.assertIsNotNone(card_at)
+                self.assertEqual(card_at.get("place"), "Ruins")
 
-            # #5a: Steam3 AccountID (44448559) inside filename MUST be masked everywhere (preview, store, backup ZIP)!
+            aid_sp = 996105
+            rem_sp = ud / "44448559" / str(aid_sp) / "remote"
+            rem_sp.mkdir(parents=True)
+            fsp = rem_sp / "save.json"
+            fsp.write_text('{"my level": 1, "my area": "Camp"}', encoding="utf-8")
+            os.utime(fsp, (1_760_000_000, 1_760_000_000))
+            with mock.patch.object(save_radar.steam_local_facts, "_resolve_userdata_dirs", return_value=[ud]):
+                save_radar.observe_save_radar(data_dir, aid_sp, extra_userdata=[ud], now=1_760_000_100)
+                fsp.write_text('{"my level": 2, "my area": "Ruins"}', encoding="utf-8")
+                os.utime(fsp, (1_760_000_500, 1_760_000_500))
+                r_sp = save_radar.observe_save_radar(data_dir, aid_sp, extra_userdata=[ud], now=1_760_000_600)
+                self.assertFalse(r_sp.get("auto_reader_ready"))
+
+            # #5a: Steam3 AccountID (44448559) inside filename MUST be masked everywhere & auto-generate slot_pattern!
             aid_s3 = 996103
             rem_s3 = ud / "44448559" / str(aid_s3) / "remote"
             rem_s3.mkdir(parents=True)
@@ -1423,13 +1449,18 @@ class SaveRadarTests(unittest.TestCase):
             os.utime(fs3, (1_760_000_000, 1_760_000_000))
             exp_dir = base / "exports"
             exp_dir.mkdir()
-            with mock.patch.object(save_radar.steam_local_facts, "_resolve_userdata_dirs", return_value=[ud]):
+            with mock.patch.object(save_radar.steam_local_facts, "_resolve_userdata_dirs", return_value=[ud]), \
+                 mock.patch.object(community_readers._common, "steam_roots", return_value=[base]):
                 save_radar.observe_save_radar(data_dir, aid_s3, extra_userdata=[ud], now=1_760_000_100)
                 fs3.write_text('{"level": 2, "area": "B"}', encoding="utf-8")
                 os.utime(fs3, (1_760_000_500, 1_760_000_500))
                 r_s3 = save_radar.observe_save_radar(data_dir, aid_s3, extra_userdata=[ud], now=1_760_000_600)
                 self.assertNotIn("44448559", json.dumps(r_s3))
-                self.assertFalse(r_s3.get("auto_reader_ready"))
+                self.assertTrue(r_s3.get("auto_reader_ready"))
+                spec_s3 = save_radar.build_auto_reader_spec(data_dir, aid_s3, for_share=True)
+                self.assertIsNotNone(spec_s3)
+                self.assertNotIn("44448559", json.dumps(spec_s3))
+                self.assertEqual(spec_s3.get("slot_pattern"), "user_*.json")
                 bk = save_radar.export_save_backup(data_dir, aid_s3, extra_userdata=[ud], export_dir=exp_dir)
                 self.assertTrue(bk.get("ok"), bk)
                 with zipfile.ZipFile(exp_dir / bk["filename"]) as zf:
@@ -1481,6 +1512,144 @@ class SaveRadarTests(unittest.TestCase):
                     f2.result(timeout=15)
             finally:
                 be.close()
+
+    def test_verify_r21_sqlite_blob_thumbnail_ini_quotes_and_ue_pak_locres(self) -> None:
+        """Regressions (VERIFY-R21 #2, #4, #6): SQLite >64 KiB BLOBs, INI outer quotes, and UE5 PAK v11 .locres."""
+        import hashlib
+        import sqlite3
+        import struct
+        import zlib
+        import community_readers
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            data_dir = base / "data"
+            data_dir.mkdir()
+            ud = base / "userdata"
+
+            # 1. SQLite save with 300 KiB thumbnail BLOB + 200 KiB TEXT + generated column DoS must still extract level & location!
+            db_path = base / "thumb.db"
+            conn = sqlite3.connect(str(db_path))
+            try:
+                conn.execute(
+                    "CREATE TABLE saves (id INT, level INT, location TEXT, screenshot BLOB, bigtext TEXT, "
+                    "evil TEXT GENERATED ALWAYS AS (hex(zeroblob(500000))) VIRTUAL)"
+                )
+                conn.execute(
+                    "INSERT INTO saves (id, level, location, screenshot, bigtext) VALUES (?, ?, ?, ?, ?)",
+                    (1, 25, "Dark Shrine", b"\x89PNG" + b"X" * 300_000, "Z" * 200_000),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+            fmt_s, fields_s = save_radar.extract_fields(db_path, db_path.read_bytes())
+            self.assertEqual(fmt_s, "sqlite")
+            self.assertEqual(fields_s.get("saves.level"), 25)
+            self.assertEqual(fields_s.get("saves.location"), "Dark Shrine")
+            self.assertNotIn("saves.evil", fields_s)
+
+            # 2. INI outer quotes stripped consistently in community_readers
+            aid_ini = 996201
+            rem_ini = ud / "44448559" / str(aid_ini) / "remote"
+            rem_ini.mkdir(parents=True)
+            f_ini = rem_ini / "progress.ini"
+            f_ini.write_text('[Player]\nlevel = "1"\narea = "Old Camp"\n', encoding="utf-8")
+            os.utime(f_ini, (1_760_000_000, 1_760_000_000))
+            with mock.patch.object(save_radar.steam_local_facts, "_resolve_userdata_dirs", return_value=[ud]), \
+                 mock.patch.object(community_readers._common, "steam_roots", return_value=[base]):
+                save_radar.observe_save_radar(data_dir, aid_ini, extra_userdata=[ud], now=1_760_000_100)
+                f_ini.write_text('[Player]\nlevel = "9"\narea = "Dark Shrine"\n', encoding="utf-8")
+                os.utime(f_ini, (1_760_000_500, 1_760_000_500))
+                r_ini = save_radar.observe_save_radar(data_dir, aid_ini, extra_userdata=[ud], now=1_760_000_600)
+                self.assertTrue(r_ini.get("auto_reader_ready"))
+                app_ini = save_radar.approve_auto_reader(data_dir, aid_ini, game_name="QuotedIni")
+                self.assertTrue(app_ini.get("ok"), app_ini)
+                card_ini = community_readers.read(aid_ini, data_dir)
+                self.assertIsNotNone(card_ini)
+                self.assertEqual(card_ini.get("place"), "Dark Shrine")
+
+            # 3. Synthetic UE5 PAK v11 (Zlib-compressed .locres with (bits & 0x3F)==0x3F + encrypted PAK rejected)
+            def _fstr(s: str) -> bytes:
+                b = s.encode("utf-8") + b"\x00"
+                return struct.pack("<i", len(b)) + b
+
+            def _make_locres(entries: dict[str, str]) -> bytes:
+                magic = bytes.fromhex("0e147475674a03fc4a15909dc3377f1b")
+                strings = list(entries.values())
+                body = bytearray()
+                body += struct.pack("<II", len(entries), 1)  # total_entries, 1 namespace
+                body += struct.pack("<I", 0) + _fstr("Game")
+                body += struct.pack("<I", len(entries))
+                for idx, k in enumerate(entries):
+                    body += struct.pack("<I", 0) + _fstr(k) + struct.pack("<II", 0, idx)
+                str_off = 16 + 1 + 8 + len(body)
+                str_tab = bytearray(struct.pack("<I", len(strings)))
+                for sv in strings:
+                    str_tab += _fstr(sv) + struct.pack("<I", 1)
+                return magic + bytes([2]) + struct.pack("<q", str_off) + bytes(body) + bytes(str_tab)
+
+            def _make_pak_v11(pak_file: Path, loc_raw: bytes, *, encrypted: bool = False) -> None:
+                comp = zlib.compress(loc_raw)
+                # Entry header at offset 0: <QQQI (28) + sha1 (20) + count (4) + block(16) + flags(1) + block_size(4) = 73
+                hdr_sz = 28 + 20 + 4 + 16 + 1 + 4
+                blk_start = hdr_sz
+                blk_end = hdr_sz + len(comp)
+                entry_blob = (
+                    struct.pack("<QQQI", 0, len(comp), len(loc_raw), 1)
+                    + hashlib.sha1(comp).digest()
+                    + struct.pack("<IQQBI", 1, blk_start, blk_end, 0, len(loc_raw))
+                    + comp
+                )
+                # Encoded entry with (bits & 0x3F) == 0x3F (explicit block_size) + 32-bit offset bit
+                bits = 0x80000000 | (1 << 23) | (1 << 6) | 0x3F
+                enc = struct.pack("<III", bits, len(loc_raw), 0)
+                dir_data = (
+                    struct.pack("<I", 1)
+                    + _fstr("MyGame/Content/Localization/Game/de/")
+                    + struct.pack("<I", 1)
+                    + _fstr("Game.locres")
+                    + struct.pack("<i", 0)
+                )
+                dir_off = len(entry_blob)
+                idx_data = (
+                    _fstr("../../../")
+                    + struct.pack("<IQII", 1, 0, 0, 1)
+                    + struct.pack("<QQ", dir_off, len(dir_data))
+                    + hashlib.sha1(dir_data).digest()
+                    + struct.pack("<I", len(enc))
+                    + enc
+                )
+                idx_off = dir_off + len(dir_data)
+                methods_blob = b"Zlib".ljust(32, b"\x00") + b"\x00" * (4 * 32)
+                footer = (
+                    b"\x00" * 16
+                    + bytes([1 if encrypted else 0])
+                    + struct.pack("<IIQQ", 0x5A6F12E1, 11, idx_off, len(idx_data))
+                    + hashlib.sha1(idx_data).digest()
+                    + methods_blob
+                )
+                assert len(footer) == 221
+                pak_file.write_bytes(entry_blob + dir_data + idx_data + footer)
+
+            game_dir = base / "TestUEGame"
+            paks_dir = game_dir / "MyGame" / "Content" / "Paks"
+            paks_dir.mkdir(parents=True)
+            loc_de = _make_locres({"Str_Loc_Dark_EntranceHall": "Große Halle", "Str_Loc_Fog_OldDistrict": "Altstadt"})
+            _make_pak_v11(paks_dir / "MyGame-Windows.pak", loc_de, encrypted=False)
+            _make_pak_v11(paks_dir / "Encrypted-Windows.pak", loc_de, encrypted=True)
+            save_radar._UE_LOCRES_CACHE.clear()
+            with mock.patch.object(save_radar, "_steam_install_dirs", return_value=[game_dir]):
+                loaded_de = save_radar._load_installed_ue_locres("996202", "de")
+                self.assertEqual(loaded_de.get("EntranceHall"), "Große Halle")
+                self.assertEqual(loaded_de.get("OldDistrict"), "Altstadt")
+            # Encrypted PAK alone MUST fail closed ({})
+            enc_only = base / "EncGame"
+            enc_paks = enc_only / "Content" / "Paks"
+            enc_paks.mkdir(parents=True)
+            _make_pak_v11(enc_paks / "Secret.pak", loc_de, encrypted=True)
+            save_radar._UE_LOCRES_CACHE.clear()
+            with mock.patch.object(save_radar, "_steam_install_dirs", return_value=[enc_only]):
+                self.assertEqual(save_radar._load_installed_ue_locres("996203", "de"), {})
 
 
 if __name__ == "__main__":

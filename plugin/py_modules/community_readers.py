@@ -307,9 +307,17 @@ def _schema(spec):
         else:
             path = field.get('path')
             separator = '/' if spec['format'] == 'xml' else '.'
+            path_parts = path.split(separator) if isinstance(path, str) else []
             if ('pattern' in field or not isinstance(path, str) or len(path) > 256
-                    or not 1 <= len(path.split(separator)) <= 32
-                    or any(not re.fullmatch(r'[A-Za-z0-9_:-]+', p) for p in path.split(separator))):
+                    or not 1 <= len(path_parts) <= 32
+                    or any(
+                        not (
+                            re.fullmatch(r'@[A-Za-z0-9_:-]+', p)
+                            if (spec['format'] == 'xml' and idx == len(path_parts) - 1 and p.startswith('@'))
+                            else re.fullmatch(r'[A-Za-z0-9_:-]+', p)
+                        )
+                        for idx, p in enumerate(path_parts)
+                    )):
                 raise ValueError('invalid extraction path')
             if spec['format'] in ('ini', 'sqlite') and len(path.split('.')) != 2:
                 raise ValueError('ini/sqlite needs section.key or table.column')
@@ -444,6 +452,12 @@ def _xml(text):
             raise ValueError('XML bounds')
         stack.append(tag)
         chunks.append([])
+        if attrs:
+            prefix = '/'.join(stack)
+            for ak, av in attrs.items():
+                if len(values) >= 65536:
+                    raise ValueError('XML bounds')
+                values.setdefault(f'{prefix}/@{ak}', av)
 
     def end(tag):
         values.setdefault('/'.join(stack), ''.join(chunks.pop()))
@@ -604,7 +618,7 @@ def _card(spec, content, source, observed):
         if fmt == 'regex' and len(content) > MAX_REGEX_TEXT:
             raise ValueError('regex text too large')
         if fmt == 'ini':
-            parsed = configparser.ConfigParser(interpolation=None, strict=True)
+            parsed = configparser.RawConfigParser(interpolation=None, strict=True)
             try:
                 parsed.read_string(text)
             except configparser.MissingSectionHeaderError:
@@ -622,6 +636,10 @@ def _card(spec, content, source, observed):
             elif fmt == 'ini':
                 section, key = path.split('.')
                 raw = parsed.get(section, key, fallback=None)
+                if isinstance(raw, str):
+                    raw = raw.strip()
+                    if len(raw) >= 2 and raw[0] == '"' and raw[-1] == '"':
+                        raw = raw[1:-1].strip()
             elif fmt in ('xml', 'sqlite'):
                 raw = parsed.get(path)
             else:

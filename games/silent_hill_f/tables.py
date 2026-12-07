@@ -13,32 +13,67 @@ if str(ROOT / "tools") not in sys.path:
     sys.path.insert(0, str(ROOT / "tools"))
 
 
+_PAK_LANGS = (
+    ("en", "en"),
+    ("ru", "ru"),
+    ("de", "de"),
+    ("es", "es"),
+    ("pt-br", "pt-BR"),
+    ("zh-cn", "zh-Hans"),
+)
+
+_ENDING_KEYS = (
+    ("A", "Str_EndingList_EndingA_Title"),
+    ("B", "Str_EndingList_EndingB_Title"),
+    ("C", "Str_EndingList_EndingC_Title"),
+    ("D", "Str_EndingList_EndingD_Title"),
+    ("UFO", "Str_EndingList_EndingUFO_Title"),
+)
+
+
 def build_from_pak(install_dir: Path) -> dict:
     from i18n_assets import Pak, locres
 
     pak_path = install_dir / "SHf/Content/Paks/SHf-Windows.pak"
     pak = Pak(pak_path)
-    en_raw = pak.read("SHf/Content/Localization/Game/en/Game.locres")
-    ru_raw = pak.read("SHf/Content/Localization/Game/ru/Game.locres")
-    en_map = {k.split("::", 1)[-1]: v for k, v in locres(en_raw).items()}
-    ru_map = {k.split("::", 1)[-1]: v for k, v in locres(ru_raw).items()}
+    lang_maps: dict[str, dict[str, str]] = {}
+    source: dict[str, object] = {"appid": 2947440}
+    for code, ue_dir in _PAK_LANGS:
+        member = f"SHf/Content/Localization/Game/{ue_dir}/Game.locres"
+        if member not in pak.entries:
+            continue
+        raw = pak.read(member)
+        lang_maps[code] = {k.split("::", 1)[-1]: v for k, v in locres(raw).items()}
+        slug = code.replace("-", "_")
+        source[f"pak_member_{slug}"] = member
+        source[f"pak_member_{slug}_sha256"] = hashlib.sha256(raw).hexdigest()
+        source[f"pak_member_{slug}_bytes"] = len(raw)
+
+    en_map = lang_maps.get("en", {})
+
+    def _entry(key: str) -> dict[str, object]:
+        row: dict[str, object] = {"_i18n": 1}
+        for code, _ in _PAK_LANGS:
+            val = lang_maps.get(code, {}).get(key, "")
+            if val:
+                row[code] = val
+        return row
+
     locations = {}
     for key in sorted(k for k in en_map if k.startswith("Str_Loc_")):
         m = re.match(r"^Str_Loc_(?:Dark|Fog)_(.+)$", key)
         if m:
-            locations[m.group(1)] = {"_i18n": 1, "en": en_map[key], "ru": ru_map.get(key, "")}
+            locations[m.group(1)] = _entry(key)
+    endings = {ek: _entry(loc_key) for ek, loc_key in _ENDING_KEYS if loc_key in en_map}
     missions = {
-        key: {"_i18n": 1, "en": en_map[key], "ru": ru_map.get(key, "")}
+        key: _entry(key)
         for key in sorted(k for k in en_map if k.startswith("Str_MH_"))
     }
     return {
         "_generator": "games/silent_hill_f/tables.py",
-        "_source": {
-            "appid": 2947440,
-            "pak_member_en_sha256": hashlib.sha256(en_raw).hexdigest(),
-            "pak_member_ru_sha256": hashlib.sha256(ru_raw).hexdigest(),
-        },
+        "_source": source,
         "locations": locations,
+        "endings": endings,
         "missions": missions,
     }
 

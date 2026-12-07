@@ -23,7 +23,7 @@ from typing import Any, Optional
 from ddsaves._engines import bounded_read_bytes
 from non_steam_resolver import _is_unsafe_path
 from sfw import valid_appid
-from ui_i18n import date_text, t
+from ui_i18n import date_text, lang as current_lang, t
 
 _MAX_FILE_BYTES = 512 * 1024
 _MAX_GAMES = 500
@@ -223,6 +223,7 @@ def observe_and_recap(
         ts_now = _safe_float(now, 0.0) if now is not None else float(time.time())
         if ts_now <= 0:
             ts_now = float(time.time())
+        cur_lang = current_lang()
         root = Path(data_dir)
         with _LOCK:
             store = _load_store(root, raise_on_io_error=True)
@@ -233,6 +234,7 @@ def observe_and_recap(
                     "playtime_min": cur_pt,
                     "ach_unlocked": cur_ach,
                     "observed_at": cur_obs,
+                    "lang": cur_lang,
                     "updated_at": ts_now,
                 }
                 _save_store(root, store)
@@ -242,10 +244,24 @@ def observe_and_recap(
             prev_ach = _safe_pos_int(prev.get("ach_unlocked"))
             prev_place = _clean_place(prev.get("place"))
             prev_obs = max(0.0, _safe_float(prev.get("observed_at"), 0.0))
+            prev_lang = str(prev.get("lang") or "")
 
             d_pt = (cur_pt - prev_pt) if (cur_pt is not None and prev_pt is not None and cur_pt > prev_pt) else 0
             d_ach = (cur_ach - prev_ach) if (cur_ach is not None and prev_ach is not None and cur_ach > prev_ach) else 0
-            place_moved = bool(cur_place and prev_place and cur_place != prev_place and (cur_obs == 0.0 or cur_obs >= prev_obs))
+            lang_changed = bool(prev_lang and cur_lang and prev_lang != cur_lang)
+            if cur_obs > 0.0 and prev_obs > 0.0:
+                save_advanced = cur_obs > prev_obs
+            else:
+                save_advanced = not lang_changed
+            place_moved = bool(
+                cur_place
+                and prev_place
+                and cur_place != prev_place
+                and (save_advanced or d_pt >= 5 or d_ach > 0)
+            )
+            # If UI language changed without any save/playtime/achievement progress, do NOT fabricate a session!
+            if lang_changed and not (save_advanced and cur_obs > prev_obs > 0.0) and d_pt < 5 and d_ach == 0:
+                place_moved = False
 
             if d_pt >= 5 or d_ach > 0 or place_moved:
                 prev_hist = prev.get("history") if isinstance(prev.get("history"), list) else []
@@ -264,6 +280,7 @@ def observe_and_recap(
                     "playtime_min": cur_pt if cur_pt is not None else prev_pt,
                     "ach_unlocked": cur_ach if cur_ach is not None else prev_ach,
                     "observed_at": max(cur_obs, prev_obs),
+                    "lang": cur_lang,
                     "prev_place": prev_place if place_moved else "",
                     "delta_playtime_min": d_pt if d_pt >= 5 else 0,
                     "delta_ach": d_ach if d_ach > 0 else 0,
@@ -275,12 +292,16 @@ def observe_and_recap(
                 _save_store(root, store)
                 return format_recap(updated, show_place=show_place, show_ach=show_ach, show_playtime=show_playtime)
 
-            # First time filling a previously missing baseline metric without fabricating a delta
+            # First time filling a previously missing baseline metric, or refreshing display place on UI language change,
+            # without fabricating a session delta.
             changed_baseline = False
-            if cur_place and not prev_place:
+            if cur_place and (not prev_place or (lang_changed and cur_place != prev_place)):
                 prev["place"] = cur_place
                 if cur_obs > prev_obs:
                     prev["observed_at"] = cur_obs
+                changed_baseline = True
+            if cur_lang and prev_lang != cur_lang:
+                prev["lang"] = cur_lang
                 changed_baseline = True
             if cur_pt is not None and prev_pt is None:
                 prev["playtime_min"] = cur_pt

@@ -180,6 +180,57 @@ class SessionJournalAndGapTests(unittest.TestCase):
             # Bool must NOT count as int +1 achievement
             self.assertEqual(session_delta.format_recap({"delta_ach": True, "delta_playtime_min": True}), "")
 
+    def test_verify_r21_language_switch_does_not_fabricate_session(self) -> None:
+        """Regression (VERIFY-R21 #3): switching UI language on unchanged save must never record fake sessions."""
+        with tempfile.TemporaryDirectory() as td:
+            data_dir = Path(td)
+            appid = 2947440
+            t0 = 1_765_000_000.0
+            save_mtime = 1_720_000_000.0
+
+            with mock.patch.dict(os.environ, {"CONTINUE_LANG": "en"}):
+                r_en = session_delta.observe_and_recap(
+                    data_dir, appid, place="Ebisugaoka-honmachi", playtime_min=180, ach_unlocked=10,
+                    observed_at=save_mtime, now=t0,
+                )
+            self.assertEqual(r_en, "")
+
+            # Steam Big Picture finishes languageReady -> switches en -> ru -> uk without playing
+            with mock.patch.dict(os.environ, {"CONTINUE_LANG": "ru"}):
+                r_ru = session_delta.observe_and_recap(
+                    data_dir, appid, place="Эбисугаока-хоммати", playtime_min=180, ach_unlocked=10,
+                    observed_at=save_mtime, now=t0 + 2,
+                )
+            self.assertEqual(r_ru, "")
+
+            with mock.patch.dict(os.environ, {"CONTINUE_LANG": "uk"}):
+                r_uk = session_delta.observe_and_recap(
+                    data_dir, appid, place="Ебісуґаока-хомматі", playtime_min=180, ach_unlocked=10,
+                    observed_at=save_mtime, now=t0 + 4,
+                )
+            self.assertEqual(r_uk, "")
+
+            journal = session_delta.get_session_journal(data_dir, appid)
+            self.assertEqual(journal["total_sessions"], 0)
+            self.assertEqual(journal["sessions"], [])
+
+            # Even without observed_at (0.0), switching language without playtime/ach progress must NOT fabricate a session
+            with mock.patch.dict(os.environ, {"CONTINUE_LANG": "en"}):
+                session_delta.observe_and_recap(data_dir, 2947441, place="Grand Hall", now=t0)
+            with mock.patch.dict(os.environ, {"CONTINUE_LANG": "ru"}):
+                r_no_obs = session_delta.observe_and_recap(data_dir, 2947441, place="Большой зал", now=t0 + 3)
+            self.assertEqual(r_no_obs, "")
+            self.assertEqual(session_delta.get_session_journal(data_dir, 2947441)["total_sessions"], 0)
+
+            # Genuine next session (save mtime advanced + playtime delta) records cleanly
+            with mock.patch.dict(os.environ, {"CONTINUE_LANG": "ru"}):
+                r_real = session_delta.observe_and_recap(
+                    data_dir, appid, place="Большой зал", playtime_min=210, ach_unlocked=11,
+                    observed_at=save_mtime + 3600, now=t0 + 3600,
+                )
+            self.assertIn("Большой зал", r_real)
+            self.assertEqual(session_delta.get_session_journal(data_dir, appid)["total_sessions"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

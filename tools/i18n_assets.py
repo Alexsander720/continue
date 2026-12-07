@@ -97,6 +97,8 @@ class Pak:
             raise ValueError("Unsupported non-encoded PAK entry")
         encoded = Binary(self.encoded[location:])
         bits = encoded.u32()
+        if (bits & 0x3F) == 0x3F:
+            encoded.u32()  # UE5 explicit compression block size before offset
         offset = encoded.unpack("<I" if bits & 0x80000000 else "<Q")[0]
         with self.path.open("rb") as stream:
             stream.seek(offset)
