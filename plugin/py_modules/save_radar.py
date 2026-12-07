@@ -141,12 +141,15 @@ _STEAM_ID_SEG_RE = re.compile(r"^[0-9]{7,20}$")
 _STEAM64_INLINE_RE = re.compile(r"7656119\d{10}")
 _STEAM_ANY_ID_RE = re.compile(r"7656119\d{10}|(?<![A-Za-z0-9])[0-9]{17,20}(?![A-Za-z0-9])")
 _STEAM3_INLINE_RE = re.compile(
-    r"(?<![A-Za-z0-9])(user|steam|account|profile|uid|id)([_-])([0-9]{7,10})(?![0-9])",
+    r"(?<![A-Za-z0-9])(user|steam|account|profile|uid|id)([_-])([1-9][0-9]{6,9})(?![0-9])",
     re.IGNORECASE,
 )
-_STEAM3_PURE_STEM_RE = re.compile(r"^([0-9]{7,10})(\.[A-Za-z0-9]{1,8})$")
+_STEAM3_PURE_STEM_RE = re.compile(r"^([1-9][0-9]{6,9})((?:\.[A-Za-z0-9]{1,8}){1,2})$")
 _MAX_PAK_INDEX_BYTES = 32 * 1024 * 1024
 _MAX_PAK_FILES_SCAN = 8
+_MAX_PAK_LOCRES_ENTRIES = 1024
+_MAX_PAK_DIR_PREFIX = 512
+_STALE_SAVE_DAYS = 180
 _MONOTONIC_STAT_TOKENS = ("level", "chapter", "act", "day", "stage", "floor", "rank", "xp", "souls")
 _NORM_NAME_RE = re.compile(r"[^a-z0-9]+")
 
@@ -162,12 +165,31 @@ _SESSION_DIFF_PREFIX: dict[str, str] = {
 
 _WHERE_PREFIX: dict[str, str] = {
     "en": "Where you left off",
-    "ru": "Где вы остановились",
+    "ru": "Где ты остановился",
     "uk": "Де ти зупинився",
     "de": "Wo du aufgehört hast",
     "es": "Dónde lo dejaste",
     "pt-br": "Onde você parou",
     "zh-cn": "上次进度",
+}
+
+_STALE_RECAP_TPL: dict[str, str] = {
+    "en": "Long break ({age}) — last checkpoint: {where}",
+    "ru": "Давно не заходил ({age}) — последняя точка: {where}",
+    "uk": "Давно не заходив ({age}) — остання точка: {where}",
+    "de": "Lange Pause ({age}) — letzter Stand: {where}",
+    "es": "Larga pausa ({age}) — último punto: {where}",
+    "pt-br": "Pausa longa ({age}) — último ponto: {where}",
+    "zh-cn": "阔别已久（{age}）— 上次存档点：{where}",
+}
+_STALE_RECAP_FALLBACK_TPL: dict[str, str] = {
+    "en": "Long break ({age}) — review your last checkpoint before jumping back in",
+    "ru": "Давно не заходил ({age}) — проверь последнюю точку перед возвращением",
+    "uk": "Давно не заходив ({age}) — перевір останню точку перед поверненням",
+    "de": "Lange Pause ({age}) — prüfe deinen letzten Stand vor dem Weiterspielen",
+    "es": "Larga pausa ({age}) — revisa tu último punto antes de continuar",
+    "pt-br": "Pausa longa ({age}) — revise seu último ponto antes de voltar",
+    "zh-cn": "阔别已久（{age}）— 继续前先回顾上次存档点",
 }
 
 _LOC_SUFFIX_RE = re.compile(r"(?:_CH[0-9]+|_Bridge)\Z", re.IGNORECASE)
@@ -251,7 +273,7 @@ _LOCRES_MAGIC = bytes.fromhex("0e147475674a03fc4a15909dc3377f1b")
 _MAX_LOCRES_BYTES = 8 * 1024 * 1024
 _MAX_LOCRES_ENTRIES = 120_000
 _UE_LOCRES_CACHE: dict[tuple[str, str], dict[str, str]] = {}
-_PAK_LOCRES_INDEX_CACHE: dict[tuple[str, int, int], tuple[list[str], bytes, list[tuple[str, str, int]]]] = {}
+_PAK_LOCRES_INDEX_CACHE: dict[tuple[str, int, int], tuple[tuple[str, ...], tuple[tuple[str, str, int], ...]]] = {}
 _LOCRES_PREFIX_RE = re.compile(r"^(?:Str_Loc_(?:Dark|Fog)_|Str_Loc_|Loc_|Map_|Area_|Region_|Zone_|Chapter_)(.+)$")
 
 
@@ -312,12 +334,14 @@ def _parse_ue_locres(data: bytes) -> dict[str, str]:
         if ns_count > 8192:
             return {}
         refs: list[tuple[str, int]] = []
+        total_keys = 0
         for _ in range(ns_count):
             if version >= 2:
                 _u32()  # namespace hash
             _fstring()  # namespace name
             key_count = _u32()
-            if len(refs) + key_count > _MAX_LOCRES_ENTRIES:
+            total_keys += key_count
+            if total_keys > _MAX_LOCRES_ENTRIES:
                 return {}
             for _ in range(key_count):
                 if version >= 2:
@@ -360,18 +384,11 @@ def _read_pak_ue_locres(
     locale_lower: dict[str, int],
     *,
     max_entries: int = 4,
-) -> dict[str, str]:
+    deadline: Optional[float] = None,
+) -> tuple[dict[str, str], bool]:
     """Read plaintext/Zlib (and optional Oodle) .locres entries from an unencrypted UE4/UE5 PAK v10/v11 (strictly read-only)."""
     if _is_unsafe_path(pak_path, install_dir) or not pak_path.is_file():
-        return {}
-    try:
-        st_pak = pak_path.lstat()
-        file_size = st_pak.st_size
-        pak_cache_key = (os.path.normcase(os.path.abspath(str(pak_path))), st_pak.st_mtime_ns, file_size)
-    except OSError:
-        return {}
-    if file_size < 221:
-        return {}
+        return {}, False
 
     from ddsaves._engines import _open_regular
 
@@ -425,43 +442,97 @@ def _read_pak_ue_locres(
             buf.extend(chunk)
         return bytes(buf)
 
+    def _decode_entry_off(enc_buf: bytes, loc: int, fsize: int) -> Optional[int]:
+        if loc < 0 or loc + 8 > len(enc_buf):
+            return None
+        epos = loc
+        (bits,) = struct.unpack_from("<I", enc_buf, epos)
+        epos += 4
+        # Reject encrypted FPakEntry bit (bit 22)
+        if bits & (1 << 22):
+            return None
+        # UE5 FPakFile::DecodePakEntry: (bits & 0x3F) == 0x3F adds explicit uint32 compression block size before offset
+        if (bits & 0x3F) == 0x3F:
+            if epos + 4 > len(enc_buf):
+                return None
+            epos += 4
+        if bits & 0x80000000:
+            if epos + 4 > len(enc_buf):
+                return None
+            (eoff,) = struct.unpack_from("<I", enc_buf, epos)
+        else:
+            if epos + 8 > len(enc_buf):
+                return None
+            (eoff,) = struct.unpack_from("<Q", enc_buf, epos)
+        if eoff + 53 > fsize:
+            return None
+        return eoff
+
+    def _store_pak_cache(ckey: tuple[str, int, int], val: tuple[tuple[str, ...], tuple[tuple[str, str, int], ...]]) -> None:
+        with _GAME_LOC_LOCK:
+            if len(_PAK_LOCRES_INDEX_CACHE) >= 32:
+                _PAK_LOCRES_INDEX_CACHE.clear()
+            _PAK_LOCRES_INDEX_CACHE[ckey] = val
+
     merged: dict[str, str] = {}
+    saw_game_locres = False
+    norm_pak = os.path.normcase(os.path.abspath(str(pak_path)))
     try:
         with _open_regular(pak_path) as fd:
+            st_pak = os.fstat(fd)
+            file_size = int(st_pak.st_size)
+            pak_cache_key = (norm_pak, int(st_pak.st_mtime_ns), file_size)
+            if file_size < 221:
+                _store_pak_cache(pak_cache_key, ((), ()))
+                return {}, False
             with _GAME_LOC_LOCK:
                 cached_idx = _PAK_LOCRES_INDEX_CACHE.get(pak_cache_key)
             if cached_idx is not None:
-                methods, encoded, all_loc_entries = cached_idx
+                methods, all_loc_entries = cached_idx
+                if not all_loc_entries:
+                    return {}, False
             else:
+                if deadline is not None and time.monotonic() > deadline:
+                    return {}, False
                 footer = _read_at(fd, file_size - 221, 221)
                 if len(footer) != 221 or footer[16] != 0:
-                    return {}
+                    _store_pak_cache(pak_cache_key, ((), ()))
+                    return {}, False
                 magic, version, offset, size = struct.unpack_from("<IIQQ", footer, 17)
                 if magic != 0x5A6F12E1 or version not in (10, 11):
-                    return {}
+                    _store_pak_cache(pak_cache_key, ((), ()))
+                    return {}, False
                 if size <= 0 or size > _MAX_PAK_INDEX_BYTES or offset + size > file_size:
-                    return {}
-                methods = [footer[61 + i * 32 : 93 + i * 32].split(b"\x00", 1)[0].decode("ascii", errors="ignore") for i in range(5)]
+                    _store_pak_cache(pak_cache_key, ((), ()))
+                    return {}, False
+                methods = tuple(
+                    footer[61 + i * 32 : 93 + i * 32].split(b"\x00", 1)[0].decode("ascii", errors="ignore")
+                    for i in range(5)
+                )
                 index_data = _read_at(fd, offset, size)
                 if len(index_data) != size or hashlib.sha1(index_data).digest() != footer[41:61]:
-                    return {}
+                    _store_pak_cache(pak_cache_key, ((), ()))
+                    return {}, False
 
                 pos = 0
                 mount, pos = _read_fstring(index_data, pos)
                 mount = mount.removeprefix("../../../")
                 if pos + 16 > len(index_data):
-                    return {}
+                    _store_pak_cache(pak_cache_key, ((), ()))
+                    return {}, False
                 pos += 12  # entry_count (4) + path_hash_seed (8)
                 (has_path_hash,) = struct.unpack_from("<I", index_data, pos)
                 pos += 4
                 if has_path_hash:
                     pos += 36
                 if pos + 4 > len(index_data):
-                    return {}
+                    _store_pak_cache(pak_cache_key, ((), ()))
+                    return {}, False
                 (has_full_dir,) = struct.unpack_from("<I", index_data, pos)
                 pos += 4
                 if not has_full_dir or pos + 40 > len(index_data):
-                    return {}
+                    _store_pak_cache(pak_cache_key, ((), ()))
+                    return {}, False
                 full_offset, full_size = struct.unpack_from("<QQ", index_data, pos)
                 pos += 16
                 full_hash = index_data[pos : pos + 20]
@@ -469,54 +540,78 @@ def _read_pak_ue_locres(
                 (enc_len,) = struct.unpack_from("<I", index_data, pos)
                 pos += 4
                 if enc_len > _MAX_PAK_INDEX_BYTES or pos + enc_len > len(index_data):
-                    return {}
+                    _store_pak_cache(pak_cache_key, ((), ()))
+                    return {}, False
                 encoded = index_data[pos : pos + enc_len]
                 if full_size <= 0 or full_size > _MAX_PAK_INDEX_BYTES or full_offset + full_size > file_size:
-                    return {}
+                    _store_pak_cache(pak_cache_key, ((), ()))
+                    return {}, False
+                if deadline is not None and time.monotonic() > deadline:
+                    return {}, False
                 directory_data = _read_at(fd, full_offset, full_size)
                 if len(directory_data) != full_size or hashlib.sha1(directory_data).digest() != full_hash:
-                    return {}
+                    _store_pak_cache(pak_cache_key, ((), ()))
+                    return {}, False
 
                 dpos = 0
                 if dpos + 4 > len(directory_data):
-                    return {}
+                    _store_pak_cache(pak_cache_key, ((), ()))
+                    return {}, False
                 (dir_count,) = struct.unpack_from("<I", directory_data, dpos)
                 dpos += 4
                 if dir_count > 500_000:
-                    return {}
-                all_loc_entries: list[tuple[str, str, int]] = []
+                    _store_pak_cache(pak_cache_key, ((), ()))
+                    return {}, False
+                loc_entries_list: list[tuple[str, str, int]] = []
+                total_files = 0
                 for _ in range(dir_count):
                     dirname, dpos = _read_fstring(directory_data, dpos)
                     if dpos + 4 > len(directory_data):
-                        return {}
+                        _store_pak_cache(pak_cache_key, ((), ()))
+                        return {}, False
                     (fcount,) = struct.unpack_from("<I", directory_data, dpos)
                     dpos += 4
-                    if fcount > 500_000:
-                        return {}
+                    total_files += fcount
+                    if fcount > 500_000 or total_files > 500_000:
+                        _store_pak_cache(pak_cache_key, ((), ()))
+                        return {}, False
                     full_dir_prefix = (mount + dirname).replace("\\", "/")
-                    low_dir = full_dir_prefix.lower()
-                    if "/localization/" not in low_dir or low_dir.startswith("engine/") or "/engine/" in low_dir or "/plugins/" in low_dir:
+                    if full_dir_prefix and not full_dir_prefix.endswith("/"):
+                        full_dir_prefix += "/"
+                    low_dir = "/" + full_dir_prefix.lstrip("/").lower()
+                    if (
+                        len(full_dir_prefix) > _MAX_PAK_DIR_PREFIX
+                        or "/localization/" not in low_dir
+                        or "/engine/" in low_dir
+                        or "/plugins/" in low_dir
+                    ):
                         for _ in range(fcount):
                             dpos = _skip_fstring(directory_data, dpos) + 4
                             if dpos > len(directory_data):
-                                return {}
+                                _store_pak_cache(pak_cache_key, ((), ()))
+                                return {}, False
                         continue
                     for _ in range(fcount):
                         fname, dpos = _read_fstring(directory_data, dpos)
                         if dpos + 4 > len(directory_data):
-                            return {}
+                            _store_pak_cache(pak_cache_key, ((), ()))
+                            return {}, False
                         (location,) = struct.unpack_from("<i", directory_data, dpos)
                         dpos += 4
-                        if location < 0 or not fname.lower().endswith(".locres"):
+                        if location < 0 or len(fname) > 256 or not fname.lower().endswith(".locres"):
                             continue
-                        all_loc_entries.append((full_dir_prefix + fname, fname.lower(), location))
-                with _GAME_LOC_LOCK:
-                    if len(_PAK_LOCRES_INDEX_CACHE) >= 32:
-                        _PAK_LOCRES_INDEX_CACHE.clear()
-                    _PAK_LOCRES_INDEX_CACHE[pak_cache_key] = (methods, encoded, all_loc_entries)
+                        if len(loc_entries_list) >= _MAX_PAK_LOCRES_ENTRIES:
+                            continue
+                        entry_off = _decode_entry_off(encoded, location, file_size)
+                        if entry_off is not None:
+                            loc_entries_list.append((full_dir_prefix + fname, fname.lower(), entry_off))
+                all_loc_entries = tuple(loc_entries_list)
+                _store_pak_cache(pak_cache_key, (methods, all_loc_entries))
+                if not all_loc_entries:
+                    return {}, False
 
             matches: list[tuple[int, int, str, int]] = []
-            for rel_mem, fname_low, location in all_loc_entries:
+            for rel_mem, fname_low, entry_off in all_loc_entries:
                 parts = [p for p in rel_mem.split("/") if p]
                 if len(parts) < 2:
                     continue
@@ -524,35 +619,19 @@ def _read_pak_ue_locres(
                 if prio is None:
                     continue
                 cat_prio = 0 if fname_low == "game.locres" else 1
-                matches.append((cat_prio, prio, rel_mem, location))
+                matches.append((cat_prio, prio, rel_mem, entry_off))
 
             if not matches:
-                return {}
+                return {}, False
             matches.sort(key=lambda item: (item[0], item[1], item[2]))
             ooz_mod = None
             ooz_checked = False
             read_count = 0
-            for _, _, _, location in matches:
+            for cat_prio, _, _, entry_off in matches:
                 if read_count >= max_entries:
                     break
-                if location + 8 > len(encoded):
-                    continue
-                epos = location
-                (bits,) = struct.unpack_from("<I", encoded, epos)
-                epos += 4
-                # UE5 FPakFile::DecodePakEntry: (bits & 0x3F) == 0x3F adds explicit uint32 compression block size before offset
-                if (bits & 0x3F) == 0x3F:
-                    if epos + 4 > len(encoded):
-                        continue
-                    epos += 4
-                if bits & 0x80000000:
-                    if epos + 4 > len(encoded):
-                        continue
-                    (entry_off,) = struct.unpack_from("<I", encoded, epos)
-                else:
-                    if epos + 8 > len(encoded):
-                        continue
-                    (entry_off,) = struct.unpack_from("<Q", encoded, epos)
+                if deadline is not None and time.monotonic() > deadline:
+                    break
                 if entry_off + 53 > file_size:
                     continue
                 hdr = _read_at(fd, entry_off, 53)
@@ -593,18 +672,30 @@ def _read_pak_ue_locres(
                         if ooz_mod is None:
                             continue
                     chunks: list[bytes] = []
-                    stored_chunks: list[bytes] = []
+                    sha = hashlib.sha1()
+                    total_in = 0
                     total_out = 0
+                    prev_bend = 0
+                    max_in = min(comp_sz, _MAX_LOCRES_BYTES * 2) if comp_sz > 0 else (_MAX_LOCRES_BYTES * 2)
                     bad_member = False
                     for bidx, (bstart, bend) in enumerate(blocks):
-                        if bend <= bstart or entry_off + bend > file_size or (bend - bstart) > _MAX_LOCRES_BYTES:
+                        blen = bend - bstart
+                        if (
+                            bstart < prev_bend
+                            or bend <= bstart
+                            or entry_off + bend > file_size
+                            or blen > _MAX_LOCRES_BYTES
+                            or total_in + blen > max_in
+                        ):
                             bad_member = True
                             break
-                        comp_chunk = _read_at(fd, entry_off + bstart, bend - bstart)
-                        if len(comp_chunk) != (bend - bstart):
+                        prev_bend = bend
+                        total_in += blen
+                        comp_chunk = _read_at(fd, entry_off + bstart, blen)
+                        if len(comp_chunk) != blen:
                             bad_member = True
                             break
-                        stored_chunks.append(comp_chunk)
+                        sha.update(comp_chunk)
                         want = min(block_size, uncomp_sz - bidx * block_size)
                         if want <= 0 or total_out + want > _MAX_LOCRES_BYTES:
                             bad_member = True
@@ -613,11 +704,15 @@ def _read_pak_ue_locres(
                             if mname == "Zlib":
                                 dc = zlib.decompressobj()
                                 dec = dc.decompress(comp_chunk, want + 1)
-                                if not dc.eof or len(dec) > want:
+                                if not dc.eof or dc.unused_data or len(dec) > want:
                                     bad_member = True
                                     break
                             else:
                                 dec = ooz_mod.decompress(comp_chunk, want)
+                                if not isinstance(dec, (bytes, bytearray)) or len(dec) != want:
+                                    bad_member = True
+                                    break
+                                dec = bytes(dec)
                         except Exception:
                             bad_member = True
                             break
@@ -626,26 +721,28 @@ def _read_pak_ue_locres(
                     if bad_member:
                         continue
                     raw_loc = b"".join(chunks)
-                    stored = b"".join(stored_chunks)
+                    actual_sha = sha.digest()
                 else:
                     flags = hdr[48]
                     if flags & 1 or entry_off + 53 + comp_sz > file_size:
                         continue
                     raw_loc = _read_at(fd, entry_off + 53, comp_sz)
-                    stored = raw_loc
-                if len(raw_loc) != uncomp_sz or hashlib.sha1(stored).digest() != expected_hash:
+                    actual_sha = hashlib.sha1(raw_loc).digest()
+                if len(raw_loc) != uncomp_sz or actual_sha != expected_hash:
                     continue
                 read_count += 1
+                if cat_prio == 0:
+                    saw_game_locres = True
                 parsed = _parse_ue_locres(raw_loc)
                 for pk, pv in parsed.items():
                     if pk not in merged:
                         merged[pk] = pv
     except Exception:
-        return merged
-    return merged
+        return merged, saw_game_locres
+    return merged, saw_game_locres
 
 
-def _load_installed_ue_locres(appid: str, lang_code: str) -> dict[str, str]:
+def _load_installed_ue_locres(appid: str, lang_code: str, *, deadline: Optional[float] = None) -> dict[str, str]:
     """Read official UE4/UE5 Localization/*/<lang>/*.locres (loose or inside unencrypted .pak) strictly read-only."""
     if not appid or not appid.isdigit():
         return {}
@@ -654,11 +751,18 @@ def _load_installed_ue_locres(appid: str, lang_code: str) -> dict[str, str]:
         cached = _UE_LOCRES_CACHE.get(key)
     if cached is not None:
         return cached
+    budget_end = deadline if deadline is not None else (time.monotonic() + 0.4)
+    if time.monotonic() > budget_end:
+        return {}
     locale_names = _UE_LOCALE_CANDIDATES.get(lang_code, ("en",))
     locale_lower = {loc.lower(): idx for idx, loc in enumerate(locale_names)}
     merged: dict[str, str] = {}
     scanned_files = 0
+    timed_out = False
     for install_dir in _steam_install_dirs(appid)[:2]:
+        if time.monotonic() > budget_end:
+            timed_out = True
+            break
         loc_roots: list[Path] = []
         pak_roots: list[Path] = []
         direct = install_dir / "Content" / "Localization"
@@ -732,28 +836,38 @@ def _load_installed_ue_locres(appid: str, lang_code: str) -> dict[str, str]:
             pak_files: list[Path] = []
             for proot in pak_roots:
                 try:
-                    for pf in sorted(proot.iterdir()):
-                        if len(pak_files) >= _MAX_PAK_FILES_SCAN:
-                            break
-                        if pf.suffix.lower() != ".pak" or "crashreport" in pf.name.lower():
-                            continue
-                        if not _is_unsafe_path(pf, install_dir) and pf.is_file():
-                            pak_files.append(pf)
+                    with os.scandir(proot) as pit:
+                        for pidx, pentry in enumerate(pit):
+                            if pidx >= 256 or len(pak_files) >= 64:
+                                break
+                            pname_low = pentry.name.lower()
+                            if not pname_low.endswith(".pak") or "crashreport" in pname_low:
+                                continue
+                            pf = Path(pentry.path)
+                            if not _is_unsafe_path(pf, install_dir) and pf.is_file():
+                                pak_files.append(pf)
                 except OSError:
                     continue
-            # Prefer patch paks (*_P.pak) first, then main paks (shortest name first)
+            # Prefer patch paks (*_P.pak) first, then main paks (shortest name first) BEFORE slicing cap
             pak_files.sort(key=lambda p: (0 if p.stem.lower().endswith("_p") else 1, len(p.name), p.name.lower()))
+            saw_game_any = False
             for pf in pak_files[:_MAX_PAK_FILES_SCAN]:
-                parsed = _read_pak_ue_locres(pf, install_dir, locale_lower, max_entries=4)
+                if time.monotonic() > budget_end:
+                    timed_out = True
+                    break
+                parsed, saw_game = _read_pak_ue_locres(pf, install_dir, locale_lower, max_entries=4, deadline=budget_end)
+                if saw_game:
+                    saw_game_any = True
                 for pk, pv in parsed.items():
                     if pk not in merged:
                         merged[pk] = pv
-                if len(merged) >= 500:
+                if (saw_game_any and len(merged) >= 500) or len(merged) >= 4000:
                     break
-    with _GAME_LOC_LOCK:
-        if len(_UE_LOCRES_CACHE) >= 256:
-            _UE_LOCRES_CACHE.clear()
-        _UE_LOCRES_CACHE[key] = merged
+    if not timed_out:
+        with _GAME_LOC_LOCK:
+            if len(_UE_LOCRES_CACHE) >= 256:
+                _UE_LOCRES_CACHE.clear()
+            _UE_LOCRES_CACHE[key] = merged
     return merged
 
 
@@ -768,7 +882,14 @@ def _key_tokens(key: str) -> tuple[set[str], set[str]]:
     return leaf_toks, full_toks
 
 
-def _humanize_value(raw: Any, *, appid: str = "", lang_code: str = "en", max_len: int = 36) -> str:
+def _humanize_value(
+    raw: Any,
+    *,
+    appid: str = "",
+    lang_code: str = "en",
+    max_len: int = 36,
+    loc_deadline: Optional[float] = None,
+) -> str:
     """Resolve raw save tokens from official installed UE .locres or bundled game tables, else human-readable spacing."""
     if isinstance(raw, (bool, int, float)):
         return _clean_text(str(raw), max_len)
@@ -793,7 +914,7 @@ def _humanize_value(raw: Any, *, appid: str = "", lang_code: str = "en", max_len
             elif isinstance(table_hit, str) and table_hit.strip():
                 return table_hit.strip()[:max_len]
         # 2. Universal read-only UE4/UE5 .locres lookup (loose or inside unencrypted .pak) for requested language
-        ue_loc = _load_installed_ue_locres(appid, lang_code)
+        ue_loc = _load_installed_ue_locres(appid, lang_code, deadline=loc_deadline)
         if ue_loc:
             hit_ue = ue_loc.get(s) or (ue_loc.get(trimmed) if trimmed != s else None)
             if hit_ue:
@@ -804,7 +925,7 @@ def _humanize_value(raw: Any, *, appid: str = "", lang_code: str = "en", max_len
             if resolved:
                 return resolved[:max_len]
         if lang_code != "en":
-            ue_en = _load_installed_ue_locres(appid, "en")
+            ue_en = _load_installed_ue_locres(appid, "en", deadline=loc_deadline)
             if ue_en:
                 hit_en = ue_en.get(s) or (ue_en.get(trimmed) if trimmed != s else None)
                 if hit_en:
@@ -902,6 +1023,12 @@ def _is_plausible_yyyymmdd(digits: str) -> bool:
     return 1990 <= y <= 2099 and 1 <= m <= 12 and 1 <= d <= 31
 
 
+def _is_plausible_epoch_sec(digits: str) -> bool:
+    if len(digits) != 10 or not digits.isdigit():
+        return False
+    return 1_400_000_000 <= int(digits) <= 2_500_000_000
+
+
 def _mask_rel_path(rel: str, placeholder: str = "user", known_uids: Optional[set[str]] = None) -> str:
     """Replace numeric SteamID64 / AccountID path segments and embedded IDs in filenames so exports never leak user IDs."""
     uid_tokens: list[str] = []
@@ -932,7 +1059,7 @@ def _mask_rel_path(rel: str, placeholder: str = "user", known_uids: Optional[set
                 cleaned,
             )
             m_pure = _STEAM3_PURE_STEM_RE.match(cleaned)
-            if m_pure and not _is_plausible_yyyymmdd(m_pure.group(1)):
+            if m_pure and not _is_plausible_yyyymmdd(m_pure.group(1)) and not _is_plausible_epoch_sec(m_pure.group(1)):
                 cleaned = f"{placeholder}{m_pure.group(2)}"
             parts.append(cleaned)
     return "/".join(parts)
@@ -1768,7 +1895,10 @@ def _extract_ini(data: bytes) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for sec in cp.sections():
         for k, v in cp.items(sec):
-            val_s = _clean_text(v.strip().strip('"'))
+            raw_v = v.strip()
+            if len(raw_v) >= 2 and raw_v[0] == '"' and raw_v[-1] == '"':
+                raw_v = raw_v[1:-1].strip()
+            val_s = _clean_text(raw_v)
             if not val_s:
                 continue
             fk = f"{sec}.{k}"
@@ -1846,16 +1976,15 @@ def _extract_sqlite(data: bytes, source_path: Optional[Path] = None) -> dict[str
         has_wal = False
         if source_path is not None:
             sp = Path(source_path)
-            for ext in ("-wal", "-shm"):
-                sidecar = sp.with_name(sp.name + ext)
-                try:
-                    if not _is_unsafe_path(sidecar) and sidecar.is_file():
-                        sc_bytes = bounded_read_bytes(sidecar, max_bytes=_MAX_SAVE_BYTES)
-                        (Path(tmp_dir) / ("save.sqlite" + ext)).write_bytes(sc_bytes)
-                        if ext == "-wal" and sc_bytes:
-                            has_wal = True
-                except Exception:
-                    continue
+            wal_sidecar = sp.with_name(sp.name + "-wal")
+            try:
+                if not _is_unsafe_path(wal_sidecar) and wal_sidecar.is_file():
+                    sc_bytes = bounded_read_bytes(wal_sidecar, max_bytes=_MAX_SAVE_BYTES)
+                    if sc_bytes:
+                        (Path(tmp_dir) / "save.sqlite-wal").write_bytes(sc_bytes)
+                        has_wal = True
+            except Exception:
+                pass
         uri = f"{tmp_db.as_uri()}?mode=ro" if not has_wal else tmp_db.as_posix()
         conn = sqlite3.connect(uri, uri=(not has_wal), timeout=0.5)
         try:
@@ -1870,8 +1999,15 @@ def _extract_sqlite(data: bytes, source_path: Optional[Path] = None) -> dict[str
             except sqlite3.Error:
                 pass
             cur = conn.cursor()
-            tables = [r[0] for r in cur.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()[:24]]
+            tables = [
+                r[0]
+                for r in cur.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' LIMIT 24"
+                ).fetchall()
+            ]
             for tbl in tables:
+                if time.monotonic() > deadline:
+                    break
                 if not re.fullmatch(r"[A-Za-z0-9_]+", str(tbl)):
                     continue
                 try:
@@ -1886,11 +2022,20 @@ def _extract_sqlite(data: bytes, source_path: Optional[Path] = None) -> dict[str
                 except sqlite3.Error:
                     continue
                 for col in cols:
-                    try:
-                        col_rows = cur.execute(f'SELECT "{col}" FROM "{tbl}" LIMIT 3').fetchall()
-                    except sqlite3.Error:
-                        continue
-                    for ri, (val,) in enumerate(col_rows):
+                    if time.monotonic() > deadline:
+                        break
+                    for ri in range(3):
+                        if time.monotonic() > deadline:
+                            break
+                        try:
+                            # Python sqlite3 pre-steps the next row inside fetchone(); LIMIT 1 OFFSET ri
+                            # isolates each row so an oversized BLOB in row 1/2 never aborts row 0.
+                            row = cur.execute(f'SELECT "{col}" FROM "{tbl}" LIMIT 1 OFFSET {ri}').fetchone()
+                        except sqlite3.Error:
+                            continue
+                        if row is None:
+                            break
+                        val = row[0]
                         if val is None or isinstance(val, bytes):
                             continue
                         key = f"{tbl}.{col}" if ri == 0 else f"{tbl}[{ri}].{col}"
@@ -1905,7 +2050,7 @@ def _extract_sqlite(data: bytes, source_path: Optional[Path] = None) -> dict[str
         finally:
             conn.close()
     finally:
-        for fn in ("save.sqlite-wal", "save.sqlite-shm", "save.sqlite"):
+        for fn in ("save.sqlite-wal", "save.sqlite-shm", "save.sqlite-journal", "save.sqlite"):
             try:
                 (Path(tmp_dir) / fn).unlink(missing_ok=True)
             except OSError:
@@ -2003,7 +2148,7 @@ def extract_fields(path: Path, data: bytes, _zip_depth: int = 0) -> tuple[str, d
         if fmt == "sqlite":
             if _zip_depth >= 1:
                 return "binary", {}
-            return fmt, _extract_sqlite(raw, source_path=path)
+            return fmt, _extract_sqlite(raw, source_path=(None if raw is not data else path))
         if fmt == "gvas":
             return fmt, _extract_gvas(raw)
         if fmt == "msgpack":
@@ -2274,6 +2419,7 @@ def _build_session_diff(
     playtime_delta_min: int = 0,
     lang_code: str = "en",
     appid: str = "",
+    loc_deadline: Optional[float] = None,
 ) -> tuple[str, dict[str, str], list[dict[str, Any]]]:
     """Build a human-readable 7-language one-liner summarizing what changed since last session."""
     if not discovered and playtime_delta_min <= 0:
@@ -2303,14 +2449,17 @@ def _build_session_diff(
     picked = pool_items[:3] if playtime_delta_min <= 0 else pool_items[:2]
 
     all_langs: dict[str, str] = {}
-    for code in community_readers.LANGS:
+    if loc_deadline is None:
+        loc_deadline = time.monotonic() + 0.45
+    ordered_langs = [lang_code] + [c for c in community_readers.LANGS if c != lang_code]
+    for code in ordered_langs:
         chunks: list[str] = []
         for d in picked:
             role = str(d.get("role") or "fact")
             labels = d.get("labels") if isinstance(d.get("labels"), dict) else {}
             lbl = _clean_text(str(labels.get(code) or labels.get("en") or d.get("label") or d.get("key", "")), 28)
-            b_txt = _humanize_value(d.get("before"), appid=appid, lang_code=code, max_len=34)
-            a_txt = _humanize_value(d.get("after"), appid=appid, lang_code=code, max_len=34)
+            b_txt = _humanize_value(d.get("before"), appid=appid, lang_code=code, max_len=34, loc_deadline=loc_deadline)
+            a_txt = _humanize_value(d.get("after"), appid=appid, lang_code=code, max_len=34, loc_deadline=loc_deadline)
             if not b_txt or not a_txt or b_txt == a_txt:
                 continue
             # Places read naturally without redundant "Location / Локация" prefix
@@ -2336,8 +2485,8 @@ def _build_session_diff(
             "key": d.get("key", ""),
             "role": d.get("role", "fact"),
             "label": (d.get("labels") or {}).get(lang_code) or d.get("label") or d.get("key", ""),
-            "before": _humanize_value(d.get("before"), appid=appid, lang_code=lang_code, max_len=34),
-            "after": _humanize_value(d.get("after"), appid=appid, lang_code=lang_code, max_len=34),
+            "before": _humanize_value(d.get("before"), appid=appid, lang_code=lang_code, max_len=34, loc_deadline=loc_deadline),
+            "after": _humanize_value(d.get("after"), appid=appid, lang_code=lang_code, max_len=34, loc_deadline=loc_deadline),
         }
         for d in picked
     ]
@@ -2372,7 +2521,7 @@ def _format_rel_time(ts: int, now_ts: float, lang_code: str) -> str:
     return mo_tpl.format(n=max(1, round(days / 30)))
 
 
-def _build_where_summary(
+def _build_where_summary_full(
     chosen_fields: dict[str, Any],
     discovered: list[dict[str, Any]],
     *,
@@ -2381,7 +2530,8 @@ def _build_where_summary(
     now_ts: float = 0.0,
     lang_code: str = "en",
     card_hint: Optional[dict[str, Any]] = None,
-) -> tuple[str, dict[str, str]]:
+    loc_deadline: Optional[float] = None,
+) -> tuple[str, dict[str, str], dict[str, str], str]:
     """Build a concise 7-language header summary: human place + chapter/percent (if proven) + relative save time."""
     raw_place: Any = None
     raw_chapter: Optional[int | str] = None
@@ -2436,26 +2586,37 @@ def _build_where_summary(
 
     chap_labels = _KNOWN_LABELS["chapter"][1]
     all_langs: dict[str, str] = {}
-    for code in community_readers.LANGS:
-        parts: list[str] = []
-        p_txt = _humanize_value(raw_place, appid=appid, lang_code=code, max_len=40) if raw_place is not None else ""
+    core_langs: dict[str, str] = {}
+    if loc_deadline is None:
+        loc_deadline = time.monotonic() + 0.45
+    ordered_langs = [lang_code] + [c for c in community_readers.LANGS if c != lang_code]
+    for code in ordered_langs:
+        core_parts: list[str] = []
+        p_txt = (
+            _humanize_value(raw_place, appid=appid, lang_code=code, max_len=40, loc_deadline=loc_deadline)
+            if raw_place is not None
+            else ""
+        )
         if not p_txt and hint_place:
             p_txt = hint_place
         if p_txt:
-            parts.append(p_txt)
+            core_parts.append(p_txt)
         if raw_chapter is not None:
             if isinstance(raw_chapter, int):
-                parts.append(f"{chap_labels.get(code, 'Chapter')} {raw_chapter}")
+                core_parts.append(f"{chap_labels.get(code, 'Chapter')} {raw_chapter}")
             else:
-                ch_txt = _humanize_value(raw_chapter, appid=appid, lang_code=code, max_len=32)
+                ch_txt = _humanize_value(raw_chapter, appid=appid, lang_code=code, max_len=32, loc_deadline=loc_deadline)
                 if ch_txt:
-                    parts.append(ch_txt)
+                    core_parts.append(ch_txt)
         elif hint_chap:
-            parts.append(hint_chap)
+            core_parts.append(hint_chap)
         if raw_percent is not None:
-            parts.append(f"{raw_percent}%")
+            core_parts.append(f"{raw_percent}%")
         elif hint_pct:
-            parts.append(hint_pct)
+            core_parts.append(hint_pct)
+        if core_parts:
+            core_langs[code] = " · ".join(core_parts)[:110]
+        parts = list(core_parts)
         if last_saved_ts > 0:
             rel_t = _format_rel_time(last_saved_ts, now_ts, code)
             if rel_t:
@@ -2463,10 +2624,69 @@ def _build_where_summary(
         if parts:
             all_langs[code] = " · ".join(parts)[:140]
 
+    raw_place_safe = ""
+    if isinstance(raw_place, str) and raw_place.strip():
+        cand_raw = _clean_text(raw_place, 64)
+        if cand_raw and "/" not in cand_raw and "\\" not in cand_raw and not _STEAM_ANY_ID_RE.search(cand_raw):
+            raw_place_safe = cand_raw
+
     chosen_where = all_langs.get(lang_code) or all_langs.get("en") or ""
     if not chosen_where:
-        return "", {}
+        return "", {}, {}, raw_place_safe
+    return chosen_where, all_langs, core_langs, raw_place_safe
+
+
+def _build_where_summary(
+    chosen_fields: dict[str, Any],
+    discovered: list[dict[str, Any]],
+    *,
+    appid: str = "",
+    last_saved_ts: int = 0,
+    now_ts: float = 0.0,
+    lang_code: str = "en",
+    card_hint: Optional[dict[str, Any]] = None,
+) -> tuple[str, dict[str, str]]:
+    """Build a concise 7-language header summary: human place + chapter/percent (if proven) + relative save time."""
+    chosen_where, all_langs, _, _ = _build_where_summary_full(
+        chosen_fields, discovered, appid=appid, last_saved_ts=last_saved_ts,
+        now_ts=now_ts, lang_code=lang_code, card_hint=card_hint,
+    )
     return chosen_where, all_langs
+
+
+def _build_stale_save_recap(
+    core_where_labels: dict[str, str],
+    *,
+    last_saved_ts: int,
+    now_ts: float,
+    lang_code: str = "en",
+    card_hint: Optional[dict[str, Any]] = None,
+) -> tuple[int, str, dict[str, str]]:
+    """Build a strictly factual 7-language 'Quick recap' hint for saves older than 6 months (>= 180 days)."""
+    if last_saved_ts <= 0 or now_ts <= last_saved_ts:
+        return 0, "", {}
+    age_days = int((now_ts - last_saved_ts) // 86400)
+    if age_days < _STALE_SAVE_DAYS or age_days > 20 * 365:
+        return 0, "", {}
+    hint_obj = _clean_text(str((card_hint or {}).get("objective") or ""), 48)
+    all_langs: dict[str, str] = {}
+    for code in community_readers.LANGS:
+        age_txt = _format_rel_time(last_saved_ts, now_ts, code)
+        if not age_txt:
+            continue
+        where_core = str(core_where_labels.get(code) or core_where_labels.get("en") or "").strip()
+        if hint_obj and hint_obj.lower() not in where_core.lower():
+            where_core = f"{where_core} · {hint_obj}" if where_core else hint_obj
+        if where_core:
+            tpl = _STALE_RECAP_TPL.get(code, _STALE_RECAP_TPL["en"])
+            all_langs[code] = tpl.format(age=age_txt, where=where_core)[:180]
+        else:
+            tpl_fb = _STALE_RECAP_FALLBACK_TPL.get(code, _STALE_RECAP_FALLBACK_TPL["en"])
+            all_langs[code] = tpl_fb.format(age=age_txt)[:180]
+    chosen = all_langs.get(lang_code) or all_langs.get("en") or ""
+    if not chosen:
+        return 0, "", {}
+    return age_days, chosen, all_langs
 
 
 def observe_save_radar(
@@ -2538,6 +2758,7 @@ def observe_save_radar(
             str((card_hint or {}).get("place") or ""),
             str((card_hint or {}).get("chapter") or ""),
             str((card_hint or {}).get("progress") or ""),
+            str((card_hint or {}).get("objective") or ""),
         ) if isinstance(card_hint, dict) else None
         # M7 battery optimization: check cache BEFORE SHA-1 conflict checks and 6x16 MiB save parsing
         cache_key_base = (
@@ -2659,6 +2880,8 @@ def observe_save_radar(
         result["save_format"] = chosen_fmt
         pt_valid = isinstance(playtime_minutes, int) and not isinstance(playtime_minutes, bool) and playtime_minutes >= 0
         playtime_delta = 0
+        # Single shared wall-clock budget for all cold UE .locres/.pak reads inside this observe call
+        loc_deadline = time.monotonic() + 0.45
 
         # Attach last backup info + track playtime delta (even for binary saves!)
         with _LOCK:
@@ -2684,19 +2907,29 @@ def observe_save_radar(
             stored_fields = _existing_entry.get("fields") if isinstance(_existing_entry.get("fields"), dict) else {}
             if stored_disc and bool(_existing_entry.get("diff_reliable", True)):
                 diff_text, diff_labels, diff_items = _build_session_diff(
-                    stored_disc, playtime_delta_min=playtime_delta, lang_code=lang_code, appid=aid
+                    stored_disc, playtime_delta_min=playtime_delta, lang_code=lang_code, appid=aid,
+                    loc_deadline=loc_deadline,
                 )
                 if diff_text:
                     result["session_diff_text"] = diff_text
                     result["session_diff_labels"] = diff_labels
                     result["session_diff_items"] = diff_items
-            where_text, where_labels = _build_where_summary(
+            where_text, where_labels, where_core, raw_place_safe = _build_where_summary_full(
                 stored_fields, stored_disc, appid=aid, last_saved_ts=last_saved_ts,
-                now_ts=ts_now, lang_code=lang_code, card_hint=card_hint,
+                now_ts=ts_now, lang_code=lang_code, card_hint=card_hint, loc_deadline=loc_deadline,
             )
             if where_text:
                 result["where_summary"] = where_text
                 result["where_summary_labels"] = where_labels
+            if raw_place_safe:
+                result["raw_place"] = raw_place_safe
+            stale_days, stale_recap, stale_labels = _build_stale_save_recap(
+                where_core, last_saved_ts=last_saved_ts, now_ts=ts_now, lang_code=lang_code, card_hint=card_hint,
+            )
+            if stale_days >= _STALE_SAVE_DAYS and stale_recap:
+                result["stale_save_days"] = stale_days
+                result["stale_save_recap"] = stale_recap
+                result["stale_save_recap_labels"] = stale_labels
             return result
 
         if chosen_fmt in ("json", "ini", "xml", "sqlite", "gvas", "msgpack", "zip") and chosen_fields:
@@ -2706,9 +2939,12 @@ def observe_save_radar(
                 if "YOUR_STEAM_ID" in masked_pat:
                     slot_pattern = ""
             masked_rel = _mask_rel_path(chosen["rel_path"], placeholder="YOUR_STEAM_ID", known_uids=known_uids)
-            raw_base = chosen["rel_path"].rsplit("/", 1)[-1]
-            masked_base = masked_rel.rsplit("/", 1)[-1]
-            has_inline_id_in_filename = ("YOUR_STEAM_ID" in masked_base) and (masked_base != "YOUR_STEAM_ID")
+            masked_parts = masked_rel.split("/")
+            dir_parts, masked_base = masked_parts[:-1], masked_parts[-1]
+            has_acct_seg = "YOUR_STEAM_ID" in dir_parts
+            has_embedded_id_in_dir = any("YOUR_STEAM_ID" in d and d != "YOUR_STEAM_ID" for d in dir_parts)
+            has_pure_id_file = (masked_base == "YOUR_STEAM_ID")
+            has_inline_id_in_filename = ("YOUR_STEAM_ID" in masked_base) and (not has_pure_id_file)
             if has_inline_id_in_filename and not slot_pattern and masked_base.count("YOUR_STEAM_ID") == 1:
                 derived_pat = masked_base.replace("YOUR_STEAM_ID", "*")
                 if len(re.findall(r"[A-Za-z]", derived_pat.split("*", 1)[0])) >= 2:
@@ -2717,7 +2953,6 @@ def observe_save_radar(
                         slot_pattern = derived_pat
                     except ValueError:
                         pass
-            has_acct_seg = "YOUR_STEAM_ID" in masked_rel.split("/")
             sig = f"{masked_rel}:{chosen.get('mtime_ns') or chosen['mtime']}:{chosen['size']}"
             with _LOCK:
                 store = _load_store(root)
@@ -2829,6 +3064,8 @@ def observe_save_radar(
                     and fmt_e in ("json", "ini", "xml", "gvas", "sqlite", "msgpack")
                     and entry.get("community_root") in community_readers.ROOTS
                     and entry.get("rel_path")
+                    and not has_embedded_id_in_dir
+                    and not has_pure_id_file
                     and (not has_inline_id_in_filename or bool(slot_pattern))
                 )
                 result["snapshots"] = int(entry.get("snapshots") or 1)
@@ -2845,20 +3082,21 @@ def observe_save_radar(
                             "key": d.get("key", ""),
                             "role": d.get("role", "fact"),
                             "label": (d.get("labels") or {}).get(lang_code) or d.get("label") or d.get("key", ""),
-                            "before": _humanize_value(d.get("before"), appid=aid, lang_code=lang_code, max_len=36),
-                            "after": _humanize_value(d.get("after"), appid=aid, lang_code=lang_code, max_len=36),
+                            "before": _humanize_value(d.get("before"), appid=aid, lang_code=lang_code, max_len=36, loc_deadline=loc_deadline),
+                            "after": _humanize_value(d.get("after"), appid=aid, lang_code=lang_code, max_len=36, loc_deadline=loc_deadline),
                         }
                         for d in preview_src[:8]
                     ]
                 diff_src = discovered if diff_reliable else []
                 diff_text, diff_labels, diff_items = _build_session_diff(
-                    diff_src, playtime_delta_min=playtime_delta, lang_code=lang_code, appid=aid
+                    diff_src, playtime_delta_min=playtime_delta, lang_code=lang_code, appid=aid,
+                    loc_deadline=loc_deadline,
                 )
                 if diff_text:
                     result["session_diff_text"] = diff_text
                     result["session_diff_labels"] = diff_labels
                     result["session_diff_items"] = diff_items
-                where_text, where_labels = _build_where_summary(
+                where_text, where_labels, where_core, raw_place_safe = _build_where_summary_full(
                     chosen_fields,
                     discovered,
                     appid=aid,
@@ -2866,10 +3104,20 @@ def observe_save_radar(
                     now_ts=ts_now,
                     lang_code=lang_code,
                     card_hint=card_hint,
+                    loc_deadline=loc_deadline,
                 )
                 if where_text:
                     result["where_summary"] = where_text
                     result["where_summary_labels"] = where_labels
+                if raw_place_safe:
+                    result["raw_place"] = raw_place_safe
+                stale_days, stale_recap, stale_labels = _build_stale_save_recap(
+                    where_core, last_saved_ts=last_saved_ts, now_ts=ts_now, lang_code=lang_code, card_hint=card_hint,
+                )
+                if stale_days >= _STALE_SAVE_DAYS and stale_recap:
+                    result["stale_save_days"] = stale_days
+                    result["stale_save_recap"] = stale_recap
+                    result["stale_save_recap_labels"] = stale_labels
         else:
             if pt_valid:
                 with _LOCK:
@@ -2890,12 +3138,13 @@ def observe_save_radar(
                         _save_store(root, store)
             if playtime_delta > 0:
                 diff_text, diff_labels, _ = _build_session_diff(
-                    [], playtime_delta_min=playtime_delta, lang_code=lang_code, appid=aid
+                    [], playtime_delta_min=playtime_delta, lang_code=lang_code, appid=aid,
+                    loc_deadline=loc_deadline,
                 )
                 if diff_text:
                     result["session_diff_text"] = diff_text
                     result["session_diff_labels"] = diff_labels
-            where_text, where_labels = _build_where_summary(
+            where_text, where_labels, where_core, raw_place_safe = _build_where_summary_full(
                 chosen_fields,
                 [],
                 appid=aid,
@@ -2903,10 +3152,20 @@ def observe_save_radar(
                 now_ts=ts_now,
                 lang_code=lang_code,
                 card_hint=card_hint,
+                loc_deadline=loc_deadline,
             )
             if where_text:
                 result["where_summary"] = where_text
                 result["where_summary_labels"] = where_labels
+            if raw_place_safe:
+                result["raw_place"] = raw_place_safe
+            stale_days, stale_recap, stale_labels = _build_stale_save_recap(
+                where_core, last_saved_ts=last_saved_ts, now_ts=ts_now, lang_code=lang_code, card_hint=card_hint,
+            )
+            if stale_days >= _STALE_SAVE_DAYS and stale_recap:
+                result["stale_save_days"] = stale_days
+                result["stale_save_recap"] = stale_recap
+                result["stale_save_recap_labels"] = stale_labels
         try:
             _st_after = store_path.lstat()
             final_store_sig = (_st_after.st_mtime_ns, _st_after.st_size)
@@ -2927,7 +3186,7 @@ def _valid_cr_path(fmt: str, raw_key: str) -> Optional[str]:
         if not 1 <= len(parts) <= 32:
             return None
         for idx, p in enumerate(parts):
-            if idx == len(parts) - 1 and p.startswith("@"):
+            if idx > 0 and idx == len(parts) - 1 and p.startswith("@"):
                 if not re.fullmatch(r"@[A-Za-z0-9_:-]+", p):
                     return None
             elif not re.fullmatch(r"[A-Za-z0-9_:-]+", p):
@@ -2952,6 +3211,7 @@ def build_auto_reader_spec(
     game_name: str = "",
     selected_keys: Optional[list[str]] = None,
     for_share: bool = False,
+    extra_userdata: Optional[list] = None,
 ) -> Optional[dict[str, Any]]:
     """Build a schema-valid 7-language Community JSON Reader spec from proven Save Radar fields."""
     if isinstance(appid, bool) or not valid_appid(appid):
@@ -2967,10 +3227,14 @@ def build_auto_reader_spec(
     discovered = entry.get("discovered")
     if fmt not in ("json", "ini", "xml", "gvas", "sqlite", "msgpack") or croot not in community_readers.ROOTS or not rel or not isinstance(discovered, list) or not discovered:
         return None
-    masked_rel = _mask_rel_path(rel, placeholder="YOUR_STEAM_ID", known_uids=_local_steam_uids())
-    masked_base = masked_rel.rsplit("/", 1)[-1]
-    has_inline_id_in_filename = ("YOUR_STEAM_ID" in masked_base) and (masked_base != "YOUR_STEAM_ID")
-    has_acct_seg = ("YOUR_STEAM_ID" in masked_rel.split("/")) or bool(entry.get("account_dir_wildcard"))
+    local_uids = _local_steam_uids(extra_userdata)
+    masked_rel = _mask_rel_path(rel, placeholder="YOUR_STEAM_ID", known_uids=local_uids)
+    masked_parts = masked_rel.split("/")
+    dir_parts, masked_base = masked_parts[:-1], masked_parts[-1]
+    has_acct_seg = ("YOUR_STEAM_ID" in dir_parts) or bool(entry.get("account_dir_wildcard"))
+    has_embedded_id_in_dir = any("YOUR_STEAM_ID" in d and d != "YOUR_STEAM_ID" for d in dir_parts)
+    has_pure_id_file = (masked_base == "YOUR_STEAM_ID")
+    has_inline_id_in_filename = ("YOUR_STEAM_ID" in masked_base) and (not has_pure_id_file)
     slot_pat = entry.get("slot_pattern")
     if has_inline_id_in_filename and not slot_pat and masked_base.count("YOUR_STEAM_ID") == 1:
         derived_pat = masked_base.replace("YOUR_STEAM_ID", "*")
@@ -2980,9 +3244,13 @@ def build_auto_reader_spec(
                 slot_pat = derived_pat
             except ValueError:
                 pass
-    if for_share or has_acct_seg or has_inline_id_in_filename:
+    if for_share or has_acct_seg or has_inline_id_in_filename or has_embedded_id_in_dir or has_pure_id_file:
         rel = masked_rel
     if _STEAM_ANY_ID_RE.search(rel):
+        return None
+    if any(re.search(rf"(?<!\d){re.escape(u)}(?!\d)", rel) for u in local_uids):
+        return None
+    if has_embedded_id_in_dir or has_pure_id_file:
         return None
     if has_inline_id_in_filename and not (isinstance(slot_pat, str) and slot_pat):
         return None
@@ -3055,9 +3323,13 @@ def approve_auto_reader(
     *,
     game_name: str = "",
     selected_keys: Optional[list[str]] = None,
+    extra_userdata: Optional[list] = None,
 ) -> dict[str, Any]:
     """Compile and install the auto-discovered Community JSON Reader for ``appid``."""
-    spec = build_auto_reader_spec(data_dir, appid, game_name=game_name, selected_keys=selected_keys, for_share=False)
+    spec = build_auto_reader_spec(
+        data_dir, appid, game_name=game_name, selected_keys=selected_keys,
+        for_share=False, extra_userdata=extra_userdata,
+    )
     if not spec:
         return {"ok": False, "error": "no_discovered_fields"}
     try:
@@ -3095,9 +3367,13 @@ def export_auto_reader_file(
     game_name: str = "",
     selected_keys: Optional[list[str]] = None,
     export_dir: Optional[Path] = None,
+    extra_userdata: Optional[list] = None,
 ) -> dict[str, Any]:
     """Write a shareable sanitized ``continue-reader-<appid>.json`` to Desktop/Downloads."""
-    spec = build_auto_reader_spec(data_dir, appid, game_name=game_name, selected_keys=selected_keys, for_share=True)
+    spec = build_auto_reader_spec(
+        data_dir, appid, game_name=game_name, selected_keys=selected_keys,
+        for_share=True, extra_userdata=extra_userdata,
+    )
     if not spec:
         return {"ok": False, "error": "no_discovered_fields"}
     dest_info = _pick_export_dir(export_dir)

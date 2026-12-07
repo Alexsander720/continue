@@ -48,22 +48,22 @@ class SmartReturnMemoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="sd_test_") as td:
             root = Path(td)
             t0 = 1733000000.0
-            # Baseline observation -> empty recap
-            r1 = session_delta.observe_and_recap(
-                root, 367520, place="Greenpath", playtime_min=120, ach_unlocked=5, observed_at=t0, now=t0
-            )
-            self.assertEqual(r1, "")
-
-            # Tiny <5m jitter without achievement or place change -> still empty
-            r2 = session_delta.observe_and_recap(
-                root, 367520, place="Greenpath", playtime_min=122, ach_unlocked=5, observed_at=t0, now=t0 + 60
-            )
-            self.assertEqual(r2, "")
-
-            # Real session progress -> localized recap recorded and reused across views
             old_lang = os.environ.get("CONTINUE_LANG")
             try:
                 os.environ["CONTINUE_LANG"] = "en"
+                # Baseline observation -> empty recap
+                r1 = session_delta.observe_and_recap(
+                    root, 367520, place="Greenpath", playtime_min=120, ach_unlocked=5, observed_at=t0, now=t0
+                )
+                self.assertEqual(r1, "")
+
+                # Tiny <5m jitter without achievement or place change -> still empty
+                r2 = session_delta.observe_and_recap(
+                    root, 367520, place="Greenpath", playtime_min=122, ach_unlocked=5, observed_at=t0, now=t0 + 60
+                )
+                self.assertEqual(r2, "")
+
+                # Real session progress -> localized recap recorded and reused across views
                 r3 = session_delta.observe_and_recap(
                     root, 367520, place="City of Tears", playtime_min=205, ach_unlocked=7, observed_at=t0 + 5000, now=t0 + 5100
                 )

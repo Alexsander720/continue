@@ -1651,6 +1651,208 @@ class SaveRadarTests(unittest.TestCase):
             with mock.patch.object(save_radar, "_steam_install_dirs", return_value=[enc_only]):
                 self.assertEqual(save_radar._load_installed_ue_locres("996203", "de"), {})
 
+    def test_audit_99bdf731_pak_dos_xml_ini_sqlite_steam3_and_stale_recap(self) -> None:
+        """Regressions for all 14 findings of audit 99bdf731 + 6-month stale-save recap across 7 languages."""
+        import hashlib
+        import sqlite3
+        import struct
+        import zlib
+        import community_readers
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            data_dir = base / "data"
+            data_dir.mkdir()
+            ud = base / "userdata"
+
+            # 1 & 2 & 3: Overlapping PAK blocks / trailing Zlib unused_data rejected; negative PAK cached without encoded bytes
+            def _fstr(s: str) -> bytes:
+                b = s.encode("utf-8") + b"\x00"
+                return struct.pack("<i", len(b)) + b
+
+            def _make_locres(entries: dict[str, str]) -> bytes:
+                magic = bytes.fromhex("0e147475674a03fc4a15909dc3377f1b")
+                strings = list(entries.values())
+                body = bytearray(struct.pack("<II", len(entries), 1))
+                body += struct.pack("<I", 0) + _fstr("Game") + struct.pack("<I", len(entries))
+                for idx, k in enumerate(entries):
+                    body += struct.pack("<I", 0) + _fstr(k) + struct.pack("<II", 0, idx)
+                str_off = 16 + 1 + 8 + len(body)
+                str_tab = bytearray(struct.pack("<I", len(strings)))
+                for sv in strings:
+                    str_tab += _fstr(sv) + struct.pack("<I", 1)
+                return magic + bytes([2]) + struct.pack("<q", str_off) + bytes(body) + bytes(str_tab)
+
+            loc_raw = _make_locres({"Str_Loc_Dark_Hall": "Große Halle"})
+            padded_comp = zlib.compress(loc_raw) + b"TRAILING_GARBAGE"
+            hdr_sz = 28 + 20 + 4 + 32 + 1 + 4
+            # Two overlapping blocks pointing at identical offset (bstart < prev_bend) + trailing zlib data
+            entry_overlap = (
+                struct.pack("<QQQI", 0, len(padded_comp) * 2, len(loc_raw), 1)
+                + hashlib.sha1(padded_comp * 2).digest()
+                + struct.pack("<IQQQQBI", 2, hdr_sz, hdr_sz + len(padded_comp), hdr_sz, hdr_sz + len(padded_comp), 0, len(loc_raw))
+                + padded_comp
+            )
+            bits = 0x80000000 | (1 << 23) | (1 << 6) | 0x3F
+            enc = struct.pack("<III", bits, len(loc_raw), 0)
+            dir_data = (
+                struct.pack("<I", 1)
+                + _fstr("Localization/Game/de/")
+                + struct.pack("<I", 1)
+                + _fstr("Game.locres")
+                + struct.pack("<i", 0)
+            )
+            dir_off = len(entry_overlap)
+            idx_data = (
+                _fstr("")
+                + struct.pack("<IQII", 1, 0, 0, 1)
+                + struct.pack("<QQ", dir_off, len(dir_data))
+                + hashlib.sha1(dir_data).digest()
+                + struct.pack("<I", len(enc))
+                + enc
+            )
+            idx_off = dir_off + len(dir_data)
+            footer = (
+                b"\x00" * 16 + b"\x00"
+                + struct.pack("<IIQQ", 0x5A6F12E1, 11, idx_off, len(idx_data))
+                + hashlib.sha1(idx_data).digest()
+                + b"Zlib".ljust(32, b"\x00") + b"\x00" * (4 * 32)
+            )
+            bad_pak = base / "Overlap.pak"
+            bad_pak.write_bytes(entry_overlap + dir_data + idx_data + footer)
+            save_radar._PAK_LOCRES_INDEX_CACHE.clear()
+            res_ov, saw_ov = save_radar._read_pak_ue_locres(bad_pak, base, {"de": 0})
+            self.assertEqual(res_ov, {})
+            self.assertFalse(saw_ov)
+            # Cache entries store ONLY (methods_tuple, entries_tuple) — never raw encoded bytes
+            for cval in save_radar._PAK_LOCRES_INDEX_CACHE.values():
+                self.assertEqual(len(cval), 2)
+                self.assertIsInstance(cval[0], tuple)
+                self.assertIsInstance(cval[1], tuple)
+
+            # Negative PAK cache: invalid pak cached as ((), ())
+            junk_pak = base / "Junk.pak"
+            junk_pak.write_bytes(b"\x00" * 300)
+            self.assertEqual(save_radar._read_pak_ue_locres(junk_pak, base, {"de": 0}), ({}, False))
+            self.assertTrue(any(v == ((), ()) for v in save_radar._PAK_LOCRES_INDEX_CACHE.values()))
+
+            # 6: XML UTF-16 + empty first element/attr parity in community_readers
+            aid_x = 996301
+            rem_x = ud / "44448559" / str(aid_x) / "remote"
+            rem_x.mkdir(parents=True)
+            fx = rem_x / "utf16.xml"
+            fx.write_bytes('<?xml version="1.0" encoding="utf-16"?><Save><Slot area=""/><Slot area="Old Camp" level="1"/></Save>'.encode("utf-16"))
+            os.utime(fx, (1_760_000_000, 1_760_000_000))
+            with mock.patch.object(save_radar.steam_local_facts, "_resolve_userdata_dirs", return_value=[ud]), \
+                 mock.patch.object(community_readers._common, "steam_roots", return_value=[base]):
+                save_radar.observe_save_radar(data_dir, aid_x, extra_userdata=[ud], now=1_760_000_100)
+                fx.write_bytes('<?xml version="1.0" encoding="utf-16"?><Save><Slot area=""/><Slot area="Citadel" level="7"/></Save>'.encode("utf-16"))
+                os.utime(fx, (1_760_000_500, 1_760_000_500))
+                rx = save_radar.observe_save_radar(data_dir, aid_x, extra_userdata=[ud], now=1_760_000_600)
+                self.assertTrue(rx.get("auto_reader_ready"))
+                app_x = save_radar.approve_auto_reader(data_dir, aid_x, game_name="Utf16Xml", extra_userdata=[ud])
+                self.assertTrue(app_x.get("ok"), app_x)
+                card_x = community_readers.read(aid_x, data_dir)
+                self.assertIsNotNone(card_x)
+                self.assertEqual(card_x.get("place"), "Citadel")
+            # Bare @attr rejected in both _valid_cr_path and _schema
+            self.assertIsNone(save_radar._valid_cr_path("xml", "@level"))
+            with self.assertRaises(ValueError):
+                community_readers._schema({
+                    "version": 1, "format": "xml", "root": "remote", "path": "a.xml",
+                    "facts": [{"id": "lvl", "label": "Lvl", "path": "@level"}],
+                })
+
+            # 10: INI case-sensitive duplicate keys (Level vs level) + empty "" value in community_readers
+            aid_i = 996302
+            rem_i = ud / "44448559" / str(aid_i) / "remote"
+            rem_i.mkdir(parents=True)
+            fi = rem_i / "mixed.ini"
+            fi.write_bytes(b'[Player]\nLevel=1\nlevel=1\narea="Old"\nempty=""\n# non-utf8 \xff\xfe\n')
+            os.utime(fi, (1_760_000_000, 1_760_000_000))
+            with mock.patch.object(save_radar.steam_local_facts, "_resolve_userdata_dirs", return_value=[ud]), \
+                 mock.patch.object(community_readers._common, "steam_roots", return_value=[base]):
+                save_radar.observe_save_radar(data_dir, aid_i, extra_userdata=[ud], now=1_760_000_100)
+                fi.write_bytes(b'[Player]\nLevel=8\nlevel=8\narea="New"\nempty=""\n# non-utf8 \xff\xfe\n')
+                os.utime(fi, (1_760_000_500, 1_760_000_500))
+                ri = save_radar.observe_save_radar(data_dir, aid_i, extra_userdata=[ud], now=1_760_000_600)
+                self.assertTrue(ri.get("auto_reader_ready"))
+                self.assertTrue(save_radar.approve_auto_reader(data_dir, aid_i, extra_userdata=[ud]).get("ok"))
+                card_i = community_readers.read(aid_i, data_dir)
+                self.assertIsNotNone(card_i)
+                self.assertEqual(card_i.get("place"), "New")
+
+            # 9: SQLite row 1 huge BLOB must NOT lose row 0 scalar
+            db2 = base / "row1_blob.db"
+            c2 = sqlite3.connect(str(db2))
+            try:
+                c2.execute("CREATE TABLE saves (val TEXT)")
+                c2.execute("INSERT INTO saves VALUES (?)", ("KeepRow0",))
+                c2.execute("INSERT INTO saves VALUES (?)", ("B" * 200_000,))
+                c2.commit()
+            finally:
+                c2.close()
+            _, f_db2 = save_radar.extract_fields(db2, db2.read_bytes())
+            self.assertEqual(f_db2.get("saves.val"), "KeepRow0")
+
+            # 7 & 13: Embedded ID in dir / pure-ID extensionless filename MUST NOT compile dead reader;
+            # leading-zero profile_0000001.sav & epoch 1760000000.sav preserved, multi-ext 44448559.sav.gz masked!
+            self.assertEqual(save_radar._mask_rel_path("profile_0000001.sav"), "profile_0000001.sav")
+            self.assertEqual(save_radar._mask_rel_path("1760000000.sav"), "1760000000.sav")
+            self.assertEqual(save_radar._mask_rel_path("44448559.sav.gz"), "user.sav.gz")
+
+            aid_ed = 996303
+            rem_ed = ud / "44448559" / str(aid_ed) / "remote" / "user_44448559"
+            rem_ed.mkdir(parents=True)
+            fed = rem_ed / "save.json"
+            fed.write_text('{"level": 1, "area": "A"}', encoding="utf-8")
+            os.utime(fed, (1_760_000_000, 1_760_000_000))
+            with mock.patch.object(save_radar.steam_local_facts, "_resolve_userdata_dirs", return_value=[ud]):
+                save_radar.observe_save_radar(data_dir, aid_ed, extra_userdata=[ud], now=1_760_000_100)
+                fed.write_text('{"level": 2, "area": "B"}', encoding="utf-8")
+                os.utime(fed, (1_760_000_500, 1_760_000_500))
+                red = save_radar.observe_save_radar(data_dir, aid_ed, extra_userdata=[ud], now=1_760_000_600)
+                self.assertFalse(red.get("auto_reader_ready"))
+                self.assertIsNone(save_radar.build_auto_reader_spec(data_dir, aid_ed, extra_userdata=[ud]))
+
+            aid_ext = 996304
+            rem_ext = ud / "44448559" / str(aid_ext) / "remote"
+            rem_ext.mkdir(parents=True)
+            fext = rem_ext / "44448559"
+            fext.write_text('{"level": 1, "area": "A"}', encoding="utf-8")
+            os.utime(fext, (1_760_000_000, 1_760_000_000))
+            with mock.patch.object(save_radar.steam_local_facts, "_resolve_userdata_dirs", return_value=[ud]):
+                save_radar.observe_save_radar(data_dir, aid_ext, extra_userdata=[ud], now=1_760_000_100)
+                fext.write_text('{"level": 2, "area": "B"}', encoding="utf-8")
+                os.utime(fext, (1_760_000_500, 1_760_000_500))
+                rext = save_radar.observe_save_radar(data_dir, aid_ext, extra_userdata=[ud], now=1_760_000_600)
+                self.assertFalse(rext.get("auto_reader_ready"))
+                self.assertIsNone(save_radar.build_auto_reader_spec(data_dir, aid_ext, extra_userdata=[ud]))
+
+            # Idea B: Saves older than 6 months (>= 180 days) surface factual 7-lang stale_save_recap; fresh saves do not
+            aid_old = 996305
+            rem_old = ud / "44448559" / str(aid_old) / "remote"
+            rem_old.mkdir(parents=True)
+            fold = rem_old / "save.json"
+            fold.write_text('{"chapter": 2, "area": "DarkShrine"}', encoding="utf-8")
+            old_ts = 1_760_000_000 - 210 * 86400
+            os.utime(fold, (old_ts, old_ts))
+            with mock.patch.object(save_radar.steam_local_facts, "_resolve_userdata_dirs", return_value=[ud]):
+                r_old = save_radar.observe_save_radar(data_dir, aid_old, extra_userdata=[ud], now=1_760_000_000)
+            self.assertGreaterEqual(r_old.get("stale_save_days", 0), 210)
+            self.assertTrue(r_old.get("stale_save_recap"))
+            self.assertEqual(r_old.get("raw_place"), "DarkShrine")
+            self.assertEqual(set(r_old.get("stale_save_recap_labels", {}).keys()), set(community_readers.LANGS))
+            for code, txt in r_old["stale_save_recap_labels"].items():
+                self.assertIn("Dark Shrine", txt, f"{code}: {txt!r}")
+                self.assertNotIn("{", txt)
+            # Fresh save (10 days old) MUST NOT show stale_save_recap
+            fresh_ts = 1_760_000_000 - 10 * 86400
+            os.utime(fold, (fresh_ts, fresh_ts))
+            with mock.patch.object(save_radar.steam_local_facts, "_resolve_userdata_dirs", return_value=[ud]):
+                r_fresh = save_radar.observe_save_radar(data_dir, aid_old, extra_userdata=[ud], now=1_760_000_000)
+            self.assertNotIn("stale_save_recap", r_fresh)
+
 
 if __name__ == "__main__":
     unittest.main()

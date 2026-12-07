@@ -1286,7 +1286,12 @@ class Plugin:
                 _sd_univ = result.get("universal") or {}
                 _sd_tr = result.get("trophies_summary") or {}
                 _sd_ach = (_sd_tr.get("unlocked") if isinstance(_sd_tr.get("unlocked"), int) else _sd_univ.get("achievements_unlocked")) if _show_ach else None
-                _sd_obs = float((local or {}).get("save", {}).get("observed_at") or 0) if local and not local.get("error") else 0.0
+                _sd_obs = float(
+                    ((local or {}).get("save") or {}).get("observed_at")
+                    or ((hub or {}).get("save") or {}).get("observed_at")
+                    or ((result.get("block") or {}).get("observed_at"))
+                    or 0
+                ) if (local and not local.get("error")) or hub else 0.0
                 _recap = await asyncio.get_running_loop().run_in_executor(
                     None,
                     lambda: session_delta.observe_and_recap(
@@ -1548,9 +1553,12 @@ class Plugin:
         try:
             import save_radar
             keys = selected_keys if isinstance(selected_keys, list) else None
+            ud_dirs = self._shortcut_userdata_dirs()
             return await asyncio.get_running_loop().run_in_executor(
                 None,
-                lambda: save_radar.approve_auto_reader(DATA, aid, game_name=str(name or ""), selected_keys=keys),
+                lambda: save_radar.approve_auto_reader(
+                    DATA, aid, game_name=str(name or ""), selected_keys=keys, extra_userdata=ud_dirs,
+                ),
             )
         except Exception:
             return {"ok": False, "error": "import_failed"}
@@ -1566,9 +1574,12 @@ class Plugin:
         try:
             import save_radar
             keys = selected_keys if isinstance(selected_keys, list) else None
+            ud_dirs = self._shortcut_userdata_dirs()
             return await asyncio.get_running_loop().run_in_executor(
                 None,
-                lambda: save_radar.export_auto_reader_file(DATA, aid, game_name=str(name or ""), selected_keys=keys),
+                lambda: save_radar.export_auto_reader_file(
+                    DATA, aid, game_name=str(name or ""), selected_keys=keys, extra_userdata=ud_dirs,
+                ),
             )
         except Exception:
             return {"ok": False, "error": "write_error"}

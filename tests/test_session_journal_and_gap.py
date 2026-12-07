@@ -222,14 +222,54 @@ class SessionJournalAndGapTests(unittest.TestCase):
             self.assertEqual(r_no_obs, "")
             self.assertEqual(session_delta.get_session_journal(data_dir, 2947441)["total_sessions"], 0)
 
-            # Genuine next session (save mtime advanced + playtime delta) records cleanly
-            with mock.patch.dict(os.environ, {"CONTINUE_LANG": "ru"}):
+            # Genuine next session (same UI language + save mtime advanced + playtime delta) records cleanly
+            with mock.patch.dict(os.environ, {"CONTINUE_LANG": "uk"}):
                 r_real = session_delta.observe_and_recap(
-                    data_dir, appid, place="Большой зал", playtime_min=210, ach_unlocked=11,
+                    data_dir, appid, place="Велика зала", playtime_min=210, ach_unlocked=11,
                     observed_at=save_mtime + 3600, now=t0 + 3600,
                 )
-            self.assertIn("Большой зал", r_real)
+            self.assertIn("Ебісуґаока-хомматі → Велика зала", r_real)
             self.assertEqual(session_delta.get_session_journal(data_dir, appid)["total_sessions"], 1)
+
+            # Audit 99bdf731 #5a: Language switch + playtime/save progress in the SAME place MUST NOT record "Grand Hall → Большой зал"!
+            aid_b = 2947442
+            with mock.patch.dict(os.environ, {"CONTINUE_LANG": "en"}):
+                session_delta.observe_and_recap(
+                    data_dir, aid_b, place="Grand Hall", playtime_min=60, ach_unlocked=3,
+                    observed_at=save_mtime, now=t0,
+                )
+            with mock.patch.dict(os.environ, {"CONTINUE_LANG": "ru"}):
+                r_sw_prog = session_delta.observe_and_recap(
+                    data_dir, aid_b, place="Большой зал", playtime_min=95, ach_unlocked=4,
+                    observed_at=save_mtime + 1800, now=t0 + 1800,
+                )
+            self.assertNotIn("Grand Hall", r_sw_prog)
+            self.assertNotIn("→", r_sw_prog)
+            self.assertIn("35", r_sw_prog)
+
+            # Audit 99bdf731 #5b: Active delta in EN followed by RU language refresh with localized place MUST NOT mix "Grand Hall → Путь к святилищу"
+            aid_c = 2947443
+            with mock.patch.dict(os.environ, {"CONTINUE_LANG": "en"}):
+                session_delta.observe_and_recap(
+                    data_dir, aid_c, place="Grand Hall", playtime_min=60, ach_unlocked=3,
+                    observed_at=save_mtime, now=t0,
+                )
+                r_en_move = session_delta.observe_and_recap(
+                    data_dir, aid_c, place="Shrine Path", playtime_min=90, ach_unlocked=4,
+                    observed_at=save_mtime + 600, now=t0 + 600,
+                )
+                self.assertIn("Grand Hall → Shrine Path", r_en_move)
+            with mock.patch.dict(os.environ, {"CONTINUE_LANG": "ru"}):
+                r_ru_view = session_delta.observe_and_recap(
+                    data_dir, aid_c, place="Путь к святилищу", playtime_min=90, ach_unlocked=4,
+                    observed_at=save_mtime + 600, now=t0 + 605,
+                )
+            self.assertNotIn("Grand Hall", r_ru_view)
+            self.assertNotIn("→", r_ru_view)
+
+            # Audit 99bdf731 #14: _safe_pos_int rejects negative integers
+            self.assertIsNone(session_delta._safe_pos_int(-5))
+            self.assertEqual(session_delta._safe_pos_int(0), 0)
 
 
 if __name__ == "__main__":

@@ -37,13 +37,31 @@ def build_from_pak(install_dir: Path) -> dict:
     pak_path = install_dir / "SHf/Content/Paks/SHf-Windows.pak"
     pak = Pak(pak_path)
     lang_maps: dict[str, dict[str, str]] = {}
-    source: dict[str, object] = {"appid": 2947440}
+    source: dict[str, object] = {
+        "appid": 2947440,
+        "pak": "SHf/Content/Paks/SHf-Windows.pak",
+        "pak_bytes": pak_path.stat().st_size,
+        "official_langs_absent_in_game": ["uk"],
+    }
+    exe_path = install_dir / "SHf/Binaries/Win64/SHf-Win64-Shipping.exe"
+    if exe_path.is_file():
+        h_exe = hashlib.sha256()
+        with exe_path.open("rb") as efh:
+            for chunk in iter(lambda: efh.read(1 << 20), b""):
+                h_exe.update(chunk)
+        source["shipping_exe"] = "SHf/Binaries/Win64/SHf-Win64-Shipping.exe"
+        source["shipping_exe_sha256"] = h_exe.hexdigest()
     for code, ue_dir in _PAK_LANGS:
         member = f"SHf/Content/Localization/Game/{ue_dir}/Game.locres"
         if member not in pak.entries:
             continue
         raw = pak.read(member)
-        lang_maps[code] = {k.split("::", 1)[-1]: v for k, v in locres(raw).items()}
+        lmap: dict[str, str] = {}
+        for full_k, val in locres(raw).items():
+            short_k = full_k.split("::", 1)[-1]
+            if val and short_k not in lmap:
+                lmap[short_k] = val
+        lang_maps[code] = lmap
         slug = code.replace("-", "_")
         source[f"pak_member_{slug}"] = member
         source[f"pak_member_{slug}_sha256"] = hashlib.sha256(raw).hexdigest()

@@ -100,7 +100,7 @@ def _safe_float(val: Any, default: float = 0.0) -> float:
 
 
 def _safe_pos_int(val: Any) -> Optional[int]:
-    if isinstance(val, bool) or not isinstance(val, int):
+    if isinstance(val, bool) or not isinstance(val, int) or val < 0:
         return None
     return val
 
@@ -251,17 +251,19 @@ def observe_and_recap(
             lang_changed = bool(prev_lang and cur_lang and prev_lang != cur_lang)
             if cur_obs > 0.0 and prev_obs > 0.0:
                 save_advanced = cur_obs > prev_obs
+            elif not prev_lang:
+                # Upgrading pre-lang store entry without monotonically advancing observed_at: never fabricate a place jump
+                save_advanced = False
             else:
                 save_advanced = not lang_changed
+            # Never compare localized display place strings across two different UI languages
             place_moved = bool(
-                cur_place
+                not lang_changed
+                and cur_place
                 and prev_place
                 and cur_place != prev_place
                 and (save_advanced or d_pt >= 5 or d_ach > 0)
             )
-            # If UI language changed without any save/playtime/achievement progress, do NOT fabricate a session!
-            if lang_changed and not (save_advanced and cur_obs > prev_obs > 0.0) and d_pt < 5 and d_ach == 0:
-                place_moved = False
 
             if d_pt >= 5 or d_ach > 0 or place_moved:
                 prev_hist = prev.get("history") if isinstance(prev.get("history"), list) else []
@@ -297,8 +299,12 @@ def observe_and_recap(
             changed_baseline = False
             if cur_place and (not prev_place or (lang_changed and cur_place != prev_place)):
                 prev["place"] = cur_place
-                if cur_obs > prev_obs:
-                    prev["observed_at"] = cur_obs
+                if lang_changed:
+                    # Drop previous-language prev_place so stale recaps never mix two languages ("Grand Hall → ...")
+                    prev["prev_place"] = ""
+                changed_baseline = True
+            if cur_obs > prev_obs:
+                prev["observed_at"] = cur_obs
                 changed_baseline = True
             if cur_lang and prev_lang != cur_lang:
                 prev["lang"] = cur_lang

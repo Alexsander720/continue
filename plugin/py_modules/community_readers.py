@@ -313,7 +313,7 @@ def _schema(spec):
                     or any(
                         not (
                             re.fullmatch(r'@[A-Za-z0-9_:-]+', p)
-                            if (spec['format'] == 'xml' and idx == len(path_parts) - 1 and p.startswith('@'))
+                            if (spec['format'] == 'xml' and idx > 0 and idx == len(path_parts) - 1 and p.startswith('@'))
                             else re.fullmatch(r'[A-Za-z0-9_:-]+', p)
                         )
                         for idx, p in enumerate(path_parts)
@@ -435,45 +435,69 @@ def _regex(pattern, text):
     return text[best[1]:best[2]] if best is not None else None
 
 
-def _xml(text):
+def _xml(data):
     # Expat is independent of ElementTree on Decky's reduced Python runtime.
     try:
         import pyexpat as expat
     except ImportError:
         from xml.parsers import expat
-    parser = expat.ParserCreate()
-    values, stack, chunks = {}, [], []
 
-    def reject(*args):
-        raise ValueError('XML declarations/entities forbidden')
+    def _run_parse(payload):
+        parser = expat.ParserCreate()
+        values, stack, chunks = {}, [], []
 
-    def start(tag, attrs):
-        if len(stack) >= 64 or len(values) >= 65536:
-            raise ValueError('XML bounds')
-        stack.append(tag)
-        chunks.append([])
-        if attrs:
-            prefix = '/'.join(stack)
-            for ak, av in attrs.items():
-                if len(values) >= 65536:
-                    raise ValueError('XML bounds')
-                values.setdefault(f'{prefix}/@{ak}', av)
+        def reject(*args):
+            raise ValueError('XML declarations/entities forbidden')
 
-    def end(tag):
-        values.setdefault('/'.join(stack), ''.join(chunks.pop()))
-        stack.pop()
+        def start(tag, attrs):
+            if len(stack) >= 64 or len(values) >= 65536:
+                raise ValueError('XML bounds')
+            stack.append(tag)
+            chunks.append([])
+            if attrs:
+                prefix = '/'.join(stack)
+                for ak, av in attrs.items():
+                    if len(values) >= 65536:
+                        raise ValueError('XML bounds')
+                    av_s = av.strip()
+                    if av_s:
+                        values.setdefault(f'{prefix}/@{ak}', av_s)
 
-    parser.StartElementHandler = start
-    parser.EndElementHandler = end
-    parser.CharacterDataHandler = lambda value: chunks[-1].append(value) if chunks else None
-    parser.StartDoctypeDeclHandler = reject
-    parser.EntityDeclHandler = reject
-    parser.ExternalEntityRefHandler = reject
+        def end(tag):
+            txt = ''.join(chunks.pop()).strip()
+            if txt:
+                values.setdefault('/'.join(stack), txt)
+            stack.pop()
+
+        parser.StartElementHandler = start
+        parser.EndElementHandler = end
+        parser.CharacterDataHandler = lambda value: chunks[-1].append(value) if chunks else None
+        parser.StartDoctypeDeclHandler = reject
+        parser.EntityDeclHandler = reject
+        parser.ExternalEntityRefHandler = reject
+        parser.Parse(payload, True)
+        return values
+
     try:
-        parser.Parse(text, True)
-    except expat.ExpatError as error:
+        if isinstance(data, (bytes, bytearray)):
+            raw = bytes(data)
+            is_utf16_like = raw.startswith((b'\xff\xfe', b'\xfe\xff', b'<\x00', b'\x00<'))
+            strict_utf8 = False
+            if not is_utf16_like:
+                try:
+                    raw.decode('utf-8-sig')
+                    strict_utf8 = True
+                except UnicodeDecodeError:
+                    strict_utf8 = False
+            if is_utf16_like or not strict_utf8:
+                try:
+                    return _run_parse(raw)
+                except expat.ExpatError:
+                    pass
+            return _run_parse(_decode_text(raw))
+        return _run_parse(data)
+    except (expat.ExpatError, UnicodeDecodeError) as error:
         raise ValueError('malformed XML') from error
-    return values
 
 
 def _decompress_bounded(content, limit):
@@ -537,16 +561,15 @@ def _read_sqlite_fields(content, paths, source_path=None):
         has_wal = False
         if source_path is not None:
             sp = Path(source_path)
-            for ext in ('-wal', '-shm'):
-                sidecar = sp.with_name(sp.name + ext)
-                try:
-                    if _unlinked(sidecar) and sidecar.is_file():
-                        sc_bytes, _ = _read_file(sidecar, MAX_SAVE)
-                        (Path(tmp_dir) / ('save.sqlite' + ext)).write_bytes(sc_bytes)
-                        if ext == '-wal' and sc_bytes:
-                            has_wal = True
-                except OSError:
-                    continue
+            wal_sidecar = sp.with_name(sp.name + '-wal')
+            try:
+                if _unlinked(wal_sidecar) and wal_sidecar.is_file():
+                    sc_bytes, _ = _read_file(wal_sidecar, MAX_SAVE)
+                    if sc_bytes:
+                        (Path(tmp_dir) / 'save.sqlite-wal').write_bytes(sc_bytes)
+                        has_wal = True
+            except OSError:
+                pass
         uri = f'{tmp_db.as_uri()}?mode=ro' if not has_wal else tmp_db.as_posix()
         conn = sqlite3.connect(uri, uri=(not has_wal), timeout=0.5)
         try:
@@ -562,6 +585,8 @@ def _read_sqlite_fields(content, paths, source_path=None):
                 pass
             cur = conn.cursor()
             for p in paths:
+                if time.monotonic() > deadline:
+                    break
                 if '.' not in p:
                     continue
                 tbl, col = p.split('.', 1)
@@ -576,7 +601,7 @@ def _read_sqlite_fields(content, paths, source_path=None):
         finally:
             conn.close()
     finally:
-        for fn in ('save.sqlite-wal', 'save.sqlite-shm', 'save.sqlite'):
+        for fn in ('save.sqlite-wal', 'save.sqlite-shm', 'save.sqlite-journal', 'save.sqlite'):
             try:
                 (Path(tmp_dir) / fn).unlink(missing_ok=True)
             except OSError:
@@ -613,18 +638,25 @@ def _card(spec, content, source, observed):
     elif fmt == 'json':
         parsed = _decode_json_bytes(content)
         text = ''
+    elif fmt == 'xml':
+        parsed = _xml(content)
+        text = ''
     else:
-        text = _decode_text(content)
-        if fmt == 'regex' and len(content) > MAX_REGEX_TEXT:
-            raise ValueError('regex text too large')
         if fmt == 'ini':
+            if content.startswith((b'\xff\xfe', b'\xfe\xff')):
+                text = content.decode('utf-16', 'replace').lstrip('\ufeff')
+            else:
+                text = content.decode('utf-8-sig', 'replace').lstrip('\ufeff')
             parsed = configparser.RawConfigParser(interpolation=None, strict=True)
+            parsed.optionxform = str
             try:
                 parsed.read_string(text)
             except configparser.MissingSectionHeaderError:
                 parsed.read_string('[root]\n' + text)
-        elif fmt == 'xml':
-            parsed = _xml(text)
+        else:
+            text = _decode_text(content)
+            if fmt == 'regex' and len(content) > MAX_REGEX_TEXT:
+                raise ValueError('regex text too large')
 
     def value(field):
         if field is None:
@@ -636,10 +668,18 @@ def _card(spec, content, source, observed):
             elif fmt == 'ini':
                 section, key = path.split('.')
                 raw = parsed.get(section, key, fallback=None)
+                if raw is None and parsed.has_section(section):
+                    key_l = key.lower()
+                    for opt in parsed.options(section):
+                        if opt.lower() == key_l:
+                            raw = parsed.get(section, opt, fallback=None)
+                            break
                 if isinstance(raw, str):
                     raw = raw.strip()
                     if len(raw) >= 2 and raw[0] == '"' and raw[-1] == '"':
                         raw = raw[1:-1].strip()
+                    if not raw:
+                        raw = None
             elif fmt in ('xml', 'sqlite'):
                 raw = parsed.get(path)
             else:
