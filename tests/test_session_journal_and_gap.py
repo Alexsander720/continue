@@ -59,8 +59,9 @@ class SessionJournalAndGapTests(unittest.TestCase):
 
     def test_return_gap_thresholds_and_seven_languages(self) -> None:
         now = 1_765_000_000.0
-        # Less than 7 days -> empty
+        # Less than 14 days -> empty
         self.assertEqual(session_delta.format_return_gap(now - 6 * 86400, now=now), "")
+        self.assertEqual(session_delta.format_return_gap(now - 13 * 86400, now=now), "")
         # Invalid / future / >10 years -> empty
         self.assertEqual(session_delta.format_return_gap(True, now=now), "")
         self.assertEqual(session_delta.format_return_gap(0, now=now), "")

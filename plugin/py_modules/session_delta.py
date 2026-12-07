@@ -330,7 +330,7 @@ def observe_and_recap(
 
 
 def format_return_gap(last_played_ts: Any, *, now: Optional[float] = None) -> str:
-    """Return a concise localized 'Back after N days/months' pill when away >= 7 days."""
+    """Return a concise localized 'Back after N days/months' pill when away >= 14 days."""
     if isinstance(last_played_ts, bool) or not isinstance(last_played_ts, (int, float)):
         return ""
     ts = float(last_played_ts)
@@ -340,7 +340,7 @@ def format_return_gap(last_played_ts: Any, *, now: Optional[float] = None) -> st
     if not math.isfinite(ref):
         return ""
     age = ref - ts
-    if not math.isfinite(age) or age < 7 * 86400 or age > 10 * 365 * 86400:
+    if not math.isfinite(age) or age < 14 * 86400 or age > 10 * 365 * 86400:
         return ""
     days = int(age // 86400)
     if days >= 60:

@@ -22,7 +22,12 @@ if __package__ != 'ddsaves':
 from ddsaves._common import localize, select, ui, deck_home, dur, empty, fact, finish, newest, num, proton_user, read_text
 
 APPID = 391540
-NATIVE_DIRS = (".config/UNDERTALE", ".local/share/UNDERTALE")
+NATIVE_DIRS = (
+    ".config/UNDERTALE",
+    ".config/UNDERTALE_linux",
+    ".config/UNDERTALE_linux_steamver",
+    ".local/share/UNDERTALE",
+)
 TABLE_PATH = (HERE.parent/'data' if IS_CODEX else HERE/'data')/'undertale.json'
 T = json.loads(TABLE_PATH.read_text(encoding='utf-8'))
 # 04.10 (Claude): владелец — «всегда с переводом». Официального RU нет; фанатский русификатор (выгрузка Антигравити
@@ -53,11 +58,11 @@ def find(path_or_dir=None):
             return None
         return (newest(p.glob('file0')) or newest(p.rglob('file0'))
                 or newest(p.glob('file9')) or newest(p.rglob('file9')))
-    for directory in default_dirs():
-        candidate = newest(directory.glob('file0')) or newest(directory.glob('file9'))
-        if candidate:
-            return candidate
-    return None
+    dirs = [d for d in default_dirs() if d.is_dir()]
+    file0 = newest(p for directory in dirs for p in directory.glob('file0'))
+    if file0:
+        return file0
+    return newest(p for directory in dirs for p in directory.glob('file9'))
 
 def read(path_or_dir=None):
     RU_ROOMS = localize(globals()["RU_ROOMS"])

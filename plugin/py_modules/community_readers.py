@@ -162,13 +162,17 @@ def _libraries():
                 continue
             if root not in result:
                 result.append(root)
-            content, _ = _read_file(root / 'steamapps/libraryfolders.vdf', 1024 * 1024)
-            for value in re.findall(r'"path"\s+"([^"\r\n]{1,4096})"', content.decode('utf-8', 'strict'))[:64]:
-                path = Path(value.replace('\\\\', '\\'))
-                if path.is_absolute() and path not in result and _unlinked(path):
-                    result.append(path)
-                if len(result) >= 64:
-                    return result
+            for rel_vdf in ('steamapps/libraryfolders.vdf', 'config/libraryfolders.vdf'):
+                try:
+                    content, _ = _read_file(root / rel_vdf, 1024 * 1024)
+                except (OSError, ValueError):
+                    continue
+                for value in re.findall(r'"path"\s+"([^"\r\n]{1,4096})"', content.decode('utf-8', 'strict'))[:64]:
+                    path = Path(value.replace('\\\\', '\\'))
+                    if path.is_absolute() and path not in result and _unlinked(path):
+                        result.append(path)
+                    if len(result) >= 64:
+                        return result
         except (OSError, ValueError):
             continue
     return result[:64]

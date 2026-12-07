@@ -233,6 +233,100 @@ class VdfParserTests(unittest.TestCase):
         # screenshot_path must not be in UI return from format functions
         # (it's internal only — not leaked through format helpers)
 
+    def test_active_account_selected_from_loginusers_vdf(self):
+        """With 2 userdata accounts, _read_app_data picks MostRecent='1' from config/loginusers.vdf."""
+        slf = self.slf
+
+        def _make_lc(last_played: int, playtime: int) -> str:
+            return (
+                '"UserLocalConfigStore" {\n'
+                '  "Software" { "Valve" { "Steam" { "apps" {\n'
+                '    "391540" {\n'
+                f'      "LastPlayed" "{last_played}"\n'
+                f'      "Playtime" "{playtime}"\n'
+                '    }\n'
+                '  } } } }\n'
+                '}\n'
+            )
+
+        uid_old = 100001
+        uid_active = 200002
+        sid64_old = 0x0110000100000000 + uid_old
+        sid64_active = 0x0110000100000000 + uid_active
+        loginusers_vdf = (
+            '"users"\n{\n'
+            f'  "{sid64_old}"\n  {{\n'
+            '    "AccountName" "old_account_secret"\n'
+            '    "MostRecent" "0"\n'
+            '    "Timestamp" "1650000000"\n'
+            '  }\n'
+            f'  "{sid64_active}"\n  {{\n'
+            '    "AccountName" "active_account_secret"\n'
+            '    "MostRecent" "1"\n'
+            '    "Timestamp" "1760000000"\n'
+            '  }\n'
+            '}\n'
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            steam_root = Path(tmpdir)
+            (steam_root / "config").mkdir(parents=True)
+            (steam_root / "config" / "loginusers.vdf").write_text(loginusers_vdf, encoding="utf-8")
+
+            u1 = steam_root / "userdata" / str(uid_old) / "config"
+            u2 = steam_root / "userdata" / str(uid_active) / "config"
+            u1.mkdir(parents=True)
+            u2.mkdir(parents=True)
+            (u1 / "localconfig.vdf").write_text(_make_lc(1650000000, 1), encoding="utf-8")
+            (u2 / "localconfig.vdf").write_text(_make_lc(1760500000, 912), encoding="utf-8")
+
+            with mock.patch.object(slf, "_steam_userdata_dirs", lambda: [steam_root / "userdata"]):
+                facts = slf.get_facts(391540)
+            self.assertEqual(facts.get("last_played_ts"), 1760500000)
+            self.assertEqual(facts.get("playtime_minutes"), 912)
+            dumped = json.dumps(facts)
+            self.assertNotIn(str(uid_active), dumped)
+            self.assertNotIn(str(sid64_active), dumped)
+            self.assertNotIn("active_account_secret", dumped)
+
+            # Even if the inactive account has a higher LastPlayed, the active MostRecent="1" account wins
+            (u1 / "localconfig.vdf").write_text(_make_lc(1765000000, 50), encoding="utf-8")
+            (u2 / "localconfig.vdf").write_text(_make_lc(1760500000, 912), encoding="utf-8")
+            with mock.patch.object(slf, "_steam_userdata_dirs", lambda: [steam_root / "userdata"]):
+                facts2 = slf.get_facts(391540)
+            self.assertEqual(facts2.get("last_played_ts"), 1760500000)
+            self.assertEqual(facts2.get("playtime_minutes"), 912)
+
+    def test_fallback_picks_greatest_last_played_without_loginusers(self):
+        """Without loginusers.vdf, _read_app_data falls back to the account with greatest LastPlayed."""
+        slf = self.slf
+
+        def _make_lc(last_played: int, playtime: int) -> str:
+            return (
+                '"UserLocalConfigStore" {\n'
+                '  "Software" { "Valve" { "Steam" { "apps" {\n'
+                '    "391540" {\n'
+                f'      "LastPlayed" "{last_played}"\n'
+                f'      "Playtime" "{playtime}"\n'
+                '    }\n'
+                '  } } } }\n'
+                '}\n'
+            )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            steam_root = Path(tmpdir)
+            u1 = steam_root / "userdata" / "100001" / "config"
+            u2 = steam_root / "userdata" / "200002" / "config"
+            u1.mkdir(parents=True)
+            u2.mkdir(parents=True)
+            # First account has stale 32-month-old 1 min entry; second has recent 15.2 h entry
+            (u1 / "localconfig.vdf").write_text(_make_lc(1650000000, 1), encoding="utf-8")
+            (u2 / "localconfig.vdf").write_text(_make_lc(1760500000, 912), encoding="utf-8")
+
+            with mock.patch.object(slf, "_steam_userdata_dirs", lambda: [steam_root / "userdata"]):
+                facts = slf.get_facts(391540)
+            self.assertEqual(facts.get("last_played_ts"), 1760500000)
+            self.assertEqual(facts.get("playtime_minutes"), 912)
+
 
 # ─── Relative time and playtime formatting ───────────────────────────────────
 
@@ -444,15 +538,34 @@ def _make_plugin(tmpdir):
     return plugin
 
 
+_COMMON_PATCH_ATTRS = (
+    "steam_roots", "steam_libraries", "documents_dirs",
+    "game_dirs", "steam_userdata", "proton_user", "windows_users", "deck_home",
+)
+
+
+def _save_common_attrs():
+    from ddsaves import _common
+    return {attr: getattr(_common, attr) for attr in _COMMON_PATCH_ATTRS if hasattr(_common, attr)}
+
+
+def _restore_common_attrs(saved):
+    from ddsaves import _common
+    for attr, val in saved.items():
+        setattr(_common, attr, val)
+
+
 class GetCardIntegrationTests(unittest.TestCase):
     def setUp(self):
         _setup_sys_path()
+        self._saved_common = _save_common_attrs()
         self._tmp = tempfile.TemporaryDirectory(prefix="gc-test-")
         self._loop = asyncio.new_event_loop()
 
     def tearDown(self):
         self._loop.close()
         self._tmp.cleanup()
+        _restore_common_attrs(self._saved_common)
 
     def _run(self, coro):
         return self._loop.run_until_complete(coro)
@@ -596,10 +709,12 @@ class XssEscapingTests(unittest.TestCase):
 class GetUniversalFactsTests(unittest.TestCase):
     def setUp(self):
         _setup_sys_path()
+        self._saved_common = _save_common_attrs()
         self._loop = asyncio.new_event_loop()
 
     def tearDown(self):
         self._loop.close()
+        _restore_common_attrs(self._saved_common)
 
     def _run(self, coro):
         return self._loop.run_until_complete(coro)

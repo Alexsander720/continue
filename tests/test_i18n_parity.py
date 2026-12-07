@@ -156,7 +156,7 @@ for (const l of langs) {
     throw new Error('Key mismatch in index.js I18N.' + l);
   }
   if (!ctx.EMPTY_TEXT[l]) throw new Error('Missing EMPTY_TEXT.' + l);
-  for (const st of ['no_save', 'unsupported', 'reader_error']) {
+  for (const st of ['no_save', 'save_not_found', 'unsupported', 'reader_error']) {
     if (!ctx.EMPTY_TEXT[l][st]) throw new Error('Empty EMPTY_TEXT.' + l + '.' + st);
   }
   ctx.setL(l);
@@ -165,6 +165,9 @@ for (const l of langs) {
   if (!ctx.dateRu(1700000000)) throw new Error('dateRu failed for ' + l);
   if (!ctx.hours(12.5)) throw new Error('hours failed for ' + l);
   if (!ctx.emptyMessage({ progress_state: 'no_save' }, l)) throw new Error('emptyMessage failed for ' + l);
+  if (ctx.emptyMessage({ progress_state: 'no_save', universal: { playtime_minutes: 90 } }, l) !== ctx.EMPTY_TEXT[l].save_not_found) {
+    throw new Error('emptyMessage save_not_found mismatch for ' + l);
+  }
 }
 for (const [inp, exp] of [['german','de'],['spanish','es'],['latam','es'],['brazilian','pt-br'],['pt-BR','pt-br'],['schinese','zh-cn'],['zh-CN','zh-cn'],['french','en']]) {
   if (ctx.steamLang(inp) !== exp) throw new Error(`steamLang(${inp})=${ctx.steamLang(inp)} != ${exp}`);

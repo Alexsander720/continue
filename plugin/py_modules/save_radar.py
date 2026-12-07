@@ -1268,9 +1268,9 @@ def _discover_local_fallback_by_name(appid: str, game_name: str, add_cb) -> None
     else:
         xdg = home / ".local" / "share"
         roots.append((15, xdg, xdg, False))
-        # Also inspect Proton compatdata prefix on Linux / Steam Deck for non-Cloud Windows games
+        # Also inspect Proton compatdata prefix on Linux / Steam Deck across all Steam libraries (internal + SD card)
         if appid.isdigit():
-            for p_user in _common.proton_user(int(appid))[:2]:
+            for p_user in _common.proton_user(int(appid))[:16]:
                 p_doc = p_user / "Documents"
                 roots.append((2, p_doc, p_doc / "My Games", False))
                 p_sg = p_user / "Saved Games"

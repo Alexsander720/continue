@@ -185,9 +185,10 @@ def bind_targets(appids: List[int], slug: Optional[str] = None) -> Tuple[List[Pa
         except (ValueError, OSError):
             continue
     for root in _common.steam_roots():
-        vdf = root / "steamapps/libraryfolders.vdf"
-        if vdf.is_file():
-            files.append(vdf)
+        for rel_vdf in ("steamapps/libraryfolders.vdf", "config/libraryfolders.vdf"):
+            vdf = root / rel_vdf
+            if vdf.is_file():
+                files.append(vdf)
     return _common._uniq(dirs), _common._uniq(files)
 
 

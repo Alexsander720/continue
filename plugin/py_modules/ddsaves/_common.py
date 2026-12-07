@@ -697,6 +697,10 @@ def steam_roots() -> List[Path]:
         return list(_STEAM_ROOTS_CACHE[2])
     out: List[Path] = []
     if os.name == "nt":
+        explicit = os.environ.get("CONTINUE_HOME")
+        if explicit:
+            eh = Path(explicit)
+            out += [eh / ".local/share/Steam", eh / ".steam/steam"]
         try:
             import winreg
             for hive, key, name in ((winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam", "SteamPath"),
@@ -735,13 +739,14 @@ def steam_libraries() -> List[Path]:
         return list(_LIBS)
     libs: List[Path] = list(steam_roots())
     for root in list(libs):
-        vdf = root / "steamapps/libraryfolders.vdf"
-        try:
-            text = vdf.read_text(encoding="utf-8", errors="replace")
-        except (OSError, ValueError):
-            continue
-        for p in re.findall(r'"path"\s+"([^"\n]+)"', text):
-            libs.append(Path(p.replace("\\\\", "\\")))
+        for rel_vdf in ("steamapps/libraryfolders.vdf", "config/libraryfolders.vdf"):
+            vdf = root / rel_vdf
+            try:
+                text = vdf.read_text(encoding="utf-8", errors="replace")
+            except (OSError, ValueError):
+                continue
+            for p in re.findall(r'"path"\s+"([^"\n]+)"', text):
+                libs.append(Path(p.replace("\\\\", "\\")))
     if os.name != "nt":   # SD-карта, ещё не попавшая в vdf (Steam пишет его лениво)
         libs += [p.parent for p in Path("/run/media").glob("*/steamapps")]
         libs += [p.parent for p in Path("/run/media").glob("*/*/steamapps")]
@@ -797,8 +802,7 @@ def proton_user(appid: int) -> List[Path]:
     h = deck_home()
     sub = f"steamapps/compatdata/{appid}/pfx/drive_c/users/steamuser"
     out = [h / ".local/share/Steam" / sub, h / ".steam/steam" / sub]
-    if os.name != "nt":
-        out += [lib / sub for lib in steam_libraries()]
+    out += [lib / sub for lib in steam_libraries()]
     return _uniq(out)
 
 

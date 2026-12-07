@@ -92,23 +92,16 @@ def find_save(source: Optional[Union[str, Path]] = None) -> Optional[Path]:
                     if candidates:
                         return candidates[0]
 
-    # Check Proton prefix
-    home = os.environ.get("HOME")
-    if home:
-        proton_doc = (
-            Path(home)
-            / ".steam"
-            / "steam"
-            / "steamapps"
-            / "compatdata"
-            / "2420110"
-            / "pfx"
-            / "drive_c"
-            / "users"
-            / "steamuser"
-            / "Documents"
-            / "Horizon Forbidden West Complete Edition"
-        )
+    # Check Proton prefixes across all Steam libraries (internal + SD card)
+    try:
+        from ._common import proton_user
+        proton_bases = [pu / "Documents" / "Horizon Forbidden West Complete Edition" for pu in proton_user(2420110)]
+    except Exception:
+        home = os.environ.get("HOME")
+        proton_bases = [
+            Path(home) / ".steam/steam/steamapps/compatdata/2420110/pfx/drive_c/users/steamuser/Documents/Horizon Forbidden West Complete Edition"
+        ] if home else []
+    for proton_doc in proton_bases:
         if proton_doc.exists():
             for user_dir in sorted(proton_doc.iterdir()):
                 if user_dir.is_dir():
