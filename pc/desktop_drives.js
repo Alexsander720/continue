@@ -33,6 +33,7 @@ function installDesktopDriveFilter() {
   let observedDoc = null, observer = null, folderReg = null, refreshing = false, refreshedAt = 0;
   let steamAppDrive = new Map(), steamDrives = new Set(), folderMeta = new Map();
   let shortcutDrives = new Map(), backendMeta = new Map();
+  let cachedDrives = null, cachedDriveSet = new Set();
   const guard = (fn, fallback = null) => { try { return fn() ?? fallback; } catch (_) { return fallback; } };
   const normDrive = raw => { const m = /^\s*"?([A-Za-z]):/.exec(String(raw || '')); return m ? m[1].toUpperCase() + ':' : null; };
   const locale = () => ({'pt-br':'pt-BR','zh-cn':'zh-CN'})[LANGUAGE] || LANGUAGE;
@@ -50,10 +51,19 @@ function installDesktopDriveFilter() {
   const desktopWindow = () => guard(() => [...(window.SteamUIStore?.WindowStore?.SteamUIWindows || [])]
     .find(w => w?.IsDesktopUIWindow?.() && !w?.IsGamepadUIWindow?.() && w.BrowserWindow?.document));
   const desktopDoc = () => desktopWindow()?.BrowserWindow?.document || null;
-  const driveList = () => { const all = new Set(steamDrives); for (const d of shortcutDrives.values()) all.add(d); return [...all].sort(); };
+  const driveList = () => {
+    if (!cachedDrives) {
+      const all = new Set(steamDrives);
+      // A shortcut path can survive a USB unplug; usage metadata confirms the
+      // letter is currently available. Unavailable shortcuts remain under All.
+      for (const d of shortcutDrives.values()) if (backendMeta.has(d)) all.add(d);
+      cachedDrives = [...all].sort(); cachedDriveSet = all;
+    }
+    return cachedDrives;
+  };
   // The persisted choice only filters while that drive exists and there is more than one drive to choose from;
   // it is never silently erased (shortcut drives arrive a moment after Steam's own folders).
-  const effective = () => { const drives = driveList(); return active && drives.length > 1 && drives.includes(active) ? active : null; };
+  const effective = () => { const drives = driveList(); return active && drives.length > 1 && cachedDriveSet.has(active) ? active : null; };
   const getAppDrive = app => {
     if (!app) return null;
     const aid = Number(app.appid);
@@ -73,7 +83,7 @@ function installDesktopDriveFilter() {
         free:Number(folder.nFreeSpace || 0), total:Number(folder.nCapacity || 0)});
       for (const app of folder.vecApps || []) { const aid = Number(app?.nAppID); if (Number.isFinite(aid)) apps.set(aid, drive); }
     }
-    steamAppDrive = apps; steamDrives = drives; folderMeta = meta;
+    steamAppDrive = apps; steamDrives = drives; folderMeta = meta; cachedDrives = null;
   };
   const applyBackend = data => {
     if (!data || typeof data !== 'object') return;
@@ -86,11 +96,11 @@ function installDesktopDriveFilter() {
       const drive = normDrive(key);
       if (drive && value && typeof value === 'object') meta.set(drive, value);
     }
-    shortcutDrives = shortcuts; backendMeta = meta;
+    shortcutDrives = shortcuts; backendMeta = meta; cachedDrives = null;
   };
   const syncFromStore = () => guard(() => {
     const list = window.installFolderStore?.AllInstallFolders;
-    if (Array.isArray(list) && list.length) rebuildSteamFolders(list);
+    if (Array.isArray(list)) rebuildSteamFolders(list);
   });
 
   function patchFilters() {
@@ -99,6 +109,9 @@ function installDesktopDriveFilter() {
     if (!base || typeof base.MatchesImpl !== 'function') return null;
     let bypass = false, atom = null;
     const isDesktopFilter = f => { const u = window.uiStore; return !!u && (f === u.m_currentAppFilter || f === u.m_collectionsAppFilter); };
+    // Live scan, deliberately uncached and without touching Steam's objects. In desktop Steam (Dec 2026)
+    // every collection's m_filter is a non-configurable MobX accessor, so it cannot be watched and an index
+    // would have to be rebuilt on every call anyway. Measured live: 7 collections, 5000 scans = 1.3 ms.
     const isOtherFilter = f => {
       if (!f) return true;
       const u = window.uiStore;
@@ -125,7 +138,9 @@ function installDesktopDriveFilter() {
       spec?.[ss]?.values_?.get?.('filterGroups')?.reportChanged?.();
     });
     const notify = () => {
-      guard(() => atom?.reportChanged?.());
+      // Patched getters/matchers observe our atom. Notifying native atoms as well
+      // runs the same synchronous MobX reaction multiple times for one choice.
+      if (atom) { guard(() => atom.reportChanged()); return; }
       const u = window.uiStore;
       if (u?.m_currentAppFilter) notifyFilter(u.m_currentAppFilter);
       if (u?.m_collectionsAppFilter && u.m_collectionsAppFilter !== u.m_currentAppFilter) notifyFilter(u.m_collectionsAppFilter);
@@ -333,7 +348,7 @@ function installDesktopDriveFilter() {
     let changed = false;
     try {
       const folders = await window.SteamClient?.InstallFolder?.GetInstallFolders?.();
-      if (Array.isArray(folders) && folders.length) { rebuildSteamFolders(folders); changed = true; }
+      if (Array.isArray(folders)) { rebuildSteamFolders(folders); changed = true; }
     } catch (_) {}
     try {
       const data = await call('get_drive_filter');
@@ -376,7 +391,7 @@ function installDesktopDriveFilter() {
   return {
     get active() { return effective(); },
     set: drive => choose(drive),
-    drives: driveList,
+    drives: () => [...driveList()],
     counts: () => patch ? {shelf: patch.counts(shelfApps()), sidebar: patch.counts(sidebarApps())} : null,
     dispose() {
       if (disposed) return;

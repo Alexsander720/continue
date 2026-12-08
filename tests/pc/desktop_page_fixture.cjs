@@ -2,6 +2,12 @@
 config => {
   window.__fixture = config;
   window.__played = 0; window.__plays = 0; window.__hidden = false; window.__cardReplies = 0;
+  window.__activeMO = new Set(); window.__activeIO = new Set();
+  const NativeMO=window.MutationObserver;
+  window.MutationObserver=class extends NativeMO {
+    observe(...args){window.__activeMO.add(this);return super.observe(...args);}
+    disconnect(){window.__activeMO.delete(this);return super.disconnect();}
+  };
   document.querySelector('#play').onclick = () => window.__played++;
   Object.defineProperty(document, 'visibilityState', {get:()=>window.__hidden?'hidden':'visible'});
   document.hasFocus = () => true;
@@ -15,9 +21,11 @@ config => {
   }
   window.IntersectionObserver = class {
     constructor(cb){this.cb=cb;window.__intersection=value=>cb([{isIntersecting:value}]);}
-    observe(el){this.cb([{isIntersecting:true,target:el}]);} disconnect(){}
+    observe(el){window.__activeIO.add(this);this.cb([{isIntersecting:true,target:el}]);}
+    disconnect(){window.__activeIO.delete(this);}
   };
   const listeners = new Set();
+  window.__routeListeners=listeners;
   const win = {BrowserWindow:window, IsDesktopUIWindow:()=>config.desktop,
     IsGamepadUIWindow:()=>config.gamepad,
     m_history:{location:{pathname:config.route || '/library/app/2124490'},listen:f=>{listeners.add(f);return()=>listeners.delete(f);}}};

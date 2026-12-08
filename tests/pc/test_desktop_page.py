@@ -46,8 +46,11 @@ def bundle(baseline=False):
             source, version = mod.build_bundle(cfg)
     else:
         source, version = mod.build_bundle(cfg)
+    # Count actual adapter renders without adding a production debug API.
+    source = source.replace('  function render() {', '  function render() { window.__desktopRenders=(window.__desktopRenders||0)+1;')
     instrumentation = """
 window.__dt = {publish: publishPcSettings, text: t, i18n: I18N,
+  listeners: () => [settingsListeners.size, languageListeners.size, sourceListeners.size],
   language(code) { LANGUAGE=code; languageListeners.forEach(f=>f(code)); },
   settings() { window.__PW_MOUNT__('bp', PcSettings, {initialSection:'backgrounds'}); },
   source() { sourceListeners.forEach(f=>f(2124490)); },
@@ -474,4 +477,198 @@ def test_desktop_page_dark_native_logo_and_settings_ui(browser):
     assert page.locator('.continue-desktop-logo').count() == 0
     assert page.locator('#hero').get_attribute('class') == 'fixture_TopCapsule'
     assert page._desktop_errors == []
+    page.close()
+
+
+def hold_cards(page):
+    page.evaluate("""() => {
+      const bridge=window.__ghBridge, reply=window.__ghPC.reply.bind(window.__ghPC);
+      window.__held=[];
+      window.__ghBridge=raw=>{const rpc=JSON.parse(raw);
+        if(rpc.method==='get_card') window.__held.push(rpc); else bridge(raw);};
+      window.__answer=(index,title)=>{const rpc=window.__held[index];
+        reply(rpc.id,true,{...window.__fixture.card,block:{title},
+          hltb:{main:rpc.args[0],complete:rpc.args[0]+1},
+          media:{rec:`media/${title}.webm`}});};
+    }""")
+
+
+@pytest.mark.parametrize('return_to_a', [False, True], ids=['late-A', 'ABA'])
+def test_harden_navigation_out_of_order(browser, return_to_a):
+    page = mount(browser)
+    hero(page)
+    hold_cards(page)
+    page.evaluate("window.__navigate('/library/app/111')")
+    page.wait_for_function('window.__held.length===1')
+    page.evaluate("window.__navigate('/library/app/222')")
+    page.wait_for_function('window.__held.length===2')
+    assert page.locator('.continue-desktop-overlay, video, .continue-desktop-palette, .continue-desktop-stats').count() == 0
+    if return_to_a:
+        page.evaluate("window.__navigate('/library/app/111')")
+        page.wait_for_function('window.__held.length===3')
+        page.evaluate("window.__answer(2,'LATEST')")
+    else:
+        page.evaluate("window.__answer(1,'LATEST')")
+    page.wait_for_function("document.querySelector('.continue-desktop-title')?.textContent==='LATEST'")
+    page.wait_for_selector('video')
+    snapshot = page.evaluate("""() => [document.querySelector('.continue-desktop-overlay').outerHTML,
+      document.querySelector('video').src,document.querySelector('.continue-desktop-palette').textContent,
+      document.querySelector('.continue-desktop-stats').textContent]""")
+    page.evaluate("window.__answer(0,'STALE'); if(window.__held.length===3)window.__answer(1,'STALE-B')")
+    page.wait_for_timeout(80)
+    assert page.evaluate("""() => [document.querySelector('.continue-desktop-overlay').outerHTML,
+      document.querySelector('video').src,document.querySelector('.continue-desktop-palette').textContent,
+      document.querySelector('.continue-desktop-stats').textContent]""") == snapshot
+    assert page._desktop_errors == []
+    page.close()
+
+
+def test_harden_reinject_playing_and_double_dispose(browser):
+    page = mount(browser)
+    page.wait_for_function("document.querySelector('video') && !document.querySelector('video').paused")
+    listeners = page.evaluate('window.__dt.listeners()')
+    observers = page.evaluate('[window.__activeMO.size,window.__activeIO.size,window.__routeListeners.size]')
+    page.evaluate("window.__oldVideo=document.querySelector('video'); window.__oldDispose=window.__continueDesktopPage.dispose")
+    source, _ = bundle()
+    page.add_script_tag(content=source)
+    hero(page)
+    page.wait_for_selector('video')
+    assert page.evaluate("window.__oldVideo.paused && !window.__oldVideo.hasAttribute('src') && !window.__oldVideo.isConnected")
+    assert page.evaluate('window.__dt.listeners()') == listeners
+    assert page.evaluate('[window.__activeMO.size,window.__activeIO.size,window.__routeListeners.size]') == observers
+    for selector in ['.continue-desktop-overlay', '.continue-desktop-style', '.continue-desktop-palette', '.continue-desktop-shade', 'video']:
+        assert page.locator(selector).count() == 1
+    page.evaluate('window.__oldDispose(); window.__oldDispose(); window.__continueDesktopPage.dispose(); window.__continueDesktopPage.dispose()')
+    count = page.evaluate('window.__desktopRenders')
+    page.evaluate("document.body.classList.toggle('native'); window.dispatchEvent(new Event('focus'))")
+    page.wait_for_timeout(100)
+    assert page.evaluate('window.__desktopRenders') == count
+    assert page.locator("[class*='continue-desktop']").count() == 0
+    assert page._desktop_errors == []
+    page.close()
+
+
+def test_harden_mutation_storm_bounded(browser):
+    page = mount(browser)
+    hero(page)
+    result = page.evaluate("""async () => {
+      const before=window.__desktopRenders, start=performance.now(); let mutations=0;
+      const timer=setInterval(()=>{for(let i=0;i<20;i++){
+        document.querySelector('article').classList.toggle('storm'); mutations++;}},4);
+      await new Promise(resolve=>setTimeout(resolve,500)); clearInterval(timer);
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      return {renders:window.__desktopRenders-before,mutations,ms:performance.now()-start};
+    }""")
+    print('mutation storm:', result)
+    assert result['mutations'] >= 500
+    assert result['renders'] <= 65  # one per display frame plus interval tick, not per mutation
+    assert page.locator('.continue-desktop-overlay').count() == 1
+    page.close()
+
+
+@pytest.mark.parametrize('shape', ['no-cors', 'cors-dark', 'square', 'tall', 'broken', 'custom', 'huge'])
+def test_harden_logo_inputs(browser, shape):
+    page = mount(browser)
+    hero(page)
+    width, height = {'square':(100,100),'tall':(100,180),'huge':(8192,2048)}.get(shape,(300,80))
+    encoded = page.evaluate("""([w,h]) => {const c=document.createElement('canvas');c.width=w;c.height=h;
+      c.getContext('2d').fillRect(0,0,w,h); return c.toDataURL().split(',')[1];}""", [width,height])
+    url = 'https://art.invalid/custom-logo.png'
+    page.route(url, lambda route: route.fulfill(status=404 if shape=='broken' else 200,
+        content_type='image/png', body=b'broken image' if shape=='broken' else base64.b64decode(encoded),
+        headers={'Access-Control-Allow-Origin':'*' if shape=='cors-dark' else 'https://unrelated.invalid'}))
+    page.evaluate("""url => {const img=new Image(); img.src=url; document.querySelector('#logo').replaceChildren(img);}""",
+                  url if shape in ('no-cors','cors-dark','broken') else 'data:image/png;base64,'+encoded)
+    if shape in ('square','tall','broken'):
+        page.wait_for_selector('.continue-desktop-logo-text')
+        page.wait_for_function("!document.querySelector('.continue-desktop-logo')")
+    else:
+        page.wait_for_function("document.querySelector('.continue-desktop-logo')?.naturalWidth>0")
+        assert page.locator('.continue-desktop-logo').is_visible()
+        box=page.locator('.continue-desktop-logo').bounding_box()
+        assert box['width'] <= 441 and box['height'] <= 103
+        if shape=='custom':
+            assert page.locator('.continue-desktop-logo').get_attribute('src') == 'data:image/png;base64,'+encoded
+        if shape=='cors-dark':
+            page.wait_for_selector('.continue-desktop-logo.is-dark-invert')
+        if shape=='no-cors':
+            assert page.locator('.continue-desktop-logo').evaluate("""img => {
+              const c=document.createElement('canvas');c.width=1;c.height=1;const ctx=c.getContext('2d');
+              ctx.drawImage(img,0,0,1,1);try{ctx.getImageData(0,0,1,1);return false;}catch(e){return e.name==='SecurityError';}
+            }""")
+    assert page._desktop_errors == []
+    page.close()
+
+
+def test_harden_runtime_settings_resume_and_edge_cards(browser):
+    page = mount(browser, {**CARD,'facts':[],'universal':{},'hltb':{}})
+    hero(page)
+    assert page.locator('#play-label').inner_text() == 'Continue'
+    assert page.locator('.continue-desktop-fact').count() == 0
+    assert page.locator('[data-desktop-stat="story"]').count() == 0
+    for settings in [{'max_visible_facts':1}, {'desktop_video':False}, {'live_bg':'off'}, {'preset':'light'}]:
+        page.evaluate('s=>window.__dt.publish({...window.__fixture.settings,...s})', settings)
+        hero(page)
+        if 'max_visible_facts' not in settings:
+            assert page.locator('video').count() == 0
+    page.evaluate("window.__dt.language('de')")
+    page.wait_for_function("document.querySelector('#play-label').textContent==='Fortsetzen'")
+    page.evaluate("""() => {window.__fixture.card={...window.__fixture.card,block:null,facts:[{label:'Item',value:'1'}]};
+      window.installFolderStore.AllInstallFolders=[];
+      window.__navigate('/library/app/2147483649');}""")
+    hero(page)
+    assert page.locator('.continue-desktop-overlay').get_attribute('data-appid') == '2147483649'
+    assert page.locator('#play-label').inner_text() == 'Play'
+    assert page.locator('[data-desktop-stat="disk"]').count() == 0
+    page.evaluate("window.__dt.publish({...window.__fixture.settings,sfw_mode:true,sfw_hidden_appids:[2147483649]})")
+    assert page.locator('.continue-desktop-overlay').count() == 0
+    page.evaluate("window.__dt.publish({...window.__fixture.settings,desktop_page:false})")
+    assert page.locator("[class*='continue-desktop']").count() == 0
+    assert page._desktop_errors == []
+    page.close()
+
+
+def test_harden_palette_tracks_native_hero_replacement(browser):
+    page=mount(browser)
+    hero(page)
+    page.wait_for_function("document.querySelector('video') && !document.querySelector('video').paused")
+    page.evaluate("window.__paletteVideo=document.querySelector('video')")
+    def set_art(color):
+        page.evaluate("""async color => {const c=document.createElement('canvas');c.width=120;c.height=40;
+          const ctx=c.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,120,40);
+          const img=new Image();img.src=c.toDataURL();await img.decode();
+          document.querySelector('.fixture_HeaderBackgroundImage').replaceChildren(img);}""", color)
+    initial=page.locator('.continue-desktop-palette').text_content()
+    set_art('#cc2222')
+    page.wait_for_function('old=>document.querySelector(".continue-desktop-palette").textContent!==old', arg=initial)
+    red=page.locator('.continue-desktop-palette').text_content()
+    set_art('#22cc44')
+    page.wait_for_function('old=>document.querySelector(".continue-desktop-palette").textContent!==old', arg=red)
+    assert page.evaluate("window.__paletteVideo===document.querySelector('video') && !window.__paletteVideo.paused")
+    assert page._desktop_errors==[]
+    page.close()
+
+
+def test_harden_runtime_fact_limit_video_reenable_and_same_route_resume(browser):
+    page=mount(browser)
+    hero(page)
+    page.evaluate('window.__dt.publish({...window.__fixture.settings,max_visible_facts:1})')
+    page.wait_for_function("document.querySelectorAll('.continue-desktop-fact').length===1")
+    for setting in [{'desktop_video':False},{'live_bg':'off'},{'preset':'light'}]:
+        page.evaluate('s=>window.__dt.publish({...window.__fixture.settings,...s})',setting)
+        hero(page)
+        assert page.locator('video').count()==0
+        page.evaluate('window.__dt.publish(window.__fixture.settings)')
+        page.wait_for_function("document.querySelector('video') && !document.querySelector('video').paused")
+        assert page.locator('.continue-desktop-fact').count()==3
+    page.evaluate("window.__fixture.card={...window.__fixture.card,block:null};window.__dt.source()")
+    hero(page)
+    assert page.locator('#play-label').inner_text()=='Play'
+    page.evaluate("window.__fixture.card.block={title:'RESUME AGAIN'};window.__dt.source()")
+    page.wait_for_function("document.querySelector('.continue-desktop-title')?.textContent==='RESUME AGAIN'")
+    assert page.locator('#play-label').inner_text()=='Continue'
+    page.evaluate('window.__dt.publish({...window.__fixture.settings,desktop_page:false})')
+    assert page.locator("[class*='continue-desktop']").count()==0
+    assert page.locator('#hero').get_attribute('class')=='fixture_TopCapsule'
+    assert page.locator('#play-label').inner_text()=='Play'
     page.close()

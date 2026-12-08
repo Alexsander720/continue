@@ -427,6 +427,7 @@ ${A('PlayButtonContainer')} ${A('ButtonChild')}{border-radius:6px}
     const appName = guard(()=>window.appStore?.GetAppOverviewByAppID?.(appid)?.display_name,'') || '';
     const signature = JSON.stringify([appid,card,hltb,facts,LANGUAGE,settings,videoRel,diskInfo(),logoSrc,appName]);
     if (view?.hero === hero && view.overlay.isConnected && view.style.isConnected && rendered === signature) {
+      applyPalette(); // Steam can replace native hero art without changing card data or the hero node.
       addMissingLabels(resume);
       const hosts=all(doc,play.GameStatsSection);
       if (view.stats.some(n=>!n.isConnected) || hosts.length!==view.statsHosts.length || hosts.some(host=>!view.statsHosts.includes(host)))
@@ -442,7 +443,10 @@ ${A('PlayButtonContainer')} ${A('ButtonChild')}{border-radius:6px}
     // One stack, bottom-left: logo -> where you left off -> facts (owner prototype "Hybrid A").
     if (logoSrc) {
       const logo = element('img','continue-desktop-logo'); logo.alt = appName; view.ownLogo = logo;
+      // Preserve crop/dark-logo analysis when CORS is available; retry Steam's
+      // ordinary image request if a custom host refuses readable pixels.
       if (!/^https:\/\/steamloopback\.host\//i.test(logoSrc) && !logoSrc.startsWith('data:')) logo.crossOrigin = 'anonymous';
+      let plainRetry = false;
       const toText = () => {
         if (view?.ownLogo !== logo) return;
         view.ownLogo = null;
@@ -450,7 +454,11 @@ ${A('PlayButtonContainer')} ${A('ButtonChild')}{border-radius:6px}
         else { logo.remove(); hero.classList.remove('continue-desktop-own-logo'); }
       };
       logo.addEventListener('load',() => { if (logo.naturalHeight > logo.naturalWidth * 0.9) toText(); else { trimLogo(logo); rescueLogo(logo); } });
-      logo.addEventListener('error',toText);
+      logo.addEventListener('error',() => {
+        if (view?.ownLogo !== logo) return;
+        if (logo.crossOrigin && !plainRetry) { plainRetry = true; logo.removeAttribute('crossorigin'); logo.src = logoSrc; }
+        else toText();
+      });
       logo.src = logoSrc; overlay.append(logo);
     } else if (appName) overlay.append(element('div','continue-desktop-logo-text',appName));
     if (resume) {
