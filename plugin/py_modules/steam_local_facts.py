@@ -32,6 +32,8 @@ _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 _PREVIEW_CACHE = OrderedDict()
 _PREVIEW_LOCK = threading.Lock()
 _MAX_PREVIEW_BYTES = 12 * 1024
+# Steam's own screenshots/thumbnails/<name> copy and tiny originals are sent as they are: no encoder needed.
+_PASSTHROUGH_PREVIEW_BYTES = 64 * 1024
 
 _MAX_VDF_BYTES: int = 16 * 1024 * 1024         # 16 MiB safety cap
 _MAX_SCREENSHOT_SCAN: int = 500                # limit on dir entries scanned per game
@@ -1148,10 +1150,22 @@ def _thumbnail_data_url(data, ffmpeg=None):
     return 'data:image/png;base64,' + base64.b64encode(small).decode('ascii')
 
 
+def _steam_thumbnail(path: Path, userdata: Path):
+    """Steam keeps a small copy of every screenshot in screenshots/thumbnails/<same name>."""
+    thumb = path.parent / "thumbnails" / path.name
+    try:
+        if thumb.is_symlink() or not thumb.is_file() or _ancestor_has_symlink(thumb, userdata):
+            return None
+        info = thumb.stat()
+    except OSError:
+        return None
+    return (thumb, info) if 0 < info.st_size <= _PASSTHROUGH_PREVIEW_BYTES else None
+
+
 def read_latest_screenshot_preview(appid: int, *, extra_userdata: Optional[list] = None, ffmpeg=None) -> dict:
     """
-    Return an 80x48 data-URL preview, cached by path/mtime/size (32 entries).
-    Without the optional encoder, return {ok:False}; never send the original.
+    Return a small data-URL preview, cached by path/mtime/size (32 entries): Steam's own thumbnail when it exists,
+    else an 80x48 PNG from the optional encoder, else a tiny original. Never send a large original.
 
     Security guarantees:
     - Only .jpg/.jpeg/.png files inside Steam screenshots or gamerecordings/clips.
@@ -1214,24 +1228,34 @@ def read_latest_screenshot_preview(appid: int, *, extra_userdata: Optional[list]
     if size > _MAX_SCREENSHOT_BYTES:
         return {"ok": False, "error": "too_large"}
 
-    key = (str(best_path), info.st_mtime_ns, size)
+    thumb = _steam_thumbnail(best_path, best_userdata) if source == "screenshot" else None
+    read_path, read_info = thumb if thumb else (best_path, info)
+    key = (str(read_path), read_info.st_mtime_ns, read_info.st_size)
     with _PREVIEW_LOCK:
-        data_url = _PREVIEW_CACHE.get(key)
-        if data_url is None:
+        cached = _PREVIEW_CACHE.get(key)
+        if cached is None:
             try:
-                data = bounded_read_bytes(best_path, max_bytes=_MAX_SCREENSHOT_BYTES)
+                data = bounded_read_bytes(read_path, max_bytes=_MAX_SCREENSHOT_BYTES)
             except (OSError, ValueError):
                 return {"ok": False, "error": "read_failed"}
-            if not (data.startswith(_JPEG_MAGIC) or data.startswith(_PNG_MAGIC)):
+            if data.startswith(_JPEG_MAGIC):
+                mime = "image/jpeg"
+            elif data.startswith(_PNG_MAGIC):
+                mime = "image/png"
+            else:
                 return {"ok": False, "error": "invalid_magic"}
-            data_url = _thumbnail_data_url(data, ffmpeg)
+            if len(data) <= _PASSTHROUGH_PREVIEW_BYTES:
+                data_url = "data:" + mime + ";base64," + base64.b64encode(data).decode("ascii")
+            else:
+                mime, data_url = "image/png", _thumbnail_data_url(data, ffmpeg)
             if data_url is None:
                 return {"ok": False, "error": "thumbnail_unavailable"}
-            _PREVIEW_CACHE[key] = data_url
+            cached = _PREVIEW_CACHE[key] = (mime, data_url)
             while len(_PREVIEW_CACHE) > 32:
                 _PREVIEW_CACHE.popitem(last=False)
         _PREVIEW_CACHE.move_to_end(key)
-    return {"ok": True, "mime": "image/png", "data_url": data_url, "mtime": int(best_mtime), "source": source}
+    mime, data_url = cached
+    return {"ok": True, "mime": mime, "data_url": data_url, "mtime": int(best_mtime), "source": source}
 
 
 def format_relative_time(ts: int, now: Optional[float] = None) -> str:

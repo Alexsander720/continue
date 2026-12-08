@@ -257,7 +257,8 @@ def test_jpeg_preview_uses_supplied_optional_encoder(tmp_path, monkeypatch):
     import shutil
     import steam_local_facts as slf
     tool = shutil.which('ffmpeg')
-    assert tool, 'real thumbnail integration check requires the existing ffmpeg'
+    if not tool:
+        pytest.skip('real thumbnail integration check needs ffmpeg on PATH')
     encoded = subprocess.run([tool, '-v', 'error', '-i', 'pipe:0', '-frames:v', '1',
                               '-f', 'image2pipe', '-vcodec', 'mjpeg', 'pipe:1'],
                              input=synthetic_png(), capture_output=True, timeout=3)
@@ -323,3 +324,50 @@ def test_preview_without_encoder_never_sends_full_image(tmp_path, monkeypatch):
     monkeypatch.setattr(shutil, 'which', lambda _: None)
     result = slf.read_latest_screenshot_preview(999999)
     assert not result['ok'] and not result.get('data_url'), 'full-size fallback must not be transferred'
+
+
+def test_preview_prefers_steam_thumbnail_without_encoder(tmp_path, monkeypatch):
+    import shutil
+    import steam_local_facts as slf
+    ud = tmp_path / 'userdata'
+    shots = ud / '42/760/remote/999999/screenshots'
+    (shots / 'thumbnails').mkdir(parents=True)
+    (shots / '20261208_1.png').write_bytes(synthetic_png())
+    small = bytes.fromhex('ffd8ffe0') + b'thumb' * 2000
+    (shots / 'thumbnails/20261208_1.png').write_bytes(small)
+    monkeypatch.setattr(slf, '_resolve_userdata_dirs', lambda *a: [ud])
+    monkeypatch.setattr(slf, '_uid_dirs', lambda *a: [ud / '42'])
+    monkeypatch.setattr(shutil, 'which', lambda _: None)
+    run = Mock(wraps=subprocess.run)
+    monkeypatch.setattr(subprocess, 'run', run)
+    result = slf.read_latest_screenshot_preview(999999)
+    assert result['ok'] and result['mime'] == 'image/jpeg'
+    assert base64.b64decode(result['data_url'].split(',')[1]) == small
+    assert run.call_count == 0, 'Steam thumbnail must not need the encoder'
+
+
+def test_preview_sends_tiny_original_without_encoder(tmp_path, monkeypatch):
+    import shutil
+    import steam_local_facts as slf
+    ud = tmp_path / 'userdata'
+    shots = ud / '42/760/remote/999999/screenshots'
+    shots.mkdir(parents=True)
+    tiny = bytes.fromhex('89504e470d0a1a0a') + bytes(4000)
+    (shots / 'tiny.png').write_bytes(tiny)
+    monkeypatch.setattr(slf, '_resolve_userdata_dirs', lambda *a: [ud])
+    monkeypatch.setattr(slf, '_uid_dirs', lambda *a: [ud / '42'])
+    monkeypatch.setattr(shutil, 'which', lambda _: None)
+    result = slf.read_latest_screenshot_preview(999999)
+    assert result['ok'] and base64.b64decode(result['data_url'].split(',')[1]) == tiny
+
+
+def test_pc_and_deck_media_policies_share_the_steam_build():
+    # pc/ and plugin/py_modules/ each ship a copy of public_media_policy.py; a fix in one must reach the other.
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+
+    def build_steam(path):
+        text = (root / path).read_text(encoding='utf-8')
+        start = text.index('    def build_steam')
+        return text[start:text.index('\n    def ', start + 10)]
+    assert build_steam('pc/public_media_policy.py') == build_steam('plugin/py_modules/public_media_policy.py')

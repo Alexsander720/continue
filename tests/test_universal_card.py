@@ -1152,16 +1152,13 @@ class GameRecordingFactsTests(unittest.TestCase):
             (clip_dir / "thumbnail.jpg").write_bytes(b"\xff\xd8\xff\xe0clipjpg")
             with mock.patch.object(self.slf, "_steam_userdata_dirs", lambda: [ud]):
                 facts = self.slf.get_facts(1778820)
-                # Source selection uses magic-only fixtures; real encoding is
-                # exercised by tests/deck/test_media_audit_b.py.
-                with mock.patch.object(self.slf, '_thumbnail_data_url', return_value='data:image/png;base64,fixture'):
-                    preview = self.slf.read_latest_screenshot_preview(1778820)
+                preview = self.slf.read_latest_screenshot_preview(1778820)
             self.assertTrue(facts.get("has_screenshot"))
             self.assertEqual(facts.get("screenshot_source"), "clip")
             self.assertEqual(facts.get("recording_clips_count"), 1)
             self.assertTrue(preview.get("ok"))
             self.assertEqual(preview.get("source"), "clip")
-            self.assertEqual(preview.get("mime"), "image/png")
+            self.assertEqual(preview.get("mime"), "image/jpeg")
             self.assertNotIn("987654321", json.dumps(preview))
 
             # Once an F12 screenshot exists, screenshot takes precedence over clip thumbnail
@@ -1170,8 +1167,7 @@ class GameRecordingFactsTests(unittest.TestCase):
             (shots_dir / "shot.png").write_bytes(b"\x89PNG\r\n\x1a\nshotpng")
             with mock.patch.object(self.slf, "_steam_userdata_dirs", lambda: [ud]):
                 facts2 = self.slf.get_facts(1778820)
-                with mock.patch.object(self.slf, '_thumbnail_data_url', return_value='data:image/png;base64,fixture'):
-                    preview2 = self.slf.read_latest_screenshot_preview(1778820)
+                preview2 = self.slf.read_latest_screenshot_preview(1778820)
             self.assertEqual(facts2.get("screenshot_source"), "screenshot")
             self.assertTrue(preview2.get("ok"))
             self.assertEqual(preview2.get("source"), "screenshot")

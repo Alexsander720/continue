@@ -389,6 +389,8 @@ class YouTubeBlockedError(RuntimeError):
 
 class MediaContentMissingError(RuntimeError):
     """A successful metadata lookup confirmed that the content is absent."""
+    # Checked by attribute, not isinstance: a reloaded module (tests, plugin reload) must still classify it.
+    no_content = True
 
 
 def check_youtube_refusal(stderr):
@@ -1737,7 +1739,7 @@ class MediaManager:
                              "playback_seconds": result.get("playback_seconds", LOOP_SECONDS)}
         except Exception as exc:
             result = {"ok": False, "source": source, "error": self._safe_error(exc)}
-            if isinstance(exc, MediaContentMissingError):
+            if getattr(exc, 'no_content', False) is True:
                 result["reason"] = "no_content"
             attempts[key] = {"ok": False, "at": self.now(), "error": result["error"], "source": source}
         if not result.get("ok"):
