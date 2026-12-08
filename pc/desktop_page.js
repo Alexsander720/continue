@@ -1,5 +1,7 @@
 // Desktop Steam adapter. Runs in SharedJSContext; all DOM belongs to an explicitly desktop window.
-// No page redesign, remote lookups, audio, local storage, or changes to Steam actions.
+// Look follows the owner's desktop prototype: sharp edge-to-edge hero art, one bottom-left stack
+// (logo -> where you left off -> save facts), a game-tinted accent and native-looking play bar stats.
+// No page re-layout, remote lookups, audio, local storage, or changes to what Steam buttons do.
 
 function installDesktopPage() {
   let disposed = false, target = null, doc = null, routeStop = null, observer = null, timer = null;
@@ -12,6 +14,7 @@ function installDesktopPage() {
   const play = cls(m => m.PlayBarDetailLabel && m.GameStatsSection);
   const action = cls(m => m.PlayButtonContainer && m.ButtonText);
   const selector = name => name ? '.' + name.split(/\s+/).map(x => doc.defaultView.CSS.escape(x)).join('.') : null;
+  const sel = name => name ? selector(name) : '.continue-desktop-missing';
   const query = (root, name) => { try { return name && root?.querySelector(selector(name)); } catch (_) { return null; } };
   const all = (root, name) => { try { return name ? [...root.querySelectorAll(selector(name))] : []; } catch (_) { return []; } };
   const guard = (fn, fallback = null) => { try { return fn() ?? fallback; } catch (_) { return fallback; } };
@@ -48,9 +51,9 @@ function installDesktopPage() {
         view.video.pause(); view.video.removeAttribute('src'); view.video.load();
       }
       for (const stop of view.cleanup) stop();
-      view.overlay.remove(); view.stats.forEach(n => n.remove()); view.style.remove();
-      view.hero.classList.remove('continue-desktop-hero');
-      view.logo?.classList.remove('continue-desktop-dark-logo');
+      view.overlay.remove(); view.stats.forEach(n => n.remove()); view.style.remove(); view.palette.remove();
+      view.hero.classList.remove('continue-desktop-hero', 'continue-desktop-own-logo');
+      for (const bar of view.playbars) bar.classList.remove('continue-desktop-playbar');
       view = null;
     }
     restoreLabels();
@@ -75,6 +78,7 @@ function installDesktopPage() {
   }
   function factsFor(c) {
     // get_card already applies layout, per-field visibility, hidden IDs and maximum facts.
+    // The latest achievement is left to Steam's own achievements block on this page (owner prototype).
     const facts = [], u = c.universal || {}, display = c.display || {}, sections = c.layout_sections || {};
     const universal = !c.block?.title && !(c.facts || []).length;
     const native=guard(()=>window.appDetailsStore?.GetAchievements?.(appid));
@@ -85,8 +89,6 @@ function installDesktopPage() {
       facts.push({icon:c.ach_icon || 'trophy', label:t('achievements'),
         value:`${number(got,0)} / ${number(total,0)} · ${number(got*100/total,0)}%`});
     }
-    if (display.latest_achievement !== false && sections.achievements !== false && u.last_achievement_name)
-      facts.push({icon:'trophy',label:t('last_achievement'),value:u.last_achievement_name});
     if (universal && display.achievements !== false && sections.achievements !== false && u.next_achievement_name)
       facts.push({icon:'target',label:t('fact_next_goal'),value:u.next_achievement_name + (u.next_achievement_progress ? ` · ${u.next_achievement_progress}` : '')});
     if (universal && u.last_recording_marker) facts.push({icon:'camera',label:t('fact_recording'),value:u.last_recording_marker});
@@ -97,27 +99,85 @@ function installDesktopPage() {
     if (display.facts !== false) {
       for (const fact of c.facts || []) {
         if (!fact) continue;
-        if (fact.groups) for (const group of fact.groups) facts.push({icon:fact.icon || 'book',label:group.label,people:group.people || []});
+        if (fact.groups) for (const group of fact.groups) facts.push({kind:'group',icon:fact.icon || 'book',label:group.label,people:group.people || []});
         else if (fact.value != null || fact.people?.length) facts.push(fact);
       }
     }
     if (c.sh2_dossier) {
+      // The SH2 reader already reports condition as a group; never show the same health twice.
+      const label=t('sh2_condition_label'), same=facts.some(f=>String(f.label || '').trim().toLowerCase()===label.toLowerCase());
       const hp=c.sh2_dossier.health, meta=sh2VitalMeta(hp);
-      facts.push({icon:'heart',label:t('sh2_condition_label'),value:hp != null ? `${number(hp)}% · ${t(meta.key)}` : t(meta.key)});
+      if (!same) facts.push({icon:'heart',label,value:hp != null ? `${number(hp)}% · ${t(meta.key)}` : t(meta.key)});
     }
     const limits = [c.layout_max_facts, settings?.max_visible_facts].map(Number).filter(n => n > 0);
     return limits.length ? facts.slice(0, Math.min(...limits)) : facts;
   }
-  function appendIcon(parent, name) {
-    if (typeof name === 'string' && name.startsWith('img:') && mediaUrl(name.slice(4))) {
-      const img = element('img','continue-desktop-icon'); img.alt=''; img.crossOrigin='anonymous'; img.src=mediaUrl(name.slice(4)); parent.append(img);
-    } else {
-      const svg = doc.createElementNS('http://www.w3.org/2000/svg','svg');
-      svg.setAttribute('viewBox','0 0 24 24'); svg.setAttribute('fill','currentColor'); svg.setAttribute('aria-hidden','true');
-      const path = doc.createElementNS(svg.namespaceURI,'path'); path.setAttribute('fill-rule','evenodd');
-      path.setAttribute('d',BUILTIN_ICONS[name] || BUILTIN_ICONS.check); svg.append(path); parent.append(svg);
+  const svgIcon = (className, paths, viewBox = '0 0 24 24', stroke = false) => {
+    const svg = doc.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox',viewBox); svg.setAttribute('aria-hidden','true'); svg.setAttribute('class',className);
+    if (stroke) { svg.setAttribute('fill','none'); svg.setAttribute('stroke','currentColor'); svg.setAttribute('stroke-width','1.35'); svg.setAttribute('stroke-linecap','round'); svg.setAttribute('stroke-linejoin','round'); }
+    else svg.setAttribute('fill','currentColor');
+    for (const d of paths) {
+      const path = doc.createElementNS(svg.namespaceURI,'path'); path.setAttribute('d',d);
+      if (!stroke) path.setAttribute('fill-rule','evenodd');
+      svg.append(path);
     }
+    return svg;
+  };
+  const STAT_ICONS = {
+    story: ['M4 2h8M4 14h8M5 2v2.4c0 1.2 1.2 2.2 3 3.6-1.8 1.4-3 2.4-3 3.6V14M11 2v2.4c0 1.2-1.2 2.2-3 3.6 1.8 1.4 3 2.4 3 3.6V14'],
+    complete: ['M4.5 2.5h7v3.8a3.5 3.5 0 0 1-7 0V2.5zM4.5 4H2.5a1.5 1.5 0 0 0 1.5 2.5h.5M11.5 4h2A1.5 1.5 0 0 1 12 6.5h-.5M8 9.8v2.7M5.5 13.5h5'],
+    disk: ['M3.55 3h8.9a1.8 1.8 0 0 1 1.8 1.8v6.4a1.8 1.8 0 0 1-1.8 1.8h-8.9a1.8 1.8 0 0 1-1.8-1.8V4.8A1.8 1.8 0 0 1 3.55 3zM1.75 9.25h12.5M4.2 11.2h3M11.2 11.2h.01'],
+  };
+  function imageNode(className, name) {
+    const url = typeof name === 'string' && name.startsWith('img:') ? mediaUrl(name.slice(4)) : null;
+    if (!url) return null;
+    const img = element('img',className); img.alt=''; img.crossOrigin='anonymous'; img.src=url;
+    return img;
   }
+  function iconNode(name) {
+    return imageNode('continue-desktop-fact-img',name) || svgIcon('continue-desktop-fact-svg',[BUILTIN_ICONS[name] || BUILTIN_ICONS.check]);
+  }
+  function factNode(fact) {
+    const box = element('div','continue-desktop-fact');
+    if (fact.kind === 'group' || fact.people?.length) {
+      // Groups read as icon + value counters (inventory, condition); names stay in tooltips.
+      const group = fact.kind === 'group', text = element('div','continue-desktop-fact-text');
+      text.append(element('div','continue-desktop-fact-label',!group && fact.value != null ? `${fact.label} · ${fact.value}` : fact.label));
+      const row = element('div',group ? 'continue-desktop-ic-row' : 'continue-desktop-people');
+      for (const person of fact.people) {
+        if (!person) continue;
+        const hasValue = person.value != null && person.value !== '';
+        const item = element('span',group ? 'continue-desktop-ic' : 'continue-desktop-person');
+        if (group && hasValue) {
+          if (Number(person.total) > 0 && Number(person.done) >= Number(person.total)) item.classList.add('is-full');
+          else if (!Number(person.done)) item.classList.add('is-zero');
+        }
+        if (person.alive === false) item.classList.add('is-dead');
+        const img = imageNode('continue-desktop-ic-img',person.icon);
+        if (img) item.append(img);
+        else if (person.icon && BUILTIN_ICONS[person.icon]) item.append(svgIcon('continue-desktop-ic-svg',[BUILTIN_ICONS[person.icon]]));
+        const words = group && img ? (hasValue ? String(person.value) : '') : [person.name, hasValue ? person.value : ''].filter(Boolean).join(' ');
+        if (words) item.append(element('span','continue-desktop-ic-text',words));
+        if (person.name) item.title = hasValue ? `${person.name} · ${person.value}` : person.name;
+        row.append(item);
+      }
+      text.append(row); box.append(text);
+      return box;
+    }
+    box.append(iconNode(fact.icon));
+    const text = element('div','continue-desktop-fact-text');
+    text.append(element('div','continue-desktop-fact-label',fact.label),element('div','continue-desktop-fact-value',fact.value));
+    if (fact.title) box.title = fact.title;
+    box.append(text);
+    return box;
+  }
+  const binarySize = bytes => {
+    const b = Number(bytes);
+    if (!Number.isFinite(b) || b <= 0) return '';
+    const [value, unit] = b >= 1024 ** 4 ? [b / 1024 ** 4, 'terabyte'] : b >= 1024 ** 3 ? [b / 1024 ** 3, 'gigabyte'] : [b / 1024 ** 2, 'megabyte'];
+    return new Intl.NumberFormat(locale(), {style:'unit',unit,unitDisplay:'short',maximumFractionDigits:value >= 100 ? 0 : 1}).format(value);
+  };
   function diskInfo() {
     return guard(() => {
       const details = window.appDetailsStore?.GetAppData?.(appid)?.details || {};
@@ -127,8 +187,9 @@ function installDesktopPage() {
         const drive = /^([a-z]:)/i.exec(folder.strDriveName || folder.strFolderPath || details.strInstallFolder || '')?.[1]?.toUpperCase();
         const bytes = Number(app.nUsedSize);
         if (!drive || !Number.isFinite(bytes) || bytes < 0) continue;
-        const size = new Intl.NumberFormat(locale(), {style:'unit',unit:'gigabyte',unitDisplay:'short',maximumFractionDigits:1}).format(bytes / 1e9);
-        return `${t('desktop_disk')} ${drive} · ${size}`;
+        const size = binarySize(bytes), free = binarySize(folder.nFreeSpace);
+        const dir = typeof details.strInstallFolder === 'string' ? details.strInstallFolder : '';
+        return {drive, size, free, dir, value: size ? `${drive} · ${size}` : drive};
       }
       return null;
     });
@@ -143,30 +204,195 @@ function installDesktopPage() {
         nativeLabels.set(label,{original,applied}); label.textContent = applied;
       }
     }
+    for (const bar of view.playbars) bar.classList.remove('continue-desktop-playbar');
+    view.playbars = all(doc, play.Container);
+    for (const bar of view.playbars) bar.classList.add('continue-desktop-playbar');
     const hoursText = v => Number.isFinite(Number(v)) && Number(v)>0 ? t('desktop_hours',number(Number(v))) : '';
     const tooltip = ['main','extra','complete'].map((key,i) => hoursText(hltb?.[key]) ? `${t(['desktop_story','desktop_extra','desktop_complete'][i])}: ${hoursText(hltb[key])}` : '').filter(Boolean).join(' · ');
     const items = [];
     if (card.display?.playtime !== false) {
-      if (hoursText(hltb?.main)) items.push(['story',`${t('desktop_story')} ${hoursText(hltb.main)}`,tooltip]);
-      if (hoursText(hltb?.complete)) items.push(['complete',`${t('desktop_complete')} ${hoursText(hltb.complete)}`,tooltip]);
+      if (hoursText(hltb?.main)) items.push({key:'story',label:t('desktop_story'),value:hoursText(hltb.main),tip:tooltip});
+      if (hoursText(hltb?.complete)) items.push({key:'complete',label:t('desktop_full'),value:hoursText(hltb.complete),tip:tooltip});
     }
-    const disk = diskInfo(); if (disk) items.push(['disk',disk,'']);
+    const disk = diskInfo();
+    const openDir = disk?.dir && typeof window.SteamClient?.System?.OpenLocalDirectoryInSystemExplorer === 'function' ? disk.dir : '';
+    if (disk) items.push({key:'disk',label:t('desktop_disk'),value:disk.value,
+      tip:[disk.free ? t('desktop_disk_free',disk.free,disk.drive) : '', openDir ? t('desktop_disk_open') : ''].filter(Boolean).join(' · '), open:openDir});
     view.statsHosts=all(doc,play.GameStatsSection);
     for (const host of view.statsHosts) {
       if (!items.length) continue;
       const strip = element('div','continue-desktop-stats');
-      for (const [key,text,tip] of items) {
-        const node = element('span','continue-desktop-stat',text); node.dataset.desktopStat=key;
-        if (tip) { node.title=tip; node.tabIndex=0; }
+      for (const item of items) {
+        const node = element('div','continue-desktop-stat'); node.dataset.desktopStat=item.key;
+        node.append(svgIcon('continue-desktop-stat-svg',STAT_ICONS[item.key],'0 0 16 16',true));
+        const col = element('div','continue-desktop-stat-col');
+        col.append(element('div','continue-desktop-stat-lbl',item.label),element('div','continue-desktop-stat-val',item.value));
+        node.append(col);
+        if (item.tip) { node.title=item.tip; node.tabIndex=0; }
+        if (item.open) {
+          // Display only, except Steam's own "browse local files" for this game's install folder.
+          node.classList.add('is-clickable');
+          node.addEventListener('click',()=>guard(()=>window.SteamClient.System.OpenLocalDirectoryInSystemExplorer(item.open)));
+        }
         strip.append(node);
       }
       host.append(strip); view.stats.push(strip);
     }
   }
+  // Game-tinted accent sampled from Steam's own hero art (same-origin images only), like the owner prototype.
+  const paletteCache = new Map();
+  const rgbToHsl = (r, g, b) => {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+    if (max === min) return {h:210, s:0, l};
+    const d = max - min, s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return {h:(h * 60 + 360) % 360, s, l};
+  };
+  const hslToRgb = (h, s, l) => {
+    const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+    const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    return [r, g, b].map(v => Math.round((v + m) * 255));
+  };
+  function heroHue() {
+    const imgs = [...view.hero.querySelectorAll(`${sel(header.HeaderBackgroundImage)} img`)];
+    const loaded = imgs.filter(img => img.complete && img.naturalWidth > 0 && (img.currentSrc || img.src));
+    for (const img of imgs) if (!loaded.includes(img) && !img.dataset.continueHueHook) {
+      img.dataset.continueHueHook = '1';
+      const again = () => { delete img.dataset.continueHueHook; applyPalette(); };
+      img.addEventListener('load',again,{once:true});
+      view.cleanup.push(()=>{ img.removeEventListener('load',again); delete img.dataset.continueHueHook; });
+    }
+    const local = u => /^https:\/\/steamloopback\.host\//i.test(u || '') || /^data:/i.test(u || '');
+    loaded.sort((a,b) => (local(b.currentSrc || b.src) - local(a.currentSrc || a.src)) || ((b.naturalWidth || 0) - (a.naturalWidth || 0)));
+    for (const img of loaded) {
+      const src = img.currentSrc || img.src;
+      if (paletteCache.has(src)) return paletteCache.get(src);
+      const hue = guard(() => {
+        const W = 48, H = 16, canvas = doc.createElement('canvas'); canvas.width = W; canvas.height = H;
+        const ctx = canvas.getContext('2d',{willReadFrequently:true}); ctx.drawImage(img,0,0,W,H);
+        const px = ctx.getImageData(0,0,W,H).data, BINS = 24;
+        const weight = new Float64Array(BINS), sin = new Float64Array(BINS), cos = new Float64Array(BINS), sat = new Float64Array(BINS);
+        let totalW = 0;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const i = (y * W + x) * 4; if (px[i + 3] < 200) continue;
+          const {h,s,l} = rgbToHsl(px[i],px[i + 1],px[i + 2]);
+          if (l < 0.11 || l > 0.90 || s < 0.14) continue;
+          const w = s * s * (1 - Math.min(0.85, Math.abs(l - 0.48) * 1.45)) * (x >= 8 ? 1 : 0.65);
+          const bin = Math.floor(h / (360 / BINS)) % BINS, rad = h * Math.PI / 180;
+          weight[bin] += w; sin[bin] += Math.sin(rad) * w; cos[bin] += Math.cos(rad) * w; sat[bin] += s * w; totalW += w;
+        }
+        if (totalW < 2.2) return {h:212, s:0.24, mono:true};
+        let best = 0, bestE = -1;
+        for (let b = 0; b < BINS; b++) {
+          const e = weight[b] + 0.45 * (weight[(b + BINS - 1) % BINS] + weight[(b + 1) % BINS]);
+          if (e > bestE) { bestE = e; best = b; }
+        }
+        let wSum = 0, sSin = 0, sCos = 0, sSat = 0;
+        for (const b of [(best + BINS - 1) % BINS, best, (best + 1) % BINS]) {
+          const m = b === best ? 1 : 0.45; wSum += weight[b] * m; sSin += sin[b] * m; sCos += cos[b] * m; sSat += sat[b] * m;
+        }
+        return {h:(Math.atan2(sSin,sCos) * 180 / Math.PI + 360) % 360, s:sSat / wSum, mono:false};
+      });
+      if (hue) { paletteCache.set(src,hue); return hue; } // a tainted (cross-origin) image throws: try the next one
+    }
+    return null;
+  }
+  function applyPalette() {
+    if (!view) return;
+    const hue = heroHue();
+    let accent = [126,192,255], bg = [15,21,29];
+    if (hue) {
+      const h = Math.round(hue.h), bgSat = hue.mono ? 0.15 : Math.min(0.30, Math.max(0.18, hue.s * 0.44));
+      const accSat = hue.mono ? 0.36 : Math.min(0.78, Math.max(0.48, hue.s * 0.92)), accLit = hue.mono ? 0.66 : (h >= 46 && h <= 155 ? 0.60 : 0.64);
+      accent = hslToRgb(h,accSat,accLit); bg = hslToRgb(h,bgSat,0.068);
+    }
+    const text = `.continue-desktop-hero,.continue-desktop-playbar{--cd-accent:rgb(${accent});--cd-accent-rgb:${accent};--cd-bg-rgb:${bg}}`;
+    if (view.palette.textContent !== text) view.palette.textContent = text;
+  }
+  function rescueLogo(img) {
+    // Pitch-black logos disappear on the dark scrim: invert greys, add a halo to coloured ones.
+    if (!img?.naturalWidth || view?.ownLogo !== img) return;
+    guard(() => {
+      const canvas = doc.createElement('canvas'); canvas.width=48; canvas.height=24;
+      const ctx = canvas.getContext('2d',{willReadFrequently:true}); ctx.drawImage(img,0,0,48,24);
+      const px = ctx.getImageData(0,0,48,24).data; let lum=0,sat=0,count=0;
+      for (let i=0;i<px.length;i+=4) {
+        if (px[i+3] < 85) continue;
+        const r=px[i],g=px[i+1],b=px[i+2],max=Math.max(r,g,b),min=Math.min(r,g,b);
+        lum += (0.299*r+0.587*g+0.114*b)/255; sat += max ? (max-min)/max : 0; ++count;
+      }
+      const dark = count >= 10 && lum/count < 0.22;
+      img.classList.toggle('is-dark-invert',dark && sat/count < 0.28);
+      img.classList.toggle('is-dark-halo',dark && sat/count >= 0.28);
+    });
+  }
+  function css() {
+    const H = name => sel(header[name]), P = name => sel(play[name]), A = name => sel(action[name]);
+    const hero = '.continue-desktop-hero', bar = `.continue-desktop-playbar:not(${P('StickyHeader')})`;
+    return `
+${hero}{--cd-hero-h:clamp(325px,29vh,405px);height:var(--cd-hero-h)!important;min-height:var(--cd-hero-h)!important;max-height:var(--cd-hero-h)!important;overflow:hidden!important;position:relative!important;isolation:isolate;background:rgb(var(--cd-bg-rgb))!important}
+@media(min-width:2850px){${hero}{--cd-hero-h:clamp(355px,31vh,430px)}}
+${hero} ${H('HeaderBackgroundImage')}{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-width:0!important;max-width:100%!important;min-height:100%!important;max-height:none!important;transform:none!important;mask-image:none!important;-webkit-mask-image:none!important}
+${hero} ${H('ImgBlur')},${hero} ${H('ImgBlurBackdrop')}{display:none!important}
+${hero} ${H('ImgContainer')},${hero} ${H('HeaderBackgroundImage')} > div{width:100%!important;max-width:100%!important;min-width:0!important;height:100%!important;min-height:100%!important;max-height:none!important;left:0!important;right:0!important;top:0!important;bottom:0!important;transform:none!important;mask-image:none!important;-webkit-mask-image:none!important}
+${hero} ${H('HeaderBackgroundImage')} img{width:100%!important;max-width:100%!important;min-width:0!important;height:100%!important;min-height:100%!important;max-height:none!important;left:0!important;right:0!important;top:0!important;transform:none!important;object-fit:cover!important;object-position:center 19%!important;filter:none!important;mask-image:none!important;-webkit-mask-image:none!important}
+${hero} ${H('BoxSizerContainer')},${hero} ${H('TitleSection')}{z-index:4!important}
+.continue-desktop-own-logo ${H('BoxSizer')},.continue-desktop-own-logo ${H('TitleImageContainer')}{opacity:0!important;pointer-events:none!important}
+.continue-desktop-shade{position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(90deg,rgba(var(--cd-bg-rgb),.88) 0%,rgba(var(--cd-bg-rgb),.60) 29%,rgba(var(--cd-bg-rgb),.10) 54%,rgba(var(--cd-bg-rgb),.18) 100%),linear-gradient(180deg,rgba(var(--cd-bg-rgb),.10) 0%,rgba(var(--cd-bg-rgb),.03) 40%,rgba(var(--cd-bg-rgb),.70) 76%,rgba(var(--cd-bg-rgb),.99) 100%)}
+.continue-desktop-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 19%;z-index:1;opacity:0;transition:opacity .65s;pointer-events:none}
+.continue-desktop-video.is-playing{opacity:1}
+.continue-desktop-overlay{position:absolute;left:32px;right:32px;bottom:16px;z-index:5;display:flex;flex-direction:column;align-items:flex-start;gap:11px;pointer-events:none;user-select:none;color:#eef3f9}
+.continue-desktop-logo{display:block;max-height:clamp(64px,8.2vh,102px);max-width:min(440px,38vw);width:auto;height:auto;object-fit:contain;object-position:left bottom;filter:drop-shadow(0 5px 20px rgba(0,0,0,.78))}
+.continue-desktop-logo.is-dark-invert{filter:invert(.93) brightness(1.08) drop-shadow(0 4px 18px rgba(0,0,0,.88))}
+.continue-desktop-logo.is-dark-halo{filter:drop-shadow(0 0 12px rgba(255,255,255,.55)) drop-shadow(0 3px 16px rgba(0,0,0,.85))}
+.continue-desktop-logo-text{font-size:clamp(28px,2.8vw,44px);font-weight:800;line-height:1.06;color:#f4f7fb;text-shadow:0 3px 16px rgba(0,0,0,.82)}
+.continue-desktop-where{position:relative;padding-left:16px;display:flex;flex-direction:column;gap:2px;max-width:min(680px,50vw)}
+.continue-desktop-where::before{content:"";position:absolute;left:0;top:2px;bottom:2px;width:3px;border-radius:2px;background:var(--cd-accent);box-shadow:0 0 12px var(--cd-accent)}
+.continue-desktop-kicker{font-size:11.5px;font-weight:700;letter-spacing:.19em;text-transform:uppercase;color:var(--cd-accent);text-shadow:0 1px 10px rgba(0,0,0,.92)}
+.continue-desktop-title{font-family:Georgia,"Times New Roman",serif;font-size:clamp(26px,2.3vw,37px);font-weight:600;line-height:1.1;color:#f7fafe;text-shadow:0 2px 16px rgba(0,0,0,.92);overflow-wrap:anywhere}
+.continue-desktop-subtitle{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:clamp(15px,1.2vw,19.5px);line-height:1.22;color:rgba(228,236,246,.9);text-shadow:0 1px 10px rgba(0,0,0,.9)}
+.continue-desktop-detail,.continue-desktop-note,.continue-desktop-empty{font-size:14px;max-width:720px;white-space:pre-wrap;text-shadow:0 1px 8px rgba(0,0,0,.9)}
+.continue-desktop-facts{display:flex;flex-wrap:wrap;align-items:center;gap:12px 30px;max-width:100%;padding-top:4px;pointer-events:auto}
+.continue-desktop-fact{position:relative;display:inline-flex;align-items:center;gap:11px;color:#eef3f9}
+.continue-desktop-fact+.continue-desktop-fact::before{content:"";position:absolute;left:-15px;top:50%;width:1px;height:38px;transform:translateY(-50%);background:linear-gradient(to bottom,transparent,rgba(214,224,234,.42),transparent)}
+.continue-desktop-fact-svg{width:30px;height:30px;color:rgba(226,235,246,.92);flex:none;filter:drop-shadow(0 2px 6px rgba(0,0,0,.75))}
+.continue-desktop-fact-img{width:auto;height:38px;max-width:112px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 8px rgba(0,0,0,.82))}
+.continue-desktop-fact-label{font-size:11.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:rgba(208,220,234,.84);line-height:1.2;white-space:nowrap}
+.continue-desktop-fact-value{font-size:19px;font-weight:700;color:#fff;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 1px 10px rgba(0,0,0,.78)}
+.continue-desktop-ic-row{display:flex;flex-wrap:wrap;align-items:center;gap:17px;margin-top:2px}
+.continue-desktop-ic{display:inline-flex;align-items:center;gap:7px;font-size:16.5px;font-weight:700;color:#f4f8fd;font-variant-numeric:tabular-nums;text-shadow:0 1px 8px rgba(0,0,0,.82)}
+.continue-desktop-ic-img,.continue-desktop-ic-svg{width:30px;height:30px;object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.8))}
+.continue-desktop-ic.is-zero{opacity:.5}.continue-desktop-ic.is-full{color:#b4f5d6}
+.continue-desktop-people{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:2px}
+.continue-desktop-person{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e4ecf5}
+.continue-desktop-person .continue-desktop-ic-img,.continue-desktop-person .continue-desktop-ic-svg{width:22px;height:22px;border-radius:50%;object-fit:cover}
+.continue-desktop-person.is-dead,.continue-desktop-ic.is-dead{opacity:.44;text-decoration:line-through}
+.continue-desktop-playbar{background-image:linear-gradient(90deg,rgba(var(--cd-accent-rgb),.11) 0%,rgba(var(--cd-accent-rgb),.03) 38%,transparent 72%)!important;border-top:1px solid rgba(var(--cd-accent-rgb),.16)!important}
+${bar} ${P('GameStatsSection')}{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;gap:20px!important;height:42px!important;min-height:42px!important;max-height:46px!important;overflow:visible!important}
+${bar} ${P('GameStatsSection')} > :not(${P('PlayBarCloudStatusContainer')}){height:auto!important;min-height:0!important;max-height:42px!important;margin-top:0!important;margin-bottom:0!important;padding-top:0!important;padding-bottom:0!important;display:inline-flex!important;align-items:center!important;flex:0 0 auto!important;position:static!important;transform:none!important}
+${bar} ${P('PlayBarCloudStatusContainer')}{display:grid!important;align-items:center!important;height:38px!important;max-height:42px!important;width:auto!important;padding:0!important;margin:0!important;flex:0 0 auto!important;overflow:hidden!important}
+${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!important;padding:0!important;height:auto!important;align-self:center!important}
+.continue-desktop-playbar${P('StickyHeader')} .continue-desktop-stats{display:none!important}
+.continue-desktop-stats{display:inline-flex!important;align-items:center;gap:20px;flex:0 0 auto}
+.continue-desktop-stat{display:inline-flex;align-items:center;gap:8px;padding:3px 8px 3px 18px;margin-right:-6px;border-left:1px solid rgba(255,255,255,.11);border-radius:0 6px 6px 0;height:36px;box-sizing:border-box;user-select:none;transition:background .14s ease,color .14s ease}
+.continue-desktop-stat.is-clickable{cursor:pointer}
+.continue-desktop-stat.is-clickable:hover{background:rgba(var(--cd-accent-rgb),.14)}
+.continue-desktop-stat:focus-visible{outline:1px solid var(--cd-accent)}
+.continue-desktop-stat-svg{width:18px;height:18px;color:rgba(182,198,218,.8);flex:none}
+.continue-desktop-stat.is-clickable:hover .continue-desktop-stat-svg{color:var(--cd-accent)}
+.continue-desktop-stat-col{display:flex;flex-direction:column;justify-content:center;line-height:1.18}
+.continue-desktop-stat-lbl{font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#8b98a8;white-space:nowrap}
+.continue-desktop-stat-val{font-size:13.5px;font-weight:600;color:#e6eef7;font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:1px}
+@media(max-width:1560px){${bar} ${P('GameStatsSection')}{gap:12px!important}.continue-desktop-stat{padding-left:12px;gap:6px}}
+@media(prefers-reduced-motion:reduce){.continue-desktop-video{transition:none}}
+${A('PlayButtonContainer')} ${A('ButtonChild')}{border-radius:6px}
+`;
+  }
   function render() {
     if (!doc || !settings || settings.desktop_page === false || !appid || !card || card.sfw_pending || sfwSuppressed(appid,card,settings)) { clearView(); return; }
     const hero = query(doc,header.TopCapsule), logoHost = query(hero,header.TitleImageContainer);
-    if (!hero || !logoHost) { clearView(); warn('anchors-unavailable'); return; }
+    if (!hero) { clearView(); warn('anchors-unavailable'); return; }
     const display = card.display || {}, block = card.block || {}, state = emptyState(card);
     const resume = display.story !== false && card.layout_sections?.place !== false && !state && !!String(block.title || '').trim();
     const facts = factsFor(card), message = display.story !== false && state !== 'unsupported' ? emptyMessage(card,LANGUAGE) : '';
@@ -174,8 +400,11 @@ function installDesktopPage() {
     if (!resume && !facts.length && !message && !note) { clearView(); return; }
     const videoRel = settings.desktop_video !== false && settings.live_bg !== 'off' && settings.preset !== 'light' && power.ac === true
       ? pickVideo(card.media,card.bg_mode,settings.live_bg,power.ac,true) : null;
-    const signature = JSON.stringify([appid,card,hltb,facts,LANGUAGE,settings,videoRel,diskInfo()]);
-    if (view?.hero === hero && view.logo === logoHost.querySelector('img') && view.overlay.isConnected && rendered === signature) {
+    const nativeLogo = logoHost?.querySelector('img');
+    const logoSrc = nativeLogo?.currentSrc || nativeLogo?.src || mediaUrl(card.media?.logo) || '';
+    const appName = guard(()=>window.appStore?.GetAppOverviewByAppID?.(appid)?.display_name,'') || '';
+    const signature = JSON.stringify([appid,card,hltb,facts,LANGUAGE,settings,videoRel,diskInfo(),logoSrc,appName]);
+    if (view?.hero === hero && view.overlay.isConnected && view.style.isConnected && rendered === signature) {
       addMissingLabels(resume);
       const hosts=all(doc,play.GameStatsSection);
       if (view.stats.some(n=>!n.isConnected) || hosts.length!==view.statsHosts.length || hosts.some(host=>!view.statsHosts.includes(host)))
@@ -185,78 +414,43 @@ function installDesktopPage() {
     clearView(); rendered = signature;
     const overlay = element('section','continue-desktop-overlay'); overlay.dataset.appid=String(appid);
     overlay.setAttribute('aria-label',t('card_layout_place'));
+    const style = element('style','continue-desktop-style'); style.textContent = css();
+    const palette = element('style','continue-desktop-palette');
+    view = {hero,overlay,style,palette,stats:[],statsHosts:[],playbars:[],cleanup:[],video:null,ownLogo:null};
+    // One stack, bottom-left: logo -> where you left off -> facts (owner prototype "Hybrid A").
+    if (logoSrc) {
+      const logo = element('img','continue-desktop-logo'); logo.alt = appName; view.ownLogo = logo;
+      if (!/^https:\/\/steamloopback\.host\//i.test(logoSrc) && !logoSrc.startsWith('data:')) logo.crossOrigin = 'anonymous';
+      const toText = () => {
+        if (view?.ownLogo !== logo) return;
+        view.ownLogo = null;
+        if (appName) logo.replaceWith(element('div','continue-desktop-logo-text',appName));
+        else { logo.remove(); hero.classList.remove('continue-desktop-own-logo'); }
+      };
+      logo.addEventListener('load',() => { if (logo.naturalHeight > logo.naturalWidth * 0.9) toText(); else rescueLogo(logo); });
+      logo.addEventListener('error',toText);
+      logo.src = logoSrc; overlay.append(logo);
+    } else if (appName) overlay.append(element('div','continue-desktop-logo-text',appName));
     if (resume) {
-      overlay.append(element('div','continue-desktop-kicker',t('card_layout_place')),
+      const where = element('div','continue-desktop-where');
+      where.append(element('div','continue-desktop-kicker',block.kicker || t('card_layout_place')),
         element('div','continue-desktop-title',block.title));
-      if (block.sub) overlay.append(element('div','continue-desktop-subtitle',block.sub));
-      if (display.description !== false && block.detail && !SAVE_DATE.test(block.detail)) overlay.append(element('div','continue-desktop-detail',block.detail));
+      if (block.sub) where.append(element('div','continue-desktop-subtitle',block.sub));
+      if (display.description !== false && block.detail && !SAVE_DATE.test(block.detail)) where.append(element('div','continue-desktop-detail',block.detail));
+      overlay.append(where);
     }
     if (message) { const empty = element('div','continue-desktop-empty',message); empty.setAttribute('role','status'); empty.dataset.state=state; overlay.append(empty); }
     if (note) overlay.append(element('div','continue-desktop-note',note));
     if (facts.length) {
       const strip = element('div','continue-desktop-facts');
-      for (const fact of facts) {
-        const chip = element('div','continue-desktop-fact'); appendIcon(chip,fact.icon);
-        const text = element('div','continue-desktop-fact-text');
-        text.append(element('div','continue-desktop-fact-label',fact.label),element('div','continue-desktop-fact-value',fact.value)); chip.append(text); strip.append(chip);
-        if (fact.people?.length) {
-          const people=element('div','continue-desktop-people');
-          for (const person of fact.people) {
-            const item=element('span','continue-desktop-person',person.name + (person.value != null ? ` ${person.value}` : ''));
-            if (person.alive === false) item.classList.add('is-dead');
-            if (person.icon) appendIcon(item,person.icon);
-            people.append(item);
-          }
-          text.append(people);
-        }
-      }
+      for (const fact of facts) strip.append(factNode(fact));
       overlay.append(strip);
     }
-    const style = element('style','continue-desktop-style'); style.textContent = `
-.continue-desktop-hero{position:relative!important;isolation:isolate}
-.continue-desktop-hero ${selector(header.TitleImageContainer)}{bottom:var(--continue-desktop-logo-bottom)!important;top:auto!important;z-index:4!important;max-height:100px!important;filter:drop-shadow(0 0 6px #ffffff66) drop-shadow(0 3px 8px #000)}
-.continue-desktop-dark-logo{filter:invert(1) drop-shadow(0 2px 4px #000)!important}
-.continue-desktop-overlay{position:absolute;left:28px;right:28px;bottom:18px;z-index:4;color:#f2f4f6;pointer-events:none;text-shadow:0 2px 6px #000;line-height:1.25}
-.continue-desktop-kicker{font-size:10px;font-weight:700;letter-spacing:.17em;text-transform:uppercase;color:#c7d2de;margin-bottom:3px}
-.continue-desktop-title{font:700 clamp(20px,2.3vw,34px)/1.1 Georgia,serif;max-width:85%;overflow-wrap:anywhere}
-.continue-desktop-subtitle{font-style:italic;font-size:15px;line-height:1.3;margin-top:3px;color:#d6dee5}
-.continue-desktop-detail,.continue-desktop-note,.continue-desktop-empty{font-size:14px;max-width:720px;margin-top:6px;white-space:pre-wrap}
-.continue-desktop-facts{display:flex;gap:22px;flex-wrap:wrap;margin-top:12px}
-.continue-desktop-fact{display:flex;gap:8px;align-items:center;max-width:260px}
-.continue-desktop-fact svg,.continue-desktop-icon{width:23px;height:23px;object-fit:contain;flex:none;color:#ced8e2}
-.continue-desktop-fact-label{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:#c2cdd7}
-.continue-desktop-fact-value{font-size:13px;font-weight:600;overflow-wrap:anywhere}
-.continue-desktop-people{display:flex;gap:10px;flex-wrap:wrap;font-size:12px}.continue-desktop-person{display:inline-flex;align-items:center;gap:4px}.continue-desktop-person.is-dead{text-decoration:line-through;opacity:.55}
-.continue-desktop-stats{display:flex;flex-wrap:wrap;gap:18px;font-size:13px;color:#d5e0eb;align-items:center}
-.continue-desktop-stat{white-space:nowrap}.continue-desktop-stat:focus{outline:1px solid currentColor}
-.continue-desktop-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;opacity:0;transition:opacity .65s;pointer-events:none}
-.continue-desktop-video.is-playing{opacity:1}
-.continue-desktop-shade{position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(90deg,#09101988,transparent 85%),linear-gradient(0deg,#091019ed,transparent 85%)}
-@media(prefers-reduced-motion:reduce){.continue-desktop-video{transition:none}}
-`;
-    view = {hero,overlay,style,stats:[],statsHosts:[],cleanup:[],video:null};
-    doc.head.append(style); hero.classList.add('continue-desktop-hero'); hero.append(overlay);
-    const sizeLogo = () => {
-      if (view?.overlay === overlay) style.sheet.cssRules[0].style.setProperty('--continue-desktop-logo-bottom', `${overlay.getBoundingClientRect().height+34}px`);
-    };
-    sizeLogo();
-    const resize = guard(() => new target.BrowserWindow.ResizeObserver(() => {
-      sizeLogo();
-    }));
-    resize?.observe(overlay); if (resize) view.cleanup.push(() => resize.disconnect());
+    doc.head.append(style,palette);
+    hero.classList.add('continue-desktop-hero');
+    if (overlay.querySelector('.continue-desktop-logo,.continue-desktop-logo-text')) hero.classList.add('continue-desktop-own-logo');
+    hero.append(overlay);
     const shade = element('div','continue-desktop-shade'); hero.insertBefore(shade,hero.firstChild); view.cleanup.push(()=>shade.remove());
-    const logo = logoHost.querySelector('img'); view.logo=logo;
-    const rescueLogo = () => {
-      if (!logo || !logo.naturalWidth || view?.overlay !== overlay) return;
-      guard(() => {
-        const canvas = doc.createElement('canvas'); canvas.width=48; canvas.height=24;
-        const ctx = canvas.getContext('2d',{willReadFrequently:true}); ctx.drawImage(logo,0,0,48,24);
-        const pixels = ctx.getImageData(0,0,48,24).data; let light=0,count=0;
-        for(let i=0;i<pixels.length;i+=4) if(pixels[i+3]>85) { light+=.2126*pixels[i]+.7152*pixels[i+1]+.0722*pixels[i+2]; ++count; }
-        logo.classList.toggle('continue-desktop-dark-logo',count>10 && light/count<56);
-      });
-    };
-    if (logo) { logo.addEventListener('load',rescueLogo); view.cleanup.push(()=>logo.removeEventListener('load',rescueLogo)); rescueLogo(); }
     if (mediaUrl(videoRel)) {
       const video = element('video','continue-desktop-video'); view.video=video; view.videoRel=videoRel;
       video.crossOrigin='anonymous'; video.muted=true; video.defaultMuted=true; video.volume=0; video.loop=true; video.playsInline=true; video.preload='metadata';
@@ -274,6 +468,7 @@ function installDesktopPage() {
       playback();
     }
     addPlaybar(resume);
+    applyPalette();
   }
   function addMissingLabels(resume) {
     // Steam may replace native play labels independently from the hero.

@@ -110,10 +110,18 @@ def test_desktop_page_hero_facts_and_playbar(browser, shots):
     assert "WHERE YOU LEFT OFF" in hero(page).inner_text().upper()
     assert page.locator(".continue-desktop-fact").count() == 3
     assert page.locator("#play-label").inner_text() == "Continue"
-    assert "Story ~16 h" in page.locator(".continue-desktop-stats").inner_text()
-    assert "100% ~32 h" in page.locator(".continue-desktop-stats").inner_text()
-    assert "Disk E:" in page.locator(".continue-desktop-stats").inner_text()
-    assert "Story + extras" in page.locator("[data-desktop-stat='story']").get_attribute("title")
+    stat = lambda key: page.locator(f"#stats [data-desktop-stat='{key}']")
+    assert stat("story").locator(".continue-desktop-stat-lbl").text_content() == "Story"
+    assert stat("story").locator(".continue-desktop-stat-val").text_content() == "~16 h"
+    assert stat("complete").locator(".continue-desktop-stat-lbl").text_content() == "Completionist"
+    assert stat("complete").locator(".continue-desktop-stat-val").text_content() == "~32 h"
+    assert stat("disk").locator(".continue-desktop-stat-val").text_content() == "E: · 31.7 GB"
+    assert "Story + extras" in stat("story").get_attribute("title")
+    # owner-prototype stack: logo -> where you left off -> facts, native logo hidden, accent from palette
+    assert hero(page).evaluate("n => [...n.children].map(c => c.className)") == [
+        "continue-desktop-logo-text", "continue-desktop-where", "continue-desktop-facts"]
+    assert page.locator("#hero").evaluate("n => n.classList.contains('continue-desktop-own-logo')")
+    assert page.locator(".continue-desktop-palette").text_content().startswith(".continue-desktop-hero")
     page.locator("#play").click()
     assert page.evaluate("window.__played") == 1
     page.screenshot(path=str(shots / "desktop_sh2_like.png"))
@@ -122,50 +130,35 @@ def test_desktop_page_hero_facts_and_playbar(browser, shots):
 
 
 @pytest.mark.parametrize('supported', [True, False], ids=['resume', 'universal'])
-@pytest.mark.parametrize('display,sections,visible', [
-    ({}, {}, True),
-    ({'latest_achievement': False}, {}, False),
-    ({}, {'achievements': False}, False),
-    ({'achievements': False}, {}, True),
-], ids=['enabled', 'latest-hidden', 'section-hidden', 'summary-hidden'])
-def test_desktop_page_latest_achievement_matches_bp(browser, supported, display, sections, visible, shots):
+def test_desktop_page_latest_achievement_left_to_steam(browser, supported, shots):
+    """BP shows the latest achievement on the card; the desktop hero leaves it to Steam's own achievements block
+    on the same page (owner prototype), while the achievement summary stays."""
     achievement = 'Fixture latest milestone'
-    card = {**CARD, 'display': display, 'layout_sections': sections,
-            'universal': {**CARD['universal'], 'last_achievement_name': achievement}, 'media': {}}
+    card = {**CARD, 'universal': {**CARD['universal'], 'last_achievement_name': achievement}, 'media': {}}
     if not supported:
         card = {**card, 'block': None, 'facts': []}
-    expected = [achievement] if visible else []
-    results = []
-    for desktop in (False, True):
-        page = mount(browser, card, {**SETTINGS, 'live_bg': 'off'}, desktop=desktop, gamepad=not desktop)
-        try:
-            label = page.evaluate("window.__dt.text('last_achievement')")
-            if desktop:
-                page.wait_for_function('window.__cardReplies > 0')
-                if supported or sections.get('achievements') is not False:
-                    hero(page)
-                else:
-                    assert page.locator('.continue-desktop-overlay').count() == 0
-                if supported:
-                    assert page.locator('.continue-desktop-title').text_content() == card['block']['title']
-                assert page.locator('#play-label').text_content() == ('Continue' if supported else 'Play')
-                values = page.locator('.continue-desktop-fact').evaluate_all("""(nodes, label) =>
-                    nodes.filter(n=>n.querySelector('.continue-desktop-fact-label')?.textContent===label)
-                        .map(n=>n.querySelector('.continue-desktop-fact-value')?.textContent)""", label)
-                if supported and not display and not sections:
-                    page.screenshot(path=str(shots/'desktop_latest_supported.png'))
-            else:
-                page.evaluate('window.__dt.bp()')
-                page.wait_for_selector('.gh-root[data-progress-state="ready"]', state='attached')
-                values = page.locator('.gh-factbar .gh-fact').evaluate_all("""(nodes, label) =>
-                    nodes.filter(n=>n.querySelector('.gh-fl')?.textContent===label)
-                        .map(n=>n.querySelector('.gh-fv')?.textContent)""", label)
-            results.append(values)
-            assert page._desktop_errors == []
-        finally:
-            page.close()
-    assert results[0] == expected, 'assembled BP renderer must establish the expected visibility'
-    assert results[1] == results[0], 'desktop must match assembled BP for the same card'
+    bp = mount(browser, card, {**SETTINGS, 'live_bg': 'off'}, desktop=False, gamepad=True)
+    try:
+        label = bp.evaluate("window.__dt.text('last_achievement')")
+        bp.evaluate('window.__dt.bp()')
+        bp.wait_for_selector('.gh-root[data-progress-state="ready"]', state='attached')
+        assert bp.locator('.gh-factbar .gh-fact').evaluate_all("""(nodes, label) =>
+            nodes.filter(n=>n.querySelector('.gh-fl')?.textContent===label).map(n=>n.querySelector('.gh-fv')?.textContent)""", label) == [achievement]
+    finally:
+        bp.close()
+    page = mount(browser, card, {**SETTINGS, 'live_bg': 'off'})
+    try:
+        page.wait_for_function('window.__cardReplies > 0')
+        hero(page)
+        assert achievement not in hero(page).inner_text()
+        assert 'Achievements' in page.locator('.continue-desktop-facts').text_content()  # label is uppercased by CSS
+        assert page.locator('#play-label').text_content() == ('Continue' if supported else 'Play')
+        if supported:
+            assert page.locator('.continue-desktop-title').text_content() == card['block']['title']
+            page.screenshot(path=str(shots/'desktop_latest_supported.png'))
+        assert page._desktop_errors == []
+    finally:
+        page.close()
 
 
 @pytest.mark.parametrize("state", ["no_save", "save_not_found"])
@@ -454,10 +447,13 @@ def test_desktop_page_dark_native_logo_and_settings_ui(browser):
       document.querySelector('#logo').replaceChildren(image);
       window.__dt.settings();
     }""")
-    page.wait_for_selector('#native-logo.continue-desktop-dark-logo')
+    page.wait_for_selector('.continue-desktop-logo.is-dark-invert')
+    assert page.locator('#hero').evaluate("n => n.classList.contains('continue-desktop-own-logo')")
     page.wait_for_function("document.querySelector('#bp').textContent.includes('Desktop Steam game page')")
     assert 'Desktop hero video' in page.locator('#bp').inner_text()
     page.evaluate("window.__dt.publish({...window.__fixture.settings,desktop_page:false})")
     assert page.locator('#native-logo').get_attribute('class') in (None, '')
+    assert page.locator('.continue-desktop-logo').count() == 0
+    assert page.locator('#hero').get_attribute('class') == 'fixture_TopCapsule'
     assert page._desktop_errors == []
     page.close()
