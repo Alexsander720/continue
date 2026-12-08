@@ -802,6 +802,10 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   if (registeredIntervals.size >= intervalsBeforeUnload) {
     throw new Error(`PC bundle unload did not clear trophy poller interval (${intervalsBeforeUnload} -> ${registeredIntervals.size})`);
   }
+  // A service stopped and restarted with the same build while Steam keeps running must inject again.
+  if (sandbox.window.__ghPC.ver !== null) {
+    throw new Error('PC bundle unload left its version marker: ' + sandbox.window.__ghPC.ver);
+  }
 
   // 13. Regression (VERIFY-R14 #8a): PcSettings.update & QamContent.upd surface errors on write_error
   rpcHandler = (method, args) => {

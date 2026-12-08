@@ -482,6 +482,8 @@ window.__ghPC = {
     __stopLaunchCurtain(); __stopTrophyPoller(); __stopLaunchNotice(); __stopBattery(); __stopButtons(); __stopPage(); __stopTab();
     if (next) __ghSwap.forEach(update => update(next));
     __ghPending.forEach(p => p.reject(new Error('Continue? unloaded'))); __ghPending.clear();
+    // Service stop: drop the version marker so a service restarted with the same build injects again.
+    if (!next && this) this.ver = null;
     return next ? Promise.resolve(true) : restorePcStartupMovie();
   }
 };
