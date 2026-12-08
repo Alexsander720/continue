@@ -1230,7 +1230,8 @@ class Plugin:
                     if settings.get("universal_screenshot", True):
                         try:
                             shot = await asyncio.get_running_loop().run_in_executor(
-                                None, lambda: steam_local_facts.read_latest_screenshot_preview(appid, extra_userdata=ud_dirs))
+                                None, lambda: steam_local_facts.read_latest_screenshot_preview(appid, extra_userdata=ud_dirs,
+                                    ffmpeg=getattr(self._media(), 'tool', lambda _: None)('ffmpeg') if self._is_standalone() else None))
                             if shot.get("ok"):
                                 universal["screenshot_data_url"] = shot["data_url"]
                                 universal["screenshot_mtime"] = shot["mtime"]
@@ -1794,7 +1795,8 @@ class Plugin:
         try:
             ud_dirs = self._shortcut_userdata_dirs()
             result = await asyncio.get_running_loop().run_in_executor(
-                None, lambda: steam_local_facts.read_latest_screenshot_preview(appid, extra_userdata=ud_dirs))
+                None, lambda: steam_local_facts.read_latest_screenshot_preview(appid, extra_userdata=ud_dirs,
+                    ffmpeg=getattr(self._media(), 'tool', lambda _: None)('ffmpeg') if self._is_standalone() else None))
             settings = await self.get_settings()
             if self._sfw_hidden(appid, settings):
                 return {"ok": False, "error": "sfw_mode"}

@@ -454,6 +454,8 @@ class PCMediaManager(MediaManager):
         self._configure(settings)
         self._check_space(0)
         data = self.store_data(appid, "english")
+        if not data:
+            raise RuntimeError("Steam Store metadata unavailable")
         canonical_name = data.get("name")
         if canonical_name and isinstance(canonical_name, str):
             self._canonical_title_cache[int(appid)] = canonical_name.strip()
@@ -461,7 +463,7 @@ class PCMediaManager(MediaManager):
         self._cache_store_images(appid, data)
         movie = self.pick_movie(data)
         if not movie:
-            raise RuntimeError("Steam Store has no suitable movie")
+            raise _sm.MediaContentMissingError("Steam Store has no suitable movie")
         destination = self.media / f"{int(appid)}_steam.mp4"
         preset = str(settings.get("media_quality") or settings.get("preset") or PC_DEFAULT_QUALITY)
         target_height = self.get_preset(preset)["height"]
