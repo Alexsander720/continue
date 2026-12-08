@@ -13,10 +13,11 @@ All notable public changes are recorded here. Continue? follows semantic version
 - Add an All / C: / E: drive filter to the desktop library shelf header and sidebar, including non-Steam shortcuts and emulator games resolved to the drive that holds the game; hidden with a single drive, separate setting, choice remembered.
 - Harden the desktop page and drive filter: stale responses after quick navigation are dropped, an unplugged drive falls back to All, launch options with `%VARIABLES%`, network paths or several paths resolve correctly, and logos from hosts without image sharing still show.
 - Fix Continue? staying off until Steam restarts when the PC service was stopped and started again with the same version.
+- Desktop page: no more script errors while the desktop window closes (switching to Big Picture).
 - Fix Big Picture game pages failing with Steam's "Something went wrong" for the 26 games whose theme has only an accent colour (TEKKEN 8, Crash Bandicoot N. Sane Trilogy, Dispatch, Ghost of Tsushima, SILENT HILL f and others); the error stayed on every page until Refresh. A failure inside the Continue? panel can no longer take down Steam's game page on the Deck or the PC.
 - SILENT HILL 2: the ECG pill is labelled Survival Dossier, the panel it opens, instead of repeating Condition next to the health row.
 - SILENT HILL 2 and Sally Face card labels (Condition, Arsenal, In pocket, Strange Photos, Episode, achievements left this episode and others) now follow all seven interface languages instead of falling back to English outside Russian.
-- Sally Face: Steam's achievement count is no longer repeated by a second save-based Achievements chip.
+- Sally Face: Steam's achievement count is no longer repeated by a second save-based Achievements chip, in Big Picture, on the Deck and on the desktop page.
 - Harden the hooks into Steam's own interface on the Deck and the PC: if a Steam update changes what our library, home or game-page patches expect, Steam's element renders as usual and the failure is logged once, instead of breaking Steam's screen.
 
 ## 0.2.0 — 2026-12-07

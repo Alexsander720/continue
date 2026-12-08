@@ -97,8 +97,9 @@ function installDesktopPage() {
       facts.push({icon:'trophy',label:t('trophies_label'),value:`${number(summary.unlocked,0)} / ${number(summary.total,0)} · ${number(summary.unlocked*100/summary.total,0)}%`});
     }
     if (display.facts !== false) {
+      const steamAch=facts.some(f=>f.label===t('achievements'));   // Steam's count leads; a reader's save-based count would repeat it
       for (const fact of c.facts || []) {
-        if (!fact) continue;
+        if (!fact || (steamAch && fact.id === 'achievements')) continue;
         if (fact.groups) for (const group of fact.groups) facts.push({kind:'group',icon:fact.icon || 'book',label:group.label,people:group.people || []});
         else if (fact.value != null || fact.people?.length) facts.push(fact);
       }
@@ -558,7 +559,8 @@ ${A('PlayButtonContainer')} ${A('ButtonChild')}{border-radius:6px}
       target=next; doc=next.BrowserWindow.document; focused=guard(()=>doc.hasFocus(),true);
       const schedule=()=>{
         resetRoute(); // Immediate invalidation, heavy DOM work coalesced to one animation frame.
-        if(frame==null) frame=target.BrowserWindow.requestAnimationFrame(()=>{frame=null;if(!disposed){resetRoute();render();loadIfNeeded();}});
+        const w=target?.BrowserWindow;   // gone while the window closes (desktop -> Big Picture); the next tick detaches
+        if(frame==null && w) frame=w.requestAnimationFrame(()=>{frame=null;if(!disposed){resetRoute();render();loadIfNeeded();}});
       };
       observer=guard(()=>new target.BrowserWindow.MutationObserver(schedule));
       observer?.observe(doc.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','src']});

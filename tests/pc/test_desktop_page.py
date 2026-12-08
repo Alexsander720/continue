@@ -672,3 +672,32 @@ def test_harden_runtime_fact_limit_video_reenable_and_same_route_resume(browser)
     assert page.locator('#hero').get_attribute('class')=='fixture_TopCapsule'
     assert page.locator('#play-label').inner_text()=='Play'
     page.close()
+
+
+def test_harden_window_closing_mutations_are_quiet(browser):
+    # Switching to Big Picture closes the desktop window: its document still mutates while BrowserWindow is gone.
+    page = mount(browser)
+    hero(page)
+    page.evaluate("""async () => {
+      const win = window.SteamUIStore.WindowStore.SteamUIWindows[0];
+      win.BrowserWindow = undefined;
+      for (let i = 0; i < 5; i++) document.querySelector('article').classList.toggle('closing');
+      await new Promise(resolve => setTimeout(resolve, 50));
+      win.BrowserWindow = window;
+      document.querySelector('article').classList.toggle('closing');
+      await new Promise(resolve => setTimeout(resolve, 900));
+    }""")
+    assert page._desktop_errors == []
+    assert page.locator('.continue-desktop-overlay').count() == 1
+    page.close()
+
+
+def test_reader_achievement_count_does_not_repeat_steam(browser):
+    # Sally Face reports its own save-based achievement count next to Steam's: one "Achievements" chip only.
+    card = {**CARD, 'facts': [{'id': 'episode', 'icon': 'flag', 'label': 'Episode', 'value': '5'},
+                              {'id': 'achievements', 'icon': 'trophy', 'label': 'Achievements', 'value': '27 / 35'}]}
+    page = mount(browser, card)
+    labels = hero(page).locator('.continue-desktop-fact').all_inner_texts()
+    assert sum('achievements' in text.lower() for text in labels) == 1
+    assert any('episode' in text.lower() for text in labels)
+    page.close()
