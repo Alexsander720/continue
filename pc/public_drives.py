@@ -65,8 +65,8 @@ def _safe_script_head(path: Path) -> str:
         st = os.lstat(path)
         if not stat.S_ISREG(st.st_mode) or st.st_size > SCRIPT_MAX_BYTES:
             return ""
-        attrs = getattr(st, "st_file_attributes", 0)
-        if attrs & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400):
+        # Name-surrogate reparse points (symlinks, junctions) are refused; OneDrive placeholders stay readable.
+        if getattr(st, "st_reparse_tag", 0) & 0x20000000:
             return ""
         with open(path, "rb") as fh:
             return fh.read(SCRIPT_HEAD_BYTES).decode("utf-8", errors="ignore")
