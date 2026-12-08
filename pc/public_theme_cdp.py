@@ -6,6 +6,7 @@ import re
 import threading
 import urllib.parse
 import urllib.request
+from pc_cdp import loopback_open
 
 log = logging.getLogger('continue_pc')
 STYLE_ID = 'continue-pc-themes'
@@ -42,7 +43,7 @@ class ThemeInjector:
         self.thread.start()
 
     def targets(self):
-        with urllib.request.urlopen(self.config.cef + '/json', timeout=3) as r:
+        with loopback_open(self.config.cef + '/json', timeout=3) as r:
             raw = r.read(2 * 1024 * 1024 + 1)
         if len(raw) > 2 * 1024 * 1024:
             return []

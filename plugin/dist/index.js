@@ -4271,17 +4271,36 @@ function UpdateRow() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [prepared, setPrepared] = useState(false);
+  const [outcome, setOutcome] = useState(null);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
-    call("check_update", false).then(v => { if (mounted.current) setU(v); }).catch(() => {});
-    return () => { mounted.current = false; };
+    let timer;
+    const refreshOutcome = async () => {
+      try {
+        const status = await call("pc_update_status");
+        if (mounted.current) {
+          setOutcome(status?.last_result || null);
+          if (status?.last_result) { setNotice(""); setPrepared(false); }
+        }
+      } catch (_) {}
+    };
+    call("check_update", false).then(v => {
+      if (!mounted.current) return;
+      setU(v);
+      if (v?.platform === "pc") {
+        refreshOutcome();
+        timer = setInterval(refreshOutcome, 2000);
+      }
+    }).catch(() => {});
+    return () => { mounted.current = false; clearInterval(timer); };
   }, []);
   if (!u || u.dev) return null;   // рабочая копия владельца: обновлений нет
   const install = async () => {
     if (busy || prepared) return;
     setBusy(true);
     setNotice("");
+    setOutcome(null);
     try {
       if (u.platform === "pc") {
         setNotice(t("update_installing"));
@@ -4306,12 +4325,17 @@ function UpdateRow() {
     try { const next = await call("check_update", true); if (mounted.current) setU(next); } catch {}
     if (mounted.current) setBusy(false);
   };
+  const resultVersion = outcome?.version || u.current;
+  const resultNotice = !outcome ? "" :
+    (outcome.outcome === "updated" ? t("update_result_updated", resultVersion) :
+     outcome.outcome === "rolled_back" ? t("update_result_rolled_back", resultVersion) : t("update_result_failed", resultVersion)) +
+    (outcome.outcome === "updated" ? "" : " " + t("update_result_hint"));
   return h(DFL.PanelSectionRow, null, u.available && !u.error
     ? h(DFL.ButtonItem, { layout: "below", disabled: busy || prepared, onClick: install,
         description: t("version_now", u.current) + (u.notes ? " · " + firstLine(u.notes) : "") }, u.platform === "pc" ? t("install_update") + " · " + u.latest : t("update_to", u.latest))
     : h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: recheck,
         description: !u.error && u.latest ? t("version_latest", u.latest) : t("update_offline") }, t("version_check", u.current)),
-    notice ? h("div", { role: "status", style: { fontSize: "12px", lineHeight: "1.4" } }, notice) : null);
+    notice || resultNotice ? h("div", { role: "status", style: { fontSize: "12px", lineHeight: "1.4" } }, notice || resultNotice) : null);
 }
 
 // ───────────── полоса яркости (08.10, просьба друга): как громкость, но для яркости ─────────────

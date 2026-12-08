@@ -67,6 +67,37 @@ def _remove_tree(path):
         shutil.rmtree(path)
 
 
+def _artifact_owner(root):
+    root = _safe_tree(root)
+    manifest = root / 'install.json'
+    if _is_link(manifest):
+        raise ValueError('Unsafe installation ownership')
+    return json.loads(manifest.read_text(encoding='utf-8-sig')).get('install_id') if manifest.exists() else None
+
+
+def _owned_artifact(path, kind):
+    """Names alone never authorize removal of a previous app/helper directory."""
+    path = _safe_tree(path)
+    receipt = path / '.continue-update-owner.json'
+    try:
+        if _is_link(receipt) or receipt.stat().st_size > 4096:
+            return False
+        value = json.loads(receipt.read_text(encoding='utf-8'))
+        return (value.get('schema') == 1 and value.get('root') == str(path.parent)
+                and value.get('install_id') == _artifact_owner(path.parent)
+                and value.get('kind') == kind and re.fullmatch(r'[a-f0-9]{32}', value.get('token', '')) is not None)
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def _claim_artifact(path, kind):
+    path = _safe_tree(path)
+    _write_json(path / '.continue-update-owner.json', {
+        'schema': 1, 'root': str(path.parent), 'install_id': _artifact_owner(path.parent),
+        'kind': kind, 'token': uuid.uuid4().hex,
+    })
+
+
 def _preserve_user_data(source, destination):
     # Normal releases keep data beside app/. Also preserve legacy/portable data
     # stored inside app/. Release defaults must never overwrite existing values.
@@ -116,6 +147,8 @@ def stage_update_zip(zip_path, sha256_path, target_dir, *, _journal=None):
     if not target.is_dir() or target == target.parent:
         raise ValueError('Existing installation directory required')
     backup = _safe_tree(target.with_name(target.name + '.prev'))
+    if backup.exists() and not _owned_artifact(backup, 'backup'):
+        raise ValueError('Previous backup ownership is unknown; directory preserved')
     version, files = _inspect(zip_path, target)
     stage = Path(tempfile.mkdtemp(prefix=target.name + '.next-', dir=target.parent))
     moved = False
@@ -137,6 +170,7 @@ def stage_update_zip(zip_path, sha256_path, target_dir, *, _journal=None):
             _write_json(_journal, journal)
         os.replace(target, backup)
         moved = True
+        _claim_artifact(backup, 'backup')
         if _journal:
             journal['state'] = 'backed_up'
             _write_json(_journal, journal)
@@ -324,6 +358,7 @@ class VerifiedUpdater(PublicUpdater):
         shutil.copyfile(Path(__file__).with_name('public_update.py'), recovery)
         # Both trusted local modules live outside app/ while it is renamed.
         helper = Path(tempfile.mkdtemp(prefix='self-update-', dir=self.root))
+        _claim_artifact(helper, 'helper')
         for name in ('self_update.py', 'public_update.py'):
             shutil.copyfile(Path(__file__).with_name(name), helper / name)
         options = {'cwd': str(self.root), 'stdin': subprocess.DEVNULL,

@@ -8,8 +8,18 @@ import ws_min as websocket
 BASE = 'http://127.0.0.1:8080'
 
 
+def loopback_open(request, timeout):
+    """Local control traffic must never inherit environment/Windows proxies."""
+    url = request.full_url if isinstance(request, urllib.request.Request) else request
+    from urllib.parse import urlsplit
+    parsed = urlsplit(url)
+    if parsed.scheme != 'http' or parsed.hostname not in ('127.0.0.1', 'localhost', '::1'):
+        raise ValueError('Loopback HTTP URL required')
+    return urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=timeout)
+
+
 def targets():
-    with urllib.request.urlopen(BASE + '/json', timeout=5) as response:
+    with loopback_open(BASE + '/json', timeout=5) as response:
         return json.loads(response.read(2 * 1024 * 1024))
 
 

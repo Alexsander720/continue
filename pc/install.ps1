@@ -130,7 +130,10 @@ try {
         Register-ContinueTask ([pscustomobject]$manifest)
         $transaction.state = 'committed'
         Write-ContinueJson $transactionPath $transaction
-        # The task cannot acquire the lifecycle lock until this process exits.
+        # Clear stale health/error records; only this start can satisfy readiness.
+        Remove-ContinuePath (Join-Path $context.Root 'service_ready.json')
+        Remove-ContinuePath (Join-Path $context.Root 'service-error.json')
+        $startedAt = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()/1000.0
         Start-ContinueTask ([pscustomobject]$manifest)
         if (Test-Path -LiteralPath $backup) { Remove-ContinuePath $backup }
         Remove-ContinuePath $transactionPath
@@ -151,6 +154,10 @@ try {
         Remove-ContinuePath $transactionPath
         throw $failure
     } finally { if (Test-Path -LiteralPath $stage) { Remove-ContinuePath $stage } }
+    # Recovery/bootstrap can now acquire the lock, even if a prompt stays open.
+    Exit-ContinueLifecycleLock $lifecycleLock
+    $lifecycleLock = $null
+    Wait-ContinueServiceReady ([pscustomobject]$manifest) $startedAt
     Write-Host "Continue $($release.version) installed in $($context.App). Its service starts with pythonw, without a console window."
     Write-Host 'Close your open games before restarting Steam. Big Picture will show Continue after Steam loads the debug flag.'
     if ($RestartSteam -or (Confirm-ContinueChoice 'Restart Steam now? Open games must be closed first.' $false -NonInteractive:$NonInteractive)) { Restart-ContinueSteam $steam }

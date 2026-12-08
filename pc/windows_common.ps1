@@ -92,7 +92,15 @@ function Get-ContinueFixtureState {
     return $state
 }
 
+function Test-ContinueRecordedSteam($Manifest) {
+    try { return ((Get-ContinueSteamPath) -eq $Manifest.steam) } catch { return $false }
+}
+
 function Remove-ContinueOwnedDebugFlag($Manifest) {
+    if (-not (Test-ContinueRecordedSteam $Manifest)) {
+        Write-Host 'Steam debug flag preserved: the recorded Steam installation is missing or moved; ownership is uncertain. Inspect the old flag manually.'
+        return
+    }
     if (-not $Manifest.debug_flag_created -or -not (Test-Path -LiteralPath $Manifest.debug_flag)) { return }
     [void](Assert-ContinueSafePath $Manifest.debug_flag $Manifest.steam)
     $flag = Get-Item -LiteralPath $Manifest.debug_flag -Force
@@ -116,7 +124,7 @@ function Remove-ContinueInstallFlagStage($Journal) {
     }
 }
 
-function Restore-ContinueInstallTransaction([switch]$FromBootstrap, [switch]$PassThru) {
+function Restore-ContinueInstallTransaction([switch]$FromBootstrap, [switch]$PassThru, [switch]$ProfileOnly) {
     $ctx = $script:ContinueContext
     $path = Join-Path $ctx.Root 'install-transaction.json'
     [void](Assert-ContinueSafePath $path $ctx.Root)
@@ -125,13 +133,13 @@ function Restore-ContinueInstallTransaction([switch]$FromBootstrap, [switch]$Pas
     $journal = Read-ContinueJson $path
     if ($journal.schema -ne 1 -or $journal.state -notin @('prepared','committed') -or
         $journal.stage -notmatch '^app-stage-[a-f0-9]{32}$' -or $journal.backup -notmatch '^app-backup-[a-f0-9]{32}$') { throw 'Invalid install transaction.' }
-    Assert-ContinueManifest $journal.old
-    Assert-ContinueManifest $journal.next
+    Assert-ContinueManifest $journal.old -ProfileOnly:$ProfileOnly
+    Assert-ContinueManifest $journal.next -ProfileOnly:$ProfileOnly
     if ($journal.state -eq 'committed' -and -not $journal.next) { throw 'Invalid committed install transaction.' }
     if ($journal.flag_stage -and ($journal.flag_stage -notmatch '^\.continue-debug-[a-f0-9]{32}\.tmp$' -or
         -not $journal.next -or $journal.next.debug_flag_stamp -notmatch '^\d{15,19}$')) { throw 'Invalid debugging-flag transaction.' }
     $current = Read-ContinueJson $ctx.Manifest
-    Assert-ContinueManifest $current
+    Assert-ContinueManifest $current -ProfileOnly:$ProfileOnly
     if ($current -and -not ($journal.old -and $current.install_id -eq $journal.old.install_id) -and
         -not ($journal.next -and $current.install_id -eq $journal.next.install_id)) { throw 'Install recovery found unrelated ownership; recovery files preserved.' }
     $task = Get-ContinueTask
@@ -165,7 +173,7 @@ function Restore-ContinueInstallTransaction([switch]$FromBootstrap, [switch]$Pas
         # First install can be interrupted after task registration. Retain an
         # already complete, owned app so the stable task can finish starting it.
         $current = Read-ContinueJson $ctx.Manifest
-        Assert-ContinueManifest $current
+        Assert-ContinueManifest $current -ProfileOnly:$ProfileOnly
         if (-not $current -or -not (Test-Path -LiteralPath (Join-Path $ctx.App 'pc\gamehub_bp.py'))) {
             # Persist removal authority before clearing the sole install journal.
             if ($journal.next) {
@@ -262,7 +270,7 @@ function Test-ContinueOwnedTask($Task, $Manifest) {
         $actions[0].Execute -eq $Manifest.pythonw -and $actions[0].Arguments -in @($expected,$legacy))
 }
 
-function Assert-ContinueManifest($Manifest) {
+function Assert-ContinueManifest($Manifest, [switch]$ProfileOnly) {
     if (-not $Manifest) { return }
     if ($Manifest.root -ne $script:ContinueContext.Root -or $Manifest.app -ne $script:ContinueContext.App -or
         $Manifest.task_name -ne $script:ContinueContext.TaskName) { throw 'Install manifest contains unexpected paths or task name.' }
@@ -276,7 +284,8 @@ function Assert-ContinueManifest($Manifest) {
     if ($Manifest.python_created -and [IO.Path]::GetDirectoryName($Manifest.pythonw) -ne (Join-Path $script:ContinueContext.Root 'python')) {
         throw 'Owned Python must be inside this Continue profile.'
     }
-    $steam = Get-ContinueSteamPath
+    $steam = if ($ProfileOnly) { $Manifest.steam } else { Get-ContinueSteamPath }
+    if (-not $steam -or -not [IO.Path]::IsPathRooted($steam)) { throw 'Invalid recorded Steam location.' }
     if ($Manifest.steam -ne $steam -or $Manifest.debug_flag -ne (Join-Path $steam '.cef-enable-remote-debugging')) {
         throw 'Steam location differs from the recorded installation. Restore the manifest before repairing or removing.'
     }
@@ -311,6 +320,17 @@ function Invoke-ContinueCaptured([string]$Executable, [string]$Arguments, [int]$
     } finally { $process.Dispose() }
 }
 
+function Test-ContinueRuntimeOwnership {
+    $ctx = $script:ContinueContext
+    $owner = Read-ContinueJson $ctx.Manifest
+    if (-not $owner) { $recovery = Read-ContinueRecovery; if ($recovery) { $owner = $recovery.owner } }
+    if ($owner -and $owner.python_created) { Assert-ContinueManifest $owner; return $true }
+    $path = Join-Path $ctx.Root 'python\.continue-runtime-owner.json'
+    [void](Assert-ContinueSafePath $path $ctx.Root)
+    $receipt = Read-ContinueJson $path
+    return [bool]($receipt -and $receipt.schema -eq 1 -and $receipt.root -eq $ctx.Root -and $receipt.runtime -eq 'python')
+}
+
 function Test-ContinuePython([string]$Pythonw) {
     if (-not (Test-Path -LiteralPath $Pythonw -PathType Leaf)) { return $null }
     $console = Join-Path ([IO.Path]::GetDirectoryName($Pythonw)) 'python.exe'
@@ -322,7 +342,7 @@ function Test-ContinuePython([string]$Pythonw) {
     try {
         $result = Invoke-ContinueCaptured $console '-I -S -c "import sys; print(''{}.{}.{}''.format(*sys.version_info[:3])); raise SystemExit(sys.version_info < (3, 10))"'
         if ($result.Code -ne 0 -or $result.Out.Trim() -notmatch '^3\.\d+\.\d+$') { return $null }
-        $owned = $Pythonw.StartsWith((Join-Path $script:ContinueContext.Root 'python') + '\', [StringComparison]::OrdinalIgnoreCase)
+        $owned = ([IO.Path]::GetDirectoryName($Pythonw) -eq (Join-Path $script:ContinueContext.Root 'python')) -and (Test-ContinueRuntimeOwnership)
         return [pscustomobject]@{ Pythonw = $Pythonw; Console = $console; Version = $result.Out.Trim(); Owned = $owned }
     } catch { return $null }
 }
@@ -376,6 +396,51 @@ function Expand-ContinueRuntime([string]$Archive, [string]$Destination) {
     } finally { $zip.Dispose() }
 }
 
+function Install-ContinueRuntimeCandidate([string]$Stage) {
+    $ctx = $script:ContinueContext
+    [void](Assert-ContinueSafePath $Stage $ctx.Root)
+    if ([IO.Path]::GetFileName($Stage) -notmatch '^python-stage-[a-f0-9]{32}$') { throw 'Invalid runtime stage.' }
+    $destination = Join-Path $ctx.Root 'python'
+    [void](Assert-ContinueSafePath $destination $ctx.Root)
+    if ((Test-Path -LiteralPath $destination) -and -not (Test-ContinueRuntimeOwnership)) {
+        throw 'Existing Python folder is not owned by Continue; it was preserved.'
+    }
+    if (-not (Test-ContinuePython (Join-Path $Stage 'pythonw.exe'))) { throw 'Verified candidate could not start; old runtime was preserved.' }
+    $backup = Join-Path $ctx.Root ('python-backup-' + [guid]::NewGuid().ToString('N'))
+    [void](Assert-ContinueSafePath $backup $ctx.Root)
+    $movedOld = $false; $movedNew = $false
+    $owner = Read-ContinueJson $ctx.Manifest
+    if (-not $owner) { $recovery = Read-ContinueRecovery; if ($recovery) { $owner = $recovery.owner } }
+    $wasRunning = $owner -and @(Get-ContinueService $owner).Count -gt 0
+    try {
+        # A verified replacement is ready. Release mapped runtime files only
+        # through the already validated installation's service/task.
+        if ($wasRunning) {
+            try { Stop-ContinueService $owner } catch { Stop-ContinueTask $owner }
+            Stop-ContinueTask $owner
+            $deadline = [DateTime]::UtcNow.AddSeconds(5)
+            while (@(Get-ContinueService $owner).Count -gt 0 -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 200 }
+            if (@(Get-ContinueService $owner).Count -gt 0) { throw 'Owned runtime is still in use; previous files were preserved.' }
+        }
+        Write-ContinueJson (Join-Path $Stage '.continue-runtime-owner.json') @{ schema=1; root=$ctx.Root; runtime='python' }
+        if (Test-Path -LiteralPath $destination) { [IO.Directory]::Move($destination, $backup); $movedOld = $true }
+        [IO.Directory]::Move($Stage, $destination); $movedNew = $true
+        $candidate = Test-ContinuePython (Join-Path $destination 'pythonw.exe')
+        if (-not $candidate) { throw 'Replacement Python could not start; previous runtime restored.' }
+        $candidate.Owned = $true
+    } catch {
+        $failure = $_
+        if ($movedNew) { Remove-ContinuePath $destination }
+        if ($movedOld) { [IO.Directory]::Move($backup, $destination) }
+        if ($wasRunning) {
+            try { Start-ContinueTask $owner } catch { Write-Warning 'Previous runtime restored but service restart failed; run setup.cmd and pc\diagnose.ps1.' }
+        }
+        throw $failure
+    }
+    if ($movedOld) { Remove-ContinuePath $backup }
+    return $candidate
+}
+
 function Install-ContinueEmbeddedPython([string]$SourceRoot) {
     if ($script:ContinueContext.Fixture) { throw 'Runtime download is forbidden in fixture mode.' }
     $metadata = Read-ContinueJson (Join-Path $SourceRoot 'pc\python_runtime.json')
@@ -411,13 +476,7 @@ function Install-ContinueEmbeddedPython([string]$SourceRoot) {
         [IO.File]::WriteAllText($pth[0].FullName, "$stdlibZip`n.`n..\app\pc`n..\app\plugin\GameHubDeck`n", (New-Object Text.UTF8Encoding $false))
         $candidate = Test-ContinuePython $pythonw
         if (-not $candidate) { throw 'Downloaded Python could not start. Antivirus may have quarantined it; check Windows Security.' }
-        if (Test-Path -LiteralPath $destination) { throw 'A damaged Continue Python folder exists. Remove only that folder and run setup.cmd again.' }
-        [void](Assert-ContinueSafePath $destination $script:ContinueContext.Root)
-        Move-Item -LiteralPath $stage -Destination $destination
-        $candidate.Pythonw = Join-Path $destination 'pythonw.exe'
-        $candidate.Console = Join-Path $destination 'python.exe'
-        $candidate.Owned = $true
-        return $candidate
+        return (Install-ContinueRuntimeCandidate $stage)
     } finally {
         if (Test-Path -LiteralPath $archive) { Remove-ContinuePath $archive }
         if (Test-Path -LiteralPath $stage) { Remove-ContinuePath $stage }
@@ -425,9 +484,13 @@ function Install-ContinueEmbeddedPython([string]$SourceRoot) {
 }
 
 function Find-ContinuePython([string]$SourceRoot) {
-    if ($script:ContinueContext.Fixture) { return (Test-ContinuePython $script:ContinueContext.FixturePython) }
-    $candidate = Test-ContinuePython (Join-Path $script:ContinueContext.Root 'python\pythonw.exe')
+    $candidate = if ($script:ContinueContext.Fixture) { Test-ContinuePython $script:ContinueContext.FixturePython }
+        else { Test-ContinuePython (Join-Path $script:ContinueContext.Root 'python\pythonw.exe') }
     if ($candidate) { return $candidate }
+    # A repair must retain ownership of its runtime instead of silently switching
+    # to a system interpreter and orphaning a quarantined Continue Python folder.
+    if (Test-ContinueRuntimeOwnership) { return (Install-ContinueEmbeddedPython $SourceRoot) }
+    if ($script:ContinueContext.Fixture) { throw 'No fixture Python; external discovery is forbidden.' }
     $launcher = Get-Command py.exe -ErrorAction SilentlyContinue
     if ($launcher) {
         try {
@@ -534,7 +597,14 @@ function Start-ContinueTask($Manifest) {
     if ($script:ContinueContext.Fixture) {
         $state = Get-ContinueFixtureState
         if ($state.PSObject.Properties['fail_start'] -and $state.fail_start) { throw 'Fixture task launch failed.' }
-        $state.service_running = $true; Write-ContinueJson $script:ContinueContext.StatePath $state
+        $failure = $state.startup_failure
+        $state.service_running = $failure -notin @('bind','blocked')
+        Write-ContinueJson $script:ContinueContext.StatePath $state
+        if ($failure -eq 'bind') {
+            Write-ContinueJson (Join-Path $script:ContinueContext.Root 'service-error.json') @{ error='media_port_occupied'; port=8793; at=([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()/1000.0) }
+        } elseif ($failure -ne 'blocked') {
+            Write-ContinueJson (Join-Path $script:ContinueContext.Root 'service_ready.json') @{ pid=4242; version=$Manifest.version; media_port=8793; at=$(if ($failure -eq 'stale') { 0 } else { [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()/1000.0 }) }
+        }
         Add-ContinueFixtureOperation 'start_service' @{ task_name = $script:ContinueContext.TaskName }
         return
     }
@@ -552,6 +622,23 @@ function Unregister-ContinueTask($Manifest) {
         return
     }
     Unregister-ScheduledTask -TaskName $script:ContinueContext.TaskName -TaskPath '\' -Confirm:$false
+}
+
+function Remove-ContinueUpdateArtifacts($Manifest) {
+    foreach ($folder in @(Get-ChildItem -LiteralPath $script:ContinueContext.Root -Directory -Force)) {
+        $kind = if ($folder.Name -eq 'app.prev') { 'backup' } elseif ($folder.Name -match '^self-update-[a-z0-9_-]+$') { 'helper' } else { $null }
+        if (-not $kind) { continue }
+        try {
+            [void](Assert-ContinueSafePath $folder.FullName $script:ContinueContext.Root)
+            $path = Join-Path $folder.FullName '.continue-update-owner.json'
+            [void](Assert-ContinueSafePath $path $script:ContinueContext.Root)
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -gt 4096) { continue }
+            $receipt = Read-ContinueJson $path
+            if ($receipt.schema -ne 1 -or $receipt.root -ne $script:ContinueContext.Root -or
+                $receipt.install_id -ne $Manifest.install_id -or $receipt.kind -ne $kind -or $receipt.token -notmatch '^[a-f0-9]{32}$') { continue }
+        } catch { Write-Host "Unknown update folder preserved: $($folder.Name)."; continue }
+        Remove-ContinuePath $folder.FullName
+    }
 }
 
 function Remove-ContinuePath([string]$Path) {
@@ -593,14 +680,14 @@ function Exit-ContinueLifecycleLock($Stream) {
     if ($Stream) { try { $Stream.Unlock(0, 1) } finally { $Stream.Dispose() } }
 }
 
-function Read-ContinueRecovery {
+function Read-ContinueRecovery([switch]$ProfileOnly) {
     $path = $script:ContinueContext.Recovery
     [void](Assert-ContinueSafePath $path $script:ContinueContext.Root)
     if (-not (Test-Path -LiteralPath $path)) { return $null }
     if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -gt 65536) { throw 'Invalid Continue recovery metadata.' }
     $recovery = Read-ContinueJson $path
     if (-not $recovery -or $recovery.schema -ne 1 -or $recovery.state -notin @('cleaning', 'retained', 'pending')) { throw 'Invalid Continue recovery metadata.' }
-    Assert-ContinueManifest $recovery.owner
+    Assert-ContinueManifest $recovery.owner -ProfileOnly:$ProfileOnly
     if (-not $recovery.owner) { throw 'Recovery metadata does not prove profile ownership.' }
     return $recovery
 }
@@ -712,12 +799,60 @@ function Get-ContinueCdpState {
         $tcp.EndConnect($connect)
         # A listener is not enough: require a Steam SharedJSContext CDP target.
         try {
-            $targets = Invoke-RestMethod -Uri 'http://127.0.0.1:8080/json' -TimeoutSec 2
+            $targets = Invoke-ContinueLoopbackJson 'http://127.0.0.1:8080/json'
             if (@($targets | Where-Object { $_.title -eq 'SharedJSContext' -and $_.webSocketDebuggerUrl -match '^ws://(127\.0\.0\.1|localhost):8080/' }).Count -gt 0) { return 'steam' }
         } catch { }
         return 'other'
     } catch { return 'closed' }
     finally { $tcp.Dispose() }
+}
+
+function Invoke-ContinueLoopbackJson([string]$Uri) {
+    $url = [uri]$Uri
+    if ($url.Scheme -ne 'http' -or $url.Host -notin @('127.0.0.1','localhost','[::1]')) { throw 'Loopback HTTP required.' }
+    $request = [Net.HttpWebRequest]::Create($url)
+    $request.Proxy = $null
+    $request.AllowAutoRedirect = $false
+    $request.Timeout = 2000; $request.ReadWriteTimeout = 2000
+    $response = $request.GetResponse()
+    try {
+        $reader = New-Object IO.StreamReader($response.GetResponseStream())
+        try { return ($reader.ReadToEnd() | ConvertFrom-Json) } finally { $reader.Dispose() }
+    } finally { $response.Dispose() }
+}
+
+function Get-ContinueHealth([int]$Port) {
+    if ($script:ContinueContext.Fixture) {
+        $state = Get-ContinueFixtureState
+        if ($state.PSObject.Properties['media'] -and $state.media -ne 'continue') { return $null }
+        if (-not $state.service_running) { return $null }
+        if ($state.PSObject.Properties['health']) { return $state.health }
+        $manifest = Read-ContinueJson $script:ContinueContext.Manifest
+        return [pscustomobject]@{ service='ContinueBigPicture'; pid=4242; version=$manifest.version; injection='waiting_steam' }
+    }
+    try { return (Invoke-ContinueLoopbackJson "http://127.0.0.1:$Port/__continue_health") } catch { return $null }
+}
+
+function Wait-ContinueServiceReady($Manifest, [double]$StartedAt, [int]$TimeoutSeconds = 30) {
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    $reason = 'No fresh readiness record from the installed service.'
+    do {
+        $ready = Read-ContinueJson (Join-Path $script:ContinueContext.Root 'service_ready.json')
+        $processes = @(Get-ContinueService $Manifest)
+        if ($ready -and $ready.at -ge $StartedAt -and $ready.version -eq $Manifest.version -and
+            $ready.pid -in @($processes | ForEach-Object { $_.ProcessId })) {
+            $health = Get-ContinueHealth ([int]$ready.media_port)
+            if ($health -and $health.service -eq 'ContinueBigPicture' -and $health.pid -eq $ready.pid -and $health.version -eq $Manifest.version) { return }
+            $reason = 'The installed service health endpoint is not answering with its PID and version.'
+        } elseif ($processes.Count -eq 0) {
+            $reason = 'pythonw did not start or exited; check Windows Security / application blocking and the task log.'
+        }
+        $errorRecord = Read-ContinueJson (Join-Path $script:ContinueContext.Root 'service-error.json')
+        if ($errorRecord -and $errorRecord.at -ge $StartedAt) { $reason = "$($errorRecord.error) (port $($errorRecord.port))." }
+        if ($script:ContinueContext.Fixture) { break }
+        Start-Sleep -Milliseconds 250
+    } while ([DateTime]::UtcNow -lt $deadline)
+    throw "Continue service did not become ready: $reason Run pc\diagnose.ps1 from the extracted package."
 }
 
 function Get-ContinueMediaState([int]$Port = 8793) {
@@ -732,7 +867,7 @@ function Get-ContinueMediaState([int]$Port = 8793) {
         if (-not $connect.AsyncWaitHandle.WaitOne(1000)) { return 'closed' }
         $tcp.EndConnect($connect)
         try {
-            $health = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/__continue_health" -TimeoutSec 2
+            $health = Get-ContinueHealth $Port
             if ($health.service -eq 'ContinueBigPicture') { return 'continue' }
         } catch { }
         return 'other'

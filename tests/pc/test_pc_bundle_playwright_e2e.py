@@ -577,9 +577,9 @@ def test_pc_bundle_live_chromium_e2e(tmp_path, monkeypatch):
                         window.__ghBridge = (raw) => {
                             const msg = JSON.parse(raw);
                             window.__pyBridge(msg.method, msg.args || []).then(res => {
-                                if (res && res.ok) window.__ghPC.reply(msg.id, true, res.value);
-                                else window.__ghPC.reply(msg.id, false, (res && res.error) || 'bridge_error');
-                            }).catch(err => window.__ghPC.reply(msg.id, false, String(err)));
+                                if (res && res.ok) window.__ghPC.reply(msg.id, true, res.value, msg.generation);
+                                else window.__ghPC.reply(msg.id, false, (res && res.error) || 'bridge_error', msg.generation);
+                            }).catch(err => window.__ghPC.reply(msg.id, false, String(err), msg.generation));
                         };
                     }"""
                 )

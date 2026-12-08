@@ -66,12 +66,13 @@ window.DFL = __ghBoot.DFL;
 
 // мост к службе: window.__ghBridge — привязка CDP, ответ приходит в __ghPC.reply(id, ok, value)
 const __ghPending = new Map();
+const __ghGeneration = window.crypto?.randomUUID?.() || (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2));
 let __ghSeq = 0;
 const call = (method, ...args) => new Promise((resolve, reject) => {
   if (typeof window.__ghBridge !== "function") return reject(new Error("служба Continue? не подключена"));
   const id = ++__ghSeq;
   __ghPending.set(id, { resolve, reject });
   setTimeout(() => { if (__ghPending.delete(id)) reject(new Error("таймаут " + method)); }, 60000);
-  window.__ghBridge(JSON.stringify({ id, method, args }));
+  window.__ghBridge(JSON.stringify({ id, generation: __ghGeneration, method, args }));
 });
 const routerHook = null;   // на ПК страницу игры подменяем через SP_JSX (bp_suffix.js), не через роутер Decky

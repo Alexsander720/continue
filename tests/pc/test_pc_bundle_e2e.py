@@ -175,9 +175,9 @@ const sandbox = {
       Promise.resolve().then(() => {
         try {
           const val = rpcHandler(msg.method, msg.args);
-          sandbox.window.__ghPC.reply(msg.id, true, val);
+          sandbox.window.__ghPC.reply(msg.id, true, val, msg.generation);
         } catch (err) {
-          sandbox.window.__ghPC.reply(msg.id, false, String(err));
+          sandbox.window.__ghPC.reply(msg.id, false, String(err), msg.generation);
         }
       });
     },

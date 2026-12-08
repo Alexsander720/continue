@@ -4,6 +4,10 @@ All notable public changes are recorded here. Continue? follows semantic version
 
 ## Unreleased
 
+- Fix Windows setup readiness checks, release the lifecycle lock before restart prompts, and repair an owned damaged Python runtime with rollback.
+- Bypass proxies for local Steam/service requests, retry partial UI injections, and use one cheap version check per idle tick. Status now distinguishes service health from UI injection.
+- Show the last PC update result after reconnect, including rollback/failure guidance in seven languages; document the explicit Install update step.
+- Remove receipted update backups/helpers on uninstall, preserve unknown folders and uncertain Steam flags, and allow removal after Steam is moved or removed. Isolate RPC replies across recreated Steam contexts.
 - Add an opt-in desktop Tidy game page: full-row achievements, collapsible news/community/DLC/review pills and compact trading cards, with all text in seven languages and native restoration when disabled.
 - Tidy game page: two-column layout with a wider right column, an activity toolbar with All events / Only mine / Friends and a news counter, a note when every loaded event is hidden, a community bar under the feed, pills in the page-links row, and hidden controller and empty notes cards. Fix trading cards collapsing to nothing.
 - Show resume locations, visible card facts and honest empty states below the native logo in regular desktop Steam library game pages, with an accent colour sampled from the cover art, a readable fallback for dark logos, and the latest achievement left to Steam's own panel.

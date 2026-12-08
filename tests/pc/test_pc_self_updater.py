@@ -69,6 +69,30 @@ def test_valid_checksum_clean_swap_preserves_data_and_explicit_rollback(tmp_path
     assert (target / 'settings.json').read_text() == 'settings changed after update'
 
 
+def test_update_records_backup_and_helper_ownership_and_preserves_unknown_backup(tmp_path, monkeypatch):
+    mod = updater()
+    target = install(tmp_path)
+    (tmp_path / 'install.json').write_text(json.dumps({'install_id': 'a' * 32}))
+    archive, checksum = release(tmp_path)
+    client = mod.VerifiedUpdater(tmp_path)
+    monkeypatch.setattr(client, '_pythonw', lambda: 'never-executed-fixture')
+    monkeypatch.setattr(mod.subprocess, 'Popen', lambda *args, **kwargs: types.SimpleNamespace(pid=4242))
+    client.spawn_verified_helper(archive, checksum, wait_pid=1111)
+    helper = next(tmp_path.glob('self-update-*'))
+    assert (helper / '.continue-update-owner.json').exists(), 'helper ownership receipt missing'
+    mod.stage_update_zip(archive, checksum, target)
+    receipt = json.loads((tmp_path / 'app.prev/.continue-update-owner.json').read_text())
+    assert receipt['install_id'] == 'a' * 32 and receipt['kind'] == 'backup'
+    # Replacing a receipt with an unrelated user's directory must not grant
+    # future updates permission to delete its contents.
+    (tmp_path / 'app.prev/.continue-update-owner.json').unlink()
+    (tmp_path / 'app.prev/foreign.txt').write_text('unknown user file')
+    newer, newer_sum = release(tmp_path)
+    with pytest.raises(ValueError, match='ownership'):
+        mod.stage_update_zip(newer, newer_sum, target)
+    assert (tmp_path / 'app.prev/foreign.txt').read_text() == 'unknown user file'
+
+
 @pytest.mark.parametrize('bad', ['0' * 64, 'malformed', 'f' * 63 + '  continue-pc-0.2.0.zip', 'f' * 64 + '  other.zip', ''])
 def test_rejects_missing_malformed_or_mismatched_checksum(tmp_path, bad):
     mod = updater()
@@ -198,6 +222,7 @@ def test_data_copy_error_leaves_install_and_previous_backup_unchanged(tmp_path, 
     backup = tmp_path / 'app.prev'
     backup.mkdir()
     (backup / 'prior.txt').write_text('previous backup')
+    mod._claim_artifact(backup, 'backup')
     archive, checksum = release(tmp_path)
     def fail(*args, **kwargs):
         raise OSError('synthetic full disk')
@@ -241,6 +266,80 @@ def test_failed_service_health_restores_install_and_restarts_previous(tmp_path):
     assert started == ['0.2.0', '0.1.0']
     assert (target / 'old.txt').exists()
     assert not (tmp_path / 'update-journal.json').exists()
+
+
+@pytest.mark.parametrize('ok,restarted,expected', [(True, True, 'updated'), (False, True, 'rolled_back'), (False, False, 'failed')])
+def test_backend_reads_last_update_result_even_when_written_after_restart(tmp_path, ok, restarted, expected):
+    import gamehub_bp
+    backend = gamehub_bp.Backend.__new__(gamehub_bp.Backend)
+    backend.config = types.SimpleNamespace(root=tmp_path, version='0.1.0')
+    backend.update_gate = threading.Lock()
+    backend.update_status = {'pending': False}
+    assert not backend.call('pc_update_status', []).get('last_result')
+    # The helper writes after the new process's health handshake, so reading
+    # only in Backend.__init__ would miss this result.
+    (tmp_path / 'update-result.json').write_text(json.dumps({
+        'ok': ok, 'restarted': restarted, 'version': '0.1.0', 'at': 123,
+        'error': 'unsafe path must not reach UI'}), encoding='utf-8')
+    result = backend.call('pc_update_status', []).get('last_result')
+    assert result and result['outcome'] == expected
+    assert result['version'] == '0.1.0'
+    assert 'error' not in result
+
+
+def test_update_row_displays_persisted_outcomes_and_polls_after_reconnect(tmp_path):
+    import subprocess
+    source = ROOT / 'plugin/dist/index.js'
+    script = r'''
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const src=fs.readFileSync(process.argv[1],'utf8');
+const row=src.slice(src.indexOf('function UpdateRow()'),src.indexOf('// ───────────── полоса яркости'));
+(async()=>{
+for(const outcome of ['updated','rolled_back','failed']) {
+  const states=[],effects=[],timers=[];let cursor=0,result=null,requests=0;
+  const env={useLanguage(){},useState(v){const i=cursor++;if(!(i in states))states[i]=v;return[states[i],v=>states[i]=v]},
+    useRef:()=>({current:true}),useEffect:f=>effects.push(f),LANGUAGE:'en',log(){},
+    t:(k,...a)=>k+':'+a.join(','),h:(type,props,...children)=>({type,props,children}),DFL:{},
+    setInterval:f=>(timers.push(f),timers.length),clearInterval(){},setTimeout,
+    call:async method=>{if(method==='check_update')return{platform:'pc',current:'0.1.0',latest:'0.2.0',available:true};
+      if(method==='apply_pc_update')return{ok:true,prepared:true};
+      if(method==='pc_update_status'){requests++;return{last_result:result}};throw Error(method)}};
+  vm.runInNewContext(row+';this.render=UpdateRow',env);
+  cursor=0;env.render();effects[0]();for(let n=0;n<10;n++)await Promise.resolve();
+  cursor=0;await env.render().children[0].props.onClick();
+  result={outcome,version:'0.1.0',at:123};
+  assert(timers.length,'must poll result written after service health/reconnect');
+  for(const timer of timers)await timer();for(let n=0;n<10;n++)await Promise.resolve();
+  cursor=0;const tree=JSON.stringify(env.render());
+  assert(tree.includes('update_result_'+outcome),'missing '+outcome+': '+tree);
+  assert(tree.includes('0.1.0'),'missing version');
+  if(outcome!=='updated')assert(tree.includes('update_result_hint'),'missing retry/diagnose hint');
+}
+console.log('UPDATE_OUTCOMES_OK');
+})().catch(e=>{console.error(e);process.exitCode=1});
+'''
+    result = subprocess.run(['node', '-e', script, str(source)], capture_output=True, text=True, timeout=15)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_update_outcome_text_matches_all_seven_i18n_tables():
+    script = r'''
+const fs=require('fs'),vm=require('vm');
+const source=fs.readFileSync('plugin/dist/index.js','utf8');
+const chunk=source.slice(source.indexOf('const I18N = {'),source.indexOf('// I18N_END'));
+const assigns=fs.readFileSync('pc/bp_suffix.js','utf8').split('\n').filter(s=>s.startsWith('Object.assign(I18N')).join('\n');
+const context={};vm.runInNewContext(chunk+'\n'+assigns+'\nthis.tables=I18N;',context);
+console.log(JSON.stringify(context.tables));
+'''
+    result = subprocess.run(['node', '-e', script], cwd=ROOT, capture_output=True, text=True, encoding='utf-8', timeout=10, check=True)
+    tables = json.loads(result.stdout)
+    keys = ['update_result_updated', 'update_result_rolled_back', 'update_result_failed', 'update_result_hint']
+    for language in ['en', 'ru', 'uk', 'de', 'es', 'pt-br', 'zh-cn']:
+        ui = json.loads((ROOT / 'i18n' / (language + '.json')).read_text(encoding='utf-8'))['ui']
+        for key in keys:
+            assert tables[language][key] == ui[key]
+            assert '?' not in ui[key]
+            assert ('{0}' in ui[key]) == (key != 'update_result_hint')
 
 
 def test_swap_journal_allows_existing_bootstrap_to_recover_after_interruption(tmp_path):

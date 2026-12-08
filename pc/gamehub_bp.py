@@ -599,7 +599,8 @@ class MediaHandler(BaseHTTPRequestHandler):
         if self._card_layout_request(body=body):
             return
         if self.path == '/__continue_health':
-            raw = json.dumps({'service': 'ContinueBigPicture', 'pid': os.getpid(), 'version': self.server.version}).encode()
+            raw = json.dumps({'service': 'ContinueBigPicture', 'pid': os.getpid(), 'version': self.server.version,
+                              'injection': self.server.injection_state}).encode()
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
             self.send_header('Content-Length', str(len(raw)))
@@ -728,6 +729,7 @@ def media_server(data, port, token='', stop_event=None, version='fixture'):
     server = _LoopbackHTTPServer(('127.0.0.1', int(port)), MediaHandler)
     server.daemon_threads = True
     server.data, server.token, server.version = Path(data), token, version
+    server.injection_state = 'waiting_steam'
     server.stop_event = stop_event or threading.Event()
     return server
 
@@ -781,8 +783,10 @@ def build_bundle(config):
         'desktop_page.js', 'desktop_drives.js', 'desktop_tidy.js',
     ))
     version = hashlib.sha256((prelude + body + controls + settings_ui + suffix + desktop).encode()).hexdigest()[:12]
-    suffix = suffix.replace('__GH_VER__', json.dumps(version))
-    return '(() => {\n' + prelude + '\n' + body + '\n' + controls + '\n' + settings_ui + '\n' + suffix + '\n' + desktop + '\n})();', version
+    # Publish readiness only after every adapter has started. A late exception
+    # must leave no successful marker, including when the caller disconnects.
+    finish = '\nwindow.__ghPC.ver = %s;\n' % json.dumps(version)
+    return '(() => {\nif (window.__ghPC) window.__ghPC.ver = null;\n' + prelude + '\n' + body + '\n' + controls + '\n' + settings_ui + '\n' + suffix + '\n' + desktop + finish + '\n})();', version
 
 
 class Backend:
@@ -1283,7 +1287,7 @@ class Backend:
             if method == 'apply_pc_update':
                 return self.apply_pc_update()
             with self.update_gate:
-                return dict(self.update_status)
+                return {**self.update_status, 'last_result': self.last_update_result()}
         if hasattr(self, 'customization') and method in self.customization.METHODS:
             result = self.customization.call(method, args)
             json.dumps(result, allow_nan=False)
@@ -1350,6 +1354,26 @@ class Backend:
         self._drive_filter_cache = (now, data)
         return data
 
+    def last_update_result(self):
+        """The helper writes after the restarted service's health handshake."""
+        path = self.config.root / 'update-result.json'
+        try:
+            if path.is_symlink() or path.stat().st_size > 8192:
+                return None
+            result = read_json(path)
+            if (not isinstance(result, dict) or type(result.get('ok')) is not bool
+                    or type(result.get('restarted')) is not bool
+                    or not isinstance(result.get('at'), (int, float))
+                    or result['at'] < getattr(self, '_update_started_at', 0)):
+                return None
+            version = result.get('version')
+            if version is not None and (not isinstance(version, str) or not re.fullmatch(r'\d+\.\d+\.\d+', version)):
+                return None
+            outcome = ('updated' if result['ok'] else 'rolled_back') if result['restarted'] and version else 'failed'
+            return {'outcome': outcome, 'version': version, 'at': result['at']}
+        except (OSError, ValueError, TypeError):
+            return None
+
     def apply_pc_update(self):
         """Explicit RPC only. Preparation is polled so a slow download cannot time out the UI."""
         with self.update_gate:
@@ -1358,6 +1382,7 @@ class Backend:
             if not is_windows() or self.stop_event is None:
                 return {'ok': False, 'version': self.config.version, 'restarted': False, 'error': 'PC update unavailable'}
             self.update_status = {'ok': True, 'version': self.config.version, 'restarted': False, 'error': None, 'pending': True}
+            self._update_started_at = time.time()
 
         def prepare():
             try:
@@ -1484,7 +1509,7 @@ class Session:
                                 target_pool = self.slow_pool
                         except ValueError:
                             pass
-                    target_pool.submit(self.handle, raw_payload)
+                    target_pool.submit(self.handle, raw_payload, msg['params'].get('executionContextId'), self.context_revision)
         except Exception as error:
             log.info('CDP disconnected (%s)', type(error).__name__)
         finally:
@@ -1495,13 +1520,14 @@ class Session:
                 if not future.done():
                     future.set_exception(ConnectionError('CDP closed'))
 
-    def handle(self, payload):
+    def handle(self, payload, context_id, revision):
         try:
-            if len(payload) > 65536:
+            if len(payload) > 65536 or revision != self.context_revision or type(context_id) is not int or context_id <= 0:
                 return
             request = json.loads(payload)
             mid = int(request['id'])
-            if mid < 0 or mid > 2**53:
+            generation = request.get('generation')
+            if mid < 0 or mid > 2**53 or not isinstance(generation, str) or not re.fullmatch(r'[A-Za-z0-9-]{1,128}', generation):
                 return
             try:
                 value = self.backend.call(request.get('method'), request.get('args') or [])
@@ -1509,8 +1535,11 @@ class Session:
             except Exception as error:
                 log.warning('RPC %s failed (%s)', request.get('method'), type(error).__name__)
                 value, ok = type(error).__name__ + ': request failed', False
-            self.send('Runtime.evaluate', {'expression': 'window.__ghPC && window.__ghPC.reply(%s,%s,%s)' %
-                       (mid, json.dumps(ok), json.dumps(value, ensure_ascii=False))}, wait=False)
+            if revision != self.context_revision:
+                return
+            self.send('Runtime.evaluate', {'contextId': context_id,
+                       'expression': 'window.__ghPC && window.__ghPC.reply(%s,%s,%s,%s)' %
+                       (mid, json.dumps(ok), json.dumps(value, ensure_ascii=False), json.dumps(generation))}, wait=False)
         except Exception:
             pass
 
@@ -1535,34 +1564,43 @@ class InjectionRetry:
         self.context = None
         self.failures = 0
         self.next_attempt = 0
+        self.installed = False
 
     def tick(self, session, bundle, version, ready_js, now=None):
         now = time.monotonic() if now is None else now
         context = (session, getattr(session, 'context_revision', 0))
         if self.context != context:
             self.context, self.failures, self.next_attempt = context, 0, 0
-        if now < self.next_attempt or not session.evaluate(ready_js):
+            self.installed = False
+        if now < self.next_attempt:
             return False
         if session.evaluate('window.__ghPC && window.__ghPC.ver') == version:
+            self.installed = True
             self.failures, self.next_attempt = 0, 0
+            return False
+        self.installed = False
+        if not session.evaluate(ready_js):
             return False
         try:
             session.evaluate(bundle, timeout=60)
             if session.evaluate('window.__ghPC && window.__ghPC.ver') != version:
                 raise RuntimeError('Bootstrap did not install its version marker')
         except RuntimeError:
+            session.evaluate('if (window.__ghPC) window.__ghPC.ver = null')
             self.failures += 1
             delay = min(60, 3 * 2 ** min(self.failures - 1, 5))
             self.next_attempt = now + delay
             log.warning('Injection failed; retry in %s seconds', delay)
             return False
         self.failures, self.next_attempt = 0, 0
+        self.installed = True
         return True
 
 
 def shared_ctx_ws(config):
+    from pc_cdp import loopback_open
     try:
-        with urllib.request.urlopen(config.cef + '/json', timeout=3) as response:
+        with loopback_open(config.cef + '/json', timeout=3) as response:
             raw = response.read(2 * 1024 * 1024 + 1)
         if len(raw) > 2 * 1024 * 1024:
             return None
@@ -1672,6 +1710,7 @@ def _serve_locked(config, stop_event=None):
             try:
                 url = shared_ctx_ws(config)
                 if not url:
+                    server.injection_state = 'waiting_steam'
                     if session:
                         session.close()
                     session = None
@@ -1686,7 +1725,9 @@ def _serve_locked(config, stop_event=None):
                     if injection.tick(session, bundle, version, ready_js):
                         write_json(config.root / 'injected.json', {'ver': version, 'at': time.time()})
                         log.info('Injected bundle %s', version)
+                    server.injection_state = 'injected' if injection.installed else 'waiting_components'
             except Exception as error:
+                server.injection_state = 'waiting_steam'
                 log.info('Waiting for Steam (%s)', type(error).__name__)
                 if session:
                     session.close()
@@ -1724,6 +1765,7 @@ def _serve_locked(config, stop_event=None):
 
 
 def status(root):
+    from pc_cdp import loopback_open
     root = Path(root)
     ready = read_json(root / 'service_ready.json')
     manifest = read_json(root / 'install.json')
@@ -1732,7 +1774,7 @@ def status(root):
               'cdp_answering': False, 'steam_running': None, 'last_log': str(root / 'logs/bp.log'),
               'cache_bytes': sum(p.stat().st_size for p in (root / 'data').rglob('*') if p.is_file()), 'hints': []}
     try:
-        with urllib.request.urlopen('http://127.0.0.1:%s/__continue_health' % int(ready.get('media_port', 8793)), timeout=2) as response:
+        with loopback_open('http://127.0.0.1:%s/__continue_health' % int(ready.get('media_port', 8793)), timeout=2) as response:
             health = json.loads(response.read(8192))
         result['service_alive'] = health.get('service') == 'ContinueBigPicture' and health.get('pid') == ready.get('pid')
         if not result['service_alive']:
@@ -1740,7 +1782,7 @@ def status(root):
     except Exception:
         result['hints'].append('Service is not answering; run setup.cmd to repair')
     try:
-        with urllib.request.urlopen('http://127.0.0.1:%s/json' % int(ready.get('cdp_port', 8080)), timeout=2) as response:
+        with loopback_open('http://127.0.0.1:%s/json' % int(ready.get('cdp_port', 8080)), timeout=2) as response:
             targets = json.loads(response.read(2 * 1024 * 1024))
         result['cdp_answering'] = isinstance(targets, list) and any(t.get('title') == 'SharedJSContext' for t in targets)
         if not result['cdp_answering']:
@@ -1756,13 +1798,14 @@ def status(root):
 
 
 def stop_service(root):
+    from pc_cdp import loopback_open
     ready = read_json(Path(root) / 'service_ready.json')
     if not ready.get('token'):
         return False
     request = urllib.request.Request('http://127.0.0.1:%s/__continue_stop' % int(ready['media_port']), data=b'',
                                      headers={'X-Continue-Token': ready['token']})
     try:
-        with urllib.request.urlopen(request, timeout=3) as response:
+        with loopback_open(request, timeout=3) as response:
             return response.status == 204
     except Exception:
         return False

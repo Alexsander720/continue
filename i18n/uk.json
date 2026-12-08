@@ -87,7 +87,11 @@
     "tekken_wavu_refresh": "Оновити рейтингову картку",
     "tekken_wavu_source": "Wavu Wank (рейтингові повтори)",
     "tekken_wavu_stale": "Дані з кешу; оновлення недоступне",
-    "tekken_wavu_unavailable": "Дані рейтингових повторів недоступні"
+    "tekken_wavu_unavailable": "Дані рейтингових повторів недоступні",
+    "update_result_updated": "Встановлено версію {0}.",
+    "update_result_rolled_back": "Оновлення відкотилося. Працює версія {0}.",
+    "update_result_failed": "Помилка оновлення. Поточна версія: {0}.",
+    "update_result_hint": "Натисни «Встановити оновлення» ще раз або запусти pc/diagnose.ps1."
   },
   "card_layout_title": "Поля на картці",
   "card_layout_reset": "Скинути поля картки",
