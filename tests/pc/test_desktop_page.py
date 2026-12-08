@@ -437,6 +437,24 @@ def test_desktop_page_selection_fallback_and_native_achievements(browser):
     page.close()
 
 
+def test_desktop_page_trims_transparent_logo_margins(browser):
+    page = mount(browser)
+    hero(page)
+    page.evaluate("""() => {
+      const canvas=document.createElement('canvas');canvas.width=400;canvas.height=200;
+      const ctx=canvas.getContext('2d');ctx.fillStyle='#f0f0f0';ctx.fillRect(50,80,300,40);
+      const image=new Image();image.src=canvas.toDataURL();image.id='native-logo';
+      document.querySelector('#logo').replaceChildren(image);
+      window.__dt.settings();
+    }""")
+    page.wait_for_selector('.continue-desktop-logo[data-trimmed="1"]')
+    box = page.locator('.continue-desktop-logo').bounding_box()
+    assert 'inset(' in page.locator('.continue-desktop-logo').evaluate("n => n.style.objectViewBox")
+    assert box['width'] / box['height'] > 5, box
+    assert page._desktop_errors == []
+    page.close()
+
+
 def test_desktop_page_dark_native_logo_and_settings_ui(browser):
     page = mount(browser)
     hero(page)

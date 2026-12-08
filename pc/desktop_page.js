@@ -327,6 +327,28 @@ function installDesktopPage() {
       img.classList.toggle('is-dark-halo',dark && sat/count >= 0.28);
     });
   }
+  function trimLogo(img) {
+    // Steam logo.png files often carry wide transparent margins (SH2: text in a 640x360 box); crop them with
+    // object-view-box so the max-height applies to the visible logo, not to empty space.
+    if (!img?.naturalWidth || view?.ownLogo !== img) return;
+    guard(() => {
+      const nw = img.naturalWidth, nh = img.naturalHeight, scale = Math.min(1, 256 / Math.max(nw, nh));
+      const w = Math.max(1, Math.round(nw * scale)), h = Math.max(1, Math.round(nh * scale));
+      const canvas = doc.createElement('canvas'); canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d',{willReadFrequently:true}); ctx.drawImage(img,0,0,w,h);
+      const px = ctx.getImageData(0,0,w,h).data;
+      let top = h, bottom = -1, left = w, right = -1;
+      for (let y = 0; y < h; ++y) for (let x = 0; x < w; ++x) {
+        if (px[(y * w + x) * 4 + 3] < 24) continue;
+        if (y < top) top = y; if (y > bottom) bottom = y; if (x < left) left = x; if (x > right) right = x;
+      }
+      if (bottom < 0) return;
+      const pad = 1, inset = [Math.max(0, top - pad), Math.max(0, w - 1 - right - pad), Math.max(0, h - 1 - bottom - pad), Math.max(0, left - pad)];
+      if ((inset[0] + inset[2]) / h < 0.08 && (inset[1] + inset[3]) / w < 0.08) return;
+      img.style.objectViewBox = `inset(${inset.map(v => Math.floor(v / scale) + 'px').join(' ')})`;
+      img.dataset.trimmed = '1';
+    });
+  }
   function css() {
     const H = name => sel(header[name]), P = name => sel(play[name]), A = name => sel(action[name]);
     const hero = '.continue-desktop-hero', bar = `.continue-desktop-playbar:not(${P('StickyHeader')})`;
@@ -427,7 +449,7 @@ ${A('PlayButtonContainer')} ${A('ButtonChild')}{border-radius:6px}
         if (appName) logo.replaceWith(element('div','continue-desktop-logo-text',appName));
         else { logo.remove(); hero.classList.remove('continue-desktop-own-logo'); }
       };
-      logo.addEventListener('load',() => { if (logo.naturalHeight > logo.naturalWidth * 0.9) toText(); else rescueLogo(logo); });
+      logo.addEventListener('load',() => { if (logo.naturalHeight > logo.naturalWidth * 0.9) toText(); else { trimLogo(logo); rescueLogo(logo); } });
       logo.addEventListener('error',toText);
       logo.src = logoSrc; overlay.append(logo);
     } else if (appName) overlay.append(element('div','continue-desktop-logo-text',appName));
