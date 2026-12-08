@@ -167,8 +167,9 @@ async function lanPendingExpiry() {
 async function unsupported() {
   const c = context(); vm.runInContext(section('// BEGIN EMPTY STATE UX', '// END EMPTY STATE UX'), c);
   for (const lang of ['en', 'ru', 'uk', 'de', 'es', 'pt-br', 'zh-cn']) {
-    const el = c.renderEmptyState({progress_state:'unsupported'}, lang, h);
-    assert.equal(el?.children?.[0], c.emptyMessage({progress_state:'unsupported'}, lang), lang + ': unsupported hint absent');
+    // Product decision: unsupported games keep a clean page; the localized text stays available for other surfaces.
+    assert.equal(c.renderEmptyState({progress_state:'unsupported'}, lang, h), null, lang + ': unsupported page must stay clean');
+    assert.ok(c.emptyMessage({progress_state:'unsupported'}, lang), lang + ': unsupported text missing');
   }
 }
 async function trophyIdle() {

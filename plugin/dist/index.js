@@ -1304,7 +1304,8 @@ function emptyMessage(card, language, playedMins = null) {
 }
 function renderEmptyState(card, language, createElement, playedMins = null) {
   const state = emptyState(card, playedMins);
-  if (!state || card.display?.story === false) return null;
+  // Most library games have no save reader: their page stays clean (logo + Steam facts), no "not supported" line.
+  if (!state || state === "unsupported" || card.display?.story === false) return null;
   return createElement("div", { className: "gh-empty", "data-state": state,
     role: "status", "aria-live": "polite", style: { fontSize: "15px", opacity: .8,
       lineHeight: 1.4, maxWidth: "90%", marginTop: "10px", pointerEvents: "none" } },
