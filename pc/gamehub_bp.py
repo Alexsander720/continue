@@ -470,8 +470,22 @@ class MediaHandler(BaseHTTPRequestHandler):
             self.wfile.write(raw)
         return True
 
+    def _drop_unread_body(self, limit=65536):
+        """Read a small unread request body before an early reply: on Windows, closing with unread bytes resets the
+        connection and the client sees an abort instead of our status code."""
+        try:
+            length = int(self.headers.get('Content-Length') or 0)
+        except ValueError:
+            return
+        if 0 < length <= limit:
+            try:
+                self.rfile.read(length)
+            except OSError:
+                pass
+
     def do_POST(self):
         if MediaHandler._is_cross_site_post(self):
+            self._drop_unread_body()
             self.send_error(403, 'Cross-site POST rejected')
             return
         if self._card_layout_request(post=True):
@@ -575,6 +589,7 @@ class MediaHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(raw)
             return
+        self._drop_unread_body()
         self.send_error(403)
 
     def do_HEAD(self):

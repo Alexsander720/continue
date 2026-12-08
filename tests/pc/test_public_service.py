@@ -431,6 +431,24 @@ def test_r19_api_note_and_card_layout_cors_pna_and_options_post(tmp_path):
                 urllib.request.urlopen(req_evil, timeout=5)
             assert exc_evil.value.code == 403
             assert exc_evil.value.headers.get('Access-Control-Allow-Origin') is None
+
+        # 4. Rejected POSTs read their body first: a body that arrives after an early reply resets the connection
+        #    on Windows, and the client sees an abort instead of the 403.
+        import socket
+        import time
+        for path, extra in (('/api/note/367520', 'Origin: https://evil.example\r\n'), ('/no/such/route', '')):
+            body = b'{"note":"' + b'x' * 2000 + b'"}'
+            head = (f'POST {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n{extra}Content-Type: application/json\r\n'
+                    f'Content-Length: {len(body)}\r\n\r\n').encode()
+            with socket.create_connection(('127.0.0.1', port), timeout=5) as sock:
+                sock.sendall(head)
+                time.sleep(0.3)
+                try:
+                    sock.sendall(body)
+                    reply = sock.recv(4096)
+                except (ConnectionResetError, ConnectionAbortedError) as exc:
+                    reply = repr(exc).encode()
+            assert reply.startswith((b'HTTP/1.0 403', b'HTTP/1.1 403')), (path, reply[:80])
     finally:
         srv.shutdown()
         srv.server_close()
