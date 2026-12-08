@@ -141,6 +141,14 @@ class ReaderLocalizationTests(unittest.TestCase):
                         self.assertTrue(card["place"] or card["chapter"])
                         self.assertTrue(card["facts"])
                         self.assert_no_cyrillic(card, code)
+                    # Interface labels follow the UI language too, not just ru/en (uk once showed "Condition").
+                    sh_labels = [g["label"] for g in sh["facts"][0]["groups"]]
+                    sf_labels = [f.get("label") for f in sf["facts"] if f.get("label")]
+                    self.assertIn(_common.ui("condition"), sh_labels)
+                    self.assertIn(_common.select(_common.labels()["labels"]["episode"]), sf_labels)
+                    if code == "uk":
+                        self.assertEqual(sh_labels[0], "Стан")
+                        self.assertIn("Епізод", sf_labels)
 
     def test_unknown_and_missing_locales_use_english(self):
         for code in ("unrecognized-locale", "fr", "uk"):

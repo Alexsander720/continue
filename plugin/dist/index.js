@@ -3038,7 +3038,9 @@ function GameHubPanel({ appid }) {
   // The backend layout owns chip visibility, including playtime and custom text.
   if (card.trophies_summary?.total > 0 && card.layout_sections?.achievements !== false && card.display?.achievements !== false)
     facts.push({ kind: "trophies", summary: card.trophies_summary, appid, name });
-  facts.push(...(card.facts || []));
+  // Steam's own achievement count already leads the row; a reader's save-based count would repeat the label.
+  const steamAchShown = facts.some(f => f.label === t("achievements"));
+  facts.push(...(card.facts || []).filter(f => !(steamAchShown && f?.id === "achievements")));
   if (card.sh2_dossier) facts.push({ kind: "sh2_ecg", dossier: card.sh2_dossier });
 
   // логотип, выбранный владельцем в Steam (SteamGridDB → customimages), важнее логотипа хаба

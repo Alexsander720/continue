@@ -15,7 +15,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from _card import Facts, empty, finish  # noqa: E402
-from ddsaves._common import lang as _lang, localize, proton_user, read_bytes  # noqa: E402
+from ddsaves._common import lang as _lang, localize, proton_user, read_bytes, ui  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("agreader_silent_hill_2", HERE / "_ag_silent_hill_2_reader.py")
 reader = importlib.util.module_from_spec(_spec)
@@ -286,7 +286,7 @@ def read(path_or_dir=None) -> dict:
     if health is not None:
         med_people.append({
             "key": "sh2:health",
-            "name": "Здоровье" if lg == "ru" else "Health",
+            "name": ui("health"),
             "value": f"{health}%",
             "done": health,
             "total": 100,
@@ -311,7 +311,7 @@ def read(path_or_dir=None) -> dict:
     if med_people:
         groups.append({
             "kind": "fav",
-            "label": "Состояние" if lg == "ru" else "Condition",
+            "label": ui("condition"),
             "people": med_people,
         })
 
@@ -336,7 +336,7 @@ def read(path_or_dir=None) -> dict:
     if arsenal_people:
         groups.append({
             "kind": "fav",
-            "label": "Арсенал" if lg == "ru" else "Arsenal",
+            "label": ui("arsenal"),
             "people": arsenal_people,
         })
 
@@ -344,7 +344,7 @@ def read(path_or_dir=None) -> dict:
         shown_pocket = pocket_items[:5]
         groups.append({
             "kind": "items",
-            "label": (f"В кармане · {len(pocket_items)}" if lg == "ru" else f"In pocket · {len(pocket_items)}"),
+            "label": ui("in_pocket", n=len(pocket_items)),
             "people": [
                 {
                     "key": f"sh2:item:{it['id']}",
@@ -390,13 +390,13 @@ def read(path_or_dir=None) -> dict:
         F.items.append({"id": "sh2_panel", "groups": groups})
         F.sources["sh2_panel"] = "health"
     if photos_count > 0:
-        F.sfact("photos_count", "camera", "Странные фото" if lg == "ru" else "Strange Photos", f"{photos_count} / 26")
+        F.sfact("photos_count", "camera", ui("strange_photos"), f"{photos_count} / 26")
     if glimpses_count > 0:
-        F.sfact("glimpses_count", "sparkles", "Отголоски прошлого" if lg == "ru" else "Glimpses of the Past", f"{glimpses_count} / 26")
+        F.sfact("glimpses_count", "sparkles", ui("glimpses_past"), f"{glimpses_count} / 26")
     if memos_count is not None:
-        F.sfact("memos_count", "book", "Подобрано записок" if lg == "ru" else "Memos", memos_count)
+        F.sfact("memos_count", "book", ui("memos_found"), memos_count)
     if kills is not None:
-        F.sfact("kills_total", "skull", "Убито врагов" if lg == "ru" else "Enemies Killed", kills)
+        F.sfact("kills_total", "skull", ui("enemies_killed"), kills)
 
     proven = [
         k for k in (

@@ -14,7 +14,7 @@ import os
 from pathlib import Path
 
 from ddsaves import _sally_face_reader as reader
-from ddsaves._common import deck_home, empty, fact, finish, labels, newest, proton_user, select
+from ddsaves._common import deck_home, empty, fact, finish, labels, newest, proton_user, select, ui
 
 APPID = 541570
 NATIVE_DIRS = (".config/unity3d/Steve Gabry/Sally Face",)
@@ -88,13 +88,13 @@ def read(path_or_dir=None):
                 goal_speech_id=state.get("goal_speech_id"), inventory=items, inventory_count=len(items))
     facts = []
     if ep_row:
-        facts.append(fact("flag", "Эпизод" if lang == "ru" else "Episode", f"{episode} · {_t(ep_row, lang)}", id="episode"))
+        facts.append(fact("flag", select(labels()["labels"]["episode"]), f"{episode} · {_t(ep_row, lang)}", id="episode"))
     flags = (parsed.get("profile") or {}).get("linked_variables") or {}
     if flags:
         unlocked = {str(a["var"]) for a in data["achievements"] if flags.get(str(a["var"])) == "1"}
         total = len(data["achievements"])
         prog.update(achievements_unlocked=len(unlocked), achievements_total=total)
-        facts.append(fact("trophy", "Достижения" if lang == "ru" else "Achievements", f"{len(unlocked)} / {total}", id="achievements"))
+        facts.append(fact("trophy", select(labels()["labels"]["achievements"]), f"{len(unlocked)} / {total}", id="achievements"))
         if episode:
             here = [a for a in data["achievements"] if a["episode"] == episode]
             left = [a for a in here if str(a["var"]) not in unlocked]
@@ -108,19 +108,16 @@ def read(path_or_dir=None):
     left = prog.get("episode_achievements_left")
     if episode and left is not None:
         n = len(left)
-        if lang == "ru":
-            label = f"Осталось в эпизоде · {n}" if n else "Эпизод: все достижения"
-        else:
-            label = f"Left this episode · {n}" if n else "Episode: all achievements"
+        label = ui("episode_left", n=n) if n else ui("episode_all_done")
         groups.append(dict(kind="ach", label=label,
                            people=[dict(key=a["api"], name=a["name"], ach_key=a["api"]) for a in left]))
     icons = _item_icons()
     pocket = [dict(key=f"item:{it['id']}", name=(_t(data["items"][str(it["id"])], lang) + (f" ×{it['quantity']}" if it["quantity"] > 1 else "")),
                    icon_rel=icons.get(str(it["id"]))) for it in state["inventory"] if str(it["id"]) in data["items"]]
     if pocket:
-        groups.append(dict(kind="items", label=(f"В кармане · {len(pocket)}" if lang == "ru" else f"In pocket · {len(pocket)}"), people=pocket))
+        groups.append(dict(kind="items", label=ui("in_pocket", n=len(pocket)), people=pocket))
     if groups:
-        row = dict(id="sf_panel", groups=groups, label="Достижения" if lang == "ru" else "Achievements",
+        row = dict(id="sf_panel", groups=groups, label=select(labels()["labels"]["achievements"]),
                    ach_got=prog.get("achievements_unlocked"), ach_total=prog.get("achievements_total"))
         prog["fact_rows"] = [row]
         facts.append(dict(id="sf_panel", groups=groups))
