@@ -201,6 +201,29 @@ def test_news_lazy_loading_and_persistence(browser):
     page.close()
 
 
+def test_news_days_hidden_with_live_steam_wrappers(browser):
+    # Desktop Steam (Dec 2026) wraps a day's events in unclassed <div>/Panel layers and puts an
+    # empty <div> inside the date header; a day of only collapsed news must not leave its date behind.
+    page = mount(browser)
+    page.locator('[data-continue-tidy-pill="news"]').wait_for()
+    page.evaluate("""() => {
+      const day = (id, body) => `<div id="${id}" class="fixture-ev-AppActivityDay"><h4 class="fixture-ev-AppActivityDate">24 Sep<div></div></h4>`
+        + `<div><div class="Panel">${body}</div></div></div>`;
+      document.querySelector('#mixed-day').insertAdjacentHTML('afterend',
+        day('live-news-day', '<div id="live-news" class="fixture-ev-Event Panel"><div class="Panel"><div class="fixture-ev-PartnerEventFeatured">Patch notes</div></div></div>')
+        + day('live-friend-day', '<div id="live-friend" class="fixture-ev-Event Panel"><span>A friend added this game to the wishlist</span></div>'));
+    }""")
+    page.wait_for_function("document.querySelector('#live-news-day')?.getAttribute('data-continue-tidy-empty')==='1'")
+    assert not page.locator('#live-news-day').is_visible()
+    assert page.locator('#live-friend-day').is_visible() and page.locator('#live-friend').is_visible()
+    assert page.locator('#live-friend-day').get_attribute('data-continue-tidy-empty') == '0'
+    page.locator('[data-continue-tidy-pill="news"]').click()
+    page.wait_for_function("document.querySelector('#live-news-day').getAttribute('data-continue-tidy-empty')==='0'")
+    assert page.locator('#live-news').is_visible()
+    assert page._tidy_errors == []
+    page.close()
+
+
 def test_sections_and_master_off_restore(browser):
     page = mount(browser)
     page.locator('.continue-tidy-ach').wait_for()
@@ -738,6 +761,29 @@ def test_icon_bridge_is_bounded_cached_and_never_proxies_arbitrary_urls(monkeypa
     for args in ([True, [url]], [2124490, [url] * 17], [2124490, 'bad'], [2124490], [2124490, [None]]):
         with pytest.raises(ValueError):
             backend.call('get_desktop_achievement_icons', args)
+
+
+@pytest.mark.parametrize('url', [
+    # Shape returned by SteamClient.Apps.GetMyAchievementsForApp in desktop Steam (Dec 2026).
+    'https://shared.steamstatic.com/community_assets/images/apps/2124490/' + 'c' * 40 + '.jpg',
+    'https://shared.fastly.steamstatic.com/community_assets/images/apps/2124490/' + 'c' * 40 + '.jpg',
+    'https://community.fastly.steamstatic.com/steamcommunity/public/images/apps/2124490/' + 'c' * 40 + '.jpg',
+])
+def test_icon_bridge_accepts_live_steam_icon_paths(monkeypatch, url):
+    mod, backend = icon_backend()
+    class Response:
+        status = 200
+        headers = {'Content-Type': 'image/jpeg'}
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def geturl(self): return url
+        def read(self, limit): return b'\xff\xd8\xfffixture'
+    class Opener:
+        def open(self, request, timeout): return Response()
+    monkeypatch.setattr(mod.urllib.request, 'build_opener', lambda handler: Opener())
+    result = backend.call('get_desktop_achievement_icons', [2124490, [url, url.replace('/2124490/', '/999/'),
+                                                              url.replace('/images/apps/', '/images/other/')]])
+    assert list(result) == [url] and result[url].startswith('data:image/jpeg;base64,')
 
 
 def test_icon_bridge_rejects_redirects_html_and_oversized_images(monkeypatch):

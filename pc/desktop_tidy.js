@@ -424,11 +424,19 @@ function installDesktopTidy() {
         if(!partner.some(key=>has(event,C.ev[key])))continue;
         counts.news++;tag(event,'data-continue-tidy-news','1');tag(event,'data-continue-tidy-hidden',settings.desktop_show_news===true?'0':'1');
       }
+      // Live Steam wraps events in unclassed layers, so look through wrappers: a day is empty only when
+      // nothing but its date header and collapsed events carries text or media.
+      const visibleContent=n=>{
+        if(n.nodeType===3)return !!n.textContent.trim();
+        if(n.nodeType!==1 || n.getAttribute('data-continue-tidy-hidden')==='1')return false;
+        if(guard(()=>n.matches(selector(C.ev.AppActivityDate)),false))return false;
+        if(/^(?:IMG|VIDEO|CANVAS|SVG|IFRAME|PICTURE|BUTTON|INPUT|A)$/i.test(n.tagName))return true;
+        return [...n.childNodes].some(visibleContent);
+      };
       for(const day of all(feed,C.ev.AppActivityDay)){
         const children=all(day,C.ev.Event);
-        const unknown=[...day.childNodes].some(n=>n.nodeType===3 ? !!n.textContent.trim() : n.nodeType===1 &&
-          !guard(()=>n.matches(selector(C.ev.AppActivityDate)),false) && !guard(()=>n.matches(selector(C.ev.Event)),false));
-        const empty=!unknown && children.length>0 && children.every(n=>n.getAttribute('data-continue-tidy-hidden')==='1');
+        const unknown=[...day.childNodes].some(visibleContent);
+        const empty=!unknown && children.length>0 && children.every(n=>n.getAttribute('data-continue-tidy-hidden')==='1' || !!n.closest('[data-continue-tidy-hidden="1"]'));
         tag(day,'data-continue-tidy-empty',empty?'1':'0');
       }
     }

@@ -1212,7 +1212,7 @@ class Backend:
                 return (p.scheme == 'https' and not p.username and not p.password and p.port in (None, 443)
                         and (host == 'steamcdn-a.akamaihd.net' or host == 'steamstatic.com' or host.endswith('.steamstatic.com'))
                         and not p.query and not p.fragment
-                        and re.fullmatch(r'/steamcommunity/public/images/apps/' + str(appid) + r'/[0-9a-fA-F]{40}\.(?:jpg|jpeg|png|webp)', p.path))
+                        and re.fullmatch(r'/(?:steamcommunity/public|community_assets)/images/apps/' + str(appid) + r'/[0-9a-fA-F]{40}\.(?:jpg|jpeg|png|webp)', p.path))
             except ValueError:
                 return False
 
