@@ -195,7 +195,9 @@ const afterEnd = idx.slice(idx.indexOf('// I18N_END')).split('\n').filter(l => /
 const sfx = fs.readFileSync(path.join(root, 'pc/bp_suffix.js'), 'utf8');
 const ctl = fs.readFileSync(path.join(root, 'pc/bp_public_controls.js'), 'utf8');
 const dmus = fs.readFileSync(path.join(root, 'plugin/assets/deck_music.js'), 'utf8');
-const pcAssigns = [sfx, ctl].flatMap(s => s.split('\n').filter(l => /^\s*Object\.assign\(I18N/.test(l))).join('\n');
+const dpage = fs.readFileSync(path.join(root, 'pc/desktop_page.js'), 'utf8');
+const ddrv = fs.readFileSync(path.join(root, 'pc/desktop_drives.js'), 'utf8');
+const pcAssigns = [sfx, ctl, ddrv].flatMap(s => s.split('\n').filter(l => /^\s*Object\.assign\(I18N/.test(l))).join('\n');
 const fullCtx = {};
 vm.runInNewContext(i18nChunk + '\n' + afterEnd + '\n' + pcAssigns + '\nthis.I18N = I18N; this.setL = l => { LANGUAGE = l; }; this.t = t;', fullCtx);
 const fullEnKeys = Object.keys(fullCtx.I18N.en).sort();
@@ -213,6 +215,8 @@ const allFiles = [
   ['pc/bp_public_controls.js', ctl],
   ['pc/bp_public_settings.js', pcs],
   ['plugin/assets/deck_music.js', dmus],
+  ['pc/desktop_page.js', dpage],
+  ['pc/desktop_drives.js', ddrv],
 ];
 const literalRe = /\bt\(\s*["']([a-z0-9_.-]+)["']/g;
 for (const [fname, src] of allFiles) {

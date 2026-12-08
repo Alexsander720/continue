@@ -3,14 +3,13 @@
 // Desktop window only; Big Picture filters (gamepad/VR collections) are never touched. Fully undone by dispose().
 
 if (typeof I18N !== "undefined") {
-  const add = (lang, values) => Object.assign(I18N[lang] ||= {}, values);
-  add("en", {"drive_filter": "Library drive filter", "drive_filter_desc": "All / C: / E: buttons in the desktop library show only games installed on one drive.", "drive_all": "All", "drive_tip_all": "Show games from every drive", "drive_tip": "Drive {0}", "drive_free": "{0} free of {1}", "drive_items": "{0} games"});
-  add("ru", {"drive_filter": "Фильтр библиотеки по дискам", "drive_filter_desc": "Кнопки «Все / C: / E:» в обычной библиотеке показывают только игры с одного диска.", "drive_all": "Все", "drive_tip_all": "Показать игры со всех дисков", "drive_tip": "Диск {0}", "drive_free": "свободно {0} из {1}", "drive_items": "игр: {0}"});
-  add("uk", {"drive_filter": "Фільтр бібліотеки за дисками", "drive_filter_desc": "Кнопки «Усі / C: / E:» у звичайній бібліотеці показують лише ігри з одного диска.", "drive_all": "Усі", "drive_tip_all": "Показати ігри з усіх дисків", "drive_tip": "Диск {0}", "drive_free": "вільно {0} з {1}", "drive_items": "ігор: {0}"});
-  add("de", {"drive_filter": "Bibliotheksfilter nach Laufwerk", "drive_filter_desc": "Die Schaltflächen Alle / C: / E: in der Desktop-Bibliothek zeigen nur Spiele eines Laufwerks.", "drive_all": "Alle", "drive_tip_all": "Spiele von allen Laufwerken anzeigen", "drive_tip": "Laufwerk {0}", "drive_free": "{0} von {1} frei", "drive_items": "{0} Spiele"});
-  add("es", {"drive_filter": "Filtro de biblioteca por disco", "drive_filter_desc": "Los botones Todos / C: / E: de la biblioteca de escritorio muestran solo los juegos de un disco.", "drive_all": "Todos", "drive_tip_all": "Mostrar juegos de todos los discos", "drive_tip": "Disco {0}", "drive_free": "{0} libres de {1}", "drive_items": "{0} juegos"});
-  add("pt-br", {"drive_filter": "Filtro da biblioteca por disco", "drive_filter_desc": "Os botões Todos / C: / E: na biblioteca para desktop mostram apenas os jogos de um disco.", "drive_all": "Todos", "drive_tip_all": "Mostrar jogos de todos os discos", "drive_tip": "Disco {0}", "drive_free": "{0} livres de {1}", "drive_items": "{0} jogos"});
-  add("zh-cn", {"drive_filter": "按磁盘筛选游戏库", "drive_filter_desc": "桌面游戏库中的“全部 / C: / E:”按钮只显示安装在某个磁盘上的游戏。", "drive_all": "全部", "drive_tip_all": "显示所有磁盘上的游戏", "drive_tip": "磁盘 {0}", "drive_free": "可用 {0}，共 {1}", "drive_items": "{0} 个游戏"});
+  Object.assign(I18N["en"] ||= {}, {"drive_all": "All", "drive_tip_all": "Show games from every drive", "drive_tip": "Drive {0}", "drive_free": "{0} free of {1}", "drive_items": "{0} games"});
+  Object.assign(I18N["ru"] ||= {}, {"drive_all": "Все", "drive_tip_all": "Показать игры со всех дисков", "drive_tip": "Диск {0}", "drive_free": "свободно {0} из {1}", "drive_items": "игр: {0}"});
+  Object.assign(I18N["uk"] ||= {}, {"drive_all": "Усі", "drive_tip_all": "Показати ігри з усіх дисків", "drive_tip": "Диск {0}", "drive_free": "вільно {0} з {1}", "drive_items": "ігор: {0}"});
+  Object.assign(I18N["de"] ||= {}, {"drive_all": "Alle", "drive_tip_all": "Spiele von allen Laufwerken anzeigen", "drive_tip": "Laufwerk {0}", "drive_free": "{0} von {1} frei", "drive_items": "{0} Spiele"});
+  Object.assign(I18N["es"] ||= {}, {"drive_all": "Todos", "drive_tip_all": "Mostrar juegos de todos los discos", "drive_tip": "Disco {0}", "drive_free": "{0} libres de {1}", "drive_items": "{0} juegos"});
+  Object.assign(I18N["pt-br"] ||= {}, {"drive_all": "Todos", "drive_tip_all": "Mostrar jogos de todos os discos", "drive_tip": "Disco {0}", "drive_free": "{0} livres de {1}", "drive_items": "{0} jogos"});
+  Object.assign(I18N["zh-cn"] ||= {}, {"drive_all": "全部", "drive_tip_all": "显示所有磁盘上的游戏", "drive_tip": "磁盘 {0}", "drive_free": "可用 {0}，共 {1}", "drive_items": "{0} 个游戏"});
 }
 
 const CONTINUE_DRIVE_CSS = `
