@@ -10,6 +10,8 @@ All notable public changes are recorded here. Continue? follows semantic version
 - Add HLTB estimates and installed disk size (click opens the game folder) to the desktop play bar; label the native Play action Continue only when a real resume block is available.
 - Add separate desktop page and desktop video settings, enabled by default, with all new interface text in seven languages.
 - Add an All / C: / E: drive filter to the desktop library shelf header and sidebar, including non-Steam shortcuts and emulator games resolved to the drive that holds the game; hidden with a single drive, separate setting, choice remembered.
+- Harden the desktop page and drive filter: stale responses after quick navigation are dropped, an unplugged drive falls back to All, launch options with `%VARIABLES%`, network paths or several paths resolve correctly, and logos from hosts without image sharing still show.
+- Fix Continue? staying off until Steam restarts when the PC service was stopped and started again with the same version.
 
 ## 0.2.0 — 2026-12-07
 

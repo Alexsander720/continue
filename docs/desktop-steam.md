@@ -25,6 +25,7 @@ Open **PC Settings → Backgrounds**:
 | Desktop Steam game page | On | Shows Continue? on regular desktop Steam game pages. |
 | Desktop hero video | On | Allows the muted video behind the game logo when live backgrounds are enabled and the power and preset allow playback. |
 | Library drive filter | On | Shows drive filter pills when more than one drive is detected. |
+| Tidy game page | Off | Optional compact layout of the rest of the page (see below). |
 
 The switches use their defaults when there is no saved preference. The global **Live backgrounds** switch also controls desktop video.
 
@@ -32,9 +33,13 @@ The switches use their defaults when there is no saved preference. The global **
 
 The hero video is muted and pauses when the game page is hidden or scrolled away. The game uses still artwork when the **Light** preset is selected, the PC is on battery, live backgrounds are disabled, or **Desktop hero video** is off.
 
+## Tidy game page (optional)
+
+Off by default. When switched on, the right column starts with a full-width achievements card: progress, your latest unlock, earned and still-locked icons, and a count of hidden achievements; clicking it opens Steam's achievement list. News, community content, DLC and the review prompt are collapsed behind small buttons next to the page links, and each button remembers whether you opened it. Trading cards fit on one row. Steam's own page elements are only hidden, never removed; switching the setting off brings the native layout back at once.
+
 ## Privacy
 
-Save reading, resume facts, installed-drive discovery and drive filtering run locally. Saves are read-only; Continue? does not upload save contents, progress or library paths. If there is no cached HowLongToBeat estimate, the existing PC service can query Steam Store and HowLongToBeat using the game's Steam App ID and title, then cache the result locally.
+Save reading, resume facts, installed-drive discovery and drive filtering run locally. Saves are read-only; Continue? does not upload save contents, progress or library paths. If there is no cached HowLongToBeat estimate, the existing PC service can query Steam Store and HowLongToBeat using the game's Steam App ID and title, then cache the result locally. With **Tidy game page** on, achievement icons are fetched from Steam's own image servers through the PC service, the same pictures Steam itself shows.
 
 ## Troubleshooting
 
