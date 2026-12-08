@@ -485,7 +485,7 @@ class MediaHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if MediaHandler._is_cross_site_post(self):
-            self._drop_unread_body()
+            MediaHandler._drop_unread_body(self)
             self.send_error(403, 'Cross-site POST rejected')
             return
         if self._card_layout_request(post=True):
@@ -589,7 +589,7 @@ class MediaHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(raw)
             return
-        self._drop_unread_body()
+        MediaHandler._drop_unread_body(self)
         self.send_error(403)
 
     def do_HEAD(self):
