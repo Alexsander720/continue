@@ -129,7 +129,7 @@ The plugin reads saves and never writes them. Its display is based on the last s
 
 The fields below come from the committed golden snapshots. Values that are absent in a fixture are not invented.
 
-Release `v0.2.0` ships **37 built-in save readers + opt-in TEKKEN 8 (Wavu) + Community JSON readers (with 6 starter 7-language templates) + Universal Adaptive Card for EVERY Steam game** (offline achievements, screenshots & clips, Return-Gap & HLTB Story Pace, Resume Notes, per-game card field customization, offline Steam Input controls, live local trophies, encrypted Wi-Fi LAN sync, and an opt-in **PS5-style Seamless Launch Curtain** on Windows).
+Release `v0.2.0` ships **37 built-in save readers + opt-in TEKKEN 8 (Wavu) + Community JSON readers (with 6 starter 7-language templates) + Universal Adaptive Card for EVERY Steam game** (offline achievements, screenshots & clips, HLTB Story Pace, Resume Notes, per-game card field customization, offline Steam Input controls, live local trophies, encrypted Wi-Fi LAN sync, and an opt-in **PS5-style Seamless Launch Curtain** on Windows).
 
 |   | Game | Proven fields shown by the golden snapshots |
 | :-: |---|---|

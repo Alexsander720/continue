@@ -4,7 +4,7 @@ The current release is **v0.2.0** (2026-12-07): `continue-deck-0.2.0.zip` and `c
 
 ## Released in v0.2.0
 
-- **Adaptive Auto-Theming & Universal Iconic Cards (`plugin/py_modules/game_visuals.py`):** every Steam / Non-Steam game gets a WCAG-verified palette, live hero-art accent refinement, offline achievements/screenshots/clips, *"Back after N d / mo"* return-gap context (after 14+ days away), and live HLTB Story Pace (`~11.4 / 18 h (63%)`) on the Play bar.
+- **Adaptive Auto-Theming & Universal Iconic Cards (`plugin/py_modules/game_visuals.py`):** every Steam / Non-Steam game gets a WCAG-verified palette, live hero-art accent refinement, offline achievements/screenshots/clips, and live HLTB Story Pace (`~11.4 / 18 h (63%)`) on the Play bar.
 - **Opt-in PS5-Style Seamless Launch Curtain on Windows (`pc/launch_curtain.py`):** pure-stdlib Win32 layered click-through crossfade from the live game-card frame straight into any launching game window (`OFF` by default).
 - **13 new built-in save readers** (37 total), **Non-Steam PC stores & emulator saves** (`shortcuts.vdf`, `PARAM.SFO`, RPCS3/shadPS4/PPSSPP/PCSX2/Dolphin/RetroArch/Custom), **Live In-Game Trophy Alerts & Gamepad Modal**, **Encrypted 2048-bit DH Wi-Fi LAN Profile Sync**, **1-command verified Steam Deck installer**, **25×–64× GVAS speedup**, and **Windows 11 OneDrive Files On-Demand compatibility** across the entire codebase.
 
