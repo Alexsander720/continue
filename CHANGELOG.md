@@ -17,6 +17,7 @@ All notable public changes are recorded here. Continue? follows semantic version
 - SILENT HILL 2: the ECG pill is labelled Survival Dossier, the panel it opens, instead of repeating Condition next to the health row.
 - SILENT HILL 2 and Sally Face card labels (Condition, Arsenal, In pocket, Strange Photos, Episode, achievements left this episode and others) now follow all seven interface languages instead of falling back to English outside Russian.
 - Sally Face: Steam's achievement count is no longer repeated by a second save-based Achievements chip.
+- Harden the hooks into Steam's own interface on the Deck and the PC: if a Steam update changes what our library, home or game-page patches expect, Steam's element renders as usual and the failure is logged once, instead of breaking Steam's screen.
 
 ## 0.2.0 — 2026-12-07
 

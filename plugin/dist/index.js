@@ -3237,13 +3237,15 @@ function patchAppPage() {
           return children;
         },
       ], (_, ret) => {
-        const container = DFL.findInReactTree(ret, (x) => Array.isArray(x?.props?.children) &&
-          x?.props?.className?.includes(DFL.appDetailsClasses.InnerContainer));
-        if (typeof container !== "object" || !appid) return ret;
-        const old = container.props.children.findIndex(c => String(c?.key || "").startsWith("gamehub-panel"));
-        const panel = h(DeckPanel, { key: "gamehub-panel:" + appid, appid });
-        if (old < 0) container.props.children.splice(1, 0, panel);
-        else if (container.props.children[old]?.props?.appid !== appid) container.props.children.splice(old, 1, panel);
+        try {
+          const container = DFL.findInReactTree(ret, (x) => Array.isArray(x?.props?.children) &&
+            x?.props?.className?.includes(DFL.appDetailsClasses.InnerContainer));
+          if (typeof container !== "object" || !appid) return ret;
+          const old = container.props.children.findIndex(c => String(c?.key || "").startsWith("gamehub-panel"));
+          const panel = h(DeckPanel, { key: "gamehub-panel:" + appid, appid });
+          if (old < 0) container.props.children.splice(1, 0, panel);
+          else if (container.props.children[old]?.props?.appid !== appid) container.props.children.splice(old, 1, panel);
+        } catch (e) { log("app page patch failed", String(e?.stack || e).slice(0, 600)); }   // Steam's page renders without us
         return ret;
       });
       DFL.afterPatch(routeProps, "renderFunc", patchHandler);
@@ -3428,7 +3430,10 @@ function keepJsxLayer(name, handle) {
   const wrap = (fn, record) => function (type, props, key) {
     if (props && props.__ghProbe === name) { st.seen++; return fn.call(this, type, props, key); }
     if (st.active && record === st.current) {
-      const r = handle.call(this, fn, type, props, key);
+      // This hook sees every element Steam renders: a throw here would break Steam's own UI, not just our part.
+      let r;
+      try { r = handle.call(this, fn, type, props, key); }
+      catch (e) { if (!st.failed) { st.failed = true; log("jsx layer " + name + " failed", String(e?.stack || e).slice(0, 600)); } }
       if (r !== undefined) return r;
     }
     return fn.call(this, type, props, key);

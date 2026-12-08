@@ -45,7 +45,19 @@ const prev = b.props; b.props = { appid: 2, children: 'panel' };
 b.componentDidUpdate(prev);
 assert.equal(b.render(), 'panel', 'next game: panel comes back');
 
-// 3. Both mounts go through the boundary.
+// 3. A throwing handler in the jsx layer (it sees every element Steam renders) falls back to Steam's element.
+const jStart = deck.indexOf('function keepJsxLayer(');
+const J = { jsx: (t, p) => ({ t, p }), jsxs: (t, p) => ({ t, p }) }, logs = [];
+const ctx3 = vm.createContext({ window: { SP_JSX: J }, log: (...a) => logs.push(a.join(' ')), activeInterval: () => () => {} });
+vm.runInContext(deck.slice(jStart, deck.indexOf('\n}\n', jStart) + 3), ctx3);
+ctx3.handler = (fn, type, props) => { if (props && props.boom) throw new Error('boom'); return undefined; };
+vm.runInContext('this.undo = keepJsxLayer("probe", handler)', ctx3);
+assert.equal(J.jsx('div', { boom: 1 }).t, 'div', 'Steam element is still created');
+J.jsx('div', { boom: 1 });
+assert.equal(logs.length, 1, 'the failure is logged once');
+ctx3.undo();
+
+// 4. Both mounts go through the boundary.
 assert.match(deck, /h\(ContinueBoundary, \{ key: appid, appid \}, h\(GameHubPanel/);
 assert.match(suffix, /return h\(ContinueBoundary, \{ appid \}, next \? h\(next/);
 console.log(`PASS ${Object.keys(styles).length} style entries (${bare} without hub CSS) render safely; panel boundary recovers`);
