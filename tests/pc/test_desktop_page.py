@@ -1,0 +1,463 @@
+"""Offline desktop adapter contract; never connects to the host Steam/CDP port."""
+from __future__ import annotations
+
+import base64
+import os
+import subprocess
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from test_pc_bundle_playwright_e2e import _load_gamehub, _mini_react_harness_js
+
+ROOT = Path(__file__).resolve().parents[2]
+CARD = {
+    "appid": 2124490, "standalone": True, "progress_state": "ready",
+    "block": {"title": "SOUTH VALE", "sub": "Wood Side Apartments"},
+    "facts": [{"id": "health", "icon": "heart", "label": "Health", "value": "100%"},
+              {"id": "items", "icon": "book", "label": "Items", "value": "3 / 10"}],
+    "universal": {"achievements_total": 43, "achievements_unlocked": 1},
+    "media": {"rec": "media/fixture.webm", "wall": "media/fixture.png",
+              "video_windows": {"media/fixture.webm": {"start": 2, "seconds": 5}}},
+    "bg_mode": "gameplay", "display": {},
+}
+SETTINGS = {"desktop_page": True, "desktop_video": True, "standalone": True,
+            "preset": "balanced", "live_bg": "always"}
+
+
+def bundle(baseline=False):
+    mod = _load_gamehub()
+    cfg = SimpleNamespace(app=ROOT, plugin=ROOT / "plugin", media_url="http://127.0.0.1:18799/")
+    if baseline:
+        # Assemble the original function and original changed adapter inputs without a checkout.
+        import ast
+        source = subprocess.check_output(["git", "show", "9dcf84f:pc/gamehub_bp.py"], cwd=ROOT).decode("utf-8")
+        node = next(n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef) and n.name == "build_bundle")
+        exec(compile(ast.Module(body=[node], type_ignores=[]), "baseline_build", "exec"), mod.__dict__)
+        original = Path.read_text
+        def read(path, *a, **kw):
+            rel = path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else ""
+            if rel in {"pc/bp_prelude.js", "pc/bp_public_controls.js", "pc/bp_public_settings.js", "pc/bp_suffix.js"}:
+                return subprocess.check_output(["git", "show", "9dcf84f:" + rel], cwd=ROOT).decode("utf-8")
+            return original(path, *a, **kw)
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(Path, "read_text", read)
+            source, version = mod.build_bundle(cfg)
+    else:
+        source, version = mod.build_bundle(cfg)
+    instrumentation = """
+window.__dt = {publish: publishPcSettings, text: t, i18n: I18N,
+  language(code) { LANGUAGE=code; languageListeners.forEach(f=>f(code)); },
+  settings() { window.__PW_MOUNT__('bp', PcSettings, {initialSection:'backgrounds'}); },
+  source() { sourceListeners.forEach(f=>f(2124490)); },
+  bp() { window.__PW_MOUNT__('bp', PcPage, {appid:2124490}); }};
+"""
+    return source.rsplit("})();", 1)[0] + instrumentation + "})();", version
+
+
+@pytest.fixture(scope="module")
+def browser():
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(headless=True)
+        yield browser
+        browser.close()
+
+
+@pytest.fixture
+def shots(tmp_path):
+    destination=Path(os.environ.get('CONTINUE_DESKTOP_SHOTS') or tmp_path / 'shots')
+    destination.mkdir(parents=True,exist_ok=True)
+    return destination
+
+
+def mount(browser, card=None, settings=None, desktop=True, gamepad=False, baseline=False, power=None, real_media=None, route=None):
+    page = browser.new_page(viewport={"width": 1440, "height": 900})
+    page.set_default_timeout(2500)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    # No browser request can reach Steam, a live local service, or the internet.
+    def respond(route):
+        if real_media and route.request.url.endswith('.webm'):
+            route.fulfill(status=200, content_type='video/webm', body=real_media,
+                          headers={'Access-Control-Allow-Origin':'*'})
+        else:
+            route.fulfill(status=200, content_type="text/html", body="<html></html>")
+    page.route("**/*", respond)
+    page.goto("https://fixture.invalid/library/app/2124490")
+    page.set_content((ROOT / "tests/pc/desktop_page_fixture.html").read_text(encoding="utf-8"))
+    page.evaluate(_mini_react_harness_js())
+    page.evaluate((ROOT / "tests/pc/desktop_page_fixture.cjs").read_text(encoding="utf-8"),
+                  {"card": CARD if card is None else card, "settings": settings or SETTINGS,
+                   "desktop": desktop, "gamepad": gamepad, "power": power or {"ac": True}, "realMedia": bool(real_media), "route": route})
+    source, _ = bundle(baseline)
+    page.add_script_tag(content=source)
+    page.wait_for_function("window.__dt && window.__ghPC")
+    page.evaluate("() => window.__dt.language('en')")
+    page._desktop_errors = errors
+    return page
+
+
+def hero(page):
+    page.wait_for_selector(".continue-desktop-overlay")
+    return page.locator(".continue-desktop-overlay")
+
+
+def test_desktop_page_hero_facts_and_playbar(browser, shots):
+    page = mount(browser)
+    assert "SOUTH VALE" in hero(page).inner_text()
+    assert "WHERE YOU LEFT OFF" in hero(page).inner_text().upper()
+    assert page.locator(".continue-desktop-fact").count() == 3
+    assert page.locator("#play-label").inner_text() == "Continue"
+    assert "Story ~16 h" in page.locator(".continue-desktop-stats").inner_text()
+    assert "100% ~32 h" in page.locator(".continue-desktop-stats").inner_text()
+    assert "Disk E:" in page.locator(".continue-desktop-stats").inner_text()
+    assert "Story + extras" in page.locator("[data-desktop-stat='story']").get_attribute("title")
+    page.locator("#play").click()
+    assert page.evaluate("window.__played") == 1
+    page.screenshot(path=str(shots / "desktop_sh2_like.png"))
+    assert page._desktop_errors == []
+    page.close()
+
+
+@pytest.mark.parametrize('supported', [True, False], ids=['resume', 'universal'])
+@pytest.mark.parametrize('display,sections,visible', [
+    ({}, {}, True),
+    ({'latest_achievement': False}, {}, False),
+    ({}, {'achievements': False}, False),
+    ({'achievements': False}, {}, True),
+], ids=['enabled', 'latest-hidden', 'section-hidden', 'summary-hidden'])
+def test_desktop_page_latest_achievement_matches_bp(browser, supported, display, sections, visible, shots):
+    achievement = 'Fixture latest milestone'
+    card = {**CARD, 'display': display, 'layout_sections': sections,
+            'universal': {**CARD['universal'], 'last_achievement_name': achievement}, 'media': {}}
+    if not supported:
+        card = {**card, 'block': None, 'facts': []}
+    expected = [achievement] if visible else []
+    results = []
+    for desktop in (False, True):
+        page = mount(browser, card, {**SETTINGS, 'live_bg': 'off'}, desktop=desktop, gamepad=not desktop)
+        try:
+            label = page.evaluate("window.__dt.text('last_achievement')")
+            if desktop:
+                page.wait_for_function('window.__cardReplies > 0')
+                if supported or sections.get('achievements') is not False:
+                    hero(page)
+                else:
+                    assert page.locator('.continue-desktop-overlay').count() == 0
+                if supported:
+                    assert page.locator('.continue-desktop-title').text_content() == card['block']['title']
+                assert page.locator('#play-label').text_content() == ('Continue' if supported else 'Play')
+                values = page.locator('.continue-desktop-fact').evaluate_all("""(nodes, label) =>
+                    nodes.filter(n=>n.querySelector('.continue-desktop-fact-label')?.textContent===label)
+                        .map(n=>n.querySelector('.continue-desktop-fact-value')?.textContent)""", label)
+                if supported and not display and not sections:
+                    page.screenshot(path=str(shots/'desktop_latest_supported.png'))
+            else:
+                page.evaluate('window.__dt.bp()')
+                page.wait_for_selector('.gh-root[data-progress-state="ready"]', state='attached')
+                values = page.locator('.gh-factbar .gh-fact').evaluate_all("""(nodes, label) =>
+                    nodes.filter(n=>n.querySelector('.gh-fl')?.textContent===label)
+                        .map(n=>n.querySelector('.gh-fv')?.textContent)""", label)
+            results.append(values)
+            assert page._desktop_errors == []
+        finally:
+            page.close()
+    assert results[0] == expected, 'assembled BP renderer must establish the expected visibility'
+    assert results[1] == results[0], 'desktop must match assembled BP for the same card'
+
+
+@pytest.mark.parametrize("state", ["no_save", "save_not_found"])
+def test_desktop_page_empty_state_no_resume(browser, state, shots):
+    page = mount(browser, {"progress_state": state, "facts": [], "media": {}, "block": None})
+    assert "save" in hero(page).inner_text().lower()
+    assert page.locator("#play-label").inner_text() == "Play"
+    assert page.locator(".continue-desktop-title").count() == 0
+    page.screenshot(path=str(shots / ("desktop_" + state + ".png")))
+    page.close()
+
+
+@pytest.mark.parametrize("card", [{"progress_state": "unsupported"}, {**CARD, "sfw_hidden": True},
+                                    {**CARD, "adult_game": True}])
+def test_desktop_page_native_for_unsupported_or_sfw(browser, card):
+    page = mount(browser, card, {**SETTINGS, "sfw_mode": True})
+    page.wait_for_timeout(150)
+    assert page.locator(".continue-desktop-overlay").count() == 0
+    assert page.locator("#play-label").inner_text() == "Play"
+    page.close()
+
+
+def test_desktop_page_display_limits_settings_and_dispose(browser):
+    page = mount(browser, {**CARD, "display": {"achievements": False, "description": False}, "layout_max_facts": 1})
+    hero(page)
+    assert page.locator(".continue-desktop-fact").count() == 1
+    page.evaluate("() => window.__dt.publish({...window.__fixture.settings,desktop_page:false})")
+    assert page.locator("[class*='continue-desktop']").count() == 0
+    assert page.locator("#play-label").inner_text() == "Play"
+    assert page.locator("#hero").get_attribute("style") is None
+    page.evaluate("() => window.__dt.publish(window.__fixture.settings)")
+    hero(page)
+    source, _ = bundle()
+    page.add_script_tag(content=source)
+    hero(page)
+    assert page.locator(".continue-desktop-overlay").count() == 1
+    page.evaluate("window.__continueDesktopPage.dispose()")
+    assert page.locator("[class*='continue-desktop']").count() == 0
+    page.evaluate("document.body.append(document.createElement('p'))")
+    page.wait_for_timeout(150)
+    assert page.locator(".continue-desktop-overlay").count() == 0
+    assert page._desktop_errors == []
+    page.close()
+
+
+@pytest.mark.parametrize("desktop,gamepad", [(False, True), (True, True), (False, False)])
+def test_desktop_page_only_explicit_desktop(browser, desktop, gamepad):
+    page = mount(browser, desktop=desktop, gamepad=gamepad)
+    page.wait_for_timeout(150)
+    assert page.locator(".continue-desktop-overlay").count() == 0
+    page.close()
+
+
+def test_desktop_page_bp_dom_identical_to_baseline(browser):
+    doms = []
+    for baseline in (True, False):
+        page = mount(browser, desktop=False, gamepad=True, baseline=baseline)
+        page.evaluate("window.__dt.bp()")
+        page.wait_for_selector(".gh-title")
+        # Compare the entire fixture document, excluding only injected JavaScript text.
+        doms.append(page.evaluate("""() => {
+            const documentCopy=document.documentElement.cloneNode(true);
+            documentCopy.querySelectorAll('script').forEach(node=>node.remove());
+            return documentCopy.outerHTML;
+        }"""))
+        page.close()
+    assert doms[0] == doms[1]
+
+
+@pytest.mark.parametrize("setting", [{"live_bg": "off"}, {"preset": "light"}, {"desktop_video": False}])
+def test_desktop_page_video_disabled_still(browser, setting):
+    page = mount(browser, settings={**SETTINGS, **setting})
+    hero(page)
+    assert page.locator(".continue-desktop-video").count() == 0
+    page.close()
+
+
+def test_desktop_page_video_lifecycle_and_navigation(browser):
+    page = mount(browser)
+    hero(page)
+    page.wait_for_selector(".continue-desktop-video", state="attached")
+    assert page.locator("video").evaluate("v=>v.muted && v.loop && v.crossOrigin==='anonymous'")
+    page.evaluate("window.dispatchEvent(new Event('blur'))")
+    assert page.locator("video").evaluate("v=>v.paused")
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    page.wait_for_function("window.__plays > 0")
+    page.evaluate("() => { window.__hidden=true; document.dispatchEvent(new Event('visibilitychange')); }")
+    assert page.locator("video").evaluate("v=>v.paused")
+    page.evaluate("() => { window.__hidden=false; document.dispatchEvent(new Event('visibilitychange')); window.__intersection(false); }")
+    assert page.locator("video").evaluate("v=>v.paused")
+    page.evaluate("window.__intersection(true)")
+    page.wait_for_function("!document.querySelector('video').paused")
+    assert page.locator("video").evaluate("v=>v.currentTime") == 2
+    assert page.evaluate("() => { window.__oldVideo=document.querySelector('video'); window.__navigate('/library/app/999'); return !document.querySelector('.continue-desktop-overlay'); }")
+    assert page.evaluate("window.__oldVideo.getAttribute('src')") is None
+    page.wait_for_function("document.querySelector('.continue-desktop-title')?.textContent==='NEW GAME'")
+    page.evaluate("window.__navigate('/library/home')")
+    assert page.locator(".continue-desktop-overlay").count() == 0
+    page.close()
+
+
+def test_desktop_page_all_seven_languages(browser):
+    page = mount(browser)
+    hero(page)
+    for language in ["en", "ru", "uk", "de", "es", "pt-br", "zh-cn"]:
+        values = page.evaluate("code => {window.__dt.language(code); return window.__dt.i18n[code];}", language)
+        for key in ["desktop_page", "desktop_page_desc", "desktop_video", "desktop_video_desc", "desktop_story", "desktop_extra", "desktop_complete", "desktop_disk", "desktop_hours"]:
+            assert values.get(key), (language, key)
+    page.close()
+
+
+def test_desktop_page_bundle_hash_and_package(monkeypatch):
+    source, version = bundle()
+    assert "continue-desktop-overlay" in source
+    assert '"desktop_page.js"' in (ROOT / 'tools/build_pc_zip.py').read_text(encoding='utf-8')
+    original=Path.read_text
+    def changed(path,*args,**kwargs):
+        value=original(path,*args,**kwargs)
+        return value+'\n// synthetic hash change\n' if path == ROOT/'pc/desktop_page.js' else value
+    monkeypatch.setattr(Path,'read_text',changed)
+    assert bundle()[1] != version
+
+
+def test_desktop_page_persisted_boolean_settings(tmp_path, monkeypatch):
+    mod = _load_gamehub()
+    app = tmp_path / 'app'
+    app.mkdir()
+    (app / 'RELEASE.json').write_text('{"channel":"public","version":"0.2.0"}', encoding='utf-8')
+    cfg = mod.Config(app, root=tmp_path / "data", steam=tmp_path / "steam")
+    cfg.plugin = ROOT / 'plugin'
+    from ddsaves import _common
+    monkeypatch.setattr(_common, 'steam_libraries', lambda: [])
+    cfg.root.mkdir(parents=True)
+    (cfg.root/'settings.json').write_text('{"trophy_toast_enabled":false,"trophy_sound_enabled":false}', encoding='utf-8', newline='\n')
+    backend = mod.Backend(cfg)
+    try:
+        assert backend.plugin._trophy_watcher is None
+        for key in ["desktop_page", "desktop_video"]:
+            assert backend.call("get_settings", [])[key] is True
+            assert backend.call("set_setting", [key, False])[key] is False
+            assert backend.call("get_settings", [])[key] is False
+            assert backend.call("set_setting", [key, "false"])[key] is False
+    finally:
+        backend.close()
+
+
+def test_desktop_page_identical_poll_preserves_video(browser):
+    page = mount(browser)
+    hero(page)
+    page.wait_for_selector('.continue-desktop-stats')
+    page.evaluate("() => {window.__beforeVideo=document.querySelector('video'); const now=Date.now; Date.now=()=>now()+16000;}")
+    page.wait_for_timeout(1000)
+    assert page.evaluate("window.__beforeVideo===document.querySelector('video')")
+    page.close()
+
+
+def test_desktop_page_native_stats_rerender_preserves_video(browser):
+    page = mount(browser)
+    hero(page)
+    page.wait_for_selector('.continue-desktop-stats')
+    page.evaluate("() => {window.__beforeVideo=document.querySelector('video'); document.querySelector('#stats').replaceChildren(document.createTextNode('Native rerender'));}")
+    page.wait_for_selector('.continue-desktop-stats')
+    assert page.evaluate("window.__beforeVideo===document.querySelector('video')")
+    page.close()
+
+
+def test_desktop_page_structured_facts_trophies_condition(browser):
+    structured = {**CARD, 'facts': [
+        {'groups': [{'label':'Inventory', 'people':[{'name':'Key', 'value':'2', 'icon':'book'}]}]},
+        {'label':'Survivors', 'value':'1 / 2', 'people':[{'name':'Alice','alive':True},{'name':'Bob','alive':False}]},
+    ], 'trophies_summary': {'total':10,'unlocked':3}, 'sh2_dossier': {'health':75}}
+    page = mount(browser, structured)
+    text = hero(page).inner_text()
+    for value in ['Inventory','Key','2','Alice','Bob','Trophies','3 / 10','75%']:
+        assert value.lower() in text.lower()
+    page.close()
+
+
+def test_desktop_page_battery_uses_still_and_video_setting_live(browser):
+    page = mount(browser, power={'ac':False})
+    hero(page)
+    assert page.locator('video').count() == 0
+    page.close()
+    page = mount(browser)
+    hero(page)
+    page.wait_for_selector('video')
+    page.evaluate("window.__dt.publish({...window.__fixture.settings,desktop_video:false})")
+    hero(page)
+    assert page.locator('video').count() == 0
+    assert 'SOUTH VALE' in hero(page).inner_text()
+    page.close()
+
+
+def test_desktop_page_restores_only_owned_state(browser):
+    page = mount(browser)
+    hero(page)
+    page.evaluate("document.querySelector('#hero').style.backgroundColor='rgb(10, 20, 30)'")
+    page.evaluate("window.__dt.publish({...window.__fixture.settings,desktop_page:false})")
+    assert page.locator('#hero').evaluate("n=>n.style.backgroundColor") == 'rgb(10, 20, 30)'
+    assert page.locator('#play-label').inner_text() == 'Play'
+    page.close()
+
+
+def test_desktop_page_pending_sfw_safe_metadata_recovers(browser):
+    page = mount(browser, {**CARD,'sfw_hidden':True,'sfw_pending':True}, {**SETTINGS,'sfw_mode':True})
+    page.wait_for_timeout(100)
+    assert page.locator('.continue-desktop-overlay').count() == 0
+    page.evaluate("card => {window.__fixture.resolvedCard=card;window.__fixture.about={is_adult:false};window.__dt.source();}", CARD)
+    assert 'SOUTH VALE' in hero(page).inner_text()
+    page.evaluate("window.__dt.publish({...window.__fixture.settings,sfw_hidden_appids:[2124490]})")
+    assert page.locator('.continue-desktop-overlay').count() == 0
+    page.close()
+
+
+def test_desktop_page_real_video_decode_and_pause(browser):
+    generator = browser.new_page()
+    encoded = generator.evaluate("""async () => {
+      const canvas=document.createElement('canvas');canvas.width=160;canvas.height=90;
+      const ctx=canvas.getContext('2d'),stream=canvas.captureStream(15),parts=[];
+      const recorder=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp8'});
+      const done=new Promise(resolve=>recorder.onstop=resolve);
+      recorder.ondataavailable=e=>parts.push(e.data);recorder.start();
+      const timer=setInterval(()=>{ctx.fillStyle='#314b60';ctx.fillRect(0,0,160,90);},40);
+      await new Promise(resolve=>setTimeout(resolve,400));recorder.stop();await done;
+      clearInterval(timer);stream.getTracks().forEach(track=>track.stop());
+      return await new Promise(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.readAsDataURL(new Blob(parts,{type:'video/webm'}));});
+    }""")
+    generator.close()
+    card = {**CARD, 'media': {'rec':'media/fixture.webm'}}
+    page = mount(browser, card, real_media=base64.b64decode(encoded))
+    hero(page)
+    page.wait_for_function("document.querySelector('video')?.readyState>=2 && !document.querySelector('video').paused")
+    assert page.locator('video').evaluate("v=>v.videoWidth===160 && v.muted && v.volume===0 && v.classList.contains('is-playing')")
+    page.evaluate("window.dispatchEvent(new Event('blur'))")
+    assert page.locator('video').evaluate('v=>v.paused')
+    page.evaluate("window.__navigate('/library/home')")
+    assert page.locator('video').count() == 0
+    assert page._desktop_errors == []
+    page.close()
+
+
+def test_desktop_page_missing_anchor_is_quiet_and_recovers(browser):
+    page = mount(browser)
+    hero(page)
+    messages=[]
+    page.on('console',lambda m: messages.append(m.text))
+    page.evaluate("() => {window.__savedHero=document.querySelector('#hero');window.__savedHero.remove();}")
+    page.wait_for_timeout(200)
+    assert page.locator('.continue-desktop-overlay').count() == 0
+    page.evaluate("document.querySelector('main').prepend(window.__savedHero)")
+    hero(page)
+    assert sum('anchors-unavailable' in message for message in messages) <= 1
+    assert page._desktop_errors == []
+    page.close()
+
+
+def test_desktop_page_locale_and_native_button_state(browser):
+    page = mount(browser)
+    hero(page)
+    page.wait_for_selector('.continue-desktop-stats')
+    page.evaluate("() => {window.__fixture.hltb={main:16.5,complete:32.5};window.__dt.language('de');}")
+    page.wait_for_function("document.querySelector('.continue-desktop-stats')?.textContent.includes('16,5')")
+    page.evaluate("document.querySelector('#play-label').textContent='Stop'")
+    page.wait_for_timeout(100)
+    assert page.locator('#play-label').inner_text() == 'Stop'
+    page.evaluate("window.__dt.publish({...window.__fixture.settings,desktop_page:false})")
+    assert page.locator('#play-label').inner_text() == 'Stop'
+    page.close()
+
+
+def test_desktop_page_selection_fallback_and_native_achievements(browser):
+    page = mount(browser, route='/library')
+    hero(page)
+    page.evaluate("() => {window.appDetailsStore.GetAchievements=()=>({nTotal:43,nAchieved:0});document.body.append(document.createElement('i'));}")
+    page.wait_for_function("document.querySelector('.continue-desktop-facts')?.textContent.includes('0 / 43')")
+    page.close()
+
+
+def test_desktop_page_dark_native_logo_and_settings_ui(browser):
+    page = mount(browser)
+    hero(page)
+    page.evaluate("""() => {
+      const canvas=document.createElement('canvas');canvas.width=100;canvas.height=30;
+      const ctx=canvas.getContext('2d');ctx.fillStyle='#111';ctx.fillRect(0,0,100,30);
+      const image=new Image();image.src=canvas.toDataURL();image.id='native-logo';
+      document.querySelector('#logo').replaceChildren(image);
+      window.__dt.settings();
+    }""")
+    page.wait_for_selector('#native-logo.continue-desktop-dark-logo')
+    page.wait_for_function("document.querySelector('#bp').textContent.includes('Desktop Steam game page')")
+    assert 'Desktop hero video' in page.locator('#bp').inner_text()
+    page.evaluate("window.__dt.publish({...window.__fixture.settings,desktop_page:false})")
+    assert page.locator('#native-logo').get_attribute('class') in (None, '')
+    assert page._desktop_errors == []
+    page.close()

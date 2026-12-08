@@ -36,6 +36,7 @@ const __ghBoot = (() => {
   const showModalRaw = findExport(e => typeof e == "function" && !e.prototype?.setState && /bHideMainWindowForPopouts/.test(src(e)) && /fnOnClose/.test(src(e)));
   const ModalRoot = findExport(e => typeof e == "function" && /Either closeModal or onCancel/.test(src(e)));
   return {
+    cls, // Desktop adapter uses the same discovered CSS modules, never hashed selectors.
     glyphFind,
     DFL: {
       playSectionClasses: cls(m => m.PlayBarDetailLabel),

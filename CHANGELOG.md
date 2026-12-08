@@ -2,6 +2,13 @@
 
 All notable public changes are recorded here. Continue? follows semantic versioning once the public alpha starts.
 
+## Unreleased
+
+- Show resume locations, visible card facts and honest empty states below the native logo in regular desktop Steam library game pages.
+- Play existing muted card video behind the desktop hero, with still artwork for Light mode, battery power or disabled live backgrounds and playback paused outside the visible focused hero.
+- Add HLTB estimates and installed disk size to the desktop play bar; label the native Play action Continue only when a real resume block is available.
+- Add separate desktop page and desktop video settings, enabled by default, with all new interface text in seven languages.
+
 ## 0.2.0 — 2026-12-07
 
 Major Steam Deck and Windows Big Picture release (`continue-deck-0.2.0.zip` and `continue-pc-0.2.0.zip`, each with SHA-256 checksums).

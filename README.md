@@ -14,6 +14,8 @@
 
 - Customize card fields per game: hide or reorder details and sections, and add your own chips and counters.
 
+**Desktop Steam (Unreleased):** Continue? also adds your resume location and visible card facts below the native logo on the regular library game page, with HLTB estimates and disk size in the play bar. Existing PC installations need no extra setup. Desktop page and muted hero video have separate settings; Light mode, battery power and disabled live backgrounds keep still artwork. Games without honest card data keep their native page.
+
 Continue? turns every Steam game page on **Steam Deck** (Decky Loader) and **Windows/Linux Big Picture** into a live title screen: **37 built-in save readers** plus **Adaptive Auto-Theming**, **Universal Iconic Fact Cards** (offline achievements, next achievement progress, screenshots, Game Recording clips, resume notes, and Steam Input controls), **Non-Steam / emulator support with live local trophies**, and **encrypted PC ↔ Deck Wi-Fi sync** work across your entire library offline.
 
 [Install on Steam Deck](docs/install-deck.md) · [Install on Windows PC](docs/install-pc.md) · [Linux Desktop (experimental)](docs/install-linux.md) · [Quick install](docs/quick-install.md) · [Latest release (`v0.2.0`)](https://github.com/Alexsander720/continue/releases/latest) · [Interactive site demo](https://alexsander720.github.io/continue/)

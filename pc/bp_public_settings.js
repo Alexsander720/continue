@@ -283,6 +283,8 @@ function PcSettings({closeModal, initialSection='start', initialScope='global'})
     h('div',{className:'cps-choices'},B(psText(scope==='game'?'inherit':'reset'),()=>run(async()=>{await call('reset_card_preferences',scope==='game'?appid:null);await publishPcSettings(await call('get_settings'));}))));
   else if(section==='backgrounds')content=h(React.Fragment,null,h('h2',null,psText('backgrounds')),
     toggle(psText('live'),s.live_bg!=='off',v=>update('live_bg',v?'always':'off'),psText('live_detail')),
+    toggle(t('desktop_page'),s.desktop_page!==false,v=>update('desktop_page',v),t('desktop_page_desc')),
+    toggle(t('desktop_video'),s.desktop_video!==false,v=>update('desktop_video',v),t('desktop_video_desc'),s.desktop_page===false||s.live_bg==='off'),
     toggle(psText('home_video'),s.home_live!==false,v=>update('home_live',v),psText('home_video_detail'),s.live_bg==='off'),
     toggle(psText('launch_curtain'),s.launch_curtain===true,v=>update('launch_curtain',v),psText('launch_curtain_detail')),
     s.launch_curtain===true?h('div',{className:'cps-choices'},B(psText('launch_curtain_test'),()=>run(async()=>{const r=await call('test_launch_curtain',name||'Continue?');if(r?.ok)setNotice(psText('launch_curtain_tested'));return r;}))):null,

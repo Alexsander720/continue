@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PC_ALLOWLIST = (
     "bp_prelude.js",
     "bp_suffix.js",
+    "desktop_page.js",
     "gamehub_bp.py",
     "collect_save.py", "sync_profile.py", "install_linux.sh",
     "hltb_stdlib.py",

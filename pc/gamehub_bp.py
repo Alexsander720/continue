@@ -761,9 +761,10 @@ def build_bundle(config):
     controls = controls.replace('__PC_CONTROLLER_GLYPHS__', json.dumps(controller_glyphs))
     controls = controls.replace('__PC_ICON_NAMES__', json.dumps(sorted(file.stem for file in (config.plugin / 'assets/icons').glob('*.svg'))))
     suffix = (here / 'bp_suffix.js').read_text(encoding='utf-8')
-    version = hashlib.sha256((prelude + body + controls + settings_ui + suffix).encode()).hexdigest()[:12]
+    desktop = (here / 'desktop_page.js').read_text(encoding='utf-8')
+    version = hashlib.sha256((prelude + body + controls + settings_ui + suffix + desktop).encode()).hexdigest()[:12]
     suffix = suffix.replace('__GH_VER__', json.dumps(version))
-    return '(() => {\n' + prelude + '\n' + body + '\n' + controls + '\n' + settings_ui + '\n' + suffix + '\n})();', version
+    return '(() => {\n' + prelude + '\n' + body + '\n' + controls + '\n' + settings_ui + '\n' + suffix + '\n' + desktop + '\n})();', version
 
 
 class Backend:
