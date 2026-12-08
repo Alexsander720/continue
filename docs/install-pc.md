@@ -6,6 +6,8 @@ This guide covers the Windows Steam Big Picture package (`continue-pc-0.2.0.zip`
 The installer and runtime code are present in the repository under `pc/`. The package has passed real-Steam checks on Windows 11 x64 on the owner's PC and in automated tests, while acceptance on clean Windows 10, ARM64, and with diverse antivirus suites is ongoing.
 On 2026-10-13, installation, repair, a game card, native library tabs, settings, refusal and removal were also checked with real Steam Big Picture on Windows 11 x64, with Python and Steam debugging already available. A clean account without Python, Windows 10 and ARM64 are experimental; physical controller use is still pending. Treat this package as an alpha and close games before restarting Steam.
 
+The desktop Steam game page in v0.3.0 will work automatically after the normal PC install; no extra setup is needed.
+
 Requirements: Windows 10 or 11, Steam installed for the current Windows user, and Steam Big Picture. Administrator
 rights are neither requested nor needed. Continue? uses only Python's standard library. If Python 3.10 or newer with
 `pythonw.exe` is unavailable, setup downloads a pinned, publisher-signed embeddable Python package from python.org,
