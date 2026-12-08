@@ -28,7 +28,7 @@ config => {
   window.__apps = apps;
   const folders = config.folders || [
     {strDriveName: 'C:', strFolderPath: 'C:\\Program Files (x86)\\Steam', strUserLabel: '', nFreeSpace: 600 * 1024 ** 3, nCapacity: 1900 * 1024 ** 3, vecApps: [{nAppID: 10}]},
-    {strDriveName: 'E:', strFolderPath: 'E:\\SteamLibrary', strUserLabel: 'Games', nFreeSpace: 20 * 1024 ** 3, nCapacity: 3700 * 1024 ** 3, vecApps: [{nAppID: 20}, {nAppID: 30}]},
+    {strDriveName: 'E:', strFolderPath: 'E:\\Games\\Steam', strUserLabel: 'Games', nFreeSpace: 20 * 1024 ** 3, nCapacity: 3700 * 1024 ** 3, vecApps: [{nAppID: 20}, {nAppID: 30}]},
   ];
   window.uiStore = {m_currentAppFilter: filters.current, m_collectionsAppFilterGamepad: filters.gamepad, m_collectionsAppFilterVR: filters.vr};
   window.collectionStore = {allGamesCollection: {visibleApps: apps}, allAppsCollection: {visibleApps: apps}, userCollections: [{m_filter: filters.collection}]};

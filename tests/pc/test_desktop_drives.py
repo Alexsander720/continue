@@ -58,7 +58,7 @@ def test_drive_filter_renders_counts_and_filters_desktop_only(browser, shots):
     assert page.evaluate("document.querySelector('.continue-drv-shelf').previousElementSibling.className") == "w2"
     assert page.evaluate("document.querySelector('.continue-drv-sidebar').previousElementSibling.className") == "search"
     tip = page.locator(".continue-drv-shelf [data-drive='E:']").get_attribute("title")
-    assert "Drive E: (Games)" in tip and "E:\\SteamLibrary" in tip and "free of" in tip and "3 games" in tip
+    assert "Drive E: (Games)" in tip and "E:\\Games\\Steam" in tip and "free of" in tip and "3 games" in tip
     assert matches(page) == [True] * 5
 
     page.locator(".continue-drv-shelf [data-drive='E:']").click()
@@ -187,7 +187,7 @@ def test_backend_get_drive_filter_and_desktop_drive_setting(tmp_path, monkeypatc
         '"libraryfolders"\n{\n "0" { "path" "C:\\\\Steam" }\n "1" { "path" "F:\\\\SteamLibrary" }\n}\n', encoding="utf-8")
     (steam / "userdata" / "123" / "config").mkdir(parents=True)
     (steam / "userdata" / "123" / "config" / "shortcuts.vdf").write_bytes(_bvdf_shortcuts([
-        {"appid": 0x80000001, "AppName": "Odyssey", "Exe": '"C:\\Emu\\eden.exe"', "StartDir": '"C:\\Emu"',
+        {"appid": 0x80000001, "AppName": "Odyssey", "Exe": '"C:\\Emu\\emu.exe"', "StartDir": '"C:\\Emu"',
          "LaunchOptions": '-g "E:\\Games\\Switch\\Odyssey.nsp"'},
     ]))
     cfg = mod.Config(app, root=tmp_path / "data", steam=steam)

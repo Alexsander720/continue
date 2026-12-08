@@ -39,7 +39,7 @@ class ResolveShortcutDriveTests(unittest.TestCase):
         self.assertEqual(public_drives.resolve_shortcut_drive(sc), "D:")
 
     def test_emulator_game_file_in_launch_options_wins_over_exe(self):
-        sc = {"exe": '"C:\\Emu\\eden\\eden.exe"', "startdir": '"C:\\Emu\\eden"',
+        sc = {"exe": '"C:\\Emu\\console\\emu.exe"', "startdir": '"C:\\Emu\\console"',
               "launch_options": '-f -g "E:\\Games\\Switch\\Odyssey [0100000000010000].nsp"'}
         self.assertEqual(public_drives.resolve_shortcut_drive(sc), "E:")
 
@@ -74,7 +74,7 @@ class ResolveShortcutDriveTests(unittest.TestCase):
 
     def test_appdata_paths_are_not_games(self):
         sc = {"exe": "C:\\Python\\pythonw.exe", "startdir": "",
-              "launch_options": '"C:\\Users\\x\\AppData\\Local\\launcher\\a.exe"'}
+              "launch_options": '"D:\\Profiles\\x\\AppData\\Local\\launcher\\a.exe"'}
         self.assertEqual(public_drives.resolve_shortcut_drive(sc), "C:")
 
     def test_garbage_never_raises(self):

@@ -108,8 +108,9 @@ def resolve_shortcut_drive(shortcut: dict[str, Any]) -> Optional[str]:
                     return drv
         if dir_drive:
             return dir_drive
-        for drv, _full in _game_paths(opts):
-            return drv
+        for drv, full in _game_paths(opts):
+            if not NOT_GAME_RE.search(full):
+                return drv
     return exe_drive or dir_drive
 
 
