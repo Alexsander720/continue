@@ -4,6 +4,7 @@ All notable public changes are recorded here. Continue? follows semantic version
 
 ## Unreleased
 
+- Add an opt-in desktop Tidy game page: full-row achievements, collapsible news/community/DLC/review pills and compact trading cards, with all text in seven languages and native restoration when disabled.
 - Show resume locations, visible card facts and honest empty states below the native logo in regular desktop Steam library game pages, with an accent colour sampled from the cover art, a readable fallback for dark logos, and the latest achievement left to Steam's own panel.
 - Play existing muted card video behind the desktop hero, with still artwork for Light mode, battery power or disabled live backgrounds and playback paused outside the visible focused hero.
 - Add HLTB estimates and installed disk size (click opens the game folder) to the desktop play bar; label the native Play action Continue only when a real resume block is available.
