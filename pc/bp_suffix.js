@@ -251,7 +251,7 @@ const __ghSwap = new Set();
 function PcPage({ appid }) {
   const [next, setNext] = useState(null);
   useEffect(() => { const update = page => setNext(() => page); __ghSwap.add(update); return () => __ghSwap.delete(update); }, []);
-  return next ? h(next, { appid }) : h(PcPageInner, { appid });
+  return h(ContinueBoundary, { appid }, next ? h(next, { appid }) : h(PcPageInner, { appid }));
 }
 const PC_PLAY_LABELS = new Set(['Play', 'Играть', 'Грати', 'Spielen', 'Jugar', 'Jogar', '开始游戏']);
 const __ghContinue = new Set(), __pcOriginalLabels = new Map();

@@ -102,6 +102,7 @@ fitBar = function (bar, width) {
 };
 
 function translateHubTheme(cls, css, winH) {
+  if (typeof cls !== "string" || !cls || typeof css !== "string") return "";   // accent/rail-only entries carry no hub CSS
   const ab = DFL.appActionButtonClasses;
   const btn = `.${ab.PlayButtonContainer} .${ab.ButtonChild}`, btnText = `${btn} .${ab.ButtonText}`;
   const remPanel = 13.33 * 534 / 720, remSteam = 13.33 * winH / 720;
@@ -213,7 +214,8 @@ function hero4k(src) {
   probe(12); return null;
 }
 function useHubThemeCss(appid, anchorRef, winH) {
-  const theme = PC_GAME_STYLES[String(appid)];
+  const entry = PC_GAME_STYLES[String(appid)];
+  const theme = entry && typeof entry.cls === 'string' && entry.cls && typeof entry.css === 'string' ? entry : null;
   useEffect(() => {
     const root = anchorRef.current?.ownerDocument?.documentElement;
     if (!theme || !root) return;

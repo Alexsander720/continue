@@ -2803,7 +2803,7 @@ function Sh2EcgPill({ dossier }) {
         onKeyDown: e => { if (e.key === "Enter" || e.key === " ") setOpen(true); } },
       h(Sh2EcgSvg, { hp: dossier?.health }),
       h("div", null,
-        h("div", { className: "gh-fl" }, t("sh2_condition_label")),
+        h("div", { className: "gh-fl" }, t("sh2_dossier_label")),   // the card already shows "Condition" for health; this pill opens the dossier
         h("div", { className: "gh-fv", style: { color: vm.color, fontWeight: 600 } },
           dossier?.health != null ? dossier.health + "% · " + t(vm.key) : t(vm.key))
       )
@@ -3193,6 +3193,16 @@ function watchHero(styleEl, win, onChange) {
     for (const t of timers) win.clearTimeout(t);
   };
 }
+// A failure inside our panel must never take Steam's game page down: Steam's own error boundary would replace the
+// whole page with "Something went wrong" and keep it there until Refresh, even on other games.
+const ContinueBoundary = typeof React.Component !== "function" ? ({ children }) => children : class extends React.Component {
+  constructor(props) { super(props); this.state = { failed: false }; }
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error) { log("panel error", String(error?.stack || error).slice(0, 800)); }
+  componentDidUpdate(prev) { if (this.state.failed && prev.appid !== this.props.appid) this.setState({ failed: false }); }
+  render() { return this.state.failed ? null : this.props.children; }
+};
+
 function DeckPanel({ appid }) {
   const ref = useRef(null);
   const [g, setG] = useState(null);
@@ -3210,7 +3220,7 @@ function DeckPanel({ appid }) {
   if (g && g.barBottom !== PLAY_BAR + BAR_GAP) parts.push(`.gh-factbar,.gh-shot{bottom:${g.barBottom}px!important}`);
   if (g && g.s !== 1) parts.push(HUB_LOOK_CSS);
   const css = parts.join("");
-  return h(React.Fragment, null, h("style", { ref }, css), g ? h(GameHubPanel, { key: appid, appid }) : null);
+  return h(React.Fragment, null, h("style", { ref }, css), g ? h(ContinueBoundary, { key: appid, appid }, h(GameHubPanel, { appid })) : null);
 }
 
 function patchAppPage() {
