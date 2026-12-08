@@ -219,7 +219,7 @@ function installDesktopPage() {
 .continue-desktop-overlay{position:absolute;left:28px;right:28px;bottom:18px;z-index:4;color:#f2f4f6;pointer-events:none;text-shadow:0 2px 6px #000;line-height:1.25}
 .continue-desktop-kicker{font-size:10px;font-weight:700;letter-spacing:.17em;text-transform:uppercase;color:#c7d2de;margin-bottom:3px}
 .continue-desktop-title{font:700 clamp(20px,2.3vw,34px)/1.1 Georgia,serif;max-width:85%;overflow-wrap:anywhere}
-.continue-desktop-subtitle{font:italic 16px/1.3 Georgia,serif;margin-top:3px;color:#d6dee5}
+.continue-desktop-subtitle{font-style:italic;font-size:15px;line-height:1.3;margin-top:3px;color:#d6dee5}
 .continue-desktop-detail,.continue-desktop-note,.continue-desktop-empty{font-size:14px;max-width:720px;margin-top:6px;white-space:pre-wrap}
 .continue-desktop-facts{display:flex;gap:22px;flex-wrap:wrap;margin-top:12px}
 .continue-desktop-fact{display:flex;gap:8px;align-items:center;max-width:260px}

@@ -8,6 +8,7 @@ All notable public changes are recorded here. Continue? follows semantic version
 - Play existing muted card video behind the desktop hero, with still artwork for Light mode, battery power or disabled live backgrounds and playback paused outside the visible focused hero.
 - Add HLTB estimates and installed disk size to the desktop play bar; label the native Play action Continue only when a real resume block is available.
 - Add separate desktop page and desktop video settings, enabled by default, with all new interface text in seven languages.
+- Add an All / C: / E: drive filter to the desktop library shelf header and sidebar, including non-Steam shortcuts and emulator games resolved to the drive that holds the game; hidden with a single drive, separate setting, choice remembered.
 
 ## 0.2.0 — 2026-12-07
 

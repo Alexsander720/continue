@@ -761,14 +761,14 @@ def build_bundle(config):
     controls = controls.replace('__PC_CONTROLLER_GLYPHS__', json.dumps(controller_glyphs))
     controls = controls.replace('__PC_ICON_NAMES__', json.dumps(sorted(file.stem for file in (config.plugin / 'assets/icons').glob('*.svg'))))
     suffix = (here / 'bp_suffix.js').read_text(encoding='utf-8')
-    desktop = (here / 'desktop_page.js').read_text(encoding='utf-8')
+    desktop = (here / 'desktop_page.js').read_text(encoding='utf-8') + chr(10) + (here / 'desktop_drives.js').read_text(encoding='utf-8')
     version = hashlib.sha256((prelude + body + controls + settings_ui + suffix + desktop).encode()).hexdigest()[:12]
     suffix = suffix.replace('__GH_VER__', json.dumps(version))
     return '(() => {\n' + prelude + '\n' + body + '\n' + controls + '\n' + settings_ui + '\n' + suffix + '\n' + desktop + '\n})();', version
 
 
 class Backend:
-    PUBLIC = {'get_card_layout', 'set_card_layout', 'reset_card_layout', 'apply_card_layout_preset', 'get_card', 'get_about', 'get_hltb', 'get_settings', 'set_setting', 'set_game_bg', 'get_power',
+    PUBLIC = {'get_card_layout', 'set_card_layout', 'reset_card_layout', 'apply_card_layout_preset', 'get_card', 'get_about', 'get_hltb', 'get_settings', 'set_setting', 'set_game_bg', 'get_power', 'get_drive_filter',
               'get_aliases', 'get_music_map', 'get_music_files', 'get_status', 'set_lang', 'get_media_status',
               'set_game_source', 'refresh_media', 'set_media_context', 'clear_media_cache', 'install_ytdlp',
               'check_update', 'apply_pc_update', 'pc_update_status', 'preview_tester_report', 'save_tester_report', 'ensure_blank_movie', 'get_protondb', 'get_theme',
@@ -1193,6 +1193,10 @@ class Backend:
     def call(self, method, args, internal=False):
         if not isinstance(args, list) or len(args) > 8 or (not internal and method not in self.PUBLIC):
             raise ValueError('Unknown public method or invalid arguments')
+        if method == 'get_drive_filter':
+            if args:
+                raise ValueError('get_drive_filter takes no arguments')
+            return self.drive_filter_data()
         if method in ('apply_pc_update', 'pc_update_status'):
             if args:
                 raise ValueError('Update methods take no arguments')
@@ -1245,6 +1249,26 @@ class Backend:
             except concurrent.futures.TimeoutError:
                 future.cancel()
                 raise
+
+    def drive_filter_data(self):
+        """Read-only drive letters for the desktop library drive filter (shortcut appid -> drive, drive space).
+
+        No paths leave this method. Cached for 30 s: shortcuts.vdf parsing and disk_usage are cheap but polled."""
+        now = time.monotonic()
+        cached = getattr(self, '_drive_filter_cache', None)
+        if cached and now - cached[0] < 30:
+            return cached[1]
+        import non_steam_resolver
+        import public_drives
+        steam = Path(self.config.steam) if self.config.steam else None
+        try:
+            shortcuts = non_steam_resolver.list_shortcuts([steam / 'userdata']) if steam else []
+        except Exception:
+            shortcuts = []
+        data = public_drives.get_drive_filter_data(steam, shortcuts)
+        json.dumps(data, allow_nan=False)
+        self._drive_filter_cache = (now, data)
+        return data
 
     def apply_pc_update(self):
         """Explicit RPC only. Preparation is polled so a slow download cannot time out the UI."""

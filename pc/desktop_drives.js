@@ -1,0 +1,393 @@
+// Desktop Steam library drive filter: "All / C: / E:" pills in the first shelf header and under the sidebar search.
+// Works at the AppFilter level (Steam's own MobX filter), never edits game tiles or Steam Cloud collections.
+// Desktop window only; Big Picture filters (gamepad/VR collections) are never touched. Fully undone by dispose().
+
+if (typeof I18N !== "undefined") {
+  const add = (lang, values) => Object.assign(I18N[lang] ||= {}, values);
+  add("en", {"drive_filter": "Library drive filter", "drive_filter_desc": "All / C: / E: buttons in the desktop library show only games installed on one drive.", "drive_all": "All", "drive_tip_all": "Show games from every drive", "drive_tip": "Drive {0}", "drive_free": "{0} free of {1}", "drive_items": "{0} games"});
+  add("ru", {"drive_filter": "Фильтр библиотеки по дискам", "drive_filter_desc": "Кнопки «Все / C: / E:» в обычной библиотеке показывают только игры с одного диска.", "drive_all": "Все", "drive_tip_all": "Показать игры со всех дисков", "drive_tip": "Диск {0}", "drive_free": "свободно {0} из {1}", "drive_items": "игр: {0}"});
+  add("uk", {"drive_filter": "Фільтр бібліотеки за дисками", "drive_filter_desc": "Кнопки «Усі / C: / E:» у звичайній бібліотеці показують лише ігри з одного диска.", "drive_all": "Усі", "drive_tip_all": "Показати ігри з усіх дисків", "drive_tip": "Диск {0}", "drive_free": "вільно {0} з {1}", "drive_items": "ігор: {0}"});
+  add("de", {"drive_filter": "Bibliotheksfilter nach Laufwerk", "drive_filter_desc": "Die Schaltflächen Alle / C: / E: in der Desktop-Bibliothek zeigen nur Spiele eines Laufwerks.", "drive_all": "Alle", "drive_tip_all": "Spiele von allen Laufwerken anzeigen", "drive_tip": "Laufwerk {0}", "drive_free": "{0} von {1} frei", "drive_items": "{0} Spiele"});
+  add("es", {"drive_filter": "Filtro de biblioteca por disco", "drive_filter_desc": "Los botones Todos / C: / E: de la biblioteca de escritorio muestran solo los juegos de un disco.", "drive_all": "Todos", "drive_tip_all": "Mostrar juegos de todos los discos", "drive_tip": "Disco {0}", "drive_free": "{0} libres de {1}", "drive_items": "{0} juegos"});
+  add("pt-br", {"drive_filter": "Filtro da biblioteca por disco", "drive_filter_desc": "Os botões Todos / C: / E: na biblioteca para desktop mostram apenas os jogos de um disco.", "drive_all": "Todos", "drive_tip_all": "Mostrar jogos de todos os discos", "drive_tip": "Disco {0}", "drive_free": "{0} livres de {1}", "drive_items": "{0} jogos"});
+  add("zh-cn", {"drive_filter": "按磁盘筛选游戏库", "drive_filter_desc": "桌面游戏库中的“全部 / C: / E:”按钮只显示安装在某个磁盘上的游戏。", "drive_all": "全部", "drive_tip_all": "显示所有磁盘上的游戏", "drive_tip": "磁盘 {0}", "drive_free": "可用 {0}，共 {1}", "drive_items": "{0} 个游戏"});
+}
+
+const CONTINUE_DRIVE_CSS = `
+.continue-drv-shelf{display:inline-flex;align-items:center;gap:7px;margin-left:16px;margin-right:12px;flex:0 0 auto;height:22px;user-select:none}
+.continue-drv-lbl{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:#8b929a;white-space:nowrap}
+.continue-drv-lbl svg{width:12px;height:12px;opacity:.78;flex:none}
+.continue-drv-pills{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:3px;background:rgba(14,20,27,.62);border:1px solid rgba(255,255,255,.08);box-sizing:border-box}
+.continue-drv-btn{appearance:none;border:none;outline:none;margin:0;padding:0 8px;height:18px;border-radius:2px;display:inline-flex;align-items:center;justify-content:center;gap:4px;font-family:inherit;font-size:11.5px;font-weight:500;line-height:1;color:#aeb5bc;background:transparent;cursor:pointer;white-space:nowrap;transition:background .12s ease,color .12s ease,box-shadow .12s ease}
+.continue-drv-btn:hover,.continue-drv-btn:focus-visible{background:rgba(255,255,255,.10);color:#fff}
+.continue-drv-btn.is-all.is-active{background:rgba(103,193,245,.18);color:#e2f3ff;box-shadow:inset 0 0 0 1px rgba(103,193,245,.32)}
+.continue-drv-btn.is-drive.is-active{background:linear-gradient(90deg,#1a9fff 0%,#0b86e3 100%);color:#fff;font-weight:600;box-shadow:0 1px 6px rgba(26,159,255,.38)}
+.continue-drv-cnt{font-size:10.5px;font-weight:500;opacity:.68;font-variant-numeric:tabular-nums}
+.continue-drv-btn.is-active .continue-drv-cnt{opacity:.92}
+.continue-drv-sidebar{display:flex;align-items:center;gap:2px;margin:0 6px 6px 6px;padding:2px;border-radius:3px;background:rgba(14,20,27,.58);border:1px solid rgba(255,255,255,.07);box-sizing:border-box;user-select:none;flex:0 0 auto}
+.continue-drv-sidebar .continue-drv-btn{flex:1 1 0;min-width:0;height:21px;padding:0 5px}
+`;
+
+function installDesktopDriveFilter() {
+  const UI = 'data-continue-drive-ui';
+  let disposed = false, active = null, saved = '', patch = null, timer = null, renderTimer = 0;
+  let observedDoc = null, observer = null, folderReg = null, refreshing = false, refreshedAt = 0;
+  let steamAppDrive = new Map(), steamDrives = new Set(), folderMeta = new Map();
+  let shortcutDrives = new Map(), backendMeta = new Map();
+  const guard = (fn, fallback = null) => { try { return fn() ?? fallback; } catch (_) { return fallback; } };
+  const normDrive = raw => { const m = /^\s*"?([A-Za-z]):/.exec(String(raw || '')); return m ? m[1].toUpperCase() + ':' : null; };
+  const locale = () => ({'pt-br':'pt-BR','zh-cn':'zh-CN'})[LANGUAGE] || LANGUAGE;
+  // Same units Windows Explorer shows (binary GB/TB), formatted for the active language.
+  const fmtBytes = bytes => {
+    const b = Number(bytes || 0);
+    if (!Number.isFinite(b) || b <= 0) return '';
+    const [value, unit] = b >= 1024 ** 4 ? [b / 1024 ** 4, 'terabyte'] : b >= 1024 ** 3 ? [b / 1024 ** 3, 'gigabyte'] : [b / 1024 ** 2, 'megabyte'];
+    return guard(() => new Intl.NumberFormat(locale(), {style:'unit', unit, unitDisplay:'short', maximumFractionDigits:1}).format(value), '');
+  };
+  const enabled = () => {
+    const s = pluginSettings || {};
+    return Object.keys(s).length > 0 && s.desktop_page !== false && s.desktop_drive_filter !== false;
+  };
+  const desktopWindow = () => guard(() => [...(window.SteamUIStore?.WindowStore?.SteamUIWindows || [])]
+    .find(w => w?.IsDesktopUIWindow?.() && !w?.IsGamepadUIWindow?.() && w.BrowserWindow?.document));
+  const desktopDoc = () => desktopWindow()?.BrowserWindow?.document || null;
+  const driveList = () => { const all = new Set(steamDrives); for (const d of shortcutDrives.values()) all.add(d); return [...all].sort(); };
+  // The persisted choice only filters while that drive exists and there is more than one drive to choose from;
+  // it is never silently erased (shortcut drives arrive a moment after Steam's own folders).
+  const effective = () => { const drives = driveList(); return active && drives.length > 1 && drives.includes(active) ? active : null; };
+  const getAppDrive = app => {
+    if (!app) return null;
+    const aid = Number(app.appid);
+    const steamDrive = steamAppDrive.get(aid);
+    if (steamDrive) return steamDrive;
+    // Local non-Steam shortcuts only (Remote Play duplicates of another PC's shortcuts are not installed here).
+    if (app.app_type === 1073741824 && app.local_per_client_data?.installed) return shortcutDrives.get(aid) || null;
+    return null;
+  };
+  const rebuildSteamFolders = folders => {
+    const apps = new Map(), drives = new Set(), meta = new Map();
+    for (const folder of folders || []) {
+      const drive = normDrive(folder?.strDriveName) || normDrive(folder?.strFolderPath);
+      if (!drive) continue;
+      drives.add(drive);
+      if (!meta.has(drive)) meta.set(drive, {path:String(folder.strFolderPath || ''), label:String(folder.strUserLabel || ''),
+        free:Number(folder.nFreeSpace || 0), total:Number(folder.nCapacity || 0)});
+      for (const app of folder.vecApps || []) { const aid = Number(app?.nAppID); if (Number.isFinite(aid)) apps.set(aid, drive); }
+    }
+    steamAppDrive = apps; steamDrives = drives; folderMeta = meta;
+  };
+  const applyBackend = data => {
+    if (!data || typeof data !== 'object') return;
+    const shortcuts = new Map(), meta = new Map();
+    for (const [key, value] of Object.entries(data.shortcuts || {})) {
+      const drive = normDrive(value), aid = Number(key);
+      if (drive && Number.isFinite(aid)) shortcuts.set(aid, drive);
+    }
+    for (const [key, value] of Object.entries(data.drives || {})) {
+      const drive = normDrive(key);
+      if (drive && value && typeof value === 'object') meta.set(drive, value);
+    }
+    shortcutDrives = shortcuts; backendMeta = meta;
+  };
+  const syncFromStore = () => guard(() => {
+    const list = window.installFolderStore?.AllInstallFolders;
+    if (Array.isArray(list) && list.length) rebuildSteamFolders(list);
+  });
+
+  function patchFilters() {
+    const store = window.uiStore, current = store?.m_currentAppFilter;
+    const base = current && Object.getPrototypeOf(Object.getPrototypeOf(current));
+    if (!base || typeof base.MatchesImpl !== 'function') return null;
+    let bypass = false, atom = null;
+    const isDesktopFilter = f => { const u = window.uiStore; return !!u && (f === u.m_currentAppFilter || f === u.m_collectionsAppFilter); };
+    const isOtherFilter = f => {
+      if (!f) return true;
+      const u = window.uiStore;
+      if (u && (f === u.m_collectionsAppFilterGamepad || f === u.m_collectionsAppFilterVR)) return true;
+      const cs = window.collectionStore;
+      for (const c of cs?.userCollections || []) if (c?.m_filter === f) return true;
+      const map = cs?.m_mapCollectionsFromStorage;
+      if (map && typeof map.values === 'function') for (const c of map.values()) if (c?.m_filter === f) return true;
+      return false;
+    };
+    // Shelf clones and the sidebar subclass share the base prototype; dynamic collections keep their own filters.
+    const applies = f => !bypass && !!f && (isDesktopFilter(f) || !isOtherFilter(f));
+    guard(() => {
+      const spec = current.m_filterSpec, sym = spec && Object.getOwnPropertySymbols(spec).find(s => String(s).includes('mobx'));
+      const Atom = sym && spec[sym]?.keysAtom_?.constructor;
+      if (typeof Atom === 'function') atom = new Atom('continueDriveFilter');
+    });
+    const observed = () => guard(() => atom?.reportObserved?.());
+    const notifyFilter = f => guard(() => {
+      const fs = Object.getOwnPropertySymbols(f).find(s => String(s).includes('mobx'));
+      f[fs]?.values_?.get?.('m_filterSpec')?.reportChanged?.();
+      const spec = f.m_filterSpec, ss = spec && Object.getOwnPropertySymbols(spec).find(s => String(s).includes('mobx'));
+      spec?.[ss]?.keysAtom_?.reportChanged?.();
+      spec?.[ss]?.values_?.get?.('filterGroups')?.reportChanged?.();
+    });
+    const notify = () => {
+      guard(() => atom?.reportChanged?.());
+      const u = window.uiStore;
+      if (u?.m_currentAppFilter) notifyFilter(u.m_currentAppFilter);
+      if (u?.m_collectionsAppFilter && u.m_collectionsAppFilter !== u.m_currentAppFilter) notifyFilter(u.m_collectionsAppFilter);
+    };
+    const names = ['MatchesImpl', 'MatchesScoredImpl', 'hash', 'bIsEmpty', 'Reset', 'ClearFilter'];
+    const originals = Object.fromEntries(names.map(name => [name, Object.getOwnPropertyDescriptor(base, name)]));
+    const define = (name, descriptor) => { if (originals[name]) Object.defineProperty(base, name, {configurable:true, ...descriptor}); };
+    const matches = originals.MatchesImpl?.value, scored = originals.MatchesScoredImpl?.value;
+    const hash = originals.hash?.get, empty = originals.bIsEmpty?.get;
+    if (typeof matches === 'function') define('MatchesImpl', {writable:true, value(app) {
+      if (applies(this)) { observed(); const drive = effective(); if (drive && getAppDrive(app) !== drive) return false; }
+      return matches.call(this, app);
+    }});
+    if (typeof scored === 'function') define('MatchesScoredImpl', {writable:true, value(app) {
+      if (applies(this)) { observed(); const drive = effective(); if (drive && getAppDrive(app) !== drive) return 0; }
+      return scored.call(this, app);
+    }});
+    if (typeof hash === 'function') define('hash', {get() {
+      const value = hash.call(this);
+      if (!applies(this)) return value;
+      observed(); const drive = effective();
+      if (!drive) return value;
+      return typeof value === 'number' ? ((value ^ ((drive.charCodeAt(0) * 2654435761) >>> 0)) >>> 0) : `${value}|${drive}`;
+    }});
+    if (typeof empty === 'function') define('bIsEmpty', {get() {
+      if (applies(this)) { observed(); if (effective()) return false; }
+      return empty.call(this);
+    }});
+    // Steam's own "clear filters" also clears the drive choice.
+    for (const name of ['Reset', 'ClearFilter']) {
+      const original = originals[name]?.value;
+      if (typeof original === 'function') define(name, {writable:true, value(...args) {
+        if (isDesktopFilter(this) && active) { choose(null, true); }
+        return original.apply(this, args);
+      }});
+    }
+    const counts = apps => {
+      const result = Object.create(null), f = window.uiStore?.m_currentAppFilter;
+      if (!Array.isArray(apps) || !f) return result;
+      bypass = true;
+      try {
+        for (const app of apps) {
+          const drive = getAppDrive(app);
+          if (drive && guard(() => matches.call(f, app), false)) result[drive] = (result[drive] || 0) + 1;
+        }
+      } finally { bypass = false; }
+      return result;
+    };
+    return {notify, counts, restore() {
+      for (const name of names) if (originals[name]) Object.defineProperty(base, name, originals[name]);
+      notify();
+    }};
+  }
+
+  function choose(drive, quiet) {
+    const next = drive ? normDrive(drive) : null;
+    if (next === active) return;
+    active = next; saved = next || '';
+    if (pluginSettings) pluginSettings.desktop_drive = saved;
+    // Persist without publishing settings: a drive click must not re-render the rest of Continue?.
+    guard(() => call('set_setting', 'desktop_drive', saved)?.catch?.(() => {}));
+    patch?.notify();
+    if (!quiet) renderUI(); else scheduleRender();
+  }
+
+  const shelfApps = () => guard(() => {
+    const id = window.showcaseStore?.showcases?.[0]?.strCollectionId;
+    const col = (id && window.collectionStore?.GetCollection?.(id)) || window.collectionStore?.allGamesCollection;
+    return col?.visibleApps;
+  }, []) || [];
+  const sidebarApps = () => guard(() => window.collectionStore?.allAppsCollection?.visibleApps || window.appStore?.allApps, []) || [];
+
+  const tooltip = (drive, count) => {
+    if (!drive) return t('drive_tip_all');
+    const fm = folderMeta.get(drive), bm = backendMeta.get(drive);
+    const label = String(bm?.label || fm?.label || '').trim();
+    const free = fmtBytes(bm?.free || fm?.free), total = fmtBytes(bm?.total || fm?.total);
+    const parts = [t('drive_tip', drive) + (label ? ` (${label})` : '')];
+    if (fm?.path) parts.push(fm.path);
+    if (free && total) parts.push(t('drive_free', free, total));
+    parts.push(t('drive_items', count));
+    return parts.join(' · ');
+  };
+  const icon = doc => {
+    const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.35'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('aria-hidden', 'true');
+    for (const [tag, attrs] of [['rect', {x:'1.75', y:'3', width:'12.5', height:'10', rx:'1.8'}], ['line', {x1:'1.75', y1:'9.25', x2:'14.25', y2:'9.25'}],
+      ['circle', {cx:'11.2', cy:'11.2', r:'0.85', fill:'currentColor', stroke:'none'}], ['line', {x1:'4.2', y1:'11.2', x2:'7.2', y2:'11.2'}]]) {
+      const node = doc.createElementNS(svg.namespaceURI, tag);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+      svg.append(node);
+    }
+    return svg;
+  };
+  // First library-home shelf header: the flex row that holds Steam's two shelf drop-downs (collection + sort).
+  const findShelfSlot = doc => {
+    const win = doc.defaultView; if (!win) return null;
+    const groups = new Map();
+    for (const dd of doc.querySelectorAll('.DialogDropDown')) {
+      if (dd.closest(`[${UI}]`)) continue;
+      const r = dd.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0 || r.x < 220) continue;
+      let p = dd.parentElement;
+      for (let i = 0; i < 6 && p; i++, p = p.parentElement) {
+        const pr = p.getBoundingClientRect();
+        if (pr.height > 16 && pr.height <= 46 && pr.width >= 400 && /flex/.test(win.getComputedStyle(p).display)) {
+          groups.set(p, [...(groups.get(p) || []), dd]); break;
+        }
+      }
+    }
+    let best = null;
+    for (const [row, dds] of groups) {
+      if (dds.length < 2) continue;
+      const top = row.getBoundingClientRect().top;
+      if (!best || top < best.top) best = {row, dds, top};
+    }
+    if (!best) return null;
+    let slot = best.dds.reduce((a, b) => a.getBoundingClientRect().left >= b.getBoundingClientRect().left ? a : b);
+    while (slot && slot.parentElement !== best.row) slot = slot.parentElement;
+    return slot ? {row:best.row, after:slot} : null;
+  };
+  // Left sidebar: the row that holds the library search input.
+  const findSidebarSlot = doc => {
+    for (const input of doc.querySelectorAll('input.DialogTextInputBase, input.DialogInput')) {
+      const r = input.getBoundingClientRect();
+      if (!(r.width > 80 && r.x < 260 && r.y > 90 && r.y < 280)) continue;
+      let row = input.parentElement;
+      while (row?.parentElement) {
+        const pr = row.parentElement.getBoundingClientRect();
+        if (pr.height > 300 && pr.width > 160 && pr.width <= 460 && row.parentElement.children.length >= 3) return {col:row.parentElement, after:row};
+        row = row.parentElement;
+      }
+    }
+    return null;
+  };
+  const fill = (container, drives, counts) => {
+    const current = effective();
+    const sig = [LANGUAGE, current || '*', ...drives.map(d => `${d}${counts[d] || 0}`)].join('|');
+    if (container.dataset.sig === sig) return;
+    container.dataset.sig = sig; container.textContent = '';
+    const doc = container.ownerDocument;
+    for (const drive of [null, ...drives]) {
+      const btn = doc.createElement('button');
+      btn.type = 'button'; btn.dataset.drive = drive || '';
+      btn.className = 'continue-drv-btn ' + (drive ? 'is-drive' : 'is-all') + (current === drive ? ' is-active' : '');
+      btn.title = tooltip(drive, counts[drive] || 0);
+      btn.setAttribute('aria-pressed', current === drive ? 'true' : 'false');
+      const label = doc.createElement('span'); label.textContent = drive || t('drive_all'); btn.append(label);
+      if (drive) { const cnt = doc.createElement('span'); cnt.className = 'continue-drv-cnt'; cnt.textContent = String(counts[drive] || 0); btn.append(cnt); }
+      btn.addEventListener('mousedown', e => e.stopPropagation());
+      btn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); choose(drive); });
+      container.append(btn);
+    }
+  };
+  const removeUI = doc => guard(() => doc?.querySelectorAll(`[${UI}]`).forEach(n => n.remove()));
+  function renderUI() {
+    if (renderTimer) { clearTimeout(renderTimer); renderTimer = 0; }
+    if (disposed || !patch) return;
+    const doc = desktopDoc();
+    if (doc !== observedDoc) { removeUI(observedDoc); attachObserver(doc); }
+    if (!doc) return;
+    const drives = driveList();
+    if (drives.length < 2) { removeUI(doc); return; }
+    if (!doc.getElementById('continue-drive-css') && doc.head) {
+      const style = doc.createElement('style'); style.id = 'continue-drive-css'; style.setAttribute(UI, '1'); style.textContent = CONTINUE_DRIVE_CSS;
+      doc.head.append(style);
+    }
+    const shelf = findShelfSlot(doc);
+    if (shelf) {
+      let wrap = shelf.row.querySelector(':scope > .continue-drv-shelf');
+      if (!wrap) {
+        wrap = doc.createElement('div'); wrap.className = 'continue-drv-shelf'; wrap.setAttribute(UI, '1');
+        const lbl = doc.createElement('span'); lbl.className = 'continue-drv-lbl'; lbl.append(icon(doc));
+        const text = doc.createElement('span'); text.className = 'continue-drv-lbl-text'; lbl.append(text);
+        const pills = doc.createElement('div'); pills.className = 'continue-drv-pills';
+        wrap.append(lbl, pills); shelf.after.insertAdjacentElement('afterend', wrap);
+      }
+      wrap.querySelector('.continue-drv-lbl-text').textContent = t('desktop_disk');
+      fill(wrap.querySelector('.continue-drv-pills'), drives, patch.counts(shelfApps()));
+    }
+    const side = findSidebarSlot(doc);
+    if (side) {
+      let bar = side.col.querySelector(':scope > .continue-drv-sidebar');
+      if (!bar) { bar = doc.createElement('div'); bar.className = 'continue-drv-sidebar'; bar.setAttribute(UI, '1'); side.after.insertAdjacentElement('afterend', bar); }
+      fill(bar, drives, patch.counts(sidebarApps()));
+    }
+  }
+  function scheduleRender() { if (!disposed && !renderTimer) renderTimer = setTimeout(renderUI, 24); }
+  function attachObserver(doc) {
+    guard(() => observer?.disconnect()); observer = null; observedDoc = doc;
+    if (!doc?.body) return;
+    observer = guard(() => new (doc.defaultView?.MutationObserver || MutationObserver)(muts => {
+      for (const m of muts) {
+        if (m.target?.closest?.(`[${UI}]`)) continue;
+        if (m.addedNodes?.length && [...m.addedNodes].every(n => n.nodeType === 1 && n.hasAttribute?.(UI))) continue;
+        scheduleRender(); return;
+      }
+    }));
+    observer?.observe(doc.body, {childList:true, subtree:true});
+  }
+  async function refresh() {
+    if (disposed || refreshing) return;
+    refreshing = true; refreshedAt = Date.now();
+    let changed = false;
+    try {
+      const folders = await window.SteamClient?.InstallFolder?.GetInstallFolders?.();
+      if (Array.isArray(folders) && folders.length) { rebuildSteamFolders(folders); changed = true; }
+    } catch (_) {}
+    try {
+      const data = await call('get_drive_filter');
+      if (data && typeof data === 'object') { applyBackend(data); changed = true; }
+    } catch (_) { /* Older/absent backend: Steam games still filter, shortcuts stay under All. */ }
+    refreshing = false;
+    if (!disposed && changed && patch) { patch.notify(); scheduleRender(); }
+  }
+  function enable() {
+    if (patch || disposed) return;
+    patch = patchFilters();
+    if (!patch) return; // Steam changed its filter internals: stay native.
+    syncFromStore();
+    folderReg = guard(() => window.SteamClient?.InstallFolder?.RegisterForInstallFolderChanges?.(() => { syncFromStore(); refresh(); }));
+    if (effective()) patch.notify();
+    refresh(); renderUI();
+  }
+  function disable() {
+    if (renderTimer) { clearTimeout(renderTimer); renderTimer = 0; }
+    guard(() => observer?.disconnect()); observer = null;
+    removeUI(observedDoc); removeUI(desktopDoc()); observedDoc = null;
+    guard(() => folderReg?.unregister?.()); folderReg = null;
+    const p = patch; patch = null; p?.restore();
+  }
+  const onSettings = value => {
+    const s = value || {};
+    const next = normDrive(s.desktop_drive) || null;
+    if (next !== active) { active = next; saved = next || ''; patch?.notify(); }
+    if (enabled()) { enable(); renderUI(); } else disable();
+  };
+  const onLanguage = () => { if (patch) renderUI(); };
+  settingsListeners.add(onSettings); languageListeners.add(onLanguage);
+  if (Object.keys(pluginSettings || {}).length) onSettings(pluginSettings);
+  timer = setInterval(() => {
+    if (disposed || !patch) return;
+    syncFromStore();
+    if (Date.now() - refreshedAt > 120000) refresh();
+    renderUI();
+  }, 1500);
+  return {
+    get active() { return effective(); },
+    set: drive => choose(drive),
+    drives: driveList,
+    counts: () => patch ? {shelf: patch.counts(shelfApps()), sidebar: patch.counts(sidebarApps())} : null,
+    dispose() {
+      if (disposed) return;
+      disposed = true; clearInterval(timer); disable();
+      settingsListeners.delete(onSettings); languageListeners.delete(onLanguage);
+    },
+  };
+}
+try { window.__continueDriveFilter?.dispose?.(); } catch (_) {}
+window.__continueDriveFilter = installDesktopDriveFilter();
+// Bundle reload calls the previous unload first; chain cleanup so prototypes are always restored.
+const __driveOriginalUnload = window.__ghPC.unload;
+window.__ghPC.unload = function(...args) { try { window.__continueDriveFilter.dispose(); } catch (_) {} return __driveOriginalUnload.apply(this, args); };
