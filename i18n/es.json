@@ -112,5 +112,5 @@
   "clear_cache_busy": "La caché está ocupada. Inténtalo en un momento.",
   "clear_cache_failed": "No se pudo borrar la caché. Inténtalo de nuevo.",
   "standalone_status_unknown": "Guardados: aún sin comprobar · Fondos: {1}",
-  "standalone_status_partial": "Guardados encontrados: {0} (resultado parcial) · Fondos: {1}"
+  "standalone_status_partial": "Guardados encontrados hasta ahora: {0} · Fondos: {1}"
 }

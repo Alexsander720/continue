@@ -112,5 +112,5 @@
   "clear_cache_busy": "缓存正忙，请稍后重试。",
   "clear_cache_failed": "无法清除缓存，请重试。",
   "standalone_status_unknown": "存档：尚不确定 · 背景：{1}",
-  "standalone_status_partial": "已找到存档：{0}（部分结果）· 背景：{1}"
+  "standalone_status_partial": "目前已找到存档：{0} · 背景：{1}"
 }

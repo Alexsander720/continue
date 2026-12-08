@@ -112,5 +112,5 @@
   "clear_cache_busy": "O cache está ocupado. Tente novamente em instantes.",
   "clear_cache_failed": "Não foi possível limpar o cache. Tente novamente.",
   "standalone_status_unknown": "Saves: ainda desconhecidos · Fundos: {1}",
-  "standalone_status_partial": "Saves encontrados: {0} (resultado parcial) · Fundos: {1}"
+  "standalone_status_partial": "Saves encontrados até agora: {0} · Fundos: {1}"
 }

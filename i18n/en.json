@@ -112,5 +112,5 @@
   "clear_cache_busy": "Cache is busy. Try again shortly.",
   "clear_cache_failed": "Could not clear the cache. Try again.",
   "standalone_status_unknown": "Saves: unknown · Backgrounds: {1}",
-  "standalone_status_partial": "Saves found: {0} (partial) · Backgrounds: {1}"
+  "standalone_status_partial": "Saves found so far: {0} · Backgrounds: {1}"
 }
