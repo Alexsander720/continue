@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
 import concurrent.futures
 import hashlib
 import hmac
@@ -761,14 +762,16 @@ def build_bundle(config):
     controls = controls.replace('__PC_CONTROLLER_GLYPHS__', json.dumps(controller_glyphs))
     controls = controls.replace('__PC_ICON_NAMES__', json.dumps(sorted(file.stem for file in (config.plugin / 'assets/icons').glob('*.svg'))))
     suffix = (here / 'bp_suffix.js').read_text(encoding='utf-8')
-    desktop = (here / 'desktop_page.js').read_text(encoding='utf-8') + chr(10) + (here / 'desktop_drives.js').read_text(encoding='utf-8')
+    desktop = '\n'.join((here / name).read_text(encoding='utf-8') for name in (
+        'desktop_page.js', 'desktop_drives.js', 'desktop_tidy.js',
+    ))
     version = hashlib.sha256((prelude + body + controls + settings_ui + suffix + desktop).encode()).hexdigest()[:12]
     suffix = suffix.replace('__GH_VER__', json.dumps(version))
     return '(() => {\n' + prelude + '\n' + body + '\n' + controls + '\n' + settings_ui + '\n' + suffix + '\n' + desktop + '\n})();', version
 
 
 class Backend:
-    PUBLIC = {'get_card_layout', 'set_card_layout', 'reset_card_layout', 'apply_card_layout_preset', 'get_card', 'get_about', 'get_hltb', 'get_settings', 'set_setting', 'set_game_bg', 'get_power', 'get_drive_filter',
+    PUBLIC = {'get_card_layout', 'set_card_layout', 'reset_card_layout', 'apply_card_layout_preset', 'get_card', 'get_about', 'get_hltb', 'get_settings', 'set_setting', 'set_game_bg', 'get_power', 'get_drive_filter', 'get_desktop_achievement_icons',
               'get_aliases', 'get_music_map', 'get_music_files', 'get_status', 'set_lang', 'get_media_status',
               'set_game_source', 'refresh_media', 'set_media_context', 'clear_media_cache', 'install_ytdlp',
               'check_update', 'apply_pc_update', 'pc_update_status', 'preview_tester_report', 'save_tester_report', 'ensure_blank_movie', 'get_protondb', 'get_theme',
@@ -785,6 +788,9 @@ class Backend:
     def __init__(self, config):
         self.config = config
         self.gate = threading.RLock()  # shared settings mutations are ordered
+        self._tidy_icon_gate = threading.Lock()
+        self._tidy_icon_slots = threading.BoundedSemaphore(4)
+        self._tidy_icon_cache = {}
         self.theme_gate = threading.Lock()
         self.update_gate = threading.Lock()
         self.update_status = {'ok': False, 'version': config.version, 'restarted': False, 'error': None, 'pending': False}
@@ -1190,6 +1196,61 @@ class Backend:
         about = read_json(self.config.data / 'about.json')
         return is_sfw_hidden_cached(aid, about, saved, require_verified=True)
 
+    def desktop_achievement_icons(self, appid, urls):
+        """Bounded raster proxy through the existing RPC bridge; never writes Steam or app files."""
+        if type(appid) is not int or not 1 <= appid <= 0xffffffff:
+            raise ValueError('Invalid AppID')
+        if not isinstance(urls, list) or len(urls) > 16 or any(not isinstance(u, str) or len(u) > 1024 for u in urls):
+            raise ValueError('Invalid icon batch')
+        if not urls or self.is_sfw_hidden(appid):
+            return {}
+
+        def allowed(url):
+            try:
+                p = urllib.parse.urlsplit(url)
+                host = (p.hostname or '').lower()
+                return (p.scheme == 'https' and not p.username and not p.password and p.port in (None, 443)
+                        and (host == 'steamcdn-a.akamaihd.net' or host == 'steamstatic.com' or host.endswith('.steamstatic.com'))
+                        and not p.query and not p.fragment
+                        and re.fullmatch(r'/steamcommunity/public/images/apps/' + str(appid) + r'/[0-9a-fA-F]{40}\.(?:jpg|jpeg|png|webp)', p.path))
+            except ValueError:
+                return False
+
+        class NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, headers, newurl):
+                return None
+
+        def load(url):
+            with self._tidy_icon_gate:
+                previous = self._tidy_icon_cache.get(url)
+                if previous and (previous[1] or time.monotonic() - previous[0] < 60):
+                    return url, previous[1]
+            src = ''
+            try:
+                request = urllib.request.Request(url, headers={'User-Agent': 'Continue/desktop-tidy', 'Accept': 'image/png,image/jpeg,image/webp'})
+                with self._tidy_icon_slots, urllib.request.build_opener(NoRedirect()).open(request, timeout=3) as response:
+                    mime = response.headers.get('Content-Type', '').split(';')[0].lower()
+                    payload = response.read(65537)
+                    matches = ((mime == 'image/png' and payload.startswith(b'\x89PNG\r\n\x1a\n'))
+                               or (mime == 'image/jpeg' and payload.startswith(b'\xff\xd8\xff'))
+                               or (mime == 'image/webp' and payload.startswith(b'RIFF') and payload[8:12] == b'WEBP'))
+                    if response.status == 200 and response.geturl() == url and len(payload) <= 65536 and matches:
+                        src = 'data:' + mime + ';base64,' + base64.b64encode(payload).decode('ascii')
+            except (OSError, ValueError):
+                pass
+            with self._tidy_icon_gate:
+                self._tidy_icon_cache[url] = (time.monotonic(), src)
+                while len(self._tidy_icon_cache) > 256:
+                    self._tidy_icon_cache.pop(next(iter(self._tidy_icon_cache)))
+            return url, src
+
+        safe = list(dict.fromkeys(u for u in urls if allowed(u)))
+        if not safe:
+            return {}
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as workers:
+            result = dict((url, src) for url, src in workers.map(load, safe) if src)
+        return {} if self.is_sfw_hidden(appid) else result
+
     def call(self, method, args, internal=False):
         if not isinstance(args, list) or len(args) > 8 or (not internal and method not in self.PUBLIC):
             raise ValueError('Unknown public method or invalid arguments')
@@ -1197,6 +1258,10 @@ class Backend:
             if args:
                 raise ValueError('get_drive_filter takes no arguments')
             return self.drive_filter_data()
+        if method == 'get_desktop_achievement_icons':
+            if len(args) != 2:
+                raise ValueError('AppID and icon batch are required')
+            return self.desktop_achievement_icons(*args)
         if method in ('apply_pc_update', 'pc_update_status'):
             if args:
                 raise ValueError('Update methods take no arguments')

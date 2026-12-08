@@ -44,6 +44,8 @@ def _sh2_strip_icons(obj):
 DEFAULTS = {"hide_duplicate_playtime": False, "max_visible_facts": 0, "library_tabs": False, "home_installed_first": True, "home_live": True, "home_music": True, "live_bg": "always", "hub_music": True, "game_bg": {}, "brightness_bar": True,
             "hide_launch_notice": True, "music_provider": "continue", "sfw_mode": False, "sfw_hidden_appids": [],
             "desktop_page": True, "desktop_video": True, "desktop_drive_filter": True, "desktop_drive": "",
+            "desktop_tidy": False, "desktop_show_news": False, "desktop_show_dlc": False,
+            "desktop_show_review": False, "desktop_show_community": False,
             "tekken_wavu_enabled": False, "tekken_id": "", "ra_enabled": False, "trophy_sound_enabled": False, "trophy_toast_enabled": True}
 STANDALONE_DEFAULTS = {"library_tabs": False, "standalone": True, "preset": "light", "bg_source": "steam", "game_source": {},
                        "disk_limit_gb": 2, "youtube_consent": False, "recording_enabled": False,
@@ -420,7 +422,7 @@ class Plugin:
         if key == "tekken_id":
             return (isinstance(value, str) and len(value) <= 24
                     and (not value.strip() or tekken_wavu.normalize_polaris_id(value) is not None))
-        booleans = {"library_tabs", "home_installed_first", "home_live", "home_music", "hub_music", "brightness_bar", "pdb_button", "pdb_tiles", "hide_launch_notice", "universal_steam_facts", "universal_screenshot", "sfw_mode", "launch_curtain", "desktop_page", "desktop_video", "desktop_drive_filter"}
+        booleans = {"library_tabs", "home_installed_first", "home_live", "home_music", "hub_music", "brightness_bar", "pdb_button", "pdb_tiles", "hide_launch_notice", "universal_steam_facts", "universal_screenshot", "sfw_mode", "launch_curtain", "desktop_page", "desktop_video", "desktop_drive_filter", "desktop_tidy", "desktop_show_news", "desktop_show_dlc", "desktop_show_review", "desktop_show_community"}
         if key == "desktop_drive":
             return isinstance(value, str) and re.fullmatch(r"(?:[A-Z]:)?", value) is not None
         if key == "sfw_hidden_appids":

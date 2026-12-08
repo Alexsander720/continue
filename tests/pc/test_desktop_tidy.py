@@ -1,0 +1,776 @@
+"""Opt-in desktop tidy, isolated Chromium fixtures. Every browser request is fulfilled locally."""
+from __future__ import annotations
+
+import base64
+import os
+from pathlib import Path
+
+import pytest
+
+from test_desktop_page import ROOT, bundle, browser  # noqa: F401
+from test_pc_bundle_playwright_e2e import _mini_react_harness_js
+
+
+def achievements(got=18, total=60):
+    icon = 'data:image/svg+xml;base64,' + base64.b64encode(
+        b'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#956b34"/><path d="M16 16h32v20L32 52 16 36z" fill="#efda93"/></svg>'
+    ).decode()
+    return [dict(strID=str(i), strName=f'Achievement {i}', strDescription=f'Description {i}',
+                 strImage=icon, bAchieved=i < got, bHidden=i >= total - 12,
+                 rtUnlocked=1700000000 + i * 86400 if i < got else 0,
+                 flAchieved=4.5 if i % 2 else 35.2) for i in range(total)]
+
+
+def mount(browser, on=True, **options):
+    include_tidy = options.pop('include_tidy', True)
+    page = browser.new_page(viewport={'width': 1440, 'height': 1050})
+    page.set_default_timeout(3500)
+    errors = []
+    requests = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    def respond(route):
+        requests.append(route.request.url)
+        route.fulfill(status=200, content_type='text/html', body='<html></html>')
+    page.route('**/*', respond)
+    page.goto('https://fixture.invalid/library/app/2124490')
+    page.set_content((ROOT / 'tests/pc/desktop_tidy_fixture.html').read_text(encoding='utf-8'))
+    page.evaluate(_mini_react_harness_js())
+    settings = {'desktop_page': True, 'desktop_video': False, 'desktop_drive_filter': False,
+                'desktop_tidy': on, **options.pop('settings', {})}
+    cfg = {'settings': settings, 'desktop': True, 'gamepad': False,
+           'card': {}, 'power': {'ac': False}, 'achievements': achievements(), **options}
+    # The common bridge fixture needs a native play control. Tidy never edits it.
+    page.evaluate("() => {const b=document.createElement('button');b.id='play';document.querySelector('#bar').append(b);}")
+    page.evaluate((ROOT / 'tests/pc/desktop_page_fixture.cjs').read_text(encoding='utf-8'), cfg)
+    page.evaluate((ROOT / 'tests/pc/desktop_tidy_fixture.cjs').read_text(encoding='utf-8'), cfg)
+    page._native = page.evaluate('document.documentElement.outerHTML')
+    page._native_ach = page.locator('#native-ach').evaluate('n=>n.outerHTML')
+    source, _ = bundle()
+    source = source.rsplit('})();', 1)[0] + 'window.__tidyReinstall=()=>{window.__continueDesktopTidy?.dispose?.();window.__continueDesktopTidy=installDesktopTidy();};})();'
+    if not include_tidy:
+        source = source.replace((ROOT / 'pc/desktop_tidy.js').read_text(encoding='utf-8'), '')
+    page.add_script_tag(content=source)
+    page.wait_for_function('window.__dt && window.__ghPC')
+    page.evaluate("window.__dt.language('en')")
+    page._tidy_errors = errors
+    page._tidy_requests = requests
+    return page
+
+
+def publish(page, **values):
+    page.evaluate('v => {Object.assign(window.__tidyConfig.settings,v);Object.assign(window.__fixture.settings,v);return window.__dt.publish({...window.__tidyConfig.settings});}', values)
+
+
+def native_dom(page):
+    # add_script_tag is the test injector; exclude it from the native document comparison.
+    return page.evaluate("() => {const n=document.documentElement.cloneNode(true);n.querySelectorAll('script').forEach(x=>x.remove());return n.outerHTML;}")
+
+
+def test_default_off_native_byte_identical(browser):
+    page = mount(browser, on=False)
+    page.wait_for_timeout(150)
+    assert native_dom(page) == page._native
+    assert page.evaluate('window.__achRequests') == []
+    assert page._tidy_errors == []
+    page.close()
+
+
+def test_card_rows_latest_tooltip_and_navigation(browser):
+    page = mount(browser)
+    card = page.locator('.continue-tidy-ach')
+    card.wait_for()
+    assert '18 of 60 (30%)' in card.inner_text()
+    assert page.locator('.continue-tidy-latest').inner_text().startswith('Achievement 17')
+    assert 'Description 17' in page.locator('.continue-tidy-latest').inner_text()
+    assert page.locator('.continue-tidy-locked .is-hidden').count() == 3
+    assert page.locator('.continue-tidy-locked .is-more').count() == 1
+    assert page.locator('.continue-tidy-locked').evaluate('n => new Set([...n.children].map(x=>x.offsetTop)).size') == 1
+    assert page.locator('.continue-tidy-got').evaluate('n => new Set([...n.children].map(x=>x.offsetTop)).size') <= 2
+    assert page.locator('.continue-tidy-rare').count() > 0
+    tile = page.locator('.continue-tidy-locked .continue-tidy-tile').first
+    before = card.bounding_box()
+    tile.hover()
+    page.locator('.continue-tidy-tip').wait_for(state='visible')
+    assert 'Achievement' in page.locator('.continue-tidy-tip').inner_text()
+    assert card.bounding_box() == before
+    tip = page.locator('.continue-tidy-tip').bounding_box()
+    assert tip['x'] >= 0 and tip['x'] + tip['width'] <= 1440
+    assert tip['y'] >= 0 and tip['y'] + tip['height'] <= 1050
+    card.click(position={'x': 10, 'y': 10})
+    assert page.evaluate('window.__navigations') == ['/library/app/2124490/achievements/my/individual']
+    assert page._tidy_errors == []
+    page.close()
+
+
+def test_perfect_and_no_achievements(browser):
+    page = mount(browser, achievements=achievements(8, 8))
+    assert page.locator('.continue-tidy-perfect').inner_text() == 'All unlocked'
+    assert page.locator('.continue-tidy-locked').count() == 0
+    page.close()
+    page = mount(browser, achievements=[])
+    native = page.locator('#native-ach').evaluate('n=>n.outerHTML')
+    page.wait_for_timeout(150)
+    assert page.locator('.continue-tidy-ach').count() == 0
+    assert page.locator('#native-ach').is_visible()
+    assert page.locator('#native-ach').evaluate('n=>n.outerHTML') == native
+    page.close()
+
+
+@pytest.mark.parametrize('width', [900, 1440, 2560])
+def test_width_fit_remainders_and_locale(browser, width):
+    page = mount(browser, achievements=achievements(50, 100))
+    page.set_viewport_size({'width': width, 'height': 1050})
+    page.locator('.continue-tidy-ach').wait_for()
+    page.wait_for_timeout(80)
+    for kind, expected in [('got', 49), ('locked', 50)]:
+        row = page.locator('.continue-tidy-' + kind)
+        assert row.evaluate('n=>n.scrollWidth<=n.clientWidth')
+        values = row.locator(':scope > *').all_text_contents()
+        represented = sum(int(text[1:]) if text.startswith('+') else 1 for text in values)
+        assert represented == expected
+        rows = row.evaluate('n=>Object.values([...n.children].reduce((a,c)=>(a[c.offsetTop]=(a[c.offsetTop]||0)+1,a),{}))')
+        assert len(rows) <= (2 if kind == 'got' else 1)
+        assert len(rows) <= 1 or min(rows) > 1
+    assert page.locator('.continue-tidy-locked .is-hidden').count() <= 3
+    page.evaluate("window.__dt.language('de')")
+    assert page.locator('.continue-tidy-count').inner_text() == '50 von 100 (50 %)'
+    assert '4,5' in page.locator('.continue-tidy-latest .continue-tidy-meta').inner_text()
+    page.close()
+
+
+def test_no_anchors_and_reused_sections(browser):
+    page = mount(browser)
+    page.locator('.continue-tidy-ach').wait_for()
+    page.evaluate("document.querySelector('#dlc .fixture-dlc-DLCSection').className='unknown-content'")
+    # Art descendants alone do not identify a DLC section: unknown must be restored.
+    page.wait_for_function("!document.querySelector('#dlc').hasAttribute('data-continue-tidy-hidden')")
+    assert page.locator('[data-continue-tidy-pill=dlc]').count() == 0
+    assert page.locator('#dlc').is_visible()
+    page.evaluate("document.querySelector('#links').className='missing-links-anchor'")
+    page.wait_for_function("document.querySelector('.continue-tidy-ach')===null")
+    assert page.locator('[data-continue-tidy]').count() == 0
+    assert page._tidy_errors == []
+    page.close()
+
+
+def test_cache_expiry_and_no_duplicate_inflight(browser):
+    page = mount(browser, delayed=True)
+    page.wait_for_function('window.__achRequests.length===1')
+    for _ in range(4):
+        publish(page, desktop_show_review=False)
+    assert len(page.evaluate('window.__achRequests')) == 1
+    page.evaluate('window.__tidyConfig.delayed=false;window.__resolveAchievements()')
+    page.locator('.continue-tidy-ach').wait_for()
+    page.evaluate('Date.now=(()=>{const original=Date.now;return ()=>original()+61000;})()')
+    publish(page, desktop_show_review=False)
+    page.wait_for_function('window.__achRequests.length===2')
+    page.close()
+
+
+@pytest.mark.parametrize('route', ['/index.html', '/library'])
+def test_desktop_selection_when_window_has_no_app_history(browser, route):
+    page = mount(browser, route=route)
+    page.locator('.continue-tidy-ach[data-appid="2124490"]').wait_for()
+    page.evaluate("() => {window.__tidyConfig.delayed=true;window.uiStore.currentGameListSelection={nAppId:999};document.body.append(document.createComment('selection changed'));}")
+    page.wait_for_function('window.__achRequests.length===2')
+    assert page.locator('.continue-tidy-ach').count() == 0
+    assert page._tidy_errors == []
+    page.close()
+
+
+def test_news_lazy_loading_and_persistence(browser):
+    page = mount(browser)
+    news = page.locator('[data-continue-tidy-pill="news"]')
+    assert news.inner_text() == 'News (3) ▾'
+    assert not page.locator('#news-day').is_visible()
+    assert page.locator('#player-event').is_visible()
+    page.evaluate('window.__appendNews()')
+    page.wait_for_function("document.querySelector('[data-continue-tidy-pill=news]').textContent.includes('(4)')")
+    assert not page.locator('#lazy-news').is_visible()
+    news.click()
+    page.wait_for_function('window.__tidyCalls.length === 1')
+    assert page.evaluate('window.__tidyCalls[0]') == ['desktop_show_news', True]
+    assert page.locator('#news-day').is_visible()
+    assert news.inner_text() == 'News (4) ▴'
+    # A backend acknowledgement re-syncs the page; it must not cancel the reveal pulse.
+    page.wait_for_timeout(100)
+    assert page.locator('#news-one').get_attribute('data-continue-tidy-pulse') == '1'
+    publish(page, desktop_tidy=False)
+    assert page.locator('[data-continue-tidy-pulse]').count() == 0
+    assert page.locator('#lazy-news').is_visible()
+    page.close()
+
+
+def test_sections_and_master_off_restore(browser):
+    page = mount(browser)
+    page.locator('.continue-tidy-ach').wait_for()
+    assert page.locator('#media').is_visible() and page.locator('#cards').is_visible()
+    assert page.locator('#unknown').get_attribute('data-continue-tidy-section') is None
+    assert not page.locator('#dlc').is_visible() and not page.locator('#review').is_visible()
+    assert not page.locator('#community-wrap').is_visible()
+    assert page.locator('[data-continue-tidy-pill=dlc]').inner_text() == 'DLC (2) ▾'
+    for kind in ('dlc', 'review', 'community'):
+        page.locator(f'[data-continue-tidy-pill={kind}]').click()
+        target = page.locator('#community-wrap' if kind == 'community' else '#' + kind)
+        assert target.is_visible()
+        assert target.get_attribute('data-continue-tidy-pulse') == '1'
+        assert page.locator('[data-continue-tidy-pulse]').count() == 1
+    assert page.locator('.fixture-cards-CardsSection').evaluate('n => new Set([...n.children].map(x=>x.offsetTop)).size') == 1
+    publish(page, desktop_tidy=False)
+    assert native_dom(page) == page._native
+    assert page.evaluate('window.__continueDesktopTidy.active') is False
+    assert page._tidy_errors == []
+    page.close()
+
+
+def test_review_spotlight_variant_from_sm2_dump(browser):
+    page = mount(browser, spotlightReview=True)
+    page.locator('.continue-tidy-ach').wait_for()
+    review = page.locator('#spotlight-review')
+    assert not review.is_visible()
+    page.locator('[data-continue-tidy-pill=review]').click()
+    assert review.is_visible()
+    page.wait_for_function("window.__tidyCalls.some(a=>a[0]==='desktop_show_review'&&a[1]===true)")
+    publish(page, desktop_tidy=False)
+    assert native_dom(page) == page._native
+    assert page._tidy_errors == []
+    page.close()
+
+
+@pytest.mark.parametrize('options', [{'gamepad': True}, {'missing': True}, {'desktop': False}])
+def test_bp_and_missing_modules_noop(browser, options):
+    page = mount(browser, **options)
+    page.wait_for_timeout(150)
+    if options.get('gamepad'):
+        # The pre-existing BP adapter adds its own stylesheet. Compare with that same bundle
+        # minus tidy, so this checks tidy's effect without pretending BP has no adapter.
+        baseline = mount(browser, include_tidy=False, **options)
+        baseline.wait_for_timeout(150)
+        assert native_dom(page) == native_dom(baseline)
+        baseline.close()
+    else:
+        assert native_dom(page) == page._native
+    assert page.locator('[data-continue-tidy]').count() == 0
+    assert page.evaluate('window.__achRequests') == []
+    assert page._tidy_errors == []
+    page.close()
+
+
+@pytest.mark.parametrize('raw', ['{bad json', {'result': 2}, None, {'result': 1, 'data': {'rgAchievements': [{}]}}])
+def test_guarded_api_fallback(browser, raw):
+    got = achievements(3, 3)
+    fallback = {'nTotal': 20, 'nAchieved': 3, 'vecHighlight': got,
+                'vecAchievedHidden': [got[0]], 'vecUnachieved': achievements(0, 8)}
+    page = mount(browser, raw=raw, fallback=fallback)
+    page.locator('.continue-tidy-ach').wait_for()
+    assert '3 of 20 (15%)' in page.locator('.continue-tidy-count').inner_text()
+    assert page.locator('.continue-tidy-latest .continue-tidy-name').inner_text() == 'Achievement 2'
+    assert page._tidy_errors == []
+    page.close()
+
+
+def test_cache_hidden_window_and_disabled_parent(browser):
+    page = mount(browser)
+    page.locator('.continue-tidy-ach').wait_for()
+    for _ in range(3):
+        publish(page, desktop_show_news=False)
+    assert len(page.evaluate('window.__achRequests')) == 1
+    page.evaluate("window.__hidden=true;document.dispatchEvent(new Event('visibilitychange'));window.__appendNews()")
+    page.wait_for_timeout(100)
+    assert page.locator('#lazy-news').get_attribute('data-continue-tidy-news') is None
+    page.evaluate("window.__hidden=false;document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_function("document.querySelector('#lazy-news').getAttribute('data-continue-tidy-news')==='1'")
+    publish(page, desktop_page=False)
+    assert page.locator('[data-continue-tidy]').count() == 0
+    assert page.evaluate('window.__continueDesktopTidy.active') is False
+    page.close()
+
+
+def test_opt_in_setting_in_all_languages_and_parent_disabled(browser):
+    page = mount(browser, on=False)
+    for language in ('en','ru','uk','de','es','pt-br','zh-cn'):
+        page.evaluate('l=>window.__dt.language(l)', language)
+        page.evaluate('window.__dt.settings()')
+        label = page.evaluate("window.__dt.text('desktop_tidy')")
+        assert label and label != 'desktop_tidy'
+        page.wait_for_function("s=>document.querySelector('#bp').textContent.includes(s)", arg=label)
+        assert page.locator('.cps-label').filter(has_text=label).count() == 1
+    publish(page, desktop_page=False)
+    page.evaluate("window.__dt.language('en')")
+    page.evaluate('window.__dt.settings()')
+    label = 'Tidy game page'
+    page.wait_for_function("s=>document.querySelector('#bp').textContent.includes(s)", arg=label)
+    row = page.locator('.cps-label').filter(has_text=label).locator('..')
+    assert row.get_by_role('button').is_disabled()
+    page.close()
+
+
+def test_tidy_settings_backend_defaults_validation_and_persistence(tmp_path, monkeypatch):
+    from test_pc_bundle_playwright_e2e import _load_gamehub
+    mod = _load_gamehub()
+    app = tmp_path / 'app'
+    app.mkdir()
+    (app / 'RELEASE.json').write_text('{"channel":"public","version":"0.2.0"}', encoding='utf-8', newline='\n')
+    cfg = mod.Config(app, root=tmp_path / 'data', steam=tmp_path / 'steam')
+    cfg.plugin = ROOT / 'plugin'
+    import sys
+    sys.path.insert(0, str(ROOT / 'plugin/py_modules'))
+    from ddsaves import _common
+    monkeypatch.setattr(_common, 'steam_libraries', lambda: [])
+    cfg.root.mkdir(parents=True)
+    (cfg.root / 'settings.json').write_text('{"trophy_toast_enabled":false,"trophy_sound_enabled":false}', encoding='utf-8', newline='\n')
+    backend = mod.Backend(cfg)
+    keys = ('desktop_tidy','desktop_show_news','desktop_show_dlc','desktop_show_review','desktop_show_community')
+    try:
+        assert all(backend.call('get_settings', [])[key] is False for key in keys)
+        for key in keys:
+            assert backend.call('set_setting', [key, True])[key] is True
+            for bad in ('true', 1, None):
+                assert backend.call('set_setting', [key, bad])[key] is True
+            assert backend.call('set_setting', [key, False])[key] is False
+        import json
+        persisted = json.loads((cfg.root / 'settings.json').read_text(encoding='utf-8'))
+        assert all(persisted[key] is False for key in keys)
+    finally:
+        backend.close()
+
+
+def test_reinjection_and_stale_requests(browser):
+    a, b = achievements(), achievements(4, 10)
+    a[17]['strName'] = 'Game A latest'
+    b[3]['strName'] = 'Game B latest'
+    page = mount(browser, delayed=True, achievementsByApp={'2124490': a, '999': b})
+    page.wait_for_function('window.__achRequests.length === 1')
+    page.evaluate("window.__tidyRoute('/library/app/999')")
+    assert page.locator('.continue-tidy-ach').count() == 0
+    page.wait_for_function('window.__achRequests.length===2')
+    page.evaluate("window.__resolveAchievementFor('999')")
+    page.locator('.continue-tidy-ach').wait_for()
+    assert page.locator('.continue-tidy-latest .continue-tidy-name').inner_text() == 'Game B latest'
+    page.evaluate("window.__resolveAchievementFor('2124490')")
+    page.wait_for_timeout(100)
+    assert page.locator('.continue-tidy-ach[data-appid="2124490"]').count() == 0
+    assert page.locator('.continue-tidy-latest .continue-tidy-name').inner_text() == 'Game B latest'
+    page.locator('.continue-tidy-ach').click(position={'x': 10, 'y': 10})
+    assert page.evaluate('window.__navigations') == ['/library/app/999/achievements/my/individual']
+    page.evaluate('window.__tidyConfig.delayed=false')
+    page.add_script_tag(content=bundle()[0])
+    page.locator('.continue-tidy-ach').wait_for()
+    assert page.locator('.continue-tidy-ach').count() == 1
+    assert page.locator('.continue-tidy-pills').count() == 1
+    assert page.locator('.continue-tidy-latest .continue-tidy-name').inner_text() == 'Game B latest'
+    assert page._tidy_errors == []
+    page.close()
+
+
+@pytest.mark.parametrize('failure', ['failSettings', 'refuseSettings'])
+def test_only_confirmed_pill_settings_are_published(browser, failure):
+    page = mount(browser, delayedSettings=True, **{failure: ['desktop_show_dlc']})
+    page.locator('[data-continue-tidy-pill=news]').click()
+    page.locator('[data-continue-tidy-pill=dlc]').click()
+    page.wait_for_function('window.__settingResolvers.length===1')
+    assert page.locator('#dlc').is_visible()
+    page.evaluate('window.__settingResolvers[0].resolve()')
+    page.wait_for_function('window.__settingResolvers.length===2')
+    page.evaluate('window.__settingResolvers[1].resolve()')
+    page.wait_for_timeout(100)
+    assert not page.locator('#dlc').is_visible()
+    assert page.locator('#news-day').is_visible()
+    saved = page.evaluate('window.__tidyConfig.settings')
+    assert saved['desktop_show_news'] is True and saved.get('desktop_show_dlc', False) is False
+    page.close()
+    page = mount(browser, settings=saved)
+    assert page.locator('[data-continue-tidy-pill=news]').inner_text().endswith('▴')
+    assert not page.locator('#dlc').is_visible()
+    page.close()
+
+
+def test_successful_empty_api_is_authoritative(browser):
+    page = mount(browser, achievements=[], fallback={'nTotal': 20, 'nAchieved': 3, 'vecHighlight': achievements(3, 3)})
+    page.wait_for_timeout(150)
+    assert page.locator('.continue-tidy-ach').count() == 0
+    assert page.locator('#native-ach').evaluate('n=>n.outerHTML') == page._native_ach
+    assert page.evaluate('window.__storeRequests') == []
+    page.close()
+
+
+def test_unknown_fallback_remainder_is_not_secret(browser):
+    locked = achievements(0, 1)[0]
+    locked.update(strID='visible-locked', bHidden=False)
+    page = mount(browser, raw=None, fallback={'nTotal': 20, 'nAchieved': 3, 'vecHighlight': achievements(3, 3), 'vecUnachieved': [locked]})
+    page.locator('.continue-tidy-ach').wait_for()
+    assert page.locator('.continue-tidy-locked .is-hidden').count() == 0
+    assert page.locator('.continue-tidy-locked .is-more').inner_text() == '+16'
+    page.close()
+
+
+def test_https_icons_use_only_the_existing_bridge(browser):
+    icon = achievements(1, 1)[0]['strImage']
+    items = achievements()
+    url = 'https://community.fastly.steamstatic.com/steamcommunity/public/images/apps/2124490/' + 'a' * 40 + '.jpg'
+    for item in items:
+        item['strImage'] = url
+    page = mount(browser, achievements=items, proxyImage=icon)
+    page.locator('.continue-tidy-ach').wait_for()
+    page.wait_for_timeout(150)
+    assert not any('steamstatic.com' in request for request in page._tidy_requests)
+    assert page.evaluate('window.__iconProxyCalls.length') > 0
+    assert page.locator('.continue-tidy-latest img').get_attribute('src') == icon
+    page.close()
+
+
+@pytest.mark.parametrize('missing', ['route', 'links'])
+def test_click_on_stale_pill_is_ignored(browser, missing):
+    page = mount(browser)
+    page.locator('.continue-tidy-ach').wait_for()
+    page.evaluate("kind=>{const button=document.querySelector('[data-continue-tidy-pill=news]');if(kind==='route')window.SteamUIStore.WindowStore.SteamUIWindows[0].m_history.location.pathname='/library/home';else document.querySelector('#links').className='missing';button.click();}", missing)
+    page.wait_for_timeout(100)
+    assert page._tidy_errors == []
+    assert page.evaluate('window.__tidyCalls') == []
+    page.close()
+
+
+def test_two_column_achievement_row_has_no_orphan(browser):
+    page = mount(browser, achievements=achievements(4, 10))
+    page.locator('.continue-tidy-ach').wait_for()
+    page.evaluate("document.querySelector('#right').style.width='140px';window.dispatchEvent(new Event('resize'))")
+    page.wait_for_timeout(100)
+    row = page.locator('.continue-tidy-got')
+    rows = row.evaluate('n=>Object.values([...n.children].reduce((a,c)=>(a[c.offsetTop]=(a[c.offsetTop]||0)+1,a),{}))')
+    assert len(rows) == 1 or min(rows) > 1
+    assert row.locator('.is-more').inner_text() == '+2'
+    page.close()
+
+
+def test_tooltip_closes_when_native_achievement_anchor_disappears(browser):
+    page = mount(browser)
+    tile = page.locator('.continue-tidy-locked .continue-tidy-tile').first
+    tile.dispatch_event('pointerover')
+    assert page.locator('.continue-tidy-tip').is_visible()
+    page.evaluate("document.querySelectorAll('.fixture-ach-RightAchievementSection,.fixture-ach-UnachievedSection').forEach(n=>n.className='unknown')")
+    page.wait_for_function('!document.querySelector(".continue-tidy-ach")')
+    assert not page.locator('.continue-tidy-tip').is_visible()
+    page.close()
+
+
+@pytest.mark.parametrize('kind', ['unknownDay', 'unknownDayText', 'sharedCommunity', 'sharedCommunityText', 'emptyCommunity'])
+def test_unknown_neighbors_and_empty_community_remain_native(browser, kind):
+    page = mount(browser, **{kind: True})
+    page.locator('.continue-tidy-ach').wait_for()
+    if kind == 'unknownDay':
+        assert page.locator('#unknown-day').is_visible()
+    elif kind == 'unknownDayText':
+        assert page.locator('#news-day').is_visible()
+        assert 'Native unknown text event' in page.locator('#news-day').inner_text()
+    elif kind == 'sharedCommunity':
+        assert page.locator('#community-neighbor').is_visible()
+        assert not page.locator('#community').is_visible()
+    elif kind == 'sharedCommunityText':
+        assert page.locator('#community-wrap').is_visible()
+        assert 'Native neighboring text' in page.locator('#community-wrap').inner_text()
+    else:
+        assert page.locator('[data-continue-tidy-pill=community]').count() == 0
+        assert page.locator('#empty-community').is_visible()
+    publish(page, desktop_tidy=False)
+    assert native_dom(page) == page._native
+    page.close()
+
+
+def icon_backend():
+    import threading
+    from test_pc_bundle_playwright_e2e import _load_gamehub
+    mod = _load_gamehub()
+    backend = mod.Backend.__new__(mod.Backend)
+    backend._tidy_icon_gate = threading.Lock()
+    backend._tidy_icon_slots = threading.BoundedSemaphore(4)
+    backend._tidy_icon_cache = {}
+    backend.is_sfw_hidden = lambda appid: False
+    return mod, backend
+
+
+def test_card_fills_native_right_column_as_in_both_owner_references(browser):
+    page = mount(browser)
+    page.locator('.continue-tidy-ach').wait_for()
+    card, right, activity = [page.locator(selector).bounding_box() for selector in ('.continue-tidy-ach', '#right', '#left')]
+    assert abs(card['x']-right['x']) <= 1
+    assert abs(card['width']-right['width']) <= 1
+    assert card['x'] > activity['x'] + activity['width']
+    assert card['y'] < page.locator('#media').bounding_box()['y']
+    page.close()
+
+
+@pytest.mark.parametrize('kind', ['native-ach', 'dlc', 'review'])
+def test_unknown_right_column_sibling_stays_visible(browser, kind):
+    page = mount(browser)
+    page.locator('.continue-tidy-ach').wait_for()
+    page.evaluate("id=>document.getElementById(id).append(Object.assign(document.createElement('div'),{id:'right-neighbor',textContent:'Unrelated native section'}))", kind)
+    page.wait_for_timeout(100)
+    assert page.locator('#right-neighbor').is_visible()
+    if kind == 'native-ach':
+        assert page.locator('.continue-tidy-ach').is_visible()
+    publish(page, desktop_tidy=False)
+    assert page.locator('#right-neighbor').is_visible()
+    assert page._tidy_errors == []
+    page.close()
+
+
+def test_setting_queue_orders_writes_across_module_reinjection(browser):
+    page = mount(browser, delayedSettings=True)
+    page.locator('[data-continue-tidy-pill=news]').click()
+    page.locator('[data-continue-tidy-pill=dlc]').click()
+    page.wait_for_function('window.__settingResolvers.length===1')
+    page.evaluate('window.__tidyReinstall()')
+    page.locator('[data-continue-tidy-pill=dlc]').click()
+    page.locator('[data-continue-tidy-pill=dlc]').click()
+    page.wait_for_timeout(100)
+    assert page.evaluate('window.__tidyCalls.length') == 1
+    page.evaluate('window.__settingResolvers[0].resolve()')
+    page.wait_for_function('window.__settingResolvers.length===2')
+    page.evaluate('window.__settingResolvers[1].resolve()')
+    page.wait_for_function('window.__settingResolvers.length===3')
+    page.evaluate('window.__settingResolvers[2].resolve()')
+    page.wait_for_function('window.__settingResolvers.length===4')
+    page.evaluate('window.__settingResolvers[3].resolve()')
+    page.wait_for_timeout(100)
+    assert page.evaluate('window.__tidyConfig.settings.desktop_show_dlc') is False
+    assert page.evaluate('window.__tidyConfig.settings.desktop_show_news') is True
+    assert not page.locator('#dlc').is_visible()
+    assert page.locator('#news-day').is_visible()
+    assert page._tidy_errors == []
+    page.close()
+
+
+@pytest.mark.parametrize('kind', ['native-ach', 'dlc', 'review'])
+def test_missing_section_class_does_not_hide_unknown_neighbor(browser, kind):
+    page = mount(browser)
+    page.locator('.continue-tidy-ach').wait_for()
+    page.evaluate("id=>{const wrapper=document.getElementById(id);wrapper.querySelector('.fixture-sec-AppDetailsSection').classList.remove('fixture-sec-AppDetailsSection');wrapper.append(Object.assign(document.createElement('div'),{id:'fallback-neighbor',textContent:'Unrelated native content'}));}", kind)
+    page.wait_for_timeout(100)
+    assert page.locator('#fallback-neighbor').is_visible()
+    if kind == 'native-ach':
+        assert page.locator('.continue-tidy-ach').count() == 0
+        assert page.locator('.fixture-ach-RightAchievementSection').is_visible()
+    assert page._tidy_errors == []
+    page.close()
+
+
+def test_unfinished_achievement_request_is_shared_across_reinjection(browser):
+    page = mount(browser, delayed=True)
+    page.wait_for_function('window.__achRequests.length===1')
+    page.evaluate('window.__tidyReinstall();window.__tidyReinstall()')
+    page.wait_for_timeout(100)
+    assert len(page.evaluate('window.__achRequests')) == 1
+    assert page.evaluate('window.__continueDesktopTidy.achievementRequests.listeners.size') == 1
+    page.evaluate("window.__resolveAchievementFor('2124490')")
+    page.locator('.continue-tidy-ach').wait_for()
+    assert page.locator('.continue-tidy-latest .continue-tidy-name').inner_text() == 'Achievement 17'
+    assert page.locator('.continue-tidy-ach').count() == 1
+    assert page._tidy_errors == []
+    page.close()
+
+
+def test_hidden_route_change_defers_dom_work_until_visible(browser):
+    page = mount(browser)
+    page.locator('.continue-tidy-ach').wait_for()
+    page.evaluate("window.__hidden=true;document.dispatchEvent(new Event('visibilitychange'));window.__tidyConfig.delayed=true;window.__tidyRoute('/library/app/999')")
+    page.wait_for_timeout(100)
+    assert page.locator('.continue-tidy-ach[data-appid=\"2124490\"]').count() == 1
+    assert len(page.evaluate('window.__achRequests')) == 1
+    page.evaluate("window.__hidden=false;document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_function('window.__achRequests.length===2')
+    assert page.locator('.continue-tidy-ach[data-appid=\"2124490\"]').count() == 0
+    page.evaluate("window.__resolveAchievementFor('999')")
+    page.locator('.continue-tidy-ach[data-appid=\"999\"]').wait_for()
+    assert page._tidy_errors == []
+    page.close()
+
+
+def test_zero_unlocked_uses_unachieved_section_anchor(browser):
+    page = mount(browser, achievements=achievements(0, 43), noFeatured=True)
+    page.locator('.continue-tidy-ach').wait_for()
+    assert page.locator('.continue-tidy-count').inner_text() == '0 of 43 (0%)'
+    assert page.locator('.continue-tidy-latest').count() == 0
+    assert page.locator('.continue-tidy-locked .is-hidden').count() <= 3
+    publish(page, desktop_tidy=False)
+    assert native_dom(page) == page._native
+    page.close()
+
+
+def test_failed_pending_api_defers_fallback_until_visible(browser):
+    page = mount(browser, delayed=True, reject=True, fallback={'nTotal': 20, 'nAchieved': 3, 'vecHighlight': achievements(3, 3)})
+    page.wait_for_function('window.__achRequests.length===1')
+    page.evaluate("window.__hidden=true;document.dispatchEvent(new Event('visibilitychange'));window.__resolveAchievementFor('2124490')")
+    page.wait_for_timeout(100)
+    assert page.evaluate('window.__storeRequests') == []
+    page.evaluate("window.__hidden=false;document.dispatchEvent(new Event('visibilitychange'))")
+    page.locator('.continue-tidy-ach').wait_for()
+    assert page.locator('.continue-tidy-count').inner_text() == '3 of 20 (15%)'
+    assert len(page.evaluate('window.__achRequests')) == 1
+    assert len(page.evaluate('window.__storeRequests')) == 1
+    page.close()
+
+
+def test_queued_pill_choice_survives_reinjection_without_another_click(browser):
+    page = mount(browser, delayedSettings=True)
+    page.locator('[data-continue-tidy-pill=news]').click()
+    page.locator('[data-continue-tidy-pill=dlc]').click()
+    page.wait_for_function('window.__settingResolvers.length===1')
+    page.evaluate('window.__tidyReinstall()')
+    page.evaluate('window.__settingResolvers[0].resolve()')
+    page.wait_for_function('window.__settingResolvers.length===2')
+    page.evaluate('window.__settingResolvers[1].resolve()')
+    page.wait_for_timeout(100)
+    assert page.evaluate('window.__tidyConfig.settings.desktop_show_dlc') is True
+    assert page.locator('#dlc').is_visible()
+    assert page.locator('#news-day').is_visible()
+    assert page._tidy_errors == []
+    page.close()
+
+
+@pytest.mark.parametrize('got', [0, 4])
+def test_public_achievements_without_images_use_trophy_fallback(browser, got):
+    data = achievements(got, 8)
+    for item in data:
+        item.pop('strImage')
+        item['bHidden'] = False
+    page = mount(browser, achievements=data)
+    page.locator('.continue-tidy-ach').wait_for()
+    assert '?' not in page.locator('.continue-tidy-ach').inner_text()
+    assert page.locator('.continue-tidy-locked .is-hidden').count() == 0
+    icons = page.locator('.continue-tidy-locked .continue-tidy-tile img')
+    assert icons.count() == 8 - got
+    assert icons.evaluate_all("nodes=>nodes.every(n=>n.src.endsWith('/icons/trophy.svg'))")
+    if got:
+        assert page.locator('.continue-tidy-latest img').get_attribute('src').endswith('/icons/trophy.svg')
+    page.locator('.continue-tidy-locked .continue-tidy-tile').first.dispatch_event('pointerover')
+    assert page.locator('.continue-tidy-tip img').get_attribute('src').endswith('/icons/trophy.svg')
+    assert page._tidy_errors == []
+    page.close()
+
+
+def test_pills_preserve_keyboard_focus_through_toggle_and_ack(browser):
+    page = mount(browser)
+    page.locator('.continue-tidy-ach').wait_for()
+    for kind in ('news', 'community', 'dlc', 'review'):
+        button = page.locator(f'[data-continue-tidy-pill={kind}]')
+        button.focus()
+        for on in (True, False):
+            button.press('Space')
+            page.wait_for_function("([kind,on])=>window.__tidyConfig.settings['desktop_show_'+kind]===on", arg=[kind, on])
+            assert button.get_attribute('aria-expanded') == str(on).lower()
+            assert button.evaluate('n=>n===document.activeElement')
+    assert page.evaluate('window.__tidyCalls.length') == 8
+    assert page._tidy_errors == []
+    page.close()
+
+
+def test_image_download_limit_is_shared_by_overlapping_rpcs(monkeypatch):
+    import concurrent.futures
+    import threading
+    import time
+    mod, backend = icon_backend()
+    release, four_started = threading.Event(), threading.Event()
+    counts, lock = {'active': 0, 'peak': 0}, threading.Lock()
+    class Response:
+        status = 200
+        headers = {'Content-Type': 'image/png'}
+        def __init__(self, url): self.url = url
+        def __enter__(self): return self
+        def __exit__(self, *args):
+            with lock: counts['active'] -= 1
+        def geturl(self): return self.url
+        def read(self, limit): return b'\x89PNG\r\n\x1a\nfixture'
+    class Opener:
+        def open(self, request, timeout):
+            with lock:
+                counts['active'] += 1
+                counts['peak'] = max(counts['peak'], counts['active'])
+                if counts['active'] >= 4: four_started.set()
+            release.wait(5)
+            return Response(request.full_url)
+    monkeypatch.setattr(mod.urllib.request, 'build_opener', lambda handler: Opener())
+    urls = ['https://community.fastly.steamstatic.com/steamcommunity/public/images/apps/2124490/' + f'{i:040x}' + '.jpg' for i in range(8)]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        jobs = [pool.submit(backend.call, 'get_desktop_achievement_icons', [2124490, group]) for group in (urls[:4], urls[4:])]
+        try:
+            assert four_started.wait(3)
+            deadline = time.monotonic()+.5
+            while counts['peak'] <= 4 and time.monotonic() < deadline: time.sleep(.01)
+            peak = counts['peak']
+        finally:
+            release.set()
+        assert all(len(job.result(timeout=5)) == 4 for job in jobs)
+    assert peak <= 4
+
+
+def test_icon_bridge_is_bounded_cached_and_never_proxies_arbitrary_urls(monkeypatch):
+    mod, backend = icon_backend()
+    url = 'https://community.fastly.steamstatic.com/steamcommunity/public/images/apps/2124490/' + 'a' * 40 + '.jpg'
+    opened = []
+    class Response:
+        status = 200
+        headers = {'Content-Type': 'image/png'}
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def geturl(self): return url
+        def read(self, limit):
+            assert limit == 65537
+            return b'\x89PNG\r\n\x1a\nfixture'
+    class Opener:
+        def open(self, request, timeout):
+            opened.append(request.full_url)
+            assert timeout == 3
+            return Response()
+    def opener(handler):
+        assert handler.redirect_request(None, None, 302, '', {}, 'https://untrusted.invalid/') is None
+        return Opener()
+    monkeypatch.setattr(mod.urllib.request, 'build_opener', opener)
+    invalid = ['https://untrusted.invalid/icon.png', url.replace('/2124490/', '/999/'),
+               url + '?redirect=1', url.replace('https:', 'http:'), url.replace('steamstatic.com', 'steamstatic.com.untrusted.invalid')]
+    result = backend.call('get_desktop_achievement_icons', [2124490, [url, url, *invalid]])
+    assert list(result) == [url] and result[url].startswith('data:image/png;base64,')
+    assert opened == [url]
+    assert backend.call('get_desktop_achievement_icons', [2124490, [url]]) == result
+    assert opened == [url]
+    backend.is_sfw_hidden = lambda appid: True
+    assert backend.call('get_desktop_achievement_icons', [2124490, [url]]) == {}
+    assert opened == [url]
+    for args in ([True, [url]], [2124490, [url] * 17], [2124490, 'bad'], [2124490], [2124490, [None]]):
+        with pytest.raises(ValueError):
+            backend.call('get_desktop_achievement_icons', args)
+
+
+def test_icon_bridge_rejects_redirects_html_and_oversized_images(monkeypatch):
+    mod, backend = icon_backend()
+    url = 'https://community.fastly.steamstatic.com/steamcommunity/public/images/apps/2124490/' + 'b' * 40 + '.jpg'
+    class Response:
+        status = 200
+        headers = {'Content-Type': 'image/png'}
+        body = b'\x89PNG\r\n\x1a\nfixture'
+        final_url = url
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def geturl(self): return self.final_url
+        def read(self, limit): return self.body[:limit]
+    class Opener:
+        def open(self, request, timeout): return Response()
+    monkeypatch.setattr(mod.urllib.request, 'build_opener', lambda handler: Opener())
+    for headers, body, final in [({'Content-Type': 'text/html'}, b'<html>no image</html>', url),
+                                 ({'Content-Type': 'image/png'}, b'\x89PNG\r\n\x1a\n' + b'x' * 65536, url),
+                                 ({'Content-Type': 'image/png'}, b'\x89PNG\r\n\x1a\nfixture', 'https://untrusted.invalid/')]:
+        backend._tidy_icon_cache.clear()
+        Response.headers, Response.body, Response.final_url = headers, body, final
+        assert backend.call('get_desktop_achievement_icons', [2124490, [url]]) == {}
+
+
+def test_fixture_screenshots(browser, tmp_path):
+    shots = Path(os.environ.get('CONTINUE_TIDY_SHOTS', str(tmp_path / 'shots')))
+    shots.mkdir(parents=True, exist_ok=True)
+    page = mount(browser, on=False)
+    page.screenshot(path=str(shots / 'tidy_off.png'), full_page=True)
+    publish(page, desktop_tidy=True)
+    page.locator('.continue-tidy-ach').wait_for()
+    page.screenshot(path=str(shots / 'tidy_on.png'), full_page=True)
+    page.locator('[data-continue-tidy-pill=news]').click()
+    page.screenshot(path=str(shots / 'news_revealed.png'), full_page=True)
+    page.close()

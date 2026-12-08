@@ -21,6 +21,7 @@ PC_ALLOWLIST = (
     "bp_suffix.js",
     "desktop_page.js",
     "desktop_drives.js",
+    "desktop_tidy.js",
     "public_drives.py",
     "gamehub_bp.py",
     "collect_save.py", "sync_profile.py", "install_linux.sh", "trophy_toast_win.py", "launch_curtain.py",

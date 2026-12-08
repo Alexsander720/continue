@@ -15,6 +15,7 @@ PC_ALLOWLIST = (
     "bp_suffix.js",
     "desktop_page.js",
     "desktop_drives.js",
+    "desktop_tidy.js",
     "public_drives.py",
     "gamehub_bp.py",
     "collect_save.py", "sync_profile.py", "install_linux.sh",
@@ -44,6 +45,28 @@ def load_pc_builder():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+class DesktopTidyBundleTests(unittest.TestCase):
+    def test_tidy_bundle_order_and_hash(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        spec = importlib.util.spec_from_file_location('tidy_bundle_builder', ROOT / 'pc/gamehub_bp.py')
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        cfg = SimpleNamespace(app=ROOT, plugin=ROOT / 'plugin', media_url='http://fixture.invalid/')
+        source, version = mod.build_bundle(cfg)
+        ordered = ['function installDesktopPage()', 'function installDesktopDriveFilter()', 'function installDesktopTidy()']
+        positions = [source.index(text) for text in ordered]
+        self.assertEqual(positions, sorted(positions))
+        original = Path.read_text
+        def changed(path, *args, **kwargs):
+            text = original(path, *args, **kwargs)
+            return text + '\n// hash probe\n' if path.name == 'desktop_tidy.js' else text
+        with patch.object(Path, 'read_text', changed):
+            altered, new_version = mod.build_bundle(cfg)
+        self.assertNotEqual(version, new_version)
+        self.assertIn('// hash probe', altered)
 
 
 def create_fixture(root: Path):
