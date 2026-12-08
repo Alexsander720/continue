@@ -12,9 +12,9 @@ This feature is planned for v0.3.0. It adds Continue? to regular desktop Steam l
 
 The desktop page appears only when Continue? has honest card data to show. Games without it keep Steam's native page.
 
-![Sanitized desktop Steam game page with a resume location, card facts and play bar](img/desktop-sh2.jpg)
+![Desktop Steam game page with a resume location, card facts and play bar](img/desktop-sh2.jpg)
 
-![Sanitized desktop Steam library with drive filters](img/desktop-drive-pills.png)
+![Desktop Steam library with drive filters](img/desktop-drive-pills.png)
 
 ## Settings and defaults
 

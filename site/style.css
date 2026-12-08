@@ -911,5 +911,7 @@ nav.top .wordmark .wm-q{animation:none}
 .desktop-shot img{display:block;width:100%;height:auto;border-radius:12px}
 .desktop-shot figcaption{padding:10px 4px 2px;color:var(--mute);font-size:13px}
 .desktop-main{grid-column:1/-1}
-.desktop-summary{grid-column:1/-1;max-width:none;margin:0}
+.desktop-summary{max-width:none;margin:0}
+.desktop-pills{display:flex;flex-direction:column;align-items:center;justify-content:center}
+.desktop-pills img{width:auto;max-width:100%}
 @media(max-width:900px){.desktop-media{grid-template-columns:minmax(0,1fr)}.desktop-main{grid-column:auto}}

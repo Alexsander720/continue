@@ -18,7 +18,7 @@
 
 The regular desktop Steam game page will show your resume location and card facts, HLTB estimates and disk size by Play, and a library drive filter. No extra setup is needed after the normal PC install. [Desktop Steam guide](docs/desktop-steam.md).
 
-![Sanitized desktop Steam example: Silent Hill 2 resume location, card facts and play bar](docs/img/desktop-sh2.jpg)
+![Desktop Steam example: Silent Hill 2 resume location, card facts and play bar](docs/img/desktop-sh2.jpg)
 
 Continue? turns every Steam game page on **Steam Deck** (Decky Loader) and **Windows/Linux Big Picture** into a live title screen: **37 built-in save readers** plus **Adaptive Auto-Theming**, **Universal Iconic Fact Cards** (offline achievements, next achievement progress, screenshots, Game Recording clips, resume notes, and Steam Input controls), **Non-Steam / emulator support with live local trophies**, and **encrypted PC ↔ Deck Wi-Fi sync** work across your entire library offline.
 
