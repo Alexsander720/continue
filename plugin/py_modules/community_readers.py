@@ -794,6 +794,17 @@ def _expand_slot_files(target_path, slot_pattern):
     return ordered
 
 
+def has_reader(appid, data_dir):
+    """An installed, schema-valid definition establishes support without a save."""
+    try:
+        definition = Path(data_dir) / 'community_readers' / (app_id(appid) + '.json')
+        content, _ = _read_file(definition, MAX_SPEC)
+        _schema(json.loads(content.decode('utf-8-sig')))
+        return True
+    except (OSError, ValueError, TypeError, RecursionError, re.error):
+        return False
+
+
 def read(appid, data_dir):
     """Return a validated raw save card or None; never run definition-supplied code."""
     try:

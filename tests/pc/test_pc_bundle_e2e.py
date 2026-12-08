@@ -149,7 +149,9 @@ const mockBody = makeMockEl('body');
 
 const registeredIntervals = new Map();
 let nextIntervalId = 1;
+let clockNow = Date.now();
 const sandbox = {
+  Date: class extends Date { static now() { return clockNow; } },
   window: {
     SP_REACT: React,
     SP_JSX: { jsx: React.createElement, jsxs: React.createElement },
@@ -742,6 +744,9 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
     }
     return {};
   };
+  // An idle poll is due after 15 virtual seconds; firing timer callbacks alone
+  // must not bypass the production battery-saving cadence.
+  clockNow += 15000;
   for (const entry of registeredIntervals.values()) {
     try { await entry.fn(); } catch {}
   }

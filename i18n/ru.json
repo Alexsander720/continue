@@ -107,5 +107,10 @@
   "card_layout_screenshot": "Последний скриншот",
   "hide_duplicate_playtime": "Скрыть повтор времени из сохранения",
   "max_visible_facts": "Максимум полей",
-  "card_layout_all": "Все"
+  "card_layout_all": "Все",
+  "clear_cache_done": "Кэш очищен.",
+  "clear_cache_busy": "Кэш занят. Попробуй чуть позже.",
+  "clear_cache_failed": "Не удалось очистить кэш. Попробуй ещё раз.",
+  "standalone_status_unknown": "Сохранения: пока неизвестно · Фоны: {1}",
+  "standalone_status_partial": "Найдено сохранений: {0} (неполные данные) · Фоны: {1}"
 }

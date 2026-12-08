@@ -194,9 +194,20 @@ class TrophyWatcher:
         self.win_toast_fn = win_toast_fn or _default_win_toast
         self.poll_interval = max(0.1, float(poll_interval))
         self._stop = threading.Event()
+        self._wake = threading.Event()
+        # None preserves source-driven cadence for non-UI consumers. The Deck
+        # supplies running state, waking immediately on Steam lifetime events.
+        self._game_running: Optional[bool] = None
         self._thread: Optional[threading.Thread] = None
         self._lock = threading.Lock()
         self._toasts: deque[tuple[float, dict[str, Any]]] = deque(maxlen=_MAX_PENDING_TOASTS)
+
+    def set_game_running(self, running: bool) -> None:
+        with self._lock:
+            changed = self._game_running != bool(running)
+            self._game_running = bool(running)
+        if changed:
+            self._wake.set()
 
     def configure(
         self,
@@ -722,7 +733,12 @@ class TrophyWatcher:
             else:
                 seen_ids[k] = set()
         while not self._stop.is_set():
-            if self._stop.wait(self.poll_interval):
+            with self._lock:
+                running = self._game_running
+            delay = self.poll_interval if running or (running is None and seen_files) else max(15.0, self.poll_interval)
+            self._wake.wait(delay)
+            self._wake.clear()
+            if self._stop.is_set():
                 break
             now_files = self._scan_files()
             next_seen_files = dict(now_files)
@@ -787,6 +803,7 @@ class TrophyWatcher:
             if self._thread is not None and self._thread.is_alive():
                 return True
             self._stop.clear()
+            self._wake.clear()
             self._thread = threading.Thread(target=self._loop, daemon=True, name="continue-trophy-watcher")
             self._thread.start()
             return True
@@ -794,6 +811,7 @@ class TrophyWatcher:
     def stop(self) -> None:
         with self._lock:
             self._stop.set()
+            self._wake.set()
             th = self._thread
             self._thread = None
         if th is not None and th.is_alive():

@@ -107,5 +107,10 @@
   "card_layout_screenshot": "最新截图",
   "hide_duplicate_playtime": "隐藏存档中重复的游玩时间",
   "max_visible_facts": "最多显示字段数",
-  "card_layout_all": "全部"
+  "card_layout_all": "全部",
+  "clear_cache_done": "缓存已清除。",
+  "clear_cache_busy": "缓存正忙，请稍后重试。",
+  "clear_cache_failed": "无法清除缓存，请重试。",
+  "standalone_status_unknown": "存档：尚不确定 · 背景：{1}",
+  "standalone_status_partial": "已找到存档：{0}（部分结果）· 背景：{1}"
 }

@@ -1195,6 +1195,13 @@ Object.assign(I18N["de"], {fact_next_goal:"Nächster Erfolg",fact_recording:"Auf
 Object.assign(I18N["es"], {fact_next_goal:"Siguiente logro",fact_recording:"Grabación"});
 Object.assign(I18N["pt-br"], {fact_next_goal:"Próxima conquista",fact_recording:"Gravação"});
 Object.assign(I18N["zh-cn"], {fact_next_goal:"下一个成就",fact_recording:"游戏录制"});
+Object.assign(I18N["en"], {"clear_cache_done": "Cache cleared.", "clear_cache_busy": "Cache is busy. Try again shortly.", "clear_cache_failed": "Could not clear the cache. Try again.", "standalone_status_unknown": "Saves: unknown · Backgrounds: {1}", "standalone_status_partial": "Saves found: {0} (partial) · Backgrounds: {1}"});
+Object.assign(I18N["ru"], {"clear_cache_done": "Кэш очищен.", "clear_cache_busy": "Кэш занят. Попробуй чуть позже.", "clear_cache_failed": "Не удалось очистить кэш. Попробуй ещё раз.", "standalone_status_unknown": "Сохранения: пока неизвестно · Фоны: {1}", "standalone_status_partial": "Найдено сохранений: {0} (неполные данные) · Фоны: {1}"});
+Object.assign(I18N["uk"], {"clear_cache_done": "Кеш очищено.", "clear_cache_busy": "Кеш зайнятий. Спробуй трохи пізніше.", "clear_cache_failed": "Не вдалося очистити кеш. Спробуй ще раз.", "standalone_status_unknown": "Збереження: поки невідомо · Фони: {1}", "standalone_status_partial": "Знайдено збережень: {0} (неповні дані) · Фони: {1}"});
+Object.assign(I18N["de"], {"clear_cache_done": "Cache geleert.", "clear_cache_busy": "Der Cache ist beschäftigt. Versuche es gleich noch einmal.", "clear_cache_failed": "Der Cache konnte nicht geleert werden. Versuche es erneut.", "standalone_status_unknown": "Spielstände: unbekannt · Hintergründe: {1}", "standalone_status_partial": "Gefundene Spielstände: {0} (Teilergebnis) · Hintergründe: {1}"});
+Object.assign(I18N["es"], {"clear_cache_done": "Caché borrada.", "clear_cache_busy": "La caché está ocupada. Inténtalo en un momento.", "clear_cache_failed": "No se pudo borrar la caché. Inténtalo de nuevo.", "standalone_status_unknown": "Guardados: aún sin comprobar · Fondos: {1}", "standalone_status_partial": "Guardados encontrados: {0} (resultado parcial) · Fondos: {1}"});
+Object.assign(I18N["pt-br"], {"clear_cache_done": "Cache limpo.", "clear_cache_busy": "O cache está ocupado. Tente novamente em instantes.", "clear_cache_failed": "Não foi possível limpar o cache. Tente novamente.", "standalone_status_unknown": "Saves: ainda desconhecidos · Fundos: {1}", "standalone_status_partial": "Saves encontrados: {0} (resultado parcial) · Fundos: {1}"});
+Object.assign(I18N["zh-cn"], {"clear_cache_done": "缓存已清除。", "clear_cache_busy": "缓存正忙，请稍后重试。", "clear_cache_failed": "无法清除缓存，请重试。", "standalone_status_unknown": "存档：尚不确定 · 背景：{1}", "standalone_status_partial": "已找到存档：{0}（部分结果）· 背景：{1}"});
 // I18N_END
 Object.assign(I18N["en"], {"sh2_vital_fine":"Fine","sh2_vital_caution":"Caution","sh2_vital_danger":"Danger","sh2_vital_critical":"Critical","sh2_vital_unknown":"Unknown","sh2_condition_label":"Condition","sh2_dossier_label":"Survival Dossier","sh2_vitals_tab":"Vitals & Combat","sh2_pocket_tab":"Pocket & Archive","sh2_diff_unknown":"—","sh2_health_label":"Health","sh2_drinks_label":"Drinks","sh2_syringes_label":"Syringes","sh2_combat_diff_label":"Combat diff.","sh2_puzzle_diff_label":"Puzzle diff.","sh2_weapons_label":"Weapons","sh2_ammo_label":"Loose ammo","sh2_pocket_label":"Pocket","sh2_photos_label":"Polaroids","sh2_memos_label":"Memos","sh2_maps_label":"Maps","sh2_glimpses_label":"Glimpses","sh2_kills_label":"Kills","sh2_distance_label":"Distance"});
 Object.assign(I18N["ru"], {"sh2_vital_fine":"Норма","sh2_vital_caution":"Осторожно","sh2_vital_danger":"Опасно","sh2_vital_critical":"Критично","sh2_vital_unknown":"Неизвестно","sh2_condition_label":"Состояние","sh2_dossier_label":"Досье выжившего","sh2_vitals_tab":"Состояние и бой","sh2_pocket_tab":"Карманы и архив","sh2_diff_unknown":"—","sh2_health_label":"Здоровье","sh2_drinks_label":"Напитки","sh2_syringes_label":"Шприцы","sh2_combat_diff_label":"Боевой","sh2_puzzle_diff_label":"Загадки","sh2_weapons_label":"Оружие","sh2_ammo_label":"Патроны","sh2_pocket_label":"Карманы","sh2_photos_label":"Поляроиды","sh2_memos_label":"Записки","sh2_maps_label":"Карты","sh2_glimpses_label":"Отголоски прошлого","sh2_kills_label":"Убийства","sh2_distance_label":"Путь"});
@@ -1297,8 +1304,7 @@ function emptyMessage(card, language, playedMins = null) {
 }
 function renderEmptyState(card, language, createElement, playedMins = null) {
   const state = emptyState(card, playedMins);
-  // Unsupported defaults to a clean game page; the hint lives in settings.
-  if (!state || state === "unsupported" || card.display?.story === false) return null;
+  if (!state || card.display?.story === false) return null;
   return createElement("div", { className: "gh-empty", "data-state": state,
     role: "status", "aria-live": "polite", style: { fontSize: "15px", opacity: .8,
       lineHeight: 1.4, maxWidth: "90%", marginTop: "10px", pointerEvents: "none" } },
@@ -2124,12 +2130,13 @@ function usePlaybackGate(videoRef, enabled) {
       if (busy && !v.paused) v.pause();
       else if (!busy && v.paused) v.play().catch(() => {});
     };
-    let busy;
-    return watchUIActivity(() => {
-      const next = uiBusy(videoRef.current?.ownerDocument);
-      if (next !== busy) { busy = next; tick(); }
-    });
-  }, [enabled]);
+    // Rebind after a commit replaces the keyed video, and gate autoplay/load too.
+    const v = videoRef.current;
+    v?.addEventListener("play", tick);
+    v?.addEventListener("loadeddata", tick);
+    const stop = watchUIActivity(tick);
+    return () => { stop(); v?.removeEventListener("play", tick); v?.removeEventListener("loadeddata", tick); };
+  });
 }
 
 // Какое видео играть: явный выбор владельца для этой игры сильнее общего переключателя.
@@ -2425,19 +2432,33 @@ function dispatchLiveTrophyToast(ev) {
 function startTrophyToastPoller() {
   let alive = true;
   let inFlight = false;
+  let lastPoll = -Infinity, wasRunning = null;
   const tick = async () => {
-    if (!alive || inFlight || pluginSettings?.trophy_toast_enabled === false) return;
+    if (!alive || inFlight || (pluginSettings?.trophy_toast_enabled === false && pluginSettings?.trophy_sound_enabled !== true)) return;
+    const running = gameRunning();
+    const changed = running !== wasRunning;
+    if (!changed && Date.now() - lastPoll < (running ? 1500 : 15000)) return;
+    wasRunning = running; lastPoll = Date.now();
     inFlight = true;
     try {
-      const list = await call("poll_trophy_toasts");
+      const list = await call("poll_trophy_toasts", running);
       if (alive && Array.isArray(list) && list.length) {
         list.forEach(dispatchLiveTrophyToast);
         sourceListeners.forEach(f => { try { f(null); } catch {} });
       }
     } catch {} finally { inFlight = false; }
   };
-  const id = setInterval(tick, 1500);
-  return () => { alive = false; clearInterval(id); };
+  let id = null, scheduledRunning = null;
+  const stopActivity = watchUIActivity(() => {
+    const running = gameRunning();
+    if (running !== scheduledRunning) {
+      scheduledRunning = running;
+      if (id != null) clearInterval(id);
+      id = setInterval(tick, running ? 1500 : 15000);
+    }
+    if (running !== wasRunning) tick();
+  });
+  return () => { alive = false; clearInterval(id); stopActivity(); };
 }
 
 function TrophySettingsControls({ settings, update, pcStyle = false }) {
@@ -2842,7 +2863,7 @@ function GameHubPanel({ appid }) {
         if (!sfwSuppressed(appid,c,s) && IS_LINUX && s?.standalone && !uiBusy()) prepareDeckTheme(appid,name,false,()=>alive).catch(e=>log("music",e));
         if (!sfwSuppressed(appid,c,s)) {
           if (c?.hltb) setHltb(c.hltb);
-          else { const x = await localizedCall("get_hltb", appid, name); if (alive) setHltb(x || null); }
+          else localizedCall("get_hltb", appid, name).then(x => { if (alive) setHltb(x || null); }).catch(() => {});
           localizedCall("get_about", appid).then(x => { if (alive) { sfwRememberMetadata(appid, x); setAbout(x); } }).catch(() => {});
         } else if (c?.sfw_pending) {
           localizedCall("get_about", appid).then(async x => {
@@ -3711,6 +3732,8 @@ function patchHomeLive() {
       const d2 = window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow?.document;
       if (!d2?.body) { remove(); stopMusic(true); return; }
       if (d2 !== doc) { remove(); stopMusic(true); doc = d2; }
+      // Power must refresh even when Balanced has disabled both Home features.
+      if (++busyTick % 40 === 0) refreshCfg();
       const busy = typeof pcBusy === "function" ? pcBusy(doc) : uiBusy(doc);
       if (busy) { vwrap?.querySelector("video")?.pause(); stopMusic(true); return; }
       const live = settings.home_live !== false && livePolicy(settings, power, true) !== "off";
@@ -3737,7 +3760,6 @@ function patchHomeLive() {
       }
       if (music) playMusic(hid); else if (audio || musicTimer) stopMusic(true);
       if (audio && !audio.paused && audioFor) notePos("music:" + audioFor, audio.currentTime);
-      if (++busyTick % 40 === 0) refreshCfg();
     } catch (e) { log("homelive", e); }
   };
   const deckSettingsChanged = next => {
@@ -3925,11 +3947,32 @@ function ProfileSyncControls({ pcStyle = false } = {}) {
   const [lanPreview, setLanPreview] = useState(null);
   const [lanPeers, setLanPeers] = useState([]);
   const mounted = useRef(true);
+  const lanRevision = useRef(0), lanChecked = useRef(false);
   useEffect(() => {
     mounted.current = true;
-    call("lan_share_status").then(r => { if (mounted.current && r?.active) setLanShare(r); }).catch(() => {});
-    return () => { mounted.current = false; };
-  }, []);
+    let alive = true, inFlight = false;
+    const deadline = Date.now() + Math.max(0, Number(lanShare?.expires_in) || 0) * 1000;
+    const refresh = async () => {
+      if (alive && lanShare?.active && Date.now() >= deadline) {
+        ++lanRevision.current;
+        setLanShare(null); setStatus(t("lan_err_expired"));
+        return;
+      }
+      if (!alive || inFlight) return;
+      inFlight = true;
+      const revision = lanRevision.current;
+      try {
+        const r = await call("lan_share_status");
+        if (!alive || revision !== lanRevision.current) return;
+        setLanShare(r?.active ? r : null);
+      } catch {
+        if (alive && revision === lanRevision.current) setLanShare(null);
+      } finally { inFlight = false; }
+    };
+    if (!lanChecked.current || lanShare?.active) { lanChecked.current = true; refresh(); }
+    const timer = lanShare?.active ? setInterval(refresh, 1000) : null;
+    return () => { alive = false; mounted.current = false; clearInterval(timer); };
+  }, [!!lanShare?.active]);
 
   const doExport = async () => {
     if (busy) return;
@@ -3998,13 +4041,15 @@ function ProfileSyncControls({ pcStyle = false } = {}) {
 
   const doLanStart = async () => {
     if (busy) return;
+    ++lanRevision.current;
     setBusy(true); setPreview(null); setLanPreview(null); setStatus(""); setIsErr(false);
     try {
       const r = await call("lan_share_start");
       if (!mounted.current) return;
       if (r?.ok && r?.active) {
         setLanShare(r);
-        setStatus(t("lan_sharing_info", safeLanAddr(r.address), safeLanPin(r.pin), safeCount(r.expires_in)));
+        // The live share row owns the PIN/countdown; never duplicate a stale PIN in status.
+        setStatus("");
       } else {
         setIsErr(true); setStatus(t("profile_failed"));
       }
@@ -4015,6 +4060,7 @@ function ProfileSyncControls({ pcStyle = false } = {}) {
 
   const doLanStop = async () => {
     if (busy) return;
+    ++lanRevision.current;
     setBusy(true);
     try {
       await call("lan_share_stop");
@@ -4156,15 +4202,19 @@ function NoteEditor({ appid: explicitAppid = null, pcStyle = false, text = t } =
   const mounted = useRef(true);
   const noteRef = useRef(null);
   const controlsRef = useRef(null);
+  const activeAppid = useRef(targetAppid), requestGeneration = useRef(0), loadGeneration = useRef(0);
+  activeAppid.current = targetAppid;
   useEffect(() => {
     mounted.current = true;
     let alive = true;
-    setErrMsg("");
+    ++requestGeneration.current;
+    setBusy(false); setErrMsg("");
     if (!targetAppid) { setEntry(undefined); setEditing(false); return () => { mounted.current = false; alive = false; }; }
     const loadEntry = () => {
+      const generation = ++loadGeneration.current;
       call("get_resume_entry", targetAppid)
-        .then(e => { if (alive) setEntry(e || { note: "", controls: "", updated_at: null }); })
-        .catch(() => { if (alive) setEntry({ note: "", controls: "", updated_at: null }); });
+        .then(e => { if (alive && generation === loadGeneration.current) setEntry(e || { note: "", controls: "", updated_at: null }); })
+        .catch(() => { if (alive && generation === loadGeneration.current) setEntry({ note: "", controls: "", updated_at: null }); });
     };
     setEntry(undefined); setEditing(false);
     loadEntry();
@@ -4180,10 +4230,13 @@ function NoteEditor({ appid: explicitAppid = null, pcStyle = false, text = t } =
   const pcTextareaStyle = { resize: "none" };
   const saveErrText = () => (typeof t === "function" && t("settings_save_error")) || (typeof text === "function" && text("error")) || "Could not save.";
   const save = async () => {
+    const generation = ++requestGeneration.current;
+    ++loadGeneration.current;
+    const current = () => mounted.current && activeAppid.current === targetAppid && generation === requestGeneration.current;
     setBusy(true); setErrMsg("");
     try {
       const stored = await call("set_resume_note", targetAppid, draftNote, draftControls);
-      if (!mounted.current) return;
+      if (!current()) return;
       if (!stored || typeof stored !== "object" || stored.error) {
         setErrMsg(saveErrText());
         return;
@@ -4192,14 +4245,17 @@ function NoteEditor({ appid: explicitAppid = null, pcStyle = false, text = t } =
       setEditing(false);
       sourceListeners.forEach(f => { try { f(targetAppid); } catch {} });
     } catch {
-      if (mounted.current) setErrMsg(saveErrText());
-    } finally { if (mounted.current) setBusy(false); }
+      if (current()) setErrMsg(saveErrText());
+    } finally { if (current()) setBusy(false); }
   };
   const clear = async () => {
+    const generation = ++requestGeneration.current;
+    ++loadGeneration.current;
+    const current = () => mounted.current && activeAppid.current === targetAppid && generation === requestGeneration.current;
     setBusy(true); setErrMsg("");
     try {
       const stored = await call("set_resume_note", targetAppid, "", "");
-      if (!mounted.current) return;
+      if (!current()) return;
       if (!stored || typeof stored !== "object" || stored.error) {
         setErrMsg(saveErrText());
         return;
@@ -4208,8 +4264,8 @@ function NoteEditor({ appid: explicitAppid = null, pcStyle = false, text = t } =
       setEditing(false);
       sourceListeners.forEach(f => { try { f(targetAppid); } catch {} });
     } catch {
-      if (mounted.current) setErrMsg(saveErrText());
-    } finally { if (mounted.current) setBusy(false); }
+      if (current()) setErrMsg(saveErrText());
+    } finally { if (current()) setBusy(false); }
   };
   const FocusWrap = DFL.Focusable || "div";
   if (pcStyle) {
@@ -4886,7 +4942,17 @@ function QamContent() {
     }
     homeLiveRefresh();
   };
-  const clearCache = async () => { await call("clear_media_cache"); setSt(await call("get_status")); homeLiveRefresh(); sourceListeners.forEach(f => viewing && f(viewing.appid)); };
+  const clearCache = async () => {
+    try {
+      const result = await call("clear_media_cache");
+      if (!mounted.current) return;
+      setNotice(t(result?.ok ? "clear_cache_done" : result?.deferred === "busy" ? "clear_cache_busy" : "clear_cache_failed"));
+      if (!result?.ok) return;
+      homeLiveRefresh(); sourceListeners.forEach(f => viewing && f(viewing.appid));
+      const status = await call("get_status");
+      if (mounted.current) setSt(status);
+    } catch { if (mounted.current) setNotice(t("clear_cache_failed")); }
+  };
   const collectReport = async () => {
     setReportBusy(true);
     try {
@@ -4915,7 +4981,7 @@ function QamContent() {
     h(UpdateRow),
     notice ? h(DFL.PanelSectionRow, null, h("div", { role: "status", style: { fontSize: "12px", lineHeight: "1.4" } }, notice)) : null,
     h(DFL.PanelSectionRow, null, h("div", { style: { fontSize: "13px", lineHeight: "1.5", color: "#b8c2cc", whiteSpace: "pre-line" } },
-      st ? (st.standalone ? t("standalone_status", st.save_games || 0, st.cached_backgrounds || 0)
+      st ? (st.standalone ? t(st.save_games == null ? "standalone_status_unknown" : "standalone_status_partial", st.save_games ?? 0, st.cached_backgrounds || 0)
         : t("hub_status", st.hub_cards) + (st.synced_at ? t("synced", dateRu(st.synced_at), ago(st.synced_at)) : t("not_synced")) +
           t("reader_status", st.deck_readers.length, st.hltb_cached)) : "…")),
     h(DFL.PanelSectionRow, null, h(StartupMovieToggle)),

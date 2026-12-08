@@ -107,5 +107,10 @@
   "card_layout_screenshot": "Letzter Screenshot",
   "hide_duplicate_playtime": "Doppelte Spielzeit aus Spielstand ausblenden",
   "max_visible_facts": "Maximale Feldanzahl",
-  "card_layout_all": "Alle"
+  "card_layout_all": "Alle",
+  "clear_cache_done": "Cache geleert.",
+  "clear_cache_busy": "Der Cache ist beschäftigt. Versuche es gleich noch einmal.",
+  "clear_cache_failed": "Der Cache konnte nicht geleert werden. Versuche es erneut.",
+  "standalone_status_unknown": "Spielstände: unbekannt · Hintergründe: {1}",
+  "standalone_status_partial": "Gefundene Spielstände: {0} (Teilergebnis) · Hintergründe: {1}"
 }

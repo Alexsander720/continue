@@ -107,5 +107,10 @@
   "card_layout_screenshot": "Останній знімок екрана",
   "hide_duplicate_playtime": "Приховати повтор часу зі збереження",
   "max_visible_facts": "Максимум полів",
-  "card_layout_all": "Усі"
+  "card_layout_all": "Усі",
+  "clear_cache_done": "Кеш очищено.",
+  "clear_cache_busy": "Кеш зайнятий. Спробуй трохи пізніше.",
+  "clear_cache_failed": "Не вдалося очистити кеш. Спробуй ще раз.",
+  "standalone_status_unknown": "Збереження: поки невідомо · Фони: {1}",
+  "standalone_status_partial": "Знайдено збережень: {0} (неповні дані) · Фони: {1}"
 }
