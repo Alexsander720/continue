@@ -33,7 +33,7 @@ PC_ALLOWLIST = (
     "public_bootstrap.py", "recover-install.ps1",
     "python_runtime.json",
     "setup.cmd",
-    "status.ps1",
+    "status.ps1", "diagnose.ps1",
     "uninstall.ps1",
     "windows_common.ps1",
     "ws_min.py",

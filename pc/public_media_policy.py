@@ -740,6 +740,12 @@ class PCMediaManager(MediaManager):
         prior = attempts.get(key) or {}
         preset = str(settings.get("media_quality") or settings.get("preset") or PC_DEFAULT_QUALITY)
 
+        try:
+            # Enforce before the cached return, so lowering the cache limit frees space without waiting for a new
+            # download; a failure here is reported by the guarded build below, which enforces again.
+            self.enforce_limit(settings.get("disk_limit_gb", PC_DEFAULT_DISK_BUDGET_GB))
+        except OSError:
+            pass
         existing = self._asset(appid_int, effective_source)
         if existing and not force and prior.get("preset", preset) == preset:
             try:
@@ -752,10 +758,12 @@ class PCMediaManager(MediaManager):
                 result["theme"] = theme
             return result
 
-        if not force and prior.get("ok") is False and self.now() - float(prior.get("at") or 0) < RETRY_SECONDS:
+        # A week only for "this game has no trailer"; offline/timeouts retry within minutes (bounded backoff).
+        cooldown = self._video_retry_delay(prior)
+        if not force and prior.get("ok") is False and self.now() - float(prior.get("at") or 0) < cooldown:
             result = {
                 "ok": False,
-                "retry_at": float(prior.get("at") or 0) + RETRY_SECONDS,
+                "retry_at": float(prior.get("at") or 0) + cooldown,
                 "source": effective_source,
                 "error": prior.get("error"),
             }
@@ -796,6 +804,8 @@ class PCMediaManager(MediaManager):
                             "error": s_msg[:240],
                             "fallback_blocked": "youtube_consent required",
                         }
+                        if getattr(steam_exc, "no_content", False) is True:
+                            result["reason"] = "no_content"
             elif effective_source == "youtube":
                 result = self.build_youtube(appid_int, name, settings)
             else:
@@ -824,7 +834,15 @@ class PCMediaManager(MediaManager):
             }
         except Exception as exc:
             result = {"ok": False, "source": effective_source, "error": type(exc).__name__ if isinstance(exc, OSError) else f"{type(exc).__name__}: {exc}"[:240]}
+            if getattr(exc, "no_content", False) is True:
+                result["reason"] = "no_content"
             attempts[key] = {"ok": False, "at": self.now(), "error": result["error"], "source": effective_source}
+        if attempts.get(key, {}).get("ok") is False:
+            failed = attempts[key]
+            failed["failure_kind"] = "no_content" if (result or {}).get("reason") == "no_content" else "transient"
+            failed["failures"] = min(5, _sm._safe_int(prior.get("failures"), 0) + 1)
+            if result is not None and not result.get("ok"):
+                result["retry_at"] = failed["at"] + self._video_retry_delay(failed)
 
         latest = self._state()
         for state_key in ("yt_dlp", "theme_attempts"):
