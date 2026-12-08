@@ -497,6 +497,8 @@ def parse_shortcuts_vdf(data: bytes) -> list[dict[str, Any]]:
             "appname": app_name,
             "exe": exe,
             "launch_options": launch_options,
+            "startdir": str(item.get("startdir") or ""),
+            "icon": str(item.get("icon") or ""),
             "tags": tags,
         })
     return entries
