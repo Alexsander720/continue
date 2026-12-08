@@ -489,7 +489,7 @@ def hold_cards(page):
       window.__answer=(index,title)=>{const rpc=window.__held[index];
         reply(rpc.id,true,{...window.__fixture.card,block:{title},
           hltb:{main:rpc.args[0],complete:rpc.args[0]+1},
-          media:{rec:`media/${title}.webm`}});};
+          media:{rec:`media/${title}.webm`}},rpc.generation);};
     }""")
 
 

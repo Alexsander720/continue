@@ -23,6 +23,48 @@ def module():
     return mod
 
 
+@pytest.mark.parametrize('cdp_host', ['127.0.0.1', 'localhost'])
+def test_loopback_requests_bypass_environment_and_system_proxies(tmp_path, monkeypatch, cdp_host):
+    """Exercise the real urllib handler chain without connecting any socket."""
+    import io
+    import types
+    mod = module()
+    import public_theme_cdp
+    import pc_cdp
+    hosts = []
+    class Capture(urllib.request.HTTPHandler):
+        def http_open(self, req):
+            hosts.append(req.host)
+            if req.selector.endswith('/json'):
+                body = [{'title': 'SharedJSContext', 'webSocketDebuggerUrl': 'ws://127.0.0.1:18080/devtools/fixture'}]
+            else:
+                body = {'service': 'ContinueBigPicture', 'pid': 4242}
+            response = urllib.response.addinfourl(io.BytesIO(json.dumps(body).encode()), {}, req.full_url, 204 if req.data is not None else 200)
+            response.msg = 'OK'
+            return response
+    # getproxies covers registry/system proxy configuration as well as env vars.
+    monkeypatch.setattr(urllib.request, 'getproxies', lambda: {'http': 'http://fixtureproxy.invalid:3128'})
+    monkeypatch.setattr(urllib.request, 'proxy_bypass', lambda host: False)
+    build = urllib.request.build_opener
+    monkeypatch.setattr(urllib.request, 'build_opener', lambda *handlers: build(*handlers, Capture()))
+    monkeypatch.setattr(urllib.request, '_opener', None)
+    config = types.SimpleNamespace(cef=f'http://{cdp_host}:18080', cdp_port=18080)
+    assert mod.shared_ctx_ws(config)
+    theme = public_theme_cdp.ThemeInjector.__new__(public_theme_cdp.ThemeInjector)
+    theme.config = config
+    assert theme.targets()
+    monkeypatch.setattr(pc_cdp, 'BASE', config.cef)
+    assert pc_cdp.targets()
+    (tmp_path / 'service_ready.json').write_text(json.dumps({'pid': 4242, 'media_port': 18793, 'cdp_port': 18080, 'token': 'fixture'}))
+    assert mod.status(tmp_path)['service_alive']
+    assert mod.stop_service(tmp_path)
+    # External downloads still inherit the default proxy.
+    with urllib.request.urlopen('http://downloads.invalid/fixture', timeout=1):
+        pass
+    assert hosts[:-1] == [f'{cdp_host}:18080'] * 3 + ['127.0.0.1:18793', '127.0.0.1:18080', '127.0.0.1:18793']
+    assert hosts[-1] == 'fixtureproxy.invalid:3128'
+
+
 def test_bootstrap_retries_and_resets_backoff_on_context_change():
     mod=module()
     class Session:
@@ -47,6 +89,101 @@ def test_bootstrap_retries_and_resets_backoff_on_context_change():
     s.marker=None;s.context_revision+=1
     assert retry.tick(s,'bundle','version','ready',now=4)
     assert s.calls==3
+
+
+def test_partial_bundle_failure_clears_marker_and_retries():
+    mod = module()
+    class Session:
+        context_revision = 0
+        marker = None
+        attempts = 0
+        def evaluate(self, js, **kwargs):
+            if js == 'ready':
+                return True
+            if js == 'bundle':
+                self.attempts += 1
+                self.marker = 'version'
+                if self.attempts == 1:
+                    raise RuntimeError('desktop module failed after suffix')
+            elif '.ver = null' in js:
+                self.marker = None
+            return self.marker
+    session = Session()
+    retry = mod.InjectionRetry()
+    assert not retry.tick(session, 'bundle', 'version', 'ready', now=0)
+    assert session.marker is None, 'partial injection must not retain a successful marker'
+    assert retry.tick(session, 'bundle', 'version', 'ready', now=3)
+    assert session.attempts == 2
+
+
+def test_idle_injection_checks_marker_without_webpack_discovery():
+    mod = module()
+    class Session:
+        context_revision = 0
+        marker = 'version'
+        discovery = 0
+        evaluations = 0
+        def evaluate(self, js, **kwargs):
+            self.evaluations += 1
+            if js == 'ready':
+                self.discovery += 1
+                return True
+            assert js != 'bundle'
+            return self.marker
+    session = Session()
+    retry = mod.InjectionRetry()
+    for tick in range(20):
+        assert not retry.tick(session, 'bundle', 'version', 'ready', now=tick * 3)
+    print(f'idle evaluations/min={session.evaluations}; full discovery/min={session.discovery}')
+    assert session.discovery == 0
+    assert session.evaluations == 20
+
+
+def test_rpc_generation_rejects_old_context_reply_with_reused_request_id():
+    import subprocess
+    script = r'''
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const pre=fs.readFileSync('pc/bp_prelude.js','utf8'),suffix=fs.readFileSync('pc/bp_suffix.js','utf8');
+const bridge=pre.slice(pre.indexOf('const __ghPending'),pre.indexOf('const routerHook'));
+const reply=suffix.split('\n').find(s=>s.trim().startsWith('reply(id, ok, value')).trim().replace(/,$/,'');
+const messages=[],window={__ghBridge:raw=>messages.push(JSON.parse(raw))};
+function context(){vm.runInNewContext(bridge+';window.__ghPC={'+reply+'};window.request=call;', {window,setTimeout:()=>0});}
+(async()=>{
+ context();window.request('get_card',111);
+ context();let resolved=false,value;
+ window.request('get_settings').then(v=>{resolved=true;value=v});
+ assert.equal(messages[0].id,messages[1].id);
+ window.__ghPC.reply(messages[0].id,true,{appid:111,old_context:true},messages[0].generation);
+ await Promise.resolve();assert(!resolved,'old game reply resolved new settings request');
+ window.__ghPC.reply(messages[1].id,true,{settings:true},messages[1].generation);
+ await Promise.resolve();assert(resolved && value.settings);
+ console.log('RPC_GENERATIONS_OK');
+})().catch(e=>{console.error(e);process.exitCode=1});
+'''
+    result = subprocess.run(['node', '-e', script], cwd=SOURCE.parent, capture_output=True, text=True, timeout=10)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_rpc_replies_target_origin_context_and_drop_changed_revision():
+    import types
+    mod = module()
+    session = mod.Session.__new__(mod.Session)
+    session.context_revision = 1
+    sent = []
+    session.send = lambda method, params, **kwargs: sent.append(params)
+    session.backend = types.SimpleNamespace(call=lambda *args: {'fixture': True})
+    payload = json.dumps({'id': 1, 'generation': 'client-one', 'method': 'get_settings', 'args': []})
+    session.handle(payload, context_id=77, revision=1)
+    assert len(sent) == 1 and sent[0]['contextId'] == 77
+    assert 'client-one' in sent[0]['expression']
+    def changed(*args):
+        session.context_revision += 1
+        return {'old_context': True}
+    session.backend.call = changed
+    session.handle(payload, context_id=77, revision=1)
+    assert len(sent) == 1, 'reply from destroyed context must be discarded'
+    session.handle(payload, context_id=77, revision=1)
+    assert session.context_revision == 2, 'queued old call must be discarded before backend dispatch'
 
 
 def test_send_deadline_interrupts_stalled_writer():
@@ -108,6 +245,14 @@ def response(media, target='/movie.mp4', headers=None, method='GET'):
         return urllib.request.urlopen(req, timeout=3)
     except urllib.error.HTTPError as exc:
         return exc
+
+
+def test_health_reports_current_injection_instead_of_stale_disk_record(media):
+    server, _ = media
+    for state in ['waiting_steam', 'waiting_components', 'injected', 'waiting_steam']:
+        server.injection_state = state
+        with response(media, '/__continue_health') as result:
+            assert json.load(result).get('injection') == state
 
 
 def test_media_range_head(media):
@@ -315,7 +460,7 @@ def test_r18_media_cors_pna_queue_size_patch_home_live_and_bridge_pool_isolation
             fast_done.wait(2)
             sess.alive = False
             raise ConnectionError('done')
-        def _fake_handle(raw):
+        def _fake_handle(raw, context_id, revision):
             m = json.loads(raw)['method']
             if m == 'get_about':
                 slow_entered.set()

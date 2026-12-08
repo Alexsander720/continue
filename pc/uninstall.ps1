@@ -18,9 +18,9 @@ try {
     # Only a fully validated journal may authorize recovery without ownership.
     # Validation, recovery and all subsequent checks share the lifecycle lock.
     $lifecycleLock = Enter-ContinueLifecycleLock
-    $recoveredInstall = Restore-ContinueInstallTransaction -PassThru
+    $recoveredInstall = Restore-ContinueInstallTransaction -PassThru -ProfileOnly
     $manifest = Read-ContinueJson $context.Manifest
-    $recovery = Read-ContinueRecovery
+    $recovery = Read-ContinueRecovery -ProfileOnly
     if (-not $manifest -and $recovery) { $manifest = $recovery.owner }
     if (-not $manifest) {
         if ($recoveredInstall -and -not $recoveredInstall.old -and -not $recoveredInstall.next) {
@@ -39,7 +39,7 @@ try {
         $removeEmptyRoot = $true
         Write-Host 'Continue is not installed in this Windows account.'; exit 0
     }
-    Assert-ContinueManifest $manifest
+    Assert-ContinueManifest $manifest -ProfileOnly
     $task = Get-ContinueTask
     if ($task -and -not (Test-ContinueOwnedTask $task $manifest)) { throw 'ContinueBigPicture belongs to another installation. Nothing was removed.' }
     # Preserve the only record linking a crash backup to its release.
@@ -63,6 +63,7 @@ try {
     $recovery = New-ContinueRecovery $manifest 'cleaning' $startup
     Write-ContinueJson $context.Recovery $recovery
     Remove-ContinueOwnedDebugFlag $manifest
+    Remove-ContinueUpdateArtifacts $manifest
     Remove-ContinuePath $context.App
     if ($manifest.python_created) { Remove-ContinuePath (Join-Path $context.Root 'python') }
     foreach ($name in @('update-helper.py', 'update-result.json', 'service_ready.json', 'injected.json', 'service.lock',
@@ -89,7 +90,8 @@ try {
     $remaining = @(Get-ChildItem -LiteralPath $context.Root -Force | Where-Object { $_.Name -ne 'update.lock' })
     if ($remaining.Count -gt 0) { Write-Host "Preserved profile objects: $($remaining.Name -join ', ')." }
     Write-Host 'Removing a debug flag does not close an already open Steam debug port. Please restart Steam manually when your games are closed.'
-    if ($RestartSteam -or (Confirm-ContinueChoice 'Restart Steam now? Open games must be closed first.' $false -NonInteractive:$NonInteractive)) { Restart-ContinueSteam $manifest.steam }
+    Exit-ContinueLifecycleLock $lifecycleLock; $lifecycleLock = $null
+    if ((Test-ContinueRecordedSteam $manifest) -and ($RestartSteam -or (Confirm-ContinueChoice 'Restart Steam now? Open games must be closed first.' $false -NonInteractive:$NonInteractive))) { Restart-ContinueSteam $manifest.steam }
     if ($startup) { exit 2 }
     exit 0
 } catch {

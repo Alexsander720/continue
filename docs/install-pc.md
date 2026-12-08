@@ -93,11 +93,14 @@ the latest log path/line, and a suggested next action. It is read-only. The serv
 
 ## Updates
 
-A public installation checks GitHub Releases no more than once per day. It accepts only a newer stable
-`continue-pc-<version>.zip` and its matching `.sha256`, validates HTTPS origins, size/path limits, SHA-256, and the public
-`RELEASE.json`, then starts a detached helper. The live service exits, the helper unpacks beside the current app, swaps
-the directory atomically, starts the new service, and waits for a fresh version/nonce health record. If startup fails, it
-restores and restarts the previous app. Development checkouts without `RELEASE.json` do not update.
+A public installation checks GitHub Releases no more than once per day and offers a newer stable release in the
+existing update row. The daily check does not install it. Select **Install update** to start downloading and preparing
+the update. Continue? verifies the matching `.sha256`, HTTPS origins, ZIP limits and public `RELEASE.json`, then starts
+a detached helper and exits. The UI shows that the update is prepared while the service restarts; reconnect after the
+restart to see the installed version. The helper swaps the app atomically and waits for fresh version/nonce health.
+If startup fails, it rolls back and restarts the previous app. After reconnect, the update row shows the last result:
+installed version, rollback, or failure with a retry / `pc/diagnose.ps1` hint. Development checkouts without
+`RELEASE.json` do not update.
 
 The current public PC package is `continue-pc-0.2.0.zip` (published alongside the Steam Deck ZIP on GitHub Releases); installed copies automatically check newer stable releases as described above.
 

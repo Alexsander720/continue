@@ -56,21 +56,21 @@ config => {
   window.appDetailsStore.GetAchievements = id => {window.__storeRequests.push(id);return config.fallback || null;};
   const bridge = window.__ghBridge;
   window.__ghBridge = raw => {
-    const {id,method,args} = JSON.parse(raw);
+    const {id,method,args,generation} = JSON.parse(raw);
     if(method==='set_setting') {
       window.__tidyCalls.push(args);
       const finish=()=>{
         const failed=(config.failSettings||[]).includes(args[0]),refused=(config.refuseSettings||[]).includes(args[0]);
         if(!failed&&!refused)config.settings[args[0]]=args[1];
-        window.__ghPC.reply(id,true,{...config.settings,...(failed?{write_error:'Fixture write failure'}:{})});
+        window.__ghPC.reply(id,true,{...config.settings,...(failed?{write_error:'Fixture write failure'}:{})},generation);
       };
       if(config.delayedSettings)window.__settingResolvers.push({key:args[0],resolve:finish});else Promise.resolve().then(finish);
     } else if(method==='get_settings') {
-      Promise.resolve().then(()=>window.__ghPC.reply(id,true,{...config.settings}));
+      Promise.resolve().then(()=>window.__ghPC.reply(id,true,{...config.settings},generation));
     } else if(method==='get_desktop_achievement_icons') {
       window.__iconProxyCalls.push(args);
       const result=Object.fromEntries(args[1].map(url=>[url,config.proxyImage || '']));
-      Promise.resolve().then(()=>window.__ghPC.reply(id,true,result));
+      Promise.resolve().then(()=>window.__ghPC.reply(id,true,result,generation));
     } else bridge(raw);
   };
   const cards = document.querySelector('.fixture-cards-CardsSection');

@@ -52,7 +52,7 @@ config => {
   const req=Object.assign(id=>modules[id],{m:Object.fromEntries(modules.map((_,i)=>[i,()=>{}])),c:{}});
   window.webpackChunksteamui=[];window.webpackChunksteamui.push=([,,cb])=>cb(req);
   window.__ghBridge=raw=>{
-    const {id,method,args}=JSON.parse(raw);
+    const {id,method,args,generation}=JSON.parse(raw);
     let value=null;
     if(method==='get_settings')value=config.settings;
     if(method==='get_power')value=config.power;
@@ -61,7 +61,7 @@ config => {
     if(method==='get_about'){value=config.about || {};if(value.is_adult===false)config.verified=true;}
     if(method==='get_trophies')value={};
     Promise.resolve().then(()=>{
-      window.__ghPC.reply(id,true,value);
+      window.__ghPC.reply(id,true,value,generation);
       if(method==='get_card')window.__cardReplies++;
     });
   };

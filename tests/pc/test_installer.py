@@ -88,6 +88,169 @@ def install(layout):
     return read_json(layout["root"] / "install.json")
 
 
+@pytest.mark.parametrize('media,injection,expected', [
+    ('closed', None, 'not answering'),
+    ('continue', 'waiting_steam', 'waiting'),
+    ('continue', 'injected', 'injected'),
+])
+def test_status_full_health_and_current_injection(layout, media, injection, expected):
+    install(layout)
+    path = layout['profile'] / 'fixture_state.json'
+    state = read_json(path)
+    state.update(steam_running=True, cdp='steam', media=media,
+                 health={'service': 'ContinueBigPicture', 'pid': 4242, 'version': '0.1.0', 'injection': injection})
+    path.write_text(json.dumps(state), encoding='utf-8')
+    result = run_script(layout, 'status.ps1', '-Json')
+    assert result.returncode == 0, result.stdout + result.stderr
+    status = json.loads(result.stdout)
+    assert expected in status['hint'].lower(), status
+    assert status.get('injection') == (injection if media == 'continue' else 'unavailable')
+
+
+@pytest.mark.parametrize('failure,reason', [
+    ('bind', 'media_port_occupied'), ('blocked', 'pythonw'), ('stale', 'fresh'),
+])
+def test_install_waits_for_fresh_owned_health_before_success(layout, failure, reason):
+    state = {'task': None, 'operations': [], 'media': 'closed', 'startup_failure': failure}
+    (layout['profile'] / 'fixture_state.json').write_text(json.dumps(state), encoding='utf-8')
+    result = run_script(layout, 'install.ps1', '-AcceptDebugPort')
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert reason in result.stderr.lower()
+    assert 'diagnose.ps1' in result.stderr
+    assert ' installed in ' not in result.stdout
+
+
+def test_install_releases_lifecycle_lock_before_restart_prompt(layout):
+    common = layout['package'] / 'pc/windows_common.ps1'
+    source = common.read_text(encoding='utf-8')
+    anchor = "    if ($NonInteractive) { return $DefaultYes }"
+    source = source.replace(anchor, """
+    if ($Message -like 'Restart Steam now?*') {
+        $probe = Enter-ContinueLifecycleLock
+        Exit-ContinueLifecycleLock $probe
+        Write-Host 'PROMPT_LOCK_FREE'
+    }
+""" + anchor)
+    common.write_bytes(source.encode('utf-8'))
+    result = run_script(layout, 'install.ps1', '-AcceptDebugPort')
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert 'PROMPT_LOCK_FREE' in result.stdout
+
+
+@pytest.mark.parametrize('owned,fail_after_move', [(True, False), (True, True), (False, False)])
+def test_broken_owned_runtime_replaced_atomically_unknown_runtime_preserved(layout, owned, fail_after_move):
+    manifest = install(layout)
+    destination = layout['root'] / 'python'
+    destination.mkdir()
+    (destination / 'broken.txt').write_bytes(b'old runtime')
+    if owned:
+        # A prior successful installation's manifest is the ownership receipt.
+        manifest.update(python_created=True, pythonw=str(destination / 'pythonw.exe'), python_console=str(destination / 'python.exe'))
+        (layout['root'] / 'install.json').write_text(json.dumps(manifest), encoding='utf-8')
+        state_path = layout['profile'] / 'fixture_state.json'
+        state = read_json(state_path)
+        state['task']['execute'] = manifest['pythonw']
+        state_path.write_text(json.dumps(state), encoding='utf-8')
+    stage = layout['root'] / ('python-stage-' + 'a' * 32)
+    stage.mkdir()
+    for name in ['python.exe', 'pythonw.exe']:
+        (stage / name).write_bytes(b'verified fake candidate')
+    # No executable is launched. Candidate signature/hash verification remains
+    # upstream; this exercises filesystem commit/rollback after validation.
+    expression = r'''
+function Test-ContinuePython([string]$Path) {
+    if (FAIL_MOVE -and $Path -eq (Join-Path $ctx.Root 'python\pythonw.exe')) { return $null }
+    if ($Path -eq (Join-Path $ctx.Root 'python\pythonw.exe') -and (Get-ContinueFixtureState).service_running) {
+        throw 'Runtime replaced before stopping its owned service.'
+    }
+    return [pscustomobject]@{Pythonw=$Path;Console=(Join-Path ([IO.Path]::GetDirectoryName($Path)) 'python.exe');Version='3.14.8';Owned=$false}
+}
+$script:ContinueContext.FixturePython = Join-Path $ctx.Root 'python\pythonw.exe'
+Install-ContinueRuntimeCandidate (Join-Path $ctx.Root 'python-stage-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa') | ConvertTo-Json
+'''.replace('FAIL_MOVE', '$true' if fail_after_move else '$false')
+    result = common_snippet(layout, expression)
+    if owned and not fail_after_move:
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert not (destination / 'broken.txt').exists()
+        assert (destination / 'pythonw.exe').read_bytes() == b'verified fake candidate'
+    else:
+        assert result.returncode != 0
+        assert ('could not start' if owned else 'not owned') in result.stderr
+        assert (destination / 'broken.txt').read_bytes() == b'old runtime'
+    assert not list(layout['root'].glob('python-backup-*'))
+    state = read_json(layout['profile'] / 'fixture_state.json')
+    assert any(op['operation'] == 'stop_service' for op in state['operations']) is owned
+
+
+def test_rerun_setup_repairs_owned_broken_python_before_system_fallback(layout):
+    manifest = install(layout)
+    runtime = layout['root'] / 'python'
+    runtime.mkdir()
+    manifest.update(python_created=True, pythonw=str(runtime / 'pythonw.exe'), python_console=str(runtime / 'python.exe'))
+    (layout['root'] / 'install.json').write_text(json.dumps(manifest), encoding='utf-8')
+    result = common_snippet(layout, r'''
+function Test-ContinuePython([string]$Pythonw) { return $null }
+function Install-ContinueEmbeddedPython([string]$SourceRoot) { return 'OWNED_RUNTIME_REPAIR' }
+$script:ContinueContext.FixturePython = Join-Path $ctx.Root 'python\pythonw.exe'
+Find-ContinuePython 'fixture-package'
+''')
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert 'OWNED_RUNTIME_REPAIR' in result.stdout
+
+
+def test_status_does_not_claim_injection_from_another_continue_process(layout):
+    install(layout)
+    path = layout['profile'] / 'fixture_state.json'
+    state = read_json(path)
+    state.update(steam_running=True, cdp='steam', media='continue', health={
+        'service': 'ContinueBigPicture', 'pid': 9999, 'version': '0.1.0', 'injection': 'injected'})
+    path.write_text(json.dumps(state), encoding='utf-8')
+    result = run_script(layout, 'status.ps1', '-Json')
+    assert result.returncode == 0, result.stdout + result.stderr
+    status = json.loads(result.stdout)
+    assert status['injection'] == 'unavailable'
+    assert 'not answering' in status['hint']
+
+
+@pytest.mark.parametrize('steam_state', ['removed', 'moved'])
+def test_uninstall_own_app_when_steam_missing_or_moved_preserves_uncertain_flag(layout, steam_state):
+    install(layout)
+    flag = layout['steam'] / '.cef-enable-remote-debugging'
+    (layout['steam'] / 'steam.exe').unlink()
+    if steam_state == 'moved':
+        moved = layout['profile'] / 'moved Steam'
+        moved.mkdir()
+        (moved / 'steam.exe').write_bytes(b'fake')
+        marker = layout['profile'] / '.continue-fixture-profile'
+        data = read_json(marker); data['steam'] = str(moved)
+        marker.write_text(json.dumps(data), encoding='utf-8')
+        layout['steam'] = moved
+    result = run_script(layout, 'uninstall.ps1', '-RemoveData')
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not (layout['root'] / 'app').exists()
+    assert read_json(layout['profile'] / 'fixture_state.json')['task'] is None
+    assert flag.exists()
+    assert 'debug flag preserved' in result.stdout.lower()
+
+
+@pytest.mark.parametrize('remove_data', [False, True])
+def test_uninstall_removes_receipted_update_artifacts_preserves_unknown(layout, remove_data):
+    manifest = install(layout)
+    for name, kind in [('app.prev', 'backup'), ('self-update-fixture', 'helper'), ('self-update-unknown', None)]:
+        folder = layout['root'] / name
+        folder.mkdir()
+        (folder / 'settings.json').write_text('legacy user data', encoding='utf-8')
+        if kind:
+            (folder / '.continue-update-owner.json').write_text(json.dumps({
+                'schema': 1, 'root': str(layout['root']), 'install_id': manifest['install_id'],
+                'kind': kind, 'token': 'b' * 32}), encoding='utf-8')
+    result = run_script(layout, 'uninstall.ps1', '-RemoveData' if remove_data else '-KeepData')
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not (layout['root'] / 'app.prev').exists()
+    assert not (layout['root'] / 'self-update-fixture').exists()
+    assert (layout['root'] / 'self-update-unknown/settings.json').read_text() == 'legacy user data'
+
+
 @pytest.mark.parametrize('recover_with', ['install', 'repair', 'uninstall', 'RemoveData', 'bootstrap'])
 @pytest.mark.parametrize('legacy', [False, True])
 def test_first_install_stage_to_app_recovery(layout, recover_with, legacy):

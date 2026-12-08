@@ -19,7 +19,11 @@ try {
         $controlPort = if ($ready -and $ready.media_port -ge 1024 -and $ready.media_port -le 65535) { [int]$ready.media_port } else { 0 }
     }
     $media = if ($controlPort -gt 0) { Get-ContinueMediaState $controlPort } else { 'closed' }
-    $running = @(Get-ContinueService $manifest).Count -gt 0
+    $processes = @(Get-ContinueService $manifest)
+    $running = $processes.Count -gt 0
+    $health = if ($media -eq 'continue') { Get-ContinueHealth $controlPort } else { $null }
+    $healthOwned = $health -and $health.service -eq 'ContinueBigPicture' -and $health.pid -in @($processes | ForEach-Object { $_.ProcessId }) -and $health.version -eq $manifest.version
+    $injection = if ($healthOwned -and $health.injection) { $health.injection } else { 'unavailable' }
     $steamRunning = Test-ContinueSteamRunning $steam
     $flag = Test-Path -LiteralPath (Join-Path $steam '.cef-enable-remote-debugging') -PathType Leaf
     $task = Get-ContinueTask
@@ -39,9 +43,12 @@ try {
         elseif (-not $ownedTask) { 'The Continue task is missing or points elsewhere. Run setup.cmd to repair it.' }
         elseif (-not $running) { 'The Continue service is not running. Run setup.cmd to repair and inspect the last log for errors.' }
         elseif ($mode -eq 'owner-theme' -and $media -ne 'continue') { 'The visual service control socket is not answering. Run setup.cmd to repair; keep your personal card service running.' }
+        elseif ($mode -eq 'full' -and -not $healthOwned) { 'The Continue service health endpoint is not answering. Run setup.cmd to repair and pc\diagnose.ps1 for details.' }
+        elseif ($mode -eq 'full' -and $injection -ne 'injected') { 'Continue is running and waiting for injection into the current Steam context. Open Big Picture; use pc\diagnose.ps1 if it keeps waiting.' }
         elseif ($mode -eq 'owner-theme') { 'Continue visuals are available alongside your personal card service. Open Big Picture to see them.' }
-        else { 'Steam debugging and Continue are available. Open Big Picture to see Continue.' }
+        else { 'Continue is injected into the current Steam context. Open Big Picture to see Continue.' }
     $status = [ordered]@{
+        injection = $injection; health = $health; health_owned = [bool]$healthOwned
         installed = [bool]$manifest; version = $(if ($manifest) { $manifest.version } else { $null })
         app = $context.App; service_running = [bool]$running; task_owned = [bool]$ownedTask
         steam_running = [bool]$steamRunning; debug_flag = [bool]$flag; cdp = $cdp
@@ -52,6 +59,7 @@ try {
     if ($Json) { $status | ConvertTo-Json -Depth 5 }
     else {
         Write-Host "Continue version: $($status.version)"
+        Write-Host "Current injection: $injection"
         Write-Host "Service running: $($status.service_running); task matches installation: $($status.task_owned)"
         Write-Host "Steam running: $steamRunning; debug flag: $flag; port 8080: $cdp; control port $controlPort`: $media; mode: $mode"
         Write-Host "Cache: $($status.cache_bytes) bytes; app: $($status.app)"

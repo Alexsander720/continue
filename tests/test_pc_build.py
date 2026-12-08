@@ -48,6 +48,31 @@ def load_pc_builder():
 
 
 class DesktopTidyBundleTests(unittest.TestCase):
+    def test_update_docs_require_button_then_prepare_reconnect_or_rollback(self):
+        for name, button, preparing, reconnect in [
+            ('install-pc.md', 'Install update', 'preparing', 'reconnect'),
+            ('install-pc.ru.md', 'Установить обновление', 'подготов', 'подключ'),
+            ('install-pc.uk.md', 'Встановити оновлення', 'підготов', 'підключ'),
+        ]:
+            text = (ROOT / 'docs' / name).read_text(encoding='utf-8')
+            self.assertIn(button, text, name)
+            self.assertIn(preparing, text.lower(), name)
+            self.assertIn(reconnect, text.lower(), name)
+
+    def test_version_marker_follows_every_bundle_module(self):
+        from types import SimpleNamespace
+        import sys
+        sys.path.insert(0, str(ROOT / 'pc'))
+        spec = importlib.util.spec_from_file_location('marker_bundle', ROOT / 'pc/gamehub_bp.py')
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        source, version = mod.build_bundle(SimpleNamespace(app=ROOT, plugin=ROOT / 'plugin', media_url='http://fixture.invalid/'))
+        # None of the earlier modules may advertise readiness before the tail.
+        suffix = source[source.index('window.__ghPC = {'):]
+        marker_line = next((line for line in suffix.splitlines() if 'ver:' in line), '')
+        self.assertNotIn(version, marker_line, 'suffix publishes marker before desktop modules')
+        self.assertGreater(source.rfind('window.__ghPC.ver ='), source.index('window.__continueDesktopTidy=installDesktopTidy();'))
+
     def test_tidy_bundle_order_and_hash(self):
         from types import SimpleNamespace
         from unittest.mock import patch

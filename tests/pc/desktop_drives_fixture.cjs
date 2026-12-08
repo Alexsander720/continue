@@ -66,7 +66,7 @@ config => {
   window.webpackChunksteamui = []; window.webpackChunksteamui.push = ([, , cb]) => cb(req);
   const settings = {...config.settings};
   window.__ghBridge = raw => {
-    const {id, method, args} = JSON.parse(raw);
+    const {id, method, args,generation} = JSON.parse(raw);
     let value = null;
     if (method === 'get_settings') value = {...settings};
     if (method === 'set_setting') { window.__setCalls.push(args); settings[args[0]] = args[1]; value = {...settings}; }
@@ -74,6 +74,6 @@ config => {
       ? {shortcuts: {'2147483649': 'E:', '2147483650': 'E:'}, drives: {'C:': {drive: 'C:', label: 'System', total: 1900 * 1024 ** 3, free: 600 * 1024 ** 3}, 'E:': {drive: 'E:', label: 'Games', total: 3700 * 1024 ** 3, free: 20 * 1024 ** 3}}}
       : config.driveData;
     if (method === 'get_power') value = {ac: true};
-    Promise.resolve().then(() => window.__ghPC.reply(id, true, value));
+    Promise.resolve().then(() => window.__ghPC.reply(id, true, value,generation));
   };
 }

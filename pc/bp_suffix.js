@@ -8,6 +8,13 @@ Object.assign(I18N.de, { pc_continue: 'Fortsetzen', preset: 'Darstellungsmodus',
 Object.assign(I18N.es, { pc_continue: 'Continuar', preset: 'Modo visual', preset_desc: 'Ligero: sin vídeo en Inicio. Equilibrado: fondos hasta 720p. Máximo: hasta 1080p.' });
 Object.assign(I18N['pt-br'], { pc_continue: 'Continuar', preset: 'Modo visual', preset_desc: 'Leve: sem vídeo no Início. Equilibrado: fundos até 720p. Máximo: até 1080p.' });
 Object.assign(I18N['zh-cn'], { pc_continue: '继续', preset: '外观模式', preset_desc: '轻量：主页无视频。均衡：背景最高 720p。最高：最高 1080p。' });
+Object.assign(I18N["en"], {"update_result_updated": "Updated to {0}.", "update_result_rolled_back": "Update rolled back. Version {0} is running.", "update_result_failed": "Update failed. Running version: {0}.", "update_result_hint": "Try Install update again, or run pc/diagnose.ps1."});
+Object.assign(I18N["ru"], {"update_result_updated": "Установлена версия {0}.", "update_result_rolled_back": "Обновление отменено с откатом. Работает версия {0}.", "update_result_failed": "Ошибка обновления. Текущая версия: {0}.", "update_result_hint": "Нажми «Установить обновление» ещё раз или запусти pc/diagnose.ps1."});
+Object.assign(I18N["uk"], {"update_result_updated": "Встановлено версію {0}.", "update_result_rolled_back": "Оновлення відкотилося. Працює версія {0}.", "update_result_failed": "Помилка оновлення. Поточна версія: {0}.", "update_result_hint": "Натисни «Встановити оновлення» ще раз або запусти pc/diagnose.ps1."});
+Object.assign(I18N["de"], {"update_result_updated": "Auf {0} aktualisiert.", "update_result_rolled_back": "Update zurückgesetzt. Version {0} läuft.", "update_result_failed": "Update fehlgeschlagen. Aktuelle Version: {0}.", "update_result_hint": "Erneut Update installieren wählen oder pc/diagnose.ps1 ausführen."});
+Object.assign(I18N["es"], {"update_result_updated": "Actualizado a {0}.", "update_result_rolled_back": "Actualización revertida. Se ejecuta la versión {0}.", "update_result_failed": "Error de actualización. Versión actual: {0}.", "update_result_hint": "Pulsa Instalar actualización de nuevo o ejecuta pc/diagnose.ps1."});
+Object.assign(I18N["pt-br"], {"update_result_updated": "Atualizado para {0}.", "update_result_rolled_back": "Atualização revertida. A versão {0} está em execução.", "update_result_failed": "Falha na atualização. Versão atual: {0}.", "update_result_hint": "Tente Instalar atualização novamente ou execute pc/diagnose.ps1."});
+Object.assign(I18N["zh-cn"], {"update_result_updated": "已更新至 {0}。", "update_result_rolled_back": "更新已回滚。当前运行版本为 {0}。", "update_result_failed": "更新失败。当前版本：{0}。", "update_result_hint": "请再次选择“安装更新”，或运行 pc/diagnose.ps1。"});
 function pcGeometry(win) {
   const s = win.innerHeight / PC.deckH;
   return { s, rootH: win.innerHeight / s, barBottom: (PC.playBar + PC.barGap) / s, barRight: win.innerWidth / s - 28 };
@@ -463,8 +470,8 @@ call('get_settings').then(settings => {
 }).catch(error => log('settings', error));
 applyHomeLiveSetting(true);
 window.__ghPC = {
-  ver: __GH_VER__,
-  reply(id, ok, value) { const pending = __ghPending.get(id); if (!pending) return; __ghPending.delete(id); ok ? pending.resolve(value) : pending.reject(new Error(value)); },
+  ver: null, // The bundle builder publishes the version after all desktop modules.
+  reply(id, ok, value, generation) { if (generation !== __ghGeneration) return; const pending = __ghPending.get(id); if (!pending) return; __ghPending.delete(id); ok ? pending.resolve(value) : pending.reject(new Error(value)); },
   debug: { FIT, settings: openPcSettings, art: openArtPicker, music: openMusicPicker, themes: openThemes,
     movie: setStartupMovie, movieState: () => { const s = steamSettingsApi()?.store.m_ClientSettings || {}; return {id:String(s.startup_movie_id ?? '0'),path:s.startup_movie_local_path || '',shuffle:!!s.startup_movie_shuffle}; } },
   unload(next) {
