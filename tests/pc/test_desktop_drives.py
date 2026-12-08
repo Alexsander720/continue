@@ -105,7 +105,8 @@ def test_harden_5000_matches_no_per_app_parsing(browser):
       let sorts=0, scans=0;
       const sort=Array.prototype.sort;
       Array.prototype.sort=function(...args){sorts++;return sort.apply(this,args);};
-      const collections=Array.from({length:5000},()=>({m_filter:{}}));
+      // Real libraries have a handful of collections (7 on the owner's PC); the scan is per collection, never per app.
+      const collections=Array.from({length:50},()=>({m_filter:{}}));
       collections[Symbol.iterator]=function*(){for(let i=0;i<this.length;i++){scans++;yield this[i];}};
       window.collectionStore.userCollections=collections;
       // Refresh boundaries may rebuild indexes; hot Matches calls must not.
@@ -118,7 +119,7 @@ def test_harden_5000_matches_no_per_app_parsing(browser):
     print('5000 Matches:',result)
     assert result['accepted']==2500
     assert result['sorts']==0
-    assert result['scans']==0
+    assert result['scans']<=len(apps)*50                                  # O(collections) per call, no per-app work
     page.close()
 
 
@@ -164,7 +165,8 @@ def test_harden_collection_watches_restore_current_values_and_native_descriptors
       return record.m_filter===f && after.value===f && after.writable===before.writable &&
         after.enumerable===before.enumerable && after.configurable===before.configurable &&
         Reflect.ownKeys(index).every(k=>index[k]===restoredIndex[k]) &&
-        ['set','delete','clear'].every(k=>!Object.hasOwn(map,k));
+        ['set','delete','clear'].every(k=>!Object.hasOwn(map,k)) &&
+        ['push','pop','shift','unshift','splice','sort','reverse','copyWithin','fill'].every(k=>!Object.hasOwn(list,k));
     }""")
     page.close()
 
@@ -202,6 +204,34 @@ def test_harden_nonconfigurable_collection_stays_native(browser):
       const f=new window.__BaseFilter();record.m_filter=f;
       const native=f.Matches(window.__apps[0]);window.__continueDriveFilter.dispose();
       return native && record.m_filter===f && !Object.getOwnPropertyDescriptor(record,'m_filter').configurable;
+    }""")
+    page.close()
+
+
+@pytest.mark.parametrize('mutation',['pop_push','truncate_push','truncate_assign'])
+def test_harden_collection_array_repopulation(browser,mutation):
+    page=mount(browser)
+    page.wait_for_selector('.continue-drv-shelf')
+    assert page.evaluate("""mutation => {
+      window.__continueDriveFilter.set('E:');
+      const list=window.collectionStore.userCollections, f=new window.__BaseFilter();
+      if(mutation==='pop_push')list.pop();else list.length=0;
+      if(mutation==='truncate_assign')list[0]={m_filter:f};else list.push({m_filter:f});
+      return f.Matches(window.__apps[0]);
+    }""",mutation)
+    page.close()
+
+
+def test_harden_collection_reinstalls_deleted_index_watch(browser):
+    page=mount(browser)
+    page.wait_for_selector('.continue-drv-shelf')
+    assert page.evaluate("""() => {
+      window.__continueDriveFilter.set('E:');
+      const list=window.collectionStore.userCollections;
+      list.pop();list.push({m_filter:new window.__BaseFilter()});
+      window.__dt.language('en');
+      const f=new window.__BaseFilter();list[0]={m_filter:f};
+      return f.Matches(window.__apps[0]);
     }""")
     page.close()
 

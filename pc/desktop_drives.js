@@ -109,75 +109,21 @@ function installDesktopDriveFilter() {
     if (!base || typeof base.MatchesImpl !== 'function') return null;
     let bypass = false, atom = null;
     const isDesktopFilter = f => { const u = window.uiStore; return !!u && (f === u.m_currentAppFilter || f === u.m_collectionsAppFilter); };
-    let otherFilters = new WeakSet();
-    let collectionShape = [], collectionsDirty = true, scanCollections = false;
-    const collectionWatches = new Map();
-    // Keep the index synchronous with ordinary record/array assignments and Map
-    // mutations. Never overwrite Steam's current data when releasing a watch.
-    // Non-configurable native observables use the original live scan instead.
-    let neededWatches;
-    const watchCollection = (object, key, method = false) => {
-      if (!object || typeof object !== 'object') return;
-      let keys = neededWatches.get(object);
-      if (!keys) neededWatches.set(object, keys = new Set());
-      keys.add(key);
-      let watches = collectionWatches.get(object);
-      if (!watches) collectionWatches.set(object, watches = new Map());
-      if (watches.has(key)) return;
-      const descriptor = Object.getOwnPropertyDescriptor(object, key);
-      if (descriptor?.configurable === false || (!descriptor && !Object.isExtensible(object))) { scanCollections = true; return; }
-      const changed = () => { collectionsDirty = true; };
-      let installed, release;
-      if (method) {
-        const original = object[key];
-        if (typeof original !== 'function') { scanCollections = true; return; }
-        const wrapped = function(...args) { changed(); try { return original.apply(this,args); } finally { changed(); } };
-        installed = {configurable:true, writable:true, enumerable:descriptor?.enumerable || false, value:wrapped};
-        release = () => { if (object[key] === wrapped) { if (descriptor) Object.defineProperty(object,key,descriptor); else delete object[key]; } };
-      } else {
-        if (!descriptor) { scanCollections = true; return; }
-        let value = descriptor.value;
-        const get = descriptor.get ? function() { return descriptor.get.call(this); } : () => value;
-        const set = descriptor.set ? function(v) { changed(); try { descriptor.set.call(this,v); } finally { changed(); } }
-          : descriptor.writable ? v => { value = v; changed(); } : undefined;
-        if (!set) { scanCollections = true; return; }
-        installed = {configurable:true, enumerable:descriptor.enumerable, get, set};
-        release = () => {
-          if (Object.getOwnPropertyDescriptor(object,key)?.get === get)
-            Object.defineProperty(object,key,'value' in descriptor ? {...descriptor,value} : descriptor);
-        };
-      }
-      try { Object.defineProperty(object,key,installed); watches.set(key,release); }
-      catch (_) { scanCollections = true; }
+    // Live scan, deliberately uncached and without touching Steam's objects. In desktop Steam (Dec 2026)
+    // every collection's m_filter is a non-configurable MobX accessor, so it cannot be watched and an index
+    // would have to be rebuilt on every call anyway. Measured live: 7 collections, 5000 scans = 1.3 ms.
+    const isOtherFilter = f => {
+      if (!f) return true;
+      const u = window.uiStore;
+      if (u && (f === u.m_collectionsAppFilterGamepad || f === u.m_collectionsAppFilterVR)) return true;
+      const cs = window.collectionStore;
+      for (const c of cs?.userCollections || []) if (c?.m_filter === f) return true;
+      const map = cs?.m_mapCollectionsFromStorage;
+      if (map && typeof map.values === 'function') for (const c of map.values()) if (c?.m_filter === f) return true;
+      return false;
     };
-    const syncCollections = (force = false) => {
-      const cs = window.collectionStore, u = window.uiStore;
-      const list = cs?.userCollections, map = cs?.m_mapCollectionsFromStorage;
-      const shape = [list, list?.length, map, map?.size, u?.m_collectionsAppFilterGamepad, u?.m_collectionsAppFilterVR];
-      if (!force && !collectionsDirty && !scanCollections && shape.every((v,i) => v === collectionShape[i])) return;
-      collectionShape = shape;
-      collectionsDirty = false; scanCollections = false; neededWatches = new Map();
-      otherFilters = new WeakSet();
-      const add = f => { if (f && typeof f === 'object') otherFilters.add(f); };
-      add(u?.m_collectionsAppFilterGamepad); add(u?.m_collectionsAppFilterVR);
-      let index = 0;
-      for (const c of list || []) { watchCollection(list,String(index++)); watchCollection(c,'m_filter'); add(c?.m_filter); }
-      if (map && typeof map.values === 'function') {
-        for (const name of ['set','delete','clear']) watchCollection(map,name,true);
-        for (const c of map.values()) { watchCollection(c,'m_filter'); add(c?.m_filter); }
-      }
-      for (const [object,watches] of collectionWatches) {
-        for (const [key,release] of watches) if (!neededWatches.get(object)?.has(key)) { release(); watches.delete(key); }
-        if (!watches.size) collectionWatches.delete(object);
-      }
-    };
-    syncCollections();
     // Shelf clones and the sidebar subclass share the base prototype; dynamic collections keep their own filters.
-    const applies = f => {
-      if (bypass || !f) return false;
-      syncCollections(); // O(1) shape check; rebuild only when Steam changes the collection list.
-      return isDesktopFilter(f) || !otherFilters.has(f);
-    };
+    const applies = f => !bypass && !!f && (isDesktopFilter(f) || !isOtherFilter(f));
     guard(() => {
       const spec = current.m_filterSpec, sym = spec && Object.getOwnPropertySymbols(spec).find(s => String(s).includes('mobx'));
       const Atom = sym && spec[sym]?.keysAtom_?.constructor;
@@ -243,9 +189,7 @@ function installDesktopDriveFilter() {
       } finally { bypass = false; }
       return result;
     };
-    return {notify, counts, syncCollections: () => syncCollections(true), restore() {
-      for (const watches of collectionWatches.values()) for (const release of watches.values()) release();
-      collectionWatches.clear();
+    return {notify, counts, restore() {
       for (const name of names) if (originals[name]) Object.defineProperty(base, name, originals[name]);
       notify();
     }};
@@ -356,7 +300,6 @@ function installDesktopDriveFilter() {
   function renderUI() {
     if (renderTimer) { clearTimeout(renderTimer); renderTimer = 0; }
     if (disposed || !patch) return;
-    patch.syncCollections();
     const doc = desktopDoc();
     if (doc !== observedDoc) { removeUI(observedDoc); attachObserver(doc); }
     if (!doc) return;

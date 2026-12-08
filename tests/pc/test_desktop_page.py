@@ -566,7 +566,7 @@ def test_harden_mutation_storm_bounded(browser):
     page.close()
 
 
-@pytest.mark.parametrize('shape', ['no-cors', 'square', 'tall', 'broken', 'custom', 'huge'])
+@pytest.mark.parametrize('shape', ['no-cors', 'cors-dark', 'square', 'tall', 'broken', 'custom', 'huge'])
 def test_harden_logo_inputs(browser, shape):
     page = mount(browser)
     hero(page)
@@ -576,9 +576,9 @@ def test_harden_logo_inputs(browser, shape):
     url = 'https://art.invalid/custom-logo.png'
     page.route(url, lambda route: route.fulfill(status=404 if shape=='broken' else 200,
         content_type='image/png', body=b'broken image' if shape=='broken' else base64.b64decode(encoded),
-        headers={'Access-Control-Allow-Origin':'https://unrelated.invalid'}))
+        headers={'Access-Control-Allow-Origin':'*' if shape=='cors-dark' else 'https://unrelated.invalid'}))
     page.evaluate("""url => {const img=new Image(); img.src=url; document.querySelector('#logo').replaceChildren(img);}""",
-                  url if shape in ('no-cors','broken') else 'data:image/png;base64,'+encoded)
+                  url if shape in ('no-cors','cors-dark','broken') else 'data:image/png;base64,'+encoded)
     if shape in ('square','tall','broken'):
         page.wait_for_selector('.continue-desktop-logo-text')
         page.wait_for_function("!document.querySelector('.continue-desktop-logo')")
@@ -589,6 +589,8 @@ def test_harden_logo_inputs(browser, shape):
         assert box['width'] <= 441 and box['height'] <= 103
         if shape=='custom':
             assert page.locator('.continue-desktop-logo').get_attribute('src') == 'data:image/png;base64,'+encoded
+        if shape=='cors-dark':
+            page.wait_for_selector('.continue-desktop-logo.is-dark-invert')
         if shape=='no-cors':
             assert page.locator('.continue-desktop-logo').evaluate("""img => {
               const c=document.createElement('canvas');c.width=1;c.height=1;const ctx=c.getContext('2d');
