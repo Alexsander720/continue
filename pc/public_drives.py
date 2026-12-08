@@ -13,6 +13,7 @@ Read-only, bounded, never raises: a broken shortcuts.vdf or a missing drive just
 from __future__ import annotations
 
 import os
+import ntpath
 import re
 import shutil
 import stat
@@ -47,9 +48,12 @@ def norm_drive(path: Any) -> Optional[str]:
 
 
 def _game_paths(text: str) -> Iterable[tuple[str, str]]:
-    for drv, rest in DRIVE_PATH_RE.findall(text or ""):
-        full = (drv + "\\" + rest).rstrip(" .;,)")
-        yield drv.upper(), full
+    # Quotes delimit paths with spaces. Bare paths end at whitespace, so a
+    # preceding config/log path cannot swallow a later game argument's drive.
+    for double, single, bare in re.findall(r'"([^"\r\n]*)"|\'([^\'\r\n]*)\'|([^"\'\s]+)', text or ""):
+        for drv, rest in DRIVE_PATH_RE.findall(double or single or bare):
+            full = (drv + "\\" + rest).rstrip(" .;,)")
+            yield drv.upper(), full
 
 
 def _looks_like_game(full: str) -> bool:
@@ -86,10 +90,10 @@ def _wrapper_scripts(opts: str, startdir: str) -> list[Path]:
 
 
 def resolve_shortcut_drive(shortcut: dict[str, Any]) -> Optional[str]:
-    exe = str(shortcut.get("exe") or "").strip().strip('"')
-    opts = str(shortcut.get("launch_options") or "")
-    startdir = str(shortcut.get("startdir") or "").strip().strip('"')
-    icon = str(shortcut.get("icon") or "").strip().strip('"')
+    exe = ntpath.expandvars(str(shortcut.get("exe") or "")).strip().strip('"')
+    opts = ntpath.expandvars(str(shortcut.get("launch_options") or ""))
+    startdir = ntpath.expandvars(str(shortcut.get("startdir") or "")).strip().strip('"')
+    icon = ntpath.expandvars(str(shortcut.get("icon") or "")).strip().strip('"')
     exe_drive, dir_drive = norm_drive(exe), norm_drive(startdir)
 
     for drv, full in _game_paths(opts):
@@ -111,7 +115,9 @@ def resolve_shortcut_drive(shortcut: dict[str, Any]) -> Optional[str]:
         for drv, full in _game_paths(opts):
             if not NOT_GAME_RE.search(full):
                 return drv
-    return exe_drive or dir_drive
+    # UNC executables have no letter bucket; keep them under All even when a
+    # launcher supplies an unrelated local working directory.
+    return None if exe.startswith(("\\\\", "//")) else exe_drive or dir_drive
 
 
 def _volume_label(drive: str) -> str:

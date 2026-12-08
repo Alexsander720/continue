@@ -33,6 +33,7 @@ function installDesktopDriveFilter() {
   let observedDoc = null, observer = null, folderReg = null, refreshing = false, refreshedAt = 0;
   let steamAppDrive = new Map(), steamDrives = new Set(), folderMeta = new Map();
   let shortcutDrives = new Map(), backendMeta = new Map();
+  let cachedDrives = null, cachedDriveSet = new Set();
   const guard = (fn, fallback = null) => { try { return fn() ?? fallback; } catch (_) { return fallback; } };
   const normDrive = raw => { const m = /^\s*"?([A-Za-z]):/.exec(String(raw || '')); return m ? m[1].toUpperCase() + ':' : null; };
   const locale = () => ({'pt-br':'pt-BR','zh-cn':'zh-CN'})[LANGUAGE] || LANGUAGE;
@@ -50,10 +51,19 @@ function installDesktopDriveFilter() {
   const desktopWindow = () => guard(() => [...(window.SteamUIStore?.WindowStore?.SteamUIWindows || [])]
     .find(w => w?.IsDesktopUIWindow?.() && !w?.IsGamepadUIWindow?.() && w.BrowserWindow?.document));
   const desktopDoc = () => desktopWindow()?.BrowserWindow?.document || null;
-  const driveList = () => { const all = new Set(steamDrives); for (const d of shortcutDrives.values()) all.add(d); return [...all].sort(); };
+  const driveList = () => {
+    if (!cachedDrives) {
+      const all = new Set(steamDrives);
+      // A shortcut path can survive a USB unplug; usage metadata confirms the
+      // letter is currently available. Unavailable shortcuts remain under All.
+      for (const d of shortcutDrives.values()) if (backendMeta.has(d)) all.add(d);
+      cachedDrives = [...all].sort(); cachedDriveSet = all;
+    }
+    return cachedDrives;
+  };
   // The persisted choice only filters while that drive exists and there is more than one drive to choose from;
   // it is never silently erased (shortcut drives arrive a moment after Steam's own folders).
-  const effective = () => { const drives = driveList(); return active && drives.length > 1 && drives.includes(active) ? active : null; };
+  const effective = () => { const drives = driveList(); return active && drives.length > 1 && cachedDriveSet.has(active) ? active : null; };
   const getAppDrive = app => {
     if (!app) return null;
     const aid = Number(app.appid);
@@ -73,7 +83,7 @@ function installDesktopDriveFilter() {
         free:Number(folder.nFreeSpace || 0), total:Number(folder.nCapacity || 0)});
       for (const app of folder.vecApps || []) { const aid = Number(app?.nAppID); if (Number.isFinite(aid)) apps.set(aid, drive); }
     }
-    steamAppDrive = apps; steamDrives = drives; folderMeta = meta;
+    steamAppDrive = apps; steamDrives = drives; folderMeta = meta; cachedDrives = null;
   };
   const applyBackend = data => {
     if (!data || typeof data !== 'object') return;
@@ -86,11 +96,11 @@ function installDesktopDriveFilter() {
       const drive = normDrive(key);
       if (drive && value && typeof value === 'object') meta.set(drive, value);
     }
-    shortcutDrives = shortcuts; backendMeta = meta;
+    shortcutDrives = shortcuts; backendMeta = meta; cachedDrives = null;
   };
   const syncFromStore = () => guard(() => {
     const list = window.installFolderStore?.AllInstallFolders;
-    if (Array.isArray(list) && list.length) rebuildSteamFolders(list);
+    if (Array.isArray(list)) rebuildSteamFolders(list);
   });
 
   function patchFilters() {
@@ -99,18 +109,75 @@ function installDesktopDriveFilter() {
     if (!base || typeof base.MatchesImpl !== 'function') return null;
     let bypass = false, atom = null;
     const isDesktopFilter = f => { const u = window.uiStore; return !!u && (f === u.m_currentAppFilter || f === u.m_collectionsAppFilter); };
-    const isOtherFilter = f => {
-      if (!f) return true;
-      const u = window.uiStore;
-      if (u && (f === u.m_collectionsAppFilterGamepad || f === u.m_collectionsAppFilterVR)) return true;
-      const cs = window.collectionStore;
-      for (const c of cs?.userCollections || []) if (c?.m_filter === f) return true;
-      const map = cs?.m_mapCollectionsFromStorage;
-      if (map && typeof map.values === 'function') for (const c of map.values()) if (c?.m_filter === f) return true;
-      return false;
+    let otherFilters = new WeakSet();
+    let collectionShape = [], collectionsDirty = true, scanCollections = false;
+    const collectionWatches = new Map();
+    // Keep the index synchronous with ordinary record/array assignments and Map
+    // mutations. Never overwrite Steam's current data when releasing a watch.
+    // Non-configurable native observables use the original live scan instead.
+    let neededWatches;
+    const watchCollection = (object, key, method = false) => {
+      if (!object || typeof object !== 'object') return;
+      let keys = neededWatches.get(object);
+      if (!keys) neededWatches.set(object, keys = new Set());
+      keys.add(key);
+      let watches = collectionWatches.get(object);
+      if (!watches) collectionWatches.set(object, watches = new Map());
+      if (watches.has(key)) return;
+      const descriptor = Object.getOwnPropertyDescriptor(object, key);
+      if (descriptor?.configurable === false || (!descriptor && !Object.isExtensible(object))) { scanCollections = true; return; }
+      const changed = () => { collectionsDirty = true; };
+      let installed, release;
+      if (method) {
+        const original = object[key];
+        if (typeof original !== 'function') { scanCollections = true; return; }
+        const wrapped = function(...args) { changed(); try { return original.apply(this,args); } finally { changed(); } };
+        installed = {configurable:true, writable:true, enumerable:descriptor?.enumerable || false, value:wrapped};
+        release = () => { if (object[key] === wrapped) { if (descriptor) Object.defineProperty(object,key,descriptor); else delete object[key]; } };
+      } else {
+        if (!descriptor) { scanCollections = true; return; }
+        let value = descriptor.value;
+        const get = descriptor.get ? function() { return descriptor.get.call(this); } : () => value;
+        const set = descriptor.set ? function(v) { changed(); try { descriptor.set.call(this,v); } finally { changed(); } }
+          : descriptor.writable ? v => { value = v; changed(); } : undefined;
+        if (!set) { scanCollections = true; return; }
+        installed = {configurable:true, enumerable:descriptor.enumerable, get, set};
+        release = () => {
+          if (Object.getOwnPropertyDescriptor(object,key)?.get === get)
+            Object.defineProperty(object,key,'value' in descriptor ? {...descriptor,value} : descriptor);
+        };
+      }
+      try { Object.defineProperty(object,key,installed); watches.set(key,release); }
+      catch (_) { scanCollections = true; }
     };
+    const syncCollections = (force = false) => {
+      const cs = window.collectionStore, u = window.uiStore;
+      const list = cs?.userCollections, map = cs?.m_mapCollectionsFromStorage;
+      const shape = [list, list?.length, map, map?.size, u?.m_collectionsAppFilterGamepad, u?.m_collectionsAppFilterVR];
+      if (!force && !collectionsDirty && !scanCollections && shape.every((v,i) => v === collectionShape[i])) return;
+      collectionShape = shape;
+      collectionsDirty = false; scanCollections = false; neededWatches = new Map();
+      otherFilters = new WeakSet();
+      const add = f => { if (f && typeof f === 'object') otherFilters.add(f); };
+      add(u?.m_collectionsAppFilterGamepad); add(u?.m_collectionsAppFilterVR);
+      let index = 0;
+      for (const c of list || []) { watchCollection(list,String(index++)); watchCollection(c,'m_filter'); add(c?.m_filter); }
+      if (map && typeof map.values === 'function') {
+        for (const name of ['set','delete','clear']) watchCollection(map,name,true);
+        for (const c of map.values()) { watchCollection(c,'m_filter'); add(c?.m_filter); }
+      }
+      for (const [object,watches] of collectionWatches) {
+        for (const [key,release] of watches) if (!neededWatches.get(object)?.has(key)) { release(); watches.delete(key); }
+        if (!watches.size) collectionWatches.delete(object);
+      }
+    };
+    syncCollections();
     // Shelf clones and the sidebar subclass share the base prototype; dynamic collections keep their own filters.
-    const applies = f => !bypass && !!f && (isDesktopFilter(f) || !isOtherFilter(f));
+    const applies = f => {
+      if (bypass || !f) return false;
+      syncCollections(); // O(1) shape check; rebuild only when Steam changes the collection list.
+      return isDesktopFilter(f) || !otherFilters.has(f);
+    };
     guard(() => {
       const spec = current.m_filterSpec, sym = spec && Object.getOwnPropertySymbols(spec).find(s => String(s).includes('mobx'));
       const Atom = sym && spec[sym]?.keysAtom_?.constructor;
@@ -125,7 +192,9 @@ function installDesktopDriveFilter() {
       spec?.[ss]?.values_?.get?.('filterGroups')?.reportChanged?.();
     });
     const notify = () => {
-      guard(() => atom?.reportChanged?.());
+      // Patched getters/matchers observe our atom. Notifying native atoms as well
+      // runs the same synchronous MobX reaction multiple times for one choice.
+      if (atom) { guard(() => atom.reportChanged()); return; }
       const u = window.uiStore;
       if (u?.m_currentAppFilter) notifyFilter(u.m_currentAppFilter);
       if (u?.m_collectionsAppFilter && u.m_collectionsAppFilter !== u.m_currentAppFilter) notifyFilter(u.m_collectionsAppFilter);
@@ -174,7 +243,9 @@ function installDesktopDriveFilter() {
       } finally { bypass = false; }
       return result;
     };
-    return {notify, counts, restore() {
+    return {notify, counts, syncCollections: () => syncCollections(true), restore() {
+      for (const watches of collectionWatches.values()) for (const release of watches.values()) release();
+      collectionWatches.clear();
       for (const name of names) if (originals[name]) Object.defineProperty(base, name, originals[name]);
       notify();
     }};
@@ -285,6 +356,7 @@ function installDesktopDriveFilter() {
   function renderUI() {
     if (renderTimer) { clearTimeout(renderTimer); renderTimer = 0; }
     if (disposed || !patch) return;
+    patch.syncCollections();
     const doc = desktopDoc();
     if (doc !== observedDoc) { removeUI(observedDoc); attachObserver(doc); }
     if (!doc) return;
@@ -333,7 +405,7 @@ function installDesktopDriveFilter() {
     let changed = false;
     try {
       const folders = await window.SteamClient?.InstallFolder?.GetInstallFolders?.();
-      if (Array.isArray(folders) && folders.length) { rebuildSteamFolders(folders); changed = true; }
+      if (Array.isArray(folders)) { rebuildSteamFolders(folders); changed = true; }
     } catch (_) {}
     try {
       const data = await call('get_drive_filter');
@@ -376,7 +448,7 @@ function installDesktopDriveFilter() {
   return {
     get active() { return effective(); },
     set: drive => choose(drive),
-    drives: driveList,
+    drives: () => [...driveList()],
     counts: () => patch ? {shelf: patch.counts(shelfApps()), sidebar: patch.counts(sidebarApps())} : null,
     dispose() {
       if (disposed) return;

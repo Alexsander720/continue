@@ -14,10 +14,23 @@ config => {
   }
   class DesktopFilter extends BaseFilter {}
   window.__BaseFilter = BaseFilter;
+  // Minimal synchronous MobX atom protocol: a reaction that observes multiple atoms
+  // runs once for each notification unless the caller batches or chooses one atom.
+  const mobx=Symbol('mobx fixture');
+  window.__reactions=0;
+  class Atom {
+    constructor(){this.readers=new Set();}
+    reportObserved(){if(window.__reaction)this.readers.add(window.__reaction);}
+    reportChanged(){for(const f of this.readers)f();}
+  }
   window.__originalDescriptors = Object.fromEntries(['MatchesImpl', 'MatchesScoredImpl', 'hash', 'bIsEmpty', 'Reset', 'ClearFilter']
     .map(name => [name, Object.getOwnPropertyDescriptor(BaseFilter.prototype, name)]));
   const filters = {current: new DesktopFilter(), gamepad: new DesktopFilter(), vr: new DesktopFilter(), clone: new DesktopFilter(), collection: new DesktopFilter()};
   window.__filters = filters;
+  for(const f of Object.values(filters)){
+    const atom=new Atom(); f.m_filterSpec[mobx]={keysAtom_:atom};
+    f[mobx]={values_:new Map([['m_filterSpec',atom]])};
+  }
   const apps = [
     {appid: 10, name: 'Alpha', app_type: 1},
     {appid: 20, name: 'Beta', app_type: 1},
@@ -40,7 +53,8 @@ config => {
   window.__folderRegs = 0;
   window.SteamClient = {Settings: {GetCurrentLanguage: () => Promise.resolve('english')},
     InstallFolder: {GetInstallFolders: () => Promise.resolve(folders),
-      RegisterForInstallFolderChanges: () => { window.__folderRegs++; return {unregister() { window.__folderRegs--; }}; }}};
+      RegisterForInstallFolderChanges: cb => { window.__folderChanged=cb; window.__folderRegs++; return {unregister() { window.__folderRegs--; }}; }}};
+  window.__setFolders=next=>{folders.splice(0,folders.length,...next);window.__folderChanged?.();};
   // Source shape matters: bp_prelude discovers Steam's Focusable by its destructured prop list.
   const Focusable = function(p){const{"flow-children":a,"onActivate":b,"onCancel":c,"focusClassName":d,"focusWithinClassName":e}=p||{};return window.SP_REACT.createElement('div',p,p?.children);};
   const modules = [{Focusable},

@@ -46,6 +46,166 @@ def patched(page):
                          " return (now.value || now.get) !== (d.value || d.get); })")
 
 
+def test_harden_drive_hot_unplug(browser):
+    folders=[{'strDriveName':d,'strFolderPath':d+'\\Library','vecApps':[{'nAppID':i}]}
+             for d,i in [('C:',10),('E:',20),('F:',30)]]
+    page=mount(browser, folders=folders, driveData={'shortcuts':{},'drives':{}})
+    page.wait_for_selector(".continue-drv-shelf [data-drive='F:']")
+    page.evaluate("window.__continueDriveFilter.set('F:')")
+    assert matches(page)==[False,False,True,False,False]
+    page.evaluate('f=>window.__setFolders(f)', folders[:2])
+    page.wait_for_function("window.__continueDriveFilter.active===null")
+    page.wait_for_selector(".continue-drv-shelf [data-drive=''].is-active")
+    assert matches(page)==[True]*5
+    page.evaluate('f=>window.__setFolders(f)', folders[:1])
+    page.wait_for_function("document.querySelectorAll('[data-continue-drive-ui]').length===0")
+    assert matches(page)==[True]*5
+    page.evaluate('window.__setFolders([])')
+    page.wait_for_function('window.__continueDriveFilter.drives().length===0')
+    assert matches(page)==[True]*5
+    page.close()
+
+
+def test_harden_filter_reactions_search_clear_sort_and_restore(browser):
+    page=mount(browser)
+    page.wait_for_selector('.continue-drv-shelf')
+    page.wait_for_timeout(100)  # initial backend refresh has settled
+    page.evaluate("""() => {
+      const f=window.__filters.current;
+      const run=()=>{window.__reactions++; f.hash;f.bIsEmpty;f.Matches(window.__apps[0]);
+        const sym=Object.getOwnPropertySymbols(f.m_filterSpec)[0];f.m_filterSpec[sym].keysAtom_.reportObserved();};
+      window.__reaction=run;run();window.__reaction=null;window.__reactions=0;
+      window.__continueDriveFilter.set('E:');
+    }""")
+    assert page.evaluate('window.__reactions') == 1
+    page.evaluate("window.__filters.current.search='Beta'")
+    assert matches(page)==[False,True,False,False,False]
+    assert matches(page,'collection')==[True]*5
+    page.evaluate('window.__apps.reverse()')  # sorting preserves per-app answers
+    assert matches(page)==[False,False,False,True,False]
+    page.evaluate('window.__filters.current.ClearFilter()')
+    assert matches(page)==[True]*5
+    page.evaluate("""() => {window.uiStore.m_currentAppFilter=new (Object.getPrototypeOf(window.__filters.current).constructor)();
+      window.__continueDriveFilter.dispose();window.__continueDriveFilter.dispose();}""")
+    assert page.evaluate("""() => Object.entries(window.__originalDescriptors).every(([key,old])=>{
+      const now=Object.getOwnPropertyDescriptor(window.__BaseFilter.prototype,key);
+      return Reflect.ownKeys(old).length===Reflect.ownKeys(now).length && Reflect.ownKeys(old).every(k=>old[k]===now[k]);})""")
+    assert page._errors==[]
+    page.close()
+
+
+def test_harden_5000_matches_no_per_app_parsing(browser):
+    apps=[{'appid':100+i,'name':str(i),'app_type':1} for i in range(5000)]
+    folders=[{'strDriveName':drive,'vecApps':[{'nAppID':app['appid']} for app in apps[offset::2]]}
+             for offset,drive in enumerate(['C:','E:'])]
+    page=mount(browser,folders=folders,driveData={'shortcuts':{},'drives':{}})
+    page.wait_for_selector('.continue-drv-shelf')
+    page.evaluate("window.__continueDriveFilter.set('E:')")
+    result=page.evaluate("""apps => {
+      let sorts=0, scans=0;
+      const sort=Array.prototype.sort;
+      Array.prototype.sort=function(...args){sorts++;return sort.apply(this,args);};
+      const collections=Array.from({length:5000},()=>({m_filter:{}}));
+      collections[Symbol.iterator]=function*(){for(let i=0;i<this.length;i++){scans++;yield this[i];}};
+      window.collectionStore.userCollections=collections;
+      // Refresh boundaries may rebuild indexes; hot Matches calls must not.
+      window.__dt.language('en'); sorts=scans=0;
+      const start=performance.now();let accepted=0;
+      for(const app of apps)accepted+=window.__filters.clone.Matches(app);
+      const ms=performance.now()-start;Array.prototype.sort=sort;
+      return {sorts,scans,accepted,ms};
+    }""",apps)
+    print('5000 Matches:',result)
+    assert result['accepted']==2500
+    assert result['sorts']==0
+    assert result['scans']==0
+    page.close()
+
+
+def test_harden_new_dynamic_collection_is_native_immediately(browser):
+    page=mount(browser)
+    page.wait_for_selector('.continue-drv-shelf')
+    page.evaluate("window.__continueDriveFilter.set('E:')")
+    assert page.evaluate("""() => {
+      const collection=new (Object.getPrototypeOf(window.__filters.current).constructor)();
+      window.collectionStore.userCollections=[{m_filter:collection}];
+      return window.__apps.every(app=>collection.Matches(app));
+    }""")
+    page.close()
+
+
+@pytest.mark.parametrize('change', ['member', 'map', 'reuse'])
+def test_harden_same_size_collection_edits(browser, change):
+    page=mount(browser)
+    page.wait_for_selector('.continue-drv-shelf')
+    page.evaluate("window.__continueDriveFilter.set('E:')")
+    assert page.evaluate("""change => {
+      const cs=window.collectionStore;
+      cs.m_mapCollectionsFromStorage=new Map([['one',{m_filter:{}}]]);
+      const f=change==='reuse' ? window.__filters.clone : new window.__BaseFilter();
+      f.Matches(window.__apps[0]); // also exercise a previously classified shelf clone
+      if(change==='map') cs.m_mapCollectionsFromStorage.set('one',{m_filter:f});
+      else cs.userCollections[0].m_filter=f;
+      return f.Matches(window.__apps[0]);
+    }""",change)
+    page.close()
+
+
+def test_harden_collection_watches_restore_current_values_and_native_descriptors(browser):
+    page=mount(browser,settings={'desktop_drive_filter':False})
+    assert page.evaluate("""() => {
+      const record=window.collectionStore.userCollections[0], before=Object.getOwnPropertyDescriptor(record,'m_filter');
+      const list=window.collectionStore.userCollections, index=Object.getOwnPropertyDescriptor(list,'0');
+      const map=new Map([['one',{m_filter:{}}]]);window.collectionStore.m_mapCollectionsFromStorage=map;
+      window.__dt.publish({...window.__fixture.settings,desktop_drive_filter:true});
+      const f=new window.__BaseFilter();record.m_filter=f;
+      window.__continueDriveFilter.dispose();window.__continueDriveFilter.dispose();
+      const after=Object.getOwnPropertyDescriptor(record,'m_filter'), restoredIndex=Object.getOwnPropertyDescriptor(list,'0');
+      return record.m_filter===f && after.value===f && after.writable===before.writable &&
+        after.enumerable===before.enumerable && after.configurable===before.configurable &&
+        Reflect.ownKeys(index).every(k=>index[k]===restoredIndex[k]) &&
+        ['set','delete','clear'].every(k=>!Object.hasOwn(map,k));
+    }""")
+    page.close()
+
+
+@pytest.mark.parametrize('kind',['map','accessor'])
+def test_harden_collection_reentrant_native_notification(browser,kind):
+    page=mount(browser,settings={'desktop_drive_filter':False})
+    assert page.evaluate("""kind => {
+      const cs=window.collectionStore, f=new window.__BaseFilter();let reaction=null, result=false;
+      if(kind==='map') {
+        class NativeMap extends Map {set(k,v){super.set(k,v);reaction?.();return this;}}
+        cs.m_mapCollectionsFromStorage=new NativeMap([['one',{m_filter:{}}]]);
+      } else {
+        let value=cs.userCollections[0].m_filter;
+        Object.defineProperty(cs.userCollections[0],'m_filter',{configurable:true,
+          get:()=>value,set:v=>{value=v;reaction?.();}});
+      }
+      window.__dt.publish({...window.__fixture.settings,desktop_drive_filter:true});
+      window.__continueDriveFilter.set('E:');
+      reaction=()=>{result=f.Matches(window.__apps[0]);};
+      if(kind==='map')cs.m_mapCollectionsFromStorage.set('one',{m_filter:f});
+      else cs.userCollections[0].m_filter=f;
+      return result;
+    }""",kind)
+    page.close()
+
+
+def test_harden_nonconfigurable_collection_stays_native(browser):
+    page=mount(browser,settings={'desktop_drive_filter':False})
+    assert page.evaluate("""() => {
+      const record=window.collectionStore.userCollections[0];
+      Object.defineProperty(record,'m_filter',{value:record.m_filter,writable:true,configurable:false});
+      window.__dt.publish({...window.__fixture.settings,desktop_drive_filter:true});
+      window.__continueDriveFilter.set('E:');
+      const f=new window.__BaseFilter();record.m_filter=f;
+      const native=f.Matches(window.__apps[0]);window.__continueDriveFilter.dispose();
+      return native && record.m_filter===f && !Object.getOwnPropertyDescriptor(record,'m_filter').configurable;
+    }""")
+    page.close()
+
+
 def test_drive_filter_renders_counts_and_filters_desktop_only(browser, shots):
     page = mount(browser)
     page.wait_for_selector(".continue-drv-shelf .continue-drv-btn[data-drive='E:'] .continue-drv-cnt")
@@ -227,3 +387,58 @@ def test_drive_filter_bundled_hashed_and_packaged():
         text = (ROOT / f).read_text(encoding="utf-8")
         assert '"desktop_drives.js"' in text and '"public_drives.py"' in text
     assert os.path.isfile(ROOT / "pc/public_drives.py")
+
+
+def test_harden_backend_cache_missing_and_unreadable(tmp_path, monkeypatch):
+    # Exercise the real public dispatch without starting the service or plugin workers.
+    from types import SimpleNamespace
+    import public_drives
+    import non_steam_resolver
+    mod=_load_gamehub()
+    backend=mod.Backend.__new__(mod.Backend)
+    backend.config=SimpleNamespace(steam=tmp_path/'steam')
+    monkeypatch.setattr(public_drives,'drive_usage',lambda d:None)
+    clock=[100.0]
+    monkeypatch.setattr(mod.time,'monotonic',lambda:clock[0])
+    assert backend.call('get_drive_filter',[])=={'shortcuts':{},'drives':{}}
+    config=backend.config.steam/'userdata'/'1'/'config'
+    config.mkdir(parents=True)
+    vdf=config/'shortcuts.vdf'
+    vdf.write_bytes(_bvdf_shortcuts([{'appid':2147483649,'Exe':r'E:\Games\sample.exe'}]))
+    clock[0]+=29
+    assert backend.call('get_drive_filter',[])['shortcuts']=={}
+    clock[0]+=1
+    assert backend.call('get_drive_filter',[])['shortcuts']=={'2147483649':'E:'}
+    vdf.write_bytes(_bvdf_shortcuts([{'appid':2147483649,'Exe':r'F:\Games\sample.exe'}]))
+    clock[0]+=30
+    assert backend.call('get_drive_filter',[])['shortcuts']=={'2147483649':'F:'}
+    monkeypatch.setattr(non_steam_resolver,'bounded_read_bytes',lambda *a,**k: (_ for _ in ()).throw(PermissionError('fixture')))
+    clock[0]+=30
+    assert backend.call('get_drive_filter',[])=={'shortcuts':{},'drives':{}}
+    # An unreadable libraryfolders.vdf is independent of shortcuts parsing.
+    library=backend.config.steam/'steamapps'/'libraryfolders.vdf'
+    library.parent.mkdir(parents=True)
+    library.write_text('"libraryfolders" {}',encoding='utf-8')
+    original=Path.read_text
+    denied=[]
+    def deny_library(path,*args,**kwargs):
+        if path==library:
+            denied.append(path)
+            raise PermissionError('fixture')
+        return original(path,*args,**kwargs)
+    monkeypatch.setattr(Path,'read_text',deny_library)
+    clock[0]+=30
+    assert backend.call('get_drive_filter',[])=={'shortcuts':{},'drives':{}}
+    assert denied==[library]
+
+
+def test_harden_shortcut_drive_unplugged(browser):
+    page=mount(browser, driveData={'shortcuts':{'2147483649':'F:'},'drives':{'F:':{'total':100,'free':40}}})
+    page.wait_for_selector(".continue-drv-shelf [data-drive='F:']")
+    page.evaluate("window.__continueDriveFilter.set('F:')")
+    assert matches(page)==[False,False,False,True,False]
+    page.evaluate("window.__fixture.driveData.drives={}; window.__folderChanged()")
+    page.wait_for_function('window.__continueDriveFilter.active===null')
+    assert matches(page)==[True]*5
+    page.wait_for_selector(".continue-drv-shelf [data-drive=''].is-active")
+    page.close()

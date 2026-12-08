@@ -427,6 +427,7 @@ ${A('PlayButtonContainer')} ${A('ButtonChild')}{border-radius:6px}
     const appName = guard(()=>window.appStore?.GetAppOverviewByAppID?.(appid)?.display_name,'') || '';
     const signature = JSON.stringify([appid,card,hltb,facts,LANGUAGE,settings,videoRel,diskInfo(),logoSrc,appName]);
     if (view?.hero === hero && view.overlay.isConnected && view.style.isConnected && rendered === signature) {
+      applyPalette(); // Steam can replace native hero art without changing card data or the hero node.
       addMissingLabels(resume);
       const hosts=all(doc,play.GameStatsSection);
       if (view.stats.some(n=>!n.isConnected) || hosts.length!==view.statsHosts.length || hosts.some(host=>!view.statsHosts.includes(host)))
@@ -442,7 +443,8 @@ ${A('PlayButtonContainer')} ${A('ButtonChild')}{border-radius:6px}
     // One stack, bottom-left: logo -> where you left off -> facts (owner prototype "Hybrid A").
     if (logoSrc) {
       const logo = element('img','continue-desktop-logo'); logo.alt = appName; view.ownLogo = logo;
-      if (!/^https:\/\/steamloopback\.host\//i.test(logoSrc) && !logoSrc.startsWith('data:')) logo.crossOrigin = 'anonymous';
+      // Match Steam's image request: external/custom art need not grant canvas CORS.
+      // The bounded canvas probes already catch taint and leave the image visible.
       const toText = () => {
         if (view?.ownLogo !== logo) return;
         view.ownLogo = null;
