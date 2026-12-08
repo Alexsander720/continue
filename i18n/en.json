@@ -87,11 +87,7 @@
     "tekken_wavu_refresh": "Refresh ranked card",
     "tekken_wavu_source": "Wavu Wank (ranked replays)",
     "tekken_wavu_stale": "Cached data; refresh unavailable",
-    "tekken_wavu_unavailable": "Ranked replay data is unavailable",
-    "update_result_updated": "Updated to {0}.",
-    "update_result_rolled_back": "Update rolled back. Version {0} is running.",
-    "update_result_failed": "Update failed. Running version: {0}.",
-    "update_result_hint": "Try Install update again, or run pc/diagnose.ps1."
+    "tekken_wavu_unavailable": "Ranked replay data is unavailable"
   },
   "card_layout_title": "Customize card fields",
   "card_layout_reset": "Reset card fields",
@@ -116,5 +112,9 @@
   "clear_cache_busy": "Cache is busy. Try again shortly.",
   "clear_cache_failed": "Could not clear the cache. Try again.",
   "standalone_status_unknown": "Saves: unknown · Backgrounds: {1}",
-  "standalone_status_partial": "Saves found so far: {0} · Backgrounds: {1}"
+  "standalone_status_partial": "Saves found so far: {0} · Backgrounds: {1}",
+  "update_result_updated": "Updated to {0}.",
+  "update_result_rolled_back": "Update rolled back. Version {0} is running.",
+  "update_result_failed": "Update failed. Running version: {0}.",
+  "update_result_hint": "Try Install update again, or run pc/diagnose.ps1."
 }

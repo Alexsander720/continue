@@ -4,6 +4,7 @@ All notable public changes are recorded here. Continue? follows semantic version
 
 ## Unreleased
 
+- Steam Deck: fix the plugin failing to load on Decky Loader 3.2.9, whose embedded Python has no `html.parser`, `http.server` or `xml` modules (0.1.7 is affected); a test now keeps the backend inside what Decky ships.
 - Deck and PC media: a failed download (offline, timeout) is retried within minutes instead of a week, while games with no trailer keep a long pause; turning automatic music off no longer stops Steam backgrounds; lowering the cache limit frees space right away; preparation no longer rescans the cache for every chunk; the screenshot preview sends Steam's small thumbnail instead of the full image on every card refresh.
 - Fix Deck note replies crossing game pages, independent HLTB loading, replacement video playback and Home charger detection. QAM uses an honest partial save summary without scanning every reader; trophy polling backs off while idle, cache clearing reports its result, Wi-Fi sharing refreshes expiry, and unsupported/community-reader empty states explain their status.
 - Fix Windows setup readiness checks, release the lifecycle lock before restart prompts, and repair an owned damaged Python runtime with rollback.

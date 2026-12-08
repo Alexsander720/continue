@@ -87,11 +87,7 @@
     "tekken_wavu_refresh": "Atualizar cartão ranqueado",
     "tekken_wavu_source": "Wavu Wank (replays ranqueados)",
     "tekken_wavu_stale": "Dados em cache; atualização indisponível",
-    "tekken_wavu_unavailable": "Dados de replays ranqueados indisponíveis",
-    "update_result_updated": "Atualizado para {0}.",
-    "update_result_rolled_back": "Atualização revertida. A versão {0} está em execução.",
-    "update_result_failed": "Falha na atualização. Versão atual: {0}.",
-    "update_result_hint": "Tente Instalar atualização novamente ou execute pc/diagnose.ps1."
+    "tekken_wavu_unavailable": "Dados de replays ranqueados indisponíveis"
   },
   "card_layout_title": "Personalizar campos do cartão",
   "card_layout_reset": "Redefinir campos",
@@ -116,5 +112,9 @@
   "clear_cache_busy": "O cache está ocupado. Tente novamente em instantes.",
   "clear_cache_failed": "Não foi possível limpar o cache. Tente novamente.",
   "standalone_status_unknown": "Saves: ainda desconhecidos · Fundos: {1}",
-  "standalone_status_partial": "Saves encontrados até agora: {0} · Fundos: {1}"
+  "standalone_status_partial": "Saves encontrados até agora: {0} · Fundos: {1}",
+  "update_result_updated": "Atualizado para {0}.",
+  "update_result_rolled_back": "Atualização revertida. A versão {0} está em execução.",
+  "update_result_failed": "Falha na atualização. Versão atual: {0}.",
+  "update_result_hint": "Tente Instalar atualização novamente ou execute pc/diagnose.ps1."
 }

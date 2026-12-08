@@ -345,7 +345,7 @@ console.log(JSON.stringify(context.tables));
     tables = json.loads(result.stdout)
     keys = ['update_result_updated', 'update_result_rolled_back', 'update_result_failed', 'update_result_hint']
     for language in ['en', 'ru', 'uk', 'de', 'es', 'pt-br', 'zh-cn']:
-        ui = json.loads((ROOT / 'i18n' / (language + '.json')).read_text(encoding='utf-8'))['ui']
+        ui = json.loads((ROOT / 'i18n' / (language + '.json')).read_text(encoding='utf-8'))
         for key in keys:
             assert tables[language][key] == ui[key]
             assert '?' not in ui[key]

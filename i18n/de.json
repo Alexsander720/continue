@@ -87,11 +87,7 @@
     "tekken_wavu_refresh": "Ranglistenkarte aktualisieren",
     "tekken_wavu_source": "Wavu Wank (Ranglisten-Replays)",
     "tekken_wavu_stale": "Gespeicherte Daten; Aktualisierung nicht verfügbar",
-    "tekken_wavu_unavailable": "Ranglisten-Replaydaten sind nicht verfügbar",
-    "update_result_updated": "Auf {0} aktualisiert.",
-    "update_result_rolled_back": "Update zurückgesetzt. Version {0} läuft.",
-    "update_result_failed": "Update fehlgeschlagen. Aktuelle Version: {0}.",
-    "update_result_hint": "Erneut Update installieren wählen oder pc/diagnose.ps1 ausführen."
+    "tekken_wavu_unavailable": "Ranglisten-Replaydaten sind nicht verfügbar"
   },
   "card_layout_title": "Kartenfelder anpassen",
   "card_layout_reset": "Kartenfelder zurücksetzen",
@@ -116,5 +112,9 @@
   "clear_cache_busy": "Der Cache ist beschäftigt. Versuche es gleich noch einmal.",
   "clear_cache_failed": "Der Cache konnte nicht geleert werden. Versuche es erneut.",
   "standalone_status_unknown": "Spielstände: unbekannt · Hintergründe: {1}",
-  "standalone_status_partial": "Bisher gefundene Spielstände: {0} · Hintergründe: {1}"
+  "standalone_status_partial": "Bisher gefundene Spielstände: {0} · Hintergründe: {1}",
+  "update_result_updated": "Auf {0} aktualisiert.",
+  "update_result_rolled_back": "Update zurückgesetzt. Version {0} läuft.",
+  "update_result_failed": "Update fehlgeschlagen. Aktuelle Version: {0}.",
+  "update_result_hint": "Erneut Update installieren wählen oder pc/diagnose.ps1 ausführen."
 }

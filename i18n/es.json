@@ -87,11 +87,7 @@
     "tekken_wavu_refresh": "Actualizar tarjeta clasificatoria",
     "tekken_wavu_source": "Wavu Wank (repeticiones clasificatorias)",
     "tekken_wavu_stale": "Datos en caché; actualización no disponible",
-    "tekken_wavu_unavailable": "Datos de repeticiones clasificatorias no disponibles",
-    "update_result_updated": "Actualizado a {0}.",
-    "update_result_rolled_back": "Actualización revertida. Se ejecuta la versión {0}.",
-    "update_result_failed": "Error de actualización. Versión actual: {0}.",
-    "update_result_hint": "Pulsa Instalar actualización de nuevo o ejecuta pc/diagnose.ps1."
+    "tekken_wavu_unavailable": "Datos de repeticiones clasificatorias no disponibles"
   },
   "card_layout_title": "Personalizar campos de tarjeta",
   "card_layout_reset": "Restablecer campos",
@@ -116,5 +112,9 @@
   "clear_cache_busy": "La caché está ocupada. Inténtalo en un momento.",
   "clear_cache_failed": "No se pudo borrar la caché. Inténtalo de nuevo.",
   "standalone_status_unknown": "Guardados: aún sin comprobar · Fondos: {1}",
-  "standalone_status_partial": "Guardados encontrados hasta ahora: {0} · Fondos: {1}"
+  "standalone_status_partial": "Guardados encontrados hasta ahora: {0} · Fondos: {1}",
+  "update_result_updated": "Actualizado a {0}.",
+  "update_result_rolled_back": "Actualización revertida. Se ejecuta la versión {0}.",
+  "update_result_failed": "Error de actualización. Versión actual: {0}.",
+  "update_result_hint": "Pulsa Instalar actualización de nuevo o ejecuta pc/diagnose.ps1."
 }

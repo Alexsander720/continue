@@ -87,11 +87,7 @@
     "tekken_wavu_refresh": "Оновити рейтингову картку",
     "tekken_wavu_source": "Wavu Wank (рейтингові повтори)",
     "tekken_wavu_stale": "Дані з кешу; оновлення недоступне",
-    "tekken_wavu_unavailable": "Дані рейтингових повторів недоступні",
-    "update_result_updated": "Встановлено версію {0}.",
-    "update_result_rolled_back": "Оновлення відкотилося. Працює версія {0}.",
-    "update_result_failed": "Помилка оновлення. Поточна версія: {0}.",
-    "update_result_hint": "Натисни «Встановити оновлення» ще раз або запусти pc/diagnose.ps1."
+    "tekken_wavu_unavailable": "Дані рейтингових повторів недоступні"
   },
   "card_layout_title": "Поля на картці",
   "card_layout_reset": "Скинути поля картки",
@@ -116,5 +112,9 @@
   "clear_cache_busy": "Кеш зайнятий. Спробуй трохи пізніше.",
   "clear_cache_failed": "Не вдалося очистити кеш. Спробуй ще раз.",
   "standalone_status_unknown": "Збереження: поки невідомо · Фони: {1}",
-  "standalone_status_partial": "Знайдено збережень поки що: {0} · Фони: {1}"
+  "standalone_status_partial": "Знайдено збережень поки що: {0} · Фони: {1}",
+  "update_result_updated": "Встановлено версію {0}.",
+  "update_result_rolled_back": "Оновлення відкотилося. Працює версія {0}.",
+  "update_result_failed": "Помилка оновлення. Поточна версія: {0}.",
+  "update_result_hint": "Натисни «Встановити оновлення» ще раз або запусти pc/diagnose.ps1."
 }

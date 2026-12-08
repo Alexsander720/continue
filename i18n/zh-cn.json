@@ -87,11 +87,7 @@
     "tekken_wavu_refresh": "刷新排名卡片",
     "tekken_wavu_source": "Wavu Wank（排名赛回放）",
     "tekken_wavu_stale": "缓存数据；暂时无法刷新",
-    "tekken_wavu_unavailable": "排名赛回放数据不可用",
-    "update_result_updated": "已更新至 {0}。",
-    "update_result_rolled_back": "更新已回滚。当前运行版本为 {0}。",
-    "update_result_failed": "更新失败。当前版本：{0}。",
-    "update_result_hint": "请再次选择“安装更新”，或运行 pc/diagnose.ps1。"
+    "tekken_wavu_unavailable": "排名赛回放数据不可用"
   },
   "card_layout_title": "自定义卡片字段",
   "card_layout_reset": "重置卡片字段",
@@ -116,5 +112,9 @@
   "clear_cache_busy": "缓存正忙，请稍后重试。",
   "clear_cache_failed": "无法清除缓存，请重试。",
   "standalone_status_unknown": "存档：尚不确定 · 背景：{1}",
-  "standalone_status_partial": "目前已找到存档：{0} · 背景：{1}"
+  "standalone_status_partial": "目前已找到存档：{0} · 背景：{1}",
+  "update_result_updated": "已更新至 {0}。",
+  "update_result_rolled_back": "更新已回滚。当前运行版本为 {0}。",
+  "update_result_failed": "更新失败。当前版本：{0}。",
+  "update_result_hint": "请再次选择“安装更新”，或运行 pc/diagnose.ps1。"
 }
