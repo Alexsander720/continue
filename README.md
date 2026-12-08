@@ -14,7 +14,11 @@
 
 - Customize card fields per game: hide or reorder details and sections, and add your own chips and counters.
 
-**Desktop Steam (Unreleased):** Continue? also adds your resume location and visible card facts below the native logo on the regular library game page, with HLTB estimates and disk size in the play bar, plus an All / C: / E: drive filter in the library. Existing PC installations need no extra setup. Desktop page and muted hero video have separate settings; Light mode, battery power and disabled live backgrounds keep still artwork. Games without honest card data keep their native page.
+## Desktop Steam (coming in 0.3.0)
+
+The regular desktop Steam game page will show your resume location and card facts, HLTB estimates and disk size by Play, and a library drive filter. No extra setup is needed after the normal PC install. [Desktop Steam guide](docs/desktop-steam.md).
+
+![Desktop Steam example: Silent Hill 2 resume location, card facts and play bar](docs/img/desktop-sh2.jpg)
 
 Optional **Tidy game page** adds a full-row achievements card and collapsible news, community, DLC and review sections; it is off by default.
 

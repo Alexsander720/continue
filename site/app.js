@@ -48,6 +48,7 @@ function applyLang() {
   const snapCount = GAMES.filter(g => !g.customizer && !g.universal_demo).length;
   $$("[data-i18n]").forEach(el => { el.innerHTML = T(el.dataset.i18n).replace("{n}", snapCount); });
   $$("[data-i18n-aria]").forEach(el => el.setAttribute("aria-label", T(el.dataset.i18nAria)));
+  $$("[data-i18n-alt]").forEach(el => el.setAttribute("alt", T(el.dataset.i18nAlt)));
   $$("[data-i18n-placeholder]").forEach(el => el.setAttribute("placeholder", T(el.dataset.i18nPlaceholder)));
   $$(".lang button").forEach(b => { b.classList.toggle("on", b.dataset.lang === lang); b.setAttribute("aria-pressed", b.dataset.lang === lang); });
   backgroundLabel();
