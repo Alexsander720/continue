@@ -34,6 +34,9 @@ TRUSTED = (
     "sony interactive", "konami", "thq nordic", "dire wolf",
 )
 RETRY_SECONDS = 7 * 86400
+TRANSIENT_RETRY_SECONDS = 60
+MAX_TRANSIENT_RETRY_SECONDS = 15 * 60
+CACHE_SIZE_SECONDS = 1.0
 YTDLP_UPDATE_SECONDS = 7 * 86400
 YTDLP_ERROR_RETRY_SECONDS = 15 * 60
 MAX_STDIO_BYTES = 16 * 1024 * 1024
@@ -384,6 +387,10 @@ class YouTubeBlockedError(RuntimeError):
     """The provider refused a request; retry later without changing connectivity."""
 
 
+class MediaContentMissingError(RuntimeError):
+    """A successful metadata lookup confirmed that the content is absent."""
+
+
 def check_youtube_refusal(stderr):
     if isinstance(stderr, bytes):
         stderr = stderr.decode('utf-8', errors='replace')
@@ -418,6 +425,7 @@ class MediaManager:
         self._limit_bytes = 2 * 1024 ** 3
         self._min_free_bytes = int(0.5 * 1024 ** 3)
         self._max_games = 40
+        self._size_snapshot = None
 
     def cancel(self):
         """Cooperatively stop this manager's work; never kill Steam processes."""
@@ -512,7 +520,11 @@ class MediaManager:
         self.data.mkdir(parents=True, exist_ok=True)
         if shutil.disk_usage(self.data).free < self._min_free_bytes + additional:
             raise RuntimeError("insufficient free disk space for media")
-        if self._cache_bytes() + additional > self._limit_bytes:
+        now = time.monotonic()
+        snapshot = self._size_snapshot
+        if snapshot is None or now - snapshot[0] >= CACHE_SIZE_SECONDS:
+            snapshot = self._size_snapshot = (now, self._cache_bytes())
+        if snapshot[1] + additional > self._limit_bytes:
             raise RuntimeError("media cache budget exceeded including temporary files")
 
     def _reserve_job(self, appid):
@@ -537,6 +549,7 @@ class MediaManager:
                 break
             for path, _ in files:
                 path.unlink(missing_ok=True)
+                self._size_snapshot = None
         self._check_space(0)
 
     def _promote(self, part, destination):
@@ -546,6 +559,7 @@ class MediaManager:
         for attempt in range(8):
             try:
                 os.replace(part, destination)
+                self._size_snapshot = None
                 last_err = None
                 break
             except PermissionError as exc:
@@ -680,7 +694,10 @@ class MediaManager:
             expected = _safe_int(headers.get("Content-Length"), -1)
             if expected > limit:
                 raise ValueError("download exceeds cache safety limit")
-            with destination.open("ab" if append else "wb") as target:
+            with destination.open("ab" if append else "wb", buffering=0) as target:
+                # Truncation/creation changes the size. Writes below update the
+                # snapshot directly, so a fast download cannot outrun its budget.
+                self._size_snapshot = None
                 while True:
                     self._checkpoint()
                     chunk = response.read(min(CHUNK_BYTES, limit - size + 1))
@@ -691,6 +708,9 @@ class MediaManager:
                         raise ValueError("download exceeds cache safety limit")
                     self._check_space(len(chunk))
                     target.write(chunk)
+                    if self._size_snapshot is not None and destination.is_relative_to(self.media):
+                        at, used = self._size_snapshot
+                        self._size_snapshot = (at, used + len(chunk))
                 target.flush()
                 os.fsync(target.fileno())
             if expected >= 0 and expected != size:
@@ -835,10 +855,12 @@ class MediaManager:
                     pass
         state = self._state()
         state["attempts"] = {}
+        self._size_snapshot = None
         self._save_state(state)
         return {"ok": True, "removed": removed, "bytes": freed}
 
     def enforce_limit(self, limit_gb):
+        self._size_snapshot = None
         try:
             limit = max(256 * 1024 * 1024, int(float(limit_gb) * 1024 ** 3))
         except (TypeError, ValueError, OverflowError):
@@ -1121,10 +1143,12 @@ class MediaManager:
         self._configure(settings)
         self._check_space(0)
         data = self.store_data(appid, "english")
+        if not data:
+            raise RuntimeError("Steam Store metadata unavailable")
         self._cache_store_images(appid, data)
         movie = self.pick_movie(data)
         if not movie:
-            raise RuntimeError("Steam Store has no suitable movie")
+            raise MediaContentMissingError("Steam Store has no suitable movie")
         destination = self.media / f"{int(appid)}_steam.mp4"
         preset = str(settings.get("preset") or "light")
         hls = movie.get("hls_h264")
@@ -1632,6 +1656,13 @@ class MediaManager:
 
     # ---- one synchronous worker operation --------------------------------------------
 
+    @staticmethod
+    def _video_retry_delay(prior):
+        if prior.get("failure_kind") == "no_content":
+            return RETRY_SECONDS
+        failures = max(1, min(5, _safe_int(prior.get("failures"), 1)))
+        return min(MAX_TRANSIENT_RETRY_SECONDS, TRANSIENT_RETRY_SECONDS * 2 ** (failures - 1))
+
     def _maybe_theme(self, appid, name, settings):
         if not settings.get("theme_music_consent") or self.music_files().get(str(appid)):
             return None
@@ -1665,23 +1696,26 @@ class MediaManager:
         key = f"{appid}:{source}"
         prior = attempts.get(key) or {}
         preset = str(settings.get("preset") or "light")
-        existing = self._asset(appid, source)
-        if existing and not force and prior.get("preset", preset) == preset:
-            try:
-                os.utime(existing, None)
-            except OSError:
-                pass
-            result = {"ok": True, "cached": True, "source": source, "file": self._relative(existing)}
-            theme = self._maybe_theme(appid, name, settings)
-            if theme is not None:
-                result["theme"] = theme
-            return result
-        if not force and prior.get("ok") is False and self.now() - float(prior.get("at") or 0) < RETRY_SECONDS:
-            return {"ok": False, "retry_at": float(prior.get("at") or 0) + RETRY_SECONDS,
-                    "source": source, "error": prior.get("error")}
         try:
-            self._checkpoint()
+            # Enforce before looking up an asset: eviction may remove that asset.
+            # This path also runs when every requested video is already cached.
             self.enforce_limit(settings.get("disk_limit_gb", 2))
+            existing = self._asset(appid, source)
+            if existing and not force and prior.get("preset", preset) == preset:
+                try:
+                    os.utime(existing, None)
+                except OSError:
+                    pass
+                result = {"ok": True, "cached": True, "source": source, "file": self._relative(existing)}
+                theme = self._maybe_theme(appid, name, settings)
+                if theme is not None:
+                    result["theme"] = theme
+                return result
+            cooldown = self._video_retry_delay(prior)
+            if not force and prior.get("ok") is False and self.now() - float(prior.get("at") or 0) < cooldown:
+                return {"ok": False, "retry_at": float(prior.get("at") or 0) + cooldown,
+                        "source": source, "error": prior.get("error")}
+            self._checkpoint()
             self._reserve_job(appid)
             if source == "steam":
                 result = self.build_steam(appid, name, settings)
@@ -1703,7 +1737,13 @@ class MediaManager:
                              "playback_seconds": result.get("playback_seconds", LOOP_SECONDS)}
         except Exception as exc:
             result = {"ok": False, "source": source, "error": self._safe_error(exc)}
+            if isinstance(exc, MediaContentMissingError):
+                result["reason"] = "no_content"
             attempts[key] = {"ok": False, "at": self.now(), "error": result["error"], "source": source}
+        if not result.get("ok"):
+            attempts[key]["failure_kind"] = "no_content" if result.get("reason") == "no_content" else "transient"
+            attempts[key]["failures"] = min(5, _safe_int(prior.get("failures"), 0) + 1)
+            result["retry_at"] = attempts[key]["at"] + self._video_retry_delay(attempts[key])
         latest = self._state()
         for state_key in ("yt_dlp", "theme_attempts"):
             if state_key in latest:

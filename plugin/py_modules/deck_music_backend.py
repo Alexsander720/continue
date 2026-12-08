@@ -4,6 +4,7 @@ import math
 import re
 import secrets
 import threading
+import time
 from pathlib import Path
 
 
@@ -36,7 +37,11 @@ def with_music(Base,data):
                 # Invalidate queued and active setup before any awaited settings I/O.
                 self._music_consent_epoch=getattr(self,'_music_consent_epoch',0)+1
                 manager=getattr(self,'_standalone_media',None)
-                if manager:manager.cancel()
+                if manager and getattr(self,'_music_operation',False):
+                    manager.cancel()
+                    # The cancelled instance belongs to the active music job.
+                    # A subsequent video job must get a usable manager/runtime.
+                    self._standalone_media=None
             result=await super().set_setting(key,value)
             return result
 
@@ -48,6 +53,13 @@ def with_music(Base,data):
                 if not power.get('ac') and type(battery) in (int,float) and battery<=15:return False
                 return not self._running_game()
             except Exception:return False
+
+        def _running_game(self):
+            now=time.monotonic()
+            snapshot=getattr(self,'_running_game_snapshot',None)
+            if snapshot is None or now-snapshot[0]>=1.0:
+                snapshot=self._running_game_snapshot=(now,super()._running_game())
+            return snapshot[1]
 
         def _music_setup_power_allowed(self):
             try:
@@ -74,12 +86,14 @@ def with_music(Base,data):
             return self._music_allowed() if getattr(self,'_music_operation',False) else self._media_work_allowed()
 
         def _music_job(self,key,work):
+            epoch=getattr(self,'_music_consent_epoch',0)
             jobs=getattr(self,'_music_jobs',{})
             for job,(existing,task) in jobs.items():
                 if key==existing and not task.done():return {'ok':True,'pending':True,'job':job}
             if any(not task.done() for _,task in jobs.values()):return {'ok':False,'deferred':'busy'}
             async def guarded():
                 async with self._media_lock():
+                    if epoch!=getattr(self,'_music_consent_epoch',0):return {'ok':False,'error':'cancelled'}
                     if key[0]=='setup' and not self._music_setup_power_allowed():return {'ok':False,'deferred':'charging_required'}
                     if not self._music_allowed():return {'ok':False,'deferred':'game_or_low_battery'}
                     self._music_operation=True

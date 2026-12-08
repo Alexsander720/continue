@@ -9,12 +9,16 @@ Privacy: SteamID and OS username are never returned or logged.
 from __future__ import annotations
 
 import base64
+from collections import OrderedDict
 import json
 import os
 import re
+import shutil
 import stat
 import struct
 import sys
+import subprocess
+import threading
 import time
 from pathlib import Path
 from typing import Optional, Tuple
@@ -25,6 +29,9 @@ from ddsaves._engines import bounded_read_bytes
 _MAX_SCREENSHOT_BYTES: int = 8 * 1024 * 1024   # 8 MiB hard cap
 _JPEG_MAGIC = b"\xff\xd8\xff"
 _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+_PREVIEW_CACHE = OrderedDict()
+_PREVIEW_LOCK = threading.Lock()
+_MAX_PREVIEW_BYTES = 12 * 1024
 
 _MAX_VDF_BYTES: int = 16 * 1024 * 1024         # 16 MiB safety cap
 _MAX_SCREENSHOT_SCAN: int = 500                # limit on dir entries scanned per game
@@ -1118,10 +1125,33 @@ def get_facts(appid: int, *, language: Optional[str] = None, extra_userdata: Opt
     return result
 
 
-def read_latest_screenshot_preview(appid: int, *, extra_userdata: Optional[list] = None) -> dict:
+def _thumbnail_data_url(data, ffmpeg=None):
+    """Use the existing optional media tool; never fall back to a full image."""
+    tool = ffmpeg or shutil.which('ffmpeg')
+    if not tool:
+        return None
+    from standalone_media import _clean_child_env
+    options = {'creationflags': subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}
+    try:
+        result = subprocess.run(
+            [str(tool), '-v', 'error', '-nostdin', '-max_alloc', '67108864',
+             '-threads', '1', '-protocol_whitelist', 'pipe', '-f', 'image2pipe', '-i', 'pipe:0', '-frames:v', '1',
+             '-vf', 'scale=80:48:force_original_aspect_ratio=decrease,pad=80:48:(ow-iw)/2:(oh-ih)/2',
+             '-threads', '1', '-pix_fmt', 'rgb24', '-f', 'image2pipe', '-vcodec', 'png', 'pipe:1'],
+            input=data, capture_output=True, timeout=3, env=_clean_child_env(), **options)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    small = result.stdout
+    if (result.returncode or len(small) > _MAX_PREVIEW_BYTES or len(small) < 24
+            or not small.startswith(_PNG_MAGIC) or struct.unpack('>II', small[16:24]) != (80, 48)):
+        return None
+    return 'data:image/png;base64,' + base64.b64encode(small).decode('ascii')
+
+
+def read_latest_screenshot_preview(appid: int, *, extra_userdata: Optional[list] = None, ffmpeg=None) -> dict:
     """
-    Return a base64 data-URL preview for the most recent screenshot (or Game
-    Recording clip thumbnail fallback), or {ok:False}.
+    Return an 80x48 data-URL preview, cached by path/mtime/size (32 entries).
+    Without the optional encoder, return {ok:False}; never send the original.
 
     Security guarantees:
     - Only .jpg/.jpeg/.png files inside Steam screenshots or gamerecordings/clips.
@@ -1177,26 +1207,31 @@ def read_latest_screenshot_preview(appid: int, *, extra_userdata: Optional[list]
         return {"ok": False, "error": "symlink_in_path"}
 
     try:
-        size = best_path.stat().st_size
+        info = best_path.stat()
+        size = info.st_size
     except OSError:
         return {"ok": False, "error": "stat_failed"}
     if size > _MAX_SCREENSHOT_BYTES:
         return {"ok": False, "error": "too_large"}
 
-    try:
-        data = bounded_read_bytes(best_path, max_bytes=_MAX_SCREENSHOT_BYTES)
-    except (OSError, ValueError):
-        return {"ok": False, "error": "read_failed"}
-
-    if data[:3] == _JPEG_MAGIC:
-        mime = "image/jpeg"
-    elif data[:8] == _PNG_MAGIC:
-        mime = "image/png"
-    else:
-        return {"ok": False, "error": "invalid_magic"}
-
-    data_url = "data:" + mime + ";base64," + base64.b64encode(data).decode("ascii")
-    return {"ok": True, "mime": mime, "data_url": data_url, "mtime": int(best_mtime), "source": source}
+    key = (str(best_path), info.st_mtime_ns, size)
+    with _PREVIEW_LOCK:
+        data_url = _PREVIEW_CACHE.get(key)
+        if data_url is None:
+            try:
+                data = bounded_read_bytes(best_path, max_bytes=_MAX_SCREENSHOT_BYTES)
+            except (OSError, ValueError):
+                return {"ok": False, "error": "read_failed"}
+            if not (data.startswith(_JPEG_MAGIC) or data.startswith(_PNG_MAGIC)):
+                return {"ok": False, "error": "invalid_magic"}
+            data_url = _thumbnail_data_url(data, ffmpeg)
+            if data_url is None:
+                return {"ok": False, "error": "thumbnail_unavailable"}
+            _PREVIEW_CACHE[key] = data_url
+            while len(_PREVIEW_CACHE) > 32:
+                _PREVIEW_CACHE.popitem(last=False)
+        _PREVIEW_CACHE.move_to_end(key)
+    return {"ok": True, "mime": "image/png", "data_url": data_url, "mtime": int(best_mtime), "source": source}
 
 
 def format_relative_time(ts: int, now: Optional[float] = None) -> str:
