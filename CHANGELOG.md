@@ -4,6 +4,7 @@ All notable public changes are recorded here. Continue? follows semantic version
 
 ## Unreleased
 
+- Deck and PC media: a failed download (offline, timeout) is retried within minutes instead of a week, while games with no trailer keep a long pause; turning automatic music off no longer stops Steam backgrounds; lowering the cache limit frees space right away; preparation no longer rescans the cache for every chunk; the screenshot preview sends Steam's small thumbnail instead of the full image on every card refresh.
 - Fix Deck note replies crossing game pages, independent HLTB loading, replacement video playback and Home charger detection. QAM uses an honest partial save summary without scanning every reader; trophy polling backs off while idle, cache clearing reports its result, Wi-Fi sharing refreshes expiry, and unsupported/community-reader empty states explain their status.
 - Fix Windows setup readiness checks, release the lifecycle lock before restart prompts, and repair an owned damaged Python runtime with rollback.
 - Bypass proxies for local Steam/service requests, retry partial UI injections, and use one cheap version check per idle tick. Status now distinguishes service health from UI injection.
