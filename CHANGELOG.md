@@ -14,6 +14,7 @@ All notable public changes are recorded here. Continue? follows semantic version
 - Harden the desktop page and drive filter: stale responses after quick navigation are dropped, an unplugged drive falls back to All, launch options with `%VARIABLES%`, network paths or several paths resolve correctly, and logos from hosts without image sharing still show.
 - Fix Continue? staying off until Steam restarts when the PC service was stopped and started again with the same version.
 - Desktop page: no more script errors while the desktop window closes (switching to Big Picture).
+- Desktop page: no card refreshes or page passes while Steam is minimized or in the background during a game; SILENT HILL 2's condition line follows the Save facts switch; the drive pills appear even when Steam publishes its library filter late.
 - Fix Big Picture game pages failing with Steam's "Something went wrong" for the 26 games whose theme has only an accent colour (TEKKEN 8, Crash Bandicoot N. Sane Trilogy, Dispatch, Ghost of Tsushima, SILENT HILL f and others); the error stayed on every page until Refresh. A failure inside the Continue? panel can no longer take down Steam's game page on the Deck or the PC.
 - SILENT HILL 2: the ECG pill is labelled Survival Dossier, the panel it opens, instead of repeating Condition next to the health row.
 - SILENT HILL 2 and Sally Face card labels (Condition, Arsenal, In pocket, Strange Photos, Episode, achievements left this episode and others) now follow all seven interface languages instead of falling back to English outside Russian.

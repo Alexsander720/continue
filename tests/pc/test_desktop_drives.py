@@ -17,7 +17,7 @@ LANGS = ["en", "ru", "uk", "de", "es", "pt-br", "zh-cn"]
 KEYS = ["drive_filter", "drive_filter_desc", "drive_all", "drive_tip_all", "drive_tip", "drive_free", "drive_items", "desktop_disk"]
 
 
-def mount(browser, settings=None, **config):
+def mount(browser, settings=None, pre=None, **config):
     page = browser.new_page(viewport={"width": 1440, "height": 900})
     page.set_default_timeout(2500)
     errors = []
@@ -28,6 +28,8 @@ def mount(browser, settings=None, **config):
     page.evaluate(_mini_react_harness_js())
     page.evaluate((ROOT / "tests/pc/desktop_drives_fixture.cjs").read_text(encoding="utf-8"),
                   {"settings": {**SETTINGS, **(settings or {})}, **config})
+    if pre:
+        page.evaluate(pre)
     source, _ = bundle()
     page.add_script_tag(content=source)
     page.wait_for_function("window.__dt && window.__ghPC && window.__continueDriveFilter")
@@ -471,4 +473,17 @@ def test_harden_shortcut_drive_unplugged(browser):
     page.wait_for_function('window.__continueDriveFilter.active===null')
     assert matches(page)==[True]*5
     page.wait_for_selector(".continue-drv-shelf [data-drive=''].is-active")
+    page.close()
+
+
+def test_drive_filter_waits_for_a_late_steam_filter_store(browser):
+    # Steam can publish its filter store after Continue? received settings: the pills must appear once it does.
+    page = mount(browser, pre="() => { window.__lateFilter = window.uiStore.m_currentAppFilter; window.uiStore.m_currentAppFilter = null; }")
+    page.wait_for_timeout(1700)
+    assert page.locator(".continue-drv-shelf .continue-drv-btn").count() == 0
+    page.evaluate("() => { window.uiStore.m_currentAppFilter = window.__lateFilter; }")
+    page.wait_for_function("document.querySelectorAll('.continue-drv-shelf .continue-drv-btn').length === 3", timeout=4000)
+    page.locator(".continue-drv-shelf [data-drive='E:']").click()
+    assert matches(page) == [False, True, True, True, False]
+    assert page._errors == []
     page.close()

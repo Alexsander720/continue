@@ -701,3 +701,33 @@ def test_reader_achievement_count_does_not_repeat_steam(browser):
     assert sum('achievements' in text.lower() for text in labels) == 1
     assert any('episode' in text.lower() for text in labels)
     page.close()
+
+
+def test_desktop_page_idle_window_stops_card_polling(browser):
+    page = mount(browser)
+    hero(page)
+    page.wait_for_function("window.__cardReplies >= 1")
+    page.evaluate("() => { window.__shift=0; const now=Date.now.bind(Date); Date.now=()=>now()+window.__shift; }")
+    # Minimized: 20 s of fixture time and several ticks, no card request and no render pass.
+    page.evaluate("() => { window.__hidden=true; document.dispatchEvent(new Event('visibilitychange')); window.__shift+=20000; window.__before=[window.__cardReplies, window.__desktopRenders]; }")
+    page.wait_for_timeout(1800)
+    assert page.evaluate("[window.__cardReplies, window.__desktopRenders]") == page.evaluate("window.__before")
+    # Back on screen: the stale card is fetched again.
+    page.evaluate("() => { window.__hidden=false; document.dispatchEvent(new Event('visibilitychange')); }")
+    page.wait_for_function("window.__cardReplies > window.__before[0]")
+    # A game runs and Steam is in the background: same quiet behaviour; focus brings polling back.
+    page.evaluate("() => { window.SteamUIStore.MainRunningApp={appid:1}; window.dispatchEvent(new Event('blur')); window.__shift+=20000; window.__before=[window.__cardReplies, window.__desktopRenders]; }")
+    page.wait_for_timeout(1800)
+    assert page.evaluate("[window.__cardReplies, window.__desktopRenders]") == page.evaluate("window.__before")
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    page.wait_for_function("window.__cardReplies > window.__before[0]")
+    assert page._desktop_errors == []
+    page.close()
+
+
+def test_desktop_page_sh2_condition_follows_facts_toggle(browser):
+    card = {**CARD, 'facts': [], 'sh2_dossier': {'health': 42}, 'display': {'facts': False}}
+    page = mount(browser, card)
+    text = hero(page).inner_text().lower()
+    assert '42%' not in text
+    page.close()

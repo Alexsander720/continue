@@ -383,7 +383,8 @@ function installDesktopDriveFilter() {
   settingsListeners.add(onSettings); languageListeners.add(onLanguage);
   if (Object.keys(pluginSettings || {}).length) onSettings(pluginSettings);
   timer = setInterval(() => {
-    if (disposed || !patch) return;
+    if (disposed) return;
+    if (!patch) { if (enabled()) enable(); if (!patch) return; }   // Steam's filter store can appear after our settings (cheap probe)
     syncFromStore();
     if (Date.now() - refreshedAt > 120000) refresh();
     renderUI();

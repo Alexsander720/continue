@@ -104,7 +104,7 @@ function installDesktopPage() {
         else if (fact.value != null || fact.people?.length) facts.push(fact);
       }
     }
-    if (c.sh2_dossier) {
+    if (display.facts !== false && c.sh2_dossier) {
       // The SH2 reader already reports condition as a group; never show the same health twice.
       const label=t('sh2_condition_label'), same=facts.some(f=>String(f.label || '').trim().toLowerCase()===label.toLowerCase());
       const hp=c.sh2_dossier.health, meta=sh2VitalMeta(hp);
@@ -560,7 +560,7 @@ ${A('PlayButtonContainer')} ${A('ButtonChild')}{border-radius:6px}
       const schedule=()=>{
         resetRoute(); // Immediate invalidation, heavy DOM work coalesced to one animation frame.
         const w=target?.BrowserWindow;   // gone while the window closes (desktop -> Big Picture); the next tick detaches
-        if(frame==null && w) frame=w.requestAnimationFrame(()=>{frame=null;if(!disposed){resetRoute();render();loadIfNeeded();}});
+        if(frame==null && w) frame=w.requestAnimationFrame(()=>{frame=null;if(!disposed && !idle()){resetRoute();render();loadIfNeeded();}});
       };
       observer=guard(()=>new target.BrowserWindow.MutationObserver(schedule));
       observer?.observe(doc.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','src']});
@@ -569,7 +569,12 @@ ${A('PlayButtonContainer')} ${A('ButtonChild')}{border-radius:6px}
       listen(target.BrowserWindow,'blur',()=>{focused=false;playback();});
       listen(target.BrowserWindow,'focus',()=>{focused=true;playback();refreshPower();});
     }
+    if (idle()) return;
     resetRoute(); refreshPower(); render(); loadIfNeeded();
+  }
+  // Minimized, or a game runs while Steam sits in the background: no card polling and no DOM passes until it is back.
+  function idle() {
+    return guard(()=>doc.visibilityState==='hidden',false) || (!focused && guard(()=>!!window.SteamUIStore?.MainRunningApp,false));
   }
   function loadIfNeeded() { if (!card && Date.now()-requestedAt>5000 || card && Date.now()-requestedAt>15000) loadCard(); }
   const onSettings = value => {
