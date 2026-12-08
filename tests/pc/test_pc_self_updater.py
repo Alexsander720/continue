@@ -279,12 +279,22 @@ def test_backend_reads_last_update_result_even_when_written_after_restart(tmp_pa
     # The helper writes after the new process's health handshake, so reading
     # only in Backend.__init__ would miss this result.
     (tmp_path / 'update-result.json').write_text(json.dumps({
-        'ok': ok, 'restarted': restarted, 'version': '0.1.0', 'at': 123,
+        'ok': ok, 'restarted': restarted, 'version': '0.1.0', 'at': time.time(),
         'error': 'unsafe path must not reach UI'}), encoding='utf-8')
     result = backend.call('pc_update_status', []).get('last_result')
     assert result and result['outcome'] == expected
     assert result['version'] == '0.1.0'
     assert 'error' not in result
+
+
+@pytest.mark.parametrize('age,version,shown', [(10, '0.1.0', True), (2 * 86400, '0.1.0', False), (10, '0.0.9', False)])
+def test_backend_hides_stale_or_foreign_update_results(tmp_path, age, version, shown):
+    import gamehub_bp
+    backend = gamehub_bp.Backend.__new__(gamehub_bp.Backend)
+    backend.config = types.SimpleNamespace(root=tmp_path, version='0.1.0')
+    (tmp_path / 'update-result.json').write_text(json.dumps({
+        'ok': False, 'restarted': True, 'version': version, 'at': time.time() - age}), encoding='utf-8')
+    assert bool(backend.last_update_result()) is shown
 
 
 def test_update_row_displays_persisted_outcomes_and_polls_after_reconnect(tmp_path):

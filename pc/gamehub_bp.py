@@ -1369,6 +1369,10 @@ class Backend:
             version = result.get('version')
             if version is not None and (not isinstance(version, str) or not re.fullmatch(r'\d+\.\d+\.\d+', version)):
                 return None
+            # A result is news only shortly after the update and only for the version that is running now: a later
+            # manual reinstall must not keep showing an old "rolled back" or "updated" line forever.
+            if time.time() - result['at'] > 86400 or (version and version != getattr(self.config, 'version', version)):
+                return None
             outcome = ('updated' if result['ok'] else 'rolled_back') if result['restarted'] and version else 'failed'
             return {'outcome': outcome, 'version': version, 'at': result['at']}
         except (OSError, ValueError, TypeError):
