@@ -4,6 +4,7 @@ All notable public changes are recorded here. Continue? follows semantic version
 
 ## Unreleased
 
+- Fix Deck note replies crossing game pages, independent HLTB loading, replacement video playback and Home charger detection. QAM uses an honest partial save summary without scanning every reader; trophy polling backs off while idle, cache clearing reports its result, Wi-Fi sharing refreshes expiry, and unsupported/community-reader empty states explain their status.
 - Add an opt-in desktop Tidy game page: full-row achievements, collapsible news/community/DLC/review pills and compact trading cards, with all text in seven languages and native restoration when disabled.
 - Tidy game page: two-column layout with a wider right column, an activity toolbar with All events / Only mine / Friends and a news counter, a note when every loaded event is hidden, a community bar under the feed, pills in the page-links row, and hidden controller and empty notes cards. Fix trading cards collapsing to nothing.
 - Show resume locations, visible card facts and honest empty states below the native logo in regular desktop Steam library game pages, with an accent colour sampled from the cover art, a readable fallback for dark logos, and the latest achievement left to Steam's own panel.

@@ -107,5 +107,10 @@
   "card_layout_screenshot": "Last screenshot",
   "hide_duplicate_playtime": "Hide duplicate save playtime",
   "max_visible_facts": "Max visible facts",
-  "card_layout_all": "All"
+  "card_layout_all": "All",
+  "clear_cache_done": "Cache cleared.",
+  "clear_cache_busy": "Cache is busy. Try again shortly.",
+  "clear_cache_failed": "Could not clear the cache. Try again.",
+  "standalone_status_unknown": "Saves: unknown · Backgrounds: {1}",
+  "standalone_status_partial": "Saves found: {0} (partial) · Backgrounds: {1}"
 }

@@ -234,6 +234,7 @@ class Plugin:
                         is_hidden_fn=self._is_trophy_event_sfw_hidden,
                         userdata_dirs_fn=self._trophy_userdata_dirs,
                     )
+                cur.set_game_running(getattr(self, "_trophy_game_running", False))
                 cur.start()
             elif cur is not None:
                 cur.stop()
@@ -778,15 +779,6 @@ class Plugin:
                 return {"cards": {}, "synced_at": None}
         return self._hub
 
-    @staticmethod
-    def _save_count():
-        count = 0
-        for appid in sorted(deck_saves.READERS):
-            got = deck_saves.read(appid, DATA)
-            if isinstance(got, dict) and not got.get("error"):
-                count += 1
-        return count
-
     async def get_status(self):
         idx = {"cards": {}, "synced_at": None} if self._is_standalone() else self._hub_index()
         hltb = getattr(self, "hltb", None)
@@ -795,11 +787,12 @@ class Plugin:
                 "deck_readers": sorted(deck_saves.READERS), "standalone": self._is_standalone()}
         if self._is_standalone():
             media = await asyncio.get_running_loop().run_in_executor(None, self._media().status)
-            try:
-                saves = await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(None, self._save_count), 8)
-            except Exception:
-                saves = 0
-            base.update({"save_games": saves, "cached_backgrounds": media["cached_backgrounds"], "media": media})
+            # QAM never initiates save discovery. Only card reads establish known
+            # results; unvisited, timed-out and failed readers remain unknown.
+            known = getattr(self, "_known_card_saves", {})
+            base.update({"save_games": sum(known.values()) if known else None,
+                         "save_games_state": "partial" if known else "unknown",
+                         "cached_backgrounds": media["cached_backgrounds"], "media": media})
         return base
 
     async def get_aliases(self):
@@ -998,7 +991,16 @@ class Plugin:
             job.add_done_callback(lambda done: None if done.cancelled() else done.exception())
             jobs[key] = job
         try:
-            return await asyncio.wait_for(asyncio.shield(job), 2.0)
+            result = await asyncio.wait_for(asyncio.shield(job), 2.0)
+            if result is None or (isinstance(result, dict) and not result.get("error")):
+                known = getattr(self, "_known_card_saves", None)
+                if known is None:
+                    known = self._known_card_saves = {}
+                # Bound summary memory even when opening many non-Steam shortcuts.
+                if len(known) >= 512 and save_id not in known:
+                    known.pop(next(iter(known)))
+                known[save_id] = bool(result and result.get("save"))
+            return result
         except Exception:
             return {"error": "reader_unavailable"}
         finally:
@@ -1164,10 +1166,11 @@ class Plugin:
             if ranked:
                 card.update(ranked)
         # Achievements and media do not establish save-reader success.
+        import community_readers
         card["progress_state"] = (
             "ready" if card["source"] or (local and local.get("save")) else
             "reader_error" if local and local.get("error") else
-            "no_save" if save_id in deck_saves.READERS else "unsupported")
+            "no_save" if save_id in deck_saves.READERS or community_readers.has_reader(save_id, DATA) else "unsupported")
         self._apply_icons(card, (save_id, appid))
         hltb = getattr(self, "hltb", None)
         card["hltb"] = (hltb.cached(appid) if hltb else None) or (hub or {}).get("hltb")
@@ -1517,12 +1520,15 @@ class Plugin:
         except (ValueError, TypeError, OSError):
             return {"ok": False, "error": "read_failed"}
 
-    async def poll_trophy_toasts(self):
+    async def poll_trophy_toasts(self, game_running=None):
         """Return and drain any pending live trophy unlock toast events."""
         tw = getattr(self, "_trophy_watcher", None)
         if tw is None:
             return []
         try:
+            if isinstance(game_running, bool):
+                self._trophy_game_running = game_running
+                tw.set_game_running(game_running)
             settings = await self.get_settings()
             raw = tw.pop_toasts()
             if settings.get("sfw_mode") is not True:

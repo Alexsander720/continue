@@ -107,5 +107,10 @@
   "card_layout_screenshot": "Última captura",
   "hide_duplicate_playtime": "Ocultar tiempo duplicado del guardado",
   "max_visible_facts": "Máximo de campos visibles",
-  "card_layout_all": "Todos"
+  "card_layout_all": "Todos",
+  "clear_cache_done": "Caché borrada.",
+  "clear_cache_busy": "La caché está ocupada. Inténtalo en un momento.",
+  "clear_cache_failed": "No se pudo borrar la caché. Inténtalo de nuevo.",
+  "standalone_status_unknown": "Guardados: aún sin comprobar · Fondos: {1}",
+  "standalone_status_partial": "Guardados encontrados: {0} (resultado parcial) · Fondos: {1}"
 }
