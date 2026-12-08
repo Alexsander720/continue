@@ -1,13 +1,13 @@
 // Opt-in desktop game-page tidy. Native nodes are only tagged, never moved or removed.
 // Class discovery deliberately follows Steam's modules; unfamiliar content stays native.
 if (typeof I18N !== "undefined") {
-  Object.assign(I18N["en"] ||= {}, {"tidy_achievements":"Achievements", "tidy_count":"{0} of {1} ({2})", "tidy_perfect":"All unlocked", "tidy_locked":"Unachieved ({0})", "tidy_hidden":"Hidden achievements ({0})", "tidy_hidden_desc":"Details appear after unlocking or in Steam's achievement list.", "tidy_more":"{0} more", "tidy_open":"Open all achievements", "tidy_rare":"Rare · {0}", "tidy_news":"News", "tidy_community":"Community", "tidy_dlc":"DLC", "tidy_review":"Review"});
-  Object.assign(I18N["ru"] ||= {}, {"tidy_achievements":"Достижения", "tidy_count":"{0} из {1} ({2})", "tidy_perfect":"Все получены", "tidy_locked":"Неполученные ({0})", "tidy_hidden":"Скрытые достижения ({0})", "tidy_hidden_desc":"Подробности откроются после получения или в списке достижений Steam.", "tidy_more":"Ещё {0}", "tidy_open":"Открыть все достижения", "tidy_rare":"Редкое · {0}", "tidy_news":"Новости", "tidy_community":"Сообщество", "tidy_dlc":"Дополнения", "tidy_review":"Обзор"});
-  Object.assign(I18N["uk"] ||= {}, {"tidy_achievements":"Досягнення", "tidy_count":"{0} із {1} ({2})", "tidy_perfect":"Усі отримано", "tidy_locked":"Неотримані ({0})", "tidy_hidden":"Приховані досягнення ({0})", "tidy_hidden_desc":"Подробиці відкриються після отримання або в списку досягнень Steam.", "tidy_more":"Ще {0}", "tidy_open":"Відкрити всі досягнення", "tidy_rare":"Рідкісне · {0}", "tidy_news":"Новини", "tidy_community":"Спільнота", "tidy_dlc":"Доповнення", "tidy_review":"Огляд"});
-  Object.assign(I18N["de"] ||= {}, {"tidy_achievements":"Errungenschaften", "tidy_count":"{0} von {1} ({2})", "tidy_perfect":"Alle freigeschaltet", "tidy_locked":"Nicht freigeschaltet ({0})", "tidy_hidden":"Versteckte Errungenschaften ({0})", "tidy_hidden_desc":"Details erscheinen nach dem Freischalten oder in Steams Errungenschaftsliste.", "tidy_more":"{0} weitere", "tidy_open":"Alle Errungenschaften öffnen", "tidy_rare":"Selten · {0}", "tidy_news":"Neuigkeiten", "tidy_community":"Community", "tidy_dlc":"DLC", "tidy_review":"Rezension"});
-  Object.assign(I18N["es"] ||= {}, {"tidy_achievements":"Logros", "tidy_count":"{0} de {1} ({2})", "tidy_perfect":"Todos desbloqueados", "tidy_locked":"Sin conseguir ({0})", "tidy_hidden":"Logros ocultos ({0})", "tidy_hidden_desc":"Los detalles aparecen al desbloquearlos o en la lista de logros de Steam.", "tidy_more":"{0} más", "tidy_open":"Abrir todos los logros", "tidy_rare":"Raro · {0}", "tidy_news":"Noticias", "tidy_community":"Comunidad", "tidy_dlc":"DLC", "tidy_review":"Reseña"});
-  Object.assign(I18N["pt-br"] ||= {}, {"tidy_achievements":"Conquistas", "tidy_count":"{0} de {1} ({2})", "tidy_perfect":"Todas desbloqueadas", "tidy_locked":"Não alcançadas ({0})", "tidy_hidden":"Conquistas ocultas ({0})", "tidy_hidden_desc":"Os detalhes aparecem após desbloquear ou na lista de conquistas do Steam.", "tidy_more":"Mais {0}", "tidy_open":"Abrir todas as conquistas", "tidy_rare":"Rara · {0}", "tidy_news":"Notícias", "tidy_community":"Comunidade", "tidy_dlc":"DLC", "tidy_review":"Análise"});
-  Object.assign(I18N["zh-cn"] ||= {}, {"tidy_achievements":"成就", "tidy_count":"{0} / {1}（{2}）", "tidy_perfect":"全部解锁", "tidy_locked":"未获得（{0}）", "tidy_hidden":"隐藏成就（{0}）", "tidy_hidden_desc":"解锁后或在 Steam 成就列表中查看详情。", "tidy_more":"另有 {0} 项", "tidy_open":"打开全部成就", "tidy_rare":"稀有 · {0}", "tidy_news":"新闻", "tidy_community":"社区", "tidy_dlc":"DLC", "tidy_review":"评测"});
+  Object.assign(I18N["en"] ||= {}, {"tidy_achievements":"Achievements", "tidy_count":"{0} of {1} ({2})", "tidy_perfect":"All unlocked", "tidy_locked":"Unachieved ({0})", "tidy_hidden":"Hidden achievements ({0})", "tidy_hidden_desc":"Details appear after unlocking or in Steam's achievement list.", "tidy_more":"{0} more", "tidy_open":"Open all achievements", "tidy_rare":"Rare · {0}", "tidy_news":"News", "tidy_community":"Community", "tidy_dlc":"DLC", "tidy_review":"Review", "tidy_activity":"Activity", "tidy_all":"All events", "tidy_mine":"Only mine", "tidy_friends":"Friends", "tidy_news_hidden":"News: hidden ({0})", "tidy_news_shown":"News: shown ({0})", "tidy_empty_news":"Developer news hidden: {0}. No player activity yet.", "tidy_empty_mine":"None of your activity in the loaded feed yet.", "tidy_empty_friends":"No friends’ activity in the loaded feed yet.", "tidy_show_all":"Show all events", "tidy_show_news":"Show news", "tidy_comm_hidden":"Community content hidden", "tidy_comm_shown":"Community content shown", "tidy_show":"Show", "tidy_hide":"Hide"});
+  Object.assign(I18N["ru"] ||= {}, {"tidy_achievements":"Достижения", "tidy_count":"{0} из {1} ({2})", "tidy_perfect":"Все получены", "tidy_locked":"Неполученные ({0})", "tidy_hidden":"Скрытые достижения ({0})", "tidy_hidden_desc":"Подробности откроются после получения или в списке достижений Steam.", "tidy_more":"Ещё {0}", "tidy_open":"Открыть все достижения", "tidy_rare":"Редкое · {0}", "tidy_news":"Новости", "tidy_community":"Сообщество", "tidy_dlc":"DLC", "tidy_review":"Обзор", "tidy_activity":"Активность", "tidy_all":"Все события", "tidy_mine":"Только мои", "tidy_friends":"Друзья", "tidy_news_hidden":"Новости: скрыты ({0})", "tidy_news_shown":"Новости: показаны ({0})", "tidy_empty_news":"Скрыто новостей разработчиков: {0}. Событий игроков пока нет.", "tidy_empty_mine":"В загруженной ленте пока нет ваших событий.", "tidy_empty_friends":"В загруженной ленте пока нет событий друзей.", "tidy_show_all":"Показать все события", "tidy_show_news":"Показать новости", "tidy_comm_hidden":"Контент сообщества скрыт", "tidy_comm_shown":"Контент сообщества показан", "tidy_show":"Показать", "tidy_hide":"Скрыть"});
+  Object.assign(I18N["uk"] ||= {}, {"tidy_achievements":"Досягнення", "tidy_count":"{0} із {1} ({2})", "tidy_perfect":"Усі отримано", "tidy_locked":"Неотримані ({0})", "tidy_hidden":"Приховані досягнення ({0})", "tidy_hidden_desc":"Подробиці відкриються після отримання або в списку досягнень Steam.", "tidy_more":"Ще {0}", "tidy_open":"Відкрити всі досягнення", "tidy_rare":"Рідкісне · {0}", "tidy_news":"Новини", "tidy_community":"Спільнота", "tidy_dlc":"DLC", "tidy_review":"Огляд", "tidy_activity":"Активність", "tidy_all":"Усі події", "tidy_mine":"Лише мої", "tidy_friends":"Друзі", "tidy_news_hidden":"Новини: приховано ({0})", "tidy_news_shown":"Новини: показано ({0})", "tidy_empty_news":"Приховано новин розробників: {0}. Подій гравців поки немає.", "tidy_empty_mine":"У завантаженій стрічці поки немає ваших подій.", "tidy_empty_friends":"У завантаженій стрічці поки немає подій друзів.", "tidy_show_all":"Показати всі події", "tidy_show_news":"Показати новини", "tidy_comm_hidden":"Вміст спільноти приховано", "tidy_comm_shown":"Вміст спільноти показано", "tidy_show":"Показати", "tidy_hide":"Приховати"});
+  Object.assign(I18N["de"] ||= {}, {"tidy_achievements":"Errungenschaften", "tidy_count":"{0} von {1} ({2})", "tidy_perfect":"Alle freigeschaltet", "tidy_locked":"Nicht freigeschaltet ({0})", "tidy_hidden":"Versteckte Errungenschaften ({0})", "tidy_hidden_desc":"Details erscheinen nach dem Freischalten oder in Steams Errungenschaftsliste.", "tidy_more":"{0} weitere", "tidy_open":"Alle Errungenschaften öffnen", "tidy_rare":"Selten · {0}", "tidy_news":"Neuigkeiten", "tidy_community":"Community", "tidy_dlc":"DLC", "tidy_review":"Rezension", "tidy_activity":"Aktivität", "tidy_all":"Alle Ereignisse", "tidy_mine":"Nur meine", "tidy_friends":"Freunde", "tidy_news_hidden":"Neuigkeiten: ausgeblendet ({0})", "tidy_news_shown":"Neuigkeiten: sichtbar ({0})", "tidy_empty_news":"Entwicklerneuigkeiten ausgeblendet: {0}. Noch keine Spieleraktivität.", "tidy_empty_mine":"Im geladenen Feed gibt es noch keine eigene Aktivität.", "tidy_empty_friends":"Im geladenen Feed gibt es noch keine Aktivität von Freunden.", "tidy_show_all":"Alle Ereignisse anzeigen", "tidy_show_news":"Neuigkeiten anzeigen", "tidy_comm_hidden":"Community-Inhalte ausgeblendet", "tidy_comm_shown":"Community-Inhalte sichtbar", "tidy_show":"Anzeigen", "tidy_hide":"Ausblenden"});
+  Object.assign(I18N["es"] ||= {}, {"tidy_achievements":"Logros", "tidy_count":"{0} de {1} ({2})", "tidy_perfect":"Todos desbloqueados", "tidy_locked":"Sin conseguir ({0})", "tidy_hidden":"Logros ocultos ({0})", "tidy_hidden_desc":"Los detalles aparecen al desbloquearlos o en la lista de logros de Steam.", "tidy_more":"{0} más", "tidy_open":"Abrir todos los logros", "tidy_rare":"Raro · {0}", "tidy_news":"Noticias", "tidy_community":"Comunidad", "tidy_dlc":"DLC", "tidy_review":"Reseña", "tidy_activity":"Actividad", "tidy_all":"Todos los eventos", "tidy_mine":"Solo míos", "tidy_friends":"Amigos", "tidy_news_hidden":"Noticias: ocultas ({0})", "tidy_news_shown":"Noticias: visibles ({0})", "tidy_empty_news":"Noticias del desarrollador ocultas: {0}. Aún no hay actividad de jugadores.", "tidy_empty_mine":"Aún no hay actividad tuya en el feed cargado.", "tidy_empty_friends":"Aún no hay actividad de amigos en el feed cargado.", "tidy_show_all":"Mostrar todos los eventos", "tidy_show_news":"Mostrar noticias", "tidy_comm_hidden":"Contenido de la comunidad oculto", "tidy_comm_shown":"Contenido de la comunidad visible", "tidy_show":"Mostrar", "tidy_hide":"Ocultar"});
+  Object.assign(I18N["pt-br"] ||= {}, {"tidy_achievements":"Conquistas", "tidy_count":"{0} de {1} ({2})", "tidy_perfect":"Todas desbloqueadas", "tidy_locked":"Não alcançadas ({0})", "tidy_hidden":"Conquistas ocultas ({0})", "tidy_hidden_desc":"Os detalhes aparecem após desbloquear ou na lista de conquistas do Steam.", "tidy_more":"Mais {0}", "tidy_open":"Abrir todas as conquistas", "tidy_rare":"Rara · {0}", "tidy_news":"Notícias", "tidy_community":"Comunidade", "tidy_dlc":"DLC", "tidy_review":"Análise", "tidy_activity":"Atividade", "tidy_all":"Todos os eventos", "tidy_mine":"Só os meus", "tidy_friends":"Amigos", "tidy_news_hidden":"Notícias: ocultas ({0})", "tidy_news_shown":"Notícias: visíveis ({0})", "tidy_empty_news":"Notícias do desenvolvedor ocultas: {0}. Ainda não há atividade de jogadores.", "tidy_empty_mine":"Ainda não há atividade sua no feed carregado.", "tidy_empty_friends":"Ainda não há atividade de amigos no feed carregado.", "tidy_show_all":"Mostrar todos os eventos", "tidy_show_news":"Mostrar notícias", "tidy_comm_hidden":"Conteúdo da comunidade oculto", "tidy_comm_shown":"Conteúdo da comunidade visível", "tidy_show":"Mostrar", "tidy_hide":"Ocultar"});
+  Object.assign(I18N["zh-cn"] ||= {}, {"tidy_achievements":"成就", "tidy_count":"{0} / {1}（{2}）", "tidy_perfect":"全部解锁", "tidy_locked":"未获得（{0}）", "tidy_hidden":"隐藏成就（{0}）", "tidy_hidden_desc":"解锁后或在 Steam 成就列表中查看详情。", "tidy_more":"另有 {0} 项", "tidy_open":"打开全部成就", "tidy_rare":"稀有 · {0}", "tidy_news":"新闻", "tidy_community":"社区", "tidy_dlc":"DLC", "tidy_review":"评测", "tidy_activity":"动态", "tidy_all":"全部动态", "tidy_mine":"仅我的", "tidy_friends":"好友", "tidy_news_hidden":"新闻：已隐藏（{0}）", "tidy_news_shown":"新闻：已显示（{0}）", "tidy_empty_news":"已隐藏 {0} 条开发者新闻，暂无玩家动态。", "tidy_empty_mine":"已加载的动态中暂无你的动态。", "tidy_empty_friends":"已加载的动态中暂无好友动态。", "tidy_show_all":"显示全部动态", "tidy_show_news":"显示新闻", "tidy_comm_hidden":"社区内容已隐藏", "tidy_comm_shown":"社区内容已显示", "tidy_show":"显示", "tidy_hide":"隐藏"});
 }
 
 function installDesktopTidy() {
@@ -26,7 +26,12 @@ function installDesktopTidy() {
     ev:cls(m=>m.AppActivityDay && m.AppActivityDate && m.PartnerEvent),
     spot:cls(m=>m.ReviewContainer && m.SpotlightDLC),
     comm:cls(m=>m.CommunityContentContainer && m.CommunityItem),
+    ctrl:cls(m=>m.ControllerSectionBody && m.ControllerSupportSectionHeader),
+    head:cls(m=>m.SectionHeader && m.LabelText),
   };
+  // Some right-column cards have no class of their own; Steam's own localized section titles identify them in any language.
+  const TITLES={AppDetails_SectionTitle_GameNotes:'notes',AppDetails_Review_YourReview:'review',
+    AppDetails_SectionTitle_AdditionalContent:'dlc',AppDetails_SectionTitle_DLC:'dlc',AppDetails_SectionTitle_Controller:'ctrl'};
   const partner = ['PartnerEvent','PartnerEventFeatured','PartnerEventMediumImage','PartnerEventTextOnly',
     'PartnerEventLargeImage_Container','PartnerEventMediumImage_Container','PartnerEventSmallImageAndTextOnly_Container',
     'PartnerEventTextOnly_Container','PartnerEventUpdate','PartnerEventLargeUpdate','MajorUpdateContentContainer','PartnerEventType'];
@@ -50,6 +55,7 @@ function installDesktopTidy() {
   let choiceSequence=0;
   let disposed=false, target=null, doc=null, root=null, observer=null, routeStop=null;
   let timer=0, pending=0, appid=0, card=null, signature='', pills=null, pillSignature='', style=null;
+  let actbar=null, actSignature='', commbar=null, commSignature='', emptyNote=null, emptySignature='';
   let tip=null, tipOwner=null, tipSequence=0, pulseTimer=0, pulseNode=null, pulseOriginal=null, settings=pluginSettings || {}, removes=[];
   const enabled = () => settings.desktop_tidy===true && settings.desktop_page!==false;
   const withChoices = base => {const s={...base};for(const [key,choice] of choices)s[key]=choice.value;return s;};
@@ -63,6 +69,14 @@ function installDesktopTidy() {
   const el = (tag, name, text) => { const n=doc.createElement(tag);n.className=name;if(text!=null)n.textContent=String(text);return n; };
   const own = node => {node.setAttribute(UI,'1');return node;};
   const listen = (node,event,fn,opts) => {node.addEventListener(event,fn,opts);removes.push(()=>node.removeEventListener(event,fn,opts));};
+  // Activity events carry no profile ids, only the actor's display name; compare it with the signed-in persona.
+  const folded = value => String(value || '').replace(/\s+/g,' ').trim().toLocaleLowerCase();
+  const selfName = () => guard(()=>folded(window.friendStore?.self?.display_name || window.g_FriendsUIApp?.FriendStore?.self?.display_name),'');
+  const actorName = event => {
+    const actor=first(event,C.ev.ActorName);if(!actor)return '';
+    const lead=[...actor.querySelectorAll('*')].find(n=>!n.childElementCount && n.textContent.trim());
+    return folded((lead || actor).textContent);
+  };
   function tag(node,key,value) {
     if(!node)return;
     if(!original.has(node))original.set(node,new Map());
@@ -93,8 +107,8 @@ function installDesktopTidy() {
   }
   function clearPage() {
     hideTip();clearPulse();
-    card?.remove();pills?.remove();style?.remove();tip?.remove();
-    card=pills=style=tip=null;signature=pillSignature='';restore();root=null;
+    card?.remove();pills?.remove();style?.remove();tip?.remove();actbar?.remove();commbar?.remove();emptyNote?.remove();
+    card=pills=style=tip=actbar=commbar=emptyNote=null;signature=pillSignature=actSignature=commSignature=emptySignature='';restore();root=null;
   }
   function invalidateRoute() {
     const next=windowId();
@@ -106,13 +120,50 @@ function installDesktopTidy() {
 [${ROOT}] [data-continue-tidy-section="ach"]{min-width:0}
 [${ROOT}] [data-continue-tidy-replaced="1"]>:not(.continue-tidy-ach){display:none!important}
 [${ROOT}] [data-continue-tidy-hidden="1"],[${ROOT}] [data-continue-tidy-empty="1"]{display:none!important}
-[${ROOT}] ${s(C.links.LinksSectionBody)}{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+[${ROOT}] ${s(C.links.LinksSectionBody)}{display:flex!important;align-items:center;flex-wrap:nowrap!important;gap:14px}
+[${ROOT}] ${s(C.links.LinksSectionBody)}>:not([${UI}]){min-width:0;flex:0 1 auto}
 [${ROOT}] ${s(C.ov.RightColumn)}{align-self:flex-start;min-width:0}
+[${ROOT}] ${s(C.ov.ColumnContainer)}{display:grid!important;grid-template-columns:minmax(0,1.24fr) minmax(0,1fr)!important;column-gap:20px!important;row-gap:16px!important;align-items:start!important}
+[${ROOT}] ${s(C.ov.ColumnContainer)}>*{min-width:0!important;max-width:none!important;margin-left:0!important;margin-right:0!important;box-sizing:border-box!important}
+[${ROOT}] ${s(C.ov.LeftColumn)},[${ROOT}] ${s(C.ov.Spotlights)},[${ROOT}] ${s(C.ov.SpotlightLeftColumn)}{grid-column:1!important;width:100%!important}
+[${ROOT}] ${s(C.ov.RightColumn)}{grid-column:2!important;grid-row:1 / span 6!important;width:100%!important}
+[${ROOT}] ${s(C.ov.LeftColumn)}>:not([${UI}]),[${ROOT}] ${s(C.ov.LeftColumn)}>:not([${UI}])>:not([${UI}]),[${ROOT}] ${s(C.ov.LeftColumn)} ${s(C.act.ActivityFeedContainer)}{max-width:none!important;width:100%!important;box-sizing:border-box!important}
+[${ROOT}] ${s(C.ev.ActivityAchievementUnlocked)}{grid-template-columns:repeat(auto-fill,minmax(235px,315px))!important;justify-content:start!important;gap:10px 18px!important}
+[${ROOT}] ${s(C.ev.TwoAchievementRow)},[${ROOT}] ${s(C.ev.OneAchievementRow)}{justify-content:flex-start!important;gap:10px 18px!important}
+@media(max-width:2200px){[${ROOT}] ${s(C.ov.ColumnContainer)}{grid-template-columns:minmax(0,1.32fr) minmax(0,1fr)!important}}
+@media(max-width:1200px){[${ROOT}] ${s(C.ov.ColumnContainer)}{grid-template-columns:minmax(0,1fr)!important}[${ROOT}] ${s(C.ov.RightColumn)}{grid-column:1!important;grid-row:auto!important}}
+[${ROOT}] [data-continue-tidy-section="media"] ${s(C.media.Screenshots)}{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;width:100%!important;margin:0 0 10px!important}
+[${ROOT}] [data-continue-tidy-section="media"] ${s(C.media.Screenshots)}>*{width:100%!important;height:62px!important;max-height:62px!important}
+[${ROOT}] [data-continue-tidy-section="media"] ${s(C.media.Screenshots)}>:first-child{grid-column:1/-1!important;height:156px!important;max-height:156px!important}
+[${ROOT}] [data-continue-tidy-section="media"] ${s(C.media.Screenshots)}>:nth-child(n+5){display:none!important}
+@media(min-width:2850px){[${ROOT}] [data-continue-tidy-section="media"] ${s(C.media.Screenshots)}>*{height:82px!important;max-height:82px!important}[${ROOT}] [data-continue-tidy-section="media"] ${s(C.media.Screenshots)}>:first-child{height:202px!important;max-height:202px!important}}
+[${ROOT}] [data-continue-tidy-section="media"] ${s(C.media.Thumbnail)},[${ROOT}] [data-continue-tidy-section="media"] ${s(C.media.RecordingContainer)}{width:100%!important;height:100%!important;max-width:none!important;margin:0!important;padding:0!important;border-radius:4px;overflow:hidden}
+[${ROOT}] [data-continue-tidy-section="media"] ${s(C.media.Screenshots)} img,[${ROOT}] [data-continue-tidy-section="media"] ${s(C.media.Screenshots)} video{width:100%!important;height:100%!important;object-fit:cover!important;display:block}
+[${ROOT}] [data-continue-tidy-section="media"] ${s(C.media.NoneTaken)},[${ROOT}] [data-continue-tidy-section="media"] ${s(C.media.NoRecent)}{padding:16px 6px 4px!important;margin:0!important;text-align:center}
+[${ROOT}] [data-continue-tidy-section="media"] ${s(C.media.InstructionText)}{padding:2px 12px 12px!important;margin:0!important;text-align:center}
+.continue-tidy-actbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:9px 14px;margin:0 0 10px;border-radius:5px;background:rgba(21,29,40,.9);border:1px solid rgba(255,255,255,.09);user-select:none}
+.continue-tidy-actleft{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.continue-tidy-acttitle{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#dce6f2}
+.continue-tidy-seg{display:inline-flex;gap:2px;padding:2px;border-radius:4px;background:rgba(9,14,20,.72);border:1px solid rgba(255,255,255,.08)}
+.continue-tidy-seg>button{appearance:none;border:0;background:transparent;color:#9ba8b8;font:inherit;font-size:11.5px;padding:4px 10px;border-radius:3px;cursor:pointer}
+.continue-tidy-seg>button:hover,.continue-tidy-seg>button:focus-visible{color:#fff;background:rgba(255,255,255,.08)}
+.continue-tidy-seg>button[aria-pressed="true"]{color:#fff;background:rgba(126,192,255,.2);box-shadow:inset 0 0 0 1px var(--cd-accent,#7ec0ff)}
+.continue-tidy-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#38d39f;margin-right:6px;vertical-align:1px}
+.continue-tidy-pill[aria-expanded="true"] .continue-tidy-dot{background:var(--cd-accent,#7ec0ff)}
+.continue-tidy-empty{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;margin:8px 0 14px;border-radius:5px;background:rgba(22,30,41,.72);border:1px dashed rgba(255,255,255,.12);color:#95a4b6;font-size:12.5px}
+.continue-tidy-comm{display:flex;width:100%;box-sizing:border-box;align-items:center;justify-content:space-between;gap:12px;padding:9px 14px;margin:14px 0 0;border-radius:5px;background:rgba(22,30,41,.72);border:1px dashed rgba(255,255,255,.12);color:#8b9cb0;font:inherit;font-size:12px;cursor:pointer;text-align:left}
+.continue-tidy-comm:hover,.continue-tidy-comm:focus-visible{color:#e8f5ff;border-color:var(--cd-accent,#7ec0ff)}
+.continue-tidy-comm[aria-expanded="true"]{border-style:solid;color:#e8f5ff}
 [${ROOT}] [data-continue-tidy-column="1"]{display:flex!important;flex-direction:column!important;gap:10px}
 [${ROOT}] [data-continue-tidy-column="1"]>[data-continue-tidy-section="ach"]{order:-1}
 [${ROOT}] [data-continue-tidy-section="cards"] ${s(C.cards.CardsSection)}{display:flex!important;flex-wrap:nowrap!important;gap:6px;overflow:hidden}
-[${ROOT}] [data-continue-tidy-section="cards"] ${s(C.cards.CardWrapper)}{flex:1 1 0!important;min-width:0!important;width:auto!important;margin:0!important}
-[${ROOT}] [data-continue-tidy-section="cards"] ${s(C.cards.Card)}{width:100%!important;max-width:100%;height:auto!important}
+[${ROOT}] [data-continue-tidy-section="cards"] ${s(C.cards.CardWrapper)}{flex:1 1 0!important;min-width:0!important;max-width:96px!important;width:auto!important;height:auto!important;aspect-ratio:3/3.42;position:relative!important;margin:0!important;padding:0!important;overflow:hidden;border-radius:4px;transform:none!important}
+[${ROOT}] [data-continue-tidy-section="cards"] ${s(C.cards.Card)},[${ROOT}] [data-continue-tidy-section="cards"] ${s(C.cards.CardContainer)}{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;margin:0!important;padding:0!important;transform:none!important}
+[${ROOT}] [data-continue-tidy-section="cards"] ${s(C.cards.Card)} img{width:100%!important;height:100%!important;object-fit:cover!important;display:block}
+[${ROOT}] [data-continue-tidy-section="cards"] ${s(C.cards.BadgeSection)}{min-height:0!important;height:auto!important;padding:5px 10px!important;margin:0 0 8px!important;display:flex!important;align-items:center!important;gap:10px!important}
+[${ROOT}] [data-continue-tidy-section="cards"] ${s(C.cards.EmptyCircle)},[${ROOT}] [data-continue-tidy-section="cards"] ${s(C.cards.Badge)}{width:28px!important;height:28px!important;min-width:28px!important;min-height:28px!important;margin:0!important;flex:none!important}
+[${ROOT}] [data-continue-tidy-section="cards"] ${s(C.cards.BadgeInfo)}{display:flex!important;flex-direction:row!important;align-items:baseline!important;gap:8px!important;margin:0!important;padding:0!important}
+[${ROOT}] [data-continue-tidy-section="cards"] ${s(C.cards.CardsLeft)}{margin:0 0 6px!important}
 .continue-tidy-ach{box-sizing:border-box;width:100%;padding:16px 18px;background:rgba(21,29,40,.9);border:1px solid rgba(255,255,255,.09);border-radius:5px;color:#dbe2ea;cursor:pointer;outline-offset:3px}
 .continue-tidy-ach:focus-visible,.continue-tidy-tile:focus-visible{outline:1px solid var(--cd-accent,#7ec0ff)}
 .continue-tidy-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}
@@ -132,7 +183,7 @@ function installDesktopTidy() {
 .continue-tidy-tile>img{width:100%;height:100%;object-fit:cover;border-radius:2px}.continue-tidy-locked .continue-tidy-tile>img{filter:grayscale(.85);opacity:.55}
 .continue-tidy-got .continue-tidy-tile{border-color:#978050}.continue-tidy-rare{box-shadow:inset 0 0 0 1px #c8a95e,0 0 8px #c8a95e33}
 .continue-tidy-sub{font-size:11px;color:#aab6c2;margin-top:12px}
-.continue-tidy-pills{display:flex;align-items:center;gap:5px;margin-left:auto;flex-wrap:wrap}
+.continue-tidy-pills{display:flex;align-items:center;gap:6px;margin-left:auto;flex:none;flex-wrap:nowrap}
 .continue-tidy-pill{border:1px solid rgba(255,255,255,.12);background:rgba(12,18,25,.65);color:#b8c4d0;border-radius:3px;padding:3px 8px;font-size:11px;cursor:pointer;white-space:nowrap}
 .continue-tidy-pill:hover,.continue-tidy-pill:focus-visible{color:#fff;border-color:var(--cd-accent,#7ec0ff)}
 .continue-tidy-pill[aria-expanded="true"]{color:var(--cd-accent,#7ec0ff);background:rgba(126,192,255,.12);border-color:var(--cd-accent,#7ec0ff)}
@@ -305,15 +356,24 @@ function installDesktopTidy() {
   function sectionKind(node) {
     const kinds=[];
     for(const [key,values] of [['media',[C.media.ScreenshotsSection,C.media.RecordingContainer]],['ach',[C.ach.RightAchievementSection,C.ach.UnachievedSection]],
-      ['cards',[C.cards.CardsSection]],['dlc',[C.dlc.DLCSection]],['review',[C.spot.ReviewContainer]]])
+      ['cards',[C.cards.CardsSection]],['dlc',[C.dlc.DLCSection]],['review',[C.spot.ReviewContainer]],['ctrl',[C.ctrl.ControllerSectionBody]]])
       if(values.some(value=>has(node,value)))kinds.push(key);
-    return kinds.length===1?kinds[0]:null;
+    if(kinds.length)return kinds.length===1?kinds[0]:null;
+    return titleKind(node);
+  }
+  function titleKind(node) {
+    if(!guard(()=>node.matches(selector(C.sec.AppDetailsSection)),false))return null;
+    const label=first(node,C.head.LabelText),text=folded(label?.textContent);
+    if(!text)return null;
+    for(const [token,kind] of Object.entries(TITLES))
+      if(folded(guard(()=>window.LocalizationManager?.LocalizeString?.('#'+token),''))===text)return kind;
+    return null;
   }
   function sectionRoot(node,kind) {
     const values={media:[C.media.ScreenshotsSection,C.media.RecordingContainer],ach:[C.ach.RightAchievementSection,C.ach.UnachievedSection],
-      cards:[C.cards.CardsSection],dlc:[C.dlc.DLCSection],review:[C.spot.ReviewContainer]}[kind] || [];
+      cards:[C.cards.CardsSection],dlc:[C.dlc.DLCSection],review:[C.spot.ReviewContainer],ctrl:[C.ctrl.ControllerSectionBody]}[kind] || [];
     for(const value of values)if(has(node,value))return guard(()=>node.matches(selector(value)),false)?node:first(node,value);
-    return null;
+    return titleKind(node)===kind?node:null;
   }
   function promoteSection(node,boundary) {
     while(node.parentElement && node.parentElement!==boundary && soleChild(node.parentElement,node))node=node.parentElement;
@@ -342,11 +402,19 @@ function installDesktopTidy() {
   const publishConfirmed=(key,value)=>{if(!disposed)return publishPcSettings({...pluginSettings,[key]:value});};
   writeQueue.publish=publishConfirmed;
   writeQueue.send=(key,value)=>call('set_setting',key,value);
+  const FILTERS=['all','mine','friends'];
+  const activityFilter=()=>FILTERS.includes(settings.desktop_activity)?settings.desktop_activity:'all';
   function choose(kind) {
-    if(!enabled() || !root?.isConnected || windowId()!==appid || !first(root,C.links.LinksSectionBody)){clearPage();appid=windowId();return;}
     const key='desktop_show_'+kind,next=settings[key]!==true;
+    if(persist(key,next) && next)reveal(kind);
+  }
+  function chooseFilter(mode) {
+    if(FILTERS.includes(mode) && mode!==activityFilter())persist('desktop_activity',mode);
+  }
+  function persist(key,next) {
+    if(!enabled() || !root?.isConnected || windowId()!==appid || !first(root,C.links.LinksSectionBody)){clearPage();appid=windowId();return false;}
     const ticket=++choiceSequence;choices.set(key,{value:next,ticket});
-    settings=withChoices(pluginSettings);sync();if(next)reveal(kind);
+    settings=withChoices(pluginSettings);sync();
     writeQueue.tail=writeQueue.tail.then(async()=>{
       try{const saved=await writeQueue.send(key,next);
         if(!saved || typeof saved!=='object' || saved.write_error || saved[key]!==next)throw Error('setting-save');
@@ -358,16 +426,75 @@ function installDesktopTidy() {
         settings=withChoices(pluginSettings);guard(sync);warn('setting-save-unavailable');
       }}
     });
+    return true;
   }
-  function renderPills(host,counts) {
+  // Own controls are rebuilt only when their signature changes; keyboard focus follows the same control.
+  const focusKey=node=>{const f=doc.activeElement;return node?.contains(f)?(f.getAttribute('data-continue-tidy-pill')||'')+'|'+(f.getAttribute('data-continue-tidy-filter')||''):null;};
+  const refocus=(node,key)=>{if(key==null||!node)return;const [pill,filter]=key.split('|');
+    [...node.querySelectorAll('button')].find(b=>(b.getAttribute('data-continue-tidy-pill')||'')===pill&&(b.getAttribute('data-continue-tidy-filter')||'')===filter)?.focus({preventScroll:true});};
+  function newsLabel(count) {
+    const on=settings.desktop_show_news===true,button=el('button','continue-tidy-pill');button.type='button';
+    button.setAttribute('data-continue-tidy-pill','news');button.setAttribute('aria-expanded',String(on));
+    button.append(el('span','continue-tidy-dot'),doc.createTextNode(t(on?'tidy_news_shown':'tidy_news_hidden',num(count))));
+    return button;
+  }
+  function renderActivity(feed,info) {
+    // Mirrors the owner's layout: one toolbar at the top of the feed instead of Steam's own heading.
+    if(!feed || (!info.me && !info.news)){actbar?.remove();actbar=null;actSignature='';return;}
+    const sig=JSON.stringify([LANGUAGE,info.me?activityFilter():'',info.news,settings.desktop_show_news===true]);
+    if(actbar?.parentElement===feed && feed.firstElementChild===actbar && sig===actSignature)return;
+    const focus=focusKey(actbar);actbar?.remove();actSignature=sig;
+    actbar=own(el('div','continue-tidy-actbar'));
+    const left=el('div','continue-tidy-actleft');left.append(el('span','continue-tidy-acttitle',t('tidy_activity')));
+    if(info.me){
+      const seg=el('div','continue-tidy-seg');seg.setAttribute('role','group');seg.setAttribute('aria-label',t('tidy_activity'));
+      for(const [mode,key] of [['all','tidy_all'],['mine','tidy_mine'],['friends','tidy_friends']]){
+        const b=el('button','',t(key));b.type='button';b.setAttribute('data-continue-tidy-filter',mode);
+        b.setAttribute('aria-pressed',String(activityFilter()===mode));seg.append(b);
+      }
+      left.append(seg);
+    }
+    actbar.append(left);
+    if(info.news)actbar.append(newsLabel(info.news));
+    feed.prepend(actbar);refocus(actbar,focus);
+  }
+  function renderEmpty(day,info) {
+    // All loaded events are hidden by the user's choices: say so instead of showing a bare feed.
+    if(!day || !info.total || info.visible){emptyNote?.remove();emptyNote=null;emptySignature='';return;}
+    const filter=info.me?activityFilter():'all';
+    const sig=JSON.stringify([LANGUAGE,filter,info.news,settings.desktop_show_news===true]);
+    if(emptyNote?.nextElementSibling===day && sig===emptySignature)return;
+    const focus=focusKey(emptyNote);emptyNote?.remove();emptySignature=sig;
+    emptyNote=own(el('div','continue-tidy-empty'));
+    const text=filter==='mine'?t('tidy_empty_mine'):filter==='friends'?t('tidy_empty_friends'):t('tidy_empty_news',num(info.news));
+    emptyNote.append(el('span','',text));
+    let button=null;
+    if(filter!=='all'){button=el('button','continue-tidy-pill',t('tidy_show_all'));button.setAttribute('data-continue-tidy-filter','all');}
+    else if(info.news && settings.desktop_show_news!==true){button=el('button','continue-tidy-pill',t('tidy_show_news'));button.setAttribute('data-continue-tidy-pill','news');}
+    if(button){button.type='button';emptyNote.append(button);}
+    day.before(emptyNote);refocus(emptyNote,focus);
+  }
+  function renderCommunity(wrapper) {
+    if(!wrapper){commbar?.remove();commbar=null;commSignature='';return;}
+    const on=settings.desktop_show_community===true,sig=JSON.stringify([LANGUAGE,on]);
+    if(commbar?.nextElementSibling===wrapper && sig===commSignature)return;
+    const focus=focusKey(commbar);commbar?.remove();commSignature=sig;
+    commbar=own(el('button','continue-tidy-comm'));commbar.type='button';
+    commbar.setAttribute('data-continue-tidy-pill','community');commbar.setAttribute('aria-expanded',String(on));
+    commbar.append(el('span','',t(on?'tidy_comm_shown':'tidy_comm_hidden')),el('span','',t(on?'tidy_hide':'tidy_show')+(on?' ▴':' ▾')));
+    wrapper.before(commbar);
+    if(focus!=null)commbar.focus({preventScroll:true});
+  }
+  function renderPills(host,counts,newsInFeed) {
     if(!host)return;
-    const sig=JSON.stringify([LANGUAGE,counts,...['news','community','dlc','review'].map(k=>settings['desktop_show_'+k]===true)]);
+    const sig=JSON.stringify([LANGUAGE,counts,newsInFeed,...['news','community','dlc','review'].map(k=>settings['desktop_show_'+k]===true)]);
     if(pills?.parentElement===host && sig===pillSignature)return;
     const focused=doc.activeElement,focusKind=pills?.contains(focused)?focused.getAttribute('data-continue-tidy-pill'):null;
     pills?.remove();pillSignature=sig;pills=own(el('div','continue-tidy-pills'));
     const labels={news:t('tidy_news'),community:t('tidy_community'),dlc:t('tidy_dlc'),review:t('tidy_review')};
-    for(const kind of ['news','community','dlc','review']){
-      if(!counts[kind])continue;
+    // Same order as the owner's layout; news lives in the activity toolbar whenever the feed has one.
+    for(const kind of ['community','review','dlc','news']){
+      if(!counts[kind] || (kind==='news' && newsInFeed))continue;
       const on=settings['desktop_show_'+kind]===true;
       const label=labels[kind]+(['news','dlc'].includes(kind)?' ('+num(counts[kind])+')':'');
       const button=el('button','continue-tidy-pill',label+(on?' ▴':' ▾'));button.type='button';
@@ -402,10 +529,17 @@ function installDesktopTidy() {
       if(kind!=='ach' || data)tag(child,'data-continue-tidy-section',kind);
       if(kind==='ach' && data){achHost ||= child;tag(child,'data-continue-tidy-replaced','1');}
       if(kind==='dlc'){
-        const count=all(candidate,C.dlc.Item).length || all(candidate,C.dlc.DLCArt).length;
+        const count=all(candidate,C.dlc.Item).length || all(candidate,C.dlc.DLCArt).length || (titleKind(candidate)==='dlc'?1:0);
         if(count){counts.dlc+=count;tag(child,'data-continue-tidy-hidden',settings.desktop_show_dlc===true?'0':'1');}
       }
       if(kind==='review'){counts.review++;tag(child,'data-continue-tidy-hidden',settings.desktop_show_review===true?'0':'1');}
+      // The controller card repeats the play bar's controller button; the owner's layout drops it.
+      if(kind==='ctrl')tag(child,'data-continue-tidy-hidden','1');
+      // An empty notes card is only a "new note" button; existing notes stay visible.
+      if(kind==='notes'){
+        const body=first(child,C.sec.Body);
+        if(body && body.children.length<=1 && !body.querySelector('img,video,textarea,ul,ol'))tag(child,'data-continue-tidy-hidden','1');
+      }
     }
     renderCard(achHost,data);
     // Review prompts also live in the left Spotlight column (the supplied SM2 dump).
@@ -417,12 +551,19 @@ function installDesktopTidy() {
       counts.review++;tag(wrapper,'data-continue-tidy-section','review');
       tag(wrapper,'data-continue-tidy-hidden',settings.desktop_show_review===true?'0':'1');
     }
-    const left=first(root,C.ov.LeftColumn);
-    for(const feed of all(left,C.act.ActivityFeedContainer)){
-      const events=all(feed,C.ev.Event);
-      for(const event of events){
-        if(!partner.some(key=>has(event,C.ev[key])))continue;
-        counts.news++;tag(event,'data-continue-tidy-news','1');tag(event,'data-continue-tidy-hidden',settings.desktop_show_news===true?'0':'1');
+    const left=first(root,C.ov.LeftColumn),me=selfName(),filter=me?activityFilter():'all';
+    const feeds=all(left,C.act.ActivityFeedContainer),info={me,news:0,total:0,visible:0};
+    const eventSelector=selector(C.ev.Event);
+    for(const feed of feeds){
+      for(const event of all(feed,C.ev.Event)){
+        // Nested events belong to their outer event; count and hide only the outermost one.
+        if(eventSelector && event.parentElement?.closest(eventSelector))continue;
+        const news=partner.some(key=>has(event,C.ev[key]));
+        const out=!news && filter!=='all' && (filter==='mine')!==(actorName(event)===me);
+        const hidden=(news && settings.desktop_show_news!==true) || out;
+        if(news){counts.news++;tag(event,'data-continue-tidy-news','1');}
+        if(news || out)tag(event,'data-continue-tidy-hidden',hidden?'1':'0');
+        info.total++;if(!hidden)info.visible++;
       }
       // Live Steam wraps events in unclassed layers, so look through wrappers: a day is empty only when
       // nothing but its date header and collapsed events carries text or media.
@@ -440,6 +581,18 @@ function installDesktopTidy() {
         tag(day,'data-continue-tidy-empty',empty?'1':'0');
       }
     }
+    info.news=counts.news;
+    // The toolbar goes to the feed that holds days or the post box (non-Steam shortcuts have neither).
+    const feed=feeds.find(f=>has(f,C.ev.AppActivityDay) || !!f.querySelector('textarea,input')) || feeds[0] || null;
+    renderActivity(feed,info);
+    if(actbar){
+      // Steam's own heading and "latest news" link duplicate the toolbar.
+      const heading=[...feed.querySelectorAll('h2')].find(h=>!h.closest(`[${UI}]`) && !(C.ev.AppActivityDay && h.closest(selector(C.ev.AppActivityDay))));
+      if(heading)tag(heading,'data-continue-tidy-hidden','1');
+      for(const link of all(feed,C.act.ViewLastNews))if(!has(link,C.ev.AppActivityDay))tag(link,'data-continue-tidy-hidden','1');
+    }
+    renderEmpty(feed && first(feed,C.ev.AppActivityDay),info);
+    let firstCommunity=null;
     for(const container of all(root,C.comm.CommunityContentContainer)){
       if(has(container,C.comm.NoContent))continue;
       // Collapse the outer SeekTarget too, so its margins do not leave an empty strip.
@@ -448,9 +601,11 @@ function installDesktopTidy() {
       while(outer && ancestor!==outer && soleChild(ancestor.parentElement,ancestor))ancestor=ancestor.parentElement;
       if(ancestor===outer)wrapper=outer;
       counts.community++;tag(wrapper,'data-continue-tidy-section','community');tag(wrapper,'data-continue-tidy-hidden',settings.desktop_show_community===true?'0':'1');
+      firstCommunity ||= wrapper;
     }
-    renderPills(links,counts);
-    for(const node of [card,pills,tip])if(node){if(accent)node.style.setProperty('--cd-accent',accent);else node.style.removeProperty('--cd-accent');}
+    renderCommunity(firstCommunity);
+    renderPills(links,counts,!!actbar);
+    for(const node of [card,pills,tip,actbar,commbar,emptyNote])if(node){if(accent)node.style.setProperty('--cd-accent',accent);else node.style.removeProperty('--cd-accent');}
     refreshIcons();
     loadAchievements(appid);
   }
@@ -480,8 +635,13 @@ function installDesktopTidy() {
       listen(doc.defaultView,'resize',()=>{hideTip();schedule();});
       listen(doc,'scroll',hideTip,true);
       listen(doc,'click',event=>{
-        const button=event.target.closest?.('[data-continue-tidy-pill]');
-        if(button && pills?.contains(button)){event.preventDefault();choose(button.getAttribute('data-continue-tidy-pill'));return;}
+        const button=event.target.closest?.('[data-continue-tidy-pill],[data-continue-tidy-filter]');
+        if(button && [pills,actbar,commbar,emptyNote].some(n=>n?.contains(button))){
+          event.preventDefault();
+          const mode=button.getAttribute('data-continue-tidy-filter');
+          if(mode)chooseFilter(mode);else choose(button.getAttribute('data-continue-tidy-pill'));
+          return;
+        }
         if(card?.contains(event.target)){hideTip();if(windowId()===appid)guard(()=>target.Navigate?.(`/library/app/${appid}/achievements/my/individual`));}
       });
       listen(doc,'keydown',event=>{
@@ -502,7 +662,7 @@ function installDesktopTidy() {
       if(!timer)timer=setInterval(tick,750);tick();
     }else{clearInterval(timer);timer=0;detach();}
   };
-  const onLanguage=()=>{signature=pillSignature='';hideTip();if(enabled())tick();};
+  const onLanguage=()=>{signature=pillSignature=actSignature=commSignature=emptySignature='';hideTip();if(enabled())tick();};
   const canConsume=id=>!disposed && enabled() && doc && doc.visibilityState!=='hidden' && root?.isConnected && id===windowId();
   achievementRequests.active=canConsume;
   const onAchievements=id=>{if(canConsume(id))schedule();};

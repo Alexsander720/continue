@@ -35,7 +35,11 @@ The hero video is muted and pauses when the game page is hidden or scrolled away
 
 ## Tidy game page (optional)
 
-Off by default. When switched on, the right column starts with a full-width achievements card: progress, your latest unlock, earned and still-locked icons, and a count of hidden achievements; clicking it opens Steam's achievement list. News, community content, DLC and the review prompt are collapsed behind small buttons next to the page links, and each button remembers whether you opened it. Trading cards fit on one row. Steam's own page elements are only hidden, never removed; switching the setting off brings the native layout back at once.
+Off by default. When switched on, the page becomes two columns: activity on the left, a wider right column on the right. The right column starts with a full-width achievements card: progress, your latest unlock, earned and still-locked icons, and a count of hidden achievements; clicking it opens Steam's achievement list. Trading cards fit on one row and recordings and screenshots take less room. The controller card and an empty notes card are hidden; notes you have written stay visible.
+
+The activity feed gets its own toolbar: **All events**, **Only mine** and **Friends**, plus a **News** button showing how many developer posts are hidden. When everything loaded is hidden, the feed says so and offers a button to bring it back. Community content collapses behind a bar at the bottom of the feed. Community, review and DLC buttons sit in the row of page links. Every choice is remembered.
+
+Steam's own page elements are only hidden, never removed; switching the setting off brings the native layout back at once.
 
 ## Privacy
 

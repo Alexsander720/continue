@@ -1,6 +1,7 @@
 // Class predicates and nesting checked against the supplied text-free SH2/SM2 dumps.
 config => {
   window.__tidyConfig = config;
+  window.friendStore = config.selfName === null ? undefined : {self:{display_name:config.selfName || 'Me Player'}};
   if(config.noFeatured){
     document.querySelector('.fixture-ach-RightAchievementSection').remove();
     document.querySelector('.fixture-sec-Highlight').textContent='0 / '+config.achievements.length;
@@ -23,11 +24,13 @@ config => {
     sec: 'AppDetailsSection AppDetailsSectionContainer RightColumnSection Body Highlight',
     links: 'LinksSection LinksSectionBody Links',
     ach: 'RightAchievementSection IconRow Featured HighlightDiv UnachievedSection',
-    cards: 'CardsSection CardWrapper Card', dlc: 'DLCSection DLCArt Item',
+    cards: 'CardsSection CardWrapper Card CardContainer BadgeSection Badge EmptyCircle BadgeInfo CardsLeft', dlc: 'DLCSection DLCArt Item',
     media: 'ScreenshotsSection Screenshots RecordingContainer',
     act: 'ActivityFeedContainer ViewLastNews',
-    ev: 'AppActivityDay AppActivityDate Event EventBody PartnerEvent PartnerEventFeatured PartnerEventType MajorUpdateContentContainer ActivityAchievementUnlocked PartnerEventMediumImage PartnerEventTextOnly PartnerEventLargeImage_Container PartnerEventMediumImage_Container PartnerEventSmallImageAndTextOnly_Container PartnerEventTextOnly_Container PartnerEventUpdate PartnerEventLargeUpdate',
+    ev: 'AppActivityDay AppActivityDate Event EventBody EventHeadline ActorName PartnerEvent PartnerEventFeatured PartnerEventType MajorUpdateContentContainer ActivityAchievementUnlocked PartnerEventMediumImage PartnerEventTextOnly PartnerEventLargeImage_Container PartnerEventMediumImage_Container PartnerEventSmallImageAndTextOnly_Container PartnerEventTextOnly_Container PartnerEventUpdate PartnerEventLargeUpdate',
     spot: 'ReviewContainer SpotlightDLC', comm: 'CommunityContentContainer CommunityItem NoContent',
+    ctrl: 'ControllerSectionBody ControllerSupportSectionHeader',
+    head: 'SectionHeader LabelText',
   };
   const modules = config.missing ? [] : Object.entries(definitions).map(([key, names]) =>
     Object.fromEntries(names.split(' ').map(name => [name, `fixture-${key}-${name}`])));

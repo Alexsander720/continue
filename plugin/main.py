@@ -45,7 +45,7 @@ DEFAULTS = {"hide_duplicate_playtime": False, "max_visible_facts": 0, "library_t
             "hide_launch_notice": True, "music_provider": "continue", "sfw_mode": False, "sfw_hidden_appids": [],
             "desktop_page": True, "desktop_video": True, "desktop_drive_filter": True, "desktop_drive": "",
             "desktop_tidy": False, "desktop_show_news": False, "desktop_show_dlc": False,
-            "desktop_show_review": False, "desktop_show_community": False,
+            "desktop_show_review": False, "desktop_show_community": False, "desktop_activity": "all",
             "tekken_wavu_enabled": False, "tekken_id": "", "ra_enabled": False, "trophy_sound_enabled": False, "trophy_toast_enabled": True}
 STANDALONE_DEFAULTS = {"library_tabs": False, "standalone": True, "preset": "light", "bg_source": "steam", "game_source": {},
                        "disk_limit_gb": 2, "youtube_consent": False, "recording_enabled": False,
@@ -432,7 +432,8 @@ class Plugin:
         if key in {"youtube_consent", "theme_music_consent"}:
             # Enabling consent requires install_ytdlp(consent=True); revocation is allowed here.
             return standalone and value is False
-        enums = {"live_bg": ("ac", "always", "off"), "music_provider": ("auto", "theme", "continue")}
+        enums = {"live_bg": ("ac", "always", "off"), "music_provider": ("auto", "theme", "continue"),
+                 "desktop_activity": ("all", "mine", "friends")}
         if standalone:
             enums.update({"preset": tuple(standalone_media.PRESETS), "bg_source": BG_SOURCES})
         if key in enums:

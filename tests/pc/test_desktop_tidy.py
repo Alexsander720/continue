@@ -181,7 +181,7 @@ def test_desktop_selection_when_window_has_no_app_history(browser, route):
 def test_news_lazy_loading_and_persistence(browser):
     page = mount(browser)
     news = page.locator('[data-continue-tidy-pill="news"]')
-    assert news.inner_text() == 'News (3) ▾'
+    assert news.inner_text() == 'News: hidden (3)'
     assert not page.locator('#news-day').is_visible()
     assert page.locator('#player-event').is_visible()
     page.evaluate('window.__appendNews()')
@@ -191,7 +191,7 @@ def test_news_lazy_loading_and_persistence(browser):
     page.wait_for_function('window.__tidyCalls.length === 1')
     assert page.evaluate('window.__tidyCalls[0]') == ['desktop_show_news', True]
     assert page.locator('#news-day').is_visible()
-    assert news.inner_text() == 'News (4) ▴'
+    assert news.inner_text() == 'News: shown (4)'
     # A backend acknowledgement re-syncs the page; it must not cancel the reveal pulse.
     page.wait_for_timeout(100)
     assert page.locator('#news-one').get_attribute('data-continue-tidy-pulse') == '1'
@@ -233,7 +233,7 @@ def test_sections_and_master_off_restore(browser):
     assert not page.locator('#community-wrap').is_visible()
     assert page.locator('[data-continue-tidy-pill=dlc]').inner_text() == 'DLC (2) ▾'
     for kind in ('dlc', 'review', 'community'):
-        page.locator(f'[data-continue-tidy-pill={kind}]').click()
+        page.locator(f'.continue-tidy-pills [data-continue-tidy-pill={kind}], .continue-tidy-actbar [data-continue-tidy-pill={kind}]').click()
         target = page.locator('#community-wrap' if kind == 'community' else '#' + kind)
         assert target.is_visible()
         assert target.get_attribute('data-continue-tidy-pulse') == '1'
@@ -345,6 +345,11 @@ def test_tidy_settings_backend_defaults_validation_and_persistence(tmp_path, mon
     backend = mod.Backend(cfg)
     keys = ('desktop_tidy','desktop_show_news','desktop_show_dlc','desktop_show_review','desktop_show_community')
     try:
+        assert backend.call('get_settings', [])['desktop_activity'] == 'all'
+        assert backend.call('set_setting', ['desktop_activity', 'mine'])['desktop_activity'] == 'mine'
+        for bad in ('MINE', 'everyone', 1, None, True):
+            assert backend.call('set_setting', ['desktop_activity', bad])['desktop_activity'] == 'mine'
+        assert backend.call('set_setting', ['desktop_activity', 'all'])['desktop_activity'] == 'all'
         assert all(backend.call('get_settings', [])[key] is False for key in keys)
         for key in keys:
             assert backend.call('set_setting', [key, True])[key] is True
@@ -403,7 +408,7 @@ def test_only_confirmed_pill_settings_are_published(browser, failure):
     assert saved['desktop_show_news'] is True and saved.get('desktop_show_dlc', False) is False
     page.close()
     page = mount(browser, settings=saved)
-    assert page.locator('[data-continue-tidy-pill=news]').inner_text().endswith('▴')
+    assert page.locator('[data-continue-tidy-pill=news]').get_attribute('aria-expanded') == 'true'
     assert not page.locator('#dlc').is_visible()
     page.close()
 
@@ -456,7 +461,8 @@ def test_click_on_stale_pill_is_ignored(browser, missing):
 def test_two_column_achievement_row_has_no_orphan(browser):
     page = mount(browser, achievements=achievements(4, 10))
     page.locator('.continue-tidy-ach').wait_for()
-    page.evaluate("document.querySelector('#right').style.width='140px';window.dispatchEvent(new Event('resize'))")
+    # The tidy grid sizes the columns; narrow the right track itself.
+    page.evaluate("document.querySelector('#columns').style.setProperty('grid-template-columns','minmax(0,1fr) 140px','important');window.dispatchEvent(new Event('resize'))")
     page.wait_for_timeout(100)
     row = page.locator('.continue-tidy-got')
     rows = row.evaluate('n=>Object.values([...n.children].reduce((a,c)=>(a[c.offsetTop]=(a[c.offsetTop]||0)+1,a),{}))')
@@ -675,7 +681,7 @@ def test_pills_preserve_keyboard_focus_through_toggle_and_ack(browser):
     page = mount(browser)
     page.locator('.continue-tidy-ach').wait_for()
     for kind in ('news', 'community', 'dlc', 'review'):
-        button = page.locator(f'[data-continue-tidy-pill={kind}]')
+        button = page.locator(f'.continue-tidy-pills [data-continue-tidy-pill={kind}], .continue-tidy-actbar [data-continue-tidy-pill={kind}]')
         button.focus()
         for on in (True, False):
             button.press('Space')
@@ -819,4 +825,147 @@ def test_fixture_screenshots(browser, tmp_path):
     page.screenshot(path=str(shots / 'tidy_on.png'), full_page=True)
     page.locator('[data-continue-tidy-pill=news]').click()
     page.screenshot(path=str(shots / 'news_revealed.png'), full_page=True)
+    page.close()
+
+
+def test_owner_layout_toolbar_inline_pills_and_controller_hidden(browser):
+    page = mount(browser)
+    bar = page.locator('.continue-tidy-actbar')
+    bar.wait_for()
+    # The toolbar replaces Steam's own heading at the top of the feed.
+    assert page.evaluate("document.querySelector('.fixture-act-ActivityFeedContainer').firstElementChild.classList.contains('continue-tidy-actbar')")
+    assert not page.locator('.fixture-act-ActivityFeedContainer h2').is_visible()
+    assert bar.locator('.continue-tidy-acttitle').inner_text().lower() == 'activity'
+    assert bar.locator('[data-continue-tidy-filter]').all_inner_texts() == ['All events', 'Only mine', 'Friends']
+    assert bar.locator('[data-continue-tidy-filter=all]').get_attribute('aria-pressed') == 'true'
+    assert bar.locator('[data-continue-tidy-pill=news]').inner_text() == 'News: hidden (3)'
+    assert page.locator('.continue-tidy-pills [data-continue-tidy-pill=news]').count() == 0
+    # Pills share the row with Steam's page links instead of wrapping below them.
+    links = page.locator('.fixture-links-Links').bounding_box()
+    pills = page.locator('.continue-tidy-pills').bounding_box()
+    assert pills['y'] < links['y'] + links['height'] and links['y'] < pills['y'] + pills['height']
+    assert pills['x'] > links['x'] + links['width'] - 1
+    assert page.locator('.continue-tidy-pills .continue-tidy-pill').all_inner_texts() == ['Community ▾', 'Review ▾', 'DLC (2) ▾']
+    # The controller card is dropped; other sections stay.
+    assert not page.locator('#ctrl').is_visible()
+    assert page.locator('#media').is_visible() and page.locator('#cards').is_visible()
+    left = page.locator('#left').bounding_box()
+    right = page.locator('#right').bounding_box()
+    assert right['width'] > left['width'] * 0.6 and right['x'] > left['x']
+    # Community content collapses behind a bar at the bottom of the feed.
+    comm = page.locator('.continue-tidy-comm')
+    assert comm.inner_text().replace('\n', ' ') == 'Community content hidden Show ▾'
+    assert not page.locator('#community').is_visible()
+    comm.click()
+    page.wait_for_function("window.__tidyCalls.some(c => c[0] === 'desktop_show_community' && c[1] === true)")
+    assert page.locator('#community').is_visible()
+    assert comm.get_attribute('aria-expanded') == 'true'
+    assert comm.inner_text().replace('\n', ' ') == 'Community content shown Hide ▴'
+    publish(page, desktop_tidy=False)
+    assert native_dom(page) == page._native
+    assert page._tidy_errors == []
+    page.close()
+
+
+def test_activity_filter_mine_friends_and_empty_note(browser):
+    page = mount(browser)
+    bar = page.locator('.continue-tidy-actbar')
+    bar.locator('[data-continue-tidy-filter=mine]').click()
+    page.wait_for_function("window.__tidyCalls.some(c => c[0] === 'desktop_activity' && c[1] === 'mine')")
+    assert page.locator('#my-event').is_visible()
+    assert not page.locator('#player-event').is_visible()
+    assert bar.locator('[data-continue-tidy-filter=mine]').get_attribute('aria-pressed') == 'true'
+    bar.locator('[data-continue-tidy-filter=friends]').click()
+    page.wait_for_function("window.__tidyConfig.settings.desktop_activity === 'friends'")
+    assert page.locator('#player-event').is_visible()
+    assert not page.locator('#my-event').is_visible()
+    # The choice survives a re-injection without another click.
+    page.evaluate('window.__tidyReinstall()')
+    page.wait_for_function("document.querySelector('[data-continue-tidy-filter=friends]')?.getAttribute('aria-pressed') === 'true'")
+    assert not page.locator('#my-event').is_visible()
+    # Nothing left to show: the feed says why and offers the way back.
+    page.evaluate("window.friendStore.self.display_name = 'Nobody'")
+    page.locator('.continue-tidy-actbar [data-continue-tidy-filter=mine]').click()
+    note = page.locator('.continue-tidy-empty')
+    note.wait_for()
+    assert note.inner_text().startswith('None of your activity in the loaded feed yet.')
+    assert not page.locator('#mixed-day').is_visible()
+    note.locator('[data-continue-tidy-filter=all]').click()
+    page.wait_for_function("window.__tidyConfig.settings.desktop_activity === 'all'")
+    assert page.locator('#player-event').is_visible() and page.locator('#my-event').is_visible()
+    assert page.locator('.continue-tidy-empty').count() == 0
+    publish(page, desktop_tidy=False)
+    assert native_dom(page) == page._native
+    page.close()
+
+
+def test_only_news_shows_empty_note_and_toolbar_without_persona(browser):
+    page = mount(browser, on=False, selfName=None)
+    page.evaluate("for (const id of ['player-event','my-event']) document.getElementById(id).remove()")
+    page._native = native_dom(page)
+    publish(page, desktop_tidy=True)
+    page.locator('.continue-tidy-actbar').wait_for()
+    assert page.locator('[data-continue-tidy-filter]').count() == 0
+    note = page.locator('.continue-tidy-empty')
+    note.wait_for()
+    assert note.inner_text().startswith('Developer news hidden: 3. No player activity yet.')
+    note.locator('[data-continue-tidy-pill=news]').click()
+    page.wait_for_function("window.__tidyConfig.settings.desktop_show_news === true")
+    assert page.locator('#news-one').is_visible()
+    assert page.locator('.continue-tidy-empty').count() == 0
+    assert page.locator('.continue-tidy-actbar [data-continue-tidy-pill=news]').inner_text() == 'News: shown (3)'
+    publish(page, desktop_tidy=False)
+    assert native_dom(page) == page._native
+    page.close()
+
+
+def test_trading_cards_keep_their_height(browser):
+    # Live Steam cards have no in-flow content; a card sized by its content collapsed to nothing.
+    page = mount(browser, on=False)
+    page.evaluate("document.querySelectorAll('.fixture-cards-Card').forEach(c => {c.textContent=''; c.style.height='120px'})")
+    page._native = native_dom(page)
+    publish(page, desktop_tidy=True)
+    page.locator('.continue-tidy-ach').wait_for()
+    page.wait_for_function("document.querySelector('[data-continue-tidy-section=cards]')")
+    wrapper = page.locator('.fixture-cards-CardWrapper').first.bounding_box()
+    card = page.locator('.fixture-cards-Card').first.bounding_box()
+    assert wrapper['height'] > 40 and card['height'] >= wrapper['height'] - 3  # fixture wrapper has a 1px border
+    tops = page.locator('.fixture-cards-CardWrapper').evaluate_all('ns => new Set(ns.map(n => Math.round(n.getBoundingClientRect().top))).size')
+    assert tops == 1
+    publish(page, desktop_tidy=False)
+    assert native_dom(page) == page._native
+    page.close()
+
+
+def test_title_identified_cards_follow_pills_and_empty_notes_hide(browser):
+    page = mount(browser, on=False)
+    page.evaluate(r"""() => {
+      window.LocalizationManager = {LocalizeString: t => ({'#AppDetails_SectionTitle_GameNotes': 'Notes',
+        '#AppDetails_Review_YourReview': 'Your review', '#AppDetails_SectionTitle_AdditionalContent': 'Additional content'})[t] || t};
+      const sec = (id, title, body) => `<div id="${id}" class="fixture-ov-SeekTarget"><div class="fixture-sec-AppDetailsSection section">` +
+        `<h2 class="fixture-head-SectionHeader"><div class="fixture-head-LabelText">${title}</div></h2>` +
+        `<div class="fixture-sec-AppDetailsSectionContainer fixture-sec-RightColumnSection"><div class="fixture-sec-Body">${body}</div></div></div></div>`;
+      document.querySelector('#unknown').insertAdjacentHTML('beforebegin',
+        sec('notes-empty', 'Notes', '<div>New note</div>') + sec('notes-full', 'Notes', '<div>My note</div><div>New note</div>') +
+        sec('your-review', 'YOUR REVIEW', '<div>You played 2 h</div>') + sec('extra', 'Additional content', '<div>Soundtrack</div>'));
+    }""")
+    page._native = native_dom(page)
+    publish(page, desktop_tidy=True)
+    page.locator('.continue-tidy-ach').wait_for()
+    page.wait_for_function("document.querySelector('#extra [data-continue-tidy-hidden], #extra[data-continue-tidy-hidden]') || document.querySelector('[data-continue-tidy-hidden=\"1\"]#extra')")
+    assert not page.locator('#notes-empty').is_visible()
+    assert page.locator('#notes-full').is_visible()
+    assert not page.locator('#your-review').is_visible()
+    assert not page.locator('#extra').is_visible()
+    assert page.locator('#unknown').is_visible()
+    dlc = page.locator('.continue-tidy-pills [data-continue-tidy-pill=dlc]')
+    assert dlc.inner_text() == 'DLC (3) ▾'
+    dlc.click()
+    page.wait_for_function("window.__tidyConfig.settings.desktop_show_dlc === true")
+    assert page.locator('#extra').is_visible()
+    page.locator('.continue-tidy-pills [data-continue-tidy-pill=review]').click()
+    page.wait_for_function("window.__tidyConfig.settings.desktop_show_review === true")
+    assert page.locator('#your-review').is_visible()
+    publish(page, desktop_tidy=False)
+    assert native_dom(page) == page._native
     page.close()
