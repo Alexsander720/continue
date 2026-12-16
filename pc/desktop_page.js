@@ -417,6 +417,76 @@ function installDesktopPage() {
     }
     return null;
   }
+
+  // Only the active game's rules are added to the disposable desktop stylesheet.
+  // Keep the same data, native controls and reading order as the default banner.
+  function gameTypography(id) {
+    switch (id) {
+      case 2322010: // Ragnarök — cool silver, an engraved axis and a gilded completed counter.
+        return `
+.continue-desktop-overlay{--cd-accent:#b6d9ef;--cd-accent-rgb:182,217,239;--cd-bg-rgb:10,22,29}
+.continue-desktop-shade{background:linear-gradient(90deg,#060e16e0,#0a15209c max(30%,260px),transparent max(54%,460px)),linear-gradient(0deg,#050b10fa,rgba(6,13,20,.57) 23%,transparent 65%)}
+.continue-desktop-where{padding-left:20px;gap:4px}
+.continue-desktop-where:before{width:1px;left:4px;top:0;bottom:0;background:linear-gradient(transparent,#91c4e4 16%,#91c4e4 84%,transparent);box-shadow:none}
+.continue-desktop-where:after{content:"";position:absolute;left:1px;top:calc(50% - 4px);width:7px;height:7px;transform:rotate(45deg);background:#152937;border:1px solid #aedcf6;box-shadow:0 0 9px #7ab1d37a;box-sizing:border-box}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:Georgia,"Times New Roman",serif;color:#ccdfeb;font-weight:600}
+.continue-desktop-kicker{letter-spacing:.21em}
+.continue-desktop-title{font:400 clamp(27px,2.85cqw,42px)/1.08 Georgia,"Times New Roman",serif;letter-spacing:.015em}
+.continue-desktop-subtitle{font-weight:400;color:#dae5ed}
+.continue-desktop-fact-value{font-family:Georgia,serif;font-variant-numeric:lining-nums tabular-nums}
+.continue-desktop-ic.is-full{color:#f4d48b}
+.continue-desktop-ic.is-full img{filter:sepia(1) saturate(2) drop-shadow(0 1px 5px #000)}
+`;
+      case 2651280: // Spider-Man 2 — angular mission marker and compact, high-contrast type.
+        return `
+.continue-desktop-overlay{--cd-accent:#89e6ff;--cd-accent-rgb:137,230,255;--cd-bg-rgb:9,16,27}
+.continue-desktop-shade{background:linear-gradient(100deg,#090811ed 0%,#16091299 27%,transparent 56%),linear-gradient(0deg,#070d18 0%,#070e1bc4 17%,transparent 58%)}
+.continue-desktop-where{padding-left:0;gap:3px}
+.continue-desktop-where:before{display:none}
+.continue-desktop-kicker{align-self:flex-start;background:#c51230;clip-path:polygon(6px 0,100% 0,calc(100% - 7px) 100%,0 100%);color:white;text-shadow:none;font:700 12px/1.15 "Bahnschrift","Segoe UI",sans-serif;letter-spacing:.14em;padding:5px 17px 4px 13px;max-width:100%;box-sizing:border-box}
+.continue-desktop-title{font:900 clamp(28px,3.15cqw,46px)/1.04 "Segoe UI Black","Arial Black","Segoe UI",sans-serif;text-transform:uppercase;letter-spacing:-.035em;transform:skewX(-6deg);margin-left:2px;padding-right:5px;color:#fff}
+.continue-desktop-subtitle{font:500 clamp(16px,1.4cqw,20px)/1.22 "Bahnschrift","Segoe UI",sans-serif;color:#e8f5ff}
+.continue-desktop-fact-label{font-family:"Bahnschrift","Segoe UI",sans-serif;color:#a9e6ff;letter-spacing:.1em}
+.continue-desktop-fact-value{font-family:"Bahnschrift","Segoe UI",sans-serif;font-weight:700;letter-spacing:.02em}
+.continue-desktop-fact+.continue-desktop-fact:before{background:#7dd1f585;height:27px;transform:translateY(-50%) skewX(-12deg)}
+.continue-desktop-rail:before{content:"";position:absolute;top:-4px;height:1px;left:0;right:0;background:linear-gradient(90deg,#ff2e49 0 52px,#7acbe653 52px,transparent min(100%,1120px))}
+`;
+      case 1874000: // Double Exposure — viewfinder corners, a paper caption and a double exposure.
+        return `
+.continue-desktop-overlay{--cd-accent:#d6c6fa;--cd-accent-rgb:214,198,250;--cd-bg-rgb:24,20,39}
+.continue-desktop-shade{background:linear-gradient(90deg,#130f25c9,#1311257a 30%,transparent 61%),linear-gradient(0deg,#100e21fa,#17152cc9 20%,transparent 72%)}
+.continue-desktop-where{padding:6px 19px 7px;gap:4px}
+.continue-desktop-where:before,.continue-desktop-where:after{content:"";position:absolute;width:11px;height:11px;top:0;bottom:auto;left:0;border:solid #e6d7f5;border-width:1.5px 0 0 1.5px;background:none;border-radius:0;box-shadow:none}
+.continue-desktop-where:after{inset:auto 0 0 auto;transform:rotate(180deg)}
+.continue-desktop-kicker{color:#efe7ff;font:600 13px/1.2 "Consolas","Liberation Mono",monospace;letter-spacing:.13em}
+.continue-desktop-title{color:#fff9ef;font:400 clamp(26px,2.65cqw,39px)/1.14 "Segoe UI Semilight","Segoe UI",sans-serif;letter-spacing:-.02em;text-shadow:-1.6px 0 #74cbe566,1.6px 0 #fda6cd69,0 1px 10px #090519}
+.continue-desktop-subtitle{align-self:flex-start;max-width:100%;box-sizing:border-box;background:#eee7d9;color:#292339;font:italic 600 clamp(15px,1.2cqw,18px)/1.26 Georgia,serif;padding:2px 10px 3px;text-shadow:none;transform:rotate(-1deg);transform-origin:left center}
+.continue-desktop-facts .continue-desktop-fact-label{font:600 13px/1.2 "Consolas","Liberation Mono",monospace;color:#e7dcf6;letter-spacing:.08em}
+.continue-desktop-fact-value{font-family:"Segoe UI",sans-serif;font-weight:600}
+.continue-desktop-fact+.continue-desktop-fact:before{height:28px;width:3px;background:repeating-linear-gradient(#e7d7f3a6 0 3px,transparent 3px 6px)}
+`;
+      case 1903340: // Expedition 33 — a title spread with a gilded spine on broad banners.
+        return `
+.continue-desktop-overlay{--cd-accent:#ecd196;--cd-accent-rgb:236,209,150;--cd-bg-rgb:26,21,18}
+.continue-desktop-shade{background:linear-gradient(90deg,#0e0d0bed,#16120dc2 26%,#221b114a 53%,transparent 76%),linear-gradient(0deg,#0b0c0ff5,#14131091 29%,transparent 83%)}
+.continue-desktop-where{padding-left:18px;gap:4px}
+.continue-desktop-where:before{left:3px;width:1px;background:linear-gradient(transparent,#f4d387 16% 84%,transparent);box-shadow:none}
+.continue-desktop-where:after{content:"";position:absolute;left:0;top:calc(50% - 10px);width:7px;height:20px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);background:#f9e2ad}
+.continue-desktop-title{font:400 clamp(26px,2.85cqw,43px)/1.1 "Constantia",Georgia,serif;color:#fff5df;letter-spacing:.025em}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:"Constantia",Georgia,serif;color:#ebcf93;font-weight:600;letter-spacing:.17em}
+.continue-desktop-subtitle{font:italic 400 clamp(16px,1.35cqw,20px)/1.2 "Constantia",Georgia,serif;color:#f1e6d1}
+.continue-desktop-fact-value{font-family:"Constantia",Georgia,serif;font-variant-numeric:lining-nums tabular-nums;color:#fff8e9}
+.continue-desktop-fact+.continue-desktop-fact:before{width:5px;height:5px;background:#d5b77b;transform:translate(-2px,-50%) rotate(45deg)}
+.continue-desktop-rail:before{content:"";position:absolute;top:-3px;height:1px;left:0;right:0;background:linear-gradient(90deg,#dbb779a8,transparent min(900px,100%))}
+@container (min-width:920px){
+  .continue-desktop-logo:has(+ .continue-desktop-where:not([data-cb-hidden])){position:absolute;top:0;left:0;width:clamp(150px,14cqw,205px);height:132px;max-height:132px;object-position:center}
+  .continue-desktop-logo+.continue-desktop-where{margin-left:clamp(174px,16cqw,234px);max-width:min(53cqw,760px);min-height:132px;justify-content:center}
+}
+`;
+      default: return '';
+    }
+  }
+
   function applyPalette() {
     if (!view) return;
     const hue = heroHue();
@@ -588,7 +658,7 @@ ${A('PlayButtonContainer')} ${A('ButtonChild')}{border-radius:6px}
     clearView(); rendered = signature;
     const overlay = element('section','continue-desktop-overlay'); overlay.dataset.appid=String(appid);
     overlay.setAttribute('aria-label',t('card_layout_place'));
-    const style = element('style','continue-desktop-style'); style.textContent = css();
+    const style = element('style','continue-desktop-style'); style.textContent = css() + gameTypography(appid);
     const palette = element('style','continue-desktop-palette');
     view = {hero,overlay,style,palette,stats:[],statsHosts:[],playbars:[],cleanup:[],video:null,ownLogo:null};
     // One stack, bottom-left: logo -> where you left off -> facts (owner prototype "Hybrid A").
