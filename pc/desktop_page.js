@@ -137,7 +137,13 @@ function installDesktopPage() {
     return img;
   }
   function iconNode(name) {
-    return imageNode('continue-desktop-fact-img',name) || svgIcon('continue-desktop-fact-svg',[BUILTIN_ICONS[name] || BUILTIN_ICONS.check]);
+    const img = imageNode('continue-desktop-fact-img',name);
+    if (img) {
+      img.addEventListener('error',()=>img.remove(),{once:true});
+      return img;
+    }
+    // The label is a more accurate fallback than an unrelated checkmark.
+    return Object.hasOwn(BUILTIN_ICONS,name) ? svgIcon('continue-desktop-fact-svg',[BUILTIN_ICONS[name]]) : null;
   }
   function factNode(fact) {
     const box = element('div','continue-desktop-fact');
@@ -158,20 +164,132 @@ function installDesktopPage() {
         const img = imageNode('continue-desktop-ic-img',person.icon);
         if (img) item.append(img);
         else if (person.icon && BUILTIN_ICONS[person.icon]) item.append(svgIcon('continue-desktop-ic-svg',[BUILTIN_ICONS[person.icon]]));
-        const words = group && img ? (hasValue ? String(person.value) : '') : [person.name, hasValue ? person.value : ''].filter(Boolean).join(' ');
-        if (words) item.append(element('span','continue-desktop-ic-text',words));
-        if (person.name) item.title = hasValue ? `${person.name} · ${person.value}` : person.name;
+        const full = [person.name, hasValue ? String(person.value) : ''].filter(Boolean).join(' ');
+        const counter = element('span','continue-desktop-ic-text',group && img ? (hasValue ? person.value : '') : full);
+        if (counter.textContent) item.append(counter);
+        if (person.name) {
+          const label = hasValue ? `${person.name} · ${person.value}` : person.name;
+          if (group && img) {
+            item.setAttribute('role','group');
+            item.setAttribute('aria-label',label);
+            item.tabIndex = 0;
+          } else item.title = label;
+        }
+        if (img) img.addEventListener('error',()=>{
+          img.remove();
+          counter.textContent = full;
+          if (!counter.parentNode) item.append(counter);
+          item.removeAttribute('tabindex');
+          item.removeAttribute('role');
+          item.removeAttribute('aria-label');
+        },{once:true});
         row.append(item);
       }
       text.append(row); box.append(text);
       return box;
     }
-    box.append(iconNode(fact.icon));
+    const icon = iconNode(fact.icon);
+    if (icon) box.append(icon);
     const text = element('div','continue-desktop-fact-text');
     text.append(element('div','continue-desktop-fact-label',fact.label),element('div','continue-desktop-fact-value',fact.value));
-    if (fact.title) box.title = fact.title;
+    box.title = fact.title || [fact.label,fact.value].filter(v=>v != null).join(' · ');
     box.append(text);
     return box;
+  }
+  function factsRail(facts) {
+    // Size against the actual library column, including a resized Steam sidebar.
+    const rail = element('div','continue-desktop-rail');
+    const strip = element('div','continue-desktop-facts');
+    const controls = element('div','continue-desktop-paging');
+    const prev = element('button','continue-desktop-prev','‹');
+    const next = element('button','continue-desktop-next','›');
+    for (const [button, key] of [[prev,'desktop_facts_previous'],[next,'desktop_facts_next']]) {
+      button.type = 'button';
+      button.title = t(key);
+      button.setAttribute('aria-label',button.title);
+    }
+    for (const fact of facts) strip.append(factNode(fact));
+    controls.append(prev,next);
+    // A sibling of the scroll area keeps names legible outside its clipping box.
+    const hint = element('div','continue-desktop-hint');
+    hint.hidden = true;
+    hint.setAttribute('aria-hidden','true');
+    rail.append(strip,controls,hint);
+    let active = null;
+    function positionHint() {
+      if (!active) return;
+      const bounds = strip.getBoundingClientRect(), box = active.getBoundingClientRect();
+      hint.hidden = !active.hasAttribute('aria-label') || box.right <= bounds.left || box.left >= bounds.right;
+      if (hint.hidden) return;
+      const x = box.left - bounds.left + (box.width - hint.offsetWidth) / 2;
+      hint.style.left = Math.max(0,Math.min(x,strip.clientWidth - hint.offsetWidth))+'px';
+    }
+    function showHint(item) {
+      active = item;
+      if (!item) { hint.hidden = true; return; }
+      hint.textContent = item.getAttribute('aria-label');
+      positionHint();
+    }
+    for (const item of strip.querySelectorAll('.continue-desktop-ic[aria-label]')) {
+      item.addEventListener('mouseenter',()=>showHint(item));
+      item.addEventListener('mouseleave',()=>showHint(strip.querySelector('.continue-desktop-ic:focus-visible')));
+      item.addEventListener('focus',()=>showHint(item));
+      item.addEventListener('blur',()=>showHint(null));
+    }
+
+    function update() {
+      if (!rail.isConnected) return;
+      // Compare to the full width, not the area left after showing the controls.
+      const overflow = strip.scrollWidth > rail.clientWidth + 1;
+      controls.hidden = !overflow;
+      if (overflow) strip.tabIndex = 0;
+      else strip.removeAttribute('tabindex');
+      prev.disabled = strip.scrollLeft <= 1;
+      next.disabled = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1;
+      rail.dataset.left = String(overflow && !prev.disabled);
+      rail.dataset.right = String(overflow && !next.disabled);
+      positionHint();
+    }
+    function move(direction) {
+      // Align to a counter, even inside an inventory wider than a whole page.
+      const left = strip.getBoundingClientRect().left + 18;
+      const step = Math.max(1,strip.clientWidth - 28);
+      const limits = [...strip.querySelectorAll('.continue-desktop-fact,.continue-desktop-ic,.continue-desktop-person')]
+        .map(item => (item.getBoundingClientRect().left-left)*direction)
+        .filter(x => x > 1 && x <= step);
+      const edge = direction > 0 ? strip.scrollWidth - strip.clientWidth - strip.scrollLeft : strip.scrollLeft;
+      const distance = edge <= step + 28 ? edge : (limits.length ? Math.max(...limits) : step);
+      strip.scrollBy({left:direction*distance});
+    }
+    prev.addEventListener('click',()=>move(-1));
+    next.addEventListener('click',()=>move(1));
+    rail.addEventListener('keydown',event=>{
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      switch (event.key) {
+        case 'Escape': if (hint.hidden) return; showHint(null); break;
+        case 'ArrowLeft': move(-1); break;
+        case 'ArrowRight': move(1); break;
+        case 'Home': strip.scrollLeft=0; break;
+        case 'End': strip.scrollLeft=strip.scrollWidth; break;
+        default: return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    strip.addEventListener('scroll',update,{passive:true});
+    const resize = guard(()=>new target.BrowserWindow.ResizeObserver(update));
+    if (resize) {
+      resize.observe(rail);
+      for (const fact of strip.children) resize.observe(fact);
+      view.cleanup.push(()=>resize.disconnect());
+    } else {
+      const win = target.BrowserWindow;
+      win.addEventListener('resize',update);
+      view.cleanup.push(()=>win.removeEventListener('resize',update));
+    }
+    controls.hidden = true;
+    strip.addEventListener('load',update,true);
+    return {rail,update};
   }
   const binarySize = bytes => {
     const b = Number(bytes);
@@ -365,29 +483,62 @@ ${hero} ${H('BoxSizerContainer')},${hero} ${H('TitleSection')}{z-index:4!importa
 .continue-desktop-shade{position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(90deg,rgba(var(--cd-bg-rgb),.88) 0%,rgba(var(--cd-bg-rgb),.60) 29%,rgba(var(--cd-bg-rgb),.10) 54%,rgba(var(--cd-bg-rgb),.18) 100%),linear-gradient(180deg,rgba(var(--cd-bg-rgb),.10) 0%,rgba(var(--cd-bg-rgb),.03) 40%,rgba(var(--cd-bg-rgb),.70) 76%,rgba(var(--cd-bg-rgb),.99) 100%)}
 .continue-desktop-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 19%;z-index:1;opacity:0;transition:opacity .65s;pointer-events:none}
 .continue-desktop-video.is-playing{opacity:1}
-.continue-desktop-overlay{position:absolute;left:32px;right:32px;bottom:16px;z-index:5;display:flex;flex-direction:column;align-items:flex-start;gap:11px;pointer-events:none;user-select:none;color:#eef3f9}
-.continue-desktop-logo{display:block;max-height:clamp(64px,8.2vh,102px);max-width:min(440px,38vw);width:auto;height:auto;object-fit:contain;object-position:left bottom;filter:drop-shadow(0 5px 20px rgba(0,0,0,.78))}
+.continue-desktop-overlay{position:absolute;left:32px;right:32px;bottom:16px;z-index:5;container-type:inline-size;max-height:calc(100% - 30px);display:flex;flex-direction:column;align-items:flex-start;gap:11px;pointer-events:none;user-select:none;color:#eef3f9}
+.continue-desktop-logo{display:block;max-height:clamp(64px,8.2vh,102px);width:auto;height:auto;object-fit:contain;object-position:left bottom;filter:drop-shadow(0 5px 20px rgba(0,0,0,.78))}
 .continue-desktop-logo.is-dark-invert{filter:invert(.93) brightness(1.08) drop-shadow(0 4px 18px rgba(0,0,0,.88))}
 .continue-desktop-logo.is-dark-halo{filter:drop-shadow(0 0 12px rgba(255,255,255,.55)) drop-shadow(0 3px 16px rgba(0,0,0,.85))}
 .continue-desktop-logo-text{font-size:clamp(28px,2.8vw,44px);font-weight:800;line-height:1.06;color:#f4f7fb;text-shadow:0 3px 16px rgba(0,0,0,.82)}
-.continue-desktop-where{position:relative;padding-left:16px;display:flex;flex-direction:column;gap:2px;max-width:min(680px,50vw)}
+.continue-desktop-where{position:relative;padding-left:16px;display:flex;flex-direction:column;gap:2px;flex:none;max-width:min(680px,85%);box-sizing:border-box;pointer-events:auto}
 .continue-desktop-where::before{content:"";position:absolute;left:0;top:2px;bottom:2px;width:3px;border-radius:2px;background:var(--cd-accent);box-shadow:0 0 12px var(--cd-accent)}
-.continue-desktop-kicker{font-size:11.5px;font-weight:700;letter-spacing:.19em;text-transform:uppercase;color:var(--cd-accent);text-shadow:0 1px 10px rgba(0,0,0,.92)}
+.continue-desktop-kicker{font-size:11.5px;font-weight:700;letter-spacing:.19em;text-transform:uppercase;color:color-mix(in srgb,var(--cd-accent) 63%,white);text-shadow:0 1px 10px rgba(0,0,0,.92)}
 .continue-desktop-title{font-family:Georgia,"Times New Roman",serif;font-size:clamp(26px,2.3vw,37px);font-weight:600;line-height:1.1;color:#f7fafe;text-shadow:0 2px 16px rgba(0,0,0,.92);overflow-wrap:anywhere}
 .continue-desktop-subtitle{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:clamp(15px,1.2vw,19.5px);line-height:1.22;color:rgba(228,236,246,.9);text-shadow:0 1px 10px rgba(0,0,0,.9)}
-.continue-desktop-detail,.continue-desktop-note,.continue-desktop-empty{font-size:14px;max-width:720px;white-space:pre-wrap;text-shadow:0 1px 8px rgba(0,0,0,.9)}
-.continue-desktop-facts{display:flex;flex-wrap:wrap;align-items:center;gap:12px 30px;max-width:100%;padding-top:4px;pointer-events:auto}
-.continue-desktop-fact{position:relative;display:inline-flex;align-items:center;gap:11px;color:#eef3f9}
+.continue-desktop-detail,.continue-desktop-empty{font-size:14px;max-width:min(720px,100%);white-space:pre-wrap;text-shadow:0 1px 8px rgba(0,0,0,.9)}
+.continue-desktop-logo,.continue-desktop-logo-text{flex-shrink:1;min-height:0;max-width:min(440px,65%)}
+.continue-desktop-logo-text,.continue-desktop-title,.continue-desktop-subtitle,.continue-desktop-detail,.continue-desktop-empty{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.continue-desktop-logo-text,.continue-desktop-detail{-webkit-line-clamp:1}
+.continue-desktop-kicker{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.continue-desktop-hint{position:absolute;bottom:calc(100% + 5px);z-index:1;max-width:100%;padding:6px 11px;border:1px solid rgba(var(--cd-accent-rgb),.52);background:rgb(var(--cd-bg-rgb));color:#fff;font-size:14px;font-weight:600;line-height:1.35;border-radius:4px;box-shadow:0 3px 12px #0008;overflow-wrap:anywhere;box-sizing:border-box}
+.continue-desktop-ic[aria-label]{cursor:help;border-radius:3px}
+.continue-desktop-ic[aria-label]:is(:hover,:focus-visible){background:rgba(var(--cd-accent-rgb),.18);outline:1px solid var(--cd-accent);outline-offset:2px;opacity:1}
+.continue-desktop-rail{position:relative;display:flex;align-items:center;width:100%;min-width:0;flex:none;pointer-events:none}
+.continue-desktop-facts{display:flex;align-items:center;gap:30px;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:5px 0;pointer-events:auto;scroll-behavior:smooth}
+.continue-desktop-facts::-webkit-scrollbar{display:none}
+.continue-desktop-rail[data-right="true"] .continue-desktop-facts{mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent)}
+.continue-desktop-rail[data-left="true"] .continue-desktop-facts{mask-image:linear-gradient(90deg,transparent,#000 20px)}
+.continue-desktop-rail[data-left="true"][data-right="true"] .continue-desktop-facts{mask-image:linear-gradient(90deg,transparent,#000 20px,#000 calc(100% - 22px),transparent)}
+.continue-desktop-paging:not([hidden]){display:flex;flex:none;gap:4px;margin-left:10px;pointer-events:auto}
+.continue-desktop-paging[hidden]{display:none}
+.continue-desktop-paging button{display:grid;place-items:center;width:30px;height:34px;padding:0;border:1px solid rgba(255,255,255,.18);border-radius:5px;color:#f2f7fb;background:rgba(15,22,31,.72);font:24px/1 Arial;cursor:pointer}
+.continue-desktop-paging button:disabled{opacity:.36;cursor:default}
+.continue-desktop-paging button:enabled:hover{background:var(--cd-accent);color:#10161b}
+.continue-desktop-paging button:focus-visible,.continue-desktop-facts:focus-visible{outline:2px solid var(--cd-accent);outline-offset:2px}
+.continue-desktop-fact{position:relative;display:inline-flex;flex:none;align-items:center;gap:11px;color:#eef3f9}
+.continue-desktop-fact-value,.continue-desktop-fact-label{max-width:min(440px,64cqw);overflow:hidden;text-overflow:ellipsis}
+@container (max-width:760px){
+  .continue-desktop-logo{max-height:62px}
+  .continue-desktop-title{font-size:25px}
+  .continue-desktop-subtitle{font-size:16px}
+  .continue-desktop-where{max-width:100%}
+  .continue-desktop-facts{gap:24px}
+  .continue-desktop-facts .continue-desktop-fact{gap:7px}
+  .continue-desktop-facts .continue-desktop-fact+.continue-desktop-fact::before{left:-12px}
+  .continue-desktop-facts .continue-desktop-fact-value{font-size:16px}
+  .continue-desktop-facts .continue-desktop-fact-label{font-size:10.5px;letter-spacing:.08em}
+  .continue-desktop-facts .continue-desktop-fact-img{height:30px}
+  .continue-desktop-facts .continue-desktop-fact-svg{width:24px;height:24px}
+}
+@media(prefers-reduced-motion:reduce){.continue-desktop-facts{scroll-behavior:auto}}
 .continue-desktop-fact+.continue-desktop-fact::before{content:"";position:absolute;left:-15px;top:50%;width:1px;height:38px;transform:translateY(-50%);background:linear-gradient(to bottom,transparent,rgba(214,224,234,.42),transparent)}
 .continue-desktop-fact-svg{width:30px;height:30px;color:rgba(226,235,246,.92);flex:none;filter:drop-shadow(0 2px 6px rgba(0,0,0,.75))}
-.continue-desktop-fact-img{width:auto;height:38px;max-width:112px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 8px rgba(0,0,0,.82))}
+.continue-desktop-fact-img{width:auto;height:36px;max-width:112px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 8px rgba(0,0,0,.82))}
 .continue-desktop-fact-label{font-size:11.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:rgba(208,220,234,.84);line-height:1.2;white-space:nowrap}
 .continue-desktop-fact-value{font-size:19px;font-weight:700;color:#fff;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 1px 10px rgba(0,0,0,.78)}
-.continue-desktop-ic-row{display:flex;flex-wrap:wrap;align-items:center;gap:17px;margin-top:2px}
+.continue-desktop-ic-row{display:flex;white-space:nowrap;align-items:center;gap:17px;margin-top:2px}
 .continue-desktop-ic{display:inline-flex;align-items:center;gap:7px;font-size:16.5px;font-weight:700;color:#f4f8fd;font-variant-numeric:tabular-nums;text-shadow:0 1px 8px rgba(0,0,0,.82)}
 .continue-desktop-ic-img,.continue-desktop-ic-svg{width:30px;height:30px;object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.8))}
 .continue-desktop-ic.is-zero{opacity:.5}.continue-desktop-ic.is-full{color:#b4f5d6}
-.continue-desktop-people{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:2px}
+.continue-desktop-people{display:flex;white-space:nowrap;align-items:center;gap:8px;margin-top:2px}
 .continue-desktop-person{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e4ecf5}
 .continue-desktop-person .continue-desktop-ic-img,.continue-desktop-person .continue-desktop-ic-svg{width:22px;height:22px;border-radius:50%;object-fit:cover}
 .continue-desktop-person.is-dead,.continue-desktop-ic.is-dead{opacity:.44;text-decoration:line-through}
@@ -419,8 +570,7 @@ ${A('PlayButtonContainer')} ${A('ButtonChild')}{border-radius:6px}
     const display = card.display || {}, block = card.block || {}, state = emptyState(card);
     const resume = display.story !== false && card.layout_sections?.place !== false && !state && !!String(block.title || '').trim();
     const facts = factsFor(card), message = display.story !== false && state !== 'unsupported' ? emptyMessage(card,LANGUAGE) : '';
-    const note = card.note || '';
-    if (!resume && !facts.length && !message && !note) { clearView(); return; }
+    if (!resume && !facts.length && !message) { clearView(); return; }
     const videoRel = settings.desktop_video !== false && settings.live_bg !== 'off' && settings.preset !== 'light' && power.ac === true
       ? pickVideo(card.media,card.bg_mode,settings.live_bg,power.ac,true) : null;
     const nativeLogo = logoHost?.querySelector('img');
@@ -468,19 +618,17 @@ ${A('PlayButtonContainer')} ${A('ButtonChild')}{border-radius:6px}
         element('div','continue-desktop-title',block.title));
       if (block.sub) where.append(element('div','continue-desktop-subtitle',block.sub));
       if (display.description !== false && block.detail && !SAVE_DATE.test(block.detail)) where.append(element('div','continue-desktop-detail',block.detail));
+      for (const line of where.children) line.title = line.textContent;
       overlay.append(where);
     }
     if (message) { const empty = element('div','continue-desktop-empty',message); empty.setAttribute('role','status'); empty.dataset.state=state; overlay.append(empty); }
-    if (note) overlay.append(element('div','continue-desktop-note',note));
-    if (facts.length) {
-      const strip = element('div','continue-desktop-facts');
-      for (const fact of facts) strip.append(factNode(fact));
-      overlay.append(strip);
-    }
+    const paging = facts.length ? factsRail(facts) : null;
+    if (paging) overlay.append(paging.rail);
     doc.head.append(style,palette);
     hero.classList.add('continue-desktop-hero');
     if (overlay.querySelector('.continue-desktop-logo,.continue-desktop-logo-text')) hero.classList.add('continue-desktop-own-logo');
     hero.append(overlay);
+    paging?.update();
     const shade = element('div','continue-desktop-shade'); hero.insertBefore(shade,hero.firstChild); view.cleanup.push(()=>shade.remove());
     if (mediaUrl(videoRel)) {
       const video = element('video','continue-desktop-video'); view.video=video; view.videoRel=videoRel;

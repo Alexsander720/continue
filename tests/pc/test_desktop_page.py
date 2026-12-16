@@ -122,7 +122,8 @@ def test_desktop_page_hero_facts_and_playbar(browser, shots):
     assert "Story + extras" in stat("story").get_attribute("title")
     # owner-prototype stack: logo -> where you left off -> facts, native logo hidden, accent from palette
     assert hero(page).evaluate("n => [...n.children].map(c => c.className)") == [
-        "continue-desktop-logo-text", "continue-desktop-where", "continue-desktop-facts"]
+        "continue-desktop-logo-text", "continue-desktop-where", "continue-desktop-rail"]
+    assert page.locator(".continue-desktop-rail > .continue-desktop-facts").count() == 1
     assert page.locator("#hero").evaluate("n => n.classList.contains('continue-desktop-own-logo')")
     assert page.locator(".continue-desktop-palette").text_content().startswith(".continue-desktop-hero")
     page.locator("#play").click()
@@ -268,7 +269,8 @@ def test_desktop_page_all_seven_languages(browser):
     hero(page)
     for language in ["en", "ru", "uk", "de", "es", "pt-br", "zh-cn"]:
         values = page.evaluate("code => {window.__dt.language(code); return window.__dt.i18n[code];}", language)
-        for key in ["desktop_page", "desktop_page_desc", "desktop_video", "desktop_video_desc", "desktop_story", "desktop_extra", "desktop_complete", "desktop_disk", "desktop_hours"]:
+        for key in ["desktop_page", "desktop_page_desc", "desktop_video", "desktop_video_desc", "desktop_story", "desktop_extra", "desktop_complete", "desktop_disk", "desktop_hours",
+                    "desktop_facts_previous", "desktop_facts_next"]:
             assert values.get(key), (language, key)
     page.close()
 
@@ -730,4 +732,109 @@ def test_desktop_page_sh2_condition_follows_facts_toggle(browser):
     page = mount(browser, card)
     text = hero(page).inner_text().lower()
     assert '42%' not in text
+    page.close()
+
+
+def test_desktop_facts_fit_narrow_hero_and_reset(browser):
+    # A late logo load or an extra fact row used to push the logo over the top.
+    card = {**CARD, "block": {"title": "Long district and location " * 4,
+                              "sub": "Current mission " * 12, "detail": "Additional details " * 15},
+            "facts": [{"icon": "book", "label": f"Collection {i}", "value": f"{i} / 12"}
+                      for i in range(8)]}
+    page = mount(browser, card)
+    page.set_viewport_size({"width": 832, "height": 800})
+    overlay = hero(page)
+    assert overlay.bounding_box()["y"] >= page.locator("#hero").bounding_box()["y"]
+    rail = page.locator(".continue-desktop-facts")
+    assert rail.bounding_box()["height"] < 65
+    next_btn = page.locator(".continue-desktop-next")
+    prev_btn = page.locator(".continue-desktop-prev")
+    next_btn.wait_for(state="visible")
+    assert next_btn.get_attribute("aria-label")
+    assert prev_btn.is_disabled()
+    next_btn.click()
+    page.wait_for_function("document.querySelector('.continue-desktop-facts').scrollLeft > 0")
+    page.wait_for_timeout(450)  # let smooth scrolling settle before reversing direction
+    prev_btn.click()
+    page.wait_for_function("document.querySelector('.continue-desktop-prev').disabled")
+    rail.focus()
+    page.keyboard.press("End")
+    page.wait_for_function("document.querySelector('.continue-desktop-next').disabled")
+    assert rail.evaluate("s => s.lastElementChild.getBoundingClientRect().right <= s.getBoundingClientRect().right + 1")
+    page.keyboard.press("Home")
+    page.wait_for_function("document.querySelector('.continue-desktop-prev').disabled")
+    assert page.evaluate("window.__played") == 0
+    page.set_viewport_size({"width": 3000, "height": 1000})
+    next_btn.wait_for(state="hidden")
+    assert rail.evaluate("s => s.scrollLeft === 0 && s.scrollWidth <= s.clientWidth + 1")
+    assert page.locator(".continue-desktop-fact").count() == 9
+    page.evaluate("window.__continueDesktopPage.dispose()")
+    assert page.locator(".continue-desktop-rail").count() == 0
+    assert not page._desktop_errors
+    page.close()
+
+
+def test_desktop_facts_groups_and_long_values(browser):
+    group = {"groups": [{"label": "Inventory", "people": [
+        {"name": "Item " + str(i), "value": "10/15", "icon": "book"} for i in range(12)]}]}
+    page = mount(browser, {**CARD, "facts": [group, {"label": "Objective", "value": "Quest" * 100}]})
+    page.set_viewport_size({"width": 900, "height": 750})
+    hero(page)
+    rail = page.locator(".continue-desktop-facts")
+    assert rail.bounding_box()["height"] < 65
+    assert page.locator(".continue-desktop-ic").count() == 12
+    assert page.locator(".continue-desktop-fact").last.get_attribute("title").endswith("Quest" * 100)
+    rail.focus()
+    page.keyboard.press("ArrowRight")
+    page.wait_for_function("document.querySelector('.continue-desktop-facts').scrollLeft > 0")
+    page.evaluate("window.__navigate('/library/app/999')")
+    page.wait_for_function("document.querySelector('.continue-desktop-overlay')?.dataset.appid === '999'")
+    assert rail.evaluate("s=>s.scrollLeft") == 0
+    assert not page._desktop_errors
+    page.close()
+
+
+def test_desktop_no_manual_note_or_empty_overlay(browser):
+    page = mount(browser, {**CARD, "note": "Old private note"})
+    assert "Old private note" not in hero(page).inner_text()
+    assert not page.locator(".continue-desktop-next").is_visible()
+    page.close()
+    page = mount(browser, {**CARD, "block": {}, "progress_state": "unsupported",
+                           "universal": {}, "facts": [], "note": "Old private note"})
+    page.wait_for_function("window.__cardReplies > 0")
+    page.wait_for_timeout(100)
+    assert page.locator(".continue-desktop-overlay").count() == 0
+    assert page.locator("#play-label").inner_text() == "Play"
+    page.close()
+
+
+def test_desktop_group_icon_labels_on_focus_and_load_failure(browser):
+    members = [{"name": "Odin's Ravens", "value": "35/48", "icon": "img:icons/raven.png"},
+               {"name": "Hel Tears", "value": "4/6", "icon": "img:icons/missing.png"}]
+    card = {**CARD, 'facts': [{'groups': [{'label': 'Favors', 'people': members}]},
+                              {'label': 'Silver', 'value': '12', 'icon': 'img:icons/missing.png'}]}
+    page = mount(browser, card)
+    page.route("**/icons/raven.png", lambda r: r.fulfill(
+        content_type="image/png", headers={"Access-Control-Allow-Origin": "*"},
+        body=(ROOT / "pc/assets/game_icons/2322010/odin-raven.png").read_bytes()))
+    # Force a new view after the local fixture route is registered.
+    page.evaluate("window.__navigate('/library/app/999')")
+    page.wait_for_function("document.querySelector('.continue-desktop-overlay')?.dataset.appid === '999'")
+    counters = page.locator(".continue-desktop-ic")
+    page.wait_for_function("document.querySelector('.continue-desktop-ic img')?.naturalWidth > 0")
+    assert counters.first.inner_text() == "35/48"
+    assert counters.last.inner_text() == "Hel Tears 4/6"
+    assert page.locator(".continue-desktop-fact-img").count() == 0
+    assert page.locator(".continue-desktop-fact-label").last.text_content() == "Silver"
+    tip = page.locator(".continue-desktop-hint")
+    counters.first.hover()
+    assert tip.inner_text() == "Odin's Ravens · 35/48"
+    page.mouse.move(0, 0)
+    assert not tip.is_visible()
+    counters.first.focus()
+    assert tip.is_visible()
+    page.keyboard.press("Escape")
+    assert not tip.is_visible()
+    assert page.evaluate("window.__played") == 0
+    assert not page._desktop_errors
     page.close()
