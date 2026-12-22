@@ -257,7 +257,7 @@ async function prepareDeckTheme(appid,name,force=false,alive=()=>true) {
   }
   return {ok:false,error:alive()?'timeout':'cancelled'};
 }
-function DeckMusicSection() {
+function DeckMusicSection({ provider = null } = {}) {
   useLanguage();
   const [settings,setSettings]=useState(null),[status,setStatus]=useState(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[consent,setConsent]=useState(false);
   const mounted=useRef(true);const target=viewing?.appid;
@@ -281,17 +281,18 @@ function DeckMusicSection() {
   if(consent)return h(ReviewDialog,{title:dm('enable'),description:dm('consent'),busy,cancel:()=>setConsent(false),accept:()=>{setConsent(false);run(()=>call('setup_deck_music',true,false));}});
   const row=content=>h(DFL.PanelSectionRow,null,content);
   return h(DFL.PanelSection,{title:dm('music')},
+    provider?row(provider):null,
     row(h('div',{style:{fontSize:12,lineHeight:1.5,color:'#b8c2cc'}},dm('detail'))),
     notice?row(h('div',{role:'status'},notice)):null,
     row(h('div',{role:'status',style:{fontSize:12}},dm(busy?'preparing':status?.state||'setup_required'))),
-    !settings?.theme_music_consent||!status?.runtime?.ready?row(h(DFL.ButtonItem,{disabled:busy,onClick:()=>setConsent(true)},dm('enable'))):h(React.Fragment,null,
+    !settings?.theme_music_consent||!status?.runtime?.ready?row(h(DFL.ButtonItem,{layout:'below',disabled:busy,onClick:()=>setConsent(true)},dm('enable'))):h(React.Fragment,null,
       row(h(DFL.ToggleField,{label:dm('card'),checked:settings.hub_music!==false,onChange:v=>change('hub_music',v)})),
       row(h(DFL.ToggleField,{label:dm('home'),checked:settings.home_music!==false,onChange:v=>change('home_music',v)})),
       row(h(DFL.DropdownItem,{label:dm('volume'),rgOptions:[0,20,40,60,80,100].map(v=>({data:v,label:v+'%'})),selectedOption:Math.round((settings.music_volume??.4)*100),onChange:o=>change('music_volume',o.data/100)})),
       target?row(h(DFL.DropdownItem,{label:dm('game'),rgOptions:[{data:'auto',label:dm('auto')},{data:'none',label:dm('none')}],selectedOption:settings.music_choices?.[target]||'auto',onChange:async o=>{const r=await call('set_music_choice',target,o.data);if(!r?.ok){if(mounted.current)setNotice((typeof t==='function'&&t('settings_save_error'))||dm('failed'));return;}if(mounted.current)setNotice('');publish(r.settings);if(o.data==='auto')run(()=>call('refresh_music',target,viewing?.name||'',true));}})):null,
-      target?row(h(DFL.ButtonItem,{disabled:busy,onClick:()=>run(()=>call('refresh_music',target,viewing?.name||'',true))},dm('retry'))):null,
-      row(h(DFL.ButtonItem,{disabled:busy,onClick:()=>run(()=>call('update_music_loader',true,false))},dm('update'))),
-      status?.rollback_available?row(h(DFL.ButtonItem,{disabled:busy,onClick:()=>run(()=>call('update_music_loader',true,true))},dm('rollback'))):null,
-      row(h(DFL.ButtonItem,{disabled:busy,onClick:()=>run(async()=>{for(const k of ['hub_music','home_music','theme_music_consent']){const ns=await call('set_setting',k,false);if(ns?.write_error)return {ok:false,error:ns.write_error};}return {ok:true};})},dm('disable'))),
+      target?row(h(DFL.ButtonItem,{layout:'below',disabled:busy,onClick:()=>run(()=>call('refresh_music',target,viewing?.name||'',true))},dm('retry'))):null,
+      row(h(DFL.ButtonItem,{layout:'below',disabled:busy,onClick:()=>run(()=>call('update_music_loader',true,false))},dm('update'))),
+      status?.rollback_available?row(h(DFL.ButtonItem,{layout:'below',disabled:busy,onClick:()=>run(()=>call('update_music_loader',true,true))},dm('rollback'))):null,
+      row(h(DFL.ButtonItem,{layout:'below',disabled:busy,onClick:()=>run(async()=>{for(const k of ['hub_music','home_music','theme_music_consent']){const ns=await call('set_setting',k,false);if(ns?.write_error)return {ok:false,error:ns.write_error};}return {ok:true};})},dm('disable'))),
       status?.loader?.version?row(h('div',{style:{fontSize:11,color:'#8b99a6'}},dm('version')+': '+status.loader.version)):null));
 }

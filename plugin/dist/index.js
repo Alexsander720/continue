@@ -1233,13 +1233,13 @@ function useLanguage() {
 async function localizedCall(...args) { await languageReady; return call(...args); }
 
 let pluginSettings = {};
-Object.assign(I18N["en"], {"card_layout_title": "Customize card fields", "card_layout_reset": "Reset card fields", "card_layout_show": "Show", "card_layout_up": "Move up", "card_layout_down": "Move down", "card_layout_label": "Label", "card_layout_value": "Value", "card_layout_add": "Add custom chip", "card_layout_remove": "Remove", "card_layout_save": "Save", "card_layout_error": "Could not save card fields. Try again.", "card_layout_place": "Where you left off", "card_layout_objective": "Objective", "card_layout_achievements": "Achievements", "card_layout_note": "Resume note & controls", "card_layout_screenshot": "Last screenshot", "hide_duplicate_playtime": "Hide duplicate save playtime", "max_visible_facts": "Max visible facts", "card_layout_all": "All"});
-Object.assign(I18N["ru"], {"card_layout_title": "Поля на карточке", "card_layout_reset": "Сбросить поля карточки", "card_layout_show": "Показывать", "card_layout_up": "Вверх", "card_layout_down": "Вниз", "card_layout_label": "Название", "card_layout_value": "Значение", "card_layout_add": "Добавить своё поле", "card_layout_remove": "Удалить", "card_layout_save": "Сохранить", "card_layout_error": "Не удалось сохранить поля. Повтори попытку.", "card_layout_place": "Где ты остановился", "card_layout_objective": "Цель", "card_layout_achievements": "Достижения", "card_layout_note": "Заметка и управление", "card_layout_screenshot": "Последний скриншот", "hide_duplicate_playtime": "Скрыть повтор времени из сохранения", "max_visible_facts": "Максимум полей", "card_layout_all": "Все"});
-Object.assign(I18N["uk"], {"card_layout_title": "Поля на картці", "card_layout_reset": "Скинути поля картки", "card_layout_show": "Показувати", "card_layout_up": "Вгору", "card_layout_down": "Вниз", "card_layout_label": "Назва", "card_layout_value": "Значення", "card_layout_add": "Додати власне поле", "card_layout_remove": "Видалити", "card_layout_save": "Зберегти", "card_layout_error": "Не вдалося зберегти поля. Спробуй ще раз.", "card_layout_place": "Де ти зупинився", "card_layout_objective": "Мета", "card_layout_achievements": "Досягнення", "card_layout_note": "Нотатка та керування", "card_layout_screenshot": "Останній знімок екрана", "hide_duplicate_playtime": "Приховати повтор часу зі збереження", "max_visible_facts": "Максимум полів", "card_layout_all": "Усі"});
-Object.assign(I18N["de"], {"card_layout_title": "Kartenfelder anpassen", "card_layout_reset": "Kartenfelder zurücksetzen", "card_layout_show": "Anzeigen", "card_layout_up": "Nach oben", "card_layout_down": "Nach unten", "card_layout_label": "Bezeichnung", "card_layout_value": "Wert", "card_layout_add": "Eigenes Feld hinzufügen", "card_layout_remove": "Entfernen", "card_layout_save": "Speichern", "card_layout_error": "Kartenfelder konnten nicht gespeichert werden. Erneut versuchen.", "card_layout_place": "Letzter Spielstand", "card_layout_objective": "Ziel", "card_layout_achievements": "Erfolge", "card_layout_note": "Notiz und Steuerung", "card_layout_screenshot": "Letzter Screenshot", "hide_duplicate_playtime": "Doppelte Spielzeit aus Spielstand ausblenden", "max_visible_facts": "Maximale Feldanzahl", "card_layout_all": "Alle"});
-Object.assign(I18N["es"], {"card_layout_title": "Personalizar campos de tarjeta", "card_layout_reset": "Restablecer campos", "card_layout_show": "Mostrar", "card_layout_up": "Subir", "card_layout_down": "Bajar", "card_layout_label": "Etiqueta", "card_layout_value": "Valor", "card_layout_add": "Añadir campo propio", "card_layout_remove": "Eliminar", "card_layout_save": "Guardar", "card_layout_error": "No se pudieron guardar los campos. Inténtalo de nuevo.", "card_layout_place": "Donde lo dejaste", "card_layout_objective": "Objetivo", "card_layout_achievements": "Logros", "card_layout_note": "Nota y controles", "card_layout_screenshot": "Última captura", "hide_duplicate_playtime": "Ocultar tiempo duplicado del guardado", "max_visible_facts": "Máximo de campos visibles", "card_layout_all": "Todos"});
-Object.assign(I18N["pt-br"], {"card_layout_title": "Personalizar campos do cartão", "card_layout_reset": "Redefinir campos", "card_layout_show": "Mostrar", "card_layout_up": "Mover para cima", "card_layout_down": "Mover para baixo", "card_layout_label": "Rótulo", "card_layout_value": "Valor", "card_layout_add": "Adicionar campo próprio", "card_layout_remove": "Remover", "card_layout_save": "Salvar", "card_layout_error": "Não foi possível salvar os campos. Tente novamente.", "card_layout_place": "Onde você parou", "card_layout_objective": "Objetivo", "card_layout_achievements": "Conquistas", "card_layout_note": "Nota e controles", "card_layout_screenshot": "Última captura", "hide_duplicate_playtime": "Ocultar tempo duplicado do save", "max_visible_facts": "Máximo de campos visíveis", "card_layout_all": "Todos"});
-Object.assign(I18N["zh-cn"], {"card_layout_title": "自定义卡片字段", "card_layout_reset": "重置卡片字段", "card_layout_show": "显示", "card_layout_up": "上移", "card_layout_down": "下移", "card_layout_label": "标签", "card_layout_value": "数值", "card_layout_add": "添加自定义字段", "card_layout_remove": "移除", "card_layout_save": "保存", "card_layout_error": "无法保存字段，请重试。", "card_layout_place": "上次游玩位置", "card_layout_objective": "目标", "card_layout_achievements": "成就", "card_layout_note": "继续游戏备注与操作", "card_layout_screenshot": "最新截图", "hide_duplicate_playtime": "隐藏存档中重复的游玩时间", "max_visible_facts": "最多显示字段数", "card_layout_all": "全部"});
+Object.assign(I18N["en"], {"group_look": "Interface", "group_backgrounds": "Live backgrounds", "group_help": "Profile and help", "card_layout_title": "Customize card fields", "card_layout_reset": "Reset card fields", "card_layout_show": "Show", "card_layout_up": "Move up", "card_layout_down": "Move down", "card_layout_label": "Label", "card_layout_value": "Value", "card_layout_add": "Add custom chip", "card_layout_remove": "Remove", "card_layout_save": "Save", "card_layout_error": "Could not save card fields. Try again.", "card_layout_place": "Where you left off", "card_layout_objective": "Objective", "card_layout_achievements": "Achievements", "card_layout_note": "Resume note & controls", "card_layout_screenshot": "Last screenshot", "hide_duplicate_playtime": "Hide duplicate save playtime", "max_visible_facts": "Max visible facts", "card_layout_all": "All"});
+Object.assign(I18N["ru"], {"group_look": "Интерфейс", "group_backgrounds": "Живые фоны", "group_help": "Профиль и помощь", "card_layout_title": "Поля на карточке", "card_layout_reset": "Сбросить поля карточки", "card_layout_show": "Показывать", "card_layout_up": "Вверх", "card_layout_down": "Вниз", "card_layout_label": "Название", "card_layout_value": "Значение", "card_layout_add": "Добавить своё поле", "card_layout_remove": "Удалить", "card_layout_save": "Сохранить", "card_layout_error": "Не удалось сохранить поля. Повтори попытку.", "card_layout_place": "Где ты остановился", "card_layout_objective": "Цель", "card_layout_achievements": "Достижения", "card_layout_note": "Заметка и управление", "card_layout_screenshot": "Последний скриншот", "hide_duplicate_playtime": "Скрыть повтор времени из сохранения", "max_visible_facts": "Максимум полей", "card_layout_all": "Все"});
+Object.assign(I18N["uk"], {"group_look": "Інтерфейс", "group_backgrounds": "Живі фони", "group_help": "Профіль і допомога", "card_layout_title": "Поля на картці", "card_layout_reset": "Скинути поля картки", "card_layout_show": "Показувати", "card_layout_up": "Вгору", "card_layout_down": "Вниз", "card_layout_label": "Назва", "card_layout_value": "Значення", "card_layout_add": "Додати власне поле", "card_layout_remove": "Видалити", "card_layout_save": "Зберегти", "card_layout_error": "Не вдалося зберегти поля. Спробуй ще раз.", "card_layout_place": "Де ти зупинився", "card_layout_objective": "Мета", "card_layout_achievements": "Досягнення", "card_layout_note": "Нотатка та керування", "card_layout_screenshot": "Останній знімок екрана", "hide_duplicate_playtime": "Приховати повтор часу зі збереження", "max_visible_facts": "Максимум полів", "card_layout_all": "Усі"});
+Object.assign(I18N["de"], {"group_look": "Oberfläche", "group_backgrounds": "Live-Hintergründe", "group_help": "Profil und Hilfe", "card_layout_title": "Kartenfelder anpassen", "card_layout_reset": "Kartenfelder zurücksetzen", "card_layout_show": "Anzeigen", "card_layout_up": "Nach oben", "card_layout_down": "Nach unten", "card_layout_label": "Bezeichnung", "card_layout_value": "Wert", "card_layout_add": "Eigenes Feld hinzufügen", "card_layout_remove": "Entfernen", "card_layout_save": "Speichern", "card_layout_error": "Kartenfelder konnten nicht gespeichert werden. Erneut versuchen.", "card_layout_place": "Letzter Spielstand", "card_layout_objective": "Ziel", "card_layout_achievements": "Erfolge", "card_layout_note": "Notiz und Steuerung", "card_layout_screenshot": "Letzter Screenshot", "hide_duplicate_playtime": "Doppelte Spielzeit aus Spielstand ausblenden", "max_visible_facts": "Maximale Feldanzahl", "card_layout_all": "Alle"});
+Object.assign(I18N["es"], {"group_look": "Interfaz", "group_backgrounds": "Fondos animados", "group_help": "Perfil y ayuda", "card_layout_title": "Personalizar campos de tarjeta", "card_layout_reset": "Restablecer campos", "card_layout_show": "Mostrar", "card_layout_up": "Subir", "card_layout_down": "Bajar", "card_layout_label": "Etiqueta", "card_layout_value": "Valor", "card_layout_add": "Añadir campo propio", "card_layout_remove": "Eliminar", "card_layout_save": "Guardar", "card_layout_error": "No se pudieron guardar los campos. Inténtalo de nuevo.", "card_layout_place": "Donde lo dejaste", "card_layout_objective": "Objetivo", "card_layout_achievements": "Logros", "card_layout_note": "Nota y controles", "card_layout_screenshot": "Última captura", "hide_duplicate_playtime": "Ocultar tiempo duplicado del guardado", "max_visible_facts": "Máximo de campos visibles", "card_layout_all": "Todos"});
+Object.assign(I18N["pt-br"], {"group_look": "Interface", "group_backgrounds": "Fundos animados", "group_help": "Perfil e ajuda", "card_layout_title": "Personalizar campos do cartão", "card_layout_reset": "Redefinir campos", "card_layout_show": "Mostrar", "card_layout_up": "Mover para cima", "card_layout_down": "Mover para baixo", "card_layout_label": "Rótulo", "card_layout_value": "Valor", "card_layout_add": "Adicionar campo próprio", "card_layout_remove": "Remover", "card_layout_save": "Salvar", "card_layout_error": "Não foi possível salvar os campos. Tente novamente.", "card_layout_place": "Onde você parou", "card_layout_objective": "Objetivo", "card_layout_achievements": "Conquistas", "card_layout_note": "Nota e controles", "card_layout_screenshot": "Última captura", "hide_duplicate_playtime": "Ocultar tempo duplicado do save", "max_visible_facts": "Máximo de campos visíveis", "card_layout_all": "Todos"});
+Object.assign(I18N["zh-cn"], {"group_look": "界面", "group_backgrounds": "动态背景", "group_help": "配置与帮助", "card_layout_title": "自定义卡片字段", "card_layout_reset": "重置卡片字段", "card_layout_show": "显示", "card_layout_up": "上移", "card_layout_down": "下移", "card_layout_label": "标签", "card_layout_value": "数值", "card_layout_add": "添加自定义字段", "card_layout_remove": "移除", "card_layout_save": "保存", "card_layout_error": "无法保存字段，请重试。", "card_layout_place": "上次游玩位置", "card_layout_objective": "目标", "card_layout_achievements": "成就", "card_layout_note": "继续游戏备注与操作", "card_layout_screenshot": "最新截图", "hide_duplicate_playtime": "隐藏存档中重复的游玩时间", "max_visible_facts": "最多显示字段数", "card_layout_all": "全部"});
 function continueMusicAllowed(settings) {
   const provider = settings?.music_provider || (settings?.standalone ? "auto" : "continue");
   const present = (window.DeckyPluginLoader?.plugins || []).some(p => p?.name === "Game Theme Music" || p?.name === "SDH-GameThemeMusic");
@@ -1631,6 +1631,7 @@ const CSS = (accent, hideSteamLogo) => `
  linear-gradient(90deg,rgba(6,8,12,.92) 0%,rgba(6,8,12,.8) 36%,rgba(6,8,12,.38) 62%,rgba(6,8,12,0) 80%),
  linear-gradient(180deg,rgba(6,8,12,.45) 0%,rgba(6,8,12,0) 18%,rgba(6,8,12,.15) 60%,rgba(6,8,12,.85) 100%)}
 .gh-panel{position:absolute;left:36px;top:40px;width:440px;color:#f1f4f7;transform-origin:0 0;animation:gh-in .5s ease}
+.gh-root:has(~div[style*="--controls-overview-height"]) .gh-panel,div[style*="--controls-overview-height"]~.gh-root .gh-panel{opacity:0;transition:opacity .2s}
 @keyframes gh-in{from{opacity:0}to{opacity:1}}
 .gh-rule{position:absolute;left:-14px;top:2px;bottom:4px;width:2px;border-radius:1px;background:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,.04))}
 .gh-logo{display:block;max-height:62px;max-width:290px;margin:0 0 14px;filter:drop-shadow(0 2px 10px rgba(0,0,0,.65))}
@@ -1693,7 +1694,7 @@ const CSS = (accent, hideSteamLogo) => `
 .gh-shot img{display:block;width:100%;height:100%;object-fit:cover}
 .gh-shot div{position:absolute;left:0;right:0;bottom:0;padding:12px 9px 4px;background:linear-gradient(180deg,rgba(6,8,12,0),rgba(6,8,12,.9));display:flex;align-items:center;gap:5px;font:700 8.5px/1.2 "Motiva Sans",Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#d0d8e2}
 .gh-shot svg{width:12px;height:12px;color:${accent};flex:none}
-${hideSteamLogo ? `.${DFL.appDetailsHeaderClasses?.BoxSizerContainer || "gh-none"}{opacity:0!important}` : ""}
+${hideSteamLogo ? `.${DFL.appDetailsHeaderClasses?.BoxSizerContainer || "gh-none"},.${DFL.appDetailsHeaderClasses?.TopCapsule || "gh-none"}>div:has(svg>text){opacity:0!important}` : ""}
 .hltb-info{display:none!important}
 ${playBarCss()}
 ${GAME_RAIL_CSS}
@@ -2525,7 +2526,7 @@ function TrophySettingsControls({ settings, update, pcStyle = false }) {
     onChange: e => setVal(typeof e === "string" ? e : e?.target?.value || ""),
   });
   return h("div", { className: "gh-trophy-settings", style: { padding: pcStyle ? "10px 0" : "4px 0" } },
-    h("h3", null, t("trophy_alerts_title")),
+    pcStyle ? h("h3", null, t("trophy_alerts_title")) : null,
     h(DFL.ToggleField, { label: t("trophy_toast_enabled"), checked: settings.trophy_toast_enabled !== false,
       disabled: busy, onChange: v => update("trophy_toast_enabled", v) }),
     h(DFL.ToggleField, { label: t("trophy_sound_enabled"), checked: settings.trophy_sound_enabled === true,
@@ -3138,7 +3139,7 @@ function GameHubPanel({ appid }) {
       block.title ? h("div", { className: "gh-title" }, block.title) : null,
       block.sub ? h("div", { className: "gh-sub" }, block.sub) : null,
       detail ? h("div", { className: "gh-detail" + (block.title ? "" : " gh-lead") }, detail) : null,
-      renderEmptyState(card, language, h, playedMins),
+      ov && !isInstalledGame(ov) ? null : renderEmptyState(card, language, h, playedMins),   // "open the game and save" needs an installed game
       card.session_recap && !(card.display?.story === false && card.display?.achievements === false && card.display?.playtime === false) ? h("div", {
         className: "gh-session-recap",
         style: { fontSize: "11px", color: "#9fc5f8", lineHeight: "1.35", maxWidth: "90%", marginTop: "5px", pointerEvents: "none" } }, card.session_recap) : null,
@@ -4000,7 +4001,7 @@ function CollectSaveBundle({ appid: selectedAppId } = {}) {
     finally { if (activeApp.current === appid) setBusy(false); }
   };
   return h(DFL.PanelSectionRow, null,
-    h(DFL.ButtonItem, { disabled: busy, onClick: collect }, t("collect_save")),
+    h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: collect }, t("collect_save")),
     busy || result ? h("div", { role: "status", style: { fontSize: "12px", lineHeight: "1.4", marginTop: "6px" } },
       busy ? t("bundle_collecting") : bundleStatus(result)) : null);
 }
@@ -4407,14 +4408,14 @@ function NoteEditor({ appid: explicitAppid = null, pcStyle = false, text = t } =
           h("textarea", { ref: controlsRef, value: draftControls, onChange: e => setDraftControls(e.target.value), maxLength: 160,
             placeholder: t("controls_placeholder"), rows: 2, style: textareaStyle }))),
       h(DFL.PanelSectionRow, null, h("div", { style: { display: "flex", gap: "8px" } },
-        h(DFL.ButtonItem, { disabled: busy, onClick: save }, t("resume_note_save")),
-        h(DFL.ButtonItem, { disabled: busy, onClick: () => { setErrMsg(""); setEditing(false); } }, t("dialog_cancel")))))
+        rowButton(t("resume_note_save"), save, busy),
+        rowButton(t("dialog_cancel"), () => { setErrMsg(""); setEditing(false); }, busy))))
     : h(React.Fragment, null,
       note ? h(DFL.PanelSectionRow, null, h("div", { style: { fontSize: "13px", color: "#dfe5ec", lineHeight: "1.45", whiteSpace: "pre-wrap", wordBreak: "break-word" } }, note)) : null,
       controls ? h(DFL.PanelSectionRow, null, h("div", { style: { fontSize: "12px", color: "#8fa0b0", lineHeight: "1.4", whiteSpace: "pre-wrap", wordBreak: "break-word", borderLeft: "2px solid #4a6070", paddingLeft: "8px" } }, controls)) : null,
       h(DFL.PanelSectionRow, null, h("div", { style: { display: "flex", gap: "8px" } },
-        h(DFL.ButtonItem, { onClick: () => { setErrMsg(""); setDraftNote(note); setDraftControls(controls); setEditing(true); } }, t((note || controls) ? "resume_note_edit" : "resume_note_add")),
-        (note || controls) ? h(DFL.ButtonItem, { disabled: busy, onClick: clear }, t("resume_note_clear")) : null))));
+        rowButton(t((note || controls) ? "resume_note_edit" : "resume_note_add"), () => { setErrMsg(""); setDraftNote(note); setDraftControls(controls); setEditing(true); }),
+        (note || controls) ? rowButton(t("resume_note_clear"), clear, busy) : null))));
 }
 
 // Обновления (08.10): бэкенд раз в сутки смотрит GitHub Releases; ставит сам Decky — свой диалог и проверка sha256.
@@ -4581,8 +4582,8 @@ function ReviewDialog({ title, description, preview, accept, cancel, busy }) {
         onCancelButton: cancel, onKeyDown: e => { if (["ArrowDown", "ArrowUp"].includes(e.key)) { e.currentTarget.scrollTop += e.key === "ArrowDown" ? 80 : -80; e.preventDefault(); } } },
         h("pre", { style: { margin: 0, fontSize: 11, lineHeight: 1.4, textAlign: "left", whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, preview)) : null,
       h(DFL.PanelSectionRow, null, h("div", { style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8 } },
-        h(DFL.ButtonItem, { onClick: cancel, disabled: busy }, t("dialog_cancel")),
-        h(DFL.ButtonItem, { onClick: accept, disabled: busy }, t(preview ? "report_save" : "dialog_accept"))))));
+        rowButton(t("dialog_cancel"), cancel, busy),
+        rowButton(t(preview ? "report_save" : "dialog_accept"), accept, busy)))));
 }
 
 // Standalone Deck additions. The export inserts this inside the existing bundle.
@@ -4844,7 +4845,7 @@ async function prepareDeckTheme(appid,name,force=false,alive=()=>true) {
   }
   return {ok:false,error:alive()?'timeout':'cancelled'};
 }
-function DeckMusicSection() {
+function DeckMusicSection({ provider = null } = {}) {
   useLanguage();
   const [settings,setSettings]=useState(null),[status,setStatus]=useState(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[consent,setConsent]=useState(false);
   const mounted=useRef(true);const target=viewing?.appid;
@@ -4868,18 +4869,19 @@ function DeckMusicSection() {
   if(consent)return h(ReviewDialog,{title:dm('enable'),description:dm('consent'),busy,cancel:()=>setConsent(false),accept:()=>{setConsent(false);run(()=>call('setup_deck_music',true,false));}});
   const row=content=>h(DFL.PanelSectionRow,null,content);
   return h(DFL.PanelSection,{title:dm('music')},
+    provider?row(provider):null,
     row(h('div',{style:{fontSize:12,lineHeight:1.5,color:'#b8c2cc'}},dm('detail'))),
     notice?row(h('div',{role:'status'},notice)):null,
     row(h('div',{role:'status',style:{fontSize:12}},dm(busy?'preparing':status?.state||'setup_required'))),
-    !settings?.theme_music_consent||!status?.runtime?.ready?row(h(DFL.ButtonItem,{disabled:busy,onClick:()=>setConsent(true)},dm('enable'))):h(React.Fragment,null,
+    !settings?.theme_music_consent||!status?.runtime?.ready?row(h(DFL.ButtonItem,{layout:'below',disabled:busy,onClick:()=>setConsent(true)},dm('enable'))):h(React.Fragment,null,
       row(h(DFL.ToggleField,{label:dm('card'),checked:settings.hub_music!==false,onChange:v=>change('hub_music',v)})),
       row(h(DFL.ToggleField,{label:dm('home'),checked:settings.home_music!==false,onChange:v=>change('home_music',v)})),
       row(h(DFL.DropdownItem,{label:dm('volume'),rgOptions:[0,20,40,60,80,100].map(v=>({data:v,label:v+'%'})),selectedOption:Math.round((settings.music_volume??.4)*100),onChange:o=>change('music_volume',o.data/100)})),
       target?row(h(DFL.DropdownItem,{label:dm('game'),rgOptions:[{data:'auto',label:dm('auto')},{data:'none',label:dm('none')}],selectedOption:settings.music_choices?.[target]||'auto',onChange:async o=>{const r=await call('set_music_choice',target,o.data);if(!r?.ok){if(mounted.current)setNotice((typeof t==='function'&&t('settings_save_error'))||dm('failed'));return;}if(mounted.current)setNotice('');publish(r.settings);if(o.data==='auto')run(()=>call('refresh_music',target,viewing?.name||'',true));}})):null,
-      target?row(h(DFL.ButtonItem,{disabled:busy,onClick:()=>run(()=>call('refresh_music',target,viewing?.name||'',true))},dm('retry'))):null,
-      row(h(DFL.ButtonItem,{disabled:busy,onClick:()=>run(()=>call('update_music_loader',true,false))},dm('update'))),
-      status?.rollback_available?row(h(DFL.ButtonItem,{disabled:busy,onClick:()=>run(()=>call('update_music_loader',true,true))},dm('rollback'))):null,
-      row(h(DFL.ButtonItem,{disabled:busy,onClick:()=>run(async()=>{for(const k of ['hub_music','home_music','theme_music_consent']){const ns=await call('set_setting',k,false);if(ns?.write_error)return {ok:false,error:ns.write_error};}return {ok:true};})},dm('disable'))),
+      target?row(h(DFL.ButtonItem,{layout:'below',disabled:busy,onClick:()=>run(()=>call('refresh_music',target,viewing?.name||'',true))},dm('retry'))):null,
+      row(h(DFL.ButtonItem,{layout:'below',disabled:busy,onClick:()=>run(()=>call('update_music_loader',true,false))},dm('update'))),
+      status?.rollback_available?row(h(DFL.ButtonItem,{layout:'below',disabled:busy,onClick:()=>run(()=>call('update_music_loader',true,true))},dm('rollback'))):null,
+      row(h(DFL.ButtonItem,{layout:'below',disabled:busy,onClick:()=>run(async()=>{for(const k of ['hub_music','home_music','theme_music_consent']){const ns=await call('set_setting',k,false);if(ns?.write_error)return {ok:false,error:ns.write_error};}return {ok:true};})},dm('disable'))),
       status?.loader?.version?row(h('div',{style:{fontSize:11,color:'#8b99a6'}},dm('version')+': '+status.loader.version)):null));
 }
 
@@ -4903,12 +4905,26 @@ function cardLayoutChange(layout, action, id, value, ids=[]) {
   }
   return next;
 }
-function CardLayoutEditor({appid, name='', settings={}, update, text=t}) {
-  const [layout,setLayout]=useState(null),[facts,setFacts]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState('');
+// Side-by-side buttons. Steam gives an inline field button at least 160 px, which
+// pushes a pair past the edge of the 300 px Quick Access panel.
+function rowButton(title,onClick,disabled=false,style=null,label=null) {
+  return DFL.DialogButton ? h(DFL.DialogButton,{disabled,onClick,'aria-label':label||undefined,
+      style:{minWidth:0,width:'auto',flex:'1 1 0',padding:'8px 6px',fontSize:13,lineHeight:1.25,...style}},title)
+    : h(DFL.ButtonItem,{disabled,onClick},label||title);
+}
+function PanelFold({title,children}) {
+  const [open,setOpen]=useState(false);
+  return h(React.Fragment,null,
+    h(DFL.PanelSectionRow,null,h(DFL.ButtonItem,{layout:'below','aria-expanded':open,onClick:()=>setOpen(x=>!x)},title+(open?' \u25b4':' \u25be'))),
+    open?h(DFL.PanelSectionRow,null,children):null);
+}
+function CardLayoutEditor({appid, name='', settings={}, update, text=t, heading=true}) {
+  const [layout,setLayout]=useState(null),[facts,putFacts]=useState([]),[hasNote,setHasNote]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [label,setLabel]=useState(''),[value,setValue]=useState('');
   const mounted=useRef(false),pending=useRef(false);
-  useEffect(()=>{mounted.current=true;setLayout(null);setFacts([]);setError('');
-    const loadLayout=()=>{if(appid)Promise.all([call('get_card_layout',appid),call('get_card',appid,name)]).then(([l,c])=>{if(mounted.current){if(l&&typeof l==='object'&&!l.error){setLayout(l);setFacts(c?.available_facts||[]);}else{setLayout(null);setFacts([]);}}}).catch(()=>{if(mounted.current)setError(text('card_layout_error'));});};
+  const setCard=c=>{putFacts(c?.available_facts||[]);setHasNote(!!(c?.note||c?.controls));};
+  useEffect(()=>{mounted.current=true;setLayout(null);setCard(null);setError('');
+    const loadLayout=()=>{if(appid)Promise.all([call('get_card_layout',appid),call('get_card',appid,name)]).then(([l,c])=>{if(mounted.current){if(l&&typeof l==='object'&&!l.error){setLayout(l);setCard(c);}else{setLayout(null);setCard(null);}}}).catch(()=>{if(mounted.current)setError(text('card_layout_error'));});};
     loadLayout();
     const onSource=id=>{if(mounted.current&&id==null)loadLayout();};
     if(typeof sourceListeners!=='undefined')sourceListeners.add(onSource);
@@ -4918,7 +4934,7 @@ function CardLayoutEditor({appid, name='', settings={}, update, text=t}) {
     try {const stored=reset?await call('reset_card_layout',appid):await call('set_card_layout',appid,next);
       if(!stored||typeof stored!=='object'||stored.error)throw new Error(stored?.error||'write_failed');
       const card=await call('get_card',appid,name);
-      if(mounted.current){setLayout(stored);setFacts(card?.available_facts||[]);}
+      if(mounted.current){setLayout(stored);setCard(card);}
       if(typeof sourceListeners!=='undefined')sourceListeners.forEach(f=>f(appid));
       return true;
     }catch{if(mounted.current)setError(text('card_layout_error'));return false;}
@@ -4929,7 +4945,7 @@ function CardLayoutEditor({appid, name='', settings={}, update, text=t}) {
     try {const stored=await call('apply_card_layout_preset',appid,preset);
       if(!stored||typeof stored!=='object'||stored.error)throw new Error(stored?.error||'write_failed');
       const card=await call('get_card',appid,name);
-      if(mounted.current){setLayout(stored);setFacts(card?.available_facts||[]);}
+      if(mounted.current){setLayout(stored);setCard(card);}
       if(typeof sourceListeners!=='undefined')sourceListeners.forEach(f=>f(appid));
       return true;
     }catch{if(mounted.current)setError(text('card_layout_error'));return false;}
@@ -4940,19 +4956,28 @@ function CardLayoutEditor({appid, name='', settings={}, update, text=t}) {
     try {const ok=await update(key,value);if(ok===false)return;if(typeof sourceListeners!=='undefined'&&appid)sourceListeners.forEach(f=>f(appid));}
     catch{if(mounted.current)setError(text('card_layout_error'));}
   };
-  const button=(title,fn,disabled=false)=>h(DFL.ButtonItem,{onClick:fn,disabled:busy||disabled},title);
+  const button=(title,fn,disabled=false)=>h(DFL.ButtonItem,{layout:'below',onClick:fn,disabled:busy||disabled},title);
+  const small=(title,fn,disabled=false,style=null,label=null)=>rowButton(title,fn,busy||disabled,style,label);
+  // On the Deck the arrows sit beside the switch; the PC window keeps them on their own line.
+  const beside=!!DFL.DialogButton, arrow={flex:'0 0 34px',padding:'8px 0'}, preset={fontSize:12,padding:'8px 3px',flex:'1 1 auto'};
   const input=(title,current,onChange,maxLength)=>h(DFL.TextField||'input',{label:title,'aria-label':title,placeholder:title,value:current,maxLength,disabled:busy,onChange:e=>onChange(typeof e==='string'?e:e?.target?.value||'')});
-  return h('div',null,h('h3',null,text('card_layout_title')),
+  return h('div',null,heading?h('h3',null,text('card_layout_title')):null,
     update?h(React.Fragment,null,h(DFL.ToggleField,{label:text('hide_duplicate_playtime'),checked:settings.hide_duplicate_playtime===true,onChange:v=>changeSetting('hide_duplicate_playtime',v)}),
       h(DFL.DropdownItem,{label:text('max_visible_facts'),selectedOption:settings.max_visible_facts||0,rgOptions:[0,5,3].map(n=>({data:n,label:n?String(n):text('card_layout_all')})),onChange:o=>changeSetting('max_visible_facts',o.data)})):null,
     layout?h(React.Fragment,null,
-      h(DFL.Focusable||'div',{'flow-children':'row',style:{display:'flex',gap:6,flexWrap:'wrap',marginBottom:8}},
-        button(text('card_preset_compact'),()=>applyPreset('compact')),
-        button(text('card_preset_story'),()=>applyPreset('story')),
-        button(text('card_preset_completionist'),()=>applyPreset('completionist'))),
-      ...facts.map((fact,index)=>h('div',{key:fact.id},h(DFL.ToggleField,{label:fact.label+': '+fact.value,checked:!layout.hidden_facts.includes(fact.id),disabled:busy,onChange:v=>change('toggle',fact.id,v)}),
-        h(DFL.Focusable||'div',{'flow-children':'row',style:{display:'flex',gap:4}},button('\u2191 '+text('card_layout_up'),()=>change('move',fact.id,-1),index===0),button('\u2193 '+text('card_layout_down'),()=>change('move',fact.id,1),index===facts.length-1)))),
-      ...['place','objective','achievements','note','screenshot'].map(k=>h(DFL.ToggleField,{key:k,label:text('card_layout_'+k),checked:layout.sections[k]!==false,disabled:busy,onChange:v=>change('section',k,v)})),
+      h(DFL.Focusable||'div',{'flow-children':'row',style:{display:'flex',gap:6,margin:'8px 0'}},
+        small(text('card_preset_compact'),()=>applyPreset('compact'),false,preset),
+        small(text('card_preset_story'),()=>applyPreset('story'),false,preset),
+        small(text('card_preset_completionist'),()=>applyPreset('completionist'),false,preset)),
+      ...facts.map((fact,index)=>{
+        const toggle=h(DFL.ToggleField,{label:fact.label+': '+fact.value,checked:!layout.hidden_facts.includes(fact.id),disabled:busy,onChange:v=>change('toggle',fact.id,v)});
+        const arrows=[small('\u2191',()=>change('move',fact.id,-1),index===0,arrow,'\u2191 '+text('card_layout_up')),
+          small('\u2193',()=>change('move',fact.id,1),index===facts.length-1,arrow,'\u2193 '+text('card_layout_down'))];
+        return beside
+          ? h(DFL.Focusable,{key:fact.id,'flow-children':'row',style:{display:'flex',alignItems:'center',gap:4}},h('div',{style:{flex:'1 1 0',minWidth:0,paddingRight:16}},toggle),...arrows)
+          : h('div',{key:fact.id},toggle,h(DFL.Focusable||'div',{'flow-children':'row',style:{display:'flex',gap:4}},...arrows));
+      }),
+      ...['place','objective','achievements','note','screenshot'].filter(k=>k!=='note'||hasNote||layout.sections.note===false).map(k=>h(DFL.ToggleField,{key:k,label:text('card_layout_'+k),checked:layout.sections[k]!==false,disabled:busy,onChange:v=>change('section',k,v)})),
       ...layout.custom_facts.map(f=>h(CustomCardFactEditor,{key:f.id,fact:f,busy,text,save:v=>change('edit',f.id,v),remove:()=>change('remove',f.id),increment:n=>change('increment',f.id,n)})),
       input(text('card_layout_label'),label,setLabel,40),input(text('card_layout_value'),value,setValue,60),
       button(text('card_layout_add'),async()=>{if(await change('add',null,{label:label.trim(),value})){if(mounted.current){setLabel('');setValue('');}}},!label.trim()||layout.custom_facts.length>=8),
@@ -4963,9 +4988,9 @@ function CustomCardFactEditor({fact,busy,text,save,remove,increment}) {
   const [label,setLabel]=useState(fact.label),[value,setValue]=useState(fact.value);
   useEffect(()=>{setLabel(fact.label);setValue(fact.value);},[fact.label,fact.value]);
   const input=(key,v,set,maxLength)=>h(DFL.TextField||'input',{label:text(key),'aria-label':text(key),placeholder:text(key),value:v,maxLength,disabled:busy,onChange:e=>set(typeof e==='string'?e:e?.target?.value||'')});
-  const button=(title,fn,disabled=false)=>h(DFL.ButtonItem,{disabled:busy||disabled,onClick:fn},title);
+  const button=(title,fn,disabled=false)=>rowButton(title,fn,busy||disabled);
   return h('div',null,input('card_layout_label',label,setLabel,40),input('card_layout_value',value,setValue,60),
-    button(text('card_layout_save'),()=>save({label,value}),!label.trim()),button(text('card_layout_remove'),remove),
+    h(DFL.Focusable||'div',{'flow-children':'row',style:{display:'flex',gap:4,margin:'6px 0'}},button(text('card_layout_save'),()=>save({label,value}),!label.trim()),button(text('card_layout_remove'),remove)),
     /^-?\d+$/.test(fact.value)?h(DFL.Focusable||'div',{'flow-children':'row',style:{display:'flex',gap:4}},button('+1',()=>increment(1)),button('-1',()=>increment(-1))):null);
 }
 
@@ -4985,8 +5010,8 @@ function TekkenWavuSettings({settings, update, text=t}) {
     h(DFL.TextField||'input',{label:text('tekken_wavu_id'),'aria-label':text('tekken_wavu_id'),
       placeholder:'XXXX-XXXX-XXXX',value:draft,maxLength:24,autoComplete:'off',spellCheck:false,
       disabled:busy,onChange:e=>{setDraft(typeof e==='string'?e:e.target.value);setStatus('');}}),
-    h(DFL.ButtonItem,{disabled:busy||(!valid&&draft.trim()!==''),onClick:()=>run(()=>update('tekken_id',draft.trim()))},t('resume_note_save')),
-    h(DFL.ButtonItem,{disabled:busy||settings.tekken_wavu_enabled!==true||!saved,
+    h(DFL.ButtonItem,{layout:'below',disabled:busy||(!valid&&draft.trim()!==''),onClick:()=>run(()=>update('tekken_id',draft.trim()))},t('resume_note_save')),
+    h(DFL.ButtonItem,{layout:'below',disabled:busy||settings.tekken_wavu_enabled!==true||!saved,
       onClick:()=>run(async()=>{const result=await call('refresh_tekken_wavu');
         setStatus(text(result?.ok?(result?.stale?'tekken_wavu_stale':'tekken_wavu_source'):'tekken_wavu_unavailable'));
         if(viewing)sourceListeners.forEach(f=>f(viewing.appid));})},text('tekken_wavu_refresh')),
@@ -4998,7 +5023,9 @@ function QamContent() {
   const cardGame = typeof useViewing === "function" ? useViewing() : (typeof viewing !== "undefined" ? viewing : null);
   const [st, setSt] = useState(null);
   const [s, setS] = useState(null);
-  const [notice, setNotice] = useState("");
+  const [notice, showNotice] = useState("");
+  const [noticeAt, setNoticeAt] = useState("main");
+  const setNotice = (text, place = "main") => { setNoticeAt(place); showNotice(text); };   // beside the control that caused it
   const [dialog, setDialog] = useState(null);
   const [reportBusy, setReportBusy] = useState(false);
   const mounted = useRef(true);
@@ -5014,7 +5041,7 @@ function QamContent() {
     if (ns?.write_error) {
       const clean = { ...ns }; delete clean.write_error;
       setS(clean);
-      setNotice(t("settings_save_error") || String(ns.write_error));
+      setNotice(t("settings_save_error") || String(ns.write_error), ["preset", "bg_source", "disk_limit_gb", "youtube_consent", "recording_enabled", "live_bg"].includes(k) ? "media" : "look");
       if (k === "hide_launch_notice") applyLaunchNoticeSetting(!!clean.hide_launch_notice);
       if (k === "home_installed_first") applyHomeSetting(!!clean.home_installed_first);
       if (k === "brightness_bar") brightBarOn = clean.brightness_bar !== false;
@@ -5046,7 +5073,7 @@ function QamContent() {
   const limits = [1, 2, 4, 8].map(x => ({ data: x, label: `${x} GB` }));
   const musicProviders = ["auto", "theme", "continue"].map(x => ({ data: x, label: t(`music_${x}`) }));
   const youtubeConsent = async v => {
-    if (v) { const r = await call("install_ytdlp", true, true).catch(() => null); if (!mounted.current) return; setNotice(r?.ok ? "" : t(r?.deferred ? "media_deferred" : "media_setup_failed"));
+    if (v) { const r = await call("install_ytdlp", true, true).catch(() => null); if (!mounted.current) return; setNotice(r?.ok ? "" : t(r?.deferred ? "media_deferred" : "media_setup_failed"), "media");
       const ns = await call("get_settings"); if (!mounted.current) return; pluginSettings = ns || {}; setS(ns); settingsListeners.forEach(f => f(ns)); }
     else await upd("youtube_consent", false);
   };
@@ -5058,7 +5085,7 @@ function QamContent() {
       if (!mounted.current) return;
       pluginSettings = ns || {}; setS(ns); settingsListeners.forEach(f => f(ns));
       if (r?.ok) await upd("home_music", !!ns.theme_music_consent);
-      else setNotice(t(r?.deferred ? "media_deferred" : "media_setup_failed"));
+      else setNotice(t(r?.deferred ? "media_deferred" : "media_setup_failed"), "media");
     }
     else { await upd("theme_music_consent", false); await upd("home_music", false); }
     if (!mounted.current) return;
@@ -5072,12 +5099,12 @@ function QamContent() {
     try {
       const result = await call("clear_media_cache");
       if (!mounted.current) return;
-      setNotice(t(result?.ok ? "clear_cache_done" : result?.deferred === "busy" ? "clear_cache_busy" : "clear_cache_failed"));
+      setNotice(t(result?.ok ? "clear_cache_done" : result?.deferred === "busy" ? "clear_cache_busy" : "clear_cache_failed"), "media");
       if (!result?.ok) return;
       homeLiveRefresh(); sourceListeners.forEach(f => viewing && f(viewing.appid));
       const status = await call("get_status");
       if (mounted.current) setSt(status);
-    } catch { if (mounted.current) setNotice(t("clear_cache_failed")); }
+    } catch { if (mounted.current) setNotice(t("clear_cache_failed"), "media"); }
   };
   const collectReport = async () => {
     setReportBusy(true);
@@ -5087,9 +5114,9 @@ function QamContent() {
       setDialog({ title: t("report_title"), description: t("report_privacy"), preview: result.preview,
         accept: async () => { setReportBusy(true); try {
           const saved = await call("save_tester_report", result.token);
-          setNotice(saved?.ok ? t("report_saved", saved.folder, saved.filename) : t("report_failed", saved?.error || "unavailable"));
-        } catch (e) { setNotice(t("report_failed", String(e))); } finally { setReportBusy(false); setDialog(null); } } });
-    } catch (e) { setNotice(t("report_failed", String(e))); } finally { setReportBusy(false); }
+          setNotice(saved?.ok ? t("report_saved", saved.folder, saved.filename) : t("report_failed", saved?.error || "unavailable"), "help");
+        } catch (e) { setNotice(t("report_failed", String(e)), "help"); } finally { setReportBusy(false); setDialog(null); } } });
+    } catch (e) { setNotice(t("report_failed", String(e)), "help"); } finally { setReportBusy(false); }
   };
   const requestConsent = (kind, value) => {
     const change = kind === "youtube" ? youtubeConsent : themeConsent;
@@ -5098,48 +5125,59 @@ function QamContent() {
       accept: async () => { setDialog(null); await change(true); } });
   };
   if (s?.standalone && dialog) return h(ReviewDialog, { ...dialog, busy: reportBusy, cancel: () => setDialog(null) });
-  return h(React.Fragment, null, h(NowPlaying), h(GameBgPicker), h(NoteEditor), h(CollectSaveBundle),
-    h(DFL.PanelSection,null,h(DFL.PanelSectionRow,null,typeof CardLayoutEditor==='function'?h(CardLayoutEditor,{key:cardGame?.appid||0,appid:cardGame?.appid,name:cardGame?.name,settings:s||{},update:upd}):null),
-      cardGame?.appid ? h(DFL.PanelSectionRow,null,h(NonSteamAndCommunityControls,{key:'ns-'+cardGame.appid,appid:cardGame.appid,name:cardGame.name})) : null),
-    s && Number(viewing?.appid)===1778820 ? h(DFL.PanelSection,{title:t('tekken_wavu_title')},
-      h(DFL.PanelSectionRow,null,h(TekkenWavuSettings,{settings:s,update:upd}))) : null,
+  const row = (content, props) => content ? h(DFL.PanelSectionRow, props || null, content) : null;
+  const toggle = (key, label, checked, extra) => row(h(DFL.ToggleField, { label: t(label), checked, onChange: v => upd(key, v), ...extra }));
+  const message = place => notice && noticeAt === place ? row(h("div", { role: "status", style: { fontSize: "12px", lineHeight: "1.4" } }, notice)) : null;
+  const alone = !!s?.standalone, music = alone && IS_LINUX;
+  const provider = s ? h(DFL.DropdownItem, { label: t("music_provider"), rgOptions: musicProviders,
+    selectedOption: s.music_provider || (alone ? "auto" : "continue"), onChange: o => upd("music_provider", o.data) }) : null;
+  return h(React.Fragment, null, h(NowPlaying), h(GameBgPicker), h(NoteEditor),
     h(DFL.PanelSection, null,
-    h(UpdateRow),
-    notice ? h(DFL.PanelSectionRow, null, h("div", { role: "status", style: { fontSize: "12px", lineHeight: "1.4" } }, notice)) : null,
-    h(DFL.PanelSectionRow, null, h("div", { style: { fontSize: "13px", lineHeight: "1.5", color: "#b8c2cc", whiteSpace: "pre-line" } },
-      st ? (st.standalone ? t(st.save_games == null ? "standalone_status_unknown" : "standalone_status_partial", st.save_games ?? 0, st.cached_backgrounds || 0)
-        : t("hub_status", st.hub_cards) + (st.synced_at ? t("synced", dateRu(st.synced_at), ago(st.synced_at)) : t("not_synced")) +
-          t("reader_status", st.deck_readers.length, st.hltb_cached)) : "…")),
-    h(DFL.PanelSectionRow, null, h(StartupMovieToggle)),
-    s ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("hide_launch_notice"), checked: !!s.hide_launch_notice, onChange: v => upd("hide_launch_notice", v) })) : null,
-    s ? h(DFL.PanelSectionRow, null, h(DFL.DropdownItem, { label: t("music_provider"), rgOptions: musicProviders,
-      selectedOption: s.music_provider || (s.standalone ? "auto" : "continue"), onChange: o => upd("music_provider", o.data) })) : null,
-    s && IS_LINUX ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("brightness"), description: otherBrightnessBar()
-      ? t("brightness_other") : t("brightness_desc"),
-      checked: s.brightness_bar !== false, disabled: otherBrightnessBar(), onChange: v => upd("brightness_bar", v) })) : null,
-    s && !s.standalone ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("home_live"), description: t("home_live_desc"), checked: s.home_live !== false, onChange: v => upd("home_live", v) })) : null,
-    s && !s.standalone ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("home_music"), description: t("home_music_desc"), checked: s.home_music !== false, onChange: v => upd("home_music", v) })) : null,
-    s ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("library_tabs"), description: t(otherTabMaster() ? "library_tabs_conflict" : "library_tabs_desc"), checked: s.library_tabs === true, disabled: otherTabMaster(), onChange: v => upd("library_tabs", v) })) : null,
-    s ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("installed_first"), checked: !!s.home_installed_first, onChange: v => upd("home_installed_first", v) })) : null,
-    s ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("sfw_mode"), checked: s.sfw_mode === true, onChange: v => upd("sfw_mode", v) })) : null,
-    s ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("universal_facts_toggle"), checked: s.universal_steam_facts !== false, onChange: v => upd("universal_steam_facts", v) })) : null,
-    s && !s.standalone ? h(DFL.PanelSectionRow, null, h(DFL.DropdownItem, { label: t("live_policy"), description: t("live_policy_desc"), rgOptions: opts, selectedOption: s.live_bg, onChange: o => upd("live_bg", o.data) })) : null,
-    s?.standalone ? h(DFL.PanelSectionRow, null, h(DFL.DropdownItem, { label: t("preset"), description: t("preset_desc"), rgOptions: presets, selectedOption: s.preset || "light", onChange: o => upd("preset", o.data) })) : null,
-    s?.standalone ? h(DFL.PanelSectionRow, null, h(DFL.DropdownItem, { label: t("bg_source"), rgOptions: sources, selectedOption: s.bg_source || "steam", onChange: o => upd("bg_source", o.data) })) : null,
-    s?.standalone ? h(DFL.PanelSectionRow, null, h(DFL.DropdownItem, { label: t("disk_limit"), rgOptions: limits, selectedOption: Number(s.disk_limit_gb || 2), onChange: o => upd("disk_limit_gb", Number(o.data)) })) : null,
-    s?.standalone ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("youtube_optin"), description: t("youtube_desc"), checked: !!s.youtube_consent, onChange: v => requestConsent("youtube", v) })) : null,
-    s?.standalone ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("recording_optin"), description: t("recording_desc"), checked: !!s.recording_enabled, onChange: v => upd("recording_enabled", v) })) : null,
-    s?.standalone && IS_LINUX ? h(DeckMusicSection) : null,
-    s?.standalone ? h(DFL.PanelSectionRow, null, h(DFL.ButtonItem, { layout: "below", onClick: clearCache }, t("clear_cache"))) : null,
-    s?.standalone ? h(DFL.PanelSectionRow, null, h(DFL.ButtonItem, { layout: "below", onClick: collectReport, disabled: reportBusy,
-      description: t("report_description") }, t(reportBusy ? "report_busy" : "report_collect"))) : null,
-    s ? h(ProfileSyncControls) : null,
-    s ? h(TrophySettingsControls, { settings: s, update: upd }) : null,
-    s && IS_LINUX ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("pdb_page"), description: t("pdb_page_desc"),
-      checked: s.pdb_button !== false, onChange: v => upd("pdb_button", v) })) : null,
-    s && IS_LINUX ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("pdb_tiles"), description: t("pdb_tiles_desc"),
-      checked: s.pdb_tiles !== false, onChange: v => upd("pdb_tiles", v) })) : null,
-    s && !s.standalone ? h(DFL.PanelSectionRow, null, h(DFL.ToggleField, { label: t("hub_music"), description: t("hub_music_desc"), checked: !!s.hub_music, onChange: v => upd("hub_music", v) })) : null));
+      h(PanelFold, { title: t("card_layout_title") },
+        h(CardLayoutEditor, { key: cardGame?.appid || 0, appid: cardGame?.appid, name: cardGame?.name, settings: s || {}, update: upd, heading: false })),
+      cardGame?.appid ? row(h(NonSteamAndCommunityControls, { key: "ns-" + cardGame.appid, appid: cardGame.appid, name: cardGame.name })) : null),
+    s && Number(viewing?.appid) === 1778820 ? h(DFL.PanelSection, { title: t("tekken_wavu_title") }, row(h(TekkenWavuSettings, { settings: s, update: upd }))) : null,
+    h(DFL.PanelSection, null,
+      h(UpdateRow),
+      message("main"),
+      row(h("div", { style: { fontSize: "13px", lineHeight: "1.5", color: "#b8c2cc", whiteSpace: "pre-line" } },
+        st ? (st.standalone ? t(st.save_games == null ? "standalone_status_unknown" : "standalone_status_partial", st.save_games ?? 0, st.cached_backgrounds || 0)
+          : t("hub_status", st.hub_cards) + (st.synced_at ? t("synced", dateRu(st.synced_at), ago(st.synced_at)) : t("not_synced")) +
+            t("reader_status", st.deck_readers.length, st.hltb_cached)) : "…"))),
+    h(DFL.PanelSection, { title: t("group_look") },
+      row(h(StartupMovieToggle)),
+      s ? h(React.Fragment, null,
+        toggle("hide_launch_notice", "hide_launch_notice", !!s.hide_launch_notice),
+        IS_LINUX ? toggle("brightness_bar", "brightness", s.brightness_bar !== false,
+          { description: t(otherBrightnessBar() ? "brightness_other" : "brightness_desc"), disabled: otherBrightnessBar() }) : null,
+        alone ? null : toggle("home_live", "home_live", s.home_live !== false, { description: t("home_live_desc") }),
+        alone ? null : toggle("home_music", "home_music", s.home_music !== false, { description: t("home_music_desc") }),
+        toggle("library_tabs", "library_tabs", s.library_tabs === true,
+          { description: t(otherTabMaster() ? "library_tabs_conflict" : "library_tabs_desc"), disabled: otherTabMaster() }),
+        toggle("home_installed_first", "installed_first", !!s.home_installed_first),
+        toggle("sfw_mode", "sfw_mode", s.sfw_mode === true),
+        toggle("universal_steam_facts", "universal_facts_toggle", s.universal_steam_facts !== false),
+        IS_LINUX ? toggle("pdb_button", "pdb_page", s.pdb_button !== false, { description: t("pdb_page_desc") }) : null,
+        IS_LINUX ? toggle("pdb_tiles", "pdb_tiles", s.pdb_tiles !== false, { description: t("pdb_tiles_desc") }) : null) : null,
+      message("look")),
+    s ? h(DFL.PanelSection, { title: t("group_backgrounds") }, alone ? h(React.Fragment, null,
+      row(h(DFL.DropdownItem, { label: t("preset"), description: t("preset_desc"), rgOptions: presets, selectedOption: s.preset || "light", onChange: o => upd("preset", o.data) })),
+      row(h(DFL.DropdownItem, { label: t("bg_source"), rgOptions: sources, selectedOption: s.bg_source || "steam", onChange: o => upd("bg_source", o.data) })),
+      row(h(DFL.DropdownItem, { label: t("disk_limit"), rgOptions: limits, selectedOption: Number(s.disk_limit_gb || 2), onChange: o => upd("disk_limit_gb", Number(o.data)) })),
+      row(h(DFL.ToggleField, { label: t("youtube_optin"), description: t("youtube_desc"), checked: !!s.youtube_consent, onChange: v => requestConsent("youtube", v) })),
+      toggle("recording_enabled", "recording_optin", !!s.recording_enabled, { description: t("recording_desc") }),
+      row(h(DFL.ButtonItem, { layout: "below", onClick: clearCache }, t("clear_cache"))),
+      message("media"))
+      : row(h(DFL.DropdownItem, { label: t("live_policy"), description: t("live_policy_desc"), rgOptions: opts, selectedOption: s.live_bg, onChange: o => upd("live_bg", o.data) }))) : null,
+    music ? h(DeckMusicSection, { provider }) : s ? h(DFL.PanelSection, { title: t("music_provider") }, row(provider),
+      alone ? null : toggle("hub_music", "hub_music", !!s.hub_music, { description: t("hub_music_desc") })) : null,
+    s ? h(DFL.PanelSection, { title: t("trophy_alerts_title") }, row(h(TrophySettingsControls, { settings: s, update: upd }))) : null,
+    h(DFL.PanelSection, { title: t("group_help") },
+      s ? h(ProfileSyncControls) : null,
+      h(CollectSaveBundle),
+      alone ? row(h(DFL.ButtonItem, { layout: "below", onClick: collectReport, disabled: reportBusy, description: t("report_description") },
+        t(reportBusy ? "report_busy" : "report_collect"))) : null,
+      message("help")));
 }
 
 function HubIcon() {

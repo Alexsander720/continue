@@ -196,10 +196,15 @@ def versions(plugin_dir, decky, steam_root):
     except OSError:
         pass
     try:
-        text = (Path(steam_root) / 'package/steam_client_ubuntu12.installed').read_text(encoding='utf-8')[:32768]
-        version = re.search(r'"version"\s+"(\d+)"', text)
-        result['steam'] = version[1] if version else None
-    except OSError:
+        # One manifest per channel and architecture; an update leaves the old ones behind, the newest is the running client.
+        found = []
+        for manifest in sorted((Path(steam_root) / 'package').glob('steam_client_*.manifest'))[:16]:
+            with manifest.open(encoding='utf-8', errors='replace') as stream:
+                version = re.search(r'"version"\s+"(\d{6,12})"', stream.read(4096))
+            if version:
+                found.append(int(version[1]))
+        result['steam'] = str(max(found)) if found else None
+    except (OSError, TypeError):
         pass
     return result
 

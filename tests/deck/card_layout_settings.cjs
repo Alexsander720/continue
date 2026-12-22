@@ -19,13 +19,13 @@ vm.createContext(context);vm.runInContext(source.slice(start,end),context);
 const plain=x=>JSON.parse(JSON.stringify(x));
 // Execute the hero's real chip assembly: layout-filtered chips must survive
 // even when they are playtime or custom text matching the location title.
-const heroStart=source.indexOf('  const facts = [];'),heroEnd=source.indexOf('  const logo = logoFailed',heroStart);
+const heroStart=source.indexOf('  const isUniversalCard = '),heroEnd=source.indexOf('  const logo = logoFailed',heroStart);
 assert(heroStart>=0&&heroEnd>heroStart);
 for(const hideAchievements of [false,true]) {
  const card={layout_sections:{achievements:!hideAchievements},block:{title:'Checkpoint'},facts:[
   {id:'play_seconds',icon:'clock',label:'Playtime',value:'2h'},
   {id:'custom_1',custom:true,label:'Next stop',value:'Checkpoint'}]};
- const shown=vm.runInNewContext(source.slice(heroStart,heroEnd)+'\nfacts;',{card,ach:{got:1,total:2},t:k=>k});
+ const shown=vm.runInNewContext(source.slice(heroStart,heroEnd)+'\nfacts;',{card,block:card.block,appid:42,name:'Fixture',ach:{got:1,total:2},t:k=>k});
  assert.equal(shown.length,hideAchievements?2:3);
  assert.deepEqual(plain(shown.slice(-2)),card.facts);
 }

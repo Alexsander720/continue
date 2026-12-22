@@ -12,6 +12,9 @@ All notable public changes are recorded here. Continue? follows semantic version
 - Steam Deck: Decky Loader 4 keeps putting Steam's original drawing functions back, which silently removed Continue?'s home filter, library tabs, page buttons, controller percentage and shortcut de-duplication a few seconds after start. They now stay in place, without the repeated checks they used before.
 - Steam Deck: load even when Decky cannot find Steam's title class (December's Steam with Decky Loader 3.2.9), and show ProtonDB marks on library tiles on the new client.
 - The still background is the game's clean library art in double resolution. Until now it was the small store header with the title painted in, stretched over the page for every game without a downloaded video. Artwork you set yourself in Steam (SteamGridDB) stays in the automatic mode.
+- Steam Deck settings: buttons no longer run off the edge of the Quick Access panel ("Down", "Enable automatic music", "Reset card fields" and others). Settings are grouped under titles, per-game card fields are folded away, the order arrows sit beside each switch, and the result of an action appears next to its button.
+- While Steam shows its launch screen the card steps aside instead of drawing a second logo and text under it. Steam's large text title no longer shows through on games without a logo, and a game that is not installed no longer asks you to open it and save.
+- The tester report names the installed Steam client version again.
 - Known limit: on the new client **Tidy game page** stays off, because Steam no longer exposes the names it needs; Steam's own look remains.
 
 - The Windows package now includes the read-only `pc/diagnose.ps1` that setup, status and update messages point to.
