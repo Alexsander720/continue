@@ -552,7 +552,8 @@ function startupMovieOn() {
 async function setStartupMovie(on) {
   const api = steamSettingsApi();
   if (!api) throw new Error('Steam settings API was not found');
-  const current = api.store.m_ClientSettings || {};
+  const current = api.store.m_ClientSettings;
+  if (!current) throw new Error('Steam settings are not loaded yet');
   if (!on) {
     if (!await call('ensure_blank_movie')) throw new Error('Startup movie could not be prepared');
     if (current.startup_movie_local_path !== PC_NO_MOVIE) {

@@ -714,6 +714,7 @@ const __pcGlyphSettingsChanged=(s)=>{
 settingsListeners.add(__pcGlyphSettingsChanged);
 const __globalStyleTimer = setInterval(()=>{ensureGlobalStyle();pcRefreshControllerGlyphs();}, 2000);
 let __pcMounted = true;
+try { steamSettingsApi(); } catch (e) { log('steam settings', e); }   // the first message arrives a moment later
 call('get_settings').then(settings => {
   if (!__pcMounted) return;
   pluginSettings = settings || {};
@@ -743,6 +744,9 @@ window.__ghPC = {
     __ghPending.forEach(p => p.reject(new Error('Continue? unloaded'))); __ghPending.clear();
     // Service stop: drop the version marker so a service restarted with the same build injects again.
     if (!next && this) this.ver = null;
-    return next ? Promise.resolve(true) : restorePcStartupMovie();
+    const release = () => { __ghSettingsApi?.stop?.(); __ghSettingsApi = null; };
+    if (!next) return restorePcStartupMovie().finally(release);
+    release();
+    return Promise.resolve(true);
   }
 };

@@ -1693,7 +1693,7 @@ const CSS = (accent, hideSteamLogo) => `
 .gh-shot img{display:block;width:100%;height:100%;object-fit:cover}
 .gh-shot div{position:absolute;left:0;right:0;bottom:0;padding:12px 9px 4px;background:linear-gradient(180deg,rgba(6,8,12,0),rgba(6,8,12,.9));display:flex;align-items:center;gap:5px;font:700 8.5px/1.2 "Motiva Sans",Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#d0d8e2}
 .gh-shot svg{width:12px;height:12px;color:${accent};flex:none}
-${hideSteamLogo ? `.${DFL.appDetailsHeaderClasses.BoxSizerContainer}{opacity:0!important}` : ""}
+${hideSteamLogo ? `.${DFL.appDetailsHeaderClasses?.BoxSizerContainer || "gh-none"}{opacity:0!important}` : ""}
 .hltb-info{display:none!important}
 ${playBarCss()}
 ${GAME_RAIL_CSS}
@@ -2996,7 +2996,7 @@ function GameHubPanel({ appid }) {
     const t = setInterval(() => {
       const doc = rootRef.current?.ownerDocument;
       if (!doc || uiBusy(doc)) return;
-      const img = doc.querySelector(`.${DFL.appDetailsHeaderClasses.TitleImageContainer} img`);
+      const img = doc.querySelector(`.${DFL.appDetailsHeaderClasses?.TitleImageContainer || "gh-none"} img`);
       const src = img?.getAttribute("src") || "";
       if (img?.complete && img.naturalWidth > 0 && /logo/i.test(src) && (src.includes(String(appid)) || src.includes("customimages"))) {
         setSteamLogo(new URL(src, doc.baseURI).href); clearInterval(t);
@@ -4508,6 +4508,10 @@ function compositionHook() {
             s.includes("RemoveMinimumCompositionStateRequest") && !s.includes("m_mapCompositionStateRequests")) return f;
       }
       return undefined;
+    }) || DFL.findVar?.(f => {   // Vite-based Steam keeps the hook inside its chunk
+      if (typeof f !== "function") return false;
+      const s = Function.prototype.toString.call(f);
+      return s.length < 2000 && s.includes("AddMinimumCompositionStateRequest") && s.includes("RemoveMinimumCompositionStateRequest");
     }) || null;
   } catch (e) { log("brightness: composition", e); }
   return useComposition;
@@ -5178,8 +5182,62 @@ function patchPadBattery() {
 // в настройках плагина и возвращаем при «Вкл». Настройка — самого Steam, поэтому действует и при включении Деки.
 const NO_MOVIE = "/uioverrides/movies/gh_no_startup.webm";
 let __ghSettingsApi = null;
+// Vite-based Steam (12.2026) has no module registry and does not export its settings store. The same client settings
+// message is available from SteamClient; only the three startup-movie fields are read and written.
+const MOVIE_FIELDS = { 16000: ["startup_movie_id", "id"], 16001: ["startup_movie_local_path", "text"], 16002: ["startup_movie_shuffle", "flag"] };
+function readMovieSettings(data, out) {
+  const bytes = new Uint8Array(data.buffer || data, data.byteOffset || 0, data.byteLength);
+  let at = 0;
+  const varint = () => {
+    let value = 0n, shift = 0n, byte;
+    do {
+      if (at >= bytes.length || shift > 63n) throw new Error("settings message");
+      byte = bytes[at++]; value |= BigInt(byte & 127) << shift; shift += 7n;
+    } while (byte & 128);
+    return value;
+  };
+  while (at < bytes.length) {
+    const tag = Number(varint()), wire = tag & 7, field = MOVIE_FIELDS[tag >>> 3];
+    if (wire === 0) {
+      const value = varint();
+      if (field?.[1] === "id") out[field[0]] = String(value);
+      else if (field?.[1] === "flag") out[field[0]] = value !== 0n;
+    } else if (wire === 2) {
+      const size = Number(varint());
+      if (at + size > bytes.length) throw new Error("settings message");
+      if (field?.[1] === "text") out[field[0]] = new TextDecoder().decode(bytes.subarray(at, at + size));
+      at += size;
+    } else if (wire === 1) at += 8;
+    else if (wire === 5) at += 4;
+    else throw new Error("settings message");
+  }
+  return out;
+}
+function writeMovieSetting(name, value) {
+  const [id, [, kind]] = Object.entries(MOVIE_FIELDS).find(([, field]) => field[0] === name);
+  const bytes = [], varint = n => { n = BigInt(n); do { const low = Number(n & 127n); n >>= 7n; bytes.push(n ? low | 128 : low); } while (n); };
+  varint(Number(id) * 8 + (kind === "text" ? 2 : 0));
+  if (kind === "text") { const text = new TextEncoder().encode(String(value)); varint(text.length); bytes.push(...text); }
+  else varint(kind === "flag" ? (value ? 1 : 0) : value || 0);
+  return btoa(String.fromCharCode(...bytes));
+}
+function clientSettingsApi() {
+  const settings = window.SteamClient?.Settings;
+  if (!settings?.RegisterForSettingsArrayChanges || !settings.SetSetting) return null;
+  const store = { m_ClientSettings: null };
+  const listener = settings.RegisterForSettingsArrayChanges(data => {
+    try { store.m_ClientSettings = readMovieSettings(data, { ...store.m_ClientSettings }); } catch (e) { log("client settings", e); }
+  });
+  return { store, stop: () => listener?.unregister?.(), set: async (name, value) => {
+    // Without the current choice there is nothing to restore later, so do not overwrite it.
+    if (!store.m_ClientSettings) throw new Error("Steam settings are not loaded yet");
+    await settings.SetSetting(writeMovieSetting(name, value));
+    store.m_ClientSettings = { ...store.m_ClientSettings, [name]: value };
+  } };
+}
 function steamSettingsApi() {
   if (__ghSettingsApi) return __ghSettingsApi;
+  if (!window.webpackChunksteamui) return __ghSettingsApi = clientSettingsApi();
   let req;
   window.webpackChunksteamui.push([[Symbol("gh-settings")], {}, r => { req = r; }]);
   let set = null, store = null;
@@ -5206,7 +5264,8 @@ function startupMovieOn() {
 async function setStartupMovie(on) {
   const api = steamSettingsApi();
   if (!api) throw new Error("Steam settings API was not found");
-  const cs = api.store.m_ClientSettings || {};
+  const cs = api.store.m_ClientSettings;
+  if (!cs) throw new Error("Steam settings are not loaded yet");
   if (!on) {
     if (cs.startup_movie_local_path !== NO_MOVIE)
       await call("set_setting", "startup_movie_prev", { id: String(cs.startup_movie_id ?? "0"), path: cs.startup_movie_local_path || "",
@@ -5235,6 +5294,10 @@ function StartupMovieToggle() {
 // «Максимальное разрешение игры» — налезает на нашу панель. Скрываем только эти два блока; логотип, статус запуска и
 // кнопка «пропустить обработку шейдеров» (Дека) остаются. Классы — из модуля стилей заставки (у ПК и Деки сборки разные).
 function launchNoticeCss() {
+  // Vite-based Steam keeps no readable class names; the overlay is the only node that sets this variable. Its direct child
+  // without focus is the layout preview, and the resolution notice is the middle one of three rows above the status.
+  if (!window.webpackChunksteamui) return `div[style*="--controls-overview-height"]>div:nth-child(2):not(.Focusable):not(.Panel),
+div[style*="--controls-overview-height"]>:is(.Focusable,.Panel)>div:nth-child(2):not(:last-child){display:none!important}`;
   try {
     let req;
     window.webpackChunksteamui.push([[Symbol("gh-launch")], {}, r => { req = r; }]);
@@ -5274,6 +5337,7 @@ function applyLaunchNoticeSetting(on) {
 
 var index = DFL.definePlugin(() => {
   let mounted = true;
+  try { steamSettingsApi(); } catch (e) { log("steam settings", e); }   // the first message arrives a moment later
   const appPatch = patchAppPage();
   const unpatchPadBat = patchPadBattery();
   const unpatchButtons = patchAppButtons();
@@ -5312,6 +5376,7 @@ var index = DFL.definePlugin(() => {
       if (unpatchHome) { unpatchHome(); unpatchHome = null; }
       if (unpatchHomeLive) { unpatchHomeLive(); unpatchHomeLive = null; }
       if (unpatchMediaResume) { unpatchMediaResume(); unpatchMediaResume = null; }
+      __ghSettingsApi?.stop?.(); __ghSettingsApi = null;
     },
   };
 });

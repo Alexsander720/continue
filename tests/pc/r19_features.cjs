@@ -60,7 +60,7 @@ context.pluginSettings.pc_glyphs='native';vm.runInContext('pcRefreshControllerGl
 // fields even when a preference has hidden the row from the final game card.
 const walk=x=>Array.isArray(x)?x.flatMap(walk):x?.props?[x,...walk(x.props.children)]:[];
 let section='card',fields=[],settings={disk_limit_gb:64,pc_glyphs:'playstation'},index=0;
-context.useLanguage=()=>{};context.useEffect=()=>{};context.useRef=()=>({current:true});
+context.useLanguage=()=>{};context.useViewing=()=>null;context.viewing=null;context.sceneOptions=()=>[];context.ScenePacks=()=>null;context.useEffect=()=>{};context.useRef=()=>({current:true});
 context.useState=()=>{const values=[section,'global',settings,{global:{},effective:{}},fields,null,[],null,'',false,null,false];return [values[index++],()=>{}];};
 context.startupMovieOn=()=>false;context.t=k=>k;context.psSection=()=>section;
 function render(){index=0;return walk(vm.runInContext('PcSettings({closeModal(){}})',context));}
