@@ -13,7 +13,7 @@ import json
 import re
 from pathlib import Path
 
-SCHEMA = 3
+SCHEMA = 4
 MAX_CHUNK = 64 * 1024 * 1024
 
 # True only on a Vite client whose stores and first window exist and whose modules were not collected yet.
@@ -27,6 +27,119 @@ def _build_vmap(text: str) -> dict[str, str]:
     out: dict[str, str] = {}
     for m in re.finditer(r"(?:var |,|;|\s)([A-Za-z_$][\w$]{0,5})=`([A-Za-z0-9_-]{8,14}-)`", text):
         out[m.group(1)] = m.group(2)
+    return out
+
+
+# Class names of the desktop library: the Home shelf and the sections of a game page.
+# A rule starts at a localization token or prop that Steam keeps readable and reads the class written next
+# to it: (group, token, characters before, characters after, pattern, keys). In a pattern `<` stands for the
+# JSX call, `@` captures a class (literal or variable) and `~` is any identifier.
+_DESKTOP = (
+    ("home", "`#LibraryHome_NewUpdates`", 260, 0, r"<`div`,\{className:~\(~,@\),\.\.\.~,children:", "UpdatesContainer"),
+
+    ("ov", ".rightPanelWidth>=1228", 200, 0, r"className:@,children:\[<`div`,\{className:~\(@,", "ColumnContainer Spotlights"),
+    ("ov", ".has(`controller`)&&", 60, 0, r"className:@,children:\[~$", "RightColumn"),
+    ("ov", ".has(`nonsteam`)&&", 60, 0, r"className:@,children:\[~$", "LeftColumn"),
+    ("ov", ".RegisterSection(this.props.name,", 120, 0, r"<`div`,\{className:@,ref:", "SeekTarget"),
+    ("ov", "onEnter:this.OnHeaderWaypointEnter", 420, 0, r"return<`div`,\{className:~\(@,@\),children:", "Container Fullscreen"),
+
+    ("play", ".SeekToSection,bShowInfoExpanded:", 200, 0, r"className:~&&@,bInPage:!0", "StickyHeader"),
+    ("play", ".strTooltip,children:", 0, 420, r"className:~\(~\.force_icon\?@:@,", "GameStatIconForced GameStatIcon"),
+    ("play", ".bHasAnyLocalContent?null:", 0, 90, r"<`div`,\{className:@,children:\[", "PlayBarCloudStatusContainer"),
+    ("play", "`#AppDetails_SectionTitle_CloudStatus`", 0, 90, r"\),children:<~,\{className:@,children:", "CloudStatusLabel"),
+
+    ("sec", "scrollIntoViewWhenChildFocused:", 700, 420, r'"aria-labelledby":~,className:~\(@,~\),scrollInto', "AppDetailsSection"),
+    ("sec", "scrollIntoViewWhenChildFocused:", 0, 420, r"className:~\(@,~&&@,~&&@\),onOKButton:",
+     "AppDetailsSectionContainer SectionWithLabel RightColumnSection"),
+    ("sec", "scrollIntoViewWhenChildFocused:", 1900, 0,
+     r"\{spacing:\{horizontal:[^{}]{1,40}\},children:<`div`,\{className:~\(@,~\),children:\[~,<~,\{\}\)\]", "Body"),
+    ("sec", "scrollIntoViewWhenChildFocused:", 1900, 0,
+     r"<`div`,\{className:@,children:\[~&&<~,\{onClick:~\.action,children:~\.label\}\),~&&", "ButtonContainer"),
+    ("head", "scrollIntoViewWhenChildFocused:", 2300, 0,
+     r"<`div`,\{className:@,onClick:~,ref:~,children:\[typeof ~==`string`\?<`div`,\{className:@,", "SectionHeader LabelText"),
+
+    ("links", ",ref:this.BindInnerLinks", 330, 0, r"className:@,rightColumnSection:!0,[^{}]{0,60}children:<~,\{className:@,",
+     "LinksSection LinksSectionBody"),
+
+    ("ach", "`#AppDetails_PlayerUnlockedPercentAll`", 260, 0, r"<~,\{className:@,children:\[<`div`,\{className:@,",
+     "UnlockedSection UnlockedText"),
+    ("ach", "`#AppDetails_Achievements_Locked`", 160, 0, r"className:~\(@,~\.length>0&&@\),children:\[<`div`,\{className:@,",
+     "UnachievedSection UnachievedDivider UnachievedHeader"),
+
+    ("cards", "`#AppDetails_SectionTitle_TradingCards`", 90, 0, r"className:~\(@,~\),label:", "TradingCardsSection"),
+    ("cards", "`#AppDetails_SectionTitle_TradingCards`", 0, 420, r"rightColumnSection:!0,children:<~,\{children:\[<~,\{[^{}]*\}\),<`div`,\{className:@,",
+     "CardsSection"),
+    ("cards", "`#AppDetails_UnearnedBadgeXP`", 330, 0,
+     r"className:~\(@,@\)\}\),<`div`,\{className:@,children:\[<`div`,\{className:@,children:~\}\),<`div`,\{className:@,",
+     "Badge EmptyCircle BadgeInfo BadgeName BadgeLevel"),
+    ("cards", "`#AppDetails_UnearnedBadgeXP`", 0, 700, r"return<~,\{className:@,onContextMenu:", "BadgeSection"),
+    ("cards", "`#AppDetails_TradingCardsLeft`", 80, 0, r"className:@,children:", "CardsLeft"),
+    ("cards", "`#AppDetails_SearchCard`", 0, 900,
+     r"role:`listitem`,className:~\(@,.{0,240}?className:~\(~,~,@,.{0,260}?children:<`div`,\{\.\.\.~,className:@,",
+     "CardWrapper Card CardContainer"),
+
+    ("dlc", "`#AppDetails_SectionTitle_DLC`", 60, 0, r"className:@,label:", "DLCSection"),
+    ("dlc", "`#AppDetails_SectionTitle_DLC`", 0, 480, r"children:~&&<`div`,\{id:~,className:@,", "DLC"),
+    ("dlc", "`#AppDetails_SectionTitle_DLC`", 380, 0, r"<`div`,\{className:@,children:~\(`#PlusNMore`", "More"),
+    ("dlc", "this.BIsDLCInstalled(this.props.item)", 60, 0, r"className:~\(@,\($", "Item"),
+    ("dlc", ".BuildCachedStoreAssetURL(", 0, 620, r"return<`div`,\{className:~\(~,@,~==`Large`", "DLCArt"),
+
+    ("media", "`#AppDetails_NoScreenshots`", 90, 0, r"<`div`,\{className:@,children:\[~\($", "NoneTaken"),
+    ("media", "`#AppDetails_HowToScreenshot`", 90, 0, r"<`div`,\{className:@,children:\[~\($", "InstructionText"),
+    ("media", "`#AppDetails_NoScreenshots`", 620, 0, r"feature:\d+,className:@,label:", "ScreenshotsSection"),
+    ("media", "`#AppDetails_ManageMyScreenshots`", 0, 1100, r"<~,\{className:@,sizeAxis:`width`,screenshot:", "Thumbnail"),
+    ("media", "`#AppDetails_ManageMyScreenshots`", 0, 1300, r'<~,\{"flow-children":`grid`,className:@,', "Screenshots"),
+    ("media", ".m_Event.timeline_offset_ms)", 0, 700, r"style:~,className:~\(@,~&&@\),appear:", "RecordingContainer NonFixedSize"),
+
+    ("act", "`#AppDetails_SectionTitle_Activity`", 60, 200, r"className:@,label:.{0,90}?children:<~,\{className:@,",
+     "ActivityFeedContainer ActivityFeedBody"),
+    ("act", "`#AppActivity_NoActivity`", 130, 0, r"className:@,focusable:", "NoActivity"),
+    ("act", "`#AppActivity_ViewLatestNews`", 130, 0, r"className:@,onClick:", "ViewLastNews"),
+
+    ("ev", ".GetLatestEventTime(),!0)", 0, 260,
+     r"className:@,role:`region`,\"aria-labelledby\":~,children:\[<~,\{level:`4`,className:@,", "AppActivityDay AppActivityDate"),
+    ("ev", ".BSupportsCommentThreads();return", 0, 160, r"onOKButton:~,className:~\(@,", "Event"),
+    ("ev", ".communityPreferences.bParenthesizeNicknames,onContextMenu:", 420, 0,
+     r"focusable:~,className:@,.{0,60}?children:\[<~,\{role:`presentation`,className:@,.{0,110}?<`span`,\{id:~,className:@,children:\[<~,\{className:@,",
+     "EventHeadline EventActorAvatar EventHeadlineText ActorName"),
+    ("ev", '{"flow-children":`grid`,className:', 0, 110, r"className:~\(@,void 0\),style:\{gridTemplateColumns:", "ActivityAchievementUnlocked"),
+    ("ev", ".BSupportsCommentThreads();return", 0, 460, r"~&&<`div`,\{className:~\(@,~\),children:<", "EventBody"),
+    ("ev", "`#AppActivity_FeaturedEvent`", 800, 0,
+     r"children:\[<`div`,\{className:@,children:~\}\),<`div`,\{className:@,children:~\}\),~&&<`div`", "PartnerEventType PartnerEventTitle"),
+
+    ("spot", "this.OnVoteDown,this.OnClose)", 0, 170, r"<`div`,\{className:@,children:<`div`,\{className:@,children:~\}", "ReviewContainer Inner"),
+    ("spot", "`#AppDetails_Review_YourReview`", 50, 0, r"className:@,label:", "ReviewSection"),
+
+    ("comm", "`#AppDetails_SectionTitle_Community`", 50, 0, r"className:@,label:", "CommunityContentContainer"),
+    ("comm", "`#AppDetails_CommunityFeed_OutOfContent`", 60, 0, r"className:@,children:~\($", "NoContent"),
+    ("comm", "`#AppDetails_CommunityFeed_LoadCommunity`", 100, 0, r"className:@,onClick:", "LoadCommunity"),
+
+    ("ctrl", "`#AppDetails_SectionTitle_Controller`", 0, 260, r"<`div`,\{className:@,children:\[<`div`,\{className:@,",
+     "ControllerSectionBody ControllerSupportRow"),
+
+    ("sum", "`#AppSpotlight_PostGameSummary`", 60, 0, r"className:@,children:~\($", "GamePlaySummaryHeader"),
+    ("sum", ".StopShowingGamePlaySpotlight(", 0, 160, r"=~\(@,~\.bShort&&@\)", "GamePlaySummaryContainer Short"),
+    ("sum", ".StopShowingGamePlaySpotlight(", 0, 230, r"className:~\(~,@\),\.\.\.~,ref:", "SummaryCarouselScrollingContainer"),
+    ("sum", ".StopShowingGamePlaySpotlight(", 0, 700, r"\),className:@,leftMargin:", "SummaryCarouselContainer"),
+)
+
+
+def _desktop(js: str, vmap: dict[str, str]) -> dict[str, dict[str, str]]:
+    out: dict[str, dict[str, str]] = {}
+    for group, token, before, after, pattern, keys in _DESKTOP:
+        for old, new in (("<", r"\(0,[\w$]+\.jsxs?\)\("), ("@", r"(`[\w-]+-`|[A-Za-z_$][\w$]*)"), ("~", r"[A-Za-z_$][\w$]*")):
+            pattern = pattern.replace(old, new)
+        rule, at = re.compile(pattern), js.find(token)
+        while at >= 0:
+            # The class sits right before or right after the anchor, so the closest match wins.
+            found = list(rule.finditer(js[max(0, at - before):at + (len(token) + after if after else 0)]))
+            if found:
+                for key, value in zip(keys.split(), found[0 if after else -1].groups()):
+                    value = value.strip("`") if value[0] == "`" else vmap.get(value, "")
+                    if value:
+                        out.setdefault(group, {}).setdefault(key, value)
+                break
+            at = js.find(token, at + 1)
     return out
 
 
@@ -137,6 +250,10 @@ def extract(ui_dir: Path, cache_file: Path | None = None) -> dict:
     if m:
         play["PlayBarGameName"] = v(m.group(1))
 
+    desktop = _desktop(big_js, vmap)
+    for key, value in desktop.pop("play", {}).items():
+        play.setdefault(key, value)
+
     # 3. appActionButtonClasses
     ab: dict[str, str] = {}
     m = re.search(r"function \w+\(\{text:\w+,remoteText:\w+,showThrobber:(\w+)=!1\}\)\{[^}]{0,140}className:\w+\(([A-Za-z_$][\w$]*),\1&&", big_js)
@@ -159,16 +276,6 @@ def extract(ui_dir: Path, cache_file: Path | None = None) -> dict:
     if m:
         det["ScrollContainer"] = v(m.group(1))
         det["InnerContainer"] = v(m.group(2))
-
-    # 4b. Desktop overview columns (optional)
-    ov: dict[str, str] = {}
-    m = re.search(r"className:`([A-Za-z0-9_-]+-)`,children:\[\(0,\w+\.jsxs\)\(`div`,\{className:\w+\(`([A-Za-z0-9_-]+-)`,\w+\.rightPanelWidth>=1228", big_js)
-    if m:
-        ov["ColumnContainer"] = m.group(1)
-        ov["Spotlights"] = m.group(2)
-    m = re.search(r"n\.has\(`frameratereporting`\).{0,80}className:`([A-Za-z0-9_-]+-)`,children:\[n\.has\(`controller`\)", big_js)
-    if m:
-        ov["RightColumn"] = m.group(1)
 
     # 5. basicAppDetailsSectionStylerClasses
     styler: dict[str, str] = {}
@@ -203,7 +310,7 @@ def extract(ui_dir: Path, cache_file: Path | None = None) -> dict:
         "playSectionClasses": play,
         "appActionButtonClasses": ab,
         "basicAppDetailsSectionStylerClasses": styler,
-        "desktopOverviewClasses": ov,
+        "desktop": desktop,
         "staticClasses": {"Title": ""},
         "footerClasses": {},
     }

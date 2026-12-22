@@ -1,5 +1,6 @@
 """Steam clients built with Vite: no webpack registry, class names recovered from steamui files."""
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -32,6 +33,38 @@ def test_unknown_layout_is_reported_without_guessing(tmp_path):
     assert result['ok'] is False
     assert result['appDetailsHeaderClasses'] == {'TopCapsule': 'topcapsule01-', 'TitleImageContainer': 'titleimage01-'}
     assert not any(result['playSectionClasses'].values())
+
+
+# Shortened from a real Vite bundle; only the class hashes are made up.
+SHELF = ('var S1=`shelfhash001-`,Q1=`otherhash001-`;x=(0,Y.jsx)(`div`,{className:U(z,Q1),...q,children:1});return(0,Y.jsx)(`div`,'
+         '{className:U(e,S1),...r,children:(0,Y.jsx)(So,{children:(0,Y.jsx)(sS,{className:void 0,name:A(`#LibraryHome_NewUpdates`)})})})')
+COLUMNS = ('return(0,Y.jsxs)(`div`,{className:`columnhash01-`,children:[(0,Y.jsxs)(`div`,{className:U(`spotlight001-`,UM.rightPanelWidth>=1228'
+           '&&`widehash0001-`),children:[]}),(0,Y.jsxs)(`div`,{className:`rightcol0001-`,children:[n.has(`controller`)&&1]}),'
+           '(0,Y.jsxs)(`div`,{className:`leftcol00001-`,children:[n.has(`nonsteam`)&&1]})]})')
+
+
+def test_desktop_names_come_from_the_code_next_to_the_anchor():
+    names = steam_vite._desktop(SHELF + ';' + COLUMNS, steam_vite._build_vmap(SHELF))
+    assert names == {'home': {'UpdatesContainer': 'shelfhash001-'},
+                     'ov': {'ColumnContainer': 'columnhash01-', 'Spotlights': 'spotlight001-',
+                            'RightColumn': 'rightcol0001-', 'LeftColumn': 'leftcol00001-'}}
+
+
+def test_desktop_rule_that_no_longer_fits_leaves_the_name_out():
+    moved = SHELF.replace('className:U(e,S1),...r', 'className:U(e),...r').replace('className:U(z,Q1),...q', 'className:U(z),...q')
+    assert steam_vite._desktop(moved, steam_vite._build_vmap(moved)) == {}
+    # A variable whose value is unknown is not a class name either.
+    assert steam_vite._desktop(SHELF, {}) == {}
+
+
+@pytest.mark.skipif(not os.environ.get('CONTINUE_LIVE_STEAM'), reason='set CONTINUE_LIVE_STEAM to the steamui folder of a Vite client')
+def test_installed_client_gives_up_every_name():
+    result = steam_vite.extract(Path(os.environ['CONTINUE_LIVE_STEAM']))
+    assert result['ok'] is True
+    found = {(group, key) for group, keys in result['desktop'].items() for key in keys}
+    found |= {('play', key) for key in result['playSectionClasses']}
+    wanted = {(group, key) for group, _, _, _, _, keys in steam_vite._DESKTOP for key in keys.split()}
+    assert sorted(wanted - found) == []
 
 
 def test_missing_steamui_is_not_an_error(tmp_path):
@@ -104,11 +137,11 @@ def test_prelude_uses_collected_modules(tmp_path, ready):
 const window = globalThis; const React = {}, JSX = {}, Focusable = () => {};
 if (%s) window.__continueVite = {ready: true, React, JSX, Focusable, classes: {
   playSectionClasses: {MenuButton: 'm', GameStatsSection: 's', PlayBarDetailLabel: 'd'},
-  desktopOverviewClasses: {ColumnContainer: 'c'}}};
+  desktop: {ov: {ColumnContainer: 'c'}}, footerClasses: {}, appDetailsClasses: {HeaderLoaded: 'h'}}};
 %s
 if (window.SP_REACT !== React || window.SP_JSX !== JSX || window.DFL.Focusable !== Focusable) process.exit(2);
 if (window.DFL.playSectionClasses.MenuButton !== 'm' || Object.keys(window.DFL.footerClasses).length) process.exit(3);
-if (__ghBoot.cls(m => m.ColumnContainer).ColumnContainer !== 'c' || Object.keys(__ghBoot.cls(m => m.Nope)).length) process.exit(4);
+if (__ghBoot.cls(m => m.HeaderLoaded).HeaderLoaded !== 'h' || Object.keys(__ghBoot.cls(m => m.Nope)).length) process.exit(4);
 ''' % (json.dumps(ready), prelude), encoding='utf-8')
     result = subprocess.run([NODE, str(script)], capture_output=True, text=True, timeout=30)
     assert (result.returncode == 0) is ready, result.stderr

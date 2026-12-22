@@ -100,6 +100,7 @@ PC_SETTINGS_TEXT.en.theme_file_busy='The audio file is in use. Close its other p
 PC_SETTINGS_TEXT.ru.theme_file_busy='Аудиофайл занят. Закрой другой плеер и повтори попытку.';
 PC_SETTINGS_TEXT.uk.theme_file_busy='Аудіофайл зайнятий. Закрий інший програвач і спробуй знову.';
 const psText = key => (PC_SETTINGS_TEXT[LANGUAGE] || PC_SETTINGS_TEXT.en)[key] || key;
+const tidyAvailable = () => window.__continueDesktopTidy?.available === true;
 const PC_SETTINGS_CSS = `
 .DialogContent:has(.cps){width:min(1040px,92vw)!important;max-height:90vh!important;padding:0!important}
 .cps{width:100%;color:#e8edf3;font:15px/1.45 "Motiva Sans",Arial,sans-serif;background:linear-gradient(140deg,#1c2a38,#131e29);border:1px solid #394957;border-radius:8px;overflow:hidden}
@@ -286,7 +287,7 @@ function PcSettings({closeModal, initialSection='start', initialScope='global'})
     toggle(t('desktop_page'),s.desktop_page!==false,v=>update('desktop_page',v),t('desktop_page_desc')),
     toggle(t('desktop_video'),s.desktop_video!==false,v=>update('desktop_video',v),t('desktop_video_desc'),s.desktop_page===false||s.live_bg==='off'),
     toggle(t('drive_filter'),s.desktop_drive_filter!==false,v=>update('desktop_drive_filter',v),t('drive_filter_desc'),s.desktop_page===false),
-    toggle(t('desktop_tidy'),s.desktop_tidy===true,v=>update('desktop_tidy',v),t(window.webpackChunksteamui?'desktop_tidy_desc':'desktop_tidy_unsupported'),s.desktop_page===false||!window.webpackChunksteamui),
+    toggle(t('desktop_tidy'),s.desktop_tidy===true,v=>update('desktop_tidy',v),t(tidyAvailable()?'desktop_tidy_desc':'desktop_tidy_unsupported'),s.desktop_page===false||!tidyAvailable()),
     toggle(psText('home_video'),s.home_live!==false,v=>update('home_live',v),psText('home_video_detail'),s.live_bg==='off'),
     toggle(psText('launch_curtain'),s.launch_curtain===true,v=>update('launch_curtain',v),psText('launch_curtain_detail')),
     s.launch_curtain===true?h('div',{className:'cps-choices'},B(psText('launch_curtain_test'),()=>run(async()=>{const r=await call('test_launch_curtain',name||'Continue?');if(r?.ok)setNotice(psText('launch_curtain_tested'));return r;}))):null,

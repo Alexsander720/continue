@@ -13,22 +13,26 @@ if (typeof I18N !== "undefined") {
 function installDesktopTidy() {
   const UI = 'data-continue-tidy-ui', ROOT = 'data-continue-tidy';
   const guard = (fn, fallback = null) => { try { return fn() ?? fallback; } catch (_) { return fallback; } };
-  const cls = pred => guard(() => __ghBoot.cls(pred), {});
+  // Vite clients: steam_vite.py read the same groups from Steam's files; older clients expose the modules.
+  const vite = guard(() => window.__continueVite.classes.desktop, {});
+  const cls = (name,pred) => vite[name] || guard(() => __ghBoot.cls(pred), {});
   const C = {
-    ov:cls(m=>m.ColumnContainer && m.LeftColumn && m.RightColumn),
-    sec:cls(m=>m.AppDetailsSectionContainer && m.RightColumnSection),
-    links:cls(m=>m.LinksSection && m.LinksSectionBody),
-    ach:cls(m=>m.RightAchievementSection && m.IconRow),
-    cards:cls(m=>m.CardsSection && m.CardWrapper && m.Card),
-    dlc:cls(m=>m.DLCSection && m.DLCArt),
-    media:cls(m=>m.ScreenshotsSection && m.Screenshots),
-    act:cls(m=>m.ActivityFeedContainer && m.ViewLastNews),
-    ev:cls(m=>m.AppActivityDay && m.AppActivityDate && m.PartnerEvent),
-    spot:cls(m=>m.ReviewContainer && m.SpotlightDLC),
-    comm:cls(m=>m.CommunityContentContainer && m.CommunityItem),
-    ctrl:cls(m=>m.ControllerSectionBody && m.ControllerSupportSectionHeader),
-    head:cls(m=>m.SectionHeader && m.LabelText),
+    ov:cls('ov',m=>m.ColumnContainer && m.LeftColumn && m.RightColumn),
+    sec:cls('sec',m=>m.AppDetailsSectionContainer && m.RightColumnSection),
+    links:cls('links',m=>m.LinksSection && m.LinksSectionBody),
+    ach:cls('ach',m=>m.RightAchievementSection && m.IconRow),
+    cards:cls('cards',m=>m.CardsSection && m.CardWrapper && m.Card),
+    dlc:cls('dlc',m=>m.DLCSection && m.DLCArt),
+    media:cls('media',m=>m.ScreenshotsSection && m.Screenshots),
+    act:cls('act',m=>m.ActivityFeedContainer && m.ViewLastNews),
+    ev:cls('ev',m=>m.AppActivityDay && m.AppActivityDate && m.PartnerEvent),
+    spot:cls('spot',m=>m.ReviewContainer && m.SpotlightDLC),
+    comm:cls('comm',m=>m.CommunityContentContainer && m.CommunityItem),
+    ctrl:cls('ctrl',m=>m.ControllerSectionBody && m.ControllerSupportSectionHeader),
+    head:cls('head',m=>m.SectionHeader && m.LabelText),
   };
+  // Settings show the switch as unavailable when this Steam build does not give up the names the layout stands on.
+  const available = !!(C.ov.Container && C.ov.RightColumn && C.sec.AppDetailsSection && C.sec.AppDetailsSectionContainer && C.links.LinksSectionBody);
   // Some right-column cards have no class of their own; Steam's own localized section titles identify them in any language.
   const TITLES={AppDetails_SectionTitle_GameNotes:'notes',AppDetails_Review_YourReview:'review',
     AppDetails_SectionTitle_AdditionalContent:'dlc',AppDetails_SectionTitle_DLC:'dlc',AppDetails_SectionTitle_Controller:'ctrl'};
@@ -57,7 +61,8 @@ function installDesktopTidy() {
   let timer=0, pending=0, appid=0, card=null, signature='', pills=null, pillSignature='', style=null;
   let actbar=null, actSignature='', commbar=null, commSignature='', emptyNote=null, emptySignature='';
   let tip=null, tipOwner=null, tipSequence=0, pulseTimer=0, pulseNode=null, pulseOriginal=null, settings=pluginSettings || {}, removes=[];
-  const enabled = () => settings.desktop_tidy===true && settings.desktop_page!==false;
+  const wanted = () => settings.desktop_tidy===true && settings.desktop_page!==false;
+  const enabled = () => available && wanted();
   const withChoices = base => {const s={...base};for(const [key,choice] of choices)s[key]=choice.value;return s;};
   const warn = key => { if(!warned.has(key)){warned.add(key);console.info('[Continue? tidy]',key);} };
   const locale = () => ({'pt-br':'pt-BR','zh-cn':'zh-CN'})[LANGUAGE] || LANGUAGE;
@@ -355,8 +360,8 @@ function installDesktopTidy() {
   }
   function sectionKind(node) {
     const kinds=[];
-    for(const [key,values] of [['media',[C.media.ScreenshotsSection,C.media.RecordingContainer]],['ach',[C.ach.RightAchievementSection,C.ach.UnachievedSection]],
-      ['cards',[C.cards.CardsSection]],['dlc',[C.dlc.DLCSection]],['review',[C.spot.ReviewContainer]],['ctrl',[C.ctrl.ControllerSectionBody]]])
+    for(const [key,values] of [['media',[C.media.ScreenshotsSection,C.media.RecordingContainer]],['ach',[C.ach.RightAchievementSection,C.ach.UnlockedSection,C.ach.UnachievedSection]],
+      ['cards',[C.cards.CardsSection]],['dlc',[C.dlc.DLCSection]],['review',[C.spot.ReviewContainer,C.spot.ReviewSection]],['ctrl',[C.ctrl.ControllerSectionBody]]])
       if(values.some(value=>has(node,value)))kinds.push(key);
     if(kinds.length)return kinds.length===1?kinds[0]:null;
     return titleKind(node);
@@ -370,8 +375,8 @@ function installDesktopTidy() {
     return null;
   }
   function sectionRoot(node,kind) {
-    const values={media:[C.media.ScreenshotsSection,C.media.RecordingContainer],ach:[C.ach.RightAchievementSection,C.ach.UnachievedSection],
-      cards:[C.cards.CardsSection],dlc:[C.dlc.DLCSection],review:[C.spot.ReviewContainer],ctrl:[C.ctrl.ControllerSectionBody]}[kind] || [];
+    const values={media:[C.media.ScreenshotsSection,C.media.RecordingContainer],ach:[C.ach.RightAchievementSection,C.ach.UnlockedSection,C.ach.UnachievedSection],
+      cards:[C.cards.CardsSection],dlc:[C.dlc.DLCSection],review:[C.spot.ReviewContainer,C.spot.ReviewSection],ctrl:[C.ctrl.ControllerSectionBody]}[kind] || [];
     for(const value of values)if(has(node,value))return guard(()=>node.matches(selector(value)),false)?node:first(node,value);
     return titleKind(node)===kind?node:null;
   }
@@ -659,8 +664,8 @@ function installDesktopTidy() {
   }
   const onSettings=value=>{
     settings=withChoices(value||{});
+    if(wanted() && !available)warn('modules-unavailable');
     if(enabled()){
-      if(!C.ov.Container||!C.sec.AppDetailsSection||!C.sec.AppDetailsSectionContainer||!C.links.LinksSectionBody){warn('modules-unavailable');return;}
       if(!timer)timer=setInterval(tick,750);tick();
     }else{clearInterval(timer);timer=0;detach();}
   };
@@ -670,7 +675,7 @@ function installDesktopTidy() {
   const onAchievements=id=>{if(canConsume(id))schedule();};
   achievementRequests.listeners.add(onAchievements);
   settingsListeners.add(onSettings);languageListeners.add(onLanguage);onSettings(settings);
-  return {writeQueue,achievementRequests,get active(){return !!observer;},dispose(){
+  return {writeQueue,achievementRequests,available,get active(){return !!observer;},dispose(){
     if(disposed)return;disposed=true;clearInterval(timer);timer=0;detach();choices.clear();iconCache.clear();iconInflight.clear();
     achievementRequests.listeners.delete(onAchievements);
     if(achievementRequests.active===canConsume)achievementRequests.active=null;

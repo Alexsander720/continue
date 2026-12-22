@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from test_desktop_page import ROOT, bundle, browser  # noqa: F401
+import steam_vite
 from test_pc_bundle_playwright_e2e import _mini_react_harness_js
 
 
@@ -983,4 +984,46 @@ def test_title_identified_cards_follow_pills_and_empty_notes_hide(browser):
     assert page.locator('#your-review').is_visible()
     publish(page, desktop_tidy=False)
     assert native_dom(page) == page._native
+    page.close()
+
+
+def vite_names():
+    """The groups steam_vite.py can recover, so a renamed key breaks these tests and not somebody's library."""
+    groups = {}
+    for group, _, _, _, _, keys in steam_vite._DESKTOP:
+        groups.setdefault(group, []).extend(keys.split())
+    groups.pop('play')
+    return groups
+
+
+def test_vite_client_gets_the_same_layout(browser):
+    page = mount(browser, vite=vite_names())
+    page.locator('.continue-tidy-ach').wait_for()
+    page.wait_for_function("document.querySelector('.continue-tidy-actbar')")
+    kinds = page.evaluate("""() => Object.fromEntries([...document.querySelectorAll('#right>[data-continue-tidy-section]')]
+      .map(n => [n.id, n.getAttribute('data-continue-tidy-section')]))""")
+    assert kinds == {'media': 'media', 'native-ach': 'ach', 'cards': 'cards', 'dlc': 'dlc', 'review': 'review', 'ctrl': 'ctrl'}
+    for hidden in ('#dlc', '#review', '#ctrl', '#news-one', '#news-two', '#news-day', '#news-three', '#community-wrap'):
+        assert not page.locator(hidden).is_visible(), hidden
+    for shown in ('#media', '#cards', '#player-event', '#my-event', '#unknown'):
+        assert page.locator(shown).is_visible(), shown
+    page.locator('[data-continue-tidy-filter=mine]').click()
+    page.wait_for_function("getComputedStyle(document.querySelector('#player-event')).display==='none'")
+    assert page.locator('#my-event').is_visible()
+    publish(page, desktop_tidy=False)
+    page.wait_for_function("!document.querySelector('[data-continue-tidy]')")
+    assert page.locator('#news-one').is_visible() and page.locator('#dlc').is_visible()
+    assert page._tidy_errors == []
+    page.close()
+
+
+@pytest.mark.parametrize('lost', ['ov', 'sec', 'links'])
+def test_unrecognized_vite_build_keeps_steam_native(browser, lost):
+    names = vite_names()
+    names.pop(lost)
+    page = mount(browser, vite=names)
+    page.wait_for_timeout(150)
+    assert page.locator('[data-continue-tidy]').count() == 0 and page.locator('#dlc').is_visible()
+    assert page.evaluate('window.__continueDesktopTidy.available') is False
+    assert page._tidy_errors == []
     page.close()

@@ -40,6 +40,30 @@ config => {
     const wrapped = Object.assign(id => extra[id] || req(id), {m:{...req.m,...extra},c:req.c});
     cb(wrapped);
   }]);
+  if(config.vite){
+    // Vite clients: no webpack registry, only the names steam_vite.py recovers, and a few classes on other nodes.
+    const maps={},found=[];
+    push([[],{},req => { for(const id of Object.keys(req.m))found.push(req(id)); }]);
+    const take=name => found.find(m => m[name]) || {};
+    for(const [group,names] of Object.entries(config.vite))
+      maps[group]=Object.fromEntries(names.map(name => [name,`fixture-${group}-${name}`]));
+    window.__continueVite={ready:true,React:window.SP_REACT,ReactDOM:window.SP_REACTDOM,JSX:window.SP_JSX,Focusable:take('Focusable').Focusable,classes:{
+      playSectionClasses:take('PlayBarDetailLabel'),appDetailsHeaderClasses:take('TopCapsule'),appDetailsClasses:take('HeaderLoaded'),
+      appActionButtonClasses:take('PlayButton'),desktop:maps}};
+    delete window.webpackChunksteamui;
+    const move=(from,to,name) => { from?.classList.remove(name);to?.classList.add(name); };
+    const section=id => document.querySelector(id+' .fixture-sec-AppDetailsSection');
+    move(document.querySelector('.fixture-ach-RightAchievementSection'),document.querySelector('.fixture-ach-HighlightDiv'),'fixture-ach-RightAchievementSection');
+    document.querySelector('.fixture-ach-HighlightDiv')?.classList.replace('fixture-ach-RightAchievementSection','fixture-ach-UnlockedSection');
+    move(document.querySelector('.fixture-media-ScreenshotsSection'),section('#media'),'fixture-media-ScreenshotsSection');
+    move(document.querySelector('.fixture-dlc-DLCSection'),section('#dlc'),'fixture-dlc-DLCSection');
+    document.querySelector('#review .fixture-spot-ReviewContainer')?.classList.remove('fixture-spot-ReviewContainer');
+    section('#review')?.classList.add('fixture-spot-ReviewSection');
+    for(const event of document.querySelectorAll('.fixture-ev-Event')){
+      const old=event.querySelector('.fixture-ev-PartnerEventFeatured,.fixture-ev-MajorUpdateContentContainer');
+      if(old)old.className='fixture-ev-PartnerEventType';
+    }
+  }
   const win = window.SteamUIStore.WindowStore.SteamUIWindows[0];
   win.Navigate = path => window.__navigations.push(path);
   window.__tidyRoute = path => window.__navigate(path);
