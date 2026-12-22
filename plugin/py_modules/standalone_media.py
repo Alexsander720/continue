@@ -774,7 +774,7 @@ class MediaManager:
             "loop": self._relative(chosen),
             "trl": self._relative(trailer),
             "rec": self._relative(recording),
-            "wall": self._relative(self._image(appid, "wall")),
+            "wall": self._relative(self._image(appid, "hero")),
             "logo": self._relative(self._image(appid, "logo")),
             "source": source,
             "available_sources": [s for s, p in (("steam", steam), ("youtube", youtube), ("recording", recording)) if p],
@@ -1118,26 +1118,37 @@ class MediaManager:
         return None
 
     def _cache_store_images(self, appid, data):
+        """Keep the game's clean library art and transparent logo.
+
+        The store header has the title painted in and is 460 px wide, so it is
+        never a background: without library art Steam's own page art stays.
+        """
+        appid = int(appid)
+        art = f"https://shared.steamstatic.com/store_item_assets/steam/apps/{appid}/"
+        sources = {
+            "hero": (art + "library_hero_2x.jpg", art + "library_hero.jpg"),
+            # Same public library art filename as steam_data.py. A capsule
+            # is not a transparent logo; 404 safely leaves the text title.
+            "logo": (data.get("library_logo") or f"https://cdn.akamai.steamstatic.com/steam/apps/{appid}/library_logo.png",),
+        }
         results = {}
-        for kind, keys in (("wall", ("background_raw", "background", "header_image")), ("logo", ("library_logo",))):
-            url = next((data.get(k) for k in keys if data.get(k)), None)
-            if kind == "logo" and not url:
-                # Same public library art filename as steam_data.py. A capsule
-                # is not a transparent logo; 404 safely leaves the text title.
-                url = f"https://cdn.akamai.steamstatic.com/steam/apps/{int(appid)}/library_logo.png"
-            if not url:
-                continue
-            ext = Path(urllib.parse.urlparse(url).path).suffix.lower()
-            if ext not in (".jpg", ".jpeg", ".png", ".webp"):
-                ext = ".jpg"
-            dst = self.media / f"{int(appid)}_{kind}{ext}"
-            if self._valid_image(dst):
-                results[kind] = self._relative(dst)
-                continue
+        for kind, urls in sources.items():
+            for url in urls:
+                ext = Path(urllib.parse.urlparse(url).path).suffix.lower()
+                if ext not in (".jpg", ".jpeg", ".png", ".webp"):
+                    ext = ".jpg"
+                dst = self.media / f"{appid}_{kind}{ext}"
+                try:
+                    if not self._valid_image(dst):
+                        self._download_atomic(url, dst, kind="image", limit=24 * 1024 * 1024)
+                    results[kind] = self._relative(dst)
+                    break
+                except Exception:
+                    continue
+        for ext in (".jpg", ".jpeg", ".png", ".webp"):  # 0.2 and earlier cached the store header here
             try:
-                self._download_atomic(url, dst, kind="image", limit=24 * 1024 * 1024)
-                results[kind] = self._relative(dst)
-            except Exception:
+                (self.media / f"{appid}_wall{ext}").unlink(missing_ok=True)
+            except OSError:
                 pass
         return results
 

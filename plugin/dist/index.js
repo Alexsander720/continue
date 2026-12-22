@@ -69,7 +69,7 @@ const I18N = {
     "bg_auto": "Авто",
     "bg_trailer": "Трейлер",
     "bg_gameplay": "Мой геймплей",
-    "bg_image": "Картинка хаба",
+    "bg_image": "Картинка игры",
     "bg_steam": "Обложка Steam",
     "steam_stats": [
       "Вы играли",
@@ -206,7 +206,7 @@ const I18N = {
     "bg_auto": "Auto",
     "bg_trailer": "Trailer",
     "bg_gameplay": "My gameplay",
-    "bg_image": "Hub image",
+    "bg_image": "Game art",
     "bg_steam": "Steam artwork",
     "steam_stats": [
       "You've played",
@@ -343,7 +343,7 @@ const I18N = {
     "bg_auto": "Авто",
     "bg_trailer": "Трейлер",
     "bg_gameplay": "Мій ігровий процес",
-    "bg_image": "Зображення хаба",
+    "bg_image": "Зображення гри",
     "bg_steam": "Обкладинка Steam",
     "steam_stats": [
       "Ви грали",
@@ -480,7 +480,7 @@ const I18N = {
     "bg_auto": "Auto",
     "bg_trailer": "Trailer",
     "bg_gameplay": "Mein Gameplay",
-    "bg_image": "Hub-Bild",
+    "bg_image": "Spielbild",
     "bg_steam": "Steam-Artwork",
     "steam_stats": [
       "Spielzeit",
@@ -617,7 +617,7 @@ const I18N = {
     "bg_auto": "Auto",
     "bg_trailer": "Tráiler",
     "bg_gameplay": "Mi partida",
-    "bg_image": "Imagen del hub",
+    "bg_image": "Imagen del juego",
     "bg_steam": "Arte de Steam",
     "steam_stats": [
       "Has jugado",
@@ -754,7 +754,7 @@ const I18N = {
     "bg_auto": "Automático",
     "bg_trailer": "Trailer",
     "bg_gameplay": "Meu gameplay",
-    "bg_image": "Imagem do hub",
+    "bg_image": "Imagem do jogo",
     "bg_steam": "Arte do Steam",
     "steam_stats": [
       "Tempo de jogo",
@@ -891,7 +891,7 @@ const I18N = {
     "bg_auto": "自动",
     "bg_trailer": "预告片",
     "bg_gameplay": "我的录像",
-    "bg_image": "Hub 图片",
+    "bg_image": "游戏图片",
     "bg_steam": "Steam 封面",
     "steam_stats": [
       "游玩时间",
@@ -2857,6 +2857,7 @@ function GameHubPanel({ appid }) {
   const [power, setPower] = useState({ ac: false });
   const [settings, setSettings] = useState({ live_bg: "always" });
   const [steamLogo, setSteamLogo] = useState(null);
+  const [ownHero, setOwnHero] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
   const [liveAccent, setLiveAccent] = useState(null);
   const [, setTick] = useState(0);
@@ -2979,6 +2980,19 @@ function GameHubPanel({ appid }) {
     return () => clearInterval(t);
   }, [appid, card]);
 
+  useEffect(() => {  // art the owner set for this game in Steam (SteamGridDB) stays the background
+    setOwnHero(false);
+    let tries = 0;
+    const look = () => {
+      const found = !!rootRef.current?.ownerDocument?.querySelector(`img[src*="/customimages/${appid}_hero."]`);
+      if (found) setOwnHero(true);
+      return found || ++tries > 15;
+    };
+    if (look()) return;
+    const t = setInterval(() => { if (look()) clearInterval(t); }, 200);
+    return () => clearInterval(t);
+  }, [appid]);
+
   // время прохождения — в строку Steam внизу (+ живой темп прохождения по наигранному времени)
   const pbItems = [];
   const playedMins = typeof resolveCardPlaytime === "function" ? resolveCardPlaytime(ov, card) : (ov?.minutes_playtime_forever || card?.universal?.playtime_minutes || 0);
@@ -3096,7 +3110,7 @@ function GameHubPanel({ appid }) {
   const bg = videoRel ? h("video", { key: videoRel, ref: videoRef, className: "gh-bg", src: DATA + videoRel, style: scene ? { objectPosition: `center ${scene.focus_y}%` } : undefined, autoPlay: true, muted: true, loop: true, playsInline: true,
       onLoadedMetadata: e => limitVideoWindow(e.currentTarget, card.media, videoRel, !!card.standalone),
       onTimeUpdate: e => limitVideoWindow(e.currentTarget, card.media, videoRel, !!card.standalone) })
-    : (mode !== "steam" && card.media?.wall ? h("img", { className: "gh-bg", src: DATA + card.media.wall }) : null);
+    : (mode !== "steam" && card.media?.wall && !(ownHero && mode === "auto") ? h("img", { className: "gh-bg", src: DATA + card.media.wall }) : null);
 
   const universalItems = [
     !promotedNextAch && card.universal?.next_achievement_name && card.layout_sections?.achievements !== false && card.display?.achievements !== false ? h("span", { key: "next-ach", style: { color: "#b6d8ff" } },
@@ -3934,7 +3948,7 @@ function GameBgPicker() {
   const opts = [{ data: "auto", label: BG_LABELS.auto.label }];
   if (m.trl) opts.push({ data: "trailer", label: BG_LABELS.trailer.label });
   if (m.rec) opts.push({ data: "gameplay", label: BG_LABELS.gameplay.label });
-  if (m.wall) opts.push({ data: "image", label: BG_LABELS.image.label });
+  if (m.wall || v.mode === "image") opts.push({ data: "image", label: BG_LABELS.image.label });
   opts.push(...sceneOptions(m));
   opts.push({ data: "steam", label: BG_LABELS.steam.label });
   const pick = o => setGameBackground(v.appid, o.data);

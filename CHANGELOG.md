@@ -11,6 +11,7 @@ All notable public changes are recorded here. Continue? follows semantic version
 - PC repair keeps the previous version until the new service answers and restores it if it does not. A background video that starts while a game runs stops at once. Replies to a page that Steam has already replaced are dropped.
 - Steam Deck: Decky Loader 4 keeps putting Steam's original drawing functions back, which silently removed Continue?'s home filter, library tabs, page buttons, controller percentage and shortcut de-duplication a few seconds after start. They now stay in place, without the repeated checks they used before.
 - Steam Deck: load even when Decky cannot find Steam's title class (December's Steam with Decky Loader 3.2.9), and show ProtonDB marks on library tiles on the new client.
+- The still background is the game's clean library art in double resolution. Until now it was the small store header with the title painted in, stretched over the page for every game without a downloaded video. Artwork you set yourself in Steam (SteamGridDB) stays in the automatic mode.
 - Known limit: on the new client **Tidy game page** stays off, because Steam no longer exposes the names it needs; Steam's own look remains.
 
 - The Windows package now includes the read-only `pc/diagnose.ps1` that setup, status and update messages point to.
