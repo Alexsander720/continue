@@ -976,13 +976,14 @@ const TERM = {
 };
 
 const V020_JSON = `{
-  "game": "My Game",
-  "appid": 123456,
-  "save_glob": "saves/*.sav",
-  "encoding": "utf-8",
-  "fields": [
-    { "key": "level", "path": "$.player.level",   "label": "Level" },
-    { "key": "gold",  "path": "$.inventory.gold",  "label": "Gold"  }
+  "version": 1,
+  "format": "json",
+  "root": "documents",
+  "path": "MyGame/save.json",
+  "place": { "path": "player.area", "map": { "forest": "Forest" } },
+  "facts": [
+    { "id": "level", "label": "Level", "path": "player.level" },
+    { "id": "gold",  "label": "Gold",  "path": "inventory.gold" }
   ]
 }`;
 
