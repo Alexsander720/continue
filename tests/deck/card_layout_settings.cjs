@@ -27,7 +27,7 @@ for(const hideAchievements of [false,true]) {
   {id:'custom_1',custom:true,label:'Next stop',value:'Checkpoint'}]};
  const shown=vm.runInNewContext(source.slice(heroStart,heroEnd)+'\nfacts;',{card,block:card.block,appid:42,name:'Fixture',ach:{got:1,total:2},t:k=>k});
  assert.equal(shown.length,hideAchievements?2:3);
- assert.deepEqual(plain(shown.slice(-2)),card.facts);
+ assert.deepEqual(plain(shown.slice(0,2)),card.facts);   // the save speaks first, Steam's counter follows
 }
 let l=plain(layout),change=context.cardLayoutChange;
 l=change(l,'toggle','silver',false);assert.deepEqual(plain(l.hidden_facts),['silver']);

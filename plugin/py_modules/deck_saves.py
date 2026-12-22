@@ -84,8 +84,8 @@ def _dd(slug, sub=""):
     prog = dict(r.get("progress") or {})
     if r.get("objective"):
         prog.setdefault("objective_desc", r["objective"])
-    return {"save": {"place": r.get("place"), "observed_at": observed, "progress": prog,
-                     "unproven": list(r.get("unproven") or [])},
+    return {"save": {"place": r.get("place"), "chapter": r.get("chapter"), "observed_at": observed,
+                     "progress": prog, "unproven": list(r.get("unproven") or [])},
             "facts": r.get("facts") or [], "sub": sub(r) if callable(sub) else sub,
             "detail": t("saved_on", date=_date_ru(observed)) if observed else "", "shot": None, "_r": r}
 
@@ -112,7 +112,7 @@ little_nightmares_2 = _plain("little_nightmares_2")
 # 03.10.2026 вечер: ПК-игры (Big Picture на ПК берёт тот же READERS) и круги 3–4 Антигравити
 spider_man_2 = _plain("spider_man_2")
 reanimal = _plain("reanimal")
-alan_wake = _plain("alan_wake", lambda r: r.get("chapter") or "")
+alan_wake = _plain("alan_wake")
 nier_automata = _plain("nier_automata")
 life_is_strange_2 = _plain("life_is_strange_2")
 horizon_forbidden_west = _plain("horizon_forbidden_west")
@@ -130,18 +130,8 @@ the_last_of_us_part_ii = _plain("the_last_of_us_part_ii")
 sally_face = _plain("sally_face")
 graveyard_keeper_2 = _plain("graveyard_keeper_2")
 cult_of_the_lamb = _plain("cult_of_the_lamb")
-def uncharted_lot(data_dir):
-    out = _dd("uncharted_lot")
-    if out:
-        result = out.pop("_r")
-        # Legacy card transport calls its presentation title "place". The
-        # canonical reader proves a chapter, and does not claim a location.
-        chapter = result.get("chapter")
-        out["save"]["place"] = chapter
-        if chapter:
-            unproven = out["save"].get("unproven") or []
-            out["save"]["unproven"] = [u for u in unproven if u != "place"]
-    return out
+# Разбор доказывает главу, но не место: заголовком становится глава (hubcard.block_from_save).
+uncharted_lot = _plain("uncharted_lot")
 
 from ddsaves import hollow_knight as _dd_hk  # noqa: E402
 HK_ZONES = _dd_hk.ZONES  # для _hk_tables_test: таблица Деки == данные игры

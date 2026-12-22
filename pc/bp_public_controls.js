@@ -63,8 +63,10 @@ Icon = function ({ name }) {
 };
 
 function pcSteamImage(value) {
-  try { const u = new URL(value); return u.protocol === 'https:' && !u.username && !u.password &&
-    ['shared.steamstatic.com','cdn.steamstatic.com','cdn.akamai.steamstatic.com','steamcdn-a.akamaihd.net','cdn.cloudflare.steamstatic.com'].includes(u.hostname); }
+  try { const u = new URL(value); return u.protocol === 'https:' && !u.username && !u.password && !u.port &&
+    (u.hostname === 'steamcdn-a.akamaihd.net' || u.hostname.endsWith('.steamstatic.com') ||
+     // The Vite client (December 2026) serves achievement icons from its own cache on the page's origin.
+     (u.hostname === 'steamloopback.host' && /^\/clientassets\/achievements\/[1-9]\d{0,9}\/[0-9a-f]{40}\.(?:jpe?g|png|webp)$/i.test(u.pathname))); }
   catch (_) { return false; }
 }
 function pcLatestAchievement(value) {

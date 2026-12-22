@@ -1,5 +1,5 @@
 """Regression tests for v0.1.6 production bug fixes:
-1. deck_saves.uncharted_lot removes 'place' from unproven when chapter is present so hubcard shows title.
+1. A reader that proves a chapter but no place (Uncharted) still gets a card title.
 2. plugin/main.py Plugin._is_standalone() defaults to standalone for Git/Decky Store builds without RELEASE.json,
    while preserving owner PC-hub mode when explicit owner markers exist.
 3. deck_saves._dd() preserves and logs diagnostic reason when source_path is missing (e.g. Undertale).
@@ -38,11 +38,10 @@ def test_uncharted_lot_chapter_produces_hubcard_title():
     with mock.patch("reader_sandbox.read_card", return_value=sample):
         card = deck_saves.uncharted_lot("/tmp/data")
     assert card is not None
-    assert card["save"]["place"] == "Chapter 6: Once a Thief..."
-    assert "place" not in card["save"]["unproven"]
-    assert "difficulty" in card["save"]["unproven"]
-    # Original sample unproven list was not mutated
-    assert "place" in sample["unproven"]
+    # The transport claims no location: the title comes from the proven chapter.
+    assert card["save"]["place"] is None
+    assert card["save"]["chapter"] == "Chapter 6: Once a Thief..."
+    assert card["save"]["unproven"] == ["place", "difficulty"]
 
     block = hubcard.block_from_save(card["save"])
     assert block is not None

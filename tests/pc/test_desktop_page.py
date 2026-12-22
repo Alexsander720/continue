@@ -111,7 +111,7 @@ def test_desktop_page_hero_facts_and_playbar(browser, shots):
     page = mount(browser)
     assert "SOUTH VALE" in hero(page).inner_text()
     assert "WHERE YOU LEFT OFF" in hero(page).inner_text().upper()
-    assert page.locator(".continue-desktop-fact").count() == 3
+    assert page.locator(".continue-desktop-fact").count() == 2  # Steam's own count stays in its play bar
     assert page.locator("#play-label").inner_text() == "Continue"
     stat = lambda key: page.locator(f"#stats [data-desktop-stat='{key}']")
     assert stat("story").locator(".continue-desktop-stat-lbl").text_content() == "Story"
@@ -135,8 +135,8 @@ def test_desktop_page_hero_facts_and_playbar(browser, shots):
 
 @pytest.mark.parametrize('supported', [True, False], ids=['resume', 'universal'])
 def test_desktop_page_latest_achievement_left_to_steam(browser, supported, shots):
-    """BP shows the latest achievement on the card; the desktop hero leaves it to Steam's own achievements block
-    on the same page (owner prototype), while the achievement summary stays."""
+    """BP shows achievements on the card, after what the save says. On the desktop page Steam's play bar and achievements
+    block already show both, so the card keeps the count only when it has nothing of its own (owner prototype)."""
     achievement = 'Fixture latest milestone'
     card = {**CARD, 'universal': {**CARD['universal'], 'last_achievement_name': achievement}, 'media': {}}
     if not supported:
@@ -148,6 +148,9 @@ def test_desktop_page_latest_achievement_left_to_steam(browser, supported, shots
         bp.wait_for_selector('.gh-root[data-progress-state="ready"]', state='attached')
         assert bp.locator('.gh-factbar .gh-fact').evaluate_all("""(nodes, label) =>
             nodes.filter(n=>n.querySelector('.gh-fl')?.textContent===label).map(n=>n.querySelector('.gh-fv')?.textContent)""", label) == [achievement]
+        labels = bp.locator('.gh-factbar .gh-fl').all_text_contents()
+        own = [f['label'] for f in card['facts']]
+        assert labels[:len(own)] == own and 'Achievements' in labels[len(own):]
     finally:
         bp.close()
     page = mount(browser, card, {**SETTINGS, 'live_bg': 'off'})
@@ -155,7 +158,7 @@ def test_desktop_page_latest_achievement_left_to_steam(browser, supported, shots
         page.wait_for_function('window.__cardReplies > 0')
         hero(page)
         assert achievement not in hero(page).inner_text()
-        assert 'Achievements' in page.locator('.continue-desktop-facts').text_content()  # label is uppercased by CSS
+        assert ('Achievements' in page.locator('.continue-desktop-facts').text_content()) is not supported
         assert page.locator('#play-label').text_content() == ('Continue' if supported else 'Play')
         if supported:
             assert page.locator('.continue-desktop-title').text_content() == card['block']['title']
@@ -435,7 +438,7 @@ def test_desktop_page_locale_and_native_button_state(browser):
 
 
 def test_desktop_page_selection_fallback_and_native_achievements(browser):
-    page = mount(browser, route='/library')
+    page = mount(browser, {**CARD, 'facts': []}, route='/library')
     hero(page)
     page.evaluate("() => {window.appDetailsStore.GetAchievements=()=>({nTotal:43,nAchieved:0});document.body.append(document.createElement('i'));}")
     page.wait_for_function("document.querySelector('.continue-desktop-facts')?.textContent.includes('0 / 43')")
@@ -662,7 +665,7 @@ def test_harden_runtime_fact_limit_video_reenable_and_same_route_resume(browser)
         assert page.locator('video').count()==0
         page.evaluate('window.__dt.publish(window.__fixture.settings)')
         page.wait_for_function("document.querySelector('video') && !document.querySelector('video').paused")
-        assert page.locator('.continue-desktop-fact').count()==3
+        assert page.locator('.continue-desktop-fact').count()==2
     page.evaluate("window.__fixture.card={...window.__fixture.card,block:null};window.__dt.source()")
     hero(page)
     assert page.locator('#play-label').inner_text()=='Play'
@@ -695,14 +698,15 @@ def test_harden_window_closing_mutations_are_quiet(browser):
 
 
 def test_reader_achievement_count_does_not_repeat_steam(browser):
-    # Sally Face reports its own save-based achievement count next to Steam's: one "Achievements" chip only.
-    card = {**CARD, 'facts': [{'id': 'episode', 'icon': 'flag', 'label': 'Episode', 'value': '5'},
-                              {'id': 'achievements', 'icon': 'trophy', 'label': 'Achievements', 'value': '27 / 35'}]}
-    page = mount(browser, card)
-    labels = hero(page).locator('.continue-desktop-fact').all_inner_texts()
-    assert sum('achievements' in text.lower() for text in labels) == 1
-    assert any('episode' in text.lower() for text in labels)
-    page.close()
+    # Sally Face reports its own save-based achievement count: Steam's page has one already, a copy without Steam's has none.
+    facts = [{'id': 'episode', 'icon': 'flag', 'label': 'Episode', 'value': '5'},
+             {'id': 'achievements', 'icon': 'trophy', 'label': 'Achievements', 'value': '27 / 35'}]
+    for universal, expected in ((CARD['universal'], 0), ({}, 1)):
+        page = mount(browser, {**CARD, 'universal': universal, 'facts': facts})
+        labels = hero(page).locator('.continue-desktop-fact').all_inner_texts()
+        assert sum('achievements' in text.lower() for text in labels) == expected
+        assert 'episode' in labels[0].lower()
+        page.close()
 
 
 def test_desktop_page_idle_window_stops_card_polling(browser):
@@ -767,7 +771,7 @@ def test_desktop_facts_fit_narrow_hero_and_reset(browser):
     page.set_viewport_size({"width": 3000, "height": 1000})
     next_btn.wait_for(state="hidden")
     assert rail.evaluate("s => s.scrollLeft === 0 && s.scrollWidth <= s.clientWidth + 1")
-    assert page.locator(".continue-desktop-fact").count() == 9
+    assert page.locator(".continue-desktop-fact").count() == 8
     page.evaluate("window.__continueDesktopPage.dispose()")
     assert page.locator(".continue-desktop-rail").count() == 0
     assert not page._desktop_errors
@@ -932,4 +936,25 @@ def test_banner_controls_clear_steam_collections(browser, width):
     assert badge.get_attribute('data-hit') == 'yes'
     assert not panel.is_visible()
     assert not page._desktop_errors
+    page.close()
+
+
+# Steam lists a running game's overlay before its own library window, and both call themselves desktop windows.
+OVERLAY_FIRST = """() => {
+  const store=window.SteamUIStore.WindowStore, main=store.SteamUIWindows[0], frame=document.createElement('iframe');
+  document.body.append(frame);
+  main.IsMainDesktopWindow=()=>true;
+  const overlay={BrowserWindow:frame.contentWindow,IsDesktopUIWindow:()=>true,IsGamepadUIWindow:()=>false,IsMainDesktopWindow:()=>false};
+  store.SteamUIWindows=[overlay,main];
+}"""
+
+
+def test_card_stays_in_the_library_while_a_game_overlay_exists(browser):
+    page = mount(browser)
+    hero(page)
+    page.evaluate(OVERLAY_FIRST)
+    page.wait_for_timeout(1700)  # two ticks
+    assert page.locator('.continue-desktop-overlay').count() == 1
+    assert page.locator('#play-label').inner_text() == 'Continue'
+    assert page.evaluate("document.querySelector('iframe').contentDocument.querySelectorAll('[class*=continue-desktop]').length") == 0
     page.close()

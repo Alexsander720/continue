@@ -167,7 +167,7 @@ def game_results(libraries, readers, read, data_dir, skip_appid=None):
                     # Do not copy arbitrary reader dicts or raw progress. The
                     # visible result is enough to reproduce UI questions.
                     save = result.get('save') or {}
-                    row['card'] = {'place': save.get('place'),
+                    row['card'] = {'place': save.get('place'), 'chapter': save.get('chapter'),
                                    'facts': [{k: f.get(k) for k in ('id', 'label', 'value')}
                                              for f in (result.get('facts') or [])[:40]]}
                 else:

@@ -160,7 +160,11 @@ def dump(path: Union[Path, str]) -> Dict[str, Any]:
     ep_info = data["episodes"].get("by_number", {}).get(str(ep_num)) or {}
     ep_title = ep_info.get("title_ru")
 
-    ch_info = data["chapters"].get("by_key", {}).get(sub_key) or data["chapters"].get("by_subcontext_id", {}).get(sub_id) or {}
+    ch_info = data["chapters"].get("by_key", {}).get(sub_key)
+    if not ch_info:
+        # One subcontext id covers up to a dozen chapters of an episode; it names a chapter only when unique.
+        same_id = [c for c in data["chapters"].get("chapters") or [] if sub_id and c.get("subcontext_id") == sub_id]
+        ch_info = same_id[0] if len(same_id) == 1 else {}
     story_chapter = ch_info.get("title_ru")
 
     # Format place title from game data

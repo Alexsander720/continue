@@ -209,6 +209,8 @@ function installDesktopTidy() {
   function localIcon(raw) {
     if(typeof raw!=='string' || raw.length>131072)return '';
     if(/^data:image\/(?:png|jpeg|webp|svg\+xml);base64,[a-z0-9+/=]+$/i.test(raw))return raw;
+    // The Vite client (December 2026) keeps achievement icons in its own cache and serves them from the page's origin.
+    if(/^https:\/\/steamloopback\.host\/clientassets\/achievements\/[1-9]\d{0,9}\/[0-9a-f]{40}\.(?:jpe?g|png|webp)$/i.test(raw))return raw;
     return guard(()=>{
       const base=new URL(DATA),url=new URL(raw);
       return url.origin===base.origin && url.href.startsWith(base.href) && /^(?:icons|media|trophies|game_icons)\//.test(url.href.slice(base.href.length)) ? url.href : '';
@@ -627,7 +629,8 @@ function installDesktopTidy() {
   }
   function tick() {
     if(disposed || !enabled())return;
-    const next=guard(()=>[...(window.SteamUIStore?.WindowStore?.SteamUIWindows||[])].find(w=>w?.IsDesktopUIWindow?.()&&!w?.IsGamepadUIWindow?.()&&w.BrowserWindow?.document));
+    // A running game adds its overlay to this list, before the library: only the main window is ours.
+    const next=guard(()=>[...(window.SteamUIStore?.WindowStore?.SteamUIWindows||[])].find(w=>(w?.IsMainDesktopWindow?w.IsMainDesktopWindow():w?.IsDesktopUIWindow?.()&&!w?.IsGamepadUIWindow?.())&&w.BrowserWindow?.document));
     if(next!==target){
       detach();if(!next)return;target=next;doc=next.BrowserWindow.document;
       // A single throttled observer; our data attributes and style changes cannot trigger it.

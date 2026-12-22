@@ -508,3 +508,24 @@ def test_drive_filter_waits_for_a_late_steam_filter_store(browser):
     assert matches(page) == [False, True, True, True, False]
     assert page._errors == []
     page.close()
+
+
+# Steam lists a running game's overlay before its own library window, and both call themselves desktop windows.
+OVERLAY_FIRST = """() => {
+  const store=window.SteamUIStore.WindowStore, main=store.SteamUIWindows[0], frame=document.createElement('iframe');
+  document.body.append(frame);
+  main.IsMainDesktopWindow=()=>true;
+  const overlay={BrowserWindow:frame.contentWindow,IsDesktopUIWindow:()=>true,IsGamepadUIWindow:()=>false,IsMainDesktopWindow:()=>false};
+  store.SteamUIWindows=[overlay,main];
+}"""
+
+
+def test_filter_stays_in_the_library_while_a_game_overlay_exists(browser):
+    page = mount(browser)
+    page.locator('.continue-drv-shelf').wait_for()
+    page.evaluate(OVERLAY_FIRST)
+    page.wait_for_timeout(2500)
+    assert page.locator('.continue-drv-shelf').count() == 1
+    assert page.locator('.continue-drv-sidebar').count() == 1
+    assert page.evaluate("document.querySelector('iframe').contentDocument.querySelectorAll('[data-continue-drive-ui]').length") == 0
+    page.close()

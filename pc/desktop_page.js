@@ -74,14 +74,21 @@ function installDesktopPage() {
   }
   function factsFor(c) {
     // get_card already applies layout, per-field visibility, hidden IDs and maximum facts.
-    // The latest achievement is left to Steam's own achievements block on this page (owner prototype).
+    // What the save says comes first. Steam's play bar and achievements block show its count and the latest one on this
+    // same page (owner prototype), so the card has the count only when a reader has nothing of its own to say.
     const facts = [], u = c.universal || {}, display = c.display || {}, sections = c.layout_sections || {};
     const universal = !c.block?.title && !(c.facts || []).length;
     const native=guard(()=>window.appDetailsStore?.GetAchievements?.(appid));
     const nativeValid=Number(native?.nTotal)>0 && Number.isFinite(Number(native?.nAchieved));
     const got=nativeValid ? Number(native.nAchieved) : Number(u.achievements_unlocked);
     const total=nativeValid ? Number(native.nTotal) : Number(u.achievements_total);
-    if (display.achievements !== false && sections.achievements !== false && total>0 && (nativeValid || got>0)) {
+    const counted=total>0 && (nativeValid || got>0);
+    if (display.facts !== false) for (const fact of c.facts || []) {
+      if (!fact || (counted && fact.id === 'achievements')) continue;   // a reader's save-based count would repeat Steam's
+      if (fact.groups) for (const [index,group] of fact.groups.entries()) facts.push({id:(fact.id || 'group') + '.' + index,kind:'group',icon:fact.icon || 'book',label:group.label,people:group.people || []});
+      else if (fact.value != null || fact.people?.length) facts.push(fact);
+    }
+    if (counted && !facts.length && display.achievements !== false && sections.achievements !== false) {
       facts.push({id:'achievements',icon:c.ach_icon || 'trophy', label:t('achievements'),
         value:`${number(got,0)} / ${number(total,0)} · ${number(got*100/total,0)}%`});
     }
@@ -91,14 +98,6 @@ function installDesktopPage() {
     if (display.achievements !== false && sections.achievements !== false && c.trophies_summary?.total > 0) {
       const summary=c.trophies_summary;
       facts.push({id:'trophies',icon:'trophy',label:t('trophies_label'),value:`${number(summary.unlocked,0)} / ${number(summary.total,0)} · ${number(summary.unlocked*100/summary.total,0)}%`});
-    }
-    if (display.facts !== false) {
-      const steamAch=facts.some(f=>f.label===t('achievements'));   // Steam's count leads; a reader's save-based count would repeat it
-      for (const fact of c.facts || []) {
-        if (!fact || (steamAch && fact.id === 'achievements')) continue;
-        if (fact.groups) for (const [index,group] of fact.groups.entries()) facts.push({id:(fact.id || 'group') + '.' + index,kind:'group',icon:fact.icon || 'book',label:group.label,people:group.people || []});
-        else if (fact.value != null || fact.people?.length) facts.push(fact);
-      }
     }
     if (display.facts !== false && c.sh2_dossier) {
       // The SH2 reader already reports condition as a group; never show the same health twice.
@@ -1033,7 +1032,8 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
   }
   function tick() {
     if (disposed) return;
-    const next=guard(()=>[...(window.SteamUIStore?.WindowStore?.SteamUIWindows || [])].find(w=>w?.IsDesktopUIWindow?.() && !w?.IsGamepadUIWindow?.() && w.BrowserWindow?.document));
+    // A running game adds its overlay to this list, before the library: only the main window is ours.
+    const next=guard(()=>[...(window.SteamUIStore?.WindowStore?.SteamUIWindows || [])].find(w=>(w?.IsMainDesktopWindow ? w.IsMainDesktopWindow() : w?.IsDesktopUIWindow?.() && !w?.IsGamepadUIWindow?.()) && w.BrowserWindow?.document));
     if (next!==target) {
       detach();
       if (!next) return;

@@ -48,8 +48,9 @@ function installDesktopDriveFilter() {
     const s = pluginSettings || {};
     return Object.keys(s).length > 0 && s.desktop_page !== false && s.desktop_drive_filter !== false;
   };
+  // A running game adds its overlay to this list, before the library: only the main window is ours.
   const desktopWindow = () => guard(() => [...(window.SteamUIStore?.WindowStore?.SteamUIWindows || [])]
-    .find(w => w?.IsDesktopUIWindow?.() && !w?.IsGamepadUIWindow?.() && w.BrowserWindow?.document));
+    .find(w => (w?.IsMainDesktopWindow ? w.IsMainDesktopWindow() : w?.IsDesktopUIWindow?.() && !w?.IsGamepadUIWindow?.()) && w.BrowserWindow?.document));
   const desktopDoc = () => desktopWindow()?.BrowserWindow?.document || null;
   const driveList = () => {
     if (!cachedDrives) {

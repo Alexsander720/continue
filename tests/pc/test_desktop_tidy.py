@@ -521,6 +521,27 @@ def test_unknown_neighbors_and_empty_community_remain_native(browser, kind):
     page.close()
 
 
+def test_icons_from_steams_own_cache_load_without_the_bridge(browser):
+    """The Vite client gives icons as local URLs of the page's own origin; anything else there stays a placeholder."""
+    items = achievements(6, 3)
+    digest = 'a4' * 20
+    local = [f'https://steamloopback.host/clientassets/achievements/2651280/{digest}.{ext}' for ext in ('jpg', 'png')]
+    wrong = ['https://steamloopback.host/clientassets/achievements/2651280/../../index.html',
+             f'https://steamloopback.host.example/clientassets/achievements/2651280/{digest}.jpg',
+             f'https://steamloopback.host/clientassets/achievements/2651280/{digest}.svg',
+             f'https://steamloopback.host/routes/{digest}.jpg']
+    for item, url in zip(items, local + wrong):
+        item['strImage'] = url
+    page = mount(browser, achievements=items)
+    sources = page.evaluate("[...document.querySelectorAll('.continue-tidy-ach img,.continue-tidy-row img,"
+                            ".continue-tidy-latest img')].map(n=>n.getAttribute('src'))")
+    assert sources and set(local) & set(sources)
+    assert not set(wrong) & set(sources)
+    asked = {url for call in page.evaluate('window.__iconProxyCalls') for url in call[1]}
+    assert not set(local) & asked
+    page.close()
+
+
 def icon_backend():
     import threading
     from test_pc_bundle_playwright_e2e import _load_gamehub
@@ -1026,4 +1047,24 @@ def test_unrecognized_vite_build_keeps_steam_native(browser, lost):
     assert page.locator('[data-continue-tidy]').count() == 0 and page.locator('#dlc').is_visible()
     assert page.evaluate('window.__continueDesktopTidy.available') is False
     assert page._tidy_errors == []
+    page.close()
+
+
+# Steam lists a running game's overlay before its own library window, and both call themselves desktop windows.
+OVERLAY_FIRST = """() => {
+  const store=window.SteamUIStore.WindowStore, main=store.SteamUIWindows[0], frame=document.createElement('iframe');
+  document.body.append(frame);
+  main.IsMainDesktopWindow=()=>true;
+  const overlay={BrowserWindow:frame.contentWindow,IsDesktopUIWindow:()=>true,IsGamepadUIWindow:()=>false,IsMainDesktopWindow:()=>false};
+  store.SteamUIWindows=[overlay,main];
+}"""
+
+
+def test_layout_stays_in_the_library_while_a_game_overlay_exists(browser):
+    page = mount(browser)
+    page.locator('.continue-tidy-ach').wait_for()
+    page.evaluate(OVERLAY_FIRST)
+    page.wait_for_timeout(1700)  # two ticks
+    assert page.locator('.continue-tidy-ach').count() == 1
+    assert page.evaluate("document.querySelector('iframe').contentDocument.querySelectorAll('[class*=continue-tidy]').length") == 0
     page.close()

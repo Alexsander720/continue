@@ -24,22 +24,41 @@ def state_text(v):
 
 def split_place(text):
     """«Ванахейм - Джунгли - Отправиться в Муспельхейм» -> («Ванахейм - Джунгли», «Отправиться в Муспельхейм»):
-    режем по последнему тире, как сама игра подписывает сохранения."""
-    m = re.match(r"^(.*\S)\s+[-—–·]\s+(\S.*)$", str(text or ""))
+    режем по последнему тире, как сама игра подписывает сохранения. Неразрывный пробел перед тире — это
+    знак препинания внутри названия («Нарушать\u00a0— так вместе»), там не режем."""
+    m = re.match(r"^(.*\S) +[-—–·]\s+(\S.*)$", str(text or ""))
     return (m.group(1), m.group(2)) if m else (text, "")
 
 
-def block_from_save(save, state=None, last_known=None):
-    s = save or {}
-    if not s.get("place") or SAVE_SLOT_PLACE.match(s["place"]):
+def _proven(save, field):
+    """Недоказанное поле — не заголовок (как в хабе, задача 238); внутренняя подпись слота тоже."""
+    value = save.get(field)
+    if not value or field in (save.get("unproven") or ()) or SAVE_SLOT_PLACE.match(str(value)):
         return None
-    if "place" in (s.get("unproven") or ()):  # недоказанное место — не заголовок (как в хабе, задача 238)
+    return value
+
+
+def _same_line(a, b):
+    """Глава, уже названная в строке места (или наоборот), второй раз не пишется."""
+    a, b = clean(a).casefold(), clean(b).casefold()
+    return a in b or b in a
+
+
+def block_from_save(save, state=None, last_known=None):
+    """Заголовок — доказанное место; доказанная глава стоит под ним. Нет места (миссия без района,
+    пролог без точки сохранения) — заголовком становится сама глава."""
+    s = save or {}
+    place, chapter = _proven(s, "place"), _proven(s, "chapter")
+    if not place and not chapter:
         return None
     mine = float(s.get("observed_at") or 0)
     prior = float((last_known or {}).get("observed_at") or 0)
     if mine and prior and mine < prior:
         return None
-    title, sub = split_place(s["place"])
+    if place and chapter and not _same_line(place, chapter):
+        title, sub = place, chapter
+    else:
+        title, sub = split_place(place) if place else (chapter, "")
     detail = clean((s.get("progress") or {}).get("objective_desc")) or clean((state or {}).get("objective_detail"))
     return {"kicker": t("where_left_off"), "title": title, "sub": sub, "detail": detail,
             "observed_at": mine or None, "source": "save"}

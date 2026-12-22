@@ -25,6 +25,21 @@ const buttons=walk(vm.runInContext('HubAppButtons()',context)).filter(x=>x.props
 assert.equal(buttons.length,2);assert.ok(buttons.every(x=>typeof x.props.onActivate==='function'&&x.props.onActivate===x.props.onClick));
 context.summary={nAchieved:1,vecHighlight:[{strID:'A',strName:'Fixture',bAchieved:true,rtUnlocked:100}]};
 assert.equal(vm.runInContext('pcLatestAchievement(summary).name',context),'Fixture');
+// Steam's own picture: from its CDN before December 2026, from its local cache on the Vite client. Anything else is a trophy.
+const hash='a4'.repeat(20);
+for(const [image,own] of [
+  [`https://community.fastly.steamstatic.com/steamcommunity/public/images/apps/42/${hash}.jpg`,true],
+  [`https://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps/42/${hash}.jpg`,true],
+  [`https://steamloopback.host/clientassets/achievements/42/${hash}.jpg`,true],
+  [`https://steamloopback.host/routes/${hash}.jpg`,false],
+  [`https://steamloopback.host/clientassets/achievements/42/${hash}.svg`,false],
+  [`https://steamstatic.com.example/42/${hash}.jpg`,false],
+  [`http://steamloopback.host/clientassets/achievements/42/${hash}.jpg`,false],
+  [undefined,false],
+]) {
+  context.summary.vecHighlight[0].strImage=image;
+  assert.equal(vm.runInContext('pcLatestAchievement(summary).icon',context),own?'steamimg:'+image:'trophy',String(image));
+}
 context.summary.nAchieved=2;assert.equal(vm.runInContext('pcLatestAchievement(summary)',context),null);
 for(const lang of ['en','ru','uk']) {
   context.LANGUAGE=lang;

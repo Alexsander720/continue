@@ -3077,7 +3077,8 @@ function GameHubPanel({ appid }) {
     : "";
   if (universalKicker) block = { ...block, kicker: universalKicker };
 
-  // порядок = важность: достижения, факты сейва; для игр без ридера — живые иконные плитки из Steam
+  // порядок = важность: сначала то, что рассказал сейв, счётчик достижений Steam после него (узкий ряд прячет
+  // последние); для игр без ридера — живые иконные плитки из Steam
   const isUniversalCard = !block.title && !(card.facts || []).length;
   const maxUniversalFacts = Math.max(1, Math.min(4, Number(card.layout_max_facts) || 4));
   const facts = [];
@@ -3101,10 +3102,11 @@ function GameHubPanel({ appid }) {
   // The backend layout owns chip visibility, including playtime and custom text.
   if (card.trophies_summary?.total > 0 && card.layout_sections?.achievements !== false && card.display?.achievements !== false)
     facts.push({ kind: "trophies", summary: card.trophies_summary, appid, name });
-  // Steam's own achievement count already leads the row; a reader's save-based count would repeat the label.
+  // Steam's own achievement count is in the row; a reader's save-based count would repeat the label.
   const steamAchShown = facts.some(f => f.label === t("achievements"));
-  facts.push(...(card.facts || []).filter(f => !(steamAchShown && f?.id === "achievements")));
-  if (card.sh2_dossier) facts.push({ kind: "sh2_ecg", dossier: card.sh2_dossier });
+  const saved = (card.facts || []).filter(f => !(steamAchShown && f?.id === "achievements"));
+  if (card.sh2_dossier) saved.push({ kind: "sh2_ecg", dossier: card.sh2_dossier });
+  facts.unshift(...saved);
 
   // логотип, выбранный владельцем в Steam (SteamGridDB → customimages), важнее логотипа хаба
   const logo = logoFailed ? null : (steamLogo && steamLogo.includes("customimages") ? steamLogo
