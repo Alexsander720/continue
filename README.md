@@ -24,7 +24,7 @@ The regular desktop Steam game page shows your resume location and card facts, H
 
 Optional **Tidy game page** adds a full-row achievements card, an activity toolbar (all / only mine / friends) and collapsible news, community, DLC and review sections; it is off by default.
 
-Continue? turns every Steam game page on **Steam Deck** (Decky Loader) and **Windows/Linux Big Picture** into a live title screen: **37 built-in save readers** plus **Adaptive Auto-Theming**, **Universal Iconic Fact Cards** (offline achievements, next achievement progress, screenshots, Game Recording clips, resume notes, and Steam Input controls), **Non-Steam / emulator support with live local trophies**, and **encrypted PC ↔ Deck Wi-Fi sync** work across your entire library offline.
+Continue? turns every Steam game page on **Steam Deck** (Decky Loader) and **Windows/Linux Big Picture** into a live title screen: **37 built-in save readers** plus **Adaptive Auto-Theming**, **Universal Iconic Fact Cards** (offline achievements, next achievement progress, screenshots, Game Recording clips, and Steam Input controls), **Non-Steam / emulator support with live local trophies**, and **encrypted PC ↔ Deck Wi-Fi sync** work across your entire library offline.
 
 [Install on Steam Deck](docs/install-deck.md) · [Install on Windows PC](docs/install-pc.md) · [Linux Desktop (experimental)](docs/install-linux.md) · [Quick install](docs/quick-install.md) · [Latest release (`v0.3.0`)](https://github.com/Alexsander720/continue/releases/latest) · [Interactive site demo](https://alexsander720.github.io/continue/)
 
@@ -89,8 +89,8 @@ Steam tells you which game you own and when you last played. Continue? adds the 
 - An optional brightness bar and a setting that avoids duplicating the separate Brightness Bar plugin.
 - Daily release checks. Decky is given the release ZIP and its matching SHA-256; Continue? does not replace its own files directly.
 - **Collect a developer report** in the `…` menu. You see the complete sanitized JSON before saving the ZIP.
-- **Universal Steam Card, Resume Notes & Controls Reminder.** Works for every game in Steam — even without a dedicated save reader or when saves are encrypted. Shows offline last-played, total play time, **offline Steam achievements & latest unlocked milestone** (`appcache/stats/*.bin`), **Steam Game Recording timeline markers & clip thumbnail fallback**, and the last Steam screenshot — all read from local data, no network. Each game also gets a free-text story note and a controls / keybinds cheat-sheet stored only on your device.
-- **Portable PC ↔ Steam Deck profile sync** (`pc/sync_profile.py`). Export and timestamp-merge your Resume Notes, Controls Reminders, and per-game card layouts between PC and Steam Deck without ever touching game saves, SteamIDs, or local paths.
+- **Universal Steam Card.** Works for every game in Steam — even without a dedicated save reader or when saves are encrypted. Shows offline last-played, total play time, **offline Steam achievements & latest unlocked milestone** (`appcache/stats/*.bin`), **Steam Game Recording timeline markers & clip thumbnail fallback**, and the last Steam screenshot — all read from local data, no network. Nothing to write down or fill in.
+- **Portable PC ↔ Steam Deck profile sync** (`pc/sync_profile.py`). Export and timestamp-merge your per-game card layouts (and notes from earlier versions) between PC and Steam Deck without ever touching game saves, SteamIDs, or local paths.
 - **Non-Steam shortcuts and emulators.** The Universal Card covers Non-Steam library entries too: EmuDeck, Heroic, GOG, and other launchers work automatically — 32-bit unsigned AppIDs are supported.
 - **Quick Access save collection button.** One tap in Quick Access packs a save snapshot into a ZIP for game-reader community requests — no finder, no manual path copy.
 - **Verified 1-click PC self-updater** (`pc/self_update.py`). Downloads the release ZIP, verifies SHA-256, keeps a rollback copy, and replaces itself only on a clean match.
@@ -131,7 +131,7 @@ The plugin reads saves and never writes them. Its display is based on the last s
 
 The fields below come from the committed golden snapshots. Values that are absent in a fixture are not invented.
 
-Release `v0.3.0` ships **37 built-in save readers + opt-in TEKKEN 8 (Wavu) + Community JSON readers (with 6 starter 7-language templates) + Universal Adaptive Card for EVERY Steam game** (offline achievements, screenshots & clips, HLTB Story Pace, Resume Notes, per-game card field customization, offline Steam Input controls, live local trophies, encrypted Wi-Fi LAN sync, and an opt-in **PS5-style Seamless Launch Curtain** on Windows).
+Release `v0.3.0` ships **37 built-in save readers + opt-in TEKKEN 8 (Wavu) + Community JSON readers (with 6 starter 7-language templates) + Universal Adaptive Card for EVERY Steam game** (offline achievements, screenshots & clips, HLTB Story Pace, per-game card field customization, offline Steam Input controls, live local trophies, encrypted Wi-Fi LAN sync, and an opt-in **PS5-style Seamless Launch Curtain** on Windows).
 
 |   | Game | Proven fields shown by the golden snapshots |
 | :-: |---|---|

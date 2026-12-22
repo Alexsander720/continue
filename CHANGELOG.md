@@ -64,6 +64,7 @@ Major Steam Deck and Windows Big Picture release (`continue-deck-0.2.0.zip` and 
 
 ### Changed & Fixed
 
+- **No manual notes:** Continue? no longer offers to write a note or a controls reminder. Notes made in earlier versions are kept and can still be read, edited and removed.
 - **Card layers stay in place when the background changes on PC (`pc/bp_suffix.js`):** switching between a still image and a video could cut the dark shade off in the middle of the screen, because the layers shifted by one.
 - **Background packs can be updated and removed while they play (`plugin/py_modules/scene_packs.py`):** Windows keeps an open video locked for a few seconds, so Continue? now waits for the player and reports a busy pack instead of a damaged one.
 - **Tidy game page says when it is unavailable (`pc/bp_public_settings.js`):** on the current Steam version the switch is disabled with an explanation instead of silently doing nothing.

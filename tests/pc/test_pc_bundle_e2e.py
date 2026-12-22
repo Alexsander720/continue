@@ -248,7 +248,7 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
 (async () => {
   const flush = () => new Promise(r => setTimeout(r, 15));
 
-  // 3. NoteEditor PC E2E: initial "Add note" -> open editor (textarea without outline:none) -> Save -> sourceListeners([413150]) -> "Edit" + "Clear"
+  // 3. NoteEditor PC E2E: nothing offered without a note; an existing note -> "Edit" -> open editor (textarea without outline:none) -> Save -> sourceListeners([413150]) -> "Edit" + "Clear"
   const listenerEvents = [];
   const listener = id => listenerEvents.push(id);
   E.sourceListeners.add(listener);
@@ -269,11 +269,20 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   let tree = renderTree(E.NoteEditor, { appid: 413150, pcStyle: true, text: k => E.PC_SETTINGS_TEXT.en[k] || k });
   let btns = findAll(tree, n => n.props?.role === 'button');
   const initialLabels = btns.map(textOf);
-  if (JSON.stringify(initialLabels) !== JSON.stringify(['Add note'])) {
-    throw new Error('Expected initial ["Add note"], got ' + JSON.stringify(initialLabels));
+  if (initialLabels.length) throw new Error('A new note must never be offered, got ' + JSON.stringify(initialLabels));
+  unmountHooks();
+
+  storedNote = { note: 'Boss 2', controls: '', updated_at: 1600000000 };
+  resetHooks();
+  renderTree(E.NoteEditor, { appid: 413150, pcStyle: true, text: k => E.PC_SETTINGS_TEXT.en[k] || k });
+  await flush();
+  tree = renderTree(E.NoteEditor, { appid: 413150, pcStyle: true, text: k => E.PC_SETTINGS_TEXT.en[k] || k });
+  btns = findAll(tree, n => n.props?.role === 'button');
+  if (JSON.stringify(btns.map(textOf)) !== JSON.stringify(['Edit', 'Clear'])) {
+    throw new Error('Expected ["Edit","Clear"] for an existing note, got ' + JSON.stringify(btns.map(textOf)));
   }
 
-  // Click "Add note" -> enters editing mode with two textareas wrapped in DFL.Focusable and NO inline outline:none/background
+  // Click "Edit" -> enters editing mode with two textareas wrapped in DFL.Focusable and NO inline outline:none/background
   btns[0].props.onClick();
   tree = renderTree(E.NoteEditor, { appid: 413150, pcStyle: true, text: k => E.PC_SETTINGS_TEXT.en[k] || k });
   const taWraps = findAll(tree, n => n.type === sandbox.window.DFL.Focusable && n.props?.className === 'cps-ta-wrap');

@@ -7,7 +7,7 @@
 1. Download [`continue-deck-0.3.0.zip`](https://github.com/Alexsander720/continue/releases/download/v0.3.0/continue-deck-0.3.0.zip) from [Release v0.3.0](https://github.com/Alexsander720/continue/releases/latest) (do not unpack).
 2. Press `…` on your Steam Deck and navigate to **Decky → Settings → Developer → Install from URL/ZIP**.
 3. Choose the downloaded ZIP file and confirm installation.
-4. Open any game page in your Steam library — Continue? works out of the box (37 built-in save readers + Adaptive Cards, offline achievements, screenshots, clips & resume notes for every game)!
+4. Open any game page in your Steam library — Continue? works out of the box (37 built-in save readers + Adaptive Cards, offline achievements, screenshots & clips for every game)!
 
 Full Steam Deck guide: [install-deck.md](install-deck.md).
 

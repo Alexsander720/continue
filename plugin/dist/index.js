@@ -4319,7 +4319,8 @@ function NoteEditor({ appid: explicitAppid = null, pcStyle = false, text = t } =
     sourceListeners.add(onSource);
     return () => { mounted.current = false; alive = false; sourceListeners.delete(onSource); };
   }, [targetAppid]);
-  if (!targetAppid || entry === undefined) return null;
+  // Continue? never asks the player to write anything down; notes made in earlier versions stay readable, editable and removable.
+  if (!targetAppid || entry === undefined || !(editing || entry.note || entry.controls)) return null;
   const note = entry.note || "";
   const controls = entry.controls || "";
   const textareaStyle = { width: "100%", background: "rgba(255,255,255,.08)", color: "#e8edf3", border: "1px solid #4a6070",
