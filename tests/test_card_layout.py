@@ -7,12 +7,14 @@ import io
 import json
 from pathlib import Path
 import re
+import sys
 import tempfile
 import types
 import unittest
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'plugin/py_modules'))  # get_card imports card_layout by name
 
 
 def load(name, path):
@@ -185,7 +187,7 @@ class CardLayoutTests(unittest.TestCase):
 
     def test_deck_rpc_and_card_integration(self):
         env = {'card_layout': cl, 'DATA': str(self.root), 'asyncio': asyncio,
-               'ui_i18n': types.SimpleNamespace(translate_card=lambda c: c),
+               'ui_i18n': types.SimpleNamespace(translate_card=lambda c: c, lang=lambda: 'en'),
                'deck_saves': types.SimpleNamespace(READERS={}), 'hubcard': None,
                'scene_packs': types.SimpleNamespace(media=lambda *a: [])}
         cls = methods('plugin/main.py', 'Plugin', {'get_card', 'get_card_layout', 'set_card_layout', 'reset_card_layout', '_valid_setting'}, env)

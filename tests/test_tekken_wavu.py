@@ -368,6 +368,7 @@ class WavuTests(unittest.TestCase):
                '_settings_io_lock': threading.RLock(),
                '_read_json': lambda p: json.loads(Path(p).read_text(encoding='utf-8')),
                'deck_saves': types.SimpleNamespace(READERS={}),
+               'scene_packs': types.SimpleNamespace(media=lambda *a: []),
                'hubcard': types.SimpleNamespace(block_from_save=lambda s: {'title': s['place']})}
         exec(compile(ast.Module(body=[cls], type_ignores=[]), 'shipped card wiring', 'exec'), env)
         plugin = env['Plugin']()
