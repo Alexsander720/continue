@@ -371,3 +371,11 @@ def test_pc_and_deck_media_policies_share_the_steam_build():
         start = text.index('    def build_steam')
         return text[start:text.index('\n    def ', start + 10)]
     assert build_steam('pc/public_media_policy.py') == build_steam('plugin/py_modules/public_media_policy.py')
+
+
+def test_shipped_policy_copies_are_identical():
+    # The PC service puts both folders on sys.path, so whichever copy is imported first must behave the same.
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    a, b = (root / p for p in ('pc/public_media_policy.py', 'plugin/py_modules/public_media_policy.py'))
+    assert a.read_bytes() == b.read_bytes()

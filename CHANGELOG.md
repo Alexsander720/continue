@@ -64,6 +64,7 @@ Major Steam Deck and Windows Big Picture release (`continue-deck-0.2.0.zip` and 
 
 ### Changed & Fixed
 
+- **One media policy for both themes on PC (`plugin/py_modules/public_media_policy.py`):** the shared copy had fallen behind the PC one, so with the owner theme a failed trailer download could pause for a week and a lowered or 64 GB cache limit was not applied straight away. Both copies are identical again, and a test keeps them that way.
 - **Game Card Meta Row, Active Steam Account & SD-Card Save Discovery (`plugin/dist/index.js`, `plugin/py_modules/steam_local_facts.py`, `plugin/py_modules/session_delta.py`, `plugin/py_modules/ddsaves/_common.py`, `plugin/py_modules/ddsaves/undertale.py`, `plugin/py_modules/reader_sandbox.py`):**
   - Prefer Steam's live active-account overview (`rt_last_time_played`, `rt_last_time_locally_played`, `minutes_playtime_forever`) on the game card, and select the active Steam account from `config/loginusers.vdf` (`MostRecent="1"`) with fallback to the greatest `LastPlayed` instead of returning the first account in `userdata/`.
   - Remove last-played, playtime and "Back after N days" labels from the card meta row: Steam's own bottom row already shows the launch date and playtime.

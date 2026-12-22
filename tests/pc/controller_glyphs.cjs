@@ -39,7 +39,7 @@ for(const lang of ['en','ru','uk']){
 }
 // Render the actual settings component, preserving its 32px preview sizing.
 const walk=x=>Array.isArray(x)?x.flatMap(walk):x?.props?[x,...walk(x.props.children)]:[];
-let selected='xbox',index=0;c.LANGUAGE='en';c.useLanguage=()=>{};c.useEffect=()=>{};c.useRef=()=>({current:true});
+let selected='xbox',index=0;c.LANGUAGE='en';c.useLanguage=()=>{};c.useViewing=()=>{};c.sceneOptions=()=>[];c.useEffect=()=>{};c.useRef=()=>({current:true});
 c.currentAppId=()=>42;c.window={appStore:{GetAppOverviewByAppID:()=>({display_name:'Fixture'})}};c.startupMovieOn=()=>false;c.setStartupMovie=()=>{};c.openThemes=()=>{};c.t=k=>k;c.psSection=()=> 'appearance';
 c.useState=()=>{const values=['appearance','global',{pc_glyphs:selected},{global:{},effective:{}},[],null,[],null,'',false,null,false];return [values[index++],()=>{}];};
 for(const family of Object.keys(glyphs)){

@@ -186,7 +186,8 @@ class CardLayoutTests(unittest.TestCase):
     def test_deck_rpc_and_card_integration(self):
         env = {'card_layout': cl, 'DATA': str(self.root), 'asyncio': asyncio,
                'ui_i18n': types.SimpleNamespace(translate_card=lambda c: c),
-               'deck_saves': types.SimpleNamespace(READERS={}), 'hubcard': None}
+               'deck_saves': types.SimpleNamespace(READERS={}), 'hubcard': None,
+               'scene_packs': types.SimpleNamespace(media=lambda *a: [])}
         cls = methods('plugin/main.py', 'Plugin', {'get_card', 'get_card_layout', 'set_card_layout', 'reset_card_layout', '_valid_setting'}, env)
         plugin = cls()
         async def settings():
