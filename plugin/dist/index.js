@@ -5368,7 +5368,7 @@ var index = DFL.definePlugin(() => {
     if (s?.hub_music !== false) applyHubMusic().then(n => n && log(`hub themes enabled: ${n}`));
   }).catch(e => log("settings", e));
   return {
-    title: h("div", { className: DFL.staticClasses.Title }, "Continue?"),
+    title: h("div", { className: DFL.staticClasses?.Title }, "Continue?"),
     content: h(QamContent),
     icon: h(HubIcon),
     onDismount() {
