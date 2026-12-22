@@ -6,7 +6,7 @@
 
 ## Before you install
 
-- Install a current Decky Loader using its official instructions.
+- Install a current Decky Loader using its official instructions. Checked on SteamOS 3.9.8 with Decky Loader 4.0.0 and the December 2026 Steam client; on that client Decky 4 is the one to use.
 - Download `continue-deck-<version>.zip` from the [latest release](https://github.com/Alexsander720/continue/releases/latest). `<version>` is the version shown on that release page. Do not unpack it.
 - The release also contains `continue-deck-<version>.zip.sha256`. Decky receives the same SHA-256 through Continue?'s update check; a release without a matching checksum is not offered as an update.
 - Keep a supported game's save available locally if you want to test save reading. Continue? only reads it.

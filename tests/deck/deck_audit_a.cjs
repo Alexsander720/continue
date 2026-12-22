@@ -37,9 +37,11 @@ function find(tree, pred) {
 }
 const button = (o, label) => find(o.tree, x => x.children?.[0] === label && typeof x.props?.onClick === 'function');
 function context(extra = {}) {
-  return vm.createContext({console, Promise, Map, Set, Math, Number, JSON, Error, Date, setTimeout, clearTimeout,
+  const c = vm.createContext({console, Promise, Map, Set, Math, Number, JSON, Error, Date, setTimeout, clearTimeout,
     useRef, useState, useEffect, h, React:{Fragment:'Fragment'}, DFL:new Proxy({}, {get:(_, k) => k}),
     t:(k, ...args) => [k, ...args].join('|'), useLanguage:noop, log:noop, sourceListeners:new Set(), ...extra});
+  vm.runInContext(section('function rowButton(', 'function CardLayoutEditor('), c);   // buttons and folds shared by every section
+  return c;
 }
 async function noteRace() {
   for (const action of ['save', 'clear']) for (const reply of ['ok', 'error', 'reject']) for (const returnToA of [false, true]) {
