@@ -990,20 +990,19 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   if (noteSourceNotified !== 1) {
     throw new Error('NoteEditor.clear did not notify sourceListeners: ' + noteSourceNotified);
   }
-  // 15b: Add -> Save -> Edit -> erase text -> Save (empty save must close editor cleanly with 0 alerts)
-  const addNoteBtn15 = findAll(neTree, n => n.props?.role === 'button' && textOf(n) === E.PC_SETTINGS_TEXT.en.note_add)[0];
-  if (!addNoteBtn15) throw new Error('NoteEditor Add button not found after clear');
-  addNoteBtn15.props.onClick();
-  neTree = renderTree(E.NoteEditor, { appid: 367520, pcStyle: true, text: E.psText });
-  let neAreas15 = findAll(neTree, n => n.type === 'textarea');
-  neAreas15[0].props.onChange({ target: { value: 'Temp note' } });
-  neTree = renderTree(E.NoteEditor, { appid: 367520, pcStyle: true, text: E.psText });
-  await findAll(neTree, n => n.props?.role === 'button' && textOf(n) === E.PC_SETTINGS_TEXT.en.note_save)[0].props.onClick();
-  await flush();
-  neTree = renderTree(E.NoteEditor, { appid: 367520, pcStyle: true, text: E.psText });
+  // 15b: nothing offers a new note after clearing; an existing one -> Edit -> erase text -> Save closes the editor with 0 alerts
+  if (findAll(neTree, n => n.props?.role === 'button').length !== 0) throw new Error('NoteEditor offered a new note after clear');
+  const reopenNote = async () => {
+    liveEntry = { note: 'Temp note', controls: '', updated_at: 1700000002 };
+    unmountHooks(); resetHooks();
+    renderTree(E.NoteEditor, { appid: 367520, pcStyle: true, text: E.psText });
+    await flush();
+    neTree = renderTree(E.NoteEditor, { appid: 367520, pcStyle: true, text: E.psText });
+  };
+  await reopenNote();
   findAll(neTree, n => n.props?.role === 'button' && textOf(n) === E.PC_SETTINGS_TEXT.en.note_edit)[0].props.onClick();
   neTree = renderTree(E.NoteEditor, { appid: 367520, pcStyle: true, text: E.psText });
-  neAreas15 = findAll(neTree, n => n.type === 'textarea');
+  let neAreas15 = findAll(neTree, n => n.type === 'textarea');
   neAreas15[0].props.onChange({ target: { value: '' } });
   neAreas15[1].props.onChange({ target: { value: '' } });
   neTree = renderTree(E.NoteEditor, { appid: 367520, pcStyle: true, text: E.psText });
@@ -1019,7 +1018,8 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   // 15c: Simulated write failure ({error:'write_failed'}) must keep editor open, preserve draft, show alert, skip sourceListeners
   const notifiedBeforeFail = noteSourceNotified;
   failWriteMode = 'err';
-  findAll(neTree, n => n.props?.role === 'button' && textOf(n) === E.PC_SETTINGS_TEXT.en.note_add)[0].props.onClick();
+  await reopenNote();
+  findAll(neTree, n => n.props?.role === 'button' && textOf(n) === E.PC_SETTINGS_TEXT.en.note_edit)[0].props.onClick();
   neTree = renderTree(E.NoteEditor, { appid: 367520, pcStyle: true, text: E.psText });
   const noteAreas = findAll(neTree, n => n.type === 'textarea');
   if (noteAreas.length !== 2) throw new Error('Expected 2 textareas in NoteEditor, got ' + noteAreas.length);
