@@ -229,7 +229,7 @@ async function resolvePcMediaJob(result,alive=()=>true,appid=null) {
   return {ok:false,deferred:alive()?'timeout':'superseded'};
 }
 function PcSettings({closeModal, initialSection='start', initialScope='global'}) {
-  useLanguage();
+  useLanguage(); useViewing();
   const appid = currentAppId();
   const name = appid ? window.appStore?.GetAppOverviewByAppID?.(appid)?.display_name || String(appid) : '';
   const [section,setSection]=useState(initialSection),[scope,setScope]=useState(initialScope);
@@ -293,7 +293,7 @@ function PcSettings({closeModal, initialSection='start', initialScope='global'})
     choices(psText('quality'),s.media_quality||1080,[[720,'720p'],[1080,'1080p'],[2160,'4K']],v=>update('media_quality',v),psText('quality_detail')),
     choices(psText('cache'),s.disk_limit_gb||2,[2,4,8,16,64].map(v=>[v,v+' '+psText('gb')]),v=>update('disk_limit_gb',v),psText('cache_detail')),
     toggle(psText('fallback'),!!s.media_fallback&&!!s.youtube_consent,v=>v&&!s.youtube_consent?setConsent('video'):update('media_fallback',v),psText('fallback_detail')),
-    appid?h(React.Fragment,null,h('h3',null,name),choices(psText('mode'),s.game_bg?.[appid]||'auto',[['auto',psText('automatic')],['image',psText('still')],['steam',psText('native')]],v=>run(async()=>{const res=await call('set_game_bg',appid,v);if(!res)throw new Error(psText('error'));bgListeners.forEach(f=>f(appid,v));})),mediaState('background'),B(psText('request'),()=>run(async()=>{const r=await refreshMediaLatest(appid,name,null,()=>mounted.current);sourceListeners.forEach(f=>f(appid));return r;}))):null,
+    appid?h(React.Fragment,null,h('h3',null,name),choices(psText('mode'),viewing?.appid===appid?viewing.mode:s.game_bg?.[appid]||'auto',[['auto',psText('automatic')],['image',psText('still')],...sceneOptions(viewing?.appid===appid?viewing.media:null).map(o=>[o.data,o.label]),['steam',psText('native')]],v=>run(async()=>{const res=await call('set_game_bg',appid,v);if(!res)throw new Error(psText('error'));bgListeners.forEach(f=>f(appid,v));})),h(ScenePacks,{appid,media:viewing?.appid===appid?viewing.media:null}),mediaState('background'),B(psText('request'),()=>run(async()=>{const r=await refreshMediaLatest(appid,name,null,()=>mounted.current);sourceListeners.forEach(f=>f(appid));return r;}))):null,
     h('div',{className:'cps-row'},h('div',{className:'cps-label'},psText('storage')+': '+Math.round((status?.bytes||0)/1048576)+' MB'),B(psText('clear'),()=>run(async()=>{const r=await call('clear_media_cache');homeLiveRefresh();sourceListeners.forEach(f=>f(appid));return r;}))));
   else if(section==='music')content=h(React.Fragment,null,h('h2',null,psText('music')),note(psText('music_detail')),
     !s.theme_music_consent?B(psText('enable_music'),()=>setConsent('music'),{primary:true}):h(React.Fragment,null,

@@ -308,6 +308,12 @@ function PcFieldPanel(props) {
   },[id,signature]);
   return filtered;
 }
+const BP_DIALOG_CSS = `.cb-options{width:min(445px,74vw);color:#f4f8ff;padding:12px 18px}
+.cb-options h2{font-size:22px;font-weight:500;margin:0 0 14px}.cb-list{max-height:54vh;overflow:auto;scrollbar-width:thin}
+.cb-field{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;margin-bottom:4px;background:#ffffff10;border-radius:4px;font-size:17px;cursor:pointer}
+.cb-field.gpfocus,.cb-field:hover,.cb-field:focus{color:#102233;background:#dae9f6}
+.cb-field span{display:grid;place-items:center;width:18px;height:18px;border:1px solid currentColor;border-radius:3px;line-height:1;flex:none}
+.cb-field[aria-checked=true] span{background:#80c7f6;color:#102233;border-color:transparent}`;
 function BpFieldDialog({appid,closeModal}) {
   const id = String(appid), text = bpFieldText();
   useBpChanges(id);
@@ -330,12 +336,7 @@ function BpFieldDialog({appid,closeModal}) {
   },label,checked == null ? null : h('span',{'aria-hidden':true},checked ? '✓' : ''));
   return h(DFL.ModalRoot,{closeModal,onCancel:closeModal,bAllowFullSize:true},
     h(DFL.Focusable,{className:'cb-options','flow-children':'column'},
-      h('style',null,`.cb-options{width:min(445px,74vw);color:#f4f8ff;padding:12px 18px}
-.cb-options h2{font-size:22px;font-weight:500;margin:0 0 14px}.cb-list{max-height:54vh;overflow:auto;scrollbar-width:thin}
-.cb-field{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;margin-bottom:4px;background:#ffffff10;border-radius:4px;font-size:17px;cursor:pointer}
-.cb-field.gpfocus,.cb-field:hover,.cb-field:focus{color:#102233;background:#dae9f6}
-.cb-field span{display:grid;place-items:center;width:18px;height:18px;border:1px solid currentColor;border-radius:3px;line-height:1;flex:none}
-.cb-field[aria-checked=true] span{background:#80c7f6;color:#102233;border-color:transparent}`),
+      h('style',null,BP_DIALOG_CSS),
       h('h2',null,text[0]),
       h(DFL.Focusable,{className:'cb-list','flow-children':'column'},
         ...fields.map(({key,label,initial}) => {
@@ -361,10 +362,65 @@ function BpFieldButton({appid}) {
       h('path',{d:'M3 7h4m5 0h9M3 17h9m5 0h4M12 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M17 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',style:{fill:'none'}})));
 }
 
+// Scene button: only for a game whose installed pack offers a real choice.
+function BpSceneDialog({appid,closeModal}) {
+  const v = useViewing(), options = v?.appid === appid ? bpSceneChoices(v.media) : [];
+  return h(DFL.ModalRoot,{closeModal,onCancel:closeModal,bAllowFullSize:true},
+    h(DFL.Focusable,{className:'cb-options','flow-children':'column'},
+      h('style',null,BP_DIALOG_CSS),h('h2',null,t('scene_change')),
+      h(DFL.Focusable,{className:'cb-list','flow-children':'column'},options.map(({data,label}) => {
+        const pick = () => bpPickScene(appid,data);
+        return h(DFL.Focusable,{key:data,className:'cb-field',role:'radio','aria-checked':v.mode === data,onClick:pick,onActivate:pick,
+          onGamepadFocus:e => e?.currentTarget?.scrollIntoView?.({block:'nearest'})},label,h('span',{'aria-hidden':true},v.mode === data ? '✓' : ''));
+      }))));
+}
+const bpSceneChoices = media => {
+  const scenes = sceneOptions(media);
+  return scenes.length ? [{data:'auto',label:BG_LABELS.auto.label},...scenes] : [];
+};
+let bpScenePickAt = 0;
+function bpPickScene(appid,mode) {   // one pad press can arrive as both click and activate
+  if (Date.now()-bpScenePickAt < 250) return;
+  bpScenePickAt = Date.now();
+  setGameBackground(appid,mode);
+}
+function BpSceneButton({appid}) {
+  useLanguage();
+  const v = useViewing(), id = Number(appid);
+  const scenes = v?.appid === id ? sceneOptions(v.media) : [];
+  const ready = scenes.length > 1;
+  useEffect(() => {
+    const win = bpGamepadWindow()?.BrowserWindow;
+    if (!ready || !win) return;
+    const key = e => {   // Vite-based Steam swallows keydown in gamepad mode, so listen for the release
+      if (e.key !== 'F8' || e.altKey || e.ctrlKey || e.shiftKey || e.metaKey || uiBusy(win.document) || viewing?.appid !== id) return;
+      if (/^(input|textarea|select)$/i.test(e.target?.tagName || '')) return;
+      const list = sceneOptions(viewing.media);
+      if (!list.length) return;
+      e.preventDefault();
+      bpPickScene(id,list[(list.findIndex(o => o.data === viewing.mode)+1) % list.length].data);
+    };
+    win.addEventListener('keyup',key,true);
+    return () => win.removeEventListener('keyup',key,true);
+  },[id,ready]);
+  if (!ready || !DFL.showModalRaw || !DFL.ModalRoot) return null;
+  const title = t('scene_change') + ' (F8)';
+  const open = () => {
+    const win = bpGamepadWindow();
+    if (!win || Date.now()-bpFieldOpenAt < 400) return;
+    bpFieldOpenAt = Date.now();
+    DFL.showModalRaw(h(BpSceneDialog,{appid:id}),win.BrowserWindow,title,{strTitle:title},undefined,{bHideActions:false},win.m_ModalManager);
+  };
+  return h(DFL.Focusable,{className:DFL.playSectionClasses?.MenuButton || '',role:'button',title,'aria-label':title,
+      onClick:open,onActivate:open,style:{marginRight:'10px',display:'flex',alignItems:'center',justifyContent:'center'}},
+    h('svg',{viewBox:'0 0 24 24','aria-hidden':true,stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round',style:{width:'25px',height:'25px',fill:'none'}},
+      h('path',{d:'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5M17.5 9a1.3 1.3 0 1 1-2.6 0 1.3 1.3 0 1 1 2.6 0',style:{fill:'none'}})));
+}
+
 const __sharedButtons = HubAppButtons;
 HubAppButtons = function () {
   const cls = DFL.playSectionClasses?.MenuButton || '';
-  return h(React.Fragment, null, h(__sharedButtons), h(BpFieldButton,{appid:currentAppId()}), h(F, { className: cls, role: 'button', 'aria-label': 'Continue?',
+  return h(React.Fragment, null, h(__sharedButtons), h(BpSceneButton,{appid:currentAppId()}), h(BpFieldButton,{appid:currentAppId()}), h(F, { className: cls, role: 'button', 'aria-label': 'Continue?',
     onActivate: openPcSettings, onClick: openPcSettings }, h('span', { style: { fontSize: 23 } }, '…')));
 };
 

@@ -1174,6 +1174,13 @@ Object.assign(I18N["de"], {trophy_alerts_title:"Trophäen & Erfolge (Non-Steam /
 Object.assign(I18N["es"], {trophy_alerts_title:"Trofeos y logros (Non-Steam / emuladores)",trophy_toast_enabled:"Alertas de trofeos en juego",trophy_sound_enabled:"Sonido de trofeo (sonido de Steam)",trophy_test_btn:"Probar alerta",trophy_test_sent:"Alerta de prueba enviada",trophy_alerts_disabled_msg:"Las alertas de trofeos están desactivadas",ra_toggle_label:"RetroAchievements (opcional)",ra_user_label:"Usuario de RetroAchievements",ra_key_label:"Clave API web de RetroAchievements",ra_saved_msg:"Credenciales de RetroAchievements guardadas",ra_err_msg:"Comprueba el usuario y la clave API"});
 Object.assign(I18N["pt-br"], {trophy_alerts_title:"Troféus e conquistas (Non-Steam / emuladores)",trophy_toast_enabled:"Alertas de troféu no jogo",trophy_sound_enabled:"Som de troféu (som do Steam)",trophy_test_btn:"Testar alerta",trophy_test_sent:"Alerta de teste enviado",trophy_alerts_disabled_msg:"Alertas de troféu estão desativados",ra_toggle_label:"RetroAchievements (opcional)",ra_user_label:"Usuário do RetroAchievements",ra_key_label:"Chave API Web do RetroAchievements",ra_saved_msg:"Credenciais do RetroAchievements salvas",ra_err_msg:"Verifique usuário e chave API"});
 Object.assign(I18N["zh-cn"], {trophy_alerts_title:"奖杯与成就（非 Steam / 模拟器）",trophy_toast_enabled:"游戏内奖杯弹窗提醒",trophy_sound_enabled:"奖杯解锁提示音（Steam 原声）",trophy_test_btn:"测试奖杯提醒",trophy_test_sent:"已发送测试奖杯提醒",trophy_alerts_disabled_msg:"游戏内奖杯提醒已关闭",ra_toggle_label:"RetroAchievements（可选开启）",ra_user_label:"RetroAchievements 用户名",ra_key_label:"RetroAchievements Web API 密钥",ra_saved_msg:"RetroAchievements 凭据已保存",ra_err_msg:"请检查用户名和 API 密钥"});
+Object.assign(I18N["en"], {"scene_auto": "{0}: by time of day", "scene_import": "Import background pack (ZIP)", "scene_import_ok": "Background pack installed.", "scene_not_found": "Put continue-scene-….zip for this game in Downloads first.", "scene_damaged": "This background pack is damaged or not supported.", "scene_no_space": "Not enough free space for this background pack.", "scene_copying": "Still copying. The background will appear when it finishes.", "scene_remove": "Remove pack: {0}", "scene_remove_confirm": "Press again to remove: {0}", "scene_busy": "Close the video using this pack and try again.", "scene_change": "Change background"});
+Object.assign(I18N["ru"], {"scene_auto": "{0}: по времени суток", "scene_import": "Импортировать набор фонов (ZIP)", "scene_import_ok": "Набор фонов установлен.", "scene_not_found": "Сначала положите continue-scene-….zip для этой игры в «Загрузки».", "scene_damaged": "Набор фонов повреждён или не поддерживается.", "scene_no_space": "Не хватает свободного места для набора фонов.", "scene_copying": "Копирование ещё идёт. Фон появится, когда оно закончится.", "scene_remove": "Удалить набор: {0}", "scene_remove_confirm": "Нажмите ещё раз, чтобы удалить: {0}", "scene_busy": "Набор сейчас используется. Смените фон и повторите.", "scene_change": "Сменить фон"});
+Object.assign(I18N["uk"], {"scene_auto": "{0}: за часом доби", "scene_import": "Імпортувати набір фонів (ZIP)", "scene_import_ok": "Набір фонів установлено.", "scene_not_found": "Спочатку покладіть continue-scene-….zip для цієї гри в «Завантаження».", "scene_damaged": "Набір фонів пошкоджений або не підтримується.", "scene_no_space": "Не вистачає вільного місця для набору фонів.", "scene_copying": "Копіювання ще триває. Тло з’явиться, коли воно завершиться.", "scene_remove": "Видалити набір: {0}", "scene_remove_confirm": "Натисніть ще раз, щоб видалити: {0}", "scene_busy": "Набір зараз використовується. Змініть тло й повторіть.", "scene_change": "Змінити тло"});
+Object.assign(I18N["de"], {"scene_auto": "{0}: nach Tageszeit", "scene_import": "Hintergrundpaket importieren (ZIP)", "scene_import_ok": "Hintergrundpaket installiert.", "scene_not_found": "Lege zuerst continue-scene-….zip für dieses Spiel in „Downloads“ ab.", "scene_damaged": "Dieses Hintergrundpaket ist beschädigt oder wird nicht unterstützt.", "scene_no_space": "Nicht genug freier Speicher für dieses Hintergrundpaket.", "scene_copying": "Der Kopiervorgang läuft noch. Der Hintergrund erscheint danach.", "scene_remove": "Paket entfernen: {0}", "scene_remove_confirm": "Zum Entfernen erneut drücken: {0}", "scene_busy": "Das Paket wird gerade verwendet. Wechsle den Hintergrund und versuche es erneut.", "scene_change": "Hintergrund wechseln"});
+Object.assign(I18N["es"], {"scene_auto": "{0}: según la hora del día", "scene_import": "Importar paquete de fondos (ZIP)", "scene_import_ok": "Paquete de fondos instalado.", "scene_not_found": "Primero coloca continue-scene-….zip de este juego en Descargas.", "scene_damaged": "Este paquete de fondos está dañado o no es compatible.", "scene_no_space": "No hay espacio libre suficiente para este paquete de fondos.", "scene_copying": "La copia sigue en curso. El fondo aparecerá al terminar.", "scene_remove": "Eliminar paquete: {0}", "scene_remove_confirm": "Pulsa otra vez para eliminar: {0}", "scene_busy": "El paquete está en uso. Cambia el fondo e inténtalo de nuevo.", "scene_change": "Cambiar fondo"});
+Object.assign(I18N["pt-br"], {"scene_auto": "{0}: conforme a hora do dia", "scene_import": "Importar pacote de fundos (ZIP)", "scene_import_ok": "Pacote de fundos instalado.", "scene_not_found": "Primeiro coloque continue-scene-….zip deste jogo em Downloads.", "scene_damaged": "Este pacote de fundos está danificado ou não é compatível.", "scene_no_space": "Não há espaço livre suficiente para este pacote de fundos.", "scene_copying": "A cópia ainda está em andamento. O fundo aparecerá ao terminar.", "scene_remove": "Remover pacote: {0}", "scene_remove_confirm": "Pressione novamente para remover: {0}", "scene_busy": "O pacote está em uso. Troque o fundo e tente novamente.", "scene_change": "Trocar fundo"});
+Object.assign(I18N["zh-cn"], {"scene_auto": "{0}：随时间变化", "scene_import": "导入背景包（ZIP）", "scene_import_ok": "背景包已安装。", "scene_not_found": "请先将此游戏的 continue-scene-….zip 放入“下载”文件夹。", "scene_damaged": "此背景包已损坏或不受支持。", "scene_no_space": "可用空间不足，无法安装此背景包。", "scene_copying": "仍在复制，完成后会显示背景。", "scene_remove": "移除背景包：{0}", "scene_remove_confirm": "再按一次以移除：{0}", "scene_busy": "背景包正在使用，请更换背景后重试。", "scene_change": "更换背景"});
 Object.assign(I18N["en"], {non_steam_link_title:"Non-Steam & Emulator Link",non_steam_emu_label:"Emulator",non_steam_emu_auto:"Auto / Built-in reader",non_steam_emu_custom:"Custom Emulator",non_steam_custom_dirs_label:"Custom save folder (absolute path)",non_steam_custom_add_btn:"Add save folder",non_steam_custom_clear_btn:"Clear custom folders",non_steam_custom_dirs_empty:"No custom save folders configured",non_steam_custom_dirs_err:"Folder must exist and be an absolute path",non_steam_custom_dirs_limit:"Folder limit reached (max 16)",non_steam_custom_added_msg:"Save folder added",non_steam_custom_cleared_msg:"Custom save folders cleared",non_steam_tid_label:"TitleID / Serial (optional)",non_steam_ra_label:"RetroAchievements Game ID (optional)",non_steam_save_btn:"Save link",non_steam_clear_btn:"Clear link",non_steam_saved_msg:"Game link updated",non_steam_err_msg:"Check TitleID or Game ID",community_import_btn:"Import Community JSON Reader",community_import_ok:"Community reader installed!",community_import_none:"Place <appid>.json in Downloads first."});
 Object.assign(I18N["ru"], {non_steam_link_title:"Связь Non-Steam и эмулятора",non_steam_emu_label:"Эмулятор",non_steam_emu_auto:"Авто / встроенный читатель",non_steam_emu_custom:"Свой эмулятор",non_steam_custom_dirs_label:"Папка сохранений (абсолютный путь)",non_steam_custom_add_btn:"Добавить папку сейвов",non_steam_custom_clear_btn:"Очистить папки",non_steam_custom_dirs_empty:"Папки своего эмулятора не заданы",non_steam_custom_dirs_err:"Укажи абсолютный путь к существующей папке",non_steam_custom_dirs_limit:"Достигнут лимит папок (макс. 16)",non_steam_custom_added_msg:"Папка сохранений добавлена",non_steam_custom_cleared_msg:"Папки своего эмулятора очищены",non_steam_tid_label:"TitleID / код игры (опционально)",non_steam_ra_label:"RetroAchievements Game ID (опционально)",non_steam_save_btn:"Сохранить связь",non_steam_clear_btn:"Сбросить связь",non_steam_saved_msg:"Связь игры обновлена",non_steam_err_msg:"Проверь TitleID или Game ID",community_import_btn:"Импорт JSON-читателя сообщества",community_import_ok:"Читатель сообщества установлен!",community_import_none:"Сначала положи <appid>.json в «Загрузки»."});
 Object.assign(I18N["uk"], {non_steam_link_title:"Зв'язок Non-Steam та емулятора",non_steam_emu_label:"Емулятор",non_steam_emu_auto:"Авто / вбудований читач",non_steam_emu_custom:"Власний емулятор",non_steam_custom_dirs_label:"Тека збережень (абсолютний шлях)",non_steam_custom_add_btn:"Додати теку збережень",non_steam_custom_clear_btn:"Очистити теки",non_steam_custom_dirs_empty:"Теки власного емулятора не задані",non_steam_custom_dirs_err:"Вкажи абсолютний шлях до наявної теки",non_steam_custom_dirs_limit:"Досягнуто ліміту тек (макс. 16)",non_steam_custom_added_msg:"Теку збережень додано",non_steam_custom_cleared_msg:"Теки власного емулятора очищено",non_steam_tid_label:"TitleID / код гри (опційно)",non_steam_ra_label:"RetroAchievements Game ID (опційно)",non_steam_save_btn:"Зберегти зв'язок",non_steam_clear_btn:"Скинути зв'язок",non_steam_saved_msg:"Зв'язок гри оновлено",non_steam_err_msg:"Перевір TitleID або Game ID",community_import_btn:"Імпорт JSON-читача спільноти",community_import_ok:"Читача спільноти встановлено!",community_import_none:"Спочатку поклади <appid>.json у «Завантаження»."});
@@ -2140,11 +2147,43 @@ function usePlaybackGate(videoRef, enabled) {
   });
 }
 
+// BEGIN SCENE PACKS
+// Local background packs (scene_packs.py). "scene:pack" follows the device clock, "scene:pack/scene" is pinned.
+function sceneOptions(media) {
+  return (media?.scene_packs || []).flatMap(pack => [
+    ...(pack.mode ? [{ data: pack.mode, label: t("scene_auto", pack.name) }] : []),
+    ...pack.scenes.map(scene => ({ data: scene.mode, label: pack.scenes.length > 1 ? `${pack.name}: ${scene.name}` : pack.name })),
+  ]);
+}
+function pickScene(media, mode, now = new Date()) {
+  if (!String(mode).startsWith("scene:")) return null;
+  for (const pack of media?.scene_packs || []) {
+    if (pack.mode === mode) {
+      const minute = now.getHours() * 60 + now.getMinutes();
+      const day = [...pack.scenes].sort((a, b) => a.from - b.from);
+      return day.filter(scene => scene.from <= minute).pop() || day[day.length - 1];   // before the first start it is still last night
+    }
+    const scene = pack.scenes.find(item => item.mode === mode);
+    if (scene) return scene;
+  }
+  return null;
+}
+function sceneFile(scene, wide) {
+  if (wide === undefined) {
+    const win = uiDocument()?.defaultView;
+    wide = !!win && win.innerWidth / win.innerHeight >= 2.1;
+  }
+  return (wide ? scene.files.wide || scene.files.tv : scene.files.tv || scene.files.wide) || null;
+}
+// END SCENE PACKS
+
 // Какое видео играть: явный выбор владельца для этой игры сильнее общего переключателя.
-function pickVideo(media, mode, liveBg, ac, standalone = false) {
+function pickVideo(media, mode, liveBg, ac, standalone = false, wide = undefined) {
   const m = media || {};
   if (standalone && (liveBg === "off" || (liveBg === "ac" && !ac))) return null;
   if (mode === "image" || mode === "steam") return null;
+  const scene = pickScene(m, mode);
+  if (scene) return sceneFile(scene, wide);
   if (mode === "gameplay") return m.rec || null;
   if (mode === "trailer") return m.trl || null;
   return m.loop && (liveBg === "always" || (liveBg === "ac" && ac)) ? m.loop : null;
@@ -2159,7 +2198,7 @@ function livePolicy(settings, power, home = false) {
 }
 
 function limitVideoWindow(video, media, relative, standalone) {
-  if (!standalone || !video || !Number.isFinite(video.duration)) return;
+  if (!standalone || !video || !Number.isFinite(video.duration) || String(relative).startsWith("scenes/")) return;   // a scene is a whole loop
   const window = media?.video_windows?.[relative] || {};
   const start = Math.max(0, Number(window.start) || 0);
   const end = Math.min(video.duration, start + Math.min(20, Number(window.seconds) || 20));
@@ -2982,6 +3021,12 @@ function GameHubPanel({ appid }) {
 
   const mode = card?.bg_mode || "auto";
   const videoRel = card && !sfwHidden ? pickVideo(card.media, mode, livePolicy(settings, power), power.ac, !!card.standalone) : null;
+  const scene = pickScene(card?.media, mode);
+  const [, setSceneAt] = useState(null);
+  useEffect(() => {  // the pack changes with the local clock while the page stays open
+    if (!scene) return;
+    return activeInterval(() => setSceneAt(pickScene(card.media, mode)?.mode), 30000);
+  }, [card, mode]);
   const hasShot = !!card?.media?.shot;
   const barWidth = FIT.barRight - 36 - (hasShot ? 250 : 0);
   usePlaybackGate(videoRef, !!videoRel);
@@ -3074,7 +3119,7 @@ function GameHubPanel({ appid }) {
     setTick(t => t + 1);
     logoIsDark(im.src).then(dark => { if (dark) im.classList.add("gh-logo-dark"); }).catch(() => {});
   };
-  const bg = videoRel ? h("video", { key: videoRel, ref: videoRef, className: "gh-bg", src: DATA + videoRel, autoPlay: true, muted: true, loop: true, playsInline: true,
+  const bg = videoRel ? h("video", { key: videoRel, ref: videoRef, className: "gh-bg", src: DATA + videoRel, style: scene ? { objectPosition: `center ${scene.focus_y}%` } : undefined, autoPlay: true, muted: true, loop: true, playsInline: true,
       onLoadedMetadata: e => limitVideoWindow(e.currentTarget, card.media, videoRel, !!card.standalone),
       onTimeUpdate: e => limitVideoWindow(e.currentTarget, card.media, videoRel, !!card.standalone) })
     : (mode !== "steam" && card.media?.wall ? h("img", { className: "gh-bg", src: DATA + card.media.wall }) : null);
@@ -3654,6 +3699,7 @@ function patchHomeLive() {
       const src = DATA + rel;
       v.ontimeupdate = () => limitVideoWindow(v, card.media, rel, !!card.standalone);
       v.onloadedmetadata = v.ontimeupdate;
+      v.style.objectPosition = `center ${pickScene(card.media, card.bg_mode)?.focus_y ?? 50}%`;
       if (v.getAttribute("data-src") !== src) {
         v.style.opacity = "0"; v.setAttribute("data-src", src); v.src = src;
         v.onplaying = () => { v.style.opacity = "1"; };
@@ -3840,6 +3886,52 @@ function NowPlaying() {
         facts.map(f => `${f.label}: ${f.value}`).join(" · ")) : null)));
 }
 
+async function setGameBackground(appid, mode) {
+  const res = await call("set_game_bg", appid, mode).catch(() => null);
+  if (!res) return false;
+  if (viewing?.appid === appid) setViewing({ ...viewing, mode });
+  bgListeners.forEach(f => f(appid, mode));
+  return true;
+}
+// Import and removal of local background packs. Shared by the Deck panel and PC settings.
+function ScenePacks({ appid, media }) {
+  const [state, setState] = useState({ busy: false, text: "", error: false }), [armed, setArmed] = useState(null);
+  const live = useRef(true);
+  useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
+  useEffect(() => { setArmed(null); setState({ busy: false, text: "", error: false }); }, [appid]);
+  const reload = () => sourceListeners.forEach(f => { try { f(appid); } catch {} });
+  const done = (text, error = false) => { if (live.current) setState({ busy: false, text, error }); };
+  const add = async () => {
+    if (state.busy) return;
+    setArmed(null); setState({ busy: true, text: t("scene_copying"), error: false });
+    let r;
+    try { r = await call("import_scene_pack", appid); } catch { return done(t("scene_copying")); }   // a big pack outlives the bridge timeout
+    if (!r?.ok) return done(t({ not_found: "scene_not_found", no_space: "scene_no_space" }[r?.error] || "scene_damaged"), true);
+    await setGameBackground(appid, r.mode);
+    reload(); done(t("scene_import_ok"));
+  };
+  const remove = async pack => {
+    if (state.busy) return;
+    const id = pack.scenes[0].mode.slice(6).split("/")[0];
+    if (armed !== id) { setArmed(id); return; }
+    setArmed(null); setState({ busy: true, text: "", error: false });
+    const current = String(viewing?.mode || "");
+    const mine = current === `scene:${id}` || current.startsWith(`scene:${id}/`);
+    if (mine) await setGameBackground(appid, "auto");   // Windows cannot remove a video that is playing
+    const r = await call("remove_scene_pack", appid, id).catch(() => null);
+    if (!r?.ok && mine) await setGameBackground(appid, current);
+    reload(); done(r?.ok ? "" : t("scene_busy"), !r?.ok);
+  };
+  return h("div", null,
+    h(DFL.ButtonItem, { layout: "below", disabled: state.busy, onClick: add }, t("scene_import")),
+    ...(media?.scene_packs || []).map(pack => {
+      const id = pack.scenes[0].mode.slice(6).split("/")[0];
+      return h(DFL.ButtonItem, { key: id, layout: "below", disabled: state.busy, onClick: () => remove(pack) },
+        t(armed === id ? "scene_remove_confirm" : "scene_remove", pack.name));
+    }),
+    state.text ? h("div", { role: state.error ? "alert" : "status", style: { fontSize: "12px", marginTop: "6px", color: state.error ? "#f0a890" : "#b8d0e8" } }, state.text) : null);
+}
+
 // Фон страницы открытой игры: авто / трейлер / мой геймплей / картинка. Выбор хранится для каждой игры отдельно.
 function GameBgPicker() {
   useLanguage();
@@ -3850,13 +3942,9 @@ function GameBgPicker() {
   if (m.trl) opts.push({ data: "trailer", label: BG_LABELS.trailer.label });
   if (m.rec) opts.push({ data: "gameplay", label: BG_LABELS.gameplay.label });
   if (m.wall) opts.push({ data: "image", label: BG_LABELS.image.label });
+  opts.push(...sceneOptions(m));
   opts.push({ data: "steam", label: BG_LABELS.steam.label });
-  const pick = async o => {
-    const res = await call("set_game_bg", v.appid, o.data).catch(() => null);
-    if (!res) return;
-    setViewing({ ...v, mode: o.data });
-    bgListeners.forEach(f => f(v.appid, o.data));
-  };
+  const pick = o => setGameBackground(v.appid, o.data);
   const sourceOpts = ["steam", "youtube", "recording"].map(key => ({ data: key, label: SOURCE_LABELS[key].label }));
   const pickSource = async o => {
     const res = await call("set_game_source", v.appid, o.data).catch(() => null);
@@ -3869,10 +3957,11 @@ function GameBgPicker() {
   return h(DFL.PanelSection, { title: t("background", v.name || "") },
     h(DFL.PanelSectionRow, null, h(DFL.DropdownItem, {
       label: t("game_live"),
-      description: m.trl || m.rec ? undefined : t("no_video"),
+      description: m.trl || m.rec || m.scene_packs?.length ? undefined : t("no_video"),
       rgOptions: opts, selectedOption: opts.some(o => o.data === v.mode) ? v.mode : "auto", onChange: pick })),
     v.standalone ? h(DFL.PanelSectionRow, null, h(DFL.DropdownItem, {
-      label: t("source_for_game"), rgOptions: sourceOpts, selectedOption: v.source || "steam", onChange: pickSource })) : null);
+      label: t("source_for_game"), rgOptions: sourceOpts, selectedOption: v.source || "steam", onChange: pickSource })) : null,
+    h(DFL.PanelSectionRow, null, h(ScenePacks, { appid: v.appid, media: m })));
 }
 
 // BEGIN SAVE REQUEST UX

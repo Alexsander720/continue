@@ -20,6 +20,7 @@ import ui_i18n
 import tekken_wavu
 import card_layout
 import profile_sync
+import scene_packs
 import lan_sync
 from sfw import has_verified_sfw_metadata, is_adult_game, is_sfw_hidden_cached, valid_appid
 from hltb import HLTB
@@ -447,7 +448,8 @@ class Plugin:
             modes = BG_MODES if key == "game_bg" else BG_SOURCES
             return (isinstance(value, dict) and len(value) <= 10000
                     and all(isinstance(appid, str) and re.fullmatch(r"[1-9][0-9]{0,9}", appid)
-                            and int(appid) <= 0xFFFFFFFF and isinstance(mode, str) and mode in modes
+                            and int(appid) <= 0xFFFFFFFF and isinstance(mode, str)
+                            and (mode in modes or key == "game_bg" and scene_packs.valid_mode(mode))
                             for appid, mode in value.items()))
         if key == "startup_movie_prev":
             return (isinstance(value, dict) and set(value) == {"id", "path", "shuffle"}
@@ -457,9 +459,9 @@ class Plugin:
         return False
 
     async def set_game_bg(self, appid, mode):
-        """Фон одной игры: auto | trailer | gameplay | image (картинка хаба) | steam (родная обложка) (auto = как решил хаб + общий переключатель)."""
+        """Фон одной игры: auto | trailer | gameplay | image (картинка хаба) | steam (родная обложка) | scene:<набор>[/<сцена>] (auto = как решил хаб + общий переключатель)."""
         appid = _appid(appid)
-        if appid is None or mode not in BG_MODES:
+        if appid is None or not (mode in BG_MODES or scene_packs.valid_mode(mode)):
             return None
         with _settings_io_lock:
             s = await self.get_settings()
@@ -1175,6 +1177,9 @@ class Plugin:
         hltb = getattr(self, "hltb", None)
         card["hltb"] = (hltb.cached(appid) if hltb else None) or (hub or {}).get("hltb")
         card["bg_mode"] = (settings.get("game_bg") or {}).get(str(appid), "auto")
+        packs = scene_packs.media(DATA, appid, ui_i18n.lang())
+        if packs:
+            card["media"] = {**(card.get("media") or {}), "scene_packs": packs}
         try:
             notes = getattr(self, "_resume_notes", None) or ResumeNotes(os.path.join(DATA, "resume_notes.json"))
             entry = notes.get_entry(str(appid))
@@ -1462,6 +1467,31 @@ class Plugin:
             )
         except (ValueError, TypeError, OverflowError, OSError):
             return {"ok": False, "error": "import_failed"}
+
+    async def import_scene_pack(self, appid):
+        """Install the newest continue-scene-*.zip for this game from Desktop/Downloads."""
+        aid = _appid(appid)
+        if aid is None:
+            return {"ok": False, "error": "invalid_appid"}
+        if self._sfw_hidden(aid, await self.get_settings()):
+            return {"ok": False, "error": "sfw_hidden"}
+        try:
+            return await asyncio.get_running_loop().run_in_executor(None, scene_packs.import_from_downloads, DATA, aid)
+        except Exception as error:
+            decky.logger.warning("scene pack import failed: %s", type(error).__name__)
+            return {"ok": False, "error": "damaged"}
+
+    async def remove_scene_pack(self, appid, pack):
+        """Delete an installed scene pack and return its game to the automatic background."""
+        aid = _appid(appid)
+        if aid is None:
+            return {"ok": False, "error": "invalid_appid"}
+        result = await asyncio.get_running_loop().run_in_executor(None, scene_packs.remove, DATA, aid, pack)
+        if result["ok"]:
+            mode = ((await self.get_settings()).get("game_bg") or {}).get(str(aid), "")
+            if mode == "scene:" + pack or mode.startswith("scene:" + pack + "/"):
+                await self.set_game_bg(aid, "auto")
+        return result
 
     async def import_community_reader(self, appid, spec=None):
         """Install a validated Community JSON Reader from payload or Downloads/<appid>.json."""

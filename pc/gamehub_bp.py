@@ -322,7 +322,7 @@ class MediaHandler(BaseHTTPRequestHandler):
         top = rel_parts[0].lower()
         if top in ('hub', 'own'):
             return True
-        if top in ('media', 'hero4k', 'trophies', 'icons', 'game_icons') and len(rel_parts) >= 2:
+        if top in ('media', 'hero4k', 'trophies', 'icons', 'game_icons', 'scenes') and len(rel_parts) >= 2:
             mm = re.match(r'^([1-9][0-9]{0,9})(?:[_\-.]|$)', rel_parts[1])
             sfw_fn = getattr(handler, '_is_sfw_hidden', None)
             if mm and callable(sfw_fn) and sfw_fn(int(mm.group(1))):
@@ -799,7 +799,7 @@ class Backend:
               'export_profile', 'import_profile', 'export_profile_file', 'import_latest_profile',
               'lan_share_start', 'lan_share_status', 'lan_share_stop', 'lan_share_discover', 'lan_receive_profile',
               'get_non_steam_link', 'set_non_steam_link', 'get_custom_emu_roots', 'set_custom_emu_roots',
-              'get_trophies', 'set_ra_credentials', 'import_community_reader',
+              'get_trophies', 'set_ra_credentials', 'import_community_reader', 'import_scene_pack', 'remove_scene_pack',
               'test_launch_curtain',
               'poll_trophy_toasts', 'test_trophy_toast',
               'refresh_tekken_wavu'}
@@ -1433,7 +1433,7 @@ SLOW_BRIDGE_METHODS = frozenset({
     'get_about', 'get_hltb', 'get_protondb', 'refresh_media', 'install_ytdlp',
     'check_update', 'apply_pc_update', 'refresh_tekken_wavu', 'music_search',
     'music_choose', 'sgdb_list', 'sgdb_image', 'collect_save_request_bundle',
-    'preview_tester_report', 'export_profile', 'import_profile',
+    'preview_tester_report', 'export_profile', 'import_profile', 'import_scene_pack', 'remove_scene_pack',
     'lan_receive_profile', 'get_status', 'clear_media_cache',
 })
 

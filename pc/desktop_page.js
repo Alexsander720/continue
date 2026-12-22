@@ -745,7 +745,21 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
       rows.push({id, input, initial, nodes});
     }
     let framing;
-    const focusY = ({2322010:13,2651280:25,1874000:15})[appid] ?? 40;
+    // A scene keeps its own framing: day, sunset and night are different shots.
+    const scene = pickScene(card?.media,card?.bg_mode), focusKey = scene ? 'focusY.' + scene.mode : 'focusY';
+    const focusY = scene?.focus_y ?? ({2322010:13,2651280:25,1874000:15})[appid] ?? 40;
+    const choices = motion ? sceneOptions(card?.media) : [];
+    if (choices.length) {
+      const row = make('label',labels[4]), select = make('select');
+      select.setAttribute('aria-label',labels[4]);
+      select.style.cssText = 'font:inherit;color:inherit;background:#253442;border:1px solid #abc8df40;border-radius:3px;padding:3px;min-width:0;max-width:150px';
+      for (const {data, label} of [{data:'auto',label:BG_LABELS.auto.label},...choices]) {
+        const option = make('option',label); option.value = data; select.append(option);
+      }
+      select.value = choices.some(o => o.data === card.bg_mode) ? card.bg_mode : 'auto';
+      select.onchange = async () => { if (!await setGameBackground(appid,select.value)) select.value = card?.bg_mode || 'auto'; };
+      row.append(select); panel.append(row);
+    }
     if (motion) {
       add('live',motion.light ? light : labels[4],false,[]);
       if (!motion.light) {
@@ -757,7 +771,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
         framing.setAttribute('aria-label',name);
         framing.style.cssText = 'width:96px;height:16px';
         framing.oninput = () => {
-          prefs.focusY = Number(framing.value);
+          prefs[focusKey] = Number(framing.value);
           const video = hero.querySelector('video[data-continue-motion]');
           if (video) video.style.objectPosition = 'center ' + framing.value + '%';
         };
@@ -793,7 +807,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
           motion.set(input.checked);
           if (framing) {
             framing.parentNode.hidden = !input.checked;
-            framing.value = String(Number.isFinite(prefs.focusY) ? prefs.focusY : focusY);
+            framing.value = String(Number.isFinite(prefs[focusKey]) ? prefs[focusKey] : focusY);
             const video = hero.querySelector('video[data-continue-motion]');
             if (video) video.style.objectPosition = 'center ' + framing.value + '%';
           }
@@ -845,7 +859,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     const allowed = settings.desktop_video !== false && settings.live_bg !== 'off' && settings.preset !== 'light'
       && power.ac === true && card.bg_mode !== 'image' && card.bg_mode !== 'steam' && !!target.BrowserWindow.IntersectionObserver;
     if (plain && !allowed) { clearView(); return; }
-    const videoRel = allowed ? pickVideo(card.media,card.bg_mode,settings.live_bg,power.ac,true) : null;
+    const videoRel = allowed ? pickVideo(card.media,card.bg_mode,settings.live_bg,power.ac,true,true) : null;
     const nativeLogo = logoHost?.querySelector('img');
     const logoSrc = nativeLogo?.currentSrc || nativeLogo?.src || mediaUrl(card.media?.logo) || '';
     const appName = guard(()=>window.appStore?.GetAppOverviewByAppID?.(appid)?.display_name,'') || '';
@@ -1050,14 +1064,15 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     card=hltb=null; tick();
   };
   const onLanguage = () => { ++generation; card=hltb=null; loading=false; requestedAt=0; clearView(); tick(); };
+  const onBackground = (id,mode) => { if (Number(id) === appid && card) { card = {...card,bg_mode:mode}; tick(); } };
   const onSource = id => { if(id==null || Number(id)===appid) onLanguage(); };
-  settingsListeners.add(onSettings); languageListeners.add(onLanguage); sourceListeners.add(onSource);
+  settingsListeners.add(onSettings); languageListeners.add(onLanguage); sourceListeners.add(onSource); bgListeners.add(onBackground);
   // Suffix already fetches settings. Awaiting its publication prevents a default-on flash.
   if (Object.keys(pluginSettings || {}).length) onSettings(pluginSettings);
   timer=setInterval(tick,750); tick();
   return {dispose() {
     if(disposed) return; disposed=true; clearInterval(timer); detach();
-    settingsListeners.delete(onSettings); languageListeners.delete(onLanguage); sourceListeners.delete(onSource);
+    settingsListeners.delete(onSettings); languageListeners.delete(onLanguage); sourceListeners.delete(onSource); bgListeners.delete(onBackground);
   }};
 }
 guardDesktopDisposal();
