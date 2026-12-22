@@ -110,6 +110,7 @@ def main() -> int:
         if any("__pycache__" in name or name.endswith(".pyc") for name in deck_names):
             raise SystemExit("Bytecode in release")
         print(f"Release readback: {len(deck_names)} files; marker and checksum verified", flush=True)
+    run([sys.executable, "tools/check_listing.py", str(archive), "--tag", "v" + version])
     run([sys.executable, "tools/build_pc_zip.py", version])
     pc_archive = ROOT / "dist" / f"continue-pc-{version}.zip"
     pc_checksum = pc_archive.with_name(pc_archive.name + ".sha256")

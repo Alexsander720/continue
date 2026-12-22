@@ -4,5 +4,5 @@
   "description": "Continue? — where you left off, on Steam Deck",
   "type": "module",
   "license": "GPL-3.0-or-later",
-  "repository": {"type": "git", "url": "https://github.com/Alexsander720/continue.git"}
+  "repository": "https://github.com/Alexsander720/continue"
 }

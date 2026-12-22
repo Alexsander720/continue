@@ -1,8 +1,8 @@
 name: Continue draft release
 
 on:
-  # Official releases are made by the maintainer's local publish script (checked on a real Deck);
-  # this job is a manual, reviewable draft only. It is not triggered by tags.
+  # A manual, reviewable draft; tags do not trigger it. The build is byte-for-byte reproducible, so the ZIP
+  # signed here has the same SHA-256 as the one the maintainer checked on a real Deck and PC.
   workflow_dispatch:
     inputs:
       tag:
@@ -11,6 +11,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write      # the signing certificate for the build attestation
+  attestations: write  # storing the attestation
 
 jobs:
   draft:
@@ -79,6 +81,14 @@ jobs:
         run: python -m playwright install --with-deps chromium
       - name: Verify and build both packages
         run: python tools/local_ci.py --version "${{ steps.guard.outputs.version }}"
+      - name: Sign both ZIP files (gh attestation verify <zip> --repo <owner>/<name>)
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            dist/continue-deck-${{ steps.guard.outputs.version }}.zip
+            dist/continue-pc-${{ steps.guard.outputs.version }}.zip
+      - name: Show checksums to compare with the accepted build
+        run: cat dist/*.sha256 | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Create a draft with ZIP and SHA256 assets
         env:
           GH_TOKEN: ${{ github.token }}
