@@ -55,4 +55,11 @@ assert.ok(Object.getOwnPropertyDescriptor(J, 'jsx').writable, 'the plain propert
 // The outer copy stays when the inner plugin leaves first.
 const offInner = keep('a', tag('a')), offOuter = copy()('c', tag('c'));
 offInner(); assert.equal(seen('jsx'), 'c'); offOuter(); assert.equal(seen('jsx'), '');
+
+// Unloading leaves a foreign wrapper in place; the chain it still holds must no longer reach our handler.
+const offHeld = keep('held', tag('held')), held = J.jsx, wrapper = (t, p, k) => held(t, p, k);
+J.jsx = wrapper; assert.equal(seen('jsx'), 'held');
+offHeld(); assert.equal(J.jsx, wrapper); assert.equal(seen('jsx'), '', 'an unloaded layer stays silent');
+const offNew = keep('new', tag('new')); assert.equal(seen('jsx'), 'new', 'a reloaded plugin acts once'); offNew();
+J.jsx = native.jsx;
 console.log('{"status":"PASS"}');

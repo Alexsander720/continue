@@ -3494,6 +3494,7 @@ function layeredJsx(base) {
   if (made) return made;
   const chain = jsxLayers.reduce((fn, layer) => function (type, props, key) {
     // This hook sees every element Steam renders: a throw here would break Steam's own UI, not just our part.
+    if (layer.gone) return fn.call(this, type, props, key);   // unloaded, but another plugin's wrapper still holds this chain
     let r;
     try { r = layer.handle.call(this, fn, type, props, key); }
     catch (e) { if (!layer.failed) { layer.failed = true; log("jsx layer " + layer.name + " failed", String(e?.stack || e).slice(0, 600)); } }
@@ -3533,6 +3534,7 @@ function keepJsxLayer(name, handle) {
   return () => {
     const at = jsxLayers.indexOf(layer);
     if (at < 0) return;
+    layer.gone = true;
     jsxLayers.splice(at, 1); jsxChains = new WeakMap();
     if (!jsxLayers.length) { unhookJsx(); unhookJsx = null; }
   };
