@@ -134,9 +134,15 @@ try {
         Remove-ContinuePath (Join-Path $context.Root 'service_ready.json')
         Remove-ContinuePath (Join-Path $context.Root 'service-error.json')
         $startedAt = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()/1000.0
-        Start-ContinueTask ([pscustomobject]$manifest)
-        if (Test-Path -LiteralPath $backup) { Remove-ContinuePath $backup }
+        # The stable task runs recovery first while a journal exists, and recovery needs our lock.
         Remove-ContinuePath $transactionPath
+        Start-ContinueTask ([pscustomobject]$manifest)
+        if (Test-Path -LiteralPath $backup) {
+            # A repair keeps the previous release until the new service has proved itself.
+            try { Wait-ContinueServiceReady ([pscustomobject]$manifest) $startedAt }
+            catch { throw "$($_.Exception.Message) The previous version was restored." }
+            Remove-ContinueOrphanBackups
+        }
         if ($recovery -and -not $recovery.startup_movie) { Remove-ContinuePath $context.Recovery }
     } catch {
         $failure = $_

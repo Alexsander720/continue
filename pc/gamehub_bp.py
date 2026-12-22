@@ -1448,6 +1448,7 @@ class Session:
         self.lock, self.seq, self.waiting = threading.Lock(), 0, {}
         self.alive = True
         self.context_revision = 0
+        self.cleared, self.gone_contexts = 0, set()
         self.reader = threading.Thread(target=self.read_loop, name='cdp', daemon=True)
         self.reader.start()
 
@@ -1504,6 +1505,11 @@ class Session:
                         future.set_result(msg)
                 elif msg.get('method') in ('Runtime.executionContextsCleared', 'Runtime.executionContextCreated', 'Runtime.executionContextDestroyed'):
                     self.context_revision += 1
+                    if msg['method'] == 'Runtime.executionContextsCleared':
+                        self.cleared += 1
+                        self.gone_contexts = set()
+                    elif msg['method'] == 'Runtime.executionContextDestroyed':
+                        self.gone_contexts.add((msg.get('params') or {}).get('executionContextId'))
                 elif self.backend is not None and self.pool is not None and msg.get('method') == 'Runtime.bindingCalled' and msg.get('params', {}).get('name') == '__ghBridge':
                     raw_payload = msg['params'].get('payload', '{}')
                     target_pool = self.pool
@@ -1513,7 +1519,7 @@ class Session:
                                 target_pool = self.slow_pool
                         except ValueError:
                             pass
-                    target_pool.submit(self.handle, raw_payload, msg['params'].get('executionContextId'), self.context_revision)
+                    target_pool.submit(self.handle, raw_payload, msg['params'].get('executionContextId'), self.cleared)
         except Exception as error:
             log.info('CDP disconnected (%s)', type(error).__name__)
         finally:
@@ -1524,9 +1530,13 @@ class Session:
                 if not future.done():
                     future.set_exception(ConnectionError('CDP closed'))
 
-    def handle(self, payload, context_id, revision):
+    def origin_alive(self, context_id, cleared):
+        # An unrelated iframe or isolated world must not cost a live window its answer.
+        return cleared == self.cleared and context_id not in self.gone_contexts
+
+    def handle(self, payload, context_id, cleared):
         try:
-            if len(payload) > 65536 or revision != self.context_revision or type(context_id) is not int or context_id <= 0:
+            if len(payload) > 65536 or type(context_id) is not int or context_id <= 0 or not self.origin_alive(context_id, cleared):
                 return
             request = json.loads(payload)
             mid = int(request['id'])
@@ -1539,7 +1549,7 @@ class Session:
             except Exception as error:
                 log.warning('RPC %s failed (%s)', request.get('method'), type(error).__name__)
                 value, ok = type(error).__name__ + ': request failed', False
-            if revision != self.context_revision:
+            if not self.origin_alive(context_id, cleared):
                 return
             self.send('Runtime.evaluate', {'contextId': context_id,
                        'expression': 'window.__ghPC && window.__ghPC.reply(%s,%s,%s,%s)' %
@@ -1554,13 +1564,37 @@ class Session:
             self.reader.join(2)
 
 
-READY_JS = '!!(window.webpackChunksteamui && window.SteamUIStore && window.appStore && window.appDetailsStore)'
+READY_JS = '!!((window.webpackChunksteamui || window.__continueVite?.ready) && window.SteamUIStore && window.appStore && window.appDetailsStore)'
 
 
 def component_ready_js(prelude):
     # Use the very same module discovery and Focusable matcher as bootstrap.
     boot = prelude[:prelude.index('// мост к службе:')]
     return READY_JS + ' && (() => {try {\n' + boot + '\nreturn !!(window.SP_REACT && window.SP_JSX && __ghBoot.DFL.Focusable);\n} catch (_) {return false;} })()'
+
+
+class ViteModules:
+    """Hand Steam's ES modules to the bundle on clients that no longer have a webpack registry."""
+
+    def __init__(self, config):
+        self.ui = config.steam / 'steamui'
+        self.cache = config.data / 'steam_vite_classes.json'
+        self.classes = None
+
+    def __call__(self, session):
+        import steam_vite
+        if not session.evaluate(steam_vite.PENDING_JS):
+            return True
+        stamp = steam_vite.read_clstamp(self.ui)
+        if self.classes is None or self.classes.get('clstamp') != stamp:
+            self.classes = steam_vite.extract(self.ui, self.cache)
+            if not self.classes.get('ok'):
+                log.warning('Steam build %s: some class names were not found', stamp or 'unknown')
+        if session.evaluate(steam_vite.boot_js(self.classes), timeout=60) is not True:
+            log.warning('Steam build %s: UI modules were not recognised', stamp or 'unknown')
+            return False
+        log.info('Steam UI modules ready (build %s)', stamp or 'unknown')
+        return True
 
 
 class InjectionRetry:
@@ -1570,7 +1604,7 @@ class InjectionRetry:
         self.next_attempt = 0
         self.installed = False
 
-    def tick(self, session, bundle, version, ready_js, now=None):
+    def tick(self, session, bundle, version, ready_js, now=None, prepare=None):
         now = time.monotonic() if now is None else now
         context = (session, getattr(session, 'context_revision', 0))
         if self.context != context:
@@ -1583,9 +1617,11 @@ class InjectionRetry:
             self.failures, self.next_attempt = 0, 0
             return False
         self.installed = False
-        if not session.evaluate(ready_js):
-            return False
         try:
+            if prepare is not None and not prepare(session):
+                raise RuntimeError('Steam UI modules are not available')
+            if not session.evaluate(ready_js):
+                return False
             session.evaluate(bundle, timeout=60)
             if session.evaluate('window.__ghPC && window.__ghPC.ver') != version:
                 raise RuntimeError('Bootstrap did not install its version marker')
@@ -1688,6 +1724,7 @@ def _serve_locked(config, stop_event=None):
         bundle, version = build_bundle(config)
         ready_js = component_ready_js((config.app / 'pc/bp_prelude.js').read_text(encoding='utf-8'))
         injection = InjectionRetry()
+        vite_modules = ViteModules(config)
         write_json(config.ready, {'pid': os.getpid(), 'version': config.version, 'at': time.time(), 'token': config.token,
                                  'nonce': os.environ.get('CONTINUE_UPDATE_NONCE', ''),
                                  'media_port': config.media_port, 'cdp_port': config.cdp_port})
@@ -1726,7 +1763,7 @@ def _serve_locked(config, stop_event=None):
                         url_seen = url
                         session.send('Runtime.addBinding', {'name': '__ghBridge'})
                         session.send('Runtime.enable')
-                    if injection.tick(session, bundle, version, ready_js):
+                    if injection.tick(session, bundle, version, ready_js, prepare=vite_modules):
                         write_json(config.root / 'injected.json', {'ver': version, 'at': time.time()})
                         log.info('Injected bundle %s', version)
                     server.injection_state = 'injected' if injection.installed else 'waiting_components'

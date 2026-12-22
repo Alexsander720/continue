@@ -775,6 +775,31 @@ def test_repair_registration_failure_restores_previous_app_and_task(layout):
     assert (layout["steam"] / ".cef-enable-remote-debugging").exists()
 
 
+@pytest.mark.parametrize('failure', ['blocked', 'bind'])
+def test_repair_readiness_failure_restores_previous_working_release(layout, failure):
+    original = install(layout)
+    installed = layout["root"] / "app/plugin/GameHubDeck/dist/index.js"
+    before = installed.read_bytes()
+    (layout["root"] / "settings.json").write_text('{"lang":"uk"}\n', encoding="utf-8")
+    (layout["package"] / "plugin/GameHubDeck/dist/index.js").write_text("new version\n", encoding="utf-8")
+    path = layout["profile"] / "fixture_state.json"
+    state = read_json(path)
+    path.write_text(json.dumps({**state, "startup_failure": failure}), encoding="utf-8")
+    result = run_script(layout, "install.ps1", "-AcceptDebugPort")
+    assert result.returncode == 1 and "previous version was restored" in result.stderr, result.stdout + result.stderr
+    assert installed.read_bytes() == before
+    assert read_json(layout["root"] / "install.json")["installed_utc"] == original["installed_utc"]
+    assert read_json(layout["root"] / "settings.json")["lang"] == "uk"
+    assert read_json(path)["task"] == state["task"]
+    assert not list(layout["root"].glob("app-backup-*")) and not (layout["root"] / "install-transaction.json").exists()
+    path.write_text(json.dumps({**read_json(path), "startup_failure": None}), encoding="utf-8")
+    orphan = layout["root"] / ("app-backup-" + "a" * 32)
+    orphan.mkdir()
+    install(layout)
+    assert installed.read_bytes() == b"new version\n" or installed.read_text().strip() == "new version"
+    assert not orphan.exists()
+
+
 def test_initial_registration_failure_removes_owned_flag_and_app(layout):
     path = layout["profile"] / "fixture_state.json"
     path.write_text(json.dumps({"task": None, "operations": [], "fail_register": True}), encoding="utf-8")

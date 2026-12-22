@@ -194,6 +194,16 @@ function Restore-ContinueInstallTransaction([switch]$FromBootstrap, [switch]$Pas
     if ($PassThru) { return $journal }
 }
 
+function Remove-ContinueOrphanBackups {
+    # Only names this installer generates, and only when no journal still refers to them.
+    $ctx = $script:ContinueContext
+    if (Test-Path -LiteralPath (Join-Path $ctx.Root 'install-transaction.json')) { return }
+    foreach ($item in @(Get-ChildItem -LiteralPath $ctx.Root -Directory -Force | Where-Object { $_.Name -cmatch '^app-backup-[a-f0-9]{32}$' })) {
+        [void](Assert-ContinueSafePath $item.FullName $ctx.Root)
+        Remove-ContinuePath $item.FullName
+    }
+}
+
 function Install-ContinueBootstrap([string]$SourceRoot) {
     foreach ($pair in @(@('public_bootstrap.py','bootstrap.py'), @('recover-install.ps1','recover-install.ps1'), @('windows_common.ps1','windows_common.ps1'), @('public_update.py','update-helper.py'))) {
         $source = Join-Path $SourceRoot ('pc\' + $pair[0])

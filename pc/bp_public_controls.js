@@ -149,7 +149,7 @@ function translateHubTheme(cls, css, winH) {
   return out.join("\n");
 }
 const PC_GAME_STYLES = typeof __PC_GAME_STYLES__ === 'undefined' ? {} : __PC_GAME_STYLES__;
-const HERO_RE = /\/assets\/(\d+)\/(?:[0-9a-f]+\/)?library_hero(?:_2x)?\.(?:jpe?g|png|webp)/i;
+const HERO_RE = /\/(?:assets|clientassets\/libraryhero)\/(\d+)\/(?:[0-9a-f]+\/)?library_hero(?:_2x)?\.(?:jpe?g|png|webp)/i;
 const pcHeroCache = new Map(), pcHeroTimers = new Set(), pcHeroOriginals = new Map();
 let _pcHeroSfwSig = '';
 function _pcCurrentSfwSig(s) {

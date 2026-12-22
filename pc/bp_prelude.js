@@ -6,6 +6,43 @@
 //   call() — мост к Python через Runtime.addBinding (CSP Steam не пускает fetch к своим серверам).
 
 const __ghBoot = (() => {
+  const win = () => { try { return window.SteamUIStore.GetFocusedWindowInstance() || window.SteamUIStore.WindowStore.GamepadUIMainWindowInstance; } catch (e) { return null; } };
+  const Navigation = {
+    Navigate: p => win()?.Navigate(p),
+    NavigateBack: () => win()?.NavigateBack(),
+    NavigateToExternalWeb: url => {
+      if (typeof url !== "string" || !/^https:\/\//i.test(url)) return;
+      if (window.SteamClient?.URL?.ExecuteSteamURL) {
+        window.SteamClient.URL.ExecuteSteamURL("steam://openurl/" + url);
+      } else if (typeof window.open === "function") {
+        window.open(url, "_blank", "noopener,noreferrer");
+      }
+    },
+  };
+  // Vite clients have no webpack registry: steam_vite.py imports Steam's modules beforehand and hands over what it found.
+  if (!window.webpackChunksteamui) {
+    const v = window.__continueVite;
+    if (!v?.ready) throw new Error('Steam UI modules are not ready');
+    const maps = v.classes || {}, groups = Object.values(maps).filter(m => m && typeof m === "object");
+    if (!window.SP_REACT) window.SP_REACT = v.React;
+    if (!window.SP_JSX) window.SP_JSX = v.JSX;
+    const take = name => maps[name] || {};
+    return {
+      cls: f => groups.find(m => { try { return f(m); } catch (e) { return false; } }) || {},
+      glyphFind: v.glyphFind || null,
+      DFL: {
+        playSectionClasses: take("playSectionClasses"),
+        appDetailsHeaderClasses: take("appDetailsHeaderClasses"),
+        appDetailsClasses: take("appDetailsClasses"),
+        basicAppDetailsSectionStylerClasses: take("basicAppDetailsSectionStylerClasses"),
+        staticClasses: take("staticClasses"),
+        appActionButtonClasses: take("appActionButtonClasses"),
+        footerClasses: take("footerClasses"),
+        Focusable: v.Focusable, showModalRaw: v.showModalRaw, ModalRoot: v.ModalRoot,
+        Navigation,
+      },
+    };
+  }
   let req;
   window.webpackChunksteamui.push([[Symbol("gamehub-pc")], {}, r => { req = r; }]);
   const mods = [];
@@ -27,7 +64,6 @@ const __ghBoot = (() => {
   const focusableRe = propList(["flow-children", "onActivate", "onCancel", "focusClassName", "focusWithinClassName"]);
   const Focusable = findExport(e => (typeof e == "function" && focusableRe.test(e.toString())) || (e?.render?.toString && focusableRe.test(e.render.toString())));
   if (!window.SP_REACT || !window.SP_JSX || !Focusable) throw new Error('Steam UI components are not ready');
-  const win = () => { try { return window.SteamUIStore.GetFocusedWindowInstance() || window.SteamUIStore.WindowStore.GamepadUIMainWindowInstance; } catch (e) { return null; } };
   // Поиск значка кнопки в таблице Steam (тип контроллера → картинка): нужен, чтобы подменять значки на DualSense
   // только там, где у DualSense такой значок есть (трекпады Steam Controller и т.п. остаются как были).
   const glyphFind = findExport(e => typeof e == "function" && e.length === 5 && /bKnockout/.test(e.toString()) && /eControllerStyle/.test(e.toString()));
@@ -47,18 +83,7 @@ const __ghBoot = (() => {
       appActionButtonClasses: cls(m => m.PlayButton && m.PlayButtonContainer && m.ButtonText),
       footerClasses: cls(m => m.BasicFooter && m.FooterLegend),
       Focusable, showModalRaw, ModalRoot,
-      Navigation: {
-        Navigate: p => win()?.Navigate(p),
-        NavigateBack: () => win()?.NavigateBack(),
-        NavigateToExternalWeb: url => {
-          if (typeof url !== "string" || !/^https:\/\//i.test(url)) return;
-          if (window.SteamClient?.URL?.ExecuteSteamURL) {
-            window.SteamClient.URL.ExecuteSteamURL("steam://openurl/" + url);
-          } else if (typeof window.open === "function") {
-            window.open(url, "_blank", "noopener,noreferrer");
-          }
-        },
-      },
+      Navigation,
     },
   };
 })();

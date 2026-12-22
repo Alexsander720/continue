@@ -164,26 +164,49 @@ function context(){vm.runInNewContext(bridge+';window.__ghPC={'+reply+'};window.
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_rpc_replies_target_origin_context_and_drop_changed_revision():
+def test_rpc_replies_survive_unrelated_contexts_but_not_a_lost_origin():
     import types
     mod = module()
     session = mod.Session.__new__(mod.Session)
-    session.context_revision = 1
-    sent = []
+    session.context_revision, session.cleared, session.gone_contexts = 1, 0, set()
+    sent, calls = [], []
     session.send = lambda method, params, **kwargs: sent.append(params)
-    session.backend = types.SimpleNamespace(call=lambda *args: {'fixture': True})
     payload = json.dumps({'id': 1, 'generation': 'client-one', 'method': 'get_settings', 'args': []})
-    session.handle(payload, context_id=77, revision=1)
-    assert len(sent) == 1 and sent[0]['contextId'] == 77
-    assert 'client-one' in sent[0]['expression']
-    def changed(*args):
+
+    def during(change=lambda: None):
+        def call(*args):
+            calls.append(1)
+            change()
+            return {'fixture': True}
+        session.backend = types.SimpleNamespace(call=call)
+        session.handle(payload, context_id=77, cleared=0)
+
+    during()
+    assert len(sent) == 1 and sent[0]['contextId'] == 77 and 'client-one' in sent[0]['expression']
+    def unrelated():
         session.context_revision += 1
-        return {'old_context': True}
-    session.backend.call = changed
-    session.handle(payload, context_id=77, revision=1)
-    assert len(sent) == 1, 'reply from destroyed context must be discarded'
-    session.handle(payload, context_id=77, revision=1)
-    assert session.context_revision == 2, 'queued old call must be discarded before backend dispatch'
+        session.gone_contexts.add(78)
+    during(unrelated)
+    assert len(sent) == 2, 'an iframe opening or closing must not drop a live window reply'
+    during(lambda: session.gone_contexts.add(77))
+    assert len(sent) == 2, 'reply from destroyed context must be discarded'
+    during()
+    assert len(calls) == 3, 'queued call of a destroyed context must be discarded before backend dispatch'
+    session.gone_contexts, session.cleared = set(), 1
+    during()
+    assert len(calls) == 3, 'queued call from before a page reload must be discarded'
+
+
+def test_reader_tracks_lost_contexts():
+    mod = module()
+    session = mod.Session.__new__(mod.Session)
+    session.alive, session.context_revision, session.cleared, session.gone_contexts = True, 0, 0, set()
+    session.lock, session.waiting, session.backend, session.pool = threading.Lock(), {}, None, None
+    events = [{'method': 'Runtime.executionContextCreated', 'params': {'context': {'id': 5}}},
+              {'method': 'Runtime.executionContextDestroyed', 'params': {'executionContextId': 5}}]
+    session.ws = type('Ws', (), {'recv': lambda self: json.dumps(events.pop(0)) if events else (_ for _ in ()).throw(OSError())})()
+    session.read_loop()
+    assert session.context_revision == 2 and session.gone_contexts == {5} and session.cleared == 0
 
 
 def test_send_deadline_interrupts_stalled_writer():
@@ -445,6 +468,7 @@ def test_r18_media_cors_pna_queue_size_patch_home_live_and_bridge_pool_isolation
         sess.waiting = {}
         sess.alive = True
         sess.context_revision = 0
+        sess.cleared, sess.gone_contexts = 0, set()
         payloads = [
             json.dumps({'method': 'Runtime.bindingCalled', 'params': {'name': '__ghBridge', 'payload': json.dumps({'id': 1, 'method': 'get_about', 'args': [367520]})}}),
             json.dumps({'method': 'Runtime.bindingCalled', 'params': {'name': '__ghBridge', 'payload': json.dumps({'id': 2, 'method': 'get_card', 'args': [367520]})}}),

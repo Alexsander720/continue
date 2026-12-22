@@ -55,7 +55,33 @@ ${HUB_LOOK_CSS}
 }
 
 
-function PC_HOME_CSS() { return ""; }
+// Vite clients draw the footer over the last 42px of the play row and wrap the row in an opaque box.
+function PC_HOME_CSS() {
+  if (!window.__continueVite?.ready) return "";
+  const c = (map, key) => "." + (map?.[key] || "gh-none");
+  return `
+.BasicUI:has(.gh-root) #Footer{display:none!important}
+.BasicUI .gh-root ~ div > div > div:first-child:has(${c(DFL.basicAppDetailsSectionStylerClasses, "AppButtons")}){background:transparent!important}
+`;
+}
+// The home carousel no longer has a named CSS module, so the "Switch Like Home" theme is completed structurally:
+// the panel that holds both the full-screen hero and the virtualised cover row.
+function viteHomeCss(d) {
+  if (!window.__continueVite?.ready || pluginSettings.pc_home === "native") return "";
+  const themes = d.getElementById("continue-pc-themes")?.textContent || "";
+  if (!themes.includes("/* Switch Like Home */")) return "";
+  const friends = themes.includes("100vh - 40px - 14px)") ? 0 : 58;
+  const row = ".BasicUI .Panel:has(> div img:is([src*='library_hero'],[src*='/hero4k/'],[data-continue-hero-original])) > div:has(> h2 + div > .Panel > .ReactVirtualized__Grid)";
+  return `
+.BasicUI:has(.Panel > div > h2 + div > .Panel > .ReactVirtualized__Grid) #Footer{display:none!important}
+${row}{height:calc(100vh - ${54 + friends}px)!important;position:relative}
+${row}>h2{display:none!important}
+${row}>div>.Panel>.ReactVirtualized__Grid{position:absolute!important;left:0;bottom:0}
+${row} .ReactVirtualized__Grid img{border-radius:9px}
+#gh-homelive-text>div:nth-child(2){zoom:1.2!important;top:8vh!important}
+#gh-homelive-text .gh-hl-logo{max-height:21vh!important;max-width:36vw!important}
+`;
+}
 function pcGlobalCss() {
   const ab = DFL.appActionButtonClasses || {}, ft = DFL.footerClasses || {};
   const c = k => "." + (ab[k] || "gh-none");
@@ -80,7 +106,7 @@ function ensureGlobalStyle() {
     if (!d || !d.head) return;
     let st = d.getElementById("gh-pc-global");
     if (!st) { st = d.createElement("style"); st.id = "gh-pc-global"; d.head.appendChild(st); }
-    const css = pcGlobalCss();
+    const css = pcGlobalCss() + viteHomeCss(d);
     if (st.textContent !== css) st.textContent = css;
     __ghGlobalStyle = st;
   } catch (e) { log("стиль", e); }
@@ -123,9 +149,12 @@ usePlaybackGate = function (videoRef, enabled) {
       if (pcBusy(video.ownerDocument)) { if (!video.paused) video.pause(); }
       else if (video.paused) video.play().catch(() => {});
     };
+    // React can swap the keyed <video>, and autoplay does not wait for the timer: gate every start at once.
+    const video = videoRef.current, events = ['play', 'loadeddata'];
+    events.forEach(name => video?.addEventListener(name, tick));
     const timer = setInterval(tick, 1000); tick();
-    return () => clearInterval(timer);
-  }, [enabled]);
+    return () => { clearInterval(timer); events.forEach(name => video?.removeEventListener(name, tick)); };
+  });
 };
 
 // Reuse the production settings component through Steam's controller focusables.
@@ -376,17 +405,32 @@ function useScrollTop(appid, anchorRef) {
     const el = anchorRef.current;
     const w = el?.ownerDocument?.defaultView;
     if (!w) return;
-    let sc = el.parentElement;
-    while (sc && !(sc.scrollHeight > sc.clientHeight + 40 && /auto|scroll/.test(w.getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+    const doc = el.ownerDocument;
+    const cls = DFL.appDetailsClasses?.ScrollContainer;
+    let sc = cls && el.closest("." + cls);
+    if (!sc) {
+      sc = el.parentElement;
+      while (sc && !/auto|scroll/.test(w.getComputedStyle(sc).overflowY)) sc = sc.parentElement;
+    }
     if (!sc) return;
-    const ps = DFL.basicAppDetailsSectionStylerClasses?.PlaySection;
+    const head = [DFL.basicAppDetailsSectionStylerClasses?.PlaySection,
+      DFL.basicAppDetailsSectionStylerClasses?.AppButtons,
+      DFL.appActionButtonClasses?.PlayButtonContainer, DFL.playSectionClasses?.StatusAndStats]
+      .filter(Boolean).map(c => "." + c).concat(".gh-root").join(",");
+    let moved = false;
+    const stop = () => { moved = true; };
     const top = () => {
-      const a = el.ownerDocument.activeElement;
-      const inHead = !a || a === el.ownerDocument.body || (ps && a.closest?.("." + ps));
-      if (sc.scrollTop > 0 && inHead) sc.scrollTop = 0;
+      if (moved || !el.isConnected || !sc.scrollTop) return;
+      const a = doc.activeElement;
+      if (!a || a === doc.body || a.closest?.(head))
+        sc.scrollTo({top:0,behavior:"instant"});
     };
+    const events = ["wheel","touchstart","pointerdown","keydown"];
+    events.forEach(k => doc.addEventListener(k, stop, true));
+    const detach = () => events.forEach(k => doc.removeEventListener(k, stop, true));
     const ts = [0, 80, 250, 600, 1000, 1500].map(ms => setTimeout(top, ms));
-    return () => ts.forEach(clearTimeout);
+    ts.push(setTimeout(detach, 1550));
+    return () => { detach(); ts.forEach(clearTimeout); };
   }, [appid]);
 }
 

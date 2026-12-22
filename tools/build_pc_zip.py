@@ -27,7 +27,7 @@ PC_ALLOWLIST = (
     "collect_save.py", "sync_profile.py", "install_linux.sh", "trophy_toast_win.py", "launch_curtain.py",
     "hltb_stdlib.py",
     "install.ps1",
-    "pc_cdp.py",
+    "pc_cdp.py", "steam_vite.py",
     "public_update.py",
     "self_update.py",
     "public_bootstrap.py", "recover-install.ps1",

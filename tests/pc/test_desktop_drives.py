@@ -48,6 +48,27 @@ def patched(page):
                          " return (now.value || now.get) !== (d.value || d.get); })")
 
 
+IDLE = {
+    'hidden': ("Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>window.__off?'hidden':'visible'})"),
+    'game': ("document.hasFocus=()=>!window.__off;Object.defineProperty(window.SteamUIStore,'MainRunningApp',{configurable:true,get:()=>window.__off?{appid:1}:null})"),
+}
+
+
+@pytest.mark.parametrize('mode', list(IDLE))
+def test_library_is_not_walked_while_nobody_can_see_it(browser, mode):
+    page = mount(browser)
+    page.wait_for_selector('.continue-drv-shelf')
+    page.evaluate(IDLE[mode])
+    page.evaluate("""() => { window.__reads=0; const app=window.__apps[0], id=app.appid;
+      Object.defineProperty(app,'appid',{configurable:true,get(){window.__reads++;return id;}}); window.__off=true; }""")
+    page.wait_for_timeout(3300)
+    assert page.evaluate('window.__reads') == 0
+    page.evaluate('window.__off=false')
+    page.wait_for_function('window.__reads > 0')
+    assert page._errors == []
+    page.close()
+
+
 def test_harden_drive_hot_unplug(browser):
     folders=[{'strDriveName':d,'strFolderPath':d+'\\Library','vecApps':[{'nAppID':i}]}
              for d,i in [('C:',10),('E:',20),('F:',30)]]

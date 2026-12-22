@@ -297,10 +297,13 @@ function installDesktopDriveFilter() {
     }
   };
   const removeUI = doc => guard(() => doc?.querySelectorAll(`[${UI}]`).forEach(n => n.remove()));
+  // Hidden, or behind a running game: nobody can see the pills, so do not walk the library.
+  const idle = doc => !!doc && (doc.visibilityState === 'hidden' || (!!window.SteamUIStore?.MainRunningApp && !guard(() => doc.hasFocus(), true)));
   function renderUI() {
     if (renderTimer) { clearTimeout(renderTimer); renderTimer = 0; }
     if (disposed || !patch) return;
     const doc = desktopDoc();
+    if (idle(doc)) return; // The next tick after Steam is back redraws current counts.
     if (doc !== observedDoc) { removeUI(observedDoc); attachObserver(doc); }
     if (!doc) return;
     const drives = driveList();
@@ -385,6 +388,7 @@ function installDesktopDriveFilter() {
   timer = setInterval(() => {
     if (disposed) return;
     if (!patch) { if (enabled()) enable(); if (!patch) return; }   // Steam's filter store can appear after our settings (cheap probe)
+    if (idle(desktopDoc())) return;
     syncFromStore();
     if (Date.now() - refreshedAt > 120000) refresh();
     renderUI();

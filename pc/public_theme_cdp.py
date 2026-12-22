@@ -10,7 +10,10 @@ from pc_cdp import loopback_open
 
 log = logging.getLogger('continue_pc')
 STYLE_ID = 'continue-pc-themes'
-CLASSES_JS = """(()=>{let req;window.webpackChunksteamui.push([[Symbol('continue-css')],{},r=>{req=r}]);const out=new Set();
+CLASSES_JS = """(()=>{const out=new Set();
+if(!window.webpackChunksteamui){for(const sheet of document.styleSheets){let rules;try{rules=sheet.cssRules}catch(e){continue}
+for(const rule of rules||[])for(const m of (rule.selectorText||'').matchAll(/\\.([A-Za-z_-][A-Za-z0-9_-]*)/g))if(m[1].length<=256&&out.size<50000)out.add(m[1])}return [...out]}
+let req;window.webpackChunksteamui.push([[Symbol('continue-css')],{},r=>{req=r}]);
 for(const id of Object.keys(req.m)){let m;try{m=req(id)}catch(e){continue}if(!m||typeof m!=='object')continue;
 const ks=Object.keys(m);if(!ks.length||!ks.every(k=>typeof m[k]==='string'))continue;
 for(const k of ks)for(const c of m[k].split(' '))if(c.length&&c.length<=256&&out.size<50000)out.add(c)}return [...out]})()"""

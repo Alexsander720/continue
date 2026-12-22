@@ -3580,7 +3580,7 @@ async function homeLiveInfo(appid, name, alive = () => true) {
 function patchHomeLive() {
   let doc = null, alive = true, cur = null, vwrap = null, panel = null, settings = {}, power = { ac: false }, busyTick = 0;
   let audio = null, audioFor = null, musicTimer = null, musicFiles = null, unContext = null, configGeneration = 0, musicGeneration = 0;
-  const HERO = /(?:\/assets\/(\d+)\/(?:[0-9a-f]+\/)?library_hero|\/hero4k\/(\d+)\.|\/media\/(\d+)_hero\.)/;
+  const HERO = /(?:\/(?:assets|clientassets\/libraryhero)\/(\d+)\/(?:[0-9a-f]+\/)?library_hero|\/hero4k\/(\d+)\.|\/media\/(\d+)_hero\.)/;
   const heroId = im => {
     const raw = im.getAttribute("data-continue-hero-original") || im.getAttribute("src") || "";
     const m = HERO.exec(raw);

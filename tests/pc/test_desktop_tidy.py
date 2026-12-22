@@ -75,6 +75,21 @@ def test_default_off_native_byte_identical(browser):
     page.close()
 
 
+def test_no_page_passes_behind_a_running_game(browser):
+    page = mount(browser)
+    page.wait_for_selector('[data-continue-tidy-replaced]', state='attached')
+    page.evaluate("""() => { document.hasFocus=()=>!window.__game;
+      Object.defineProperty(window.SteamUIStore,'MainRunningApp',{configurable:true,get:()=>window.__game?{appid:1}:null});
+      window.__passes=0; window.__game=true;
+      new MutationObserver(list=>{window.__passes+=list.length;}).observe(document.body,{subtree:true,attributes:true,childList:true}); }""")
+    page.wait_for_timeout(1800)
+    assert page.evaluate('window.__passes') == 0
+    page.evaluate('window.__game=false')
+    page.wait_for_function('window.__passes > 0')
+    assert page._tidy_errors == []
+    page.close()
+
+
 def test_card_rows_latest_tooltip_and_navigation(browser):
     page = mount(browser)
     card = page.locator('.continue-tidy-ach')

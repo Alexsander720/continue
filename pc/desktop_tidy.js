@@ -505,8 +505,10 @@ function installDesktopTidy() {
       if(focusKind)[...pills.children].find(n=>n.getAttribute('data-continue-tidy-pill')===focusKind)?.focus({preventScroll:true});
     }
   }
+  // Hidden, or behind a running game: leave the tagged page as it is.
+  const idle=()=>!!doc && (doc.visibilityState==='hidden' || (!!window.SteamUIStore?.MainRunningApp && !guard(()=>doc.hasFocus(),true)));
   function sync() {
-    if(disposed || !enabled() || !doc || doc.visibilityState==='hidden')return;
+    if(disposed || !enabled() || !doc || idle())return;
     invalidateRoute();if(!appid)return;
     const next=first(doc,C.ov.Container),right=first(next,C.ov.RightColumn),links=first(next,C.links.LinksSectionBody);
     if(!next || !right || !links){clearPage();warn('anchors-unavailable');return;}
@@ -653,7 +655,7 @@ function installDesktopTidy() {
       listen(doc,'focusin',event=>{if(tipData.has(event.target))showTip(event.target);});
       listen(doc,'focusout',hideTip);
     }
-    if(doc?.visibilityState!=='hidden')guard(sync);
+    if(!idle())guard(sync);
   }
   const onSettings=value=>{
     settings=withChoices(value||{});
