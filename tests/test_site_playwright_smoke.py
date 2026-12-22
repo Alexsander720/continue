@@ -107,10 +107,12 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
                             broken_imgs = page.evaluate(
                                 """async () => {
                                     const imgs = [...document.images].filter(i => i.getAttribute('src'));
+                                    // Covers are loading="lazy": ask for them now, or a busy machine reports "not started" as broken.
+                                    imgs.forEach(i => { i.loading = 'eager'; });
                                     await Promise.all(imgs.map(i => i.complete ? Promise.resolve() : new Promise(res => {
                                         i.addEventListener('load', res, { once: true });
                                         i.addEventListener('error', res, { once: true });
-                                        setTimeout(res, 3000);
+                                        setTimeout(res, 15000);
                                     })));
                                     return imgs.filter(i => i.naturalWidth === 0).map(i => i.src);
                                 }"""
