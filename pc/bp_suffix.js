@@ -180,10 +180,162 @@ function openPcSettings(section='start') {
   const initialSection=['start','library','card','backgrounds','music','appearance','connections'].includes(section)?section:'start';
   DFL.showModalRaw(h(PcSettings,{initialSection}), win.BrowserWindow, 'Continue?', { strTitle: 'Continue?' }, undefined, { bHideActions: false }, win.m_ModalManager);
 }
+// Per-game Big Picture visibility. Filter before fitBar measures the layout.
+// The shared reader, global preferences and the desktop banner stay untouched.
+const bpFieldCatalog = new Map(), bpFieldListeners = new Set();
+function bpBroadcast(id) {
+  for (const fn of bpFieldListeners) fn(String(id));
+}
+function bpFieldText() {
+  const lang = typeof LANGUAGE === 'string' ? LANGUAGE : 'ru';
+  const translations = {
+    en:['Card fields','Location','Objective','Details','Save frame','Achievements','Playtime in save','Reset','Field','Session','Controls','Trophies','Could not save'],
+    ru:['Данные на карточке','Место','Задача','Подробности','Кадр сохранения','Достижения','Время прохождения','Сбросить','Показатель','Последняя сессия','Управление','Трофеи','Не удалось сохранить'],
+    uk:['Дані на картці','Місце','Завдання','Подробиці','Кадр збереження','Досягнення','Час проходження','Скинути','Показник','Останній сеанс','Керування','Трофеї','Не вдалося зберегти'],
+    de:['Kartenfelder','Ort','Ziel','Details','Spielstandbild','Erfolge','Zeit im Spielstand','Zurücksetzen','Feld','Sitzung','Steuerung','Trophäen','Speichern fehlgeschlagen'],
+    es:['Datos de la tarjeta','Lugar','Objetivo','Detalles','Captura','Logros','Tiempo de partida','Restablecer','Dato','Sesión','Controles','Trofeos','Error al guardar'],
+    'pt-br':['Dados do cartão','Local','Objetivo','Detalhes','Captura','Conquistas','Tempo da partida','Redefinir','Dado','Sessão','Controles','Troféus','Erro ao salvar'],
+    'zh-cn':['卡片内容','地点','目标','详情','存档截图','成就','存档时长','重置','数据','上次游玩','操作','奖杯','保存失败']
+  };
+  return translations[lang] || translations.en;
+}
+const bpStorageKey = id => 'continue.bigpicture.fields.v1.' + id;
+const bpGamepadWindow = () => window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance;
+function bpPreferences(id) {
+  try {
+    const value = JSON.parse(bpGamepadWindow().BrowserWindow.localStorage.getItem(bpStorageKey(id)));
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+  } catch (_) {}
+  return {};
+}
+function useBpChanges(id) {
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const update = changed => { if (changed === String(id)) redraw(v => v + 1); };
+    bpFieldListeners.add(update);
+    return () => bpFieldListeners.delete(update);
+  },[id]);
+}
+function bpChooseFields(tree, prefs, fields, text) {
+  const kids = node => [node?.props?.children].flat(Infinity).filter(Boolean);
+  const has = (node, cls) => String(node?.props?.className || '').split(/\s+/).includes(cls);
+  const labelOf = node => {
+    if (!node?.props) return '';
+    if (has(node,'gh-fl')) return kids(node).filter(x => typeof x === 'string').join('').trim();
+    for (const child of kids(node)) {
+      const label = labelOf(child);
+      if (label) return label;
+    }
+    return '';
+  };
+  const enabled = (key,label,initial=true) => {
+    if (!fields.some(item => item.key === key)) fields.push({key,label,initial});
+    return typeof prefs[key] === 'boolean' ? prefs[key] : initial;
+  };
+  const section = { 'gh-kicker':1,'gh-title':1,'gh-sub':2,'gh-detail':3,'gh-shot':4,'gh-session-recap':9,'gh-resume-controls':10 };
+  function keep(child) {
+    for (const [cls,n] of Object.entries(section)) {
+      if (has(child,cls)) return enabled('part.'+n,text[n]);
+    }
+    return true;
+  }
+  if (!has(tree,'gh-root') || !React.cloneElement) return tree;
+  const contents = kids(tree).filter(keep).map(node => {
+    if (has(node,'gh-panel')) return React.cloneElement(node,null,...kids(node).filter(keep));
+    if (!has(node,'gh-factbar')) return node;
+    const counts = new Map();
+    const visible = kids(node).filter((cell,index) => {
+      const custom = String(cell?.props?.className || '').match(/\b(?:sm2|sh2)-[\w-]+-cell\b/)?.[0];
+      const trophy = typeof TrophyPill === 'function' && cell.type === TrophyPill;
+      const label = (trophy ? text[11] : labelOf(cell)) || (has(cell,'gh-ach-fact') ? text[5] : text[8]+' '+(index+1));
+      const time = /^(в этом сейве|время игры|время в сохранении|in this save|save time|playtime in save)$/i.test(label);
+      // Keep values and translated labels out of persistent storage.
+      let hash = 5381;
+      for (const ch of label.replace(/\d+/g,'#')) hash = (hash * 33 ^ ch.charCodeAt(0)) >>> 0;
+      const token = custom || (time ? 'time' : 'field.' + hash);
+      const n = counts.get(token) || 0;
+      counts.set(token,n + 1);
+      return enabled(token + '.' + n,time ? text[6] : label,!time);
+    });
+    return visible.length ? React.cloneElement(node,null,...visible) : null;
+  });
+  return React.cloneElement(tree,null,...contents);
+}
+function PcFieldPanel(props) {
+  const id = String(props.appid);
+  useBpChanges(id);
+  // Run the existing panel hooks in this component, even during loading.
+  const tree = GameHubPanel(props);
+  const fields = [];
+  const filtered = bpChooseFields(tree,bpPreferences(id),fields,bpFieldText());
+  const signature = JSON.stringify(fields);
+  useEffect(() => {
+    if (!fields.length) return;
+    bpFieldCatalog.set(id,fields);
+    bpBroadcast(id);
+    return () => {
+      if (bpFieldCatalog.get(id) === fields) { bpFieldCatalog.delete(id); bpBroadcast(id); }
+    };
+  },[id,signature]);
+  return filtered;
+}
+function BpFieldDialog({appid,closeModal}) {
+  const id = String(appid), text = bpFieldText();
+  useBpChanges(id);
+  const prefs = bpPreferences(id), fields = bpFieldCatalog.get(id) || [];
+  const [failed,setFailed] = useState(false);
+  const last = useRef({});
+  const save = (key,value) => {
+    if (last.current.key === key && Date.now()-last.current.at < 160) return;
+    last.current = {key,at:Date.now()};
+    try {
+      const store = bpGamepadWindow().BrowserWindow.localStorage;
+      if (key) store.setItem(bpStorageKey(id),JSON.stringify({...bpPreferences(id),[key]:value}));
+      else store.removeItem(bpStorageKey(id));
+      setFailed(false); bpBroadcast(id);
+    } catch (_) { setFailed(true); }
+  };
+  const row = (key,label,checked,action) => h(DFL.Focusable,{
+    key,className:'cb-field',role:checked == null ? 'button' : 'checkbox','aria-checked':checked,
+    onClick:action,onActivate:action,onGamepadFocus:e => e?.currentTarget?.scrollIntoView?.({block:'nearest'})
+  },label,checked == null ? null : h('span',{'aria-hidden':true},checked ? '✓' : ''));
+  return h(DFL.ModalRoot,{closeModal,onCancel:closeModal,bAllowFullSize:true},
+    h(DFL.Focusable,{className:'cb-options','flow-children':'column'},
+      h('style',null,`.cb-options{width:min(445px,74vw);color:#f4f8ff;padding:12px 18px}
+.cb-options h2{font-size:22px;font-weight:500;margin:0 0 14px}.cb-list{max-height:54vh;overflow:auto;scrollbar-width:thin}
+.cb-field{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;margin-bottom:4px;background:#ffffff10;border-radius:4px;font-size:17px;cursor:pointer}
+.cb-field.gpfocus,.cb-field:hover,.cb-field:focus{color:#102233;background:#dae9f6}
+.cb-field span{display:grid;place-items:center;width:18px;height:18px;border:1px solid currentColor;border-radius:3px;line-height:1;flex:none}
+.cb-field[aria-checked=true] span{background:#80c7f6;color:#102233;border-color:transparent}`),
+      h('h2',null,text[0]),
+      h(DFL.Focusable,{className:'cb-list','flow-children':'column'},
+        ...fields.map(({key,label,initial}) => {
+          const on = typeof prefs[key] === 'boolean' ? prefs[key] : initial;
+          return row(key,label,on,()=>save(key,!on));
+        })),
+      row('reset',text[7],undefined,()=>save(null)),failed ? h('small',null,text[12]) : null));
+}
+let bpFieldOpenAt = 0;
+function BpFieldButton({appid}) {
+  useBpChanges(appid);
+  if (!bpFieldCatalog.get(String(appid))?.length || !DFL.showModalRaw || !DFL.ModalRoot) return null;
+  const title = bpFieldText()[0];
+  const open = () => {
+    const win = bpGamepadWindow();
+    if (!win || Date.now()-bpFieldOpenAt < 400) return;
+    bpFieldOpenAt = Date.now();
+    DFL.showModalRaw(h(BpFieldDialog,{appid}),win.BrowserWindow,title,{strTitle:title},undefined,{bHideActions:false},win.m_ModalManager);
+  };
+  return h(DFL.Focusable,{className:DFL.playSectionClasses?.MenuButton || '',role:'button',title,'aria-label':title,
+      onClick:open,onActivate:open,style:{marginRight:'10px',display:'flex',alignItems:'center',justifyContent:'center'}},
+    h('svg',{viewBox:'0 0 24 24','aria-hidden':true,stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',style:{width:'25px',height:'25px',fill:'none'}},
+      h('path',{d:'M3 7h4m5 0h9M3 17h9m5 0h4M12 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M17 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',style:{fill:'none'}})));
+}
+
 const __sharedButtons = HubAppButtons;
 HubAppButtons = function () {
   const cls = DFL.playSectionClasses?.MenuButton || '';
-  return h(React.Fragment, null, h(__sharedButtons), h(F, { className: cls, role: 'button', 'aria-label': 'Continue?',
+  return h(React.Fragment, null, h(__sharedButtons), h(BpFieldButton,{appid:currentAppId()}), h(F, { className: cls, role: 'button', 'aria-label': 'Continue?',
     onActivate: openPcSettings, onClick: openPcSettings }, h('span', { style: { fontSize: 23 } }, '…')));
 };
 
@@ -252,7 +404,7 @@ function PcPageInner({ appid }) {
     return () => win.removeEventListener('resize', update);
   }, []);
   if (geometry) { FIT.rootH = geometry.rootH; FIT.barBottom = geometry.barBottom; FIT.barRight = geometry.barRight; useHubLook(true); }
-  return h(React.Fragment, null, h('style', { ref }, pcCss(geometry)), geometry ? h(GameHubPanel, { appid }) : null, themeCss ? h('style', null, themeCss) : null);
+  return h(React.Fragment, null, h('style', { ref }, pcCss(geometry)), geometry ? h(PcFieldPanel, { appid }) : null, themeCss ? h('style', null, themeCss) : null);
 }
 const __ghSwap = new Set();
 function PcPage({ appid }) {

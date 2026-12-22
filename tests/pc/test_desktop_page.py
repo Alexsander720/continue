@@ -838,3 +838,98 @@ def test_desktop_group_icon_labels_on_focus_and_load_failure(browser):
     assert page.evaluate("window.__played") == 0
     assert not page._desktop_errors
     page.close()
+
+
+def test_desktop_banner_customization(browser):
+    card = dict(CARD, facts=CARD["facts"] + [
+        {"id":"play_time", "label":"Time in save", "value":"47 h"},
+        {"id":"favors", "groups":[{"label":"Favors", "people":[{"name":"Ravens","value":"7"}]}]}
+    ])
+    page = mount(browser,card=card)
+    overlay = hero(page)
+    menu = page.locator(".continue-banner-tools")
+    toggle = menu.locator(":scope > button")
+    assert "47 h" not in overlay.inner_text()
+    toggle.click()
+    menu.locator('[data-field="show.play_time"]').check()
+    assert "47 h" in overlay.inner_text()
+    menu.locator('[data-field="show.health"]').uncheck()
+    assert not overlay.get_by_text("100%",exact=True).is_visible()
+    menu.locator('[data-field="show.favors.0"]').uncheck()
+    assert not overlay.locator(".continue-desktop-ic-row").is_visible()
+    menu.locator('[data-field="live"]').uncheck()
+    assert not page.locator('video').count()
+    page.keyboard.press('Escape')
+    assert toggle.evaluate("e=>document.activeElement===e")
+    toggle.click()
+    menu.get_by_text('Reset', exact=True).click()
+    assert page.locator('video').count() == 1
+    assert "47 h" not in overlay.inner_text()
+    assert overlay.locator(".continue-desktop-ic-row").is_visible()
+    assert not page._desktop_errors
+    page.close()
+
+
+def test_desktop_motion_without_reader(browser):
+    card = dict(CARD,block={},facts=[],universal={},progress_state="unsupported")
+    page = mount(browser,card)
+    page.wait_for_selector(".continue-motion-only")
+    assert not page.locator('.continue-desktop-overlay, .continue-desktop-stats, video').count()
+    assert page.locator('#play-label').inner_text() == 'Play'
+    page.locator('.continue-banner-tools > button').click()
+    page.locator('[data-field="library"]').check()
+    assert page.locator('video').count() == 1
+    page.locator('.continue-banner-tools input[type=range]').fill("72")
+    assert page.locator('video').evaluate('v=>v.style.objectPosition') == 'center 72%'
+    page.locator('[data-field="live"]').uncheck()
+    assert not page.locator('video').count()
+    page.evaluate("window.__navigate('/library/app/999')")
+    page.wait_for_selector('.continue-desktop-motion-marker[data-appid="999"]',state="attached")
+    assert page.locator('video').count() == 1
+    page.evaluate("window.__navigate('/library/app/2124490')")
+    page.wait_for_selector('.continue-desktop-motion-marker[data-appid="2124490"]',state="attached")
+    assert not page.locator('video').count()
+    assert not page._desktop_errors
+    page.close()
+
+
+def test_desktop_light_without_media(browser):
+    page = mount(browser,dict(CARD,media={},facts=[],block={},universal={}))
+    page.locator('.continue-banner-tools > button').click()
+    page.locator('[data-field="live"]').check()
+    assert page.locator('.continue-banner-light').count()==1
+    assert not page.locator('video').count()
+    page.locator('[data-field="live"]').uncheck()
+    assert not page.locator('.continue-banner-light').count()
+    assert not page._desktop_errors
+    page.close()
+
+
+@pytest.mark.parametrize("width", [910, 3440])
+def test_banner_controls_clear_steam_collections(browser, width):
+    page = mount(browser)
+    page.set_viewport_size({"width":width,"height":900})
+    hero(page)
+    page.evaluate("""() => {
+        const badge = document.createElement('button');
+        badge.id = 'collection-tag';
+        badge.style.cssText = 'position:absolute;right:12px;top:10px;width:190px;height:44px;z-index:1000';
+        badge.textContent = 'Steam collection';
+        badge.onclick = () => { badge.dataset.hit = 'yes'; };
+        document.querySelector('#hero').append(badge);
+    }""")
+    badge = page.locator('#collection-tag')
+    button = page.locator('.continue-banner-tools > button')
+    panel = page.locator('.continue-banner-tools > div')
+    before = button.bounding_box()
+    bottom = badge.bounding_box()['y'] + badge.bounding_box()['height']
+    assert before['y'] >= bottom + 6
+    button.click()
+    assert button.bounding_box() == before
+    assert panel.bounding_box()['y'] >= bottom + 6
+    assert panel.evaluate("e=>e.getBoundingClientRect().bottom <= e.closest('#hero').getBoundingClientRect().bottom")
+    badge.click()
+    assert badge.get_attribute('data-hit') == 'yes'
+    assert not panel.is_visible()
+    assert not page._desktop_errors
+    page.close()

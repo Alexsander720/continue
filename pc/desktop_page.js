@@ -1,7 +1,7 @@
 // Desktop Steam adapter. Runs in SharedJSContext; all DOM belongs to an explicitly desktop window.
 // Look follows the owner's desktop prototype: sharp edge-to-edge hero art, one bottom-left stack
 // (logo -> where you left off -> save facts), a game-tinted accent and native-looking play bar stats.
-// No page re-layout, remote lookups, audio, local storage, or changes to what Steam buttons do.
+// No page re-layout, remote lookups, audio, or changes to what Steam buttons do.
 
 function installDesktopPage() {
   let disposed = false, target = null, doc = null, routeStop = null, observer = null, timer = null;
@@ -46,10 +46,6 @@ function installDesktopPage() {
   function clearView() {
     rendered = '';
     if (view) {
-      view.intersection?.disconnect();
-      if (view.video) {
-        view.video.pause(); view.video.removeAttribute('src'); view.video.load();
-      }
       for (const stop of view.cleanup) stop();
       view.overlay.remove(); view.stats.forEach(n => n.remove()); view.style.remove(); view.palette.remove();
       view.hero.classList.remove('continue-desktop-hero', 'continue-desktop-own-logo');
@@ -86,21 +82,21 @@ function installDesktopPage() {
     const got=nativeValid ? Number(native.nAchieved) : Number(u.achievements_unlocked);
     const total=nativeValid ? Number(native.nTotal) : Number(u.achievements_total);
     if (display.achievements !== false && sections.achievements !== false && total>0 && (nativeValid || got>0)) {
-      facts.push({icon:c.ach_icon || 'trophy', label:t('achievements'),
+      facts.push({id:'achievements',icon:c.ach_icon || 'trophy', label:t('achievements'),
         value:`${number(got,0)} / ${number(total,0)} · ${number(got*100/total,0)}%`});
     }
     if (universal && display.achievements !== false && sections.achievements !== false && u.next_achievement_name)
-      facts.push({icon:'target',label:t('fact_next_goal'),value:u.next_achievement_name + (u.next_achievement_progress ? ` · ${u.next_achievement_progress}` : '')});
-    if (universal && u.last_recording_marker) facts.push({icon:'camera',label:t('fact_recording'),value:u.last_recording_marker});
+      facts.push({id:'next_goal',icon:'target',label:t('fact_next_goal'),value:u.next_achievement_name + (u.next_achievement_progress ? ` · ${u.next_achievement_progress}` : '')});
+    if (universal && u.last_recording_marker) facts.push({id:'recording',icon:'camera',label:t('fact_recording'),value:u.last_recording_marker});
     if (display.achievements !== false && sections.achievements !== false && c.trophies_summary?.total > 0) {
       const summary=c.trophies_summary;
-      facts.push({icon:'trophy',label:t('trophies_label'),value:`${number(summary.unlocked,0)} / ${number(summary.total,0)} · ${number(summary.unlocked*100/summary.total,0)}%`});
+      facts.push({id:'trophies',icon:'trophy',label:t('trophies_label'),value:`${number(summary.unlocked,0)} / ${number(summary.total,0)} · ${number(summary.unlocked*100/summary.total,0)}%`});
     }
     if (display.facts !== false) {
       const steamAch=facts.some(f=>f.label===t('achievements'));   // Steam's count leads; a reader's save-based count would repeat it
       for (const fact of c.facts || []) {
         if (!fact || (steamAch && fact.id === 'achievements')) continue;
-        if (fact.groups) for (const group of fact.groups) facts.push({kind:'group',icon:fact.icon || 'book',label:group.label,people:group.people || []});
+        if (fact.groups) for (const [index,group] of fact.groups.entries()) facts.push({id:(fact.id || 'group') + '.' + index,kind:'group',icon:fact.icon || 'book',label:group.label,people:group.people || []});
         else if (fact.value != null || fact.people?.length) facts.push(fact);
       }
     }
@@ -108,7 +104,7 @@ function installDesktopPage() {
       // The SH2 reader already reports condition as a group; never show the same health twice.
       const label=t('sh2_condition_label'), same=facts.some(f=>String(f.label || '').trim().toLowerCase()===label.toLowerCase());
       const hp=c.sh2_dossier.health, meta=sh2VitalMeta(hp);
-      if (!same) facts.push({icon:'heart',label,value:hp != null ? `${number(hp)}% · ${t(meta.key)}` : t(meta.key)});
+      if (!same) facts.push({id:'health_status',icon:'heart',label,value:hp != null ? `${number(hp)}% · ${t(meta.key)}` : t(meta.key)});
     }
     const limits = [c.layout_max_facts, settings?.max_visible_facts].map(Number).filter(n => n > 0);
     return limits.length ? facts.slice(0, Math.min(...limits)) : facts;
@@ -539,7 +535,7 @@ function installDesktopPage() {
     });
   }
   function css() {
-    const H = name => sel(header[name]), P = name => sel(play[name]), A = name => sel(action[name]);
+    const H = name => sel(header[name]), P = name => sel(play[name]);
     const hero = '.continue-desktop-hero', bar = `.continue-desktop-playbar:not(${P('StickyHeader')})`;
     return `
 ${hero}{--cd-hero-h:clamp(325px,29vh,405px);height:var(--cd-hero-h)!important;min-height:var(--cd-hero-h)!important;max-height:var(--cd-hero-h)!important;overflow:hidden!important;position:relative!important;isolation:isolate;background:rgb(var(--cd-bg-rgb))!important}
@@ -551,6 +547,9 @@ ${hero} ${H('HeaderBackgroundImage')} img{width:100%!important;max-width:100%!im
 ${hero} ${H('BoxSizerContainer')},${hero} ${H('TitleSection')}{z-index:4!important}
 .continue-desktop-own-logo ${H('BoxSizer')},.continue-desktop-own-logo ${H('TitleImageContainer')}{opacity:0!important;pointer-events:none!important}
 .continue-desktop-shade{position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(90deg,rgba(var(--cd-bg-rgb),.88) 0%,rgba(var(--cd-bg-rgb),.60) 29%,rgba(var(--cd-bg-rgb),.10) 54%,rgba(var(--cd-bg-rgb),.18) 100%),linear-gradient(180deg,rgba(var(--cd-bg-rgb),.10) 0%,rgba(var(--cd-bg-rgb),.03) 40%,rgba(var(--cd-bg-rgb),.70) 76%,rgba(var(--cd-bg-rgb),.99) 100%)}
+.continue-motion-only{position:relative;isolation:isolate;overflow:hidden}
+.continue-motion-only ${H('TitleSection')},.continue-motion-only ${H('BoxSizerContainer')}{z-index:4!important}
+.continue-motion-only .continue-desktop-video{filter:brightness(.77)}
 .continue-desktop-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 19%;z-index:1;opacity:0;transition:opacity .65s;pointer-events:none}
 .continue-desktop-video.is-playing{opacity:1}
 .continue-desktop-overlay{position:absolute;left:32px;right:32px;bottom:16px;z-index:5;container-type:inline-size;max-height:calc(100% - 30px);display:flex;flex-direction:column;align-items:flex-start;gap:11px;pointer-events:none;user-select:none;color:#eef3f9}
@@ -595,18 +594,18 @@ ${hero} ${H('BoxSizerContainer')},${hero} ${H('TitleSection')}{z-index:4!importa
   .continue-desktop-facts .continue-desktop-fact+.continue-desktop-fact::before{left:-12px}
   .continue-desktop-facts .continue-desktop-fact-value{font-size:16px}
   .continue-desktop-facts .continue-desktop-fact-label{font-size:10.5px;letter-spacing:.08em}
-  .continue-desktop-facts .continue-desktop-fact-img{height:30px}
-  .continue-desktop-facts .continue-desktop-fact-svg{width:24px;height:24px}
+  .continue-desktop-facts .continue-desktop-fact-img{height:38px}
+  .continue-desktop-facts .continue-desktop-fact-svg{width:32px;height:32px}
 }
 @media(prefers-reduced-motion:reduce){.continue-desktop-facts{scroll-behavior:auto}}
 .continue-desktop-fact+.continue-desktop-fact::before{content:"";position:absolute;left:-15px;top:50%;width:1px;height:38px;transform:translateY(-50%);background:linear-gradient(to bottom,transparent,rgba(214,224,234,.42),transparent)}
-.continue-desktop-fact-svg{width:30px;height:30px;color:rgba(226,235,246,.92);flex:none;filter:drop-shadow(0 2px 6px rgba(0,0,0,.75))}
-.continue-desktop-fact-img{width:auto;height:36px;max-width:112px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 8px rgba(0,0,0,.82))}
+.continue-desktop-fact-svg{width:clamp(32px,2.7cqw,46px);height:clamp(32px,2.7cqw,46px);color:rgba(226,235,246,.92);flex:none;filter:drop-shadow(0 2px 6px rgba(0,0,0,.75))}
+.continue-desktop-fact-img{width:auto;height:clamp(40px,3.2cqw,54px);max-width:128px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 8px rgba(0,0,0,.82))}
 .continue-desktop-fact-label{font-size:11.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:rgba(208,220,234,.84);line-height:1.2;white-space:nowrap}
 .continue-desktop-fact-value{font-size:19px;font-weight:700;color:#fff;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 1px 10px rgba(0,0,0,.78)}
 .continue-desktop-ic-row{display:flex;white-space:nowrap;align-items:center;gap:17px;margin-top:2px}
-.continue-desktop-ic{display:inline-flex;align-items:center;gap:7px;font-size:16.5px;font-weight:700;color:#f4f8fd;font-variant-numeric:tabular-nums;text-shadow:0 1px 8px rgba(0,0,0,.82)}
-.continue-desktop-ic-img,.continue-desktop-ic-svg{width:30px;height:30px;object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.8))}
+.continue-desktop-ic{display:inline-flex;align-items:center;gap:7px;font-size:clamp(17px,1.45cqw,21px);font-weight:700;color:#f4f8fd;font-variant-numeric:tabular-nums;text-shadow:0 1px 8px rgba(0,0,0,.82)}
+.continue-desktop-ic-img,.continue-desktop-ic-svg{width:clamp(40px,3cqw,52px);height:clamp(40px,3cqw,52px);object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.8))}
 .continue-desktop-ic.is-zero{opacity:.5}.continue-desktop-ic.is-full{color:#b4f5d6}
 .continue-desktop-people{display:flex;white-space:nowrap;align-items:center;gap:8px;margin-top:2px}
 .continue-desktop-person{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e4ecf5}
@@ -630,24 +629,229 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
 .continue-desktop-stat-val{font-size:13.5px;font-weight:600;color:#e6eef7;font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:1px}
 @media(max-width:1560px){${bar} ${P('GameStatsSection')}{gap:12px!important}.continue-desktop-stat{padding-left:12px;gap:6px}}
 @media(prefers-reduced-motion:reduce){.continue-desktop-video{transition:none}}
-${A('PlayButtonContainer')} ${A('ButtonChild')}{border-radius:6px}
 `;
   }
+  // Desktop-only preferences. Never persist play history, values, paths or save contents.
+  // Independent of game artwork. Animate only a translucent highlight, never the Steam image.
+  function softLight(doc, hero) {
+    let stop = null;
+    return {light:true,initial:false,set(on) {
+      if (!on) { stop?.(); stop = null; return; }
+      if (stop) return;
+      const win = doc.defaultView, layer = doc.createElement('div');
+      layer.className = 'continue-banner-light';
+      layer.setAttribute('aria-hidden','true');
+      layer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden;mix-blend-mode:screen';
+      const glow = doc.createElement('div');
+      glow.style.cssText = 'position:absolute;inset:0;background:radial-gradient(ellipse 44% 85% at 66% 34%,rgba(var(--cd-accent-rgb,174,209,242),.17),transparent 92%)';
+      layer.append(glow); hero.prepend(layer);
+      const animation = glow.animate([{opacity:.18,transform:'translateX(-19%)'},{opacity:1,transform:'translateX(11%)'}],
+        {duration:11000,direction:'alternate',easing:'ease-in-out',iterations:Infinity});
+      let visible = false, focused = doc.hasFocus();
+      const sync = () => {
+        if (!layer.isConnected || !visible || !focused || doc.hidden) animation.pause();
+        else animation.play();
+      };
+      const focus = () => { focused=true; sync(); }, blur = () => { focused=false; sync(); };
+      const io = new win.IntersectionObserver(entries => { visible = entries.some(e=>e.isIntersecting); sync(); });
+      io.observe(hero);
+      win.addEventListener('focus',focus); win.addEventListener('blur',blur);
+      doc.addEventListener('visibilitychange',sync);
+      sync();
+      stop = () => {
+        io.disconnect(); win.removeEventListener('focus',focus); win.removeEventListener('blur',blur);
+        doc.removeEventListener('visibilitychange',sync); animation.cancel(); layer.remove();
+      };
+    }};
+  }
+  function bannerControls(doc, hero, appid, language, fields, bar, refresh, motion) {
+    const win = doc.defaultView;
+    const labels = {
+      en:['Customize banner','Location','Objective','Details','Live background','Reset','Save playtime'],
+      ru:['Настроить баннер','Место','Задача','Подробности','Живой фон','Сбросить','Время прохождения'],
+      uk:['Налаштувати банер','Місце','Завдання','Подробиці','Живе тло','Скинути','Час проходження'],
+      de:['Banner anpassen','Ort','Ziel','Details','Animierter Hintergrund','Zurücksetzen','Zeit im Spielstand'],
+      es:['Personalizar banner','Lugar','Objetivo','Detalles','Fondo animado','Restablecer','Tiempo de partida'],
+      'pt-br':['Personalizar banner','Local','Objetivo','Detalhes','Fundo animado','Redefinir','Tempo da partida'],
+      'zh-cn':['自定义横幅','地点','目标','详情','动态背景','重置','存档时长']
+    }[language] || ['Customize banner','Location','Objective','Details','Live background','Reset','Save playtime'];
+    const key = 'continue.desktop.banner.v1.' + appid;
+    let prefs = {};
+    try {
+      const value = JSON.parse(win.localStorage.getItem(key));
+      if (value && typeof value === 'object' && !Array.isArray(value)) prefs = value;
+    } catch (_) {}
+    const make = (tag, text) => {
+      const node = doc.createElement(tag);
+      if (text) node.textContent = text;
+      return node;
+    };
+    const host = make('div'), button = make('button'), panel = make('div'), reset = make('button',labels[5]);
+    host.className = 'continue-banner-tools';
+    host.setAttribute('data-gh-dp-ui','1');
+    const style = make('style',`
+/* Keep Steam's collection badges clickable above the tools. The panel opens to the left. */
+.continue-banner-tools{position:absolute;top:64px;bottom:14px;right:20px;z-index:12;display:flex;flex-direction:row-reverse;align-items:flex-start;gap:8px;max-width:calc(100% - 40px);color:#e4edf6;font:14px/1.35 "Segoe UI",sans-serif;pointer-events:none}
+.continue-banner-tools>button,.continue-banner-tools>div{pointer-events:auto}
+.continue-banner-tools button{font:inherit;border:0;color:inherit;cursor:pointer;border-radius:4px;background:#364759}
+.continue-banner-tools>button{background:rgba(13,24,34,.76);display:grid;place-items:center;flex:none;width:36px;height:34px;box-shadow:inset 0 0 0 1px #cbe4ff36}
+.continue-banner-tools button:hover,.continue-banner-tools button[aria-expanded=true]{background:#466682;color:white}
+.continue-banner-tools :focus-visible{outline:2px solid #83caff;outline-offset:1px}
+.continue-banner-tools>div{width:280px;min-width:0;max-height:100%;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#52677b transparent;padding:9px;background:#18232ff7;border:1px solid #abc8df40;border-radius:6px;box-shadow:0 10px 35px #0007}
+.continue-banner-tools strong{display:block;font-size:15px;padding:1px 8px 6px;border-bottom:1px solid #ffffff1c;margin-bottom:3px}
+.continue-banner-tools label{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:3px 8px;border-radius:3px;cursor:pointer;overflow-wrap:anywhere}
+.continue-banner-tools label:hover{background:#314356}
+.continue-banner-tools input{margin:0;flex:none;width:17px;height:17px;accent-color:#75c4fa;cursor:pointer}
+.continue-banner-tools div button{margin:4px 0 0;width:100%;padding:4px}
+.continue-banner-tools [hidden],[data-cb-hidden]{display:none!important}
+[data-cb-first]::before{display:none!important}`);
+    button.type = reset.type = 'button';
+    button.title = labels[0];
+    button.setAttribute('aria-label',labels[0]);
+    button.setAttribute('aria-expanded','false');
+    const svg = doc.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('width','21'); svg.setAttribute('height','21');
+    svg.setAttribute('fill','none'); svg.setAttribute('stroke','currentColor');
+    svg.setAttribute('stroke-width','1.8'); svg.setAttribute('stroke-linecap','round');
+    const path = doc.createElementNS(svg.namespaceURI,'path');
+    path.setAttribute('d','M3 7h4m5 0h9M3 17h9m5 0h4M12 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M17 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0');
+    svg.append(path); button.append(svg);
+    panel.hidden = true;
+    panel.setAttribute('role','group');
+    panel.setAttribute('aria-label',labels[0]);
+    panel.append(make('strong',labels[0]));
+    const rows = [];
+    const libKey = 'continue.desktop.libraryMotion.v1';
+    const reduced = win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    let library = !!motion?.initial;
+    try {
+      const saved = win.localStorage.getItem(libKey);
+      if (saved !== null) library = saved === '1';
+    } catch (_) {}
+    const [scope,light] = ({
+      ru:['По умолчанию для библиотеки','Мягкая подсветка'],
+      uk:['Типово для бібліотеки','М’яке підсвічування'],
+      de:['Standard für die Bibliothek','Sanftes Licht'],
+      es:['Por defecto en la biblioteca','Luz ambiental'],
+      'pt-br':['Padrão da biblioteca','Luz ambiente'],
+      'zh-cn':['库默认设置','柔和光效']
+    })[language] || ['Library default','Soft lighting'];
+    function add(id, label, initial, nodes) {
+      const row = make('label',label), input = make('input');
+      input.type = 'checkbox'; input.dataset.field = id;
+      input.onchange = () => { prefs[id] = input.checked; update(true); };
+      row.append(input); panel.append(row);
+      rows.push({id, input, initial, nodes});
+    }
+    let framing;
+    const focusY = ({2322010:13,2651280:25,1874000:15})[appid] ?? 40;
+    if (motion) {
+      add('live',motion.light ? light : labels[4],false,[]);
+      if (!motion.light) {
+        const name = ({ru:'Кадр по вертикали',uk:'Кадр по вертикалі',de:'Bildausschnitt',es:'Encuadre vertical',
+          'pt-br':'Enquadramento','zh-cn':'垂直位置'})[language] || 'Vertical position';
+        const row = make('label',name);
+        framing = make('input');
+        framing.type = 'range'; framing.min = '0'; framing.max = '100'; framing.step = '1';
+        framing.setAttribute('aria-label',name);
+        framing.style.cssText = 'width:96px;height:16px';
+        framing.oninput = () => {
+          prefs.focusY = Number(framing.value);
+          const video = hero.querySelector('video[data-continue-motion]');
+          if (video) video.style.objectPosition = 'center ' + framing.value + '%';
+        };
+        framing.onchange = () => update(true);
+        row.append(framing); panel.append(row);
+      }
+      add('library',scope,library,[]);
+      const global = rows[1].input;
+      global.onchange = () => {
+        library = global.checked;
+        try { win.localStorage.setItem(libKey,library ? '1' : '0'); } catch (_) {}
+        delete prefs.live;
+        update(true);
+      };
+    }
+    for (const [id, label, ...nodes] of fields) {
+      if (!nodes[0]) continue;
+      const time = /^(play_time|save_time|playtime|play_time_seconds|play_time_minutes)$/.test(id)
+        || /^(в этом сейве|время игры|in this save)$/i.test(label || '');
+      add('show.' + id,time ? labels[6] : label || labels[{place:1,objective:2,detail:3}[id] || 3],!time,nodes.filter(Boolean));
+    }
+    function update(save) {
+      if (save) {
+        try {
+          if (Object.keys(prefs).length) win.localStorage.setItem(key,JSON.stringify(prefs));
+          else win.localStorage.removeItem(key);
+        } catch (_) {}
+      }
+      for (const {id, input, initial, nodes} of rows) {
+        input.checked = id === 'library' ? library : typeof prefs[id] === 'boolean' ? prefs[id]
+          : id === 'live' ? library && !reduced : initial;
+        if (id === 'live') {
+          motion.set(input.checked);
+          if (framing) {
+            framing.parentNode.hidden = !input.checked;
+            framing.value = String(Number.isFinite(prefs.focusY) ? prefs.focusY : focusY);
+            const video = hero.querySelector('video[data-continue-motion]');
+            if (video) video.style.objectPosition = 'center ' + framing.value + '%';
+          }
+        }
+        for (const node of nodes) node.toggleAttribute('data-cb-hidden',!input.checked);
+      }
+      if (bar) {
+        const items = [...bar.querySelectorAll('.continue-desktop-fact,.gh-dp-fact')];
+        const first = items.find(item => !item.hasAttribute('data-cb-hidden'));
+        for (const node of items) node.toggleAttribute('data-cb-first',node === first);
+        bar.toggleAttribute('data-cb-hidden',!first);
+      }
+      const where = hero.querySelector('.continue-desktop-where,.gh-dp-where');
+      if (where) where.toggleAttribute('data-cb-hidden',[...where.children].every(n => n.hasAttribute('data-cb-hidden')));
+      refresh();
+    }
+    function open(value) {
+      panel.hidden = !value;
+      button.setAttribute('aria-expanded',String(value));
+      if (value) panel.querySelector('input')?.focus({preventScroll:true});
+    }
+    const outside = e => { if (!panel.hidden && !host.contains(e.target)) open(false); };
+    const escape = e => {
+      if (e.key !== 'Escape' || panel.hidden) return;
+      e.stopPropagation(); e.preventDefault(); open(false); button.focus({preventScroll:true});
+    };
+    button.onclick = () => open(panel.hidden);
+    reset.onclick = () => { prefs = {}; update(true); };
+    host.addEventListener('click',e => e.stopPropagation());
+    doc.addEventListener('pointerdown',outside,true);
+    doc.addEventListener('keydown',escape,true);
+    panel.append(reset); host.append(style,button,panel); hero.append(host);
+    update(false);
+    return () => {
+      doc.removeEventListener('pointerdown',outside,true);
+      doc.removeEventListener('keydown',escape,true);
+      host.remove();
+    };
+  }
   function render() {
+    if (!target?.BrowserWindow) return;
     if (!doc || !settings || settings.desktop_page === false || !appid || !card || card.sfw_pending || sfwSuppressed(appid,card,settings)) { clearView(); return; }
     const hero = query(doc,header.TopCapsule), logoHost = query(hero,header.TitleImageContainer);
     if (!hero) { clearView(); warn('anchors-unavailable'); return; }
     const display = card.display || {}, block = card.block || {}, state = emptyState(card);
     const resume = display.story !== false && card.layout_sections?.place !== false && !state && !!String(block.title || '').trim();
     const facts = factsFor(card), message = display.story !== false && state !== 'unsupported' ? emptyMessage(card,LANGUAGE) : '';
-    if (!resume && !facts.length && !message) { clearView(); return; }
-    const videoRel = settings.desktop_video !== false && settings.live_bg !== 'off' && settings.preset !== 'light' && power.ac === true
-      ? pickVideo(card.media,card.bg_mode,settings.live_bg,power.ac,true) : null;
+    const plain = !resume && !facts.length && !message;
+    const allowed = settings.desktop_video !== false && settings.live_bg !== 'off' && settings.preset !== 'light'
+      && power.ac === true && card.bg_mode !== 'image' && card.bg_mode !== 'steam' && !!target.BrowserWindow.IntersectionObserver;
+    if (plain && !allowed) { clearView(); return; }
+    const videoRel = allowed ? pickVideo(card.media,card.bg_mode,settings.live_bg,power.ac,true) : null;
     const nativeLogo = logoHost?.querySelector('img');
     const logoSrc = nativeLogo?.currentSrc || nativeLogo?.src || mediaUrl(card.media?.logo) || '';
     const appName = guard(()=>window.appStore?.GetAppOverviewByAppID?.(appid)?.display_name,'') || '';
     const signature = JSON.stringify([appid,card,hltb,facts,LANGUAGE,settings,videoRel,diskInfo(),logoSrc,appName]);
     if (view?.hero === hero && view.overlay.isConnected && view.style.isConnected && rendered === signature) {
+      if (plain) return;
       applyPalette(); // Steam can replace native hero art without changing card data or the hero node.
       addMissingLabels(resume);
       const hosts=all(doc,play.GameStatsSection);
@@ -661,6 +865,17 @@ ${A('PlayButtonContainer')} ${A('ButtonChild')}{border-radius:6px}
     const style = element('style','continue-desktop-style'); style.textContent = css() + gameTypography(appid);
     const palette = element('style','continue-desktop-palette');
     view = {hero,overlay,style,palette,stats:[],statsHosts:[],playbars:[],cleanup:[],video:null,ownLogo:null};
+    if (plain) {
+      // No reader: let Steam keep the logo, header dimensions, play label and stats.
+      overlay.className = 'continue-desktop-motion-marker';
+      overlay.hidden = true;
+      hero.append(overlay);
+      hero.classList.add('continue-motion-only');
+      view.cleanup.push(()=>hero.classList.remove('continue-motion-only'));
+      doc.head.append(style);
+      attachMotion(hero,videoRel,allowed,[],null,()=>{},true);
+      return;
+    }
     // One stack, bottom-left: logo -> where you left off -> facts (owner prototype "Hybrid A").
     if (logoSrc) {
       const logo = element('img','continue-desktop-logo'); logo.alt = appName; view.ownLogo = logo;
@@ -700,24 +915,58 @@ ${A('PlayButtonContainer')} ${A('ButtonChild')}{border-radius:6px}
     hero.append(overlay);
     paging?.update();
     const shade = element('div','continue-desktop-shade'); hero.insertBefore(shade,hero.firstChild); view.cleanup.push(()=>shade.remove());
-    if (mediaUrl(videoRel)) {
+    const stack = overlay, shown = facts;
+    const fields = [];
+    const find = suffix => stack.querySelector('.continue-desktop-' + suffix);
+    const where = find('where');
+    if (where) {
+      fields.push(['place',null,find('title'),find('kicker')],['objective',null,find('subtitle')],['detail',null,find('detail')]);
+    }
+    const boxes = stack.querySelectorAll('.continue-desktop-fact');
+    boxes.forEach((box,i) => {
+      const fact = shown[i];
+      if (!fact) return;
+      const id = fact.id || fact.tekken_kind || ('field-' + i);
+      fields.push([id,fact.label,box]);
+    });
+    attachMotion(hero,videoRel,allowed,fields,paging?.rail,() => {
+      if (!paging) return;
+      const strip = find('facts');
+      if (strip.scrollLeft) strip.scrollLeft = 0;
+      paging.update();
+    },false);
+    addPlaybar(resume);
+    applyPalette();
+  }
+  function attachMotion(hero,videoRel,allowed,fields,bar,refresh,plain) {
+    const stopVideo = () => {
+      view.intersection?.disconnect();
+      if (!view.video) return;
+      view.video.pause(); view.video.removeAttribute('src'); view.video.load();
+      view.video.remove(); view.video = null;
+    };
+    view.cleanup.push(stopVideo);
+    const setVideo = enabled => {
+      if (!enabled) return stopVideo();
+      if (view.video) return;
       const video = element('video','continue-desktop-video'); view.video=video; view.videoRel=videoRel;
+      video.dataset.continueMotion = '1';
       video.crossOrigin='anonymous'; video.muted=true; video.defaultMuted=true; video.volume=0; video.loop=true; video.playsInline=true; video.preload='metadata';
       const trim = () => limitVideoWindow(video,card?.media,videoRel,true);
       video.addEventListener('loadedmetadata',trim); video.addEventListener('timeupdate',trim);
       video.addEventListener('playing',()=>video.classList.add('is-playing'));
       video.addEventListener('error',()=>video.classList.remove('is-playing'));
       video.src=mediaUrl(videoRel); hero.insertBefore(video,hero.firstChild);
-      view.cleanup.push(()=>video.remove());
       intersecting=false;
-      const IO = target.BrowserWindow.IntersectionObserver;
-      view.intersection=guard(()=>new IO(entries=>{intersecting=entries.some(e=>e.isIntersecting);playback();}));
+      const IO = doc.defaultView?.IntersectionObserver;
+      view.intersection=guard(()=>new IO(entries=>{if(view?.video !== video) return; intersecting=entries.some(e=>e.isIntersecting);playback();}));
       if (view.intersection) view.intersection.observe(hero);
       // If observation is unavailable keep Steam art instead of playing offscreen.
       playback();
-    }
-    addPlaybar(resume);
-    applyPalette();
+    };
+    const motion = !allowed ? null : mediaUrl(videoRel) ? {initial:!plain,set:setVideo} : softLight(doc,hero);
+    if (motion?.light) view.cleanup.push(()=>motion.set(false));
+    if (fields.length || motion) view.cleanup.push(bannerControls(doc,hero,appid,LANGUAGE,fields,bar,refresh,motion));
   }
   function addMissingLabels(resume) {
     // Steam may replace native play labels independently from the hero.
