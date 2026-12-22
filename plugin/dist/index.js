@@ -1972,9 +1972,10 @@ function patchLibraryPdb() {
   if (!IS_LINUX || !DFL.findClassModule) return () => {};
   // классы в разных модулях Steam: значок совместимости отдельно, плитка библиотеки отдельно
   const m = DFL.findClassModule(x => x.SteamDeckCompatInfo && x.SteamDeckCompatLogo);
-  if (!m) return () => {};
+  // Vite-based Steam (12.2026) keeps no readable class names: the badge is the only element made of exactly two 20×20 icons
+  const PAIR = 'svg[viewBox="0 0 20 20"]:first-child + svg[viewBox="0 0 20 20"]:last-child';
   const mb = DFL.findClassModule(x => x.LibraryItemBox) || {};
-  const info = String(m.SteamDeckCompatInfo).split(" ")[0], box = mb.LibraryItemBox ? String(mb.LibraryItemBox).split(" ")[0] : null;
+  const info = m ? String(m.SteamDeckCompatInfo).split(" ")[0] : null, box = mb.LibraryItemBox ? String(mb.LibraryItemBox).split(" ")[0] : null;
   let obs = null, doc = null, w = null, raf = 0, langReady = false;
   languageReady.then(() => { langReady = true; scan(); });
   const appidOf = el => {   // appid плитки — из пропсов React вверх по дереву
@@ -1992,12 +1993,15 @@ function patchLibraryPdb() {
     raf = 0;
     if (!doc || !langReady) return;
     if (!pdbPrefs.pdb_tiles) { doc.querySelectorAll(".gh-pdb-tile").forEach(e => e.remove()); return; }
-    doc.querySelectorAll("." + info).forEach(el => {
+    // a virtual list may show another game in the same tile
+    doc.querySelectorAll(".gh-pdb-tile").forEach(e => { if (e.parentElement && Number(e.dataset.app) !== appidOf(e.parentElement)) e.remove(); });
+    const badges = info ? [...doc.querySelectorAll("." + info)] : [...doc.querySelectorAll(PAIR)].map(e => e.parentElement);
+    badges.forEach(el => {
       if (el.querySelector(":scope > .gh-pdb-tile")) return;
       const appid = appidOf(el);
       if (!appid || appid >= 0x80000000) return;
       const span = doc.createElement("span");
-      span.className = "gh-pdb-tile";
+      span.className = "gh-pdb-tile"; span.dataset.app = appid;
       span.style.cssText = "display:inline-flex;align-items:center;margin:0 5px 0 2px";
       el.insertBefore(span, el.firstChild);
       pdbGet(appid).then(v => {
@@ -2052,45 +2056,15 @@ function HubAppButtons() {
 }
 
 function patchAppButtons() {
-  // 04.10: перехват ставится ОДИН раз на всю жизнь Steam и при каждом показе берёт актуальный компонент из
-  // window.__ghButtonsImpl. Раньше после перевыкатки плагина старый перехват оставался с флагом «уже сделано» —
-  // новая версия пропускала свой, а старый (код выгруженного плагина) кнопок не рисовал: «пропали магазин и ProtonDB».
-  const J = window.SP_JSX;
   const cls = DFL.basicAppDetailsSectionStylerClasses?.AppButtons;
-  if (!J || !cls) return () => {};
-  window.__ghButtonsImpl = HubAppButtons;
-  window.__ghButtonsCls = cls;   // имя класса ряда — из window при каждом показе (перехват живёт дольше версии плагина)
-  const install = () => {
-    const orig = { jsx: J.jsx, jsxs: J.jsxs };
-    const wrap = fn => function (type, props, key) {
-      const Impl = window.__ghButtonsImpl;
-      const rowCls = window.__ghButtonsCls;
-      if (Impl && rowCls && props && typeof props.className === "string" && props.className.split(" ").includes(rowCls)) {
-        try {
-          const kids = Array.isArray(props.children) ? props.children : [props.children];
-          // элемент с этим классом создаётся дважды (обёртка и вложенный Panel) — вставляем один раз
-          if (!kids.some(k => k && k.key === "gh-buttons"))
-            props = { ...props, children: [window.SP_REACT.createElement(Impl, { key: "gh-buttons" }), ...kids] };
-        } catch (e) {}
-      }
-      return fn.call(this, type, props, key);
-    };
-    J.jsx = wrap(orig.jsx); J.jsxs = wrap(orig.jsxs);
-  };
-  // 06.10: другие перехваты SP_JSX при снятии откатывают цепочку к своему «до» и срезают наш слой (флаг «уже стоит» это не видел —
-  // кнопки пропадали после каждой перевыкатки). Теперь раз в 2 с проверяем пробным вызовом, вставляются ли кнопки, и ставим слой заново.
-  const works = () => {
-    try {
-      if (!window.__ghButtonsImpl || !window.__ghButtonsCls) return true;
-      const el = J.jsxs("div", { className: window.__ghButtonsCls, children: [] });
-      const ch = el?.props?.children;
-      return Array.isArray(ch) && ch.some(k => k && k.key === "gh-buttons");
-    } catch (e) { return true; }
-  };
-  if (!works()) install();
-  clearInterval(window.__ghBtnTimer);
-  window.__ghBtnTimer = setInterval(() => { if (!works()) install(); }, 2000);
-  return () => { clearInterval(window.__ghBtnTimer); if (window.__ghButtonsImpl === HubAppButtons) window.__ghButtonsImpl = null; };
+  if (!cls) return () => {};
+  return keepJsxLayer("buttons", function (fn, type, props, key) {
+    if (!props || typeof props.className !== "string" || !props.className.split(" ").includes(cls)) return undefined;
+    const kids = Array.isArray(props.children) ? props.children : [props.children];
+    // элемент с этим классом создаётся дважды (обёртка и вложенный Panel) — вставляем один раз
+    if (kids.some(k => k && k.key === "gh-buttons")) return undefined;
+    return fn.call(this, type, { ...props, children: [h(HubAppButtons, { key: "gh-buttons" }), ...kids] }, key);
+  });
 }
 
 // ───────────── панель «Где остановился» ─────────────
@@ -3486,47 +3460,59 @@ function isHomeGamesProps(p) {
     ("onItemFocus" in p || "refOnItemFocus" in p);
 }
 
-// 10.10: слой SP_JSX, который сам проверяет, что он ещё в цепочке, и ставится заново. Раньше слои главной/библиотеки/значка
-// геймпада ставились один раз с флагом «уже стоит»; когда кто-то откатывал J.jsx к своему «до» (чужой плагин, перевыкатка),
-// слой пропадал молча, а флаг оставался — на главной снова показывались ВСЕ игры библиотеки, а не только установленные.
-// Проверка — пробным вызовом J.jsx с props.__ghProbe = имя слоя: слой, который в цепочке, считает его и пропускает дальше.
+// Слой поверх SP_JSX: видит каждый элемент, который создаёт Steam. Подменять саму функцию нельзя: Decky 4 на время своих
+// проверок ставит вместо неё заглушку, а потом возвращает ту, что запомнил до загрузки плагинов, — слой пропадал через секунду
+// после старта. Поэтому jsx/jsxs — свойства: чужая запись меняет только основу, наши слои всегда накладываются при чтении.
+const jsxLayers = [];
+let jsxChains = new WeakMap(), jsxInside = false, unhookJsx = null;
+const jsxBase = new WeakMap();   // our function -> the one it was built on
+function layeredJsx(base) {
+  if (typeof base !== "function" || !jsxLayers.length) return base;
+  let made = jsxChains.get(base);
+  if (made) return made;
+  const chain = jsxLayers.reduce((fn, layer) => function (type, props, key) {
+    // This hook sees every element Steam renders: a throw here would break Steam's own UI, not just our part.
+    let r;
+    try { r = layer.handle.call(this, fn, type, props, key); }
+    catch (e) { if (!layer.failed) { layer.failed = true; log("jsx layer " + layer.name + " failed", String(e?.stack || e).slice(0, 600)); } }
+    return r !== undefined ? r : fn.call(this, type, props, key);
+  }, base);
+  // Another plugin may wrap the function it read from us; the inner copy must not apply the layers again.
+  made = function (type, props, key) {
+    if (jsxInside) return base.call(this, type, props, key);
+    jsxInside = true;
+    try { return chain.call(this, type, props, key); } finally { jsxInside = false; }
+  };
+  jsxChains.set(base, made); jsxBase.set(made, base);
+  return made;
+}
+function hookJsx(J) {
+  const undo = [];
+  for (const method of ["jsx", "jsxs"]) {
+    const before = Object.getOwnPropertyDescriptor(J, method);
+    if (!before?.configurable) { log("jsx hook unavailable", method); continue; }
+    let value = before.value;   // `before` may itself be such a property of another copy of this code
+    const get = () => layeredJsx(before.get ? before.get.call(J) : value);
+    const set = fn => { fn = jsxBase.get(fn) || fn; if (before.set) before.set.call(J, fn); else value = fn; };
+    Object.defineProperty(J, method, { configurable: true, enumerable: before.enumerable, get, set });
+    undo.push(() => {
+      if (Object.getOwnPropertyDescriptor(J, method)?.get !== get) return;   // someone hooked over us: pass through
+      Object.defineProperty(J, method, before.get ? before : { ...before, value });
+    });
+  }
+  return () => undo.forEach(f => f());
+}
 function keepJsxLayer(name, handle) {
   const J = window.SP_JSX;
   if (!J) return () => {};
-  const st = { seen: 0, active: true, installed: [], current: null };
-  const wrap = (fn, record) => function (type, props, key) {
-    if (props && props.__ghProbe === name) { st.seen++; return fn.call(this, type, props, key); }
-    if (st.active && record === st.current) {
-      // This hook sees every element Steam renders: a throw here would break Steam's own UI, not just our part.
-      let r;
-      try { r = handle.call(this, fn, type, props, key); }
-      catch (e) { if (!st.failed) { st.failed = true; log("jsx layer " + name + " failed", String(e?.stack || e).slice(0, 600)); } }
-      if (r !== undefined) return r;
-    }
-    return fn.call(this, type, props, key);
-  };
-  const install = () => {
-    // A filtered probe cannot distinguish a removed layer from a hidden one. Limit the
-    // physical chain, and make only the newest installation active in either case.
-    if (st.installed.length >= 3) return;
-    const record = { orig: { jsx: J.jsx, jsxs: J.jsxs } };
-    record.jsx = wrap(record.orig.jsx, record); record.jsxs = wrap(record.orig.jsxs, record);
-    st.current = record; st.installed.push(record); J.jsx = record.jsx; J.jsxs = record.jsxs;
-  };
-  const works = () => {
-    if (J.jsx === st.current?.jsx && J.jsxs === st.current?.jsxs) return true;
-    const before = st.seen;
-    try { J.jsx(function GhProbe() { return null; }, { __ghProbe: name }); } catch (e) { return true; }
-    return st.seen > before;
-  };
-  if (!works()) install();
-  const stop = activeInterval(() => { if (!works()) install(); }, 2000);
+  const layer = { name, handle };
+  jsxLayers.push(layer); jsxChains = new WeakMap();
+  if (!unhookJsx) unhookJsx = hookJsx(J);
   return () => {
-    stop(); st.active = false;
-    // Restore only the methods still owned by us; a foreign layer above us stays intact.
-    for (const record of [...st.installed].reverse()) {
-      for (const method of ["jsx", "jsxs"]) if (J[method] === record[method]) J[method] = record.orig[method];
-    }
+    const at = jsxLayers.indexOf(layer);
+    if (at < 0) return;
+    jsxLayers.splice(at, 1); jsxChains = new WeakMap();
+    if (!jsxLayers.length) { unhookJsx(); unhookJsx = null; }
   };
 }
 

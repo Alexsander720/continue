@@ -9,7 +9,9 @@ All notable public changes are recorded here. Continue? follows semantic version
 - **Background scene packs** ([guide](docs/scene-packs.md)): import a `continue-scene-*.zip` from Downloads, pin a scene or let the pack follow the device clock. Choose scenes on the Deck, in Big Picture (button or F8) and on the desktop banner, where each scene keeps its own framing. No footage ships with Continue?.
 - Choose which card fields appear, separately for each game, on the desktop banner and in Big Picture; adjust the vertical framing of a desktop background.
 - PC repair keeps the previous version until the new service answers and restores it if it does not. A background video that starts while a game runs stops at once. Replies to a page that Steam has already replaced are dropped.
-- Known limit: on the new client **Tidy game page** and the ProtonDB marks on Deck library tiles stay off, because Steam no longer exposes the names they need; Steam's own look remains.
+- Steam Deck: Decky Loader 4 keeps putting Steam's original drawing functions back, which silently removed Continue?'s home filter, library tabs, page buttons, controller percentage and shortcut de-duplication a few seconds after start. They now stay in place, without the repeated checks they used before.
+- Steam Deck: load even when Decky cannot find Steam's title class (December's Steam with Decky Loader 3.2.9), and show ProtonDB marks on library tiles on the new client.
+- Known limit: on the new client **Tidy game page** stays off, because Steam no longer exposes the names it needs; Steam's own look remains.
 
 - The Windows package now includes the read-only `pc/diagnose.ps1` that setup, status and update messages point to.
 - Steam Deck: fix the plugin failing to load on Decky Loader 3.2.9, whose embedded Python has no `html.parser`, `http.server` or `xml` modules (0.1.7 is affected); a test now keeps the backend inside what Decky ships.

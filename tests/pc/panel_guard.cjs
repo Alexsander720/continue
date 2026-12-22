@@ -46,10 +46,10 @@ b.componentDidUpdate(prev);
 assert.equal(b.render(), 'panel', 'next game: panel comes back');
 
 // 3. A throwing handler in the jsx layer (it sees every element Steam renders) falls back to Steam's element.
-const jStart = deck.indexOf('function keepJsxLayer(');
+const jStart = deck.indexOf('const jsxLayers = [];');
 const J = { jsx: (t, p) => ({ t, p }), jsxs: (t, p) => ({ t, p }) }, logs = [];
-const ctx3 = vm.createContext({ window: { SP_JSX: J }, log: (...a) => logs.push(a.join(' ')), activeInterval: () => () => {} });
-vm.runInContext(deck.slice(jStart, deck.indexOf('\n}\n', jStart) + 3), ctx3);
+const ctx3 = vm.createContext({ window: { SP_JSX: J }, log: (...a) => logs.push(a.join(' ')) });
+vm.runInContext(deck.slice(jStart, deck.indexOf('\n}\n', deck.indexOf('function keepJsxLayer(')) + 3), ctx3);
 ctx3.handler = (fn, type, props) => { if (props && props.boom) throw new Error('boom'); return undefined; };
 vm.runInContext('this.undo = keepJsxLayer("probe", handler)', ctx3);
 assert.equal(J.jsx('div', { boom: 1 }).t, 'div', 'Steam element is still created');
