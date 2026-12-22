@@ -29,7 +29,7 @@ const context={console,Promise,Map,Set,Math,Number,JSON,Error,Date:{now:()=>now}
  DATA:'http://fixture/',IS_LINUX:platform==='deck',LANGUAGE:'en',useStandaloneMusic:null,
  sourceListeners:new Set(),settingsListeners:new Set(),pluginSettings:clone(store),viewing:{appid:42,name:'Fixture'},
  React:{Fragment:'Fragment'},DFL:new Proxy({}, {get:(_,k)=>k}),uiDocument:()=>doc,uiBusy:()=>busy,pcBusy:()=>busy,
- continueMusicAllowed:()=>true,seekResume:noop,notePos:noop,homeLiveRefresh:noop,useLanguage:noop,
+ continueMusicAllowed:()=>true,seekResume:noop,notePos:noop,homeLiveRefresh:noop,useLanguage:noop,useViewing:()=>null,sceneOptions:()=>[],ScenePacks:noop,pickScene:()=>null,
  applyLaunchNoticeSetting:noop,applyHomeSetting:noop,applyHomeLiveSetting:noop,
  startupMovieOn:()=>true,currentAppId:()=>42,refreshMediaLatest:async()=>{prepares++;filesReady=true;return {ok:true};},
  resolveCustomizationJob:async x=>x,openMusicPicker:noop,log:noop,t:k=>k,I18N:{en:{}},UpdateRow:noop,

@@ -2,7 +2,7 @@
 
 **English** · [Русский](desktop-steam.ru.md) · [Українська](desktop-steam.uk.md)
 
-This feature is planned for v0.3.0. It adds Continue? to regular desktop Steam library game pages. The existing Big Picture game page is unchanged.
+Since v0.3.0, the PC package adds Continue? to regular desktop Steam library game pages. The existing Big Picture game page is unchanged.
 
 ## What appears
 

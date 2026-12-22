@@ -764,7 +764,7 @@ async function runReel(L0) {
   window.__reelDone = true;
 }
 
-/* ── v0.2.0 section ─────────────────────────────── */
+/* ── v0.3.0 section ─────────────────────────────── */
 const v020Counter = $("#v020Counter");
 let v020Count = 0;
 if (v020Counter) {

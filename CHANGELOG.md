@@ -2,7 +2,14 @@
 
 All notable public changes are recorded here. Continue? follows semantic versioning once the public alpha starts.
 
-## Unreleased
+## 0.3.0 — not published yet
+
+- **Works on the Steam client that switched to Vite on 16 December 2026** (Windows) and prepared for Decky Loader 4 (Steam Deck). The new client has no module registry and renamed its interface classes, so 0.1.7 does not appear in it at all.
+- Fix PC Settings and the Quick Access panel failing to open on the new client because of the startup-movie switch; the launch notice and the in-game brightness layer have fallbacks as well.
+- **Background scene packs** ([guide](docs/scene-packs.md)): import a `continue-scene-*.zip` from Downloads, pin a scene or let the pack follow the device clock. Choose scenes on the Deck, in Big Picture (button or F8) and on the desktop banner, where each scene keeps its own framing. No footage ships with Continue?.
+- Choose which card fields appear, separately for each game, on the desktop banner and in Big Picture; adjust the vertical framing of a desktop background.
+- PC repair keeps the previous version until the new service answers and restores it if it does not. A background video that starts while a game runs stops at once. Replies to a page that Steam has already replaced are dropped.
+- Known limit: on the new client **Tidy game page** and the ProtonDB marks on Deck library tiles stay off, because Steam no longer exposes the names they need; Steam's own look remains.
 
 - The Windows package now includes the read-only `pc/diagnose.ps1` that setup, status and update messages point to.
 - Steam Deck: fix the plugin failing to load on Decky Loader 3.2.9, whose embedded Python has no `html.parser`, `http.server` or `xml` modules (0.1.7 is affected); a test now keeps the backend inside what Decky ships.
@@ -29,7 +36,7 @@ All notable public changes are recorded here. Continue? follows semantic version
 - Sally Face: Steam's achievement count is no longer repeated by a second save-based Achievements chip, in Big Picture, on the Deck and on the desktop page.
 - Harden the hooks into Steam's own interface on the Deck and the PC: if a Steam update changes what our library, home or game-page patches expect, Steam's element renders as usual and the failure is logged once, instead of breaking Steam's screen.
 
-## 0.2.0 — 2026-12-07
+## 0.2.0 — 2026-12-07 (not published separately, included in 0.3.0)
 
 Major Steam Deck and Windows Big Picture release (`continue-deck-0.2.0.zip` and `continue-pc-0.2.0.zip`, each with SHA-256 checksums).
 

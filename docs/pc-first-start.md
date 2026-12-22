@@ -18,4 +18,4 @@ Descriptions use your Steam language. An untranslated original is marked. No Goo
 
 **Appearance** keeps the existing Big Picture style. Detailed themes are under **More appearance options**. Changes apply immediately; B / Esc closes settings.
 
-**Status:** public alpha (`continue-pc-0.2.0.zip`), prepared for release v0.2.0. Tested on Windows 11 x64 on the owner's PC. Windows 10, ARM64, and a clean system without Python are experimental — feedback is welcome. See [Windows installation](install-pc.md) and [quick install](quick-install.md).
+**Status:** public alpha (`continue-pc-0.3.0.zip`), prepared for release v0.3.0. Tested on Windows 11 x64 on the owner's PC. Windows 10, ARM64, and a clean system without Python are experimental — feedback is welcome. See [Windows installation](install-pc.md) and [quick install](quick-install.md).

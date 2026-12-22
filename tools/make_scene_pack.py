@@ -19,11 +19,10 @@ def build(folder, out):
     manifest = folder / scene_packs.MANIFEST
     spec = json.loads(manifest.read_text(encoding="utf-8-sig"))
     pack = scene_packs.validate(spec)
-    files = {name: scene_packs._is_video for scene in pack["scenes"] for name in scene["files"].values()}
-    files.update({scene["preview"]: scene_packs._is_image for scene in pack["scenes"] if scene.get("preview")})
-    for name, check in files.items():
+    files = {name for scene in pack["scenes"] for name in scene["files"].values()}
+    for name in files:
         with open(folder / name, "rb") as source:
-            if not check(source.read(16), name):
+            if not scene_packs._is_video(source.read(16), name):
                 raise ValueError(f"{name}: the content does not match the extension")
     version = str(spec.get("version") or 1)
     if not re.fullmatch(r"[A-Za-z0-9.]{1,20}", version):

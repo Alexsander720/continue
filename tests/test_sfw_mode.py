@@ -213,7 +213,7 @@ console.log('SFW UI: 7 languages and suppression policy PASS');
 // Execute the real panel with inert hooks: it must emit no overlay or style.
 const states=[{sfw_hidden:true,adult_game:true,media:{}},null,null,{ac:true},{sfw_mode:true},null,false,0];
 let music,visual;
-Object.assign(ctx,{window:{},useLanguage:()=> 'en',useState:()=>[states.shift(),()=>{}],useRef:()=>({current:null}),
+Object.assign(ctx,{window:{},useLanguage:()=> 'en',pickScene:()=>null,useState:()=>[states.shift(),()=>{}],useRef:()=>({current:null}),
   useEffect:()=>{},useLayoutEffect:()=>{},useAchievements:()=>null,
   useStandaloneMusic:(id,s)=>{music=s;},usePlayBarHltb:()=>{},usePlaybackGate:()=>{},
   useGameVisualDocument:(id,ref,on)=>{visual=on;},FIT:{barRight:1200},h:()=>{throw Error('Hidden panel rendered');}});

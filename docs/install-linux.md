@@ -6,7 +6,7 @@ Requires Bash, Python **3.10+**, and an ordinary desktop user account. A systemd
 
 ## Install from this checkout or PC package
 
-The `v0.2.0` PC package (`continue-pc-0.2.0.zip`) and any complete source checkout include `pc/install_linux.sh`, `plugin/`, `pc/`, and `plugin/dist/index.js`. Extract the whole package before running it.
+The `v0.3.0` PC package (`continue-pc-0.3.0.zip`) and any complete source checkout include `pc/install_linux.sh`, `plugin/`, `pc/`, and `plugin/dist/index.js`. Extract the whole package before running it.
 
 From the repository/package root:
 

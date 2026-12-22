@@ -2,11 +2,11 @@
 
 **English** · [Українська](install-pc.uk.md) · [Русский](install-pc.ru.md)
 
-This guide covers the Windows Steam Big Picture package (`continue-pc-0.2.0.zip`) released in [v0.2.0](https://github.com/Alexsander720/continue/releases/latest).
+This guide covers the Windows Steam Big Picture package (`continue-pc-0.3.0.zip`) released in [v0.3.0](https://github.com/Alexsander720/continue/releases/latest).
 The installer and runtime code are present in the repository under `pc/`. The package has passed real-Steam checks on Windows 11 x64 on the owner's PC and in automated tests, while acceptance on clean Windows 10, ARM64, and with diverse antivirus suites is ongoing.
 On 2026-10-13, installation, repair, a game card, native library tabs, settings, refusal and removal were also checked with real Steam Big Picture on Windows 11 x64, with Python and Steam debugging already available. A clean account without Python, Windows 10 and ARM64 are experimental; physical controller use is still pending. Treat this package as an alpha and close games before restarting Steam.
 
-The desktop Steam game page in v0.3.0 will work automatically after the normal PC install; no extra setup is needed.
+The desktop Steam game page works automatically after the normal PC install; no extra setup is needed.
 
 Requirements: Windows 10 or 11, Steam installed for the current Windows user, and Steam Big Picture. Administrator
 rights are neither requested nor needed. Continue? uses only Python's standard library. If Python 3.10 or newer with
@@ -15,17 +15,17 @@ checks its published SHA-256, and installs it only under your user profile. It d
 
 ## Install: double-click, consent, restart Steam
 
-1. Download `continue-pc-0.2.0.zip` together with its checksum file `continue-pc-0.2.0.zip.sha256` from the [latest release](https://github.com/Alexsander720/continue/releases/latest).
+1. Download `continue-pc-0.3.0.zip` together with its checksum file `continue-pc-0.3.0.zip.sha256` from the [latest release](https://github.com/Alexsander720/continue/releases/latest).
    Verify the checksum in PowerShell:
    ```powershell
-   (Get-FileHash .\continue-pc-0.2.0.zip).Hash -eq ((Get-Content .\continue-pc-0.2.0.zip.sha256) -split '\s+')[0]
+   (Get-FileHash .\continue-pc-0.3.0.zip).Hash -eq ((Get-Content .\continue-pc-0.3.0.zip.sha256) -split '\s+')[0]
    ```
    If it outputs `True`, extract the whole ZIP to an ordinary local folder.
    Alternatively, you can build a local test candidate from repository source:
    ```bash
    python tools/build_pc_zip.py
    # or with an explicit version:
-   python tools/build_pc_zip.py 0.2.0
+   python tools/build_pc_zip.py 0.3.0
    ```
    This creates `dist/continue-pc-<version>.zip` and `dist/continue-pc-<version>.zip.sha256`.
 2. Double-click `Continue\setup.cmd` (or `Continue\pc\setup.cmd`). Windows may show a warning because the package is
@@ -102,7 +102,7 @@ If startup fails, it rolls back and restarts the previous app. After reconnect, 
 installed version, rollback, or failure with a retry / `pc/diagnose.ps1` hint. Development checkouts without
 `RELEASE.json` do not update.
 
-The current public PC package is `continue-pc-0.2.0.zip` (published alongside the Steam Deck ZIP on GitHub Releases); installed copies automatically check newer stable releases as described above.
+The current public PC package is `continue-pc-0.3.0.zip` (published alongside the Steam Deck ZIP on GitHub Releases); installed copies automatically check newer stable releases as described above.
 
 ## Remove
 

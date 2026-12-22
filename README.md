@@ -14,17 +14,19 @@
 
 - Customize card fields per game: hide or reorder details and sections, and add your own chips and counters.
 
-## Desktop Steam (coming in 0.3.0)
+## Desktop Steam
 
-The regular desktop Steam game page will show your resume location and card facts, HLTB estimates and disk size by Play, and a library drive filter. No extra setup is needed after the normal PC install. [Desktop Steam guide](docs/desktop-steam.md).
+The regular desktop Steam game page shows your resume location and card facts, HLTB estimates and disk size by Play, and a library drive filter. No extra setup is needed after the normal PC install. [Desktop Steam guide](docs/desktop-steam.md).
 
 ![Desktop Steam example: Silent Hill 2 resume location, card facts and play bar](docs/img/desktop-sh2.jpg)
+
+**Background scene packs** let a game page play a local looping scene instead of a trailer: pin one, or let a pack follow your local time of day. Continue? ships no footage; you import packs yourself. [Scene packs guide](docs/scene-packs.md).
 
 Optional **Tidy game page** adds a full-row achievements card, an activity toolbar (all / only mine / friends) and collapsible news, community, DLC and review sections; it is off by default.
 
 Continue? turns every Steam game page on **Steam Deck** (Decky Loader) and **Windows/Linux Big Picture** into a live title screen: **37 built-in save readers** plus **Adaptive Auto-Theming**, **Universal Iconic Fact Cards** (offline achievements, next achievement progress, screenshots, Game Recording clips, resume notes, and Steam Input controls), **Non-Steam / emulator support with live local trophies**, and **encrypted PC ↔ Deck Wi-Fi sync** work across your entire library offline.
 
-[Install on Steam Deck](docs/install-deck.md) · [Install on Windows PC](docs/install-pc.md) · [Linux Desktop (experimental)](docs/install-linux.md) · [Quick install](docs/quick-install.md) · [Latest release (`v0.2.0`)](https://github.com/Alexsander720/continue/releases/latest) · [Interactive site demo](https://alexsander720.github.io/continue/)
+[Install on Steam Deck](docs/install-deck.md) · [Install on Windows PC](docs/install-pc.md) · [Linux Desktop (experimental)](docs/install-linux.md) · [Quick install](docs/quick-install.md) · [Latest release (`v0.3.0`)](https://github.com/Alexsander720/continue/releases/latest) · [Interactive site demo](https://alexsander720.github.io/continue/)
 
 > **Want your favorite game added?** Drop 2 to 4 saves from one playthrough in [GitHub Discussions](https://github.com/Alexsander720/continue/discussions), or build a reader yourself (human or AI-assisted) with the [15-minute Add a Game guide](docs/add-a-game.md).
 
@@ -129,7 +131,7 @@ The plugin reads saves and never writes them. Its display is based on the last s
 
 The fields below come from the committed golden snapshots. Values that are absent in a fixture are not invented.
 
-Release `v0.2.0` ships **37 built-in save readers + opt-in TEKKEN 8 (Wavu) + Community JSON readers (with 6 starter 7-language templates) + Universal Adaptive Card for EVERY Steam game** (offline achievements, screenshots & clips, HLTB Story Pace, Resume Notes, per-game card field customization, offline Steam Input controls, live local trophies, encrypted Wi-Fi LAN sync, and an opt-in **PS5-style Seamless Launch Curtain** on Windows).
+Release `v0.3.0` ships **37 built-in save readers + opt-in TEKKEN 8 (Wavu) + Community JSON readers (with 6 starter 7-language templates) + Universal Adaptive Card for EVERY Steam game** (offline achievements, screenshots & clips, HLTB Story Pace, Resume Notes, per-game card field customization, offline Steam Input controls, live local trophies, encrypted Wi-Fi LAN sync, and an opt-in **PS5-style Seamless Launch Curtain** on Windows).
 
 |   | Game | Proven fields shown by the golden snapshots |
 | :-: |---|---|
@@ -188,11 +190,11 @@ All 37 public save readers have been audited across all 7 interface languages: E
 
 ## Install, update, and remove
 
-**Steam Deck:** download `continue-deck-0.2.0.zip` and its matching `.sha256` from the [latest release](https://github.com/Alexsander720/continue/releases/latest) (or run the verified 1-command installer `bash deck/install_deck.sh` / `deck/Install-Continue.desktop` in Desktop Mode — verifies SHA-256, guards against zip-slip/symlinks, keeps an atomic rollback, and restarts Decky's `plugin_loader.service`). Do not unpack the ZIP manually when using Decky. Continue? is distributed directly via GitHub Releases rather than the Decky Store (the store does not accept LLM-assisted code; see [Decky Store notes](docs/decky-store-checklist.md)). Install the ZIP or its direct asset URL through **Decky → Settings → Developer → Install from URL/ZIP**. Keep the checksum next to the ZIP when distributing a release. Installation, recovery, updates and removal are covered in the [Steam Deck guide](docs/install-deck.md).
+**Steam Deck:** download `continue-deck-0.3.0.zip` and its matching `.sha256` from the [latest release](https://github.com/Alexsander720/continue/releases/latest) (or run the verified 1-command installer `bash deck/install_deck.sh` / `deck/Install-Continue.desktop` in Desktop Mode — verifies SHA-256, guards against zip-slip/symlinks, keeps an atomic rollback, and restarts Decky's `plugin_loader.service`). Do not unpack the ZIP manually when using Decky. Continue? is distributed directly via GitHub Releases rather than the Decky Store (the store does not accept LLM-assisted code; see [Decky Store notes](docs/decky-store-checklist.md)). Install the ZIP or its direct asset URL through **Decky → Settings → Developer → Install from URL/ZIP**. Keep the checksum next to the ZIP when distributing a release. Installation, recovery, updates and removal are covered in the [Steam Deck guide](docs/install-deck.md).
 
 In Decky’s plugin list the name is **Continue** (Decky cannot load a plugin name containing `?`); inside the interface it is **Continue?**.
 
-**Windows / Big Picture:** the package is released as `continue-pc-0.2.0.zip` (with `continue-pc-0.2.0.zip.sha256`) in the [latest release](https://github.com/Alexsander720/continue/releases/latest). Steam Deck uses a separate `continue-deck-0.2.0.zip`. Installation requires Steam with the local debugging port enabled (`127.0.0.1:8080`), which `setup.cmd` configures with your consent. See the [PC installation guide](docs/install-pc.md) and [quick install cheat sheet](docs/quick-install.md) for setup, status verification, updates, and removal, and the [FAQ](#faq) for honest alpha caveats.
+**Windows / Big Picture:** the package is released as `continue-pc-0.3.0.zip` (with `continue-pc-0.3.0.zip.sha256`) in the [latest release](https://github.com/Alexsander720/continue/releases/latest). Steam Deck uses a separate `continue-deck-0.3.0.zip`. Installation requires Steam with the local debugging port enabled (`127.0.0.1:8080`), which `setup.cmd` configures with your consent. See the [PC installation guide](docs/install-pc.md) and [quick install cheat sheet](docs/quick-install.md) for setup, status verification, updates, and removal, and the [FAQ](#faq) for honest alpha caveats.
 
 <a id="sync"></a>
 
@@ -305,7 +307,7 @@ Want to add a game or drop saves? Start in [GitHub Discussions](https://github.c
 <details>
 <summary><b>Can I install Continue? now?</b></summary>
 
-Yes. For Steam Deck: download `continue-deck-0.2.0.zip` from the [latest release](https://github.com/Alexsander720/continue/releases/latest) and follow the [Deck guide](docs/install-deck.md). For Windows / Big Picture: download `continue-pc-0.2.0.zip` from the same [latest release](https://github.com/Alexsander720/continue/releases/latest) and follow the [PC guide](docs/install-pc.md) or [quick install cheat sheet](docs/quick-install.md). Honest alpha notes: the PC build is verified on Windows 11 on the author's machine and in automated tests, while clean Windows 10, ARM64, and diverse antivirus suites are still untested. If Python 3.10+ is missing, `setup.cmd` downloads the official embeddable Python into your user profile; it also enables Steam's local debugging port with your consent, Windows SmartScreen may warn about unsigned scripts, and YouTube may occasionally rate-limit home IPs.
+Yes. For Steam Deck: download `continue-deck-0.3.0.zip` from the [latest release](https://github.com/Alexsander720/continue/releases/latest) and follow the [Deck guide](docs/install-deck.md). For Windows / Big Picture: download `continue-pc-0.3.0.zip` from the same [latest release](https://github.com/Alexsander720/continue/releases/latest) and follow the [PC guide](docs/install-pc.md) or [quick install cheat sheet](docs/quick-install.md). Honest alpha notes: the PC build is verified on Windows 11 on the author's machine and in automated tests, while clean Windows 10, ARM64, and diverse antivirus suites are still untested. If Python 3.10+ is missing, `setup.cmd` downloads the official embeddable Python into your user profile; it also enables Steam's local debugging port with your consent, Windows SmartScreen may warn about unsigned scripts, and YouTube may occasionally rate-limit home IPs.
 
 </details>
 

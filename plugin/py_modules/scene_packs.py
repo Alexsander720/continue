@@ -2,7 +2,7 @@
 
 A pack is a folder ``<data>/scenes/<appid>/<pack>/`` with ``scene.json`` and its videos. Continue? ships no packs and
 never downloads one: they are imported from a ZIP in Downloads or copied by hand. Packs are data only, so nothing
-except JSON, MP4/WebM video and preview images is accepted, and every path stays inside the pack folder.
+except the JSON manifest and MP4/WebM video is accepted, and every path stays inside the pack folder.
 """
 import json
 import os
@@ -24,7 +24,6 @@ MAX_TOTAL = 6 * 1024 ** 3
 FREE_RESERVE = 1024 ** 3
 _change = threading.Lock()   # one import or removal at a time
 VIDEO = (".mp4", ".webm")
-IMAGE = (".jpg", ".jpeg", ".png", ".webp")
 CUTS = ("wide", "tv")
 LANGS = ("en", "ru", "uk", "de", "es", "pt-br", "zh-cn")
 ZIP_NAME = re.compile(r"continue-scene-[A-Za-z0-9._-]{1,80}\.zip", re.I)
@@ -51,8 +50,8 @@ def _names(value):
     return names
 
 
-def _file(value, kinds):
-    if not isinstance(value, str) or not _FILE.fullmatch(value) or ".." in value or not value.lower().endswith(kinds):
+def _file(value):
+    if not isinstance(value, str) or not _FILE.fullmatch(value) or ".." in value or not value.lower().endswith(VIDEO):
         raise ValueError("file")
     return value
 
@@ -77,7 +76,7 @@ def validate(spec):
         files = row.get("files")
         if not isinstance(files, dict) or not files or set(files) - set(CUTS):
             raise ValueError("files")
-        scene = {"id": row["id"], "name": _names(row.get("name")), "files": {k: _file(v, VIDEO) for k, v in files.items()}}
+        scene = {"id": row["id"], "name": _names(row.get("name")), "files": {k: _file(v) for k, v in files.items()}}
         focus = row.get("focus_y", 40)
         if type(focus) not in (int, float) or not 0 <= focus <= 100:
             raise ValueError("focus_y")
@@ -90,8 +89,6 @@ def validate(spec):
             if scene["from"] in starts:
                 raise ValueError("from")
             starts.add(scene["from"])
-        if row.get("preview") is not None:
-            scene["preview"] = _file(row["preview"], IMAGE)
         scenes.append(scene)
     if starts and (len(starts) != len(scenes) or len(scenes) < 2):
         raise ValueError("from")   # a schedule covers the whole day or is absent
@@ -154,14 +151,6 @@ def _is_video(head, name):
     return head[4:8] == b"ftyp" if name.lower().endswith(".mp4") else head.startswith(b"\x1a\x45\xdf\xa3")
 
 
-def _is_image(head, name):
-    if name.lower().endswith(".png"):
-        return head.startswith(b"\x89PNG\r\n\x1a\n")
-    if name.lower().endswith(".webp"):
-        return head.startswith(b"RIFF") and head[8:12] == b"WEBP"
-    return head.startswith(b"\xff\xd8\xff")
-
-
 def _sweep(root):
     """Drop gigabytes left by an import that a restart or power loss interrupted."""
     for leftover in [*root.glob(".import-*"), *root.glob(".previous-*")]:
@@ -188,11 +177,7 @@ def _import_zip(data_dir, archive, appid):
         pack = validate(json.loads(z.read(manifests[0]).decode("utf-8-sig")))
         if appid is not None and pack["appid"] != int(appid):
             raise ValueError("other_game")
-        wanted = {}
-        for scene in pack["scenes"]:
-            wanted.update({name: _is_video for name in scene["files"].values()})
-            if scene.get("preview"):
-                wanted[scene["preview"]] = _is_image
+        wanted = {name for scene in pack["scenes"] for name in scene["files"].values()}
         entries = {}
         for info in infos:
             if stat.S_ISLNK(info.external_attr >> 16) or info.flag_bits & 1:
@@ -202,7 +187,7 @@ def _import_zip(data_dir, archive, appid):
                 if name in entries or not 0 < info.file_size <= MAX_FILE:
                     raise ValueError("file")
                 entries[name] = info
-        if set(entries) != set(wanted):
+        if set(entries) != wanted:
             raise ValueError("missing_file")
         total = sum(i.file_size for i in entries.values())
         root = data_dir / "scenes" / str(pack["appid"])
@@ -220,7 +205,7 @@ def _import_zip(data_dir, archive, appid):
             for name, info in entries.items():
                 with z.open(info) as source, open(stage / name, "xb") as out:
                     head = source.read(16)
-                    if not wanted[name](head, name):
+                    if not _is_video(head, name):
                         raise ValueError("file")
                     out.write(head)
                     shutil.copyfileobj(source, out, 1 << 20)
