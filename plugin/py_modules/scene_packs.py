@@ -10,6 +10,7 @@ import re
 import shutil
 import stat
 import threading
+import time
 import uuid
 import zipfile
 from pathlib import Path
@@ -22,6 +23,7 @@ MAX_PACKS = 8
 MAX_FILE = 2 * 1024 ** 3
 MAX_TOTAL = 6 * 1024 ** 3
 FREE_RESERVE = 1024 ** 3
+RELEASE_SECONDS = 8
 _change = threading.Lock()   # one import or removal at a time
 VIDEO = (".mp4", ".webm")
 CUTS = ("wide", "tv")
@@ -158,6 +160,18 @@ def _sweep(root):
             shutil.rmtree(leftover, ignore_errors=True)
 
 
+def _move_aside(folder, target):
+    """Rename an installed pack. Windows refuses while a video is open, and the player lets go a few seconds late."""
+    deadline = time.monotonic() + RELEASE_SECONDS
+    while True:
+        try:
+            return os.replace(folder, target)
+        except OSError:
+            if time.monotonic() >= deadline:
+                raise ValueError("busy") from None
+            time.sleep(0.25)
+
+
 def import_zip(data_dir, archive, appid=None):
     """Install one pack. The previous copy of the same pack is replaced only after the new one is complete."""
     with _change:
@@ -213,7 +227,7 @@ def _import_zip(data_dir, archive, appid):
             if os.path.lexists(target):
                 if not _plain(target):
                     raise ValueError("folder")
-                os.replace(target, previous)
+                _move_aside(target, previous)
             try:
                 os.replace(stage, target)
             except OSError:
@@ -240,8 +254,8 @@ def remove(data_dir, appid, pack):
         except OSError:
             return {"ok": False, "error": "not_found"}
         try:
-            os.replace(folder, root / f".previous-{uuid.uuid4().hex}")   # an open video fails here and leaves the pack whole
-        except OSError:
+            _move_aside(folder, root / f".previous-{uuid.uuid4().hex}")   # a failure leaves the pack whole
+        except ValueError:
             return {"ok": False, "error": "busy"}
         _sweep(root)
     return {"ok": True}

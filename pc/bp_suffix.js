@@ -269,8 +269,11 @@ function bpChooseFields(tree, prefs, fields, text) {
     return true;
   }
   if (!has(tree,'gh-root') || !React.cloneElement) return tree;
-  const contents = kids(tree).filter(keep).map(node => {
-    if (has(node,'gh-panel')) return React.cloneElement(node,null,...kids(node).filter(keep));
+  // Empty slots stay in place: without them a background appearing or leaving shifts its siblings, and React
+  // hands the shade the text column's element together with its fitted inline width.
+  const slots = node => [node.props.children].flat(Infinity).map(child => child && keep(child) ? child : null);
+  const contents = slots(tree).map(node => {
+    if (has(node,'gh-panel')) return React.cloneElement(node,null,...slots(node));
     if (!has(node,'gh-factbar')) return node;
     const counts = new Map();
     const visible = kids(node).filter((cell,index) => {

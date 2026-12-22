@@ -3894,7 +3894,9 @@ async function setGameBackground(appid, mode) {
   return true;
 }
 // Import and removal of local background packs. Shared by the Deck panel and PC settings.
-function ScenePacks({ appid, media }) {
+function ScenePacks({ appid, media, Button }) {
+  const item = (key, onClick, label) => Button ? h(Button, { key, disabled: state.busy, onClick }, label)
+    : h(DFL.ButtonItem, { key, layout: "below", disabled: state.busy, onClick }, label);
   const [state, setState] = useState({ busy: false, text: "", error: false }), [armed, setArmed] = useState(null);
   const live = useRef(true);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
@@ -3904,9 +3906,14 @@ function ScenePacks({ appid, media }) {
   const add = async () => {
     if (state.busy) return;
     setArmed(null); setState({ busy: true, text: t("scene_copying"), error: false });
+    const current = viewing?.appid === appid ? String(viewing.mode || "") : "", playing = current.startsWith("scene:");
+    if (playing) await setGameBackground(appid, "auto");   // an update replaces files that may be on screen
     let r;
     try { r = await call("import_scene_pack", appid); } catch { return done(t("scene_copying")); }   // a big pack outlives the bridge timeout
-    if (!r?.ok) return done(t({ not_found: "scene_not_found", no_space: "scene_no_space" }[r?.error] || "scene_damaged"), true);
+    if (!r?.ok) {
+      if (playing) await setGameBackground(appid, current);
+      return done(t({ not_found: "scene_not_found", no_space: "scene_no_space", busy: "scene_busy" }[r?.error] || "scene_damaged"), true);
+    }
     await setGameBackground(appid, r.mode);
     reload(); done(t("scene_import_ok"));
   };
@@ -3922,13 +3929,13 @@ function ScenePacks({ appid, media }) {
     if (!r?.ok && mine) await setGameBackground(appid, current);
     reload(); done(r?.ok ? "" : t("scene_busy"), !r?.ok);
   };
-  return h("div", null,
-    h(DFL.ButtonItem, { layout: "below", disabled: state.busy, onClick: add }, t("scene_import")),
+  const buttons = [item("add", add, t("scene_import")),
     ...(media?.scene_packs || []).map(pack => {
       const id = pack.scenes[0].mode.slice(6).split("/")[0];
-      return h(DFL.ButtonItem, { key: id, layout: "below", disabled: state.busy, onClick: () => remove(pack) },
-        t(armed === id ? "scene_remove_confirm" : "scene_remove", pack.name));
-    }),
+      return item("pack-" + id, () => remove(pack), t(armed === id ? "scene_remove_confirm" : "scene_remove", pack.name));
+    })];
+  return h("div", null,
+    Button ? h(DFL.Focusable, { className: "cps-choices", "flow-children": "row", style: { margin: "14px 0 10px" } }, ...buttons) : buttons,
     state.text ? h("div", { role: state.error ? "alert" : "status", style: { fontSize: "12px", marginTop: "6px", color: state.error ? "#f0a890" : "#b8d0e8" } }, state.text) : null);
 }
 

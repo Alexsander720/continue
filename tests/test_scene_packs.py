@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import types
 import zipfile
 from pathlib import Path
@@ -142,6 +143,25 @@ def test_remove_deletes_only_the_installed_copy(tmp_path):
         assert scene_packs.remove(tmp_path, APP, bad)["error"] == "not_found"
     assert scene_packs.remove(tmp_path, APP, "city") == {"ok": True}
     assert archive.exists() and not list((tmp_path / f"scenes/{APP}").iterdir())
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows locks an open video")
+def test_player_releasing_late_does_not_block_update_or_removal(tmp_path, monkeypatch):
+    archive = pack(tmp_path / "a.zip")
+    scene_packs.import_zip(tmp_path, archive)
+    video = tmp_path / f"scenes/{APP}/city/day-wide.mp4"
+    for change in (lambda: scene_packs.import_zip(tmp_path, archive), lambda: scene_packs.remove(tmp_path, APP, "city")):
+        playing = open(video, "rb")
+        threading.Timer(0.6, playing.close).start()
+        assert change()["ok"]
+    scene_packs.import_zip(tmp_path, archive)
+    monkeypatch.setattr(scene_packs, "RELEASE_SECONDS", 0.3)
+    with open(video, "rb"):
+        assert scene_packs.remove(tmp_path, APP, "city") == {"ok": False, "error": "busy"}
+        assert scene_packs.import_from_downloads(tmp_path, APP, [tmp_path / "zips"])["error"] == "not_found"
+        with pytest.raises(ValueError, match="busy"):
+            scene_packs.import_zip(tmp_path, archive)
+    assert video.is_file() and [x.name for x in video.parent.parent.iterdir()] == ["city"]
 
 
 def test_interrupted_import_leftovers_are_removed(tmp_path):
