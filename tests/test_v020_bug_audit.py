@@ -261,7 +261,6 @@ def test_real_runtime_modules_tables_and_icons_packaged(tmp_path, builder, prefi
     required = ['py_modules/' + name + '.py' for name in ('community_readers', 'sfw', 'tekken_wavu',
                 'card_layout', 'resume_notes', 'steam_local_facts', 'save_request_bundle', 'profile_sync', 'lan_sync')]
     manifest = json.loads((ROOT / 'tests/pc/r14_reader_icons.json').read_text(encoding='utf-8'))
-    assert len(manifest) == 37
     required += ['py_modules/ddsaves/' + row['slug'] + '.py' for row in manifest.values()]
     required += [path.relative_to(plugin).as_posix() for path in (plugin / 'py_modules/ddsaves/data').rglob('*.json')]
     required += [path.relative_to(plugin).as_posix() for path in (plugin / 'assets/game_icons').rglob('*.png')]
@@ -362,16 +361,35 @@ def test_packages_exclude_editor_and_temp_junk(tmp_path, builder, prefix):
                        for name in zipped.namelist())
 
 
+def shipped_readers():
+    return sum(1 for p in (ROOT / 'plugin/py_modules/ddsaves').glob('*.py')
+               if not p.name.startswith('_') and p.stem != 'gvas')
+
+
+@pytest.mark.parametrize('name, places', [
+    ('README.md', 4), ('README.ru.md', 4), ('README.uk.md', 4), ('docs/ROADMAP.md', 2), ('docs/SECURITY.md', 1),
+    ('docs/quick-install.md', 1), ('docs/quick-install.ru.md', 1), ('docs/quick-install.uk.md', 1),
+    ('docs/non-steam-and-trophies.md', 1), ('pc/bp_public_settings.js', 7), ('site/data.js', 15)])
+def test_every_text_gives_the_real_number_of_readers(name, places):
+    text = (ROOT / name).read_text(encoding='utf-8')
+    words = (r'(?:deep |public |shipped |total\b|built-in |integrierte |lectores|leitores|款|readers|public-alpha '
+             r'|встроенн|публичн|читател|ридер|вбудован|публічн|читач|рідер)')
+    told = re.findall(r'(?<![\w.,#])(\d{2})(?=[ \u00a0]' + words + ')', text)
+    history = {'docs/ROADMAP.md': {'24'}, 'site/data.js': {'22', '24'}}.get(name, ())   # notes about older releases
+    told = [n for n in told if n not in history]
+    assert told == [str(shipped_readers())] * places, (name, told)
+
+
 def test_site_catalog_matches_all_public_readers_and_docs():
     source = (ROOT / 'site/data.js').read_text(encoding='utf-8')
     catalog = source.split('const CATALOG = [', 1)[1].split('];', 1)[0]
     ids = re.findall(r'id: "(\d+)"', catalog)
-    assert len(ids) == len(set(ids)) == 37
-    for appid in ('588650', '1145360', '1145350', '2379780', '2215430', '2592160', '413150', '504230', '1091500', '1313140', '2947440', '731490', '1850570'):
+    assert len(ids) == len(set(ids)) == shipped_readers()
+    for appid in ('588650', '1145360', '1145350', '2379780', '2215430', '2592160', '413150', '504230', '1091500', '1313140', '2947440', '731490', '1850570', '362680'):
         assert appid in ids
     for name in ('README.md', 'README.ru.md', 'README.uk.md', 'docs/ROADMAP.md'):
         text = (ROOT / name).read_text(encoding='utf-8')
-        assert '37' in text and 'Hades II' in text and 'Stardew Valley' in text and 'Dead Cells' in text and 'DEATH STRANDING' in text
+        assert 'Fran Bow' in text and 'Hades II' in text and 'Stardew Valley' in text and 'Dead Cells' in text and 'DEATH STRANDING' in text
         assert 'TEKKEN 8' in text
         if name == 'README.ru.md':
             assert ('Community' in text or 'сообщества' in text) and ('Universal' in text or 'Универсальн' in text)

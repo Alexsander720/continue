@@ -121,6 +121,7 @@ BUILTIN_TITLE_TO_APPID: dict[str, int] = {
     "cult of the lamb": 1313140,
     "death stranding directors cut": 1850570,
     "death stranding": 1850570,
+    "fran bow": 362680,
 }
 
 # Emulator detection signatures checked against exe, launch options, and tags.

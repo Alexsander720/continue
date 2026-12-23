@@ -1,0 +1,59 @@
+{
+  "appid": 362680,
+  "stages": [
+    {
+      "path": "stages/stage_01_ch1_01_bedroom",
+      "sha256": {
+        "FranBow_0.save": "62d5c38944c8f3c91c4f2b7e78619c47fdb111898eeb79f49eb28d8a9fa84b5f"
+      }
+    },
+    {
+      "path": "stages/stage_02_ch1_02_bedroom_hook",
+      "sha256": {
+        "FranBow_0.save": "217da744dfc6a4ae795140907d5f70cf1c2ad79c52c35ef7e598aa69f644eb53"
+      }
+    },
+    {
+      "path": "stages/stage_03_ch1_03_corridor_bun",
+      "sha256": {
+        "FranBow_0.save": "a4ce3c531efce58e983c58dbc7133f68d9e5a1e3da25418487fb50c629732a09"
+      }
+    },
+    {
+      "path": "stages/stage_04_select_ch2",
+      "sha256": {
+        "FranBow_0.save": "40d0a3de255247b7b74ea97e2d4f1d41d8149c4b5c37874a6be1b6522dfc6180"
+      }
+    },
+    {
+      "path": "stages/stage_05_ch2_part2",
+      "sha256": {
+        "FranBow_0.save": "e91a089586bd335eff06540cbf40e7812af6cbfc11fdd672c36d01dc6f08a28a"
+      }
+    },
+    {
+      "path": "stages/stage_06_select_ch3",
+      "sha256": {
+        "FranBow_0.save": "5a4834e16546fa665be4d99ce672199ddcd7877ab3d895b7e537f4351c3cd4d0"
+      }
+    },
+    {
+      "path": "stages/stage_07_select_ch4",
+      "sha256": {
+        "FranBow_0.save": "22e7d84e4ff8af0c8aa9320b2affc69f6584fa61a62100e01b495600fe792727"
+      }
+    },
+    {
+      "path": "stages/stage_08_ch4_part2",
+      "sha256": {
+        "FranBow_0.save": "d8a1b50d50962c059a92ed6385f8d3171ecd327a56e13237b5042941188289f3"
+      }
+    },
+    {
+      "path": "stages/stage_09_select_ch5",
+      "sha256": {
+        "FranBow_0.save": "0804f6c2f6caf0c0240b95d5e6d9f31dad37104c8cf3c97346ff69d7609b33cd"
+      }
+    }
+  ]
+}

@@ -1,0 +1,1231 @@
+{
+ "scenes": {
+  "Antinside": "2a",
+  "Flyscene": "5",
+  "Franroom": "1",
+  "Ghostroom": "2a",
+  "GlidingPuzzle": "2b",
+  "Hall": "2b",
+  "MazeGame": "1",
+  "Puzzlebox": "1",
+  "RunBow": "3",
+  "Toilet": "1",
+  "Tvroom": "1",
+  "Wellroom": "2a",
+  "anthouse": "2a",
+  "antroom": "2a",
+  "arcaderoom": "4a",
+  "attic": "2b",
+  "baari": "3",
+  "barbehind": "3",
+  "barinside": "3",
+  "biggrave": "4b",
+  "boatroom": "3",
+  "bridgeroom": "3",
+  "caleforoom": "4a",
+  "catbed": "2b",
+  "chemroom": "4a",
+  "clockyroom": "3",
+  "coastroomen": "3",
+  "cockpitroom": "4a",
+  "courtroom": "3",
+  "crashsite": "4b",
+  "cut_Frog": "2b",
+  "cut_Maze": "2a",
+  "cut_Mid": "1",
+  "cut_Remor": "1",
+  "cut_Troll": "3",
+  "cut_crash": "4b",
+  "cut_fall": "3",
+  "cut_finale": "5",
+  "cut_twins": "2b",
+  "deerroom": "1",
+  "dollhouse": "5",
+  "edgeroom": "4a",
+  "electrorum": "5",
+  "enginerum": "4a",
+  "entryhall": "1",
+  "finalbedroom": "5",
+  "finalhall": "5",
+  "finalroom": "5",
+  "firstcastleroom": "3",
+  "forestbridge": "2a",
+  "forestentry": "2a",
+  "francorridor": "1",
+  "franhomeout": "4b",
+  "franhomeroom": "5",
+  "franwindow": "5",
+  "frogger_one": "2b",
+  "frogger_tre": "2b",
+  "frogger_two": "2b",
+  "frogroom": "2b",
+  "gardhissroom": "4a",
+  "guardroom": "1",
+  "hangbridge": "2b",
+  "hazerum": "4b",
+  "hole": "2b",
+  "incarbig": "4b",
+  "inlibraryroom": "3",
+  "insidecar": "4b",
+  "insidesem": "4b",
+  "islandroom": "3",
+  "itlongroom": "4a",
+  "kingcrossing": "3",
+  "kingroom": "3",
+  "kitchen": "1",
+  "kotremroom": "3",
+  "kottelunsar": "2a",
+  "lemonroomi": "3",
+  "libpuzzle": "3",
+  "libraryroom": "3",
+  "lockroom": "4a",
+  "lounge": "1",
+  "luciroomdown": "5",
+  "luciroomup": "5",
+  "mabukaroom": "5",
+  "magdoorroom": "3",
+  "marky1": "3",
+  "marky2": "3",
+  "marky3": "3",
+  "mazebye": "1",
+  "middlecorr": "1",
+  "midsearoomen": "3",
+  "mooseroom": "4a",
+  "mountainroom": "3",
+  "natiroom": "1",
+  "office": "1",
+  "officeintro": "1",
+  "operations": "1",
+  "oprom2": "1",
+  "oprom3": "1",
+  "optwin": "1",
+  "outsidesem": "4b",
+  "outsideship": "4a",
+  "outsidetwin": "2b",
+  "outyellow": "1",
+  "pappetshow": "4a",
+  "pitviewroom": "4a",
+  "portroom": "4a",
+  "pursebridge": "2b",
+  "reception": "1",
+  "receptor": "5",
+  "redoffice": "1",
+  "remorbridge": "2b",
+  "stadrum": "1",
+  "starroom": "3",
+  "stationroom": "3",
+  "thebath": "5",
+  "thecog": "2b",
+  "thekorridor": "5",
+  "thetavel": "5",
+  "ticbow": "3",
+  "toolrummet": "4b",
+  "towerdefense": "1",
+  "trapporna": "1",
+  "traproom": "4a",
+  "twinbedroom": "2b",
+  "twinboxroom": "2b",
+  "twinhall": "2b",
+  "twinroom": "2b",
+  "upshiprum": "4a",
+  "vanityroom": "5",
+  "ventroom": "1",
+  "waitrum": "5",
+  "waterfrogroom": "2b",
+  "window1": "1",
+  "window2": "1",
+  "window3": "1",
+  "window4": "1",
+  "window5": "1",
+  "wizzroom": "3"
+ },
+ "chapters": {
+  "1": {
+   "number": {
+    "en": "Chapter 1",
+    "ru": "Глава 1",
+    "de": "Kapitel 1",
+    "es": "Capítulo 1",
+    "pt-br": "Capítulo 1"
+   },
+   "title": {
+    "en": "My Sober Day",
+    "ru": "Чистый разум",
+    "de": "Mein bescheidener Tag",
+    "es": "Mi día sobrio",
+    "pt-br": "Dia de sobriedade"
+   }
+  },
+  "2a": {
+   "number": {
+    "en": "Chapter 2: Part I",
+    "ru": "Глава 2, часть первая",
+    "de": "Kapitel 2: Teil I",
+    "es": "Capítulo 2 (parte 1)",
+    "pt-br": "Capítulo 2: parte I"
+   },
+   "title": {
+    "en": "Curiosity Symptoms",
+    "ru": "Признаки любопытства",
+    "de": "Symptome der Neugier",
+    "es": "Síntomas de curiosidad",
+    "pt-br": "Sintomas da curiosidade"
+   }
+  },
+  "2b": {
+   "number": {
+    "en": "Chapter 2: Part II",
+    "ru": "Глава 2, часть вторая",
+    "de": "Kapitel 2: Teil II",
+    "es": "Capítulo 2 (parte 2)",
+    "pt-br": "Capítulo 2: parte II"
+   },
+   "title": {
+    "en": "Double Personality",
+    "ru": "Раздвоение личности",
+    "de": "Doppelte Persönlichkeit",
+    "es": "Personalidad doble",
+    "pt-br": "Dupla personalidade"
+   }
+  },
+  "3": {
+   "number": {
+    "en": "Chapter 3",
+    "ru": "Глава 3",
+    "de": "Kapitel 3",
+    "es": "Capítulo 3",
+    "pt-br": "Capítulo 3"
+   },
+   "title": {
+    "en": "Vegetative State",
+    "ru": "Вегетативное состояние",
+    "de": "Wachkoma",
+    "es": "Estado vegetativo",
+    "pt-br": "Estado vegetativo"
+   }
+  },
+  "4a": {
+   "number": {
+    "en": "Chapter 4: Part I",
+    "ru": "Глава 4, часть первая",
+    "de": "Kapitel 4: Teil I",
+    "es": "Capítulo 4 (parte 1)",
+    "pt-br": "Capítulo 4: parte I"
+   },
+   "title": {
+    "en": "My Imaginary Friend",
+    "ru": "Мой воображаемый друг",
+    "de": "Mein eingebildeter Freund",
+    "es": "Mi amigo imaginario",
+    "pt-br": "Meu amigo imaginário"
+   }
+  },
+  "4b": {
+   "number": {
+    "en": "Chapter 4: Part II",
+    "ru": "Глава 4, часть вторая",
+    "de": "Kapitel 4: Teil II",
+    "es": "Capítulo 4 (parte 2)",
+    "pt-br": "Capítulo 4: parte II"
+   },
+   "title": {
+    "en": "Doctor's Prescription",
+    "ru": "Назначение доктора",
+    "de": "Rezept des Doktors",
+    "es": "Receta médica",
+    "pt-br": "Receita médica"
+   }
+  },
+  "5": {
+   "number": {
+    "en": "Chapter 5",
+    "ru": "Глава 5",
+    "de": "Kapitel 5",
+    "es": "Capítulo 5",
+    "pt-br": "Capítulo 5"
+   },
+   "title": {
+    "en": "The House of Madness",
+    "ru": "Сумасшедший дом",
+    "de": "Das Haus des Wahnsinns",
+    "es": "La casa de la locura",
+    "pt-br": "Casa da loucura"
+   }
+  }
+ },
+ "items": {
+  "0": {
+   "en": "band-aid",
+   "ru": "пластырь",
+   "de": "Pflaster",
+   "es": "tirita",
+   "pt-br": "curativo"
+  },
+  "1": {
+   "en": "cane decorated with sash",
+   "ru": "трость с поясом",
+   "de": "mit Schärpe verzierter Gehstock",
+   "es": "bastón decorado con fajín",
+   "pt-br": "bengala decorada com faixa"
+  },
+  "2": {
+   "en": "stolen key",
+   "ru": "украденный ключ",
+   "de": "gestohlener Schlüssel",
+   "es": "llave robada",
+   "pt-br": "chave roubada"
+  },
+  "3": {
+   "en": "alarm code note",
+   "ru": "записка с кодом от сигнализации",
+   "de": "Alarmcode-Notiz",
+   "es": "nota del código de la alarma",
+   "pt-br": "bilhete com código do alarme"
+  },
+  "4": {
+   "en": "golden hook",
+   "ru": "золотой крючок",
+   "de": "goldener Haken",
+   "es": "gancho dorado",
+   "pt-br": "gancho de ouro"
+  },
+  "5": {
+   "en": "Aunt Grace's letter",
+   "ru": "письмо тети Грейс",
+   "de": "Tante Grace‘ Brief",
+   "es": "carta de tía Grace",
+   "pt-br": "carta da tia Graça"
+  },
+  "6": {
+   "en": "Bow family picture",
+   "ru": "фото семьи Боу",
+   "de": "Bow-Familienfoto",
+   "es": "foto de la familia Bow",
+   "pt-br": "foto da família Bow"
+  },
+  "7": {
+   "en": "green crayon",
+   "ru": "зеленый карандаш",
+   "de": "grüner Buntstift",
+   "es": "cera verde",
+   "pt-br": "giz de cera verde"
+  },
+  "8": {
+   "en": "hair clip",
+   "ru": "заколка",
+   "de": "Haarklammer",
+   "es": "horquilla",
+   "pt-br": "grampo de cabelo"
+  },
+  "9": {
+   "en": "hook decorated with sash",
+   "ru": "крючок с поясом",
+   "de": "mit Schärpe verzierter Haken",
+   "es": "gancho decorado con fajín",
+   "pt-br": "gancho decorado com faixa"
+  },
+  "10": {
+   "en": "cinnamon bun",
+   "ru": "булочка с корицей",
+   "de": "Zimtschnecke",
+   "es": "bollito de canela",
+   "pt-br": "pão de canela"
+  },
+  "11": {
+   "en": "very, very hot coffee",
+   "ru": "очень горячий кофе",
+   "de": "sehr, sehr heißer Kaffee",
+   "es": "café muy, muy caliente",
+   "pt-br": "café muito, muito quente"
+  },
+  "12": {
+   "en": "Grab-O-Matic 2000",
+   "ru": "палка-хваталка",
+   "de": "Grab-O-Matic 2000",
+   "es": "Ganchomatrón 2000",
+   "pt-br": "Agarra-O-Matic 2000"
+  },
+  "13": {
+   "en": "Fran's handmade key",
+   "ru": "самодельный ключ Фрэн",
+   "de": "Frans selbstgemachter Schlüssel",
+   "es": "llave hecha a mano de Fran",
+   "pt-br": "chave feita pela Fran"
+  },
+  "14": {
+   "en": "little box",
+   "ru": "шкатулка",
+   "de": "kleine Kiste",
+   "es": "cajita",
+   "pt-br": "caixinha"
+  },
+  "15": {
+   "en": "tiny key",
+   "ru": "маленький ключик",
+   "de": "winziger Schlüssel",
+   "es": "llavecita",
+   "pt-br": "chavinha"
+  },
+  "16": {
+   "en": "knitting needle",
+   "ru": "вязальная спица",
+   "de": "Stricknadel",
+   "es": "aguja de tejer",
+   "pt-br": "agulha de tricô"
+  },
+  "17": {
+   "en": "office key",
+   "ru": "ключ от кабинета",
+   "de": "Büroschlüssel",
+   "es": "llave de oficina",
+   "pt-br": "chave do escritório"
+  },
+  "18": {
+   "en": "medicine box",
+   "ru": "аптечка",
+   "de": "Medikamentendose",
+   "es": "caja de medicinas",
+   "pt-br": "caixa de remédios"
+  },
+  "19": {
+   "en": "pink sash",
+   "ru": "розовый пояс",
+   "de": "rosa Schärpe",
+   "es": "fajín rosa",
+   "pt-br": "faixa rosa"
+  },
+  "20": {
+   "en": "drugged cinnamon bun",
+   "ru": "булочка с корицей и снотворным",
+   "de": "medikamentenversetzte Zimtschnecke",
+   "es": "bollito de canela drogado",
+   "pt-br": "pão de canela batizado"
+  },
+  "21": {
+   "en": "magic stuff",
+   "ru": "магия в таблетке",
+   "de": "magischer Kram",
+   "es": "cosa mágica",
+   "pt-br": "coisas mágicas"
+  },
+  "22": {
+   "en": "Fran's drawing",
+   "ru": "рисунок Фрэн",
+   "de": "Frans Zeichnung",
+   "es": "dibujo de Fran",
+   "pt-br": "desenho da Fran"
+  },
+  "23": {
+   "en": "walking cane",
+   "ru": "трость",
+   "de": "Gehstock",
+   "es": "bastón",
+   "pt-br": "bengala"
+  },
+  "24": {
+   "en": "white paper",
+   "ru": "чистый лист",
+   "de": "weißes Papier",
+   "es": "papel en blanco",
+   "pt-br": "papel em branco"
+  },
+  "25": {
+   "en": "pile of ash",
+   "ru": "горстка пепла",
+   "de": "Aschehaufen",
+   "es": "montón de ceniza",
+   "pt-br": "pilha de cinzas"
+  },
+  "26": {
+   "en": "altered, bad recipe",
+   "ru": "исправленное злое заклятье",
+   "de": "geändertes schlechtes Rezept",
+   "es": "receta adulterada y mala",
+   "pt-br": "receita errada, adulterada"
+  },
+  "27": {
+   "en": "bad recipe",
+   "ru": "злое заклятье",
+   "de": "schlechtes Rezept",
+   "es": "receta mala",
+   "pt-br": "receita errada"
+  },
+  "28": {
+   "en": "hunter's bag",
+   "ru": "сумка охотника",
+   "de": "Tasche des Jägers",
+   "es": "bolsa de cazador",
+   "pt-br": "bolsa do caçador"
+  },
+  "29": {
+   "en": "black candles",
+   "ru": "черные свечи",
+   "de": "schwarze Kerzen",
+   "es": "velas negras",
+   "pt-br": "velas pretas"
+  },
+  "30": {
+   "en": "bloody knife",
+   "ru": "окровавленный нож",
+   "de": "blutiges Messer",
+   "es": "cuchillo ensangrentado",
+   "pt-br": "faca com sangue"
+  },
+  "31": {
+   "en": "twins' key",
+   "ru": "ключ близняшек",
+   "de": "Schlüssel der Zwillinge",
+   "es": "llave de las gemelas",
+   "pt-br": "chave das gêmeas"
+  },
+  "32": {
+   "en": "comb",
+   "ru": "расческа",
+   "de": "Kamm",
+   "es": "peine",
+   "pt-br": "pente"
+  },
+  "33": {
+   "en": "glued old door",
+   "ru": "дверь с клеем",
+   "de": "zugeklebte alte Tür",
+   "es": "puerta vieja pegada",
+   "pt-br": "porta velha colada"
+  },
+  "34": {
+   "en": "old door",
+   "ru": "старая дверь",
+   "de": "alte Tür",
+   "es": "puerta vieja",
+   "pt-br": "porta velha"
+  },
+  "35": {
+   "en": "crystal",
+   "ru": "кристалл",
+   "de": "Kristall",
+   "es": "cristal",
+   "pt-br": "cristal"
+  },
+  "36": {
+   "en": "wrench",
+   "ru": "гаечный ключ",
+   "de": "Schraubenschlüssel",
+   "es": "llave inglesa",
+   "pt-br": "chave inglesa"
+  },
+  "37": {
+   "en": "screw",
+   "ru": "отвертка",
+   "de": "Schraube",
+   "es": "tornillo",
+   "pt-br": "parafuso"
+  },
+  "38": {
+   "en": "wheels"
+  },
+  "39": {
+   "en": "a feather",
+   "ru": "перо",
+   "de": "eine Feder",
+   "es": "una pluma",
+   "pt-br": "pena"
+  },
+  "40": {
+   "en": "mysterious key",
+   "ru": "загадочный ключ",
+   "de": "geheimnisvoller Schlüssel",
+   "es": "llave misteriosa",
+   "pt-br": "chave misteriosa"
+  },
+  "41": {
+   "en": "Fran's blood",
+   "ru": "кровь Фрэн",
+   "de": "Frans Blut",
+   "es": "sangre de Fran",
+   "pt-br": "sangue da Fran"
+  },
+  "42": {
+   "en": "super glue",
+   "ru": "суперклей",
+   "de": "Sekundenkleber",
+   "es": "pegamento extrafuerte",
+   "pt-br": "supercola"
+  },
+  "43": {
+   "en": "good recipe",
+   "ru": "доброе заклятье",
+   "de": "gutes Rezept",
+   "es": "receta buena",
+   "pt-br": "receita certa"
+  },
+  "44": {
+   "en": "glued handle",
+   "ru": "ручка с клеем",
+   "de": "Türklinke mit Kleber",
+   "es": "picaporte con pegamento",
+   "pt-br": "maçaneta colada"
+  },
+  "45": {
+   "en": "door handle",
+   "ru": "дверная ручка",
+   "de": "Türklinke",
+   "es": "picaporte",
+   "pt-br": "maçaneta"
+  },
+  "46": {
+   "en": "knife",
+   "ru": "нож",
+   "de": "Messer",
+   "es": "cuchillo",
+   "pt-br": "faca"
+  },
+  "47": {
+   "en": "broom",
+   "ru": "метла",
+   "de": "Besen",
+   "es": "escoba",
+   "pt-br": "vassoura"
+  },
+  "48": {
+   "en": "magic door",
+   "ru": "волшебная дверь",
+   "de": "magische Tür",
+   "es": "puerta mágica",
+   "pt-br": "porta mágica"
+  },
+  "49": {
+   "en": "matches",
+   "ru": "спички",
+   "de": "Streichhölzer",
+   "es": "cerillas",
+   "pt-br": "fósforos"
+  },
+  "50": {
+   "en": "piece of meat",
+   "ru": "кусок мяса",
+   "de": "Stück Fleisch",
+   "es": "trozo de carne",
+   "pt-br": "pedaço de carne"
+  },
+  "51": {
+   "en": "axe",
+   "ru": "топор",
+   "de": "Axt",
+   "es": "hacha",
+   "pt-br": "machado"
+  },
+  "52": {
+   "en": "pepper",
+   "ru": "перец",
+   "de": "Pfeffer",
+   "es": "pimienta",
+   "pt-br": "pimenta"
+  },
+  "53": {
+   "en": "tweezers",
+   "ru": "пинцет",
+   "de": "Pinzette",
+   "es": "pinzas",
+   "pt-br": "pinça"
+  },
+  "54": {
+   "en": "plank",
+   "ru": "доска",
+   "de": "Brett",
+   "es": "tabla",
+   "pt-br": "tábua"
+  },
+  "55": {
+   "en": "metal pot",
+   "ru": "котел",
+   "de": "Metalltopf",
+   "es": "recipiente metálico",
+   "pt-br": "panela de metal"
+  },
+  "56": {
+   "en": "water-filled pot",
+   "ru": "котел с водой",
+   "de": "mit Wasser gefüllter Topf",
+   "es": "recipiente lleno de agua",
+   "pt-br": "panela cheia d'água"
+  },
+  "57": {
+   "en": "baking powder",
+   "ru": "разрыхлитель",
+   "de": "Backpulver",
+   "es": "levadura",
+   "pt-br": "fermento em pó"
+  },
+  "58": {
+   "en": "rat trap",
+   "ru": "мышеловка",
+   "de": "Rattenfalle",
+   "es": "trampa para ratas",
+   "pt-br": "ratoeira"
+  },
+  "59": {
+   "en": "potion",
+   "ru": "зелье",
+   "de": "Trank",
+   "es": "poción",
+   "pt-br": "poção"
+  },
+  "60": {
+   "en": "moonlight rose",
+   "ru": "лунная роза",
+   "de": "Mondlichtrose",
+   "es": "rosa de luz de luna",
+   "pt-br": "rosa do luar"
+  },
+  "61": {
+   "en": "salt",
+   "ru": "соль",
+   "de": "Salz",
+   "es": "sal",
+   "pt-br": "sal"
+  },
+  "62": {
+   "en": "salt and pepper",
+   "ru": "соль и перец",
+   "de": "Salz und Pfeffer",
+   "es": "sal y pimienta",
+   "pt-br": "sal e pimenta"
+  },
+  "63": {
+   "en": "moonlight seed",
+   "ru": "лунное семечко",
+   "de": "Mondlichtsamen",
+   "es": "semilla de rosa de luz de luna",
+   "pt-br": "semente do luar"
+  },
+  "64": {
+   "en": "blueberries",
+   "ru": "черника",
+   "de": "Blaubeeren",
+   "es": "arándanos",
+   "pt-br": "mirtilos"
+  },
+  "65": {
+   "en": "the book",
+   "ru": "книга",
+   "de": "das Buch",
+   "es": "el libro",
+   "pt-br": "livro"
+  },
+  "66": {
+   "en": "worn ticket",
+   "ru": "старый билет",
+   "de": "abgenutztes Ticket",
+   "es": "entrada desgastada",
+   "pt-br": "ingresso apagado"
+  },
+  "67": {
+   "en": "hair from the twins",
+   "ru": "волос с головы близняшек",
+   "de": "Haare von den Zwillingen",
+   "es": "pelo de las gemelas",
+   "pt-br": "cabelo das gêmeas"
+  },
+  "68": {
+   "en": "cage key",
+   "ru": "ключ от клетки",
+   "de": "Käfigschlüssel",
+   "es": "llave de jaula",
+   "pt-br": "chave da gaiola"
+  },
+  "69": {
+   "en": "fake ticket",
+   "ru": "поддельный билет",
+   "de": "gefälschtes Ticket",
+   "es": "entrada falsa",
+   "pt-br": "ingresso falso"
+  },
+  "70": {
+   "en": "broken fishing rod",
+   "ru": "сломанная удочка",
+   "de": "kaputte Angel",
+   "es": "caña de pescar rota",
+   "pt-br": "vara de pescar quebrada"
+  },
+  "71": {
+   "en": "Fran's clothes",
+   "ru": "одежда Фрэн",
+   "de": "Frans Kleidung",
+   "es": "ropa de Fran",
+   "pt-br": "roupas da Fran"
+  },
+  "72": {
+   "en": "gold coins",
+   "ru": "золотые монеты",
+   "de": "Goldmünzen",
+   "es": "monedas de oro",
+   "pt-br": "moedas de ouro"
+  },
+  "73": {
+   "en": "ticket",
+   "ru": "билет",
+   "de": "Ticket",
+   "es": "entrada",
+   "pt-br": "ingresso"
+  },
+  "74": {
+   "en": "fish",
+   "ru": "рыба",
+   "de": "Fisch",
+   "es": "pez",
+   "pt-br": "peixe"
+  },
+  "75": {
+   "en": "fishing rod",
+   "ru": "удочка",
+   "de": "Angel",
+   "es": "caña de pescar",
+   "pt-br": "vara de pescar"
+  },
+  "76": {
+   "en": "fishing rod and thread",
+   "ru": "удочка и нитка",
+   "de": "Angel und Schnur",
+   "es": "caña de pescar y sedal",
+   "pt-br": "vara de pescar e linha"
+  },
+  "77": {
+   "en": "feather",
+   "ru": "перо",
+   "de": "Feder",
+   "es": "pluma",
+   "pt-br": "pena"
+  },
+  "78": {
+   "en": "wizard's hat",
+   "ru": "шляпа волшебника",
+   "de": "Hut des Zauberers",
+   "es": "sombrero de mago",
+   "pt-br": "chapéu do mago"
+  },
+  "79": {
+   "en": "lemon",
+   "ru": "лимон",
+   "de": "Zitrone",
+   "es": "limón",
+   "pt-br": "limão"
+  },
+  "80": {
+   "en": "wizard's book",
+   "ru": "книга волшебника",
+   "de": "Buch des Zauberers",
+   "es": "libro de mago",
+   "pt-br": "livro do mago"
+  },
+  "81": {
+   "en": "mountain flower",
+   "ru": "горный цветок",
+   "de": "Bergblume",
+   "es": "flor de montaña",
+   "pt-br": "flor da montanha"
+  },
+  "82": {
+   "en": "fishhook",
+   "ru": "рыболовный крючок",
+   "de": "Angelhaken",
+   "es": "anzuelo",
+   "pt-br": "anzol"
+  },
+  "83": {
+   "en": "riddles",
+   "ru": "загадки",
+   "de": "Rätsel",
+   "es": "adivinanzas",
+   "pt-br": "enigmas"
+  },
+  "84": {
+   "en": "wizard's shoes",
+   "ru": "туфли волшебника",
+   "de": "Schuhe des Zauberers",
+   "es": "zapatos de mago",
+   "pt-br": "sapatos do mago"
+  },
+  "85": {
+   "en": "thread",
+   "ru": "нитка",
+   "de": "Schnur",
+   "es": "hilo",
+   "pt-br": "linha"
+  },
+  "86": {
+   "en": "hook and thread",
+   "ru": "крючок и нитка",
+   "de": "Haken und Schnur",
+   "es": "anzuelo con hilo",
+   "pt-br": "anzol e linha"
+  },
+  "87": {
+   "en": "wizard's wand",
+   "ru": "палочка волшебника",
+   "de": "Zauberstab des Zauberers",
+   "es": "varita de mago",
+   "pt-br": "varinha do mago"
+  },
+  "88": {
+   "en": "battery",
+   "ru": "батарейка",
+   "de": "Batterie",
+   "es": "batería",
+   "pt-br": "bateria"
+  },
+  "89": {
+   "en": "blue hose",
+   "ru": "синяя трубка",
+   "de": "blauer Schlauch",
+   "es": "manguera azul",
+   "pt-br": "mangueira azul"
+  },
+  "90": {
+   "en": "carrot",
+   "ru": "морковка",
+   "de": "Möhre",
+   "es": "zanahoria",
+   "pt-br": "cenoura"
+  },
+  "91": {
+   "en": "Itward's gift",
+   "ru": "подарок Итворда",
+   "de": "Itwards Geschenk",
+   "es": "regalo de Itward",
+   "pt-br": "presente de Itward"
+  },
+  "92": {
+   "en": "Itward's gift",
+   "ru": "подарок Итворда",
+   "de": "Itwards Geschenk",
+   "es": "regalo de Itward",
+   "pt-br": "presente de Itward"
+  },
+  "93": {
+   "en": "crowbar",
+   "ru": "лом",
+   "de": "Brechstange",
+   "es": "palanca",
+   "pt-br": "pé de cabra"
+  },
+  "94": {
+   "en": "fireberries",
+   "ru": "огнеягоды",
+   "de": "Feuerbeeren",
+   "es": "piroarándanos",
+   "pt-br": "frutas de fogo"
+  },
+  "95": {
+   "en": "green hose",
+   "ru": "зеленая трубка",
+   "de": "grüner Schlauch",
+   "es": "manguera verde",
+   "pt-br": "mangueira verde"
+  },
+  "96": {
+   "en": "Palontras's box",
+   "ru": "шкатулка Палонтраса",
+   "de": "Palontras‘ Kiste",
+   "es": "caja de Palontras",
+   "pt-br": "caixa do Palontras"
+  },
+  "97": {
+   "en": "Itward's bucket",
+   "ru": "ведро Итворда",
+   "de": "Itwards Eimer",
+   "es": "cubo de Itward",
+   "pt-br": "balde do Itward"
+  },
+  "98": {
+   "en": "Itward's bucket",
+   "ru": "ведро Итворда",
+   "de": "Itwards Eimer",
+   "es": "cubo de Itward",
+   "pt-br": "balde do Itward"
+  },
+  "99": {
+   "en": "piece of leather",
+   "ru": "кусок кожи",
+   "de": "Stück Leder",
+   "es": "trozo de cuero",
+   "pt-br": "pedaço de couro"
+  },
+  "100": {
+   "en": "pink hose",
+   "ru": "розовая трубка",
+   "de": "rosa Schlauch",
+   "es": "manguera rosa",
+   "pt-br": "mangueira rosa"
+  },
+  "101": {
+   "en": "key",
+   "ru": "ключ",
+   "de": "Schlüssel",
+   "es": "llave",
+   "pt-br": "chave"
+  },
+  "102": {
+   "en": "shovel",
+   "ru": "лопата",
+   "de": "Schaufel",
+   "es": "pala",
+   "pt-br": "pá"
+  },
+  "103": {
+   "en": "octopus hose",
+   "ru": "двойная трубка",
+   "de": "Oktopus-Schlauch",
+   "es": "manguera pulpo",
+   "pt-br": "mangueira-polvo"
+  },
+  "104": {
+   "en": "duct tape",
+   "ru": "изолента",
+   "de": "Klebeband",
+   "es": "cinta americana",
+   "pt-br": "fita adesiva"
+  },
+  "105": {
+   "en": "water balloon",
+   "ru": "шарик с водой",
+   "de": "Wasserballon",
+   "es": "globo de agua",
+   "pt-br": "balão d'água"
+  },
+  "106": {
+   "en": "water balloons",
+   "ru": "шарики с водой",
+   "de": "Wasserballons",
+   "es": "globos de agua",
+   "pt-br": "balões d'água"
+  },
+  "107": {
+   "en": "key",
+   "ru": "ключ",
+   "de": "Schlüssel",
+   "es": "llave",
+   "pt-br": "chave"
+  },
+  "108": {
+   "en": "water balloons",
+   "ru": "шарики с водой",
+   "de": "Wasserballons",
+   "es": "globos de agua",
+   "pt-br": "balões d'água"
+  },
+  "109": {
+   "en": "water balloons",
+   "ru": "шарики с водой",
+   "de": "Wasserballons",
+   "es": "globos de agua",
+   "pt-br": "balões d'água"
+  },
+  "110": {
+   "en": "key",
+   "ru": "ключ",
+   "de": "Schlüssel",
+   "es": "llave",
+   "pt-br": "chave"
+  },
+  "111": {
+   "en": "Empty jar"
+  },
+  "112": {
+   "en": "Jar of nectar"
+  },
+  "114": {
+   "en": "ticket",
+   "ru": "билет",
+   "de": "Ticket",
+   "es": "entrada",
+   "pt-br": "ingresso"
+  },
+  "115": {
+   "en": "Palontras's riddle",
+   "ru": "загадка Палонтраса",
+   "de": "Palontras‘ Rätsel",
+   "es": "adivinanza de Palontras",
+   "pt-br": "enigma do Palontras"
+  },
+  "116": {
+   "en": "bulb",
+   "ru": "лампочка",
+   "de": "Glühbirne",
+   "es": "bombilla",
+   "pt-br": "lâmpada"
+  },
+  "117": {
+   "en": "case",
+   "ru": "портфель",
+   "de": "Koffer",
+   "es": "estuche",
+   "pt-br": "maleta"
+  },
+  "118": {
+   "en": "Palontras's key",
+   "ru": "ключ Палонтраса",
+   "de": "Palontras‘ Schlüssel",
+   "es": "llave de Palontras",
+   "pt-br": "chave do Palontras"
+  },
+  "119": {
+   "en": "key",
+   "ru": "ключ",
+   "de": "Schlüssel",
+   "es": "llave",
+   "pt-br": "chave"
+  },
+  "120": {
+   "en": "Ekog manual",
+   "ru": "инструкция для Эког",
+   "de": "Ekog-Handbuch",
+   "es": "manual Ekog",
+   "pt-br": "manual do Ekog"
+  },
+  "121": {
+   "en": "glove",
+   "ru": "перчатка",
+   "de": "Handschuh",
+   "es": "guante",
+   "pt-br": "luva"
+  },
+  "122": {
+   "en": "jar of water"
+  },
+  "126": {
+   "en": "emergency card",
+   "ru": "аварийная карточка",
+   "de": "Notfallkarte",
+   "es": "tarjeta de emergencia",
+   "pt-br": "cartão da emergência"
+  },
+  "144": {
+   "en": "brush",
+   "ru": "кисточка",
+   "de": "Bürste",
+   "es": "cepillo",
+   "pt-br": "escova"
+  },
+  "145": {
+   "en": "box with keys",
+   "ru": "коробка с клавишами",
+   "de": "Kiste mit Schlüsseln",
+   "es": "caja con llaves",
+   "pt-br": "caixa com chaves"
+  },
+  "146": {
+   "en": "clock",
+   "ru": "часы",
+   "de": "Uhr",
+   "es": "reloj",
+   "pt-br": "relógio"
+  },
+  "147": {
+   "en": "key",
+   "ru": "ключ",
+   "de": "Schlüssel",
+   "es": "llave",
+   "pt-br": "chave"
+  },
+  "148": {
+   "en": "the weapon",
+   "ru": "оружие",
+   "de": "die Waffe",
+   "es": "el arma",
+   "pt-br": "arma"
+  },
+  "149": {
+   "en": "ticket",
+   "ru": "талон",
+   "de": "Ticket",
+   "es": "entrada",
+   "pt-br": "ingresso"
+  },
+  "150": {
+   "en": "piano keys",
+   "ru": "клавиши пианино",
+   "de": "Klaviertasten",
+   "es": "teclas de piano",
+   "pt-br": "teclas de piano"
+  },
+  "151": {
+   "en": "pliers",
+   "ru": "щипцы",
+   "de": "Zange",
+   "es": "alicates",
+   "pt-br": "alicate"
+  },
+  "152": {
+   "en": "cord",
+   "ru": "провод",
+   "de": "Kabel",
+   "es": "cuerda",
+   "pt-br": "fio"
+  },
+  "153": {
+   "en": "soap",
+   "ru": "мыло",
+   "de": "Seife",
+   "es": "jabón",
+   "pt-br": "sabonete"
+  },
+  "154": {
+   "en": "a stick",
+   "ru": "палка",
+   "de": "ein Stock",
+   "es": "un palo",
+   "pt-br": "graveto"
+  },
+  "155": {
+   "en": "syringe",
+   "ru": "шприц",
+   "de": "Spritze",
+   "es": "jeringuilla",
+   "pt-br": "seringa"
+  },
+  "156": {
+   "en": "flask of tears",
+   "ru": "колба со слезами",
+   "de": "Flasche mit Tränen",
+   "es": "frasco de lágrimas",
+   "pt-br": "frasco de lágrimas"
+  },
+  "157": {
+   "en": "bottle",
+   "ru": "бутылка",
+   "de": "Flasche",
+   "es": "botella",
+   "pt-br": "garrafa"
+  },
+  "158": {
+   "en": "bottle",
+   "ru": "бутылка",
+   "de": "Flasche",
+   "es": "botella",
+   "pt-br": "garrafa"
+  },
+  "159": {
+   "en": "button",
+   "ru": "пуговица",
+   "de": "Knopf",
+   "es": "botón",
+   "pt-br": "botão"
+  }
+ },
+ "_source": {
+  "files": [
+   {
+    "path": "Fran Bow_Data/globalgamemanagers",
+    "sha256": "ab2717273bb8a2de3b135d85743c0c557674c873e2a892590fa94ee3f18a4e56"
+   },
+   {
+    "path": "Fran Bow_Data/resources.assets",
+    "sha256": "8c6e9e627222760e55c01f635c555ad7151d53aa597ec08fd5918a7309792621"
+   }
+  ],
+  "fallbacks": {
+   "uk": "en",
+   "zh-cn": "en"
+  }
+ }
+}

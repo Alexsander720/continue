@@ -67,6 +67,19 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual(opened, ['metadata.9.json'])
         self.assertEqual(before, (self.path.read_bytes(), self.path.stat().st_mtime_ns))
 
+    def test_picture_of_the_slot_is_named_but_not_opened(self):
+        self.assertNotIn('save_picture', self.card())
+        picture = self.root / 'screenshot.png'
+        picture.mkdir()
+        self.assertNotIn('save_picture', self.card())
+        picture.rmdir()
+        picture.write_bytes(b'not read here')
+        with patch.object(reader, 'bounded_read_bytes', wraps=reader.bounded_read_bytes) as opened:
+            self.assertEqual(self.card()['save_picture'], str(picture))
+        self.assertEqual([Path(call.args[0]).name for call in opened.call_args_list], ['metadata.9.json'])
+        self.assert_empty(self.card(b'{}'))
+        self.assertNotIn('save_picture', self.card(b'{}'))
+
     def test_all_seven_languages(self):
         labels = table('_labels')['labels']
         for code in LANGUAGES:

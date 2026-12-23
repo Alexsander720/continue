@@ -21,6 +21,7 @@ is included. Runtime readers still require only the standard library.
 | Until Dawn | Directory contains leftover screenshots/logs, no `Bates-Windows.pak` or localization assets. No upgrade. |
 | REANIMAL | Directory contains configuration/loader leftovers, no game PAK or localization assets. No upgrade. |
 | Life is Strange 2 | Directory contains only an install VDF; episode localization PAKs are absent. No upgrade. |
+| Fran Bow (added 2026-12-23) | `Fran Bow_Data/globalgamemanagers` (scene list) and `resources.assets` (Adventure Creator inventory and speech managers), Steam build 11189293. Seven chapters and 139 things in `en`, `ru`, `de`, `es`, `pt-br`; the game has no Ukrainian or Chinese text, so both fall back to English. |
 | God of War Ragnarök | Installed `exec/wad/pc_le/r_lang_*.wad` includes English, Russian, German, Spanish, Brazilian Portuguese and Simplified Chinese, but no Ukrainian WAD. The public reader has no runtime JSON table: it reads the title from the save header and uses existing inline panel labels. Adding a new table and save-title-ID lookup would be a separate reader feature; no new game strings were invented here. |
 
 The remaining public inventory readers had no matching base installation in

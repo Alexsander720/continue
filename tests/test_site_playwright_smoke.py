@@ -87,7 +87,7 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
                             page.goto(f"http://127.0.0.1:{port}/?lang={lang}", wait_until="networkidle")
                             actual_lang = page.evaluate("() => document.documentElement.lang")
                             self.assertEqual(actual_lang, lang, f"?lang={lang} did not activate language (got {actual_lang!r})")
-                            expected_readers = {"en": "37 readers", "uk": "37 рідерів", "ru": "37 ридеров"}[lang]
+                            expected_readers = {"en": "38 readers", "uk": "38 рідерів", "ru": "38 ридеров"}[lang]
                             self.assertEqual(page.locator("#v020EmuReaders").inner_text().strip(), expected_readers)
                             # VERIFY-R10 #7: tiles #1, #5 & #tourClose aria-label localized in all 3 languages
                             exp_boss = {"en": "Boss attempts", "uk": "Спроби на боса", "ru": "Попытки на босса"}[lang]

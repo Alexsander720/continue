@@ -8,7 +8,7 @@ All discovery is **read-only and 100% offline by default**. Filesystem paths, OS
 
 ## 1. Non-Steam PC Games (Epic / GOG / Heroic / Lutris)
 
-When you add a PC game from Epic Games Store, GOG, Heroic, or Lutris as a Non-Steam shortcut in Steam, Steam assigns a random 32-bit shortcut AppID. Continue? reads your local `userdata/<uid>/config/shortcuts.vdf` (strictly read-only, bounded) and automatically matches the shortcut title to any of the **37 built-in Continue? save readers** — giving your Non-Steam copy the full save card and white silhouette icons automatically.
+When you add a PC game from Epic Games Store, GOG, Heroic, or Lutris as a Non-Steam shortcut in Steam, Steam assigns a random 32-bit shortcut AppID. Continue? reads your local `userdata/<uid>/config/shortcuts.vdf` (strictly read-only, bounded) and automatically matches the shortcut title to any of the **38 built-in Continue? save readers** — giving your Non-Steam copy the full save card and white silhouette icons automatically.
 
 You can also override or link any shortcut explicitly via `DATA/non_steam_links.json` (or the `set_non_steam_link` RPC):
 

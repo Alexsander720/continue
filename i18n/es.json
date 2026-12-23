@@ -77,6 +77,9 @@
       "gems": "Gemas",
       "relics": "Reliquias",
       "lives": "Vidas"
+    },
+    "fran_bow": {
+      "purse": "En el bolso"
     }
   },
   "ui": {

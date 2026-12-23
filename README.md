@@ -24,7 +24,7 @@ The regular desktop Steam game page shows your resume location and card facts, H
 
 Optional **Tidy game page** adds a full-row achievements card, an activity toolbar (all / only mine / friends) and collapsible news, community, DLC and review sections; it is off by default.
 
-Continue? turns every Steam game page on **Steam Deck** (Decky Loader) and **Windows/Linux Big Picture** into a live title screen: **37 built-in save readers** plus **Adaptive Auto-Theming**, **Universal Iconic Fact Cards** (offline achievements, next achievement progress, screenshots, Game Recording clips, and Steam Input controls), **Non-Steam / emulator support with live local trophies**, and **encrypted PC ↔ Deck Wi-Fi sync** work across your entire library offline.
+Continue? turns every Steam game page on **Steam Deck** (Decky Loader) and **Windows/Linux Big Picture** into a live title screen: **38 built-in save readers** plus **Adaptive Auto-Theming**, **Universal Iconic Fact Cards** (offline achievements, next achievement progress, screenshots, Game Recording clips, and Steam Input controls), **Non-Steam / emulator support with live local trophies**, and **encrypted PC ↔ Deck Wi-Fi sync** work across your entire library offline.
 
 [Install on Steam Deck](docs/install-deck.md) · [Install on Windows PC](docs/install-pc.md) · [Linux Desktop (experimental)](docs/install-linux.md) · [Quick install](docs/quick-install.md) · [Latest release (`v0.3.0`)](https://github.com/Alexsander720/continue/releases/latest) · [Interactive site demo](https://alexsander720.github.io/continue/)
 
@@ -131,7 +131,7 @@ The plugin reads saves and never writes them. Its display is based on the last s
 
 The fields below come from the committed golden snapshots. Values that are absent in a fixture are not invented.
 
-Release `v0.3.0` ships **37 built-in save readers + opt-in TEKKEN 8 (Wavu) + Community JSON readers (with 6 starter 7-language templates) + Universal Adaptive Card for EVERY Steam game** (offline achievements, screenshots & clips, HLTB Story Pace, per-game card field customization, offline Steam Input controls, live local trophies, encrypted Wi-Fi LAN sync, and an opt-in **PS5-style Seamless Launch Curtain** on Windows).
+Release `v0.3.0` ships **38 built-in save readers + opt-in TEKKEN 8 (Wavu) + Community JSON readers (with 6 starter 7-language templates) + Universal Adaptive Card for EVERY Steam game** (offline achievements, screenshots & clips, HLTB Story Pace, per-game card field customization, offline Steam Input controls, live local trophies, encrypted Wi-Fi LAN sync, and an opt-in **PS5-style Seamless Launch Curtain** on Windows).
 
 |   | Game | Proven fields shown by the golden snapshots |
 | :-: |---|---|
@@ -139,7 +139,7 @@ Release `v0.3.0` ships **37 built-in save readers + opt-in TEKKEN 8 (Wavu) + Com
 | <img src="site/media/1903340/cover.jpg" width="40" alt=""> | Clair Obscur: Expedition 33 | place, chapter, objective; party levels, story progress, save time |
 | — | Cult of the Lamb | day count, followers, play time (stdlib AES-128-CBC + LZ4 + MessagePack, 7 languages) |
 | — | Celeste (`504230`) | official area and B/C-side; strawberries, deaths (2 sequential public stages) |
-| — | Cyberpunk 2077 (`1091500`) | level, street cred, finished quests (5 sequential public stages; metadata only) |
+| — | Cyberpunk 2077 (`1091500`) | level, street cred, finished quests; the game's own picture of the save slot (5 sequential public stages; metadata only) |
 | — | DEATH STRANDING DIRECTOR'S CUT (`1850570`) | verbatim facility location & active task from `[Slot]`; order number, verbatim delivery title, status, save slot type (`Checkpoint`/`Autosave`/`Manual`), playtime (6 sequential `checkpoint.dat` stages; plaintext header only) |
 | — | Balatro (`2379780`) | wins, best Ante, rounds, discovered collection items (3 sequential public stages + local cross-check; non-executing `.jkr` Lua parser) |
 | — | Ghost of Tsushima DIRECTOR'S CUT (`2215430`) | Sakai Katana tier, unlocked Charm Slots (`X / 6`), Supplies, Flowers (7 sequential playthrough stages) |
@@ -150,6 +150,7 @@ Release `v0.3.0` ships **37 built-in save readers + opt-in TEKKEN 8 (Wavu) + Com
 | — | Hades II (`1145350`) | region across Crossroads, Underworld, Surface & Chaos; runs, equipped Nocturnal Arm, Arcana grasp, Oath of the Unseen Fear, Kudos (7 sequential public stages; all 7 official languages) |
 | — | Stardew Valley (`413150`) | season/day, gold (2 consecutive days; SaveGameInfo metadata) |
 | — | Dead Cells (`588650`) | runs, lifetime cells earned, lifetime gold earned (7 consecutive `user_0.dat` stages) |
+| — | Fran Bow (`362680`) | chapter and its title; what Fran put into her purse last; the game's own picture of the save slot (9 recorded stages) |
 | <img src="site/media/2322010/cover.jpg" width="40" alt=""> | God of War Ragnarök† | place, objective; hacksilver, play time, Nornir Chests, and Nine Realms favors (including journal Odin's Ravens) |
 | — | Graveyard Keeper 2 | day, graveyard quality, church quality and town happiness (community reader by `@Guacam-Ole`) |
 | <img src="site/media/367520/cover.jpg" width="40" alt=""> | Hollow Knight | place; completion, time, geo, masks, nail, spells, abilities, charms, grubs, dreamers |
@@ -176,7 +177,7 @@ Release `v0.3.0` ships **37 built-in save readers + opt-in TEKKEN 8 (Wavu) + Com
 
 † The golden test deliberately skips a reader when its research fixture is not present. These two readers ship, but this table does not claim fields that were unavailable to the current golden run.
 
-Alice: Madness Returns is not registered: the available material did not prove a reader across the required stages. ENSLAVED, LEGO Harry Potter, and Bleach readers are also excluded from the public build.
+Alice: Madness Returns is not registered: the available material did not prove a reader across the required stages. ENSLAVED, LEGO Harry Potter, and Bleach readers are also excluded from the public build; those games get the universal card.
 
 <a id="languages"></a>
 
@@ -184,7 +185,7 @@ Alice: Madness Returns is not registered: the available material did not prove a
 
 The plugin interface is translated into English, Ukrainian, Russian, German, Spanish, Brazilian Portuguese, and Simplified Chinese (following Steam's language automatically). Reader output is more conservative: names must be demonstrated by the save or by localized game files. This means a field can remain in English when the installed game data does not contain a proven localized string. Uncharted is such a case: the archive marked `uke` contains English, so its Ukrainian reader output intentionally uses verified English chapter text.
 
-All 37 public save readers have been audited across all 7 interface languages: EN, DE, ES, PT-BR and ZH-CN output is verified Cyrillic-free — no Cyrillic characters leak into non-Cyrillic language output from any reader.
+All 38 public save readers have been audited across all 7 interface languages: EN, DE, ES, PT-BR and ZH-CN output is verified Cyrillic-free — no Cyrillic characters leak into non-Cyrillic language output from any reader.
 
 <a id="install"></a>
 
@@ -225,7 +226,7 @@ The website is a curated demonstration, not a Steam connection:
 python tools/preview.py
 ```
 
-Open <http://127.0.0.1:8811/>. No Steam account or installed game is needed. The interactive examples are fixed snapshots; the supported-reader catalog contains 37 public-alpha games.
+Open <http://127.0.0.1:8811/>. No Steam account or installed game is needed. The interactive examples are fixed snapshots; the supported-reader catalog contains 38 public-alpha games.
 
 <a id="evidence"></a>
 

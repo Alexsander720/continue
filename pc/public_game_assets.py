@@ -33,7 +33,7 @@ ALLOWED_APPIDS = frozenset({
     1903340, 2172010, 2124490, 1689620, 1426210, 990080, 1874000, 2322010,
     1145360, 1145350, 2379780, 2215430, 2592160, 2947440, 731490, 413150, 588650,
     2531310, 1659420, 541570, 4358690, 1313140, 504230, 1091500,
-    1778820, 1850570, 3280350,  # Visual assets only; does not enable gated save readers.
+    362680, 1778820, 1850570, 3280350,  # Visual assets only; does not enable gated save readers.
 })
 
 ALLOWED_EXTS = frozenset({".png", ".svg", ".jpg", ".jpeg", ".webp"})
@@ -265,6 +265,13 @@ _RU_TO_ID = {
     'Play Time': 'play_seconds',
     'Ягоды': 'strawberries',
     'Смерти': 'deaths',
+    'В сумочке': 'purse',
+    'In the purse': 'purse',
+    'У сумочці': 'purse',
+    'Im Geldbeutel': 'purse',
+    'En el bolso': 'purse',
+    'Na bolsa': 'purse',
+    '手提包里': 'purse',
 
     '3D World levels': 'levels_3dworld',
     'Abilities': 'abilities',

@@ -75,7 +75,7 @@ def shots(tmp_path):
     return destination
 
 
-def mount(browser, card=None, settings=None, desktop=True, gamepad=False, baseline=False, power=None, real_media=None, route=None):
+def mount(browser, card=None, settings=None, desktop=True, gamepad=False, baseline=False, power=None, real_media=None, route=None, picture=None):
     page = browser.new_page(viewport={"width": 1440, "height": 900})
     page.set_default_timeout(2500)
     errors = []
@@ -84,6 +84,9 @@ def mount(browser, card=None, settings=None, desktop=True, gamepad=False, baseli
     def respond(route):
         if real_media and route.request.url.endswith('.webm'):
             route.fulfill(status=200, content_type='video/webm', body=real_media,
+                          headers={'Access-Control-Allow-Origin':'*'})
+        elif '_save.' in route.request.url:
+            route.fulfill(status=200 if picture else 404, content_type='image/jpeg', body=picture or b'',
                           headers={'Access-Control-Allow-Origin':'*'})
         else:
             route.fulfill(status=200, content_type="text/html", body="<html></html>")
@@ -958,3 +961,124 @@ def test_card_stays_in_the_library_while_a_game_overlay_exists(browser):
     assert page.locator('#play-label').inner_text() == 'Continue'
     assert page.evaluate("document.querySelector('iframe').contentDocument.querySelectorAll('[class*=continue-desktop]').length") == 0
     page.close()
+
+
+# A 16:9 frame from the repository stands in for the screenshot a game keeps next to its save.
+PICTURE = (ROOT / "docs/img/hl-gameplay-ru.jpg").read_bytes()
+WITH_PICTURE = {**CARD, "media": {**CARD["media"], "shot": "media/2124490_save.jpg?v=1700000000000"}}
+BOXES = """() => {
+  const box = s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect();
+    return {left:r.left, right:r.right, top:r.top, bottom:r.bottom, width:r.width, height:r.height}; };
+  return {hero:box('#hero'), shot:box('.continue-desktop-shot'), where:box('.continue-desktop-where'),
+    rail:box('.continue-desktop-rail'), tools:box('.continue-banner-tools > button')};
+}"""
+
+
+def pictured(browser, card=WITH_PICTURE, picture=PICTURE, width=1440):
+    page = mount(browser, card, {**SETTINGS, "live_bg": "off"}, picture=picture)
+    page.set_viewport_size({"width": width, "height": 900})
+    hero(page)
+    if picture:
+        page.wait_for_function("document.querySelector('.continue-desktop-shot img')?.naturalWidth > 0")
+    return page
+
+
+@pytest.mark.parametrize("width", [1280, 1440, 2560, 3440])
+def test_save_picture_stands_beside_the_text(browser, width, shots):
+    long = {**WITH_PICTURE, "block": {"title": "Long district and location " * 4, "sub": "Current mission " * 9,
+                                      "detail": "Additional details " * 15}}
+    for name, card in (("plain", WITH_PICTURE), ("long", long)):
+        page = pictured(browser, card, width=width)
+        box = page.evaluate(BOXES)
+        shot, frame = box["shot"], box["hero"]
+        assert abs(shot["width"] / shot["height"] - 16 / 9) < 0.02 and shot["height"] > 110
+        assert frame["left"] < shot["left"] and abs(shot["right"] - box["tools"]["right"]) < 1
+        assert box["tools"]["bottom"] <= shot["top"] and shot["bottom"] <= box["rail"]["top"]
+        assert box["where"]["right"] <= shot["left"] - 8
+        assert page.locator(".continue-desktop-shot figcaption").inner_text().upper() == "SAVE SCREENSHOT"
+        page.screenshot(path=str(shots / f"desktop_picture_{name}_{width}.png"))
+        assert page._desktop_errors == []
+        page.close()
+
+
+def test_save_picture_can_be_switched_off(browser):
+    page = pictured(browser)
+    wide = page.evaluate("getComputedStyle(document.querySelector('.continue-desktop-where')).maxWidth")
+    picture, toggle = page.locator(".continue-desktop-shot"), page.locator('.continue-banner-tools [data-field="show.shot"]')
+    page.locator(".continue-banner-tools > button").click()
+    assert toggle.is_checked() and picture.is_visible()
+    toggle.uncheck()
+    assert not picture.is_visible()
+    assert page.evaluate("getComputedStyle(document.querySelector('.continue-desktop-where')).maxWidth") != wide
+    page.locator(".continue-banner-tools").get_by_text("Reset", exact=True).click()
+    assert picture.is_visible()
+    assert page._desktop_errors == []
+    page.close()
+
+
+def test_save_picture_that_does_not_load_leaves_no_trace(browser):
+    page = pictured(browser, picture=None)
+    page.wait_for_function("!document.querySelector('.continue-desktop-shot')")
+    assert page.locator(".continue-desktop-fact").count() == 2
+    plain = pictured(browser, CARD, picture=None)
+    where = "getComputedStyle(document.querySelector('.continue-desktop-where')).maxWidth"
+    assert page.evaluate(where) == plain.evaluate(where)
+    assert page._desktop_errors == plain._desktop_errors == []
+    page.close()
+    plain.close()
+
+
+def test_save_picture_on_a_narrow_banner_and_without_facts(browser):
+    page = pictured(browser, width=940)
+    assert not page.locator(".continue-desktop-shot").is_visible() and page.locator(".continue-desktop-fact").count() == 2
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.locator(".continue-desktop-shot").wait_for(state="visible")
+    page.close()
+    page = pictured(browser, {**WITH_PICTURE, "facts": [], "universal": {}})
+    box = page.evaluate(BOXES)
+    assert box["rail"] is None and box["shot"]["bottom"] <= box["hero"]["bottom"] - 16
+    assert box["where"]["right"] <= box["shot"]["left"] - 8
+    page.close()
+
+
+def test_save_picture_caption_in_all_languages(browser):
+    page = pictured(browser)
+    seen = {}
+    for code in ("en", "ru", "uk", "de", "es", "pt-br", "zh-cn"):
+        page.evaluate("code => window.__dt.language(code)", code)
+        page.wait_for_function("text => document.querySelector('.continue-desktop-shot figcaption')?.textContent === text",
+                               arg=page.evaluate("window.__dt.text('save_frame')"))
+        seen[code] = page.locator(".continue-desktop-shot figcaption").text_content()
+    assert len(set(seen.values())) == 7, seen
+    page.close()
+
+
+@pytest.mark.parametrize("size", [(1280, 800), (1280, 720), (1920, 1080)])
+def test_save_picture_in_big_picture(browser, size, shots):
+    """The Deck and Big Picture draw the same panel: the picture sits at the right, on the line of the facts."""
+    bare = {**WITH_PICTURE, "facts": [], "universal": {}}
+    for name, card, picture in (("facts", WITH_PICTURE, PICTURE), ("bare", bare, PICTURE), ("lost", WITH_PICTURE, None)):
+        page = mount(browser, card, {**SETTINGS, "live_bg": "off"}, desktop=False, gamepad=True, picture=picture)
+        page.set_viewport_size({"width": size[0], "height": size[1]})
+        # Big Picture fills the window; the desktop frame of this fixture would make it narrower.
+        page.add_style_tag(content="#bp{position:fixed!important;inset:0;z-index:99;background:#0b1016}nav,aside{display:none}")
+        page.evaluate("window.__dt.bp()")
+        page.wait_for_selector(".gh-title")
+        if picture is None:
+            page.wait_for_function("!document.querySelector('.gh-shot')")
+            page.wait_for_selector(".gh-factbar")
+        else:
+            page.wait_for_function("document.querySelector('.gh-shot img')?.naturalWidth > 0")
+            page.wait_for_timeout(700)   # the panel is fitted again when fonts and logo have arrived
+            box = page.evaluate("""() => { const b = s => { const e = document.querySelector(s); if (!e) return null;
+              const r = e.getBoundingClientRect(); return {left:r.left, right:r.right, top:r.top, bottom:r.bottom}; };
+              return {shot:b('.gh-shot'), panel:b('.gh-panel'), bar:b('.gh-factbar'), root:b('.gh-root')}; }""")
+            shot, root = box["shot"], box["root"]
+            wide, high = shot["right"] - shot["left"], shot["bottom"] - shot["top"]
+            assert abs(wide / high - 16 / 9) < 0.05 and high < (root["bottom"] - root["top"]) * 0.3, box
+            assert shot["left"] >= box["panel"]["right"] and shot["right"] <= root["right"], box
+            if box["bar"]:
+                assert box["bar"]["right"] <= shot["left"] and abs(box["bar"]["bottom"] - shot["bottom"]) < 3, box
+        page.screenshot(path=str(shots / f"bp_picture_{name}_{size[0]}x{size[1]}.png"))
+        assert page._desktop_errors == []
+        page.close()

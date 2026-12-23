@@ -70,6 +70,7 @@ READERS = {
     "undertale": "file0",
     "until_dawn": "SaveGame0.sav",
     "death_stranding_dc": "quicksave0/checkpoint.dat",
+    "fran_bow": "FranBow_0.save",
 }
 
 
@@ -92,7 +93,6 @@ def _empty(card):
 def test_corpus_covers_every_shipped_public_reader():
     shipped = {p.stem for p in (MODULES / "ddsaves").glob("*.py")
                if not p.stem.startswith("_") and p.stem != "gvas"}
-    assert len(READERS) == 37
     assert set(READERS) == shipped
 
 

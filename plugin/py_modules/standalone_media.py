@@ -51,6 +51,9 @@ GENERIC_STUDIO_WORDS = frozenset({
     "corporation", "company", "the", "and", "sa", "srl", "gmbh", "co",
 })
 SOURCES = ("steam", "youtube", "recording")
+# The small copy of a save's own picture (save_picture.py). It follows the save, so it neither makes a game «prepared»
+# nor may push the background of another game out of the cache.
+SAVE_PICTURE = re.compile(r"[0-9]+_save\.(?:jpg|png|webp)")
 PRESETS = {
     "light": {"height": 720, "crf": 25, "min_free_gb": 0.25, "max_games": 40},
     "balanced": {"height": 720, "crf": 23, "min_free_gb": 0.5, "max_games": 40},
@@ -539,7 +542,8 @@ class MediaManager:
         groups = {}
         if self.media.exists():
             for path in self.media.iterdir():
-                if path.name.split("_", 1)[0] == str(appid) or ".part" in path.name:
+                if (path.name.split("_", 1)[0] == str(appid) or ".part" in path.name
+                        or SAVE_PICTURE.fullmatch(path.name)):
                     continue
                 try:
                     if path.is_file():
@@ -816,7 +820,8 @@ class MediaManager:
         error = None
         try:
             if self.media.exists():
-                files = [p for p in self.media.iterdir() if p.is_file() and ".part" not in p.name]
+                files = [p for p in self.media.iterdir()
+                         if p.is_file() and ".part" not in p.name and not SAVE_PICTURE.fullmatch(p.name)]
             used = self._cache_bytes()
             tool = bool(self.locate_ytdlp())
         except OSError as exc:
@@ -876,7 +881,7 @@ class MediaManager:
             return {"removed_games": 0, "bytes": 0, "error": self._safe_error(exc)}
         mtimes = {}
         for path in paths:
-            if not path.is_file() or path.name.endswith(".part"):
+            if not path.is_file() or path.name.endswith(".part") or SAVE_PICTURE.fullmatch(path.name):
                 continue
             appid = path.name.split("_", 1)[0]
             try:

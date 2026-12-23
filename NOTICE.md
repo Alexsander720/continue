@@ -48,7 +48,9 @@ game owners' rights; the program license does not grant rights in the underlying
   tables also include source-backed German, Spanish, Brazilian Portuguese and
   Simplified Chinese card strings. Their `_source` records identify the installed
   asset/member paths and SHA-256 hashes; `tools/refresh_reader_i18n.py` reproduces
-  this selection without distributing complete localization files.
+  this selection without distributing complete localization files. The Fran Bow table
+  (chapter titles and names of things, Killmonday Games AB) is built the same way by
+  `games/fran_bow/tables.py`.
 - Steam, Steam Deck and Big Picture are trademarks of Valve Corporation. Continue? is not affiliated with Valve.
 - Per-game icons and character portraits in `assets/game_icons/` (PC: `pc/assets/game_icons/`) and item icon sets
   in `ddsaves/data/*_icons/` identify the games and in-save items and are shown for informational, non-commercial

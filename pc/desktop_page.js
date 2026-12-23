@@ -120,6 +120,17 @@ function installDesktopPage() {
     }
     return svg;
   };
+  function shotNode() {
+    // The picture some games keep with the save itself; Steam's own screenshots have their place further down the page.
+    const url = mediaUrl(card.media?.shot);
+    if (!url) return null;
+    const box = element('figure','continue-desktop-shot'), img = element('img',''), note = element('figcaption','');
+    img.alt = ''; img.crossOrigin = 'anonymous'; img.src = url;
+    img.addEventListener('error',()=>box.remove(),{once:true});
+    note.append(svgIcon('',[BUILTIN_ICONS.camera]),element('span','',t('save_frame')));
+    box.append(img,note);
+    return box;
+  }
   const STAT_ICONS = {
     story: ['M4 2h8M4 14h8M5 2v2.4c0 1.2 1.2 2.2 3 3.6-1.8 1.4-3 2.4-3 3.6V14M11 2v2.4c0 1.2-1.2 2.2-3 3.6 1.8 1.4 3 2.4 3 3.6V14'],
     complete: ['M4.5 2.5h7v3.8a3.5 3.5 0 0 1-7 0V2.5zM4.5 4H2.5a1.5 1.5 0 0 0 1.5 2.5h.5M11.5 4h2A1.5 1.5 0 0 1 12 6.5h-.5M8 9.8v2.7M5.5 13.5h5'],
@@ -556,15 +567,17 @@ ${hero} ${H('BoxSizerContainer')},${hero} ${H('TitleSection')}{z-index:4!importa
 .continue-desktop-logo.is-dark-invert{filter:invert(.93) brightness(1.08) drop-shadow(0 4px 18px rgba(0,0,0,.88))}
 .continue-desktop-logo.is-dark-halo{filter:drop-shadow(0 0 12px rgba(255,255,255,.55)) drop-shadow(0 3px 16px rgba(0,0,0,.85))}
 .continue-desktop-logo-text{font-size:clamp(28px,2.8vw,44px);font-weight:800;line-height:1.06;color:#f4f7fb;text-shadow:0 3px 16px rgba(0,0,0,.82)}
-.continue-desktop-where{position:relative;padding-left:16px;display:flex;flex-direction:column;gap:2px;flex:none;max-width:min(680px,85%);box-sizing:border-box;pointer-events:auto}
+.continue-desktop-where{position:relative;padding-left:16px;display:flex;flex-direction:column;gap:2px;flex:none;max-width:min(680px,85%,var(--cd-room,100%));box-sizing:border-box;pointer-events:auto}
 .continue-desktop-where::before{content:"";position:absolute;left:0;top:2px;bottom:2px;width:3px;border-radius:2px;background:var(--cd-accent);box-shadow:0 0 12px var(--cd-accent)}
 .continue-desktop-kicker{font-size:11.5px;font-weight:700;letter-spacing:.19em;text-transform:uppercase;color:color-mix(in srgb,var(--cd-accent) 63%,white);text-shadow:0 1px 10px rgba(0,0,0,.92)}
 .continue-desktop-title{font-family:Georgia,"Times New Roman",serif;font-size:clamp(26px,2.3vw,37px);font-weight:600;line-height:1.1;color:#f7fafe;text-shadow:0 2px 16px rgba(0,0,0,.92);overflow-wrap:anywhere}
 .continue-desktop-subtitle{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:clamp(15px,1.2vw,19.5px);line-height:1.22;color:rgba(228,236,246,.9);text-shadow:0 1px 10px rgba(0,0,0,.9)}
 .continue-desktop-detail,.continue-desktop-empty{font-size:14px;max-width:min(720px,100%);white-space:pre-wrap;text-shadow:0 1px 8px rgba(0,0,0,.9)}
-.continue-desktop-logo,.continue-desktop-logo-text{flex-shrink:1;min-height:0;max-width:min(440px,65%)}
+.continue-desktop-logo,.continue-desktop-logo-text{flex-shrink:1;min-height:0;max-width:min(440px,65%,var(--cd-room,100%))}
 .continue-desktop-logo-text,.continue-desktop-title,.continue-desktop-subtitle,.continue-desktop-detail,.continue-desktop-empty{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .continue-desktop-logo-text,.continue-desktop-detail{-webkit-line-clamp:1}
+/* The clipped box ends at the line, not at the letters: leave room for g, y and p. */
+.continue-desktop-logo-text{padding-bottom:.12em}.continue-desktop-title{padding-bottom:.05em}
 .continue-desktop-kicker{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .continue-desktop-hint{position:absolute;bottom:calc(100% + 5px);z-index:1;max-width:100%;padding:6px 11px;border:1px solid rgba(var(--cd-accent-rgb),.52);background:rgb(var(--cd-bg-rgb));color:#fff;font-size:14px;font-weight:600;line-height:1.35;border-radius:4px;box-shadow:0 3px 12px #0008;overflow-wrap:anywhere;box-sizing:border-box}
 .continue-desktop-ic[aria-label]{cursor:help;border-radius:3px}
@@ -581,6 +594,15 @@ ${hero} ${H('BoxSizerContainer')},${hero} ${H('TitleSection')}{z-index:4!importa
 .continue-desktop-paging button:disabled{opacity:.36;cursor:default}
 .continue-desktop-paging button:enabled:hover{background:var(--cd-accent);color:#10161b}
 .continue-desktop-paging button:focus-visible,.continue-desktop-facts:focus-visible{outline:2px solid var(--cd-accent);outline-offset:2px}
+.continue-desktop-foot{position:relative;flex:none;width:100%;min-width:0}
+.continue-desktop-shot{display:none;position:absolute;right:-12px;bottom:calc(100% + 11px);height:calc(var(--cd-hero-h)*.42);aspect-ratio:16/9;margin:0;border-radius:6px;overflow:hidden;background:rgba(var(--cd-bg-rgb),.6);box-shadow:0 8px 26px rgba(0,0,0,.62),0 0 0 1px rgba(255,255,255,.17)}
+.continue-desktop-shot img{display:block;width:100%;height:100%;object-fit:cover}
+.continue-desktop-shot figcaption{position:absolute;inset:auto 0 0;display:flex;align-items:center;gap:6px;padding:16px 10px 6px;background:linear-gradient(180deg,transparent,rgba(6,8,12,.86));font-size:10.5px;font-weight:600;letter-spacing:.09em;line-height:1.2;text-transform:uppercase;color:#d5dee9}
+.continue-desktop-shot figcaption svg{width:13px;height:13px;flex:none;color:var(--cd-accent)}
+@container (min-width:761px){
+  .continue-desktop-shot{display:block}
+  .continue-desktop-overlay:has(.continue-desktop-shot:not([data-cb-hidden]))>*{--cd-room:calc(100% - var(--cd-hero-h)*.75 - 24px)}
+}
 .continue-desktop-fact{position:relative;display:inline-flex;flex:none;align-items:center;gap:11px;color:#eef3f9}
 .continue-desktop-fact-value,.continue-desktop-fact-label{max-width:min(440px,64cqw);overflow:hidden;text-overflow:ellipsis}
 @container (max-width:760px){
@@ -921,7 +943,13 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     }
     if (message) { const empty = element('div','continue-desktop-empty',message); empty.setAttribute('role','status'); empty.dataset.state=state; overlay.append(empty); }
     const paging = facts.length ? factsRail(facts) : null;
-    if (paging) overlay.append(paging.rail);
+    const shot = shotNode();
+    if (shot) {
+      // Above the facts, at the right edge: a hidden facts row lets it slide down, the text column never moves.
+      const foot = element('div','continue-desktop-foot');
+      if (paging) foot.append(paging.rail);
+      foot.append(shot); overlay.append(foot);
+    } else if (paging) overlay.append(paging.rail);
     doc.head.append(style,palette);
     hero.classList.add('continue-desktop-hero');
     if (overlay.querySelector('.continue-desktop-logo,.continue-desktop-logo-text')) hero.classList.add('continue-desktop-own-logo');
@@ -942,6 +970,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
       const id = fact.id || fact.tekken_kind || ('field-' + i);
       fields.push([id,fact.label,box]);
     });
+    if (shot) fields.push(['shot',t('save_frame'),shot]);
     attachMotion(hero,videoRel,allowed,fields,paging?.rail,() => {
       if (!paging) return;
       const strip = find('facts');

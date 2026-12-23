@@ -20,6 +20,9 @@ All notable public changes are recorded here. Continue? follows semantic version
 - Life is Strange 2 names a chapter only when the save identifies exactly one; it used to pick one of the episode's chapters when it could not tell.
 - Desktop Steam: the banner, the Tidy page and the drive filter stay on the library page while a game runs. Steam lists its in-game overlay window first at that moment, and they attached to it instead.
 - Pictures of the latest achievements load on the new client, which now serves them from its own local address.
+- **Fran Bow is the 38th built-in reader**: the chapter and its title, and what Fran put into her purse last, with the game's own texts in English, Russian, German, Spanish and Brazilian Portuguese.
+- **The picture from the save itself.** Fran Bow and Cyberpunk 2077 store a screenshot of the spot next to every save, and the card now shows it on the Deck, in Big Picture and on the desktop page, where it can be switched off like any other card field. It is copied into the media folder only when it was written together with the save.
+- Games whose reader is not part of the public package (LEGO Harry Potter, ENSLAVED, BLEACH) get the universal card and accept a community reader, instead of claiming that no save was found.
 - Hollow Knight: the Masks icon is a plain cracked mask instead of a horned skull.
 - **Ready for DeckyHub and verifiable downloads.** The Deck package declares its repository, so stores that match installed plugins by repository recognise it. Release ZIPs carry a GitHub build attestation next to their SHA-256 files: `gh attestation verify <file>.zip --repo Alexsander720/continue`.
 - The Windows package now includes the read-only `pc/diagnose.ps1` that setup, status and update messages point to.

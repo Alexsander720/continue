@@ -1765,8 +1765,8 @@ function fitBar(bar, width) {
 function fitPanel(el, bar, logo, barWidth, shot, video) {
   if (!el) return;
   const barTop = fitBar(bar, barWidth);
-  if (shot && bar) {   // кадр сохранения — той же высоты, что полоса фактов, и на той же линии
-    const hgt = Math.max(70, Math.min(130, FIT.rootH - FIT.barBottom - barTop));
+  if (shot) {   // кадр сохранения стоит на линии фактов; ниже 100 на экране Деки место уже не узнать
+    const hgt = bar ? Math.max(100, Math.min(130, FIT.rootH - FIT.barBottom - barTop)) : 118;
     shot.style.height = hgt + "px"; shot.style.width = Math.round(hgt * 16 / 9) + "px";
   }
   const avail = barTop - FIT.top - FIT.gap;
@@ -2867,6 +2867,7 @@ function GameHubPanel({ appid }) {
   const [steamLogo, setSteamLogo] = useState(null);
   const [ownHero, setOwnHero] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
+  const [shotFailed, setShotFailed] = useState(null);
   const [liveAccent, setLiveAccent] = useState(null);
   const [, setTick] = useState(0);
   const rootRef = useRef(null), videoRef = useRef(null), panelRef = useRef(null), barRef = useRef(null), logoRef = useRef(null), shotRef = useRef(null);
@@ -3023,7 +3024,7 @@ function GameHubPanel({ appid }) {
     if (!scene) return;
     return activeInterval(() => setSceneAt(pickScene(card.media, mode)?.mode), 30000);
   }, [card, mode]);
-  const hasShot = !!card?.media?.shot;
+  const hasShot = !!card?.media?.shot && shotFailed !== card.media.shot;
   const barWidth = FIT.barRight - 36 - (hasShot ? 250 : 0);
   usePlaybackGate(videoRef, !!videoRel);
   useEffect(() => {  // то же видео, что на главной, — без перезапуска
@@ -3162,7 +3163,7 @@ function GameHubPanel({ appid }) {
       universalItems.length ? h("div", { className: "gh-universal", style: { fontSize: "12px", color: "#9fb0c2", marginTop: "6px",
         display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center", pointerEvents: "none" } }, ...universalItems) : null),
     hasShot ? h("div", { ref: shotRef, className: "gh-shot" },
-      h("img", { src: DATA + card.media.shot }),
+      h("img", { src: DATA + card.media.shot, alt: "", onError: () => setShotFailed(card.media.shot) }),
       h("div", null, h(Icon, { name: "camera" }), t("save_frame"))) : null,
     facts.length ? h("div", { ref: barRef, className: "gh-factbar" },
       ...facts.map((f, i) => f.people && f.people.length

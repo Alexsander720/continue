@@ -10,14 +10,14 @@ If you play any of the games below and have 2–4 saves from different stages of
 
 | Game | AppID | Pack |
 |---|---:|---|
-| Balatro | 2379780 | `research/games/balatro/` |
+| Alan Wake 2 (Epic Games Store) | none | `research/games/alan_wake_2/` |
 | Black Myth: Wukong | 2358720 | `research/games/black_myth_wukong/` |
 | Darwin's Paradox | 2989180 | `research/games/darwins_paradox/` |
 | Doki Doki Literature Club Plus! | 1388880 | `research/games/ddlc_plus/` |
 | Dead as Disco | 3404260 | `research/games/dead_as_disco/` |
-| Dispatch | 2592160 | `research/games/dispatch/` |
-| Hades II | 1145350 | `research/games/hades2/` |
 | Hollow Knight: Silksong | 1030300 | `research/games/hollow_knight_silksong/` |
+| Life is Strange: Reunion | 2624870 | `research/games/life_is_strange_reunion/` |
+| OneShot: World Machine Edition | 2915460 | `research/games/oneshot_wme/` |
 | Onimusha: Way of the Sword | 2638890 | `research/games/onimusha_way_of_the_sword/` |
 | Plague Inc: Evolved | 246620 | `research/games/plague_inc/` |
 | Sid Meier's Civilization VI | 289070 | `research/games/civilization_vi/` |
@@ -34,4 +34,7 @@ Celeste and Cyberpunk 2077 graduated to `games/` and the public runtime after se
 
 Hades and Stardew Valley graduated to `games/` and the public runtime with seven and two sequential public-save stages respectively.
 
-Dead Cells (588650) graduated to [games/dead_cells](../games/dead_cells/).
+Dead Cells (588650) graduated to [games/dead_cells](../games/dead_cells/), Balatro, Dispatch and Hades II followed.
+
+Fran Bow (362680) graduated to [games/fran_bow](../games/fran_bow/). The early blueprint had guessed the save format of an
+older build; it is gone.

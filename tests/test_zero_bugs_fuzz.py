@@ -92,7 +92,7 @@ def _build_corpus(base: Path) -> list[tuple[str, Path | str]]:
 
 
 class ZeroBugsFuzzTests(unittest.TestCase):
-    def test_all_36_readers_format_aware_and_nul_path_fuzz(self):
+    def test_all_readers_format_aware_and_nul_path_fuzz(self):
         dds_dir = PY_MODULES / "ddsaves"
         mods = []
         for p in sorted(dds_dir.glob("*.py")):
@@ -101,7 +101,7 @@ class ZeroBugsFuzzTests(unittest.TestCase):
             mod = importlib.import_module(f"ddsaves.{p.stem}")
             if callable(getattr(mod, "read", None)):
                 mods.append((p.stem, mod))
-        self.assertGreaterEqual(len(mods), 37)
+        self.assertGreaterEqual(len(mods), 38)
 
         failures: list[str] = []
         with tempfile.TemporaryDirectory(prefix="ZERO_BUGS_FUZZ_SENTINEL_") as td:
@@ -205,9 +205,9 @@ class ZeroBugsFuzzTests(unittest.TestCase):
             mod = importlib.import_module(f"ddsaves.{p.stem}")
             if callable(getattr(mod, "read", None)):
                 mods.append((p, mod))
-        self.assertGreaterEqual(len(mods), 37)
+        self.assertGreaterEqual(len(mods), 38)
 
-        # 1. Dynamic PermissionError probe across all 36 readers
+        # 1. Dynamic PermissionError probe across all readers
         orig_open = builtins.open
         orig_rb = Path.read_bytes
         orig_rt = Path.read_text

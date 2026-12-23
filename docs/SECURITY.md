@@ -9,8 +9,9 @@ updates have separate write paths; they are not part of save parsing.
 
 [`deck_saves.py`](../plugin/py_modules/deck_saves.py) dispatches an AppID to a
 reader through [`reader_sandbox.py`](../plugin/py_modules/reader_sandbox.py).
-There are 37 shipped public reader modules. Registry entries for alternate
-AppIDs or absent modules do not add shipped readers.
+There are 38 shipped public reader modules. An alternate AppID of a game does not
+add a reader, and registry entries whose module is not in the package are removed
+when the backend starts.
 
 On SteamOS/Linux, when bubblewrap and a system Python are available, each card
 read runs in a short-lived child with these bubblewrap options:
@@ -35,6 +36,15 @@ address space, not just resident memory. Failure to set that limit is caught;
 the runner does not fail closed. It limits the serialized card to 2 MiB. The
 parent validates card fields, caps strings and collection sizes, and drops
 unknown fields before using sandbox output.
+
+A reader may also name the screenshot that a game keeps next to its save (Fran Bow
+and Cyberpunk 2077 do). The name is not trusted:
+[`save_picture.py`](../plugin/py_modules/save_picture.py) accepts only a regular
+JPEG, PNG or WebP file from the folder of that save, recognised by its first bytes,
+at most 8 MiB, not reached through a link and written within five minutes of the
+save. It is copied to `media/<appid>_save.*` in Continue?'s own data folder; the
+game's folder is not written to, and the copy is removed when the save has no
+picture any more.
 
 **Fallback matters:** Windows runs readers in-process. Linux also falls back to
 in-process reading if bubblewrap/system Python is missing or bubblewrap cannot
@@ -180,7 +190,7 @@ does not publish a release. Remove `.security-tmp` and `.security-cache` after
 the test run. On Windows, file symlink tests can be skipped when the host does
 not permit symlink creation; directory tests use junctions as a fallback.
 
-The adversarial suite covers all 27 readers with a reproducible malformed/random
+The adversarial suite covers every shipped reader with a reproducible malformed/random
 corpus, source preservation checks, link probes and isolated Python audit hooks
 for writes/network activity. It also exercises VDF limits, UI identity omission,
 notes, sample metadata and updater rejection paths. A passing finite corpus

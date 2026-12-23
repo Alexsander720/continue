@@ -114,6 +114,10 @@ def read(path_or_dir=None, *, language=None):
             return _empty("cyberpunk2077: no supported metadata")
         if "play_seconds" in progress:
             out["play_seconds"] = progress["play_seconds"]
+        # The game writes a picture of the spot into every slot; the reader only names it, it is not opened here.
+        picture = path.with_name("screenshot.png")
+        if picture.is_file():
+            out["save_picture"] = str(picture)
         return finish(out, path)
     except (OSError, ValueError, TypeError, KeyError, OverflowError, RecursionError):
         return _empty("cyberpunk2077: unreadable metadata")

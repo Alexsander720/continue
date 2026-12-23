@@ -10,6 +10,8 @@ Steam Deck/Proton: `steamapps/compatdata/1091500/pfx/drive_c/users/steamuser/`
 followed by the same Saved Games suffix, discovered across Steam libraries.
 Accepts an explicit metadata file, slot directory or parent containing slots;
 the newest metadata file wins. Never reads `sav.dat` or modifies any save.
+The game's own `screenshot.png` in the same slot is named as the save's picture;
+`plugin/py_modules/save_picture.py` checks and copies it.
 
 Place/chapter/objective remain null because LocKey text lives in RDAR archives.
 Recognized life_path and difficulty field IDs are recorded as unproven, never

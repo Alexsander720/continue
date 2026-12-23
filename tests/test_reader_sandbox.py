@@ -134,6 +134,7 @@ class StaticTests(unittest.TestCase):
             "sally_face": [".config/unity3d/Steve Gabry/Sally Face"],
             "undertale": [".config/UNDERTALE", ".local/share/UNDERTALE"],
             "slay_the_spire": [".config/SlayTheSpire"],
+            "fran_bow": [".config/unity3d/Killmonday Games AB/Fran Bow"],
         }
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)

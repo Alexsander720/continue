@@ -855,7 +855,7 @@
   },
   "1091500": {
     "slug": "cyberpunk2077",
-    "reader_sha256": "4659e691ea5a0991cdb2a7a23a15ca8465b733ba8a24cbc7f7e88dea20b192ac",
+    "reader_sha256": "60a44dd749f758c928e80707be18baff6cc67fef3d24c2819fec97d3f8371eb7",
     "facts": [
       {
         "id": "level",
@@ -1160,5 +1160,18 @@
     ],
     "stages": 6,
     "positive": 6
+  },
+  "362680": {
+    "slug": "fran_bow",
+    "reader_sha256": "dc65aec3ec5a9da80a05f5f995b3cfc6103e70ed851e5f484e21fa4e01b048e7",
+    "facts": [
+      {
+        "id": "purse",
+        "label": "In the purse",
+        "icon": "purse"
+      }
+    ],
+    "stages": 9,
+    "positive": 7
   }
 }

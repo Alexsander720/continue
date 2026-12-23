@@ -365,5 +365,8 @@
     "gems": "731490/gems.png",
     "relics": "731490/relics.png",
     "lives": "731490/lives.png"
+  },
+  "362680": {
+    "purse": "362680/purse.png"
   }
 }

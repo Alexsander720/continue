@@ -1232,7 +1232,8 @@ class Plugin:
                     universal["has_screenshot"] = True
                     if ufacts.get("screenshot_source"):
                         universal["screenshot_source"] = ufacts["screenshot_source"]
-                    if settings.get("universal_screenshot", True):
+                    # The save's own picture shows the very spot; an older one beside it would only confuse.
+                    if settings.get("universal_screenshot", True) and not (card.get("media") or {}).get("shot"):
                         try:
                             shot = await asyncio.get_running_loop().run_in_executor(
                                 None, lambda: steam_local_facts.read_latest_screenshot_preview(appid, extra_userdata=ud_dirs,

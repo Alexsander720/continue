@@ -77,6 +77,9 @@
       "gems": "Edelsteine",
       "relics": "Relikte",
       "lives": "Leben"
+    },
+    "fran_bow": {
+      "purse": "Im Geldbeutel"
     }
   },
   "ui": {

@@ -309,7 +309,7 @@ def validate_card(raw: Any) -> Optional[Dict[str, Any]]:
     if not isinstance(raw, dict):
         return None
     card: Dict[str, Any] = {}
-    for key in ("place", "chapter", "objective", "source_path", "reason"):
+    for key in ("place", "chapter", "objective", "source_path", "save_picture", "reason"):
         v = raw.get(key)
         card[key] = v[:MAX_STRING] if isinstance(v, str) else None
     for key in ("observed_at", "play_seconds"):

@@ -29,7 +29,7 @@ def _date_ru(ts):
 
 def inscryption(data_dir):
     # 05.10: разбор Codex (ddsaves.inscryption); «Акт 2»/колода/зубы/жизни старого regex были из сюжетного забега
-    out = _dd("inscryption")
+    out = _dd("inscryption", data_dir)
     if out:
         out.pop("_r", None)   # место/этап забега не доказаны — place пустой (Мод Кейси/«сюжет пройден» владельцу не нужны)
     return out
@@ -67,8 +67,9 @@ def _record_empty_reason(slug, appid, reason):
             pass
 
 
-def _dd(slug, sub=""):
+def _dd(slug, data_dir=None, sub=""):
     import reader_sandbox
+    import save_picture
     appid = getattr(_CURRENT, "appid", None)
     r = reader_sandbox.read_card(slug, appid)   # None: публичная сборка без этого разбора
     if r is None:
@@ -87,15 +88,17 @@ def _dd(slug, sub=""):
     return {"save": {"place": r.get("place"), "chapter": r.get("chapter"), "observed_at": observed,
                      "progress": prog, "unproven": list(r.get("unproven") or [])},
             "facts": r.get("facts") or [], "sub": sub(r) if callable(sub) else sub,
-            "detail": t("saved_on", date=_date_ru(observed)) if observed else "", "shot": None, "_r": r}
+            "detail": t("saved_on", date=_date_ru(observed)) if observed else "",
+            "shot": save_picture.publish(r.get("save_picture"), r.get("source_path"), appid, data_dir), "_r": r}
 
 
 def _plain(slug, sub=""):
     def reader(data_dir):
-        out = _dd(slug, sub)
+        out = _dd(slug, data_dir, sub)
         if out:
             out.pop("_r", None)
         return out
+    reader.slug = slug
     return reader
 
 
@@ -179,6 +182,7 @@ READERS = {
     1091500: _plain("cyberpunk2077"),
     1313140: cult_of_the_lamb,
     1850570: _plain("death_stranding_dc"),
+    362680: _plain("fran_bow"),
 }
 
 
@@ -188,6 +192,13 @@ try:
     READERS.update(_PRIVATE)
 except ImportError:
     pass
+
+# Реестр общий с личной сборкой, а в публичной нескольких модулей нет. Оставлять их нельзя: карточка обещала бы
+# «сохранения не найдены» вместо «игра пока не поддержана» и не пускала бы к ней разбор сообщества.
+_SHIPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ddsaves")
+for _appid in [a for a, fn in READERS.items()
+               if hasattr(fn, "slug") and not os.path.isfile(os.path.join(_SHIPPED, fn.slug + ".py"))]:
+    del READERS[_appid]
 
 
 def read(appid, data_dir):
