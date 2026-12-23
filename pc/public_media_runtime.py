@@ -19,7 +19,6 @@ Features:
 from __future__ import annotations
 
 import hashlib
-import io
 import json
 import os
 import re
@@ -27,7 +26,6 @@ import stat
 import threading
 from pathlib import Path
 import shutil
-import sys
 import time
 from typing import Any, Callable, Dict, List, Optional
 import urllib.parse

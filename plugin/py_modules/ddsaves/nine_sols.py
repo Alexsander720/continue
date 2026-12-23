@@ -12,7 +12,9 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 if not __package__:
     sys.path.insert(0, str(HERE.parent))
-from ddsaves._common import localize, select, ui, aes_ecb_decrypt, dur, empty, fact, finish, msgpack_unpack, newest, proton_user, read_bytes
+from ddsaves._common import (
+    localize, aes_ecb_decrypt, dur, empty, fact, finish, msgpack_unpack, newest, proton_user, read_bytes,
+)
 
 T = json.loads((HERE / "data/nine_sols.json").read_text(encoding="utf8"))
 

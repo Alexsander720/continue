@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 import re
 import struct
-from ddsaves._common import empty, finish, lang, own_saves, proton_user, read_prefix, select, table, ui, fact
+from ddsaves._common import empty, finish, own_saves, proton_user, read_prefix, select, table, ui, fact
 
 APPID = 1659420
 

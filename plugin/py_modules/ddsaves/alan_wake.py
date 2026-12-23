@@ -11,7 +11,6 @@ unproven and are not shown as facts.
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 import struct
 import sys

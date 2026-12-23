@@ -28,7 +28,7 @@ import importlib.util
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from _card import Facts, empty, finish, num
-from ddsaves._common import localize, select, ui, documents_dirs, newest, proton_user
+from ddsaves._common import localize, documents_dirs, proton_user
 
 _spec = importlib.util.spec_from_file_location("nier_automata_save", HERE / "_nier_automata_reader.py")
 reader = importlib.util.module_from_spec(_spec)

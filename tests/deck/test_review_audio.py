@@ -1,6 +1,4 @@
 from pathlib import Path
-import importlib.util
-import shutil
 import subprocess
 
 BASE=Path(__file__).resolve().parents[2]

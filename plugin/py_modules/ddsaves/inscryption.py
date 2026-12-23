@@ -5,14 +5,13 @@ Names and enum values come only from the game's own assets (data/inscryption.jso
 """
 from __future__ import annotations
 import json
-import os
 from pathlib import Path
 import re
 import sys
 sys.dont_write_bytecode=True
 HERE=Path(__file__).resolve().parent
 if __package__!='ddsaves':sys.path.insert(0,str(HERE.parent))
-from ddsaves._common import localize, select, ui, empty, fact, finish, game_dirs, newest, num, proton_user, read_text
+from ddsaves._common import localize, ui, empty, fact, finish, game_dirs, newest, num, proton_user, read_text
 
 APPID=1092790
 T=json.loads((HERE/'data/inscryption.json').read_text(encoding='utf-8'))

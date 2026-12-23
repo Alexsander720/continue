@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 import struct
-from typing import Any, Collection, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional
 
 COMPLETE_TYPE_NAME = 1012  # EUnrealEngineObjectUE5Version::PROPERTY_TAG_COMPLETE_TYPE_NAME
 MAX_TYPE_DEPTH = 32

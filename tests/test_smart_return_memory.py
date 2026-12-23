@@ -249,7 +249,6 @@ class SmartReturnMemoryTests(unittest.TestCase):
         """Regression (VERIFY #5): hidden layout sections and PC PublicPreferences strip recap, trophies, and next_ach."""
         import session_delta as sd
         import card_layout
-        import ui_i18n
 
         pc_dir = ROOT / "pc"
         if str(pc_dir) not in sys.path:

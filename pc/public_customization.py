@@ -37,7 +37,6 @@ import re
 import secrets
 import shutil
 import stat
-import subprocess
 import threading
 import time
 import urllib.error

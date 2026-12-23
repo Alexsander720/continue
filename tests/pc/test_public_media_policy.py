@@ -1,10 +1,8 @@
 """Tests for isolated PC media policy and PCMediaManager runtime adapter."""
-import copy
 from pathlib import Path
 import sys
 import threading
 import time
-import pytest
 
 # Ensure source is on sys.path
 SOURCE = (Path(__file__).resolve().parents[2] / 'pc')
@@ -13,15 +11,8 @@ if str(SOURCE) not in sys.path:
 
 import public_media_policy as pmp
 from public_media_policy import (
-    PCMediaManager,
-    PC_PRESETS,
-    PC_DEFAULT_QUALITY,
-    PC_DISK_BUDGETS_GB,
-    PC_DEFAULT_DISK_BUDGET_GB,
-    is_music_enabled,
-    enable_music_setup,
-    get_media_capabilities,
-    get_game_media_status,
+    PCMediaManager, PC_PRESETS, PC_DEFAULT_DISK_BUDGET_GB, is_music_enabled, enable_music_setup,
+    get_media_capabilities, get_game_media_status,
 )
 import standalone_media as sm
 

@@ -3,7 +3,6 @@ import hashlib
 import json
 from pathlib import Path
 import tempfile
-import unittest
 from unittest import mock
 
 import reader

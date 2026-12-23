@@ -1,7 +1,5 @@
 """Offline loader transactions: every accepted file is hash-verified, never executed."""
 import hashlib
-import json
-import os
 import sys
 from pathlib import Path
 

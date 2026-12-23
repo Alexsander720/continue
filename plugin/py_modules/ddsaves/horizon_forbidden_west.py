@@ -5,7 +5,6 @@ language used by the game.  No inferred quest/region table is used here.
 """
 from __future__ import annotations
 
-import os
 from pathlib import Path
 import re
 import struct

@@ -25,7 +25,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from _card import Facts, empty, finish
 from ddsaves import gvas
-from ddsaves._common import localize, select, ui, dur, newest, proton_user, read_bytes
+from ddsaves._common import localize, dur, newest, proton_user, read_bytes
 
 APPID = 2129530
 DUMPS = HERE / "data" / "reanimal"

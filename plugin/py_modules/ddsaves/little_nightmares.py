@@ -8,7 +8,7 @@ from pathlib import Path
 sys.dont_write_bytecode=True
 HERE=Path(__file__).resolve().parent
 if __package__!='ddsaves':sys.path.insert(0,str(HERE.parent))
-from ddsaves._common import localize, select, ui, empty,fact,finish,newest,proton_user,read_bytes
+from ddsaves._common import localize, empty, fact, finish, newest, proton_user, read_bytes
 if __package__=='ddsaves':
     from ._nightmares_binary import atlas_meta
 else:

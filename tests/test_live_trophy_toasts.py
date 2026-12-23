@@ -630,7 +630,6 @@ class LiveTrophyToastTests(unittest.TestCase):
 
     def test_rpcs3_npwr_with_disc_serial_and_shadps4_shortcuts_vdf_respect_sfw_mode(self):
         """Regression (VERIFY-R15 #4): RPCS3 NPWR <-> BLUS/title & shadPS4 shortcuts.vdf match hidden AppIDs under sfw_mode."""
-        import non_steam_resolver as nsr
         import trophy_watcher as tw
 
         def _build_shortcuts_vdf(entries: list[dict]) -> bytes:

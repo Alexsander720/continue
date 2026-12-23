@@ -1,12 +1,10 @@
 """Scene packs: synthetic manifests and stub videos only, always inside tmp_path."""
-import asyncio
 import json
 import os
 import shutil
 import subprocess
 import sys
 import threading
-import types
 import zipfile
 from pathlib import Path
 

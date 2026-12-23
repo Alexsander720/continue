@@ -9,7 +9,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 if __package__ != "ddsaves":
     sys.path.insert(0, str(HERE.parent))
-from ddsaves._common import localize, select, ui, empty, fact, finish, newest, proton_user, read_text
+from ddsaves._common import localize, empty, fact, finish, newest, proton_user, read_text
 
 APPID = 1426210
 TABLE = HERE / "data/it_takes_two.json"

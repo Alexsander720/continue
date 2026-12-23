@@ -23,7 +23,6 @@ import re
 import stat
 import time
 from pathlib import Path
-from typing import Any, Dict
 
 # IDs shipped in continue-public/plugin/py_modules/deck_saves.py READERS (public only).
 # Private/unpublished game icon sets are excluded even if present upstream.

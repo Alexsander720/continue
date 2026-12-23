@@ -15,7 +15,7 @@ _HERE = Path(__file__).resolve().parent
 if __package__ != "ddsaves":
     sys.path.insert(0, str(_HERE.parent))
 from ddsaves import gvas
-from ddsaves._common import localize, select, ui, dur, empty, fact, finish, newest, proton_user, read_bytes
+from ddsaves._common import localize, ui, dur, empty, fact, finish, newest, proton_user, read_bytes
 
 APPID = 1903340
 _TABLE_PATH = _HERE / "data/expedition_33.json"

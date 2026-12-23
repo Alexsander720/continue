@@ -15,7 +15,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 if __package__ != 'ddsaves':
     sys.path.insert(0, str(HERE.parent))
-from ddsaves._common import localize, select, ui, deck_home, dur, empty, fact, finish, newest, num, proton_user, read_text
+from ddsaves._common import localize, deck_home, dur, empty, fact, finish, newest, num, proton_user, read_text
 
 APPID = 391540
 NATIVE_DIRS = (

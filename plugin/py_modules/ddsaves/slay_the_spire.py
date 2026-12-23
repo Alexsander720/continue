@@ -11,7 +11,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 if not __package__:
     sys.path.insert(0, str(HERE.parent))
-from ddsaves._common import localize, select, ui, deck_home, empty, fact, finish, game_dirs, newest, num, proton_user, read_bytes
+from ddsaves._common import localize, deck_home, empty, fact, finish, game_dirs, newest, num, proton_user, read_bytes
 
 APPID = 646570
 NATIVE_DIRS = (".config/SlayTheSpire",)

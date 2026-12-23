@@ -4,7 +4,6 @@ import asyncio
 from concurrent.futures import ThreadPoolExecutor
 import gzip
 import importlib.util
-import io
 import json
 import os
 from pathlib import Path
@@ -14,7 +13,6 @@ import subprocess
 import sys
 import tempfile
 import threading
-import time
 import types
 import unittest
 from unittest.mock import AsyncMock, Mock, patch

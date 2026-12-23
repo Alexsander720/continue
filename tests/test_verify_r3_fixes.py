@@ -1,7 +1,6 @@
 """Regression tests for all 8 bugs identified in VERIFY_CONTINUE.md (Circle 3 verification)."""
 from __future__ import annotations
 
-import asyncio
 import json
 import os
 import shutil

@@ -19,13 +19,13 @@ import importlib.util
 import os
 from pathlib import Path
 import sys
-from typing import Any, Dict, List, Optional, Union
+from typing import List, Optional, Union
 
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from _card import Facts, empty, finish
-from ddsaves._common import localize, select, ui, newest, own_saves, proton_user
+from ddsaves._common import own_saves, proton_user
 
 _spec = importlib.util.spec_from_file_location("life_is_strange_2_save", HERE / "_life_is_strange_2_reader.py")
 reader = importlib.util.module_from_spec(_spec)

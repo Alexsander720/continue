@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 if __package__ != 'ddsaves':
     sys.path.insert(0, str(HERE.parent))
 from ddsaves import gvas
-from ddsaves._common import localize, select, ui, empty, fact, finish, newest, proton_user, read_bytes
+from ddsaves._common import localize, empty, fact, finish, newest, proton_user, read_bytes
 
 APPID = 2172010
 T = json.loads((HERE/'data/until_dawn.json').read_text(encoding='utf-8'))

@@ -2,7 +2,6 @@
 import json,hashlib
 import sys
 from pathlib import Path
-from unittest.mock import patch
 import pytest
 
 SOURCE = Path(__file__).resolve().parents[2] / "pc"

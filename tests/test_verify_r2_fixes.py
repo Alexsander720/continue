@@ -3,11 +3,8 @@ from __future__ import annotations
 
 import importlib.util
 import io
-import json
-import os
 import sqlite3
 import ssl
-import struct
 import sys
 import tempfile
 import types

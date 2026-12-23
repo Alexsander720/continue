@@ -34,7 +34,7 @@ from typing import Any, Optional
 from xml.parsers import expat
 
 from ddsaves._engines import bounded_read_bytes
-from non_steam_resolver import _is_unsafe_path, normalize_title, title_id_matches, title_match_rank
+from non_steam_resolver import _is_unsafe_path, title_id_matches, title_match_rank
 from sfw import valid_appid
 
 _MAX_XML_BYTES = 2 * 1024 * 1024

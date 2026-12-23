@@ -21,7 +21,6 @@ import os
 import re
 import stat
 import struct
-import sys
 import tempfile
 import threading
 import time

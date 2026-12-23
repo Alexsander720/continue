@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from ddsaves._engines import bounded_read_bytes
-from non_steam_resolver import _is_unsafe_path, normalize_title, title_id_matches, title_match_rank
+from non_steam_resolver import _is_unsafe_path, title_id_matches, title_match_rank
 from ui_i18n import date_text, t
 
 _MAX_SFO_BYTES = 256 * 1024

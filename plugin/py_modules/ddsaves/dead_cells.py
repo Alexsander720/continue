@@ -1,6 +1,5 @@
 """Bounded data-only Dead Cells legacy HXS reader; see games/dead_cells/proof.md."""
 from __future__ import annotations
-import os
 from pathlib import Path
 import re
 import struct

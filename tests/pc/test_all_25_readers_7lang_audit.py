@@ -14,10 +14,8 @@ Verifies:
 """
 from __future__ import annotations
 
-import hashlib
 import importlib
 import json
-import math
 import os
 import re
 import struct
@@ -222,7 +220,6 @@ class ReadersEmptyStructure(unittest.TestCase):
 class CultOfTheLambLabels(unittest.TestCase):
     def _make_mp_payload(self, day, followers, play_seconds):
         """Build a minimal valid MessagePack list payload matching cult_of_the_lamb._FIELDS."""
-        from ddsaves.cult_of_the_lamb import _FIELDS
         # _FIELDS: day=(4,"Day"), followers=(1,"FollowerCount"), play_seconds=(6,"PlayTime")
         # List of 7 entries minimum; indices 4=day, 1=followers, 6=play_seconds
         items = [0] * 7

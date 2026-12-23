@@ -1,6 +1,5 @@
 """Create original white silhouette icons; stdlib-only 4x supersampled RGBA PNGs."""
 import argparse
-import math
 from pathlib import Path
 import struct
 import zlib

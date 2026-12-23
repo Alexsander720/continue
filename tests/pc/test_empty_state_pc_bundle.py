@@ -1,7 +1,6 @@
 """Verify empty-state UX, cardWithinDeadline ordering, and display.story=False in the real PC bundle."""
 from __future__ import annotations
 
-import json
 import subprocess
 import sys
 import tempfile

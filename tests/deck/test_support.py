@@ -1,8 +1,5 @@
 """Public-release autonomy without a Deck or real network."""
-import asyncio
-import hashlib
 import importlib
-import json
 import sys
 import types
 from pathlib import Path

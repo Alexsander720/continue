@@ -5,7 +5,6 @@ import re
 import sys
 import threading
 import unittest
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]

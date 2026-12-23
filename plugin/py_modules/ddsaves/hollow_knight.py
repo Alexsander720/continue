@@ -12,7 +12,9 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 if not __package__:
     sys.path.insert(0, str(HERE.parent))
-from ddsaves._common import localize, select, ui, aes_ecb_decrypt, dotnet_b64_string, dur, empty, fact, finish, newest, num, proton_user, read_bytes
+from ddsaves._common import (
+    localize, aes_ecb_decrypt, dotnet_b64_string, dur, empty, fact, finish, newest, num, proton_user, read_bytes,
+)
 
 APPID = 367520
 SUB = "AppData/LocalLow/Team Cherry/Hollow Knight"

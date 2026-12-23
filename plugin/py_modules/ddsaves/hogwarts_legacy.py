@@ -19,7 +19,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 if __package__ != "ddsaves":
     sys.path.insert(0, str(HERE.parent))
-from ddsaves._common import localize, select, ui, empty, fact, finish, newest, num, proton_user, read_bytes
+from ddsaves._common import localize, empty, fact, finish, newest, num, proton_user, read_bytes
 
 APPID = 990080
 TABLE = HERE / "data/hogwarts_legacy.json"

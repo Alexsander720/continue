@@ -10,7 +10,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 if __package__ != "ddsaves":
     sys.path.insert(0, str(HERE.parent))
-from ddsaves._common import localize, select, ui, documents_dirs, empty, fact, finish, newest, proton_user, read_bytes
+from ddsaves._common import localize, ui, documents_dirs, empty, fact, finish, newest, proton_user, read_bytes
 from ddsaves import gvas
 
 APPID = 1874000

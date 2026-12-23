@@ -28,7 +28,7 @@ import resume_notes
 import save_request_bundle as bundle
 import self_update
 import steam_local_facts as steam
-from ddsaves import _common, cult_of_the_lamb as cotl
+from ddsaves import cult_of_the_lamb as cotl
 
 
 # Explicit filenames exercise each reader's selection rules, not just missing files.
