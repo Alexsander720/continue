@@ -338,7 +338,7 @@
   },
   "1092790": {
     "slug": "inscryption",
-    "reader_sha256": "5be6cf64bcdc26f1439c55335c7bd9b65576ef334e920144785cef2a28879171",
+    "reader_sha256": "f1dd4667d17cb22a1410afda081f18874c03773ef0d3d81b50e5bdab36b0b4db",
     "facts": [
       {
         "id": "deck",
@@ -356,13 +356,28 @@
         "icon": "heart"
       },
       {
+        "id": "challenges",
+        "label": "Препятствия",
+        "icon": "skull"
+      },
+      {
+        "id": "starter_decks",
+        "label": "Стартовые колоды",
+        "icon": "book"
+      },
+      {
+        "id": "wins",
+        "label": "Победы",
+        "icon": "trophy"
+      },
+      {
         "id": "most_damage_dealt",
         "label": "Макс. урон за 1 ход",
         "icon": "sword"
       }
     ],
-    "stages": 20,
-    "positive": 16
+    "stages": 22,
+    "positive": 18
   },
   "1426210": {
     "slug": "it_takes_two",

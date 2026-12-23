@@ -21,6 +21,11 @@ from ddsaves._common import localize, select, ui, empty, fact, finish, game_dirs
 APPID=1092790
 TABLE_PATH=(HERE.parent/'data' if IS_CODEX else HERE/'data')/'inscryption.json'
 T=json.loads(TABLE_PATH.read_text(encoding='utf-8'))
+# Totals of Kaycee's Mod, from the game's own AscensionUnlocks and StarterDeckInfo assets: every challenge the
+# selection screen offers, every starter deck, and AscensionUnlockSchedule.MAX_CHALLENGE_LEVEL (the last tier).
+CHALLENGES=frozenset(c for tier in T['unlock_schedule'] for c in tier['challenges'])
+STARTER_DECKS=frozenset(T['starter_decks'])
+MAX_CHALLENGE_LEVEL=max(tier['index'] for tier in T['unlock_schedule'])
 
 class _FullSerializer:
     """JSON plus actual $iref:N and unnamed vector components; preserves references."""
@@ -209,13 +214,17 @@ def _read_data(data,refs,path):
                      'overworld_node':gbc.get('overworldNode'),'card_ids':_list((gbc.get('deck') or {}).get('cardIds'),refs)},
               'part3':_run_summary(data.get('part3Data'),refs)}
     facts=[]  # ПРАВКА Claude 06.10 (владелец): «Режим» не нужен
-    place=None
+    place=chapter=None
     proven=['ascension_active']+(['mode_name','saved_scene_is_current'] if ascension else [])
     unproven=['act','place','chapter','objective','last_event','play_seconds','story_events',
               'dialogue_events','current_run','gbc','part3','ascension_challenge_level',
               'ascension_active_challenges','ascension_active_challenge_names','ascension_active_challenge_points',
               'ascension_unlocked_challenges','ascension_unlocked_bonus_cards','ascension_conquered_challenges',
               'ascension_conquered_starter_decks','gbc_cards_collected']
+    def prove(*keys):
+        for key in keys:
+            if key in unproven:unproven.remove(key)
+            if key not in proven:proven.append(key)
     if story_completed:
         pass  # ПРАВКА Claude 06.10 (владелец): «Основной сюжет: Пройден» не нужен
         proven+=['story_ever_completed','story_completion_basis']
@@ -242,19 +251,32 @@ def _read_data(data,refs,path):
                     if isinstance(reg, dict) and isinstance(reg.get('name'), str) and reg['name']:
                         place = reg['name']
                         run['region_name'] = place
-                        for key in ('place', 'ascension_run.regionTier', 'ascension_run.regionOrder'):
-                            if key in unproven:
-                                unproven.remove(key)
-                            if key not in proven:
-                                proven.append(key)
+                        prove('ascension_run.regionTier', 'ascension_run.regionOrder')
             facts.append(fact('book','Колода',ui("cards", n=run["deck_count"])))
             if isinstance(run['currency'],int):facts.append(fact('coin','Зубы',num(run['currency'])))
             if isinstance(run['playerLives'],int) and isinstance(run['maxPlayerLives'],int):
                 facts.append(fact('heart','Жизни',f"{run['playerLives']} / {run['maxPlayerLives']}"))
+        # Between runs, and in the last fight, there is no region: the mode itself is where the player left off.
+        place = place or label
+        prove('place')
+        # A won run adds its new challenges and its starter deck for good (Part1BossOpponent), and the level goes up by
+        # one when the run carried enough challenge points (AscensionMenuScreens). Three stages of one playthrough
+        # moved together: wins 0 -> 6 -> 7, challenges 0 -> 9 -> 10, decks 0 -> 4 -> 5, level 1 -> 7 -> 8.
+        if isinstance(level,int) and not isinstance(level,bool) and 1<=level<=MAX_CHALLENGE_LEVEL+1:
+            chapter=ui('challenge_level',n=min(level,MAX_CHALLENGE_LEVEL),total=MAX_CHALLENGE_LEVEL)
+            prove('chapter','ascension_challenge_level')
+        for icon,name,key,known in (('skull','Препятствия','challenges',CHALLENGES),
+                                    ('book','Стартовые колоды','starter_decks',STARTER_DECKS)):
+            conquered=progress['ascension_conquered_'+key]
+            if conquered and len(set(conquered))==len(conquered) and known.issuperset(conquered):
+                facts.append(fact(icon,name,f'{len(conquered)} / {len(known)}',id=key))
+            prove('ascension_conquered_'+key)
+        if all_time is not None and isinstance(all_time['Victories'],int) and all_time['Victories']>0:
+            facts.append(fact('trophy','Победы',num(all_time['Victories']),id='wins'))
         if all_time is not None:
             # Only stats which actually change in the real 06.09 -> Deck series
-            # get facts. Unchanging Victories=0 and MostBones=30 stay debug.
-            proven_stats={'Losses','BossesDefeated','CardsDrawn','MostDamageDealt','SquirrelsKilled',
+            # get facts. Unchanging MostBones=30 stays debug.
+            proven_stats={'Victories','Losses','BossesDefeated','CardsDrawn','MostDamageDealt','SquirrelsKilled',
                           'SacrificesMade','PeltsTraded','TeethPulled','MantisGodsPicked','Misplays'}
             for meta in T['stat_types'].values():
                 name=meta['enum_name'];key='ascension_stats.all_time.'+name
@@ -265,7 +287,7 @@ def _read_data(data,refs,path):
             unproven.append('ascension_stats.current_run')
     progress['resume_summary']=' · '.join(x for x in (ui('story_completed') if story_completed else None,label if ascension else None) if x) or None
     if progress['resume_summary']:proven.append('resume_summary')
-    return finish({'place':place,'chapter':None,'objective':None,'progress':progress,
+    return finish({'place':place,'chapter':chapter,'objective':None,'progress':progress,
                    'facts':facts,'proven':proven,'unproven':unproven},path)
 
 def read(path_or_dir=None):

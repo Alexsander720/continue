@@ -83,6 +83,10 @@ def _make_inscryption_save(
     region_order: list[int] | None = None,
     completed: bool = False,
     gave_up: bool = False,
+    level: int = 1,
+    challenges: tuple = (),
+    decks: tuple = (),
+    wins: int = 0,
 ) -> None:
     order = [1, 2, 0] if region_order is None else region_order
     run_obj = None
@@ -114,12 +118,12 @@ def _make_inscryption_save(
         "ascensionData": {
             "currentRun": run_obj,
             "currentRunSeed": 12345,
-            "challengeLevel": 1,
+            "challengeLevel": level,
             "activeChallenges": {"$rlength": 0, "$rcontent": []},
-            "conqueredChallenges": {"$rlength": 0, "$rcontent": []},
-            "conqueredStarterDecks": {"$rlength": 0, "$rcontent": []},
+            "conqueredChallenges": {"$rlength": len(challenges), "$rcontent": list(challenges)},
+            "conqueredStarterDecks": {"$rlength": len(decks), "$rcontent": list(decks)},
             "stats": {
-                "allTimeStats": {"$rlength": 1, "$rcontent": [{"type": 4, "value": 12}]},
+                "allTimeStats": {"$rlength": 2, "$rcontent": [{"type": 4, "value": 12}, {"type": 0, "value": wins}]},
                 "currentRunStats": {"$rlength": 0, "$rcontent": []},
             },
         },
@@ -223,30 +227,55 @@ def test_inscryption_ascension_active_run_resolves_region_order(tmp_path, monkey
     assert block["title"] == expected_place
 
 
-def test_inscryption_hides_place_for_dead_null_final_tier_and_story(tmp_path, monkeypatch):
+def test_inscryption_names_the_mode_between_runs_and_nothing_in_the_story(tmp_path, monkeypatch):
     monkeypatch.setenv("CONTINUE_LANG", "en")
     sav = tmp_path / "SaveFile.gwsave"
 
-    # Dead run (lives=0)
-    _make_inscryption_save(sav, ascension=True, has_run=True, lives=0, region_tier=1)
-    dead = inscryption.read(sav)
-    assert dead["place"] is None
-    assert "place" in dead["unproven"]
+    # A dead run (lives=0), no run at all, and the last fight (a tier without a proven region name)
+    for state in ({"lives": 0}, {"has_run": False}, {"region_tier": 3, "region_order": [1, 2, 0]}):
+        _make_inscryption_save(sav, ascension=True, **state)
+        card = inscryption.read(sav)
+        assert card["place"] == "Kaycee's Mod", state
+        assert "place" in card["proven"] and "place" not in card["unproven"]
+        assert ("deck" in [f["id"] for f in card["facts"]]) is ("region_tier" in state), state   # a dead run shows no resources
 
-    # Between runs (currentRun=null)
-    _make_inscryption_save(sav, ascension=True, has_run=False)
-    no_run = inscryption.read(sav)
-    assert no_run["place"] is None
-    assert "place" in no_run["unproven"]
-
-    # Tier 3 (finale cabin / pirateville — no multi-stage fixture proof)
-    _make_inscryption_save(sav, ascension=True, has_run=True, lives=2, region_tier=3, region_order=[1, 2, 0])
-    tier3 = inscryption.read(sav)
-    assert tier3["place"] is None
-    assert "place" in tier3["unproven"]
-
-    # Story mode (non-Ascension)
-    _make_inscryption_save(sav, ascension=False, has_run=False)
+    # Story mode (non-Ascension): the scene is not proven on several stages, so the card names no place
+    _make_inscryption_save(sav, ascension=False, has_run=False, level=8, challenges=(2, 5), decks=("Ants",), wins=2)
     story = inscryption.read(sav)
-    assert story["place"] is None
-    assert "place" in story["unproven"]
+    assert story["place"] is None and story["chapter"] is None and story["facts"] == []
+    assert {"place", "chapter", "ascension_conquered_challenges"} <= set(story["unproven"])
+
+
+def test_inscryption_counts_what_a_won_run_leaves_for_good(tmp_path, monkeypatch):
+    """The three ordered stages of one playthrough: every won run adds its challenges, its starter deck and a level."""
+    monkeypatch.setenv("CONTINUE_LANG", "ru")
+    sav = tmp_path / "SaveFile.gwsave"
+    every = (14, 2, 10, 5, 1, 8, 7, 4, 3, 6, 9, 12, 13, 15)
+    decks = ("Vanilla", "MooseBlood", "Ants", "MantisGod", "SubmergeBirds", "Bones", "FreeReptiles", "HydraEggs")
+    seen = []
+    for level, n, d, wins in ((1, 0, 0, 0), (7, 9, 4, 6), (8, 10, 5, 7), (13, 14, 8, 20)):
+        _make_inscryption_save(sav, has_run=False, level=level, challenges=every[:n], decks=decks[:d], wins=wins)
+        card = inscryption.read(sav)
+        block = hubcard.block_from_save(card)
+        facts = {f["id"]: f["value"] for f in card["facts"]}
+        seen.append((block["title"], block["sub"], facts.get("challenges"), facts.get("starter_decks"), facts.get("wins")))
+        assert {"chapter", "ascension_challenge_level", "ascension_conquered_challenges"} <= set(card["proven"])
+        assert not set(card["proven"]) & set(card["unproven"])
+    assert seen == [
+        ("Мод Кейси", "Уровень препятствия: 1 / 12", None, None, None),   # "0 / 14" would tell nothing
+        ("Мод Кейси", "Уровень препятствия: 7 / 12", "9 / 14", "4 / 8", "6"),
+        ("Мод Кейси", "Уровень препятствия: 8 / 12", "10 / 14", "5 / 8", "7"),
+        ("Мод Кейси", "Уровень препятствия: 12 / 12", "14 / 14", "8 / 8", "20"),   # the game keeps level 13 once all are cleared
+    ]
+
+
+@pytest.mark.parametrize("state", [{"challenges": (99,)}, {"challenges": (2, 2)}, {"decks": ("MyOwnDeck",)},
+                                   {"level": 40}, {"level": 0}])
+def test_inscryption_drops_a_total_it_does_not_know(tmp_path, monkeypatch, state):
+    """A modded game may hold more challenges or decks than the game's own list: then "x of y" would be a lie."""
+    monkeypatch.setenv("CONTINUE_LANG", "en")
+    sav = tmp_path / "SaveFile.gwsave"
+    _make_inscryption_save(sav, has_run=False, **state)
+    card = inscryption.read(sav)
+    assert not {"challenges", "starter_decks"} & {f["id"] for f in card["facts"]}
+    assert (card["chapter"] is None) is ("level" in state)

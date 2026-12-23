@@ -79,6 +79,23 @@ def unity_asset(root, relative):
     return UnityPy.load(str(path)), {"file": relative, "sha256": file_sha256(path)}
 
 
+def unity_objects(root, folder, names, class_name):
+    """(asset name, path id) of every object of one script class, read from the raw objects: release builds carry no type trees."""
+    import UnityPy
+    env = UnityPy.load(*[str(root / folder / name) for name in ("globalgamemanagers.assets", *names)])
+    scripts = {(obj.assets_file.name, obj.path_id): obj.read().m_ClassName for obj in env.objects if obj.type.name == "MonoScript"}
+    found = []
+    for obj in env.objects:
+        if obj.type.name != "MonoBehaviour":
+            continue
+        raw = obj.get_raw_data()
+        file_id, script = struct.unpack_from("<iq", raw, 16)
+        owner = obj.assets_file.name if file_id == 0 else Path(obj.assets_file.externals[file_id - 1].path).name
+        if scripts.get((owner, script)) == class_name:
+            found.append((unity_string(raw, 28)[0], obj.path_id))
+    return sorted(found)
+
+
 def inscryption(root, write):
     table = Table("inscryption")
     env, record = unity_asset(root, "Inscryption_Data/resources.assets")
@@ -129,6 +146,11 @@ def inscryption(root, write):
             table.add(dest.rsplit("/", 1)[0], leaf, code, translated, resource,
                       f"TextAsset:{name}/path_id:{pid}/csv_id:{key}/column:{code}" +
                       ("/span:color_highlight/trim:terminal_period" if region else ""))
+    # The total of conquered starter decks: the game keeps one StarterDeckInfo per deck.
+    decks = unity_objects(root, "Inscryption_Data", ["resources.assets"], "StarterDeckInfo")
+    table.doc["starter_decks"] = [name for name, _ in decks]
+    table.source["starter_decks"] = {"resource": table.resource(**record), "class": "StarterDeckInfo",
+                                     "path_ids": [path_id for _, path_id in decks]}
     table.finish(write)
 
 
