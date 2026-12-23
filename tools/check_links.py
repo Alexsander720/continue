@@ -62,6 +62,32 @@ def destination(source: Path, raw: str, root: Path = ROOT) -> Path | None:
     return source.parent / path
 
 
+def anchor(raw: str) -> str:
+    raw = raw.strip().removeprefix("<").split(">", 1)[0]
+    raw = re.sub(r'''\s+["'][^"']*["']\s*$''', "", raw).strip()
+    return urllib.parse.unquote(urllib.parse.urlsplit(raw).fragment)
+
+
+def heading_anchors(path: Path) -> set[str]:
+    """The anchors GitHub gives to the headings of a Markdown file."""
+    found: set[str] = set()
+    fenced = False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        found.update(re.findall(r"""<a\s+(?:id|name)=["']([^"']+)""", line))
+        heading = None if fenced else re.match(r"#{1,6}\s+(.+?)\s*#*$", line)
+        if heading:
+            text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", heading.group(1))
+            slug = base = re.sub(r"[^\w\- ]", "", text.casefold()).replace(" ", "-")
+            number = 0
+            while slug in found:
+                number += 1
+                slug = f"{base}-{number}"
+            found.add(slug)
+    return found
+
+
 def markdown_links(path: Path) -> list[tuple[int, str]]:
     values: list[tuple[int, str]] = []
     fenced = False
@@ -103,12 +129,22 @@ def check_links(root: Path = ROOT) -> tuple[list[str], int, int]:
     root = root.resolve()
     errors: list[str] = []
     checked = 0
+    anchors: dict[Path, set[str]] = {}
     files = iter_source_files(root)
     for source in files:
         links = markdown_links(source) if source.suffix.casefold() == ".md" else html_links(source)
         for line, raw in links:
             target = destination(source, raw, root=root)
+            own = source.suffix.casefold() == ".md" and raw.strip().startswith("#")
+            section = source if own else target
+            wanted = anchor(raw) if section and section.suffix.casefold() == ".md" and section.is_file() else ""
+            if wanted:
+                if section not in anchors:
+                    anchors[section] = heading_anchors(section)
+                if wanted not in anchors[section]:
+                    errors.append(f"{source.relative_to(root).as_posix()}:{line}: {raw} -> no such heading")
             if target is None:
+                checked += own
                 continue
             checked += 1
             if not target.exists():

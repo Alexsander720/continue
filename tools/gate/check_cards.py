@@ -83,6 +83,19 @@ def strings(value):
             yield from strings(item)
 
 
+def shown(fact: dict) -> list[tuple[object, list]]:
+    """(id, texts) of what one fact puts on the card: the fact itself, or every counter in its groups."""
+    groups = fact.get("groups")
+    if not groups:
+        return [(fact["id"], [fact.get("value")])]
+    if not isinstance(groups, list) or any(not isinstance(group, dict) or not isinstance(group.get("people"), list) for group in groups):
+        raise ValueError(f"fact {fact['id']}: groups must be a list of {{label, people}}")
+    counters = [(group, counter) for group in groups for counter in group["people"]]
+    if not counters or any(not isinstance(counter, dict) for _, counter in counters):
+        raise ValueError(f"fact {fact['id']}: a group needs counters")
+    return [(counter.get("key"), [group.get("label"), counter.get("name"), counter.get("value")]) for group, counter in counters]
+
+
 def _stage_verbatim_words(stage_path: Path, mode: str | None) -> set[str]:
     """Strictly opt-in verbatim text extraction from structured plaintext save headers.
 
@@ -249,15 +262,15 @@ def check_game(root: Path, slug: str, timeout: float, *, allow_missing_stages: b
                 raise ValueError("invalid card contract types")
             if any(not isinstance(field, str) for field in card["proven"] + card["unproven"]) or not isinstance(card.get("nonmonotonic", {}), dict):
                 raise ValueError("invalid proof contract types")
+            displayed = [card.get(key) for key in ("place", "chapter", "objective")]
             for fact in card["facts"]:
                 if not isinstance(fact, dict) or not isinstance(fact.get("id"), str):
                     errors.append(f"{slug}: stage {index} fact needs stable id")
                     continue
-                field = card["fact_sources"].get(fact["id"])
-                if field not in card["proven"]:
-                    errors.append(f"{slug}: fact {fact['id']} source is not proven")
-            displayed = [card.get(key) for key in ("place", "chapter", "objective")]
-            displayed.extend(fact.get("value") for fact in card["facts"] if isinstance(fact, dict))
+                for key, texts in shown(fact):
+                    if card["fact_sources"].get(key) not in card["proven"]:
+                        errors.append(f"{slug}: fact {key or fact['id']} source is not proven")
+                    displayed.extend(texts)
             for text in displayed:
                 if isinstance(text, str):
                     for word in WORDS.findall(text):

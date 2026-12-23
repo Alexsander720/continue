@@ -109,9 +109,6 @@ def build(root: Path, version: str, candidate: str = "") -> tuple[Path, Path]:
             entries["Continue/RELEASE.json"] = (json.dumps({"version": version, "channel": "public"}, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
             verify_tekken_package(entries, source, "Continue/")
             verify_card_layout_package(entries, source, "Continue/")
-            guide = root / "docs/tekken-wavu.md"
-            if guide.is_file():
-                entries["Continue/docs/tekken-wavu.md"] = guide.read_bytes()
             for name, data in sorted(entries.items()):
                 _write_entry(zipped, name, data)
         with zipfile.ZipFile(temporary) as zipped:

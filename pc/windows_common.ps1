@@ -465,7 +465,7 @@ function Install-ContinueEmbeddedPython([string]$SourceRoot) {
     $stage = Join-Path $script:ContinueContext.Root ('python-stage-' + [guid]::NewGuid().ToString('N'))
     $destination = Join-Path $script:ContinueContext.Root 'python'
     try {
-        Write-Host "Python 3.10+ was not found. Downloading pinned Python $($metadata.version) ($architecture) from python.org into your user profile."
+        Write-Host "This PC has no Python 3.10 or newer. Downloading the small official package, Python $($metadata.version) ($architecture), from python.org into the folder of Continue?."
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         try { Invoke-WebRequest -Uri $uri -OutFile $archive -UseBasicParsing -TimeoutSec 120 }
         catch { throw 'Python download failed. Check your internet connection and run setup.cmd again. No system Python was changed.' }
@@ -790,11 +790,11 @@ function Restart-ContinueSteam([string]$Steam) {
     if ($script:ContinueContext.Fixture) { Add-ContinueFixtureOperation 'restart_steam' @{ steam = $Steam }; return }
     $exe = Join-Path $Steam 'steam.exe'
     if (Test-ContinueSteamRunning $Steam) {
-        Write-Host 'Asking Steam to close normally. If a game or Steam prevents closing, close it yourself and restart Steam.'
+        Write-Host 'Asking Steam to close. If a game keeps it open, close the game yourself and start Steam again.'
         Start-Process -FilePath $exe -ArgumentList '-shutdown' -WindowStyle Hidden | Out-Null
         $deadline = (Get-Date).AddSeconds(20)
         while ((Test-ContinueSteamRunning $Steam) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
-        if (Test-ContinueSteamRunning $Steam) { Write-Host 'Steam is still open; restart it manually when your games are closed.'; return }
+        if (Test-ContinueSteamRunning $Steam) { Write-Host 'Steam is still open. Restart it yourself when your games are closed.'; return }
     }
     # The UI needs to be visible when the user has explicitly accepted a restart.
     Start-Process -FilePath $exe | Out-Null
@@ -862,7 +862,7 @@ function Wait-ContinueServiceReady($Manifest, [double]$StartedAt, [int]$TimeoutS
         if ($script:ContinueContext.Fixture) { break }
         Start-Sleep -Milliseconds 250
     } while ([DateTime]::UtcNow -lt $deadline)
-    throw "Continue service did not become ready: $reason Run pc\diagnose.ps1 from the extracted package."
+    throw "Continue? did not start: $reason Run pc\diagnose.ps1 from the unpacked folder."
 }
 
 function Get-ContinueMediaState([int]$Port = 8793) {

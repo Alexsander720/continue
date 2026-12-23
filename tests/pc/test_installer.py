@@ -91,7 +91,7 @@ def install(layout):
 @pytest.mark.parametrize('media,injection,expected', [
     ('closed', None, 'not answering'),
     ('continue', 'waiting_steam', 'waiting'),
-    ('continue', 'injected', 'injected'),
+    ('continue', 'injected', 'continue? works'),
 ])
 def test_status_full_health_and_current_injection(layout, media, injection, expected):
     install(layout)
@@ -117,7 +117,7 @@ def test_install_waits_for_fresh_owned_health_before_success(layout, failure, re
     assert result.returncode == 1, result.stdout + result.stderr
     assert reason in result.stderr.lower()
     assert 'diagnose.ps1' in result.stderr
-    assert ' installed in ' not in result.stdout
+    assert 'is installed' not in result.stdout
 
 
 def test_install_releases_lifecycle_lock_before_restart_prompt(layout):
@@ -646,7 +646,7 @@ def test_status_reports_no_steam_and_does_not_contact_owner_ports(layout):
 @pytest.mark.parametrize("cdp,steam_running,hint", [
     ("closed", True, "restart Steam"),
     ("other", True, "another program"),
-    ("steam", True, "Big Picture"),
+    ("steam", True, "waiting for Steam"),
 ])
 def test_status_hints_for_steam_debug_port(layout, cdp, steam_running, hint):
     install(layout)
@@ -905,8 +905,8 @@ def test_pending_startup_restore_survives_data_purge(layout):
     assert not (layout["root"] / "settings.json").exists()
     assert "private_unrelated" not in (layout["root"] / "uninstall-recovery.json").read_text()
     assert movie.read_bytes() == b"changed foreign movie"
-    assert "not confirmed" in result.stdout
-    assert "Steam Settings" in result.stdout
+    assert "Could not make sure that Steam has your old startup movie back" in result.stdout
+    assert "Settings > Customization > Startup Movie" in result.stdout
     assert "owner.webm" in result.stdout
 
 

@@ -189,6 +189,21 @@ class DeckInstallerTests(unittest.TestCase):
             self.assertNotIn("Traceback", r_perm.stderr)
 
     @unittest.skipUnless(_has_linux_bash(), "needs Linux bash")
+    def test_under_sudo_the_plugin_goes_to_the_home_of_the_player(self):
+        """The script itself advises sudo when Decky's folder belongs to root, and there HOME is /root."""
+        with tempfile.TemporaryDirectory(prefix="deck_sudo_") as td:
+            fake = Path(td) / "bin"
+            fake.mkdir()
+            for name, body in (("id", 'echo 0'), ("getent", f'echo "deck:x:1000:1000::{td}/home/deck:/bin/bash"')):
+                (fake / name).write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+                (fake / name).chmod(0o755)
+            done = subprocess.run(["bash", str(INSTALLER), "status"], capture_output=True, text=True,
+                                  env={**os.environ, "PATH": f"{fake}:{os.environ['PATH']}", "HOME": "/root", "SUDO_USER": "deck"})
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn(f"{td}/home/deck/homebrew/plugins", done.stdout)
+            self.assertNotIn("/root", done.stdout)
+
+    @unittest.skipUnless(_has_linux_bash(), "needs Linux bash")
     def test_bash_end_to_end_on_linux(self):
         with tempfile.TemporaryDirectory(prefix="deck_bash_") as td:
             base = Path(td)

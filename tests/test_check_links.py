@@ -59,6 +59,21 @@ class CheckLinksTests(unittest.TestCase):
             self.assertEqual(cli.returncode, 0, cli.stdout + cli.stderr)
             self.assertIn("OK: 1 local links across 2 Markdown/HTML files", cli.stdout)
 
+    def test_catches_a_link_to_a_heading_that_is_not_there(self):
+        tool = load_check_links()
+        with tempfile.TemporaryDirectory(prefix="continue-links-anchor-") as temporary:
+            root = Path(temporary)
+            (root / "guide.md").write_text(
+                "# Guide\n## If something does not work\n## Якщо щось не працює\n## List (`a.py`)\n## Guide\n"
+                "```\n# not a heading\n```\n[own](#guide-1) [gone](#removed)\n", encoding="utf-8")
+            (root / "README.md").write_text(
+                "[a](guide.md#if-something-does-not-work) [b](guide.md#якщо-щось-не-працює) [c](guide.md#list-apy)\n"
+                "[d](guide.md#not-a-heading)\n", encoding="utf-8")
+            errors, checked, _ = tool.check_links(root)
+            self.assertEqual(checked, 6)
+            self.assertEqual(sorted(errors), ["README.md:2: guide.md#not-a-heading -> no such heading",
+                                              "guide.md:9: #removed -> no such heading"])
+
     def test_catches_real_broken_markdown_and_html_links_while_ignoring_cache(self):
         tool = load_check_links()
         with tempfile.TemporaryDirectory(prefix="continue-links-fail-") as temporary:

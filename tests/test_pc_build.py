@@ -2,6 +2,7 @@
 import hashlib
 import importlib.util
 import json
+import re
 import os
 from pathlib import Path
 import tempfile
@@ -123,7 +124,7 @@ def create_fixture(root: Path):
 
     docs = root / "docs"
     docs.mkdir(parents=True, exist_ok=True)
-    for name in ("install-pc.md", "install-pc.ru.md", "install-pc.uk.md", "install-linux.md", "add-a-game.md", "community-readers.md", "pc-first-start.md", "pc-first-start.ru.md", "pc-first-start.uk.md"):
+    for name in load_pc_builder().PACKED_DOCS:
         (docs / name).write_text(f"# doc {name}\n", encoding="utf-8", newline="\n")
 
     (root / "LICENSE").write_text("synthetic license\n", encoding="utf-8", newline="\n")
@@ -174,16 +175,32 @@ class PcBuildTests(unittest.TestCase):
                 # Licenses & docs
                 self.assertEqual(zipped.read("Continue/LICENSE").decode("utf-8"), "synthetic license\n")
                 self.assertEqual(zipped.read("Continue/NOTICE.md").decode("utf-8"), "synthetic notice\n")
-                self.assertIn("Continue/docs/install-pc.md", names)
-                self.assertIn("Continue/docs/install-pc.ru.md", names)
-                self.assertIn("Continue/docs/install-pc.uk.md", names)
-                self.assertIn("Continue/docs/install-linux.md", names)
-                self.assertIn("Continue/docs/add-a-game.md", names)
+                self.assertEqual({name for name in names if name.startswith("Continue/docs/")},
+                                 {f"Continue/docs/{name}" for name in tool.PACKED_DOCS})
 
                 # PC allowlist exactly 13
                 pc_names = {name for name in names if name.startswith("Continue/pc/")}
                 expected_pc = {f"Continue/pc/{item}" for item in PC_ALLOWLIST}
                 self.assertEqual(pc_names, expected_pc)
+
+    def test_no_link_in_the_packed_guides_is_dead(self):
+        """The package holds the guides for the owner of a PC. A link to any other file leads to the repository."""
+        tool, repository = load_pc_builder(), Path(__file__).resolve().parents[1]
+        packed = {f"docs/{name}" for name in tool.PACKED_DOCS}
+        self.assertEqual(tool.links_for_package("[a](install-pc.ru.md#x) [b](../README.md) ![c](img/c.png) [d](#e) [f](https://x.y/z.md)", "docs/q.md", packed),
+                         f"[a](install-pc.ru.md#x) [b]({tool.REPOSITORY}/blob/main/README.md) ![c]({tool.REPOSITORY}/raw/main/docs/img/c.png) [d](#e) [f](https://x.y/z.md)")
+        away = 0
+        for name in tool.PACKED_DOCS:
+            text = tool.links_for_package((repository / "docs" / name).read_text(encoding="utf-8"), f"docs/{name}", packed)
+            for target in re.findall(r"\]\(([^)\s]+)\)", text):
+                if target.startswith(tool.REPOSITORY + "/"):
+                    kind, branch, *path = target[len(tool.REPOSITORY) + 1:].partition("#")[0].split("/")
+                    if (kind, branch) in {("blob", "main"), ("raw", "main")}:
+                        away += 1
+                        self.assertTrue((repository / "/".join(path)).is_file(), (name, target))
+                elif not re.match(r"[a-z]+:|#", target):
+                    self.assertIn("docs/" + target.partition("#")[0], packed, name)
+        self.assertGreater(away, 10)
 
     def test_build_excludes_pyc_and_bytecode_and_unallowlisted_pc_files(self):
         tool = load_pc_builder()

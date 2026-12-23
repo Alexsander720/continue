@@ -5,6 +5,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import posixpath
 import re
 import tempfile
 import zipfile
@@ -43,6 +44,28 @@ PC_ALLOWLIST = (
     "public_media_runtime.py",
     "public_owner_theme.py", "bp_owner_theme.js", "public_owner_recordings.py",
 )
+
+
+REPOSITORY = "https://github.com/Alexsander720/continue"
+# What the owner of a PC may want to read offline. Everything else is one click away in the repository.
+PACKED_DOCS = tuple(f"{page}{language}.md" for page in ("install-pc", "pc-first-start", "desktop-steam")
+                    for language in ("", ".ru", ".uk")) + ("install-linux.md",)
+_LINK = re.compile(r"(!?)(\[[^\]]*\])\(([^)\s]+)\)")
+
+
+def links_for_package(text: str, source: str, packed: set[str]) -> str:
+    """Point links and pictures that are not in the package at the repository, so that no link in it is dead."""
+    def fix(match: "re.Match[str]") -> str:
+        picture, label, target = match.groups()
+        path, _, anchor = target.partition("#")
+        if not path or re.match(r"[a-z][a-z0-9+.-]*:", path):
+            return match.group(0)
+        path = posixpath.normpath(posixpath.join(posixpath.dirname(source), path))
+        if path in packed:
+            return match.group(0)
+        kind = "raw" if picture else "blob"
+        return f"{picture}{label}({REPOSITORY}/{kind}/main/{path}{'#' + anchor if anchor else ''})"
+    return _LINK.sub(fix, text)
 
 
 def build(root: Path, version: str, candidate: str = "") -> tuple[Path, Path]:
@@ -141,14 +164,13 @@ def build(root: Path, version: str, candidate: str = "") -> tuple[Path, Path]:
         entries["Continue/setup.cmd"] = b'@echo off\ncall "%~dp0pc\\setup.cmd" %*\n'
 
         # 4. Docs
-        for name in ("install-pc.md", "install-pc.ru.md", "install-pc.uk.md", "install-linux.md", "add-a-game.md", "community-readers.md", "pc-first-start.md", "pc-first-start.ru.md", "pc-first-start.uk.md"):
-            entries[f"Continue/docs/{name}"] = (docs_source / name).read_bytes()
+        packed = {f"docs/{name}" for name in PACKED_DOCS}
+        for name in PACKED_DOCS:
+            text = (docs_source / name).read_bytes().decode("utf-8")
+            entries[f"Continue/docs/{name}"] = links_for_package(text, f"docs/{name}", packed).encode("utf-8")
 
         _helpers.verify_tekken_package(entries, plugin_source, "Continue/plugin/")
         _helpers.verify_card_layout_package(entries, plugin_source, "Continue/plugin/")
-        guide = docs_source / "tekken-wavu.md"
-        if guide.is_file():
-            entries["Continue/docs/tekken-wavu.md"] = guide.read_bytes()
         with zipfile.ZipFile(temporary, "w", zipfile.ZIP_STORED) as zipped:
             for name, data in sorted(entries.items()):
                 _write_entry(zipped, name, data)

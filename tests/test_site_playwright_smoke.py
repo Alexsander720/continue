@@ -41,7 +41,6 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
         thread.start()
 
         pc_settings_css = _extract_js_template_const(ROOT / "pc" / "bp_public_settings.js", "PC_SETTINGS_CSS")
-        pc_suffix_css = _extract_js_template_const(ROOT / "pc" / "bp_suffix.js", "__pcSettingsStyle")
         ctrl_src = (ROOT / "pc" / "bp_public_controls.js").read_text(encoding="utf-8")
         art_m = re.search(r'h\("style",\s*null,\s*`([\s\S]*?)`\)', ctrl_src)
         self.assertIsNotNone(art_m, "Could not extract ArtPicker <style> CSS")
@@ -196,11 +195,11 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
                     self.assertEqual(http_errors, [], f"HTTP errors: {http_errors}")
 
                     # 2. PcSettings & ArtPicker CSS/DOM checks: NoteEditor focus ring, gamepad .gpfocus,
-                    #    UpdateRow width, disabled controls (R6-Bug 4), ArtPicker password input (R6-Bug 3)
+                    #    UpdateRow, disabled controls (R6-Bug 4), ArtPicker password input (R6-Bug 3)
                     pc_page = context.new_page()
                     pc_page.set_viewport_size({"width": 1280, "height": 800})
                     pc_page.set_content(
-                        f"""<!doctype html><html><head><style>{pc_settings_css}\n{pc_suffix_css}\n{art_picker_css}</style></head>
+                        f"""<!doctype html><html><head><style>{pc_settings_css}\n{art_picker_css}</style></head>
                         <body style="margin:0;background:#101820">
                           <div class="cps" style="width:1040px">
                             <div class="cps-layout">
@@ -216,9 +215,9 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
                                     <input id="inp" type="text" value="XXXX-XXXX-XXXX" />
                                   </div>
                                 </div>
-                                <div id="uRow" class="continue-pc-row">
-                                  <div id="uCtrl" class="continue-pc-control" role="button">Install update · 0.2.0</div>
-                                  <div id="uDis" class="continue-pc-control" role="button" aria-disabled="true">Disabled</div>
+                                <div id="uRow" class="cps-row"><div class="cps-label"><small>0.1.7</small></div>
+                                  <div id="uCtrl" class="cps-btn" role="button">Install update · 0.2.0</div>
+                                  <div id="uDis" class="cps-btn" role="button" aria-disabled="true">Disabled</div>
                                 </div>
                               </div>
                             </div>
@@ -266,13 +265,13 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
                             const tas = getComputedStyle(document.getElementById('ta'));
                             const iws = getComputedStyle(iw);
                             const ins = getComputedStyle(document.getElementById('inp'));
-                            const uRect = document.getElementById('uCtrl').getBoundingClientRect();
+                            const uRow = document.getElementById('uRow');
                             return {
                                 twOutline: tws.outlineStyle + ' ' + tws.outlineWidth,
                                 taBg: tas.backgroundColor,
                                 iwOutline: iws.outlineStyle + ' ' + iws.outlineWidth,
                                 inBg: ins.backgroundColor,
-                                uWidth: uRect.width,
+                                uFits: uRow.scrollWidth <= uRow.clientWidth && document.querySelector('.cps').getBoundingClientRect().width === 1040,
                             };
                         }"""
                     )
@@ -280,7 +279,7 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
                     self.assertEqual(gp["taBg"], "rgba(255, 255, 255, 0.14)")
                     self.assertEqual(gp["iwOutline"], "solid 2px")
                     self.assertEqual(gp["inBg"], "rgba(255, 255, 255, 0.14)")
-                    self.assertGreater(gp["uWidth"], 700.0, f"UpdateRow control too narrow: {gp['uWidth']}px")
+                    self.assertTrue(gp["uFits"], "the settings must not be wider than their dialog")
 
                     # R6-Bug 3 (ArtPicker dark password input + gpfocus) & R6-Bug 4 (disabled control style)
                     art_and_dis = pc_page.evaluate(

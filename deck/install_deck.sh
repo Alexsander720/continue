@@ -24,7 +24,11 @@ action="install"
 local_zip=""
 expected_sha256=""
 req_version=""
-plugins_dir="${HOME:-}/homebrew/plugins"
+home="${HOME:-}"
+if [[ "$(id -u)" == "0" && -n "${SUDO_USER:-}" && "$SUDO_USER" != "root" ]]; then
+    home="$(getent passwd "$SUDO_USER" | cut -d: -f6)"   # under sudo HOME is root's own folder, and Decky is not there
+fi
+plugins_dir="$home/homebrew/plugins"
 no_restart=0
 dry_run=0
 

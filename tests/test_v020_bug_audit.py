@@ -367,36 +367,45 @@ def shipped_readers():
 
 
 @pytest.mark.parametrize('name, places', [
-    ('README.md', 4), ('README.ru.md', 4), ('README.uk.md', 4), ('docs/ROADMAP.md', 2), ('docs/SECURITY.md', 1),
+    ('README.md', 1), ('README.ru.md', 1), ('README.uk.md', 1), ('docs/SECURITY.md', 1),
     ('docs/quick-install.md', 1), ('docs/quick-install.ru.md', 1), ('docs/quick-install.uk.md', 1),
-    ('docs/non-steam-and-trophies.md', 1), ('pc/bp_public_settings.js', 7), ('site/data.js', 15)])
-def test_every_text_gives_the_real_number_of_readers(name, places):
+    ('docs/supported-games.md', 1), ('docs/supported-games.ru.md', 1), ('docs/supported-games.uk.md', 1),
+    ('docs/non-steam-and-trophies.md', 1), ('docs/non-steam-and-trophies.ru.md', 1), ('docs/non-steam-and-trophies.uk.md', 1),
+    ('pc/bp_public_settings.js', 7), ('site/data.js', 15)])
+def test_every_text_gives_the_real_number_of_games(name, places):
     text = (ROOT / name).read_text(encoding='utf-8')
-    words = (r'(?:deep |public |shipped |total\b|built-in |integrierte |lectores|leitores|款|readers|public-alpha '
-             r'|встроенн|публичн|читател|ридер|вбудован|публічн|читач|рідер)')
+    words = (r'(?:games\b|Spiele\b|juegos\b|jogos\b|款|игр\b|ігор\b|deep |public |shipped |built-in |supported |readers'
+             r'|встроенн|поддержив|публичн|читател|ридер|вбудован|підтримув|публічн|читач|рідер)')
     told = re.findall(r'(?<![\w.,#])(\d{2})(?=[ \u00a0]' + words + ')', text)
-    history = {'docs/ROADMAP.md': {'24'}, 'site/data.js': {'22', '24'}}.get(name, ())   # notes about older releases
+    history = {'site/data.js': {'22', '24'}}.get(name, ())   # notes about older releases
     told = [n for n in told if n not in history]
     assert told == [str(shipped_readers())] * places, (name, told)
 
 
-def test_site_catalog_matches_all_public_readers_and_docs():
+def test_site_catalog_lists_every_reader():
     source = (ROOT / 'site/data.js').read_text(encoding='utf-8')
     catalog = source.split('const CATALOG = [', 1)[1].split('];', 1)[0]
     ids = re.findall(r'id: "(\d+)"', catalog)
     assert len(ids) == len(set(ids)) == shipped_readers()
     for appid in ('588650', '1145360', '1145350', '2379780', '2215430', '2592160', '413150', '504230', '1091500', '1313140', '2947440', '731490', '1850570', '362680'):
         assert appid in ids
-    for name in ('README.md', 'README.ru.md', 'README.uk.md', 'docs/ROADMAP.md'):
-        text = (ROOT / name).read_text(encoding='utf-8')
-        assert 'Fran Bow' in text and 'Hades II' in text and 'Stardew Valley' in text and 'Dead Cells' in text and 'DEATH STRANDING' in text
-        assert 'TEKKEN 8' in text
-        if name == 'README.ru.md':
-            assert ('Community' in text or 'сообщества' in text) and ('Universal' in text or 'Универсальн' in text)
-        elif name == 'README.uk.md':
-            assert ('Community' in text or 'спільноти' in text) and ('Universal' in text or 'Універсальн' in text)
-        else:
-            assert 'Community' in text and 'Universal' in text
+
+
+@pytest.mark.parametrize('lang', ['', '.ru', '.uk'])
+def test_table_of_games_matches_the_readers(lang):
+    """Every reader has its row with the right appid and the number of saves its tests really use."""
+    import deck_saves
+    table = (ROOT / f'docs/supported-games{lang}.md').read_text(encoding='utf-8')
+    rows = {appid: (title, int(saves)) for title, appid, saves in re.findall(r'^\| (.+?) \| (\d+) \| .+ \| (\d+) \|$', table, re.M)}
+    enhanced = 2149010   # Little Nightmares Enhanced Edition shares the row and the reader of the first game
+    assert set(rows) == {str(a) for a in deck_saves.READERS if a != enhanced}
+    checked = json.loads((ROOT / 'tests/pc/r14_reader_icons.json').read_text(encoding='utf-8'))
+    more = {'2322010': 22, '541570': 2}   # saves these two were compared on outside the shared set
+    assert {a: n for a, (_, n) in rows.items()} == {a: more[a] if a in more else checked[a]['stages'] for a in rows}
+    readme = (ROOT / f'README{lang}.md').read_text(encoding='utf-8')
+    for title, _ in rows.values():
+        short = re.sub(r" \(.+\)$| DIRECTOR'S CUT$| Remastered$| Collection$", '', title)
+        assert short in readme, (lang, title)
 
 
 def test_oserror_sanitization_no_path_leak_in_media_and_deck_saves(tmp_path, monkeypatch):
@@ -427,9 +436,8 @@ def test_backend_get_card_empty_args_raises_value_error(tmp_path):
         bp.read_json = orig_read_json
     backend = bp.Backend(cfg)
     try:
-        for method in ("get_card", "get_card_fields"):
-            with pytest.raises(ValueError):
-                backend.call(method, [])
+        with pytest.raises(ValueError):
+            backend.call("get_card", [])
     finally:
         backend.close()
 

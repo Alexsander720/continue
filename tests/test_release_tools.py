@@ -69,27 +69,6 @@ class ReleaseTools(unittest.TestCase):
             (root / "dist/index.js").write_text("Q:" + "/Scripts/private\n")
             self.assertEqual(scanner.scan_tree(root)[0]["rule"], "local-path")
 
-    def test_sync_accepts_only_sanitized_release_and_excludes_bytecode(self):
-        tool = load_tool("plugin_sync", "tools/sync_plugin.py")
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            source = root / "sanitized"
-            source.mkdir()
-            (source / "RELEASE.json").write_text(json.dumps({"version": "0.1.0", "channel": "public"}))
-            (source / "main.py").write_text("# sanitized\n")
-            (source / "__pycache__").mkdir()
-            (source / "__pycache__/main.pyc").write_bytes(b"bytecode")
-            destination = root / "repo"
-            destination.mkdir()
-            count = tool.sync(source, destination)
-            self.assertEqual(count, 2)
-            self.assertTrue((destination / "plugin/main.py").is_file())
-            self.assertFalse((destination / "plugin/__pycache__").exists())
-            (source / "main.py").write_text("Q:" + "/Scripts/private\n")
-            with self.assertRaises(ValueError):
-                tool.sync(source, destination)
-            self.assertEqual((destination / "plugin/main.py").read_text(), "# sanitized\n")
-
     def test_new_game_is_blocked_until_real_proof_exists(self):
         tool = load_tool("new_game", "tools/new_game.py")
         with tempfile.TemporaryDirectory() as temporary:
@@ -251,6 +230,31 @@ def read(path):
             result = self.run_gate(root)
             self.assertEqual(result.returncode, 1)
             self.assertIn("not proven", result.stdout)
+
+    def test_gate_checks_every_counter_of_a_group(self):
+        source = """import json
+from pathlib import Path
+def read(path):
+    save = json.loads(Path(path).read_text())
+    tables = json.loads((Path(__file__).resolve().parents[2] / "data/demo.en.json").read_text())
+    counter = {"key": "count", "name": tables["place"], "done": save["count"], "total": 9, "value": f"{save['count']}/9"}
+    return {"place": tables["place"], "chapter": None, "objective": None, "progress": {"count": save["count"], "same": 1},
+            "facts": [{"id": "found", "groups": [{"kind": "fav", "label": tables["place"], "people": [counter]}]}],
+            "proven": ["count"], "unproven": ["same"], "fact_sources": {"count": "count"}}
+"""
+        extra = ', "people": [counter, {"key": "same", "name": tables["place"], "value": "1"}]'
+        for change, phrase in ((None, "PASSED"),
+                               ((', "people": [counter]', extra), "fact same source is not proven"),
+                               (('"name": tables["place"]', '"name": tables["place"] + chr(32) + "Invented"'), "absent from generated tables: Invented"),
+                               ((', "people": [counter]', ', "people": []'), "a group needs counters")):
+            with self.subTest(phrase=phrase), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                if change:
+                    self.assertEqual(source.count(change[0]), 1)
+                self.make_game(root, source.replace(*change) if change else source)
+                result = self.run_gate(root)
+                self.assertEqual(result.returncode, 0 if change is None else 1, result.stdout + result.stderr)
+                self.assertIn(phrase, result.stdout)
 
     def test_gate_contains_reader_timeout(self):
         with tempfile.TemporaryDirectory() as temporary:

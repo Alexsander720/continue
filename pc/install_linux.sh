@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
     echo 'Usage: bash pc/install_linux.sh [install|status|uninstall] [--port 8793] [--no-systemd] [--dry-run]'
-    echo '--port selects the Continue media port; Steam debugging stays on 127.0.0.1:8080.'
+    echo '--port is where Continue? serves its pictures and videos; the debugging port of Steam stays 127.0.0.1:8080.'
 }
 
 action=install
@@ -36,15 +36,15 @@ export CONTINUE_LINUX_PORT="$port" CONTINUE_LINUX_ACTION="$action" CONTINUE_LINU
 
 echo "Continue? $action: $root"
 if [[ "$action" == install ]]; then
-    echo 'Steam needs local remote debugging at 127.0.0.1:8080.'
-    echo 'When you choose to restart Steam yourself, launch: steam -cef-enable-debugging'
-    echo 'For persistence, copy its .desktop launcher into ~/.local/share/applications and add'
-    echo '  -cef-enable-debugging to its Exec=steam line, preserving %U and existing arguments.'
-    echo 'Only make that edit if you consent to other local processes controlling Steam through debugging.'
-    echo 'This installer does not edit Steam, launch it, restart it, or change your desktop launchers.'
+    echo 'Continue? adds itself to Big Picture through the local debugging port of Steam, 127.0.0.1:8080.'
+    echo 'Close your games, exit Steam and start it like this: steam -cef-enable-debugging'
+    echo 'To have it every time, copy your Steam launcher (.desktop) into ~/.local/share/applications and add'
+    echo '  -cef-enable-debugging to its Exec=steam line. Leave the rest of the line as it is, %U too.'
+    echo 'While the port is open, other programs on this PC can control the windows of Steam through it too.'
+    echo 'This installer does not change Steam, start it or restart it.'
 fi
 if ((dry_run)); then
-    echo "Dry run: would $action application files; systemd enabled=$((1-no_systemd)); media port=$port."
+    echo "Dry run, nothing is written. Would $action the program; user service: $( ((no_systemd)) && echo no || echo yes ); port: $port."
     echo "User service path: $unit"
     exit 0
 fi
@@ -131,7 +131,7 @@ if action == 'uninstall':
     # Keep the receipt so reinstall can recognize retained settings/cache/logs.
     if systemd:
         unit.unlink(missing_ok=True)
-    print('Removed application and launcher; retained settings, cache, logs and install receipt.')
+    print('Continue? is removed. Settings, backgrounds and the log stay in ' + str(root) + '.')
     sys.exit(0)
 
 source = Path(os.environ['CONTINUE_LINUX_SOURCE'])

@@ -29,11 +29,18 @@ try {
     $recovery = Read-ContinueRecovery
     if (-not $old -and $recovery) { $old = $recovery.owner }
     Assert-ContinueManifest $old
-    Write-Host 'Continue needs Steam local debugging on 127.0.0.1:8080. While the .cef-enable-remote-debugging flag exists, any process on this PC can talk to the Steam interface through that port.'
-    Write-Host 'This installation adds that flag, a per-user ContinueBigPicture task, and files under your LocalAppData\Continue folder. Steam must restart to load the flag. No administrator rights are requested.'
-    if ($DeclineDebugPort -or ($AcceptDebugPort -and $DeclineDebugPort)) { throw 'Debug-port consent declined; installation cancelled.' }
+    Write-Host 'Continue? adds its card to Steam pages through the local debugging port of Steam, 127.0.0.1:8080.'
+    Write-Host 'Other computers cannot reach this port. But while it is on, any program on this PC can use it to control the Steam window.'
+    Write-Host ''
+    Write-Host 'Setup adds:'
+    Write-Host '  - an empty file .cef-enable-remote-debugging in the Steam folder, it switches the port on;'
+    Write-Host '  - a task named ContinueBigPicture, it starts Continue? when you sign in to Windows;'
+    Write-Host '  - the folder %LOCALAPPDATA%\Continue with the program, its settings and its downloads.'
+    Write-Host 'No administrator rights are needed. The uninstaller removes what setup added.'
+    Write-Host ''
+    if ($DeclineDebugPort -or ($AcceptDebugPort -and $DeclineDebugPort)) { throw 'Nothing was installed: Continue? cannot work without your consent to the debugging port.' }
     if (-not $AcceptDebugPort) {
-        if ($NonInteractive -or -not (Confirm-ContinueChoice 'Allow this local Steam debugging port?' $false)) { throw 'Explicit debug-port consent is required; installation cancelled.' }
+        if ($NonInteractive -or -not (Confirm-ContinueChoice 'Switch on the debugging port and install Continue?' $false)) { throw 'Nothing was installed: Continue? cannot work without your consent to the debugging port.' }
     }
     $lifecycleLock = Enter-ContinueLifecycleLock
     [void](Restore-ContinueInstallTransaction)
@@ -43,7 +50,7 @@ try {
     $recovery = Read-ContinueRecovery
     if (-not $old -and $recovery) { $old = $recovery.owner }
     Assert-ContinueManifest $old
-    if ((Test-Path -LiteralPath $context.App) -and -not $old) { throw 'The Continue app folder already exists without an install manifest. Move it aside before installing.' }
+    if ((Test-Path -LiteralPath $context.App) -and -not $old) { throw 'The folder %LOCALAPPDATA%\Continue\app already exists, but no installation record belongs to it. Move the folder away and run setup again.' }
     $existingTask = Get-ContinueTask
     if ($existingTask -and -not (Test-ContinueOwnedTask $existingTask $old)) { throw 'ContinueBigPicture belongs to another installation. Nothing was changed.' }
     if ((Test-Path -LiteralPath (Join-Path $context.Root 'update-journal.json'))) { throw 'An update recovery journal is pending. Recover the update before installing; its rollback files were preserved.' }
@@ -164,10 +171,10 @@ try {
     Exit-ContinueLifecycleLock $lifecycleLock
     $lifecycleLock = $null
     Wait-ContinueServiceReady ([pscustomobject]$manifest) $startedAt
-    Write-Host "Continue $($release.version) installed in $($context.App). Its service starts with pythonw, without a console window."
-    Write-Host 'Close your open games before restarting Steam. Big Picture will show Continue after Steam loads the debug flag.'
-    if ($RestartSteam -or (Confirm-ContinueChoice 'Restart Steam now? Open games must be closed first.' $false -NonInteractive:$NonInteractive)) { Restart-ContinueSteam $steam }
-    else { Write-Host 'Please restart Steam manually when your games are closed, then open Big Picture.' }
+    Write-Host "Continue? $($release.version) is installed. It works in the background, without a window."
+    Write-Host 'Steam has to restart once. After that Continue? is on game pages, in Big Picture and in the ordinary window.'
+    if ($RestartSteam -or (Confirm-ContinueChoice 'Restart Steam now? Close your games first.' $false -NonInteractive:$NonInteractive)) { Restart-ContinueSteam $steam }
+    else { Write-Host 'Restart Steam yourself when your games are closed: Steam > Exit, then start it again.' }
     exit 0
 } catch {
     [Console]::Error.WriteLine('Continue installation: ' + $_.Exception.Message)

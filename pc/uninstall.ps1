@@ -37,7 +37,7 @@ try {
             throw 'Continue profile has no ownership/recovery metadata. Nothing was removed; inspect the unknown files manually.'
         }
         $removeEmptyRoot = $true
-        Write-Host 'Continue is not installed in this Windows account.'; exit 0
+        Write-Host 'Continue? is not installed in this Windows account.'; exit 0
     }
     Assert-ContinueManifest $manifest -ProfileOnly
     $task = Get-ContinueTask
@@ -47,8 +47,8 @@ try {
     [void](Assert-ContinueSafePath $journal $context.Root)
     if (Test-Path -LiteralPath $journal) { throw 'An update recovery journal is pending. Recover the update before uninstalling; its rollback files were preserved.' }
     $bytes = Get-ContinueCacheBytes
-    Write-Host "Continue data/cache: $bytes bytes ($([math]::Round($bytes / 1MB, 2)) MiB)."
-    $deleteData = if ($KeepData) { $false } elseif ($RemoveData) { $true } else { Confirm-ContinueChoice 'Remove your Continue data/cache, logs and settings?' $true -NonInteractive:$NonInteractive }
+    Write-Host "Downloaded backgrounds, music and other data: $([math]::Round($bytes / 1MB)) MB ($bytes bytes)."
+    $deleteData = if ($KeepData) { $false } elseif ($RemoveData) { $true } else { Confirm-ContinueChoice 'Delete them too, together with your settings and the log?' $true -NonInteractive:$NonInteractive }
     # Durable ownership precedes the first task/file mutation. A retry reads
     # this marker even if install.json or the app has already disappeared.
     $startup = Get-ContinueStartupRecovery $recovery
@@ -79,19 +79,19 @@ try {
     $recovery = New-ContinueRecovery $manifest $(if ($startup) { 'pending' } else { 'retained' }) $startup
     if ($deleteData -and -not $startup) { Remove-ContinuePath $context.Recovery; $removeEmptyRoot = $true }
     else { Write-ContinueJson $context.Recovery $recovery }
-    Write-Host 'Continue application and its owned task were removed.'
-    if (-not $deleteData) { Write-Host 'Data/settings were retained. To purge them later, run pc\uninstall.ps1 -RemoveData from an extracted Continue PC ZIP.' }
+    Write-Host 'Continue? is removed.'
+    if (-not $deleteData) { Write-Host 'Your settings and downloads stay. To delete them later, run pc\uninstall.ps1 -RemoveData from the unpacked ZIP.' }
     if ($startup) {
-        Write-Host 'Startup-movie restoration is not confirmed. Minimal recovery metadata and the movie file were preserved; unrelated data was purged only if requested.'
-        Write-Host 'Open Steam Settings > Customization > Startup Movie and restore your previous selection. Alternatively reinstall Continue, enable the Steam startup movie, then remove Continue again.'
-        if ($startup.previous) { Write-Host "Previous choice: id=$($startup.previous.id); path=$($startup.previous.path); shuffle=$($startup.previous.shuffle)." }
-        Write-Host "Recovery record: $($context.Recovery). No Steam configuration file was edited."
+        Write-Host 'Could not make sure that Steam has your old startup movie back, so the movie file and a note about your old choice stay.'
+        Write-Host 'Choose your movie in Steam: Settings > Customization > Startup Movie. Or install Continue? again, switch on its startup movie once and remove Continue? again.'
+        if ($startup.previous) { Write-Host "Your old choice: id=$($startup.previous.id); path=$($startup.previous.path); shuffle=$($startup.previous.shuffle)." }
+        Write-Host "The note is here: $($context.Recovery). No Steam settings file was edited."
     }
     $remaining = @(Get-ChildItem -LiteralPath $context.Root -Force | Where-Object { $_.Name -ne 'update.lock' })
-    if ($remaining.Count -gt 0) { Write-Host "Preserved profile objects: $($remaining.Name -join ', ')." }
-    Write-Host 'Removing a debug flag does not close an already open Steam debug port. Please restart Steam manually when your games are closed.'
+    if ($remaining.Count -gt 0) { Write-Host "Left in the Continue folder: $($remaining.Name -join ', ')." }
+    Write-Host 'The card and the debugging port go away when you restart Steam.'
     Exit-ContinueLifecycleLock $lifecycleLock; $lifecycleLock = $null
-    if ((Test-ContinueRecordedSteam $manifest) -and ($RestartSteam -or (Confirm-ContinueChoice 'Restart Steam now? Open games must be closed first.' $false -NonInteractive:$NonInteractive))) { Restart-ContinueSteam $manifest.steam }
+    if ((Test-ContinueRecordedSteam $manifest) -and ($RestartSteam -or (Confirm-ContinueChoice 'Restart Steam now? Close your games first.' $false -NonInteractive:$NonInteractive))) { Restart-ContinueSteam $manifest.steam }
     if ($startup) { exit 2 }
     exit 0
 } catch {

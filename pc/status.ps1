@@ -34,19 +34,19 @@ try {
         $latest = Get-ChildItem -LiteralPath $context.Logs -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1
         if ($latest) { [void](Assert-ContinueSafePath $latest.FullName $context.Root); $lastLine = Get-Content -LiteralPath $latest.FullName -Tail 1 -Encoding UTF8 }
     }
-    $hint = if (-not $manifest) { 'Continue is not installed. Extract the PC ZIP and double-click pc\setup.cmd.' }
-        elseif (-not $steamRunning) { 'Steam is not running. Start Steam, then open Big Picture.' }
-        elseif ($media -eq 'other' -and $mode -eq 'full') { 'Port 8793 is occupied by another program. Close that program, then run setup.cmd to start Continue.' }
-        elseif ($cdp -eq 'other') { 'Port 8080 is occupied by another program or an unrecognized Steam context. Close that program and restart Steam.' }
-        elseif (-not $flag) { 'The local debug flag is missing. Run setup.cmd to repair, then restart Steam.' }
-        elseif ($cdp -eq 'closed') { 'The flag exists, but the debug port is closed. Close open games and restart Steam; the flag is loaded only at startup.' }
-        elseif (-not $ownedTask) { 'The Continue task is missing or points elsewhere. Run setup.cmd to repair it.' }
-        elseif (-not $running) { 'The Continue service is not running. Run setup.cmd to repair and inspect the last log for errors.' }
-        elseif ($mode -eq 'owner-theme' -and $media -ne 'continue') { 'The visual service control socket is not answering. Run setup.cmd to repair; keep your personal card service running.' }
-        elseif ($mode -eq 'full' -and -not $healthOwned) { 'The Continue service health endpoint is not answering. Run setup.cmd to repair and pc\diagnose.ps1 for details.' }
-        elseif ($mode -eq 'full' -and $injection -ne 'injected') { 'Continue is running and waiting for injection into the current Steam context. Open Big Picture; use pc\diagnose.ps1 if it keeps waiting.' }
-        elseif ($mode -eq 'owner-theme') { 'Continue visuals are available alongside your personal card service. Open Big Picture to see them.' }
-        else { 'Continue is injected into the current Steam context. Open Big Picture to see Continue.' }
+    $hint = if (-not $manifest) { 'Continue? is not installed. Unpack the PC ZIP and double-click setup.cmd.' }
+        elseif (-not $steamRunning) { 'Steam is not running. Start it and open the page of a game.' }
+        elseif ($media -eq 'other' -and $mode -eq 'full') { 'Port 8793 is taken by another program. Close that program, then run setup.cmd.' }
+        elseif ($cdp -eq 'other') { 'Port 8080 is taken by another program, or Steam answers in a way Continue? does not know. Close that program and restart Steam.' }
+        elseif (-not $flag) { 'The file .cef-enable-remote-debugging is missing from the Steam folder. Run setup.cmd, then restart Steam.' }
+        elseif ($cdp -eq 'closed') { 'Steam has not opened the debugging port yet. Close your games and restart Steam.' }
+        elseif (-not $ownedTask) { 'The task that starts Continue? is missing. Run setup.cmd.' }
+        elseif (-not $running) { 'Continue? is not running. Run setup.cmd. If it stops again, look at the end of the log.' }
+        elseif ($mode -eq 'owner-theme' -and $media -ne 'continue') { 'Continue? is not answering. Run setup.cmd and leave your personal card service running.' }
+        elseif ($mode -eq 'full' -and -not $healthOwned) { 'Continue? is running but not answering. Run setup.cmd. pc\diagnose.ps1 shows more.' }
+        elseif ($mode -eq 'full' -and $injection -ne 'injected') { 'Continue? is running and waiting for Steam. Open the page of a game. If nothing changes, run pc\diagnose.ps1.' }
+        elseif ($mode -eq 'owner-theme') { 'Continue? works next to your personal card service. Open Big Picture to see it.' }
+        else { 'Continue? works. Open the page of a game, in Big Picture or in the ordinary window.' }
     $status = [ordered]@{
         injection = $injection; health = $health; health_owned = [bool]$healthOwned
         installed = [bool]$manifest; version = $(if ($manifest) { $manifest.version } else { $null })
@@ -58,14 +58,14 @@ try {
     }
     if ($Json) { $status | ConvertTo-Json -Depth 5 }
     else {
-        Write-Host "Continue version: $($status.version)"
-        Write-Host "Current injection: $injection"
-        Write-Host "Service running: $($status.service_running); task matches installation: $($status.task_owned)"
-        Write-Host "Steam running: $steamRunning; debug flag: $flag; port 8080: $cdp; control port $controlPort`: $media; mode: $mode"
-        Write-Host "Cache: $($status.cache_bytes) bytes; app: $($status.app)"
-        Write-Host "Last log: $($status.last_log)"
-        if ($lastLine) { Write-Host "Last log line: $lastLine" }
         Write-Host $hint
+        Write-Host ''
+        Write-Host "Version: $($status.version)"
+        Write-Host "Continue? is running: $($status.service_running); starts with Windows: $($status.task_owned); state in Steam: $injection"
+        Write-Host "Steam is running: $steamRunning; debugging file: $flag; port 8080: $cdp; port $controlPort`: $media; mode: $mode"
+        Write-Host "Folder: $($status.app); downloads: $([math]::Round($status.cache_bytes / 1MB)) MB"
+        Write-Host "Log: $($status.last_log)"
+        if ($lastLine) { Write-Host "Last line of the log: $lastLine" }
     }
     exit 0
 } catch {
