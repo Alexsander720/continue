@@ -6,8 +6,8 @@ Here each read() runs in a short-lived child that sees only:
 - /usr (read-only) for the system Python and openssl,
 - plugin/py_modules (read-only) for the reader code and its tables,
 - the save locations this reader may legitimately use (read-only): Proton prefixes, Steam
-  userdata and the game's install folder for its appid(s), declared native save
-  directories, plus libraryfolders.vdf,
+  userdata and the game's install folder for its appid(s), or the own prefix and folder of
+  a copy that is not from Steam, declared native save directories, plus libraryfolders.vdf,
 - an empty tmpfs /tmp, no network, no other home content, no write access to any of the above.
 
 The child prints one JSON card; this module validates its shape and size before it is used.
@@ -174,6 +174,7 @@ def _installdir(appid: int) -> Optional[str]:
 def bind_targets(appids: List[int], slug: Optional[str] = None) -> Tuple[List[Path], List[Path]]:
     """Existing Steam paths and any native save directories declared by the reader."""
     dirs = reader_native_dirs(slug) if slug is not None else []
+    dirs += [Path(p) for p in (_common.current_places() or {}).get("folders", [])]
     files: List[Path] = []
     for appid in appids:
         try:
@@ -348,6 +349,12 @@ def read_card(slug: str, appid: Optional[int] = None, lang: Optional[str] = None
     home = str(_common.deck_home())
     env = {"HOME": home, "CONTINUE_HOME": home, "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8",
            "PYTHONDONTWRITEBYTECODE": "1", "CONTINUE_LANG": lang or os.environ.get("CONTINUE_LANG", "en")}
+    libraries = _common.steam_libraries()
+    if libraries:
+        env[_common.LIBRARIES_ENV] = json.dumps([str(p) for p in libraries])
+    places = _common.current_places()
+    if places:
+        env[_common.OWN_PLACES_ENV] = json.dumps(places)
     try:
         proc = sandbox_exec([sandbox["python"], "-I", "-B", str(RUNNER), slug], dirs, files, env)
     except subprocess.TimeoutExpired:

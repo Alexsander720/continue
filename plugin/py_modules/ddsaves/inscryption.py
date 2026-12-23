@@ -99,11 +99,11 @@ def default_files():
     roots=game_dirs('Inscryption')   # все библиотеки Steam (другие диски ПК, microSD Деки)
     files=[r/'SaveFile.gwsave' for r in roots if (r/'SaveFile.gwsave').is_file()]
     # Actual game SaveFolderPath is Application.dataPath + '/../': installation
-    # roots above are primary. Also support a supplied or nonstandard Proton tree.
+    # roots above are primary. Also support a game installed inside its own prefix.
     if not files:
         for user in proton_user(APPID):
-            prefix=user.parents[3]
-            if prefix.is_dir():files.extend(prefix.rglob('SaveFile.gwsave'))
+            drive_c=user.parents[1]
+            if drive_c.is_dir():files.extend(drive_c.rglob('SaveFile.gwsave'))
     return files
 
 def find(path_or_dir=None):

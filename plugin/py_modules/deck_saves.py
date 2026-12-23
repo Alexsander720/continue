@@ -136,7 +136,7 @@ cult_of_the_lamb = _plain("cult_of_the_lamb")
 # Разбор доказывает главу, но не место: заголовком становится глава (hubcard.block_from_save).
 uncharted_lot = _plain("uncharted_lot")
 
-from ddsaves import hollow_knight as _dd_hk  # noqa: E402
+from ddsaves import _common, hollow_knight as _dd_hk  # noqa: E402
 HK_ZONES = _dd_hk.ZONES  # для _hk_tables_test: таблица Деки == данные игры
 
 
@@ -201,7 +201,13 @@ for _appid in [a for a, fn in READERS.items()
     del READERS[_appid]
 
 
-def read(appid, data_dir):
+def read(appid, data_dir, places=None):
+    """`places`: where a copy that is not from Steam keeps its files (shortcut_places.find)."""
+    with _common.own_places(places):
+        return _read(appid, data_dir)
+
+
+def _read(appid, data_dir):
     original_appid = appid
     try:
         appid = int(appid)

@@ -50,7 +50,7 @@ def backend(tmp_path, monkeypatch):
     monkeypatch.setattr(main.Plugin, '_is_standalone', lambda self: True)
     plugin = main.Plugin()
     # Make all non-policy dependencies deterministic and side-effect free.
-    async def save(_):
+    async def save(*_):
         return {'save': {'place': 'Forest', 'observed_at': 1, 'progress': {}},
                 'facts': [{'id': 'level', 'label': 'Level', 'value': '7'}]}
     plugin._read_card_save = save

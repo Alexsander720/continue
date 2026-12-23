@@ -26,7 +26,11 @@ adds `/proc`, `/dev` and a temporary `/tmp`, and uses read-only binds for the
 reader's declared save locations and supporting game data. Bind candidates
 include the game's Proton user directories, Steam userdata, install directory,
 declared native save directories, and `libraryfolders.vdf`. These may be broader
-than a single save file. The child's environment is cleared and rebuilt; Python
+than a single save file. For a game added to Steam by hand they are the player's folder
+in that copy's own Proton or Wine prefix and the copy's own folder instead.
+[`shortcut_places.py`](../plugin/py_modules/shortcut_places.py) finds both through
+`shortcuts.vdf` and the settings of Heroic and Lutris, which are only read; the paths stay
+in the backend. The child's environment is cleared and rebuilt; Python
 runs with `-I -B`.
 
 The parent applies a **10-second subprocess timeout**. The

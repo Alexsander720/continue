@@ -10,6 +10,10 @@ All discovery is **read-only and 100% offline by default**. Filesystem paths, OS
 
 When you add a PC game from Epic Games Store, GOG, Heroic, or Lutris as a Non-Steam shortcut in Steam, Steam assigns a random 32-bit shortcut AppID. Continue? reads your local `userdata/<uid>/config/shortcuts.vdf` (strictly read-only, bounded) and automatically matches the shortcut title to any of the **38 built-in Continue? save readers** — giving your Non-Steam copy the full save card and white silhouette icons automatically.
 
+**Whose save the page shows.** On the Steam Deck and Linux a copy that is not from Steam runs in a Proton or Wine prefix of its own. Continue? finds it through the shortcut: the prefix Steam made for it, the one named in the launch options (`STEAM_COMPAT_DATA_PATH` or `WINEPREFIX`, which is what NonSteamLaunchers writes), or the one set in Heroic (native or Flatpak) or Lutris. When the copy has its own prefix, only that prefix is read, so its page never shows the progress of a Steam copy of the same game. On Windows most games keep saves in one folder for every store, and there is nothing to find.
+
+Celeste, Dead Cells, Inscryption and Slay the Spire save next to the game itself. Their copies are found when the shortcut starts the game's own program, or starts it through Heroic or Lutris. A shortcut that only opens the Epic launcher does not say where the game is installed.
+
 You can also override or link any shortcut explicitly via `DATA/non_steam_links.json` (or the `set_non_steam_link` RPC):
 
 ```json

@@ -169,9 +169,12 @@ def _libraries():
                 except (OSError, ValueError):
                     continue
                 for value in re.findall(r'"path"\s+"([^"\r\n]{1,4096})"', content.decode('utf-8', 'strict'))[:64]:
-                    path = Path(value.replace('\\\\', '\\'))
-                    if path.is_absolute() and path not in result and _unlinked(path):
-                        result.append(path)
+                    path = _common.real_root(Path(value.replace('\\\\', '\\')))
+                    try:
+                        if path.is_absolute() and path not in result and _unlinked(path):
+                            result.append(path)
+                    except OSError:
+                        continue   # an unplugged drive must not hide the libraries listed after it
                     if len(result) >= 64:
                         return result
         except (OSError, ValueError):
@@ -184,6 +187,9 @@ def _roots(appid, kind):
     native = {'documents': 'Documents', 'appdata': 'AppData/Roaming', 'localappdata': 'AppData/Local',
               'locallow': 'AppData/LocalLow', 'saved_games': 'Saved Games',
               'linux_data': '.local/share', 'linux_config': '.config'}
+    own = [Path(p) for p in (_common.current_places() or {}).get('users', [])]
+    if own and kind not in ('linux_data', 'linux_config'):   # a copy that is not from Steam, in its own prefix
+        return [] if kind == 'remote' else [user / native.get(kind, '') for user in own]
     if kind in native:
         paths = [home / native[kind]]
         if kind == 'linux_data' and os.environ.get('XDG_DATA_HOME'):

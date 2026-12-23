@@ -132,7 +132,7 @@ def test_sfw_toggle_during_card_read_does_not_return_hidden_content(audit_backen
     _, plugin = audit_backend
     settings = {'universal_steam_facts': False}
     plugin.get_settings = AsyncMock(side_effect=lambda: dict(settings))
-    async def read(_):
+    async def read(*_):
         settings.update(sfw_mode=True, sfw_hidden_appids=[42])
         return {'save': {'place': 'Hidden place'}, 'facts': []}
     plugin._read_card_save = read

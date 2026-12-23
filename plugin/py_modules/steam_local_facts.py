@@ -87,14 +87,11 @@ def _steam_userdata_dirs(extra_userdata: Optional[list] = None) -> list:
                 candidates.append(Path(base) / "Steam" / "userdata")
     else:
         try:
-            from ddsaves._common import deck_home  # type: ignore
-            home: Path = deck_home()
+            from ddsaves._common import deck_home, real_root  # type: ignore
+            roots = [real_root(deck_home() / sub) for sub in (".local/share/Steam", ".steam/steam")]
         except Exception:
-            home = Path("/home/deck")
-        candidates.extend([
-            home / ".local" / "share" / "Steam" / "userdata",
-            home / ".steam" / "steam" / "userdata",
-        ])
+            roots = [Path("/home/deck/.local/share/Steam")]
+        candidates.extend(root / "userdata" for root in roots)
     out: list = []
     seen: set = set()
     for p in candidates:

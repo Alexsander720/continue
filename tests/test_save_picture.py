@@ -232,7 +232,7 @@ def plugin(tmp_path, monkeypatch):
 def test_an_old_steam_screenshot_does_not_stand_beside_the_save_picture(plugin, monkeypatch, own):
     import steam_local_facts
 
-    async def save(_):
+    async def save(*_):
         return {'save': {'place': 'My Sober Day', 'chapter': 'Chapter 1', 'observed_at': 1, 'progress': {}}, 'facts': [],
                 'sub': '', 'detail': '', 'shot': 'media/362680_save.jpg?v=1' if own else None}
 

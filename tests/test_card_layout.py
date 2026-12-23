@@ -194,7 +194,7 @@ class CardLayoutTests(unittest.TestCase):
         plugin = cls()
         async def settings():
             return {'universal_steam_facts': False}
-        async def save(appid):
+        async def save(appid, places):
             return None
         plugin.get_settings = settings
         plugin._read_card_save = save

@@ -27,6 +27,8 @@ from hltb import HLTB
 from resume_notes import ResumeNotes
 
 DATA = decky.DECKY_PLUGIN_RUNTIME_DIR
+if os.name != "nt":   # Bazzite: /home is a link to /var/home, and nothing in the data folder is read through links
+    DATA = os.path.realpath(DATA)
 
 _SH2_ICON_KEYS = frozenset({
     "icon_rel", "icon_hi",
@@ -984,13 +986,14 @@ class Plugin:
         import reader_sandbox
         return reader_sandbox.status()
 
-    async def _read_card_save(self, save_id):
+    async def _read_card_save(self, save_id, places=None):
         # At most two outstanding executor jobs. A UI deadline never queues an
         # unbounded series of threads; a late result is consumed on the next poll.
         jobs = getattr(self, "_card_save_jobs", None)
         if jobs is None:
             jobs = self._card_save_jobs = {}
-        key = (save_id, ui_i18n.lang())
+        game = (save_id, repr(places)) if places else save_id   # a copy that is not from Steam has its own save
+        key = (game, ui_i18n.lang())
         for old in list(jobs):
             if old != key and jobs[old].done():
                 jobs.pop(old)
@@ -998,7 +1001,7 @@ class Plugin:
         if job is None:
             if len(jobs) >= 2:
                 return {"error": "reader_busy"}
-            job = asyncio.get_running_loop().run_in_executor(None, deck_saves.read, save_id, DATA)
+            job = asyncio.get_running_loop().run_in_executor(None, deck_saves.read, save_id, DATA, places)
             job.add_done_callback(lambda done: None if done.cancelled() else done.exception())
             jobs[key] = job
         try:
@@ -1008,9 +1011,9 @@ class Plugin:
                 if known is None:
                     known = self._known_card_saves = {}
                 # Bound summary memory even when opening many non-Steam shortcuts.
-                if len(known) >= 512 and save_id not in known:
+                if len(known) >= 512 and game not in known:
                     known.pop(next(iter(known)))
-                known[save_id] = bool(result and result.get("save"))
+                known[game] = bool(result and result.get("save"))
             return result
         except Exception:
             return {"error": "reader_unavailable"}
@@ -1111,7 +1114,12 @@ class Plugin:
                 self._catalog_copies = {appid: save_id}   # whose definition reads the page that is open
             if community_catalog.due(DATA):
                 self._refresh_catalog()   # in the background; this card never waits for the network
-        local = await self._read_card_save(save_id)
+        places = None
+        if shortcut_info and shortcut_info.get("is_non_steam") and not shortcut_info.get("emulator"):
+            import shortcut_places
+            places = await asyncio.get_running_loop().run_in_executor(
+                None, shortcut_places.find, appid, self._shortcut_userdata_dirs())
+        local = await self._read_card_save(save_id, places)
         if local is None and shortcut_info and shortcut_info.get("emulator"):
             try:
                 import emulator_saves

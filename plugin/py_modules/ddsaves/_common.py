@@ -13,7 +13,9 @@ import re
 import stat
 import struct
 import subprocess
+import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path, PureWindowsPath
 from typing import Any, Dict, Iterable, List, Optional
 
@@ -629,15 +631,32 @@ def finish(out: Dict[str, Any], path: Path) -> Dict[str, Any]:
     return out
 
 
+def real_root(path: Path) -> Path:
+    """The path behind system links, for folders that Steam and the system name: the home folder and Steam libraries.
+
+    On Bazzite and other Fedora Atomic systems /home and /mnt are links, and a microSD card is often reached through one.
+    Readers accept no links below these folders, so the folders themselves have to be the real ones."""
+    if os.name == "nt":
+        return path
+    try:
+        return path.resolve()
+    except (OSError, RuntimeError):
+        return path
+
+
 def deck_home() -> Path:
+    explicit = os.environ.get("CONTINUE_HOME")
+    if explicit:   # set by reader_sandbox for its child, and by tests
+        return Path(explicit)
+    return real_root(_find_home())
+
+
+def _find_home() -> Path:
     """Домашняя папка Деки: Decky может запускать бэкенд от root (HOME=/root), а сейвы лежат у deck.
 
     Desktop Linux (non-Deck): Decky still runs the backend as root, but the Steam user is not
     ``deck``. Try the home supplied by Decky, the invoking sudo user, the single ``/home/*``
     account that owns a Steam installation, then ``$HOME``."""
-    explicit = os.environ.get("CONTINUE_HOME")
-    if explicit:   # set by reader_sandbox for its child, and by tests
-        return Path(explicit)
     if Path("/home/deck").is_dir():
         return Path("/home/deck")
     decky_home = os.environ.get("DECKY_USER_HOME")
@@ -718,12 +737,13 @@ def steam_roots() -> List[Path]:
     else:
         h = deck_home()
         out += [h / ".local/share/Steam", h / ".steam/steam"]
-    result = _uniq(p for p in out if (p / "steamapps").is_dir())
+    result = _uniq(real_root(p) for p in out if (p / "steamapps").is_dir())
     if result:
         _STEAM_ROOTS_CACHE = (env_key, now, tuple(result))
     return result
 
 
+LIBRARIES_ENV = "CONTINUE_LIBRARIES"
 _LIBS: Optional[List[Path]] = None
 _LIBS_AT: float = 0.0
 _LIBS_ENV_KEY: Optional[tuple] = None
@@ -733,6 +753,9 @@ def steam_libraries() -> List[Path]:
     """Все библиотеки Steam (корни с папкой steamapps): основная + из libraryfolders.vdf — другие диски на ПК,
     microSD и внешние диски на Деке (/run/media/...). Кэш на процесс (60 с); пустой результат не кэшируем."""
     global _LIBS, _LIBS_AT, _LIBS_ENV_KEY
+    given = os.environ.get(LIBRARIES_ENV)
+    if given:   # the sandbox child: Steam's own list may name a library through a link that is not in the sandbox
+        return [Path(p) for p in json.loads(given)]
     env_key = _steam_env_key()
     now = time.monotonic()
     if _LIBS and _LIBS_ENV_KEY == env_key and (now - _LIBS_AT) < 60.0:
@@ -750,12 +773,43 @@ def steam_libraries() -> List[Path]:
     if os.name != "nt":   # SD-карта, ещё не попавшая в vdf (Steam пишет его лениво)
         libs += [p.parent for p in Path("/run/media").glob("*/steamapps")]
         libs += [p.parent for p in Path("/run/media").glob("*/*/steamapps")]
-    result = _uniq(p for p in libs if (p / "steamapps").is_dir())
+    result = _uniq(real_root(p) for p in libs if (p / "steamapps").is_dir())
     if result:
         _LIBS = result
         _LIBS_AT = now
         _LIBS_ENV_KEY = env_key
     return list(result)
+
+
+_OWN = threading.local()
+OWN_PLACES_ENV = "CONTINUE_OWN_PLACES"
+
+
+@contextmanager
+def own_places(places):
+    """Read a card from the places of a copy that is not from Steam (shortcut_places.find): in its own Proton or Wine
+    prefix instead of the one of the Steam game, and in its own folder."""
+    previous = getattr(_OWN, "places", None)
+    _OWN.places = places
+    try:
+        yield
+    finally:
+        _OWN.places = previous
+
+
+def current_places() -> Optional[dict]:
+    places = getattr(_OWN, "places", None)
+    if places is None:   # the sandbox child gets them with its environment
+        try:
+            places = json.loads(os.environ.get(OWN_PLACES_ENV) or "null")
+        except ValueError:
+            return None
+    return places if isinstance(places, dict) else None
+
+
+def _own(kind: str) -> List[Path]:
+    rows = (current_places() or {}).get(kind)
+    return [Path(p) for p in rows if isinstance(p, str)] if isinstance(rows, list) else []
 
 
 def game_dirs(installdir: str) -> List[Path]:
@@ -764,7 +818,8 @@ def game_dirs(installdir: str) -> List[Path]:
         raise ValueError(f"game_dirs: недопустимый installdir {installdir!r}")
     if "\\" in installdir or Path(installdir).is_absolute() or PureWindowsPath(installdir).drive or ".." in installdir.split("/"):
         raise ValueError(f"game_dirs: недопустимый installdir {installdir!r}")
-    return [d for d in (lib / "steamapps/common" / installdir for lib in steam_libraries()) if d.is_dir()]
+    steam = [] if _own("users") else [lib / "steamapps/common" / installdir for lib in steam_libraries()]
+    return [d for d in _own("folders") + steam if d.is_dir()]
 
 
 def steam_userdata(appid: int, sub: str = "") -> List[Path]:
@@ -786,6 +841,8 @@ def steam_userdata(appid: int, sub: str = "") -> List[Path]:
             raise ValueError(f"steam_userdata: недопустимый sub {sub!r}")
         safe_parts = parts
     out: List[Path] = []
+    if _own("users"):
+        return out   # Steam Cloud belongs to the Steam copy
     for root in steam_roots():
         for u in (root / "userdata").glob("*"):
             p = u / str(appid)
@@ -799,10 +856,13 @@ def steam_userdata(appid: int, sub: str = "") -> List[Path]:
 def proton_user(appid: int) -> List[Path]:
     """Папки steamuser префикса Proton (Дека и Linux). Префикс лежит в той библиотеке, где стоит игра,
     поэтому у игр на microSD он на карте — перебираем все библиотеки (до 08.10 искали только во внутренней)."""
+    own = _own("users")
+    if own:
+        return own
     h = deck_home()
     sub = f"steamapps/compatdata/{appid}/pfx/drive_c/users/steamuser"
-    out = [h / ".local/share/Steam" / sub, h / ".steam/steam" / sub]
-    out += [lib / sub for lib in steam_libraries()]
+    out = [lib / sub for lib in steam_libraries()]
+    out += [h / ".local/share/Steam" / sub, h / ".steam/steam" / sub]
     return _uniq(out)
 
 
