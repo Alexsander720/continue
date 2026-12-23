@@ -1,52 +1,27 @@
-# Public alpha tester checklist
+# Report a problem
 
 **English** · [Українська](alpha-testers.uk.md) · [Русский](alpha-testers.ru.md)
 
-Thank you for testing the Continue? public alpha. The goal is to find real Deck, Steam-client, save-reader, media, and layout problems without collecting your saves or identity.
+Open a [bug report](https://github.com/Alexsander720/continue/issues/new?template=bug_report.yml) and write in any language. The most useful thing is what you did, what you saw and what you expected.
 
-## Before testing
+## Add a report
 
-1. Install the alpha by following the [Steam Deck guide](install-deck.md).
-2. Note whether you use Deck LCD/OLED or an external display, its resolution, and your Steam interface language.
-3. Do not share a save, Steam ID, account name, home-directory path, or an unredacted Steam log.
+Continue? can collect the technical details itself.
 
-## What to check
+1. Open its settings. On the Deck: `…` → **Continue**. On the PC: **Continue?** in the main menu of Big Picture, or **…** on a game page, then **Start here**.
+2. Choose **Collect a developer report** and look through the text. Nothing else goes into the file.
+3. **Save ZIP** puts `continue-report-….zip` on the Desktop, or into Downloads if there is no Desktop folder. Attach it to your message.
 
-- Open Steam Home and several game pages. Check that Steam's own header, buttons, dialogs, and bottom hints remain usable.
-- Test the built-in Deck screen and an external display if available. Pay special attention to 1280×720, 1920×1080, and high-DPI/4K output.
-- Switch Steam between English, Ukrainian, and Russian when practical. Look for untranslated interface strings, clipped text, and broken focus order. Game-provided text can legitimately fall back to English.
-- For a supported game, compare chapter/place/facts with the latest save you knowingly made. Say exactly what disagrees; do not attach the save.
-- Try Steam, artwork, and local-recording background sources when available. YouTube and theme music are optional and must show a consent dialog before downloading yt-dlp.
-- Try Light, Balanced, and Maximum. Light must avoid Home video and use a still image on battery; Maximum may use 1080p video everywhere. Also change the separate cache budget.
-- Toggle the brightness bar. If the Brightness Bar plugin is present, Continue? should not duplicate it.
-- Check the update row. A network failure must not stop the installed version from working.
-- Open **Collect a developer report**. Read the complete JSON preview before saving.
+Inside are the versions of Continue?, Steam and the system, your language and settings, the end of the plugin's log, the installed games with a note whether their saves could be read, and the state of the cache. There are no saves, pictures or music. Names, personal folders and Steam IDs are hidden.
 
-## Create the report ZIP
+If you spot something private anyway, do not attach the file. Write what kind of data it was, for example "my account name in an error of the reader", without the data itself.
 
-1. Open Continue?'s `…` menu and choose **Collect a developer report**.
-2. Review every line. The preview is exactly the JSON that will be put in the archive.
-3. Confirm that it contains no save content, Steam ID, account/persona name, or profile path. Expected replacements are `<steamid>` and `<user>`.
-4. Select **Save ZIP**. Continue? writes `continue-report-*.zip` to Desktop, or Downloads when Desktop is unavailable.
-5. Open an [Alpha tester report issue](../.github/ISSUE_TEMPLATE/alpha_tester_report.md), complete the environment and reproduction fields, and attach the ZIP manually.
+## If the card is wrong
 
-The ZIP contains plugin/Decky/SteamOS/Steam versions when available, language and settings, a bounded plugin-log tail, installed-game reader status and parse time, and background-cache state. It does **not** contain saves, media, or a full system log.
+Write what the game shows and what the card shows: "the game says chapter 5, the card says chapter 4". Do not attach the save. If I need it, I will ask.
 
-## If you find private data
+## Screenshots
 
-Do not upload the ZIP. Cancel, keep the file local, and file an issue without the attachment that describes only the kind of leaked value (for example, “persona name appears in reader error”). Do not paste the value itself.
+They help with anything that sits in the wrong place. Check them for account names, messages and QR codes first, and add the size of your screen if it is not the Deck's own.
 
-## A useful issue includes
-
-- display and resolution;
-- Steam interface language;
-- plugin version and whether installation was ZIP or URL;
-- game name and what screen was open;
-- exact actions that reproduce the problem;
-- expected and actual result;
-- whether it happens again after reopening the page;
-- the sanitized report ZIP.
-
-Screenshots are welcome only after checking all visible account, notification, chat, path, and QR information.
-
-[Install guide](install-deck.md) · [README](../README.md) · [Roadmap](ROADMAP.md)
+[Install on Steam Deck](install-deck.md) · [Install on PC](install-pc.md) · [README](../README.md)

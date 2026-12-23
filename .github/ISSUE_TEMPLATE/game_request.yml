@@ -1,0 +1,43 @@
+name: Ask for a game
+description: A game whose card should show where you stopped
+title: "Game: "
+labels: ["game-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in any language. Можна українською. Можно по-русски.
+
+        A card is built from real saves, so a game with two to four saves of one playthrough gets its card much sooner. Continue? can pack them: open the game on the Deck or in Big Picture and choose **Collect save for game request** in its settings. Look through the ZIP and share it in [Discussion #6](https://github.com/Alexsander720/continue/discussions/6), not here.
+  - type: input
+    id: game
+    attributes:
+      label: Game and Steam appid
+      description: The appid is the number in the address of the game's Steam page.
+      placeholder: "Example Game, 999999"
+    validations:
+      required: true
+  - type: textarea
+    id: show
+    attributes:
+      label: What should the card tell you
+      description: What do you want to remember when you come back after a month? The place, the mission, what is left to find…
+    validations:
+      required: true
+  - type: dropdown
+    id: saves
+    attributes:
+      label: Do you have saves from different moments of one playthrough
+      options:
+        - Three or more
+        - Two
+        - One
+        - None
+    validations:
+      required: true
+  - type: input
+    id: folder
+    attributes:
+      label: Where the game keeps its saves
+      description: If you know. Leave out your user name and account number.
+      placeholder: "%LOCALAPPDATA%/Example/Saved/SaveGames"

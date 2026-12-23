@@ -1,14 +1,14 @@
 # Games added by the community
 
-Each `<appid>.json` here teaches Continue? to read the saves of one more game. A definition is data, not code: it says where the save is and which values belong on the card. Built-in readers cover the games whose saves need more than that.
+Each `<appid>.json` here teaches Continue? to read the saves of one more game. It is a description, not a program: where the save is and which values belong on the card. Games whose saves need more than that are read by Continue? itself.
 
-Players get these games by switching on **Games added by the community** in Continue? (Quick Access on the Steam Deck, Library in PC Settings). Continue? then downloads `catalog-v1.json`, which is built from the files in this folder, and checks for a newer one once a week. No plugin update is needed.
+Players get these games by switching on **Games added by the community** in Continue? (in the panel on the Steam Deck, under **Library** on the PC). Continue? then downloads `catalog-v1.json`, which is built from the files in this folder, and looks for a newer one once a week. Nobody has to update the plugin for a new game.
 
 ## Add a game
 
-1. Write the definition. [The format and two working examples](../docs/community-readers.md), [templates to start from](../examples/community_readers/README.md).
-2. Try it on your own machine first: put it into `<data_dir>/community_readers/` and open the game's page.
-3. Add the two fields a shared definition needs: `name`, the game's title exactly as on Steam, and `author`, the name to show next to it.
+1. Write the description. [The five steps and two working examples](../docs/community-readers.md), [templates to start from](../examples/community_readers/README.md).
+2. Try it on your own device first: put `<appid>.json` into Downloads, open the settings of this game and press **Add a game description (JSON)**.
+3. Add the two fields a shared description needs: `name`, the game's title exactly as on Steam, and `author`, the name to show next to it.
 4. Send it:
    - **with a pull request:** save it here as `<appid>.json`, run `python tools/build_community_catalog.py`, and commit both files;
    - **without Git:** paste it into a [community reader issue](https://github.com/Alexsander720/continue/issues/new?template=community_reader.yml).
@@ -19,6 +19,6 @@ Players get these games by switching on **Games added by the community** in Cont
 - **Names come from the game.** Chapter titles, places and totals are written as the game writes them. If you do not know the name behind an id, leave the id out of `map`; Continue? then shows nothing instead of a guess.
 - **Nothing personal.** No save files, no account numbers in `path` (`YOUR_STEAM_ID` together with `"account_dir_wildcard": true` finds the right folder), no user names.
 - **No spoilers.** Show where the player is, not what comes next.
-- Games that already have a built-in reader are not accepted, and neither are encrypted saves: a definition cannot decrypt anything.
+- Games that already have a built-in reader are not accepted, and neither are encrypted saves: a description cannot decrypt anything.
 
-CI rebuilds the list and rejects a definition that Continue? itself would not accept.
+Every pull request is checked automatically: a description that Continue? itself would not accept does not pass.

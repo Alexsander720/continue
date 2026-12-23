@@ -1,55 +1,30 @@
-# TEKKEN 8 ranked card (Wavu Wank)
+# TEKKEN 8: your rank on the card
 
-Available on Steam Deck and PC Big Picture for TEKKEN 8 (Steam AppID 1778820).
-This optional public replay integration is separate from local save readers.
+**English** · [Українська](tekken-wavu.uk.md) · [Русский](tekken-wavu.ru.md)
 
-1. In TEKKEN 8, open your own player profile / player information and find your
-   **Tekken ID**, displayed as `XXXX-XXXX-XXXX`. Use your own ID, not your Steam ID
-   or player name. Letter case matters.
-2. In Continue? on Deck, open settings while viewing TEKKEN 8. On PC, open
-   **Settings → Connections → TEKKEN 8 (Wavu)**.
-3. Enter the ID and select **Save**, then enable **TEKKEN 8 ranked card (Wavu Wank)**.
-   You can disable the toggle or clear and save the ID at any time.
-4. Open the game card or select **Refresh ranked card**. A slow first request
-   completes in the background; the card updates on its next poll.
+Continue? can show your rank in TEKKEN 8. It comes from [Wavu Wank](https://wank.wavu.wiki), a public site that collects ranked replays. Until you turn this on, Continue? does not contact the site.
 
-The card shows the most-played character from the profile's character game counts,
-Wavu Glicko-2 rating and deviation for that character, and recent ranked wins / total
-recorded matches (up to 50 rows on the returned profile page). Rank and Tekken Power
-come from the latest matching ranked replay in one 700-second API window ending
-at the profile's last recorded replay. These are recorded values, not a live game
-state. A character's rank can differ from another character's rank.
+## Turn it on
 
-Missing fields remain absent. If Wavu's layout cannot be parsed, Continue? shows
-the last successful cached result with a localized stale-data note, or no Wavu
-card. There is no claim that the replay sample covers every match or disconnect.
-Existing save/community cards take priority.
+1. In TEKKEN 8 open your own profile and copy the **Tekken ID**. It looks like `XXXX-XXXX-XXXX`, and capital letters matter. It is not your Steam ID and not your name in the game.
+2. Open the settings of Continue?. On the PC it is **Connections**. On the Steam Deck open the page of TEKKEN 8 first, then the Quick Access menu.
+3. Type the ID, press **Save** and turn on **TEKKEN 8 ranked card (Wavu Wank)**.
+4. Open the page of the game, or press **Refresh ranked card**. The first answer can take a moment.
 
-The integration is **off by default** (`tekken_wavu_enabled: false`, `tekken_id: ""`).
-It never contacts Wavu until both an explicit boolean opt-in and a valid 12-character
-ASCII alphanumeric ID are present. Spaces and hyphens are removed; other punctuation,
-Unicode and URLs are rejected. SFW mode also suppresses the integration if you
-manually hide TEKKEN 8.
+## What the card shows
 
-Only `https://wank.wavu.wiki` is allowed. At most two sequential requests are made
-per refresh, with 12-second socket timeouts and bounded compressed/decompressed
-response sizes. All redirects are rejected. No accounts, API keys, cookies, Steam
-identifiers, handles or saves are sent. The service necessarily receives your
-Tekken ID and network IP address. Ordinary refreshes, including unsuccessful ones,
-back off for 30 minutes; manual refreshes have a minimum 60-second interval.
-Revoking consent prevents subsequent requests; a request already sent can finish.
+- Your most played character and its rating on Wavu, with the margin of error
+- Wins in your recorded ranked matches, up to the last 50
+- Rank and Tekken Power from the latest recorded ranked match
 
-The entered ID stays in local settings. Parsed statistics are cached by that ID in
-`tekken_wavu_cache.json` in Continue?'s data directory, using an atomic write. Raw
-HTML, replay bodies, player handles and opponent identities are never stored.
-Disabling stops network access and hides the Wavu card; clearing the input removes
-the ID from settings. To erase older local cache entries, remove that cache file
-while Continue? is stopped. Neither file is included in tester reports.
+These numbers come from recorded matches, not from the game itself, and the site may not have every match. If it does not answer, the card shows the last result and says that it is old.
 
-All four fact icons are original geometric white silhouettes, generated offline
-with `python tools/generate_tekken_icons.py` (256×256 RGBA, 4× supersampling).
-No Bandai Namco rank or character artwork is included or fetched.
+## What is sent
 
-Protocol reference: [Wavu API documentation](https://wank.wavu.wiki/api).
-Statistics limitations: [Wavu's explanation](https://wank.wavu.wiki/about).
-No live player profile is needed for the offline test suite.
+The site receives your Tekken ID and, like any site, your network address. Your Steam ID, your name and your saves are not sent, and there are no cookies. Continue? asks at most every 30 minutes, the button works once a minute.
+
+The numbers stay on your device in `tekken_wavu_cache.json`, next to the other data of Continue?. Turn the card off, and nothing is asked any more. Clear the field and press **Save**, and the ID is forgotten too.
+
+Wavu explains [how the rating works](https://wank.wavu.wiki/about) and [what its API gives](https://wank.wavu.wiki/api).
+
+[Supported games](supported-games.md) · [Settings on the PC](pc-first-start.md) · [README](../README.md)

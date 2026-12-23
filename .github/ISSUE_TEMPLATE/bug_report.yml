@@ -1,0 +1,61 @@
+name: Something does not work
+description: A wrong card, a missing background, a broken page, trouble with installing
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in any language. Можна українською. Можно по-русски.
+
+        Please do not attach save files, and check what you attach for account names and Steam IDs. [How to collect a report](https://github.com/Alexsander720/continue/blob/main/docs/alpha-testers.md)
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Steam Deck, Gaming Mode
+        - Windows, Big Picture
+        - Windows, ordinary Steam window
+        - Linux PC without Decky
+        - The website
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Continue?
+      description: It stands next to the update button in the settings.
+      placeholder: "0.3.0"
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game
+      description: Leave it empty if the problem is the same in every game.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect
+      description: For a wrong card, write what the game itself shows and what the card shows.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to see it again
+      placeholder: |
+        1. Open the page of …
+        2. Press …
+  - type: textarea
+    id: report
+    attributes:
+      label: Report and screenshots
+      description: Drag the ZIP from **Collect a developer report** here. It helps a lot.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before sending
+      options:
+        - label: I looked through what I attach. There are no saves, account names or Steam IDs in it.
+          required: true

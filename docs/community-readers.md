@@ -1,30 +1,32 @@
-# Community JSON save readers
+# Add a game with one JSON file
 
-Add a game with one JSON file: no Python code, no waiting for a release. Keep it on your own machine, or [share it](#share-a-definition-with-everyone) so that everyone who switches on **Games added by the community** gets it.
+Continue? can learn a game from a small description: where its save is and which values belong on the card. No Python and no waiting for a release. Keep the file for yourself, or [share it](#share-it-with-everyone), and everyone who switches on **Games added by the community** gets the game too.
 
-Put a UTF-8 definition named `<appid>.json` in **`<data_dir>/community_readers/`**, alongside Continue?'s other runtime data. On PC, `data_dir` is the install's `data` directory; on Deck, it is Decky's runtime data directory for Continue. Create `community_readers` yourself if needed. Reopen the game page after editing a definition.
+## In five steps
 
-When a game has more than one source, the order is: built-in reader, your own file, the shared list. A mistake in your own file shows no card instead of silently falling back to the list, so you see that it needs fixing.
+1. Copy the save twice, at different moments of one playthrough.
+2. Compare the two copies. The inspector lists every value that changed and writes a first version of the description:
 
-The appid must contain ASCII digits only, with no leading zero, in the range 1–4294967295. Built-in readers always take precedence, even if their save is missing or their reader fails. Community definitions cannot replace them. Invalid definitions or missing/unsupported saves produce no community card.
+   ```bash
+   python tools/inspect_save.py save_stage1.json save_stage2.json --root documents --path MyGame/save.json --out 999999.json
+   ```
 
-## Starter templates, Save Inspector & validator CLI
+   Instead of `999999` use the number of your game from the address of its Steam page. You can also start from a [template](../examples/community_readers/README.md): there are six, for the usual formats.
+3. Check the result and look at the card it gives:
 
-Six ready-to-adapt, 7-language templates live in [`examples/community_readers/`](../examples/community_readers/README.md). Supported declarative formats are `json`, `ini`, `xml`, `regex`, Unreal Engine `gvas`, `sqlite`, and `msgpack` (with transparent bounded `gzip`/`zlib` decompression and `UTF-16` support). Generate a reader from two saves on the command line:
+   ```bash
+   python tools/validate_community_reader.py 999999.json --save path/to/save_copy
+   ```
+4. Put `999999.json` into Downloads and open the page of the game. On the Deck open the Continue? panel in Quick Access, on the PC **Settings → Game card → This game**, and press **Add a game description (JSON)**. The button is there for every game that Continue? does not read itself.
+5. Open the page of the game again.
 
-```bash
-python tools/inspect_save.py save_stage1.json save_stage2.json --root documents --path MyGame/save.json --out 999999.json
-```
+Continue? keeps the file in `community_readers` in its data folder: `%LOCALAPPDATA%\Continue\data` on the PC, `~/homebrew/data/Continue` on the Deck. You can also put it there and edit it there by hand.
 
-Validate any custom definition (and preview the card against a save copy) before launching Steam, or import `<appid>.json` directly from Downloads/Desktop via `import_community_reader`:
-
-```bash
-python tools/validate_community_reader.py path/to/<appid>.json --save path/to/save_copy
-```
+A built-in reader always comes first, even when its save is missing. Then comes your own file, and only then the shared list. If your own file has a mistake, the page shows no card instead of quietly taking the game from the list, so you notice that something has to be fixed.
 
 ## Two working examples
 
-These examples use fictional games and synthetic saves. Replace `999999` with your game's appid and choose its actual relative save path. Do not use a built-in reader's appid.
+The games and the saves here are made up. Put in the number of your game and the real path of its save.
 
 For `Documents/Indie/save.json` containing `{"player":{"level":7,"area":"forest"}}`, save this as `community_readers/999999.json`:
 
@@ -55,6 +57,10 @@ For `Documents/Indie/progress.ini` containing `[Progress]` followed by `chapter=
 The cards show `Forest` and `Level: 7`, or `Reach the village` and `Chapter: 2`. For XML such as `<save><chapter>2</chapter></save>`, use `format: "xml"` and extraction path `save/chapter`. XML works without ElementTree, using stdlib Expat; DTDs and custom entities are rejected.
 
 ## Format and bounds
+
+`format` is `json`, `ini`, `xml`, `regex`, `gvas` (Unreal Engine), `sqlite` or `msgpack`. Saves packed with `gzip` or `zlib` and text in UTF-16 are read as they are.
+
+The name of the file is the number of the game: digits only, without a leading zero, from 1 to 4294967295.
 
 The only top-level keys are `version` (currently `1`), `format`, `root`, `path`, optional `slot_pattern`, optional `account_dir_wildcard`, optional `place`, optional `objective`, optional `facts` (up to 32), and optional `name` (the game, up to 120 characters) and `author` (you, up to 60 characters). The last two are required for the shared list. Unknown keys are rejected. `place` and `objective` are extraction objects; each fact additionally requires a unique English `id` (`a-z`, digits and underscores; starts with a letter, up to 64 characters) and `label`.
 
@@ -92,9 +98,9 @@ Definitions are limited to 64 KiB; saves to 16 MiB. Files are opened read-only a
 
 Community declarations are not verified built-in readers: their values are not automatically marked `proven`. Verify field meanings against multiple saves, use names/totals from your own game files, and keep personal saves and copyrighted tables out of contributions. To contribute a verified Python reader, follow [Add a game](add-a-game.md).
 
-## Share a definition with everyone
+## Share it with everyone
 
-Shared definitions live in [`community_readers/`](../community_readers/README.md), one file per game. Continue? downloads them as a single list when the player switches on **Games added by the community** (Quick Access on the Deck, Library in PC Settings; off by default), checks for changes once a week, and names the author in that game's settings.
+Shared definitions live in [`community_readers/`](../community_readers/README.md), one file per game. Continue? downloads them as one list when the player switches on **Games added by the community** (in the panel on the Deck, under **Library** on the PC), looks for changes once a week and names the author in the settings of that game.
 
 - **Without Git:** open a [community reader issue](https://github.com/Alexsander720/continue/issues/new?template=community_reader.yml) and paste the JSON.
 - **With a pull request:** add `community_readers/<appid>.json`, run `python tools/build_community_catalog.py`, and commit both files.
@@ -102,7 +108,3 @@ Shared definitions live in [`community_readers/`](../community_readers/README.md
 Before sharing, add `name` and `author`, and check every field against at least two saves from different moments of one playthrough: the value must change the way the game itself does. Games with a built-in reader are not accepted, neither are personal saves, account numbers in `path` (use `YOUR_STEAM_ID` with `account_dir_wildcard`), or names that the game does not use.
 
 The switch downloads one file from GitHub and sends nothing about you or your games. [What exactly happens](SECURITY.md#opt-in-list-of-community-definitions-community_catalogpy).
-
-## SFW mode
-
-Quick Access and PC Settings offer **SFW mode (hide 18+ games)**, off by default. It removes Continue?'s card, live background and theme music for games with cached Steam content descriptor 3 or 4, an explicit adult flag, or an appid in `sfw_hidden_appids`. Steam's own static artwork remains visible. PC Settings also lets you add the current game to this manual list; on Deck the list can be edited in Continue?'s settings JSON, for example `"sfw_hidden_appids": [999999]`. Manual entries take effect while SFW mode is enabled. Missing metadata does not classify a game as adult; older description caches are refreshed when that description is next requested, with the old description kept if offline. Use a manual entry for games whose metadata is unavailable.

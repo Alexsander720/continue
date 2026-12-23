@@ -1,129 +1,127 @@
-# AGENTS.md — add a game to Continue?
+# Add a game to Continue?
 
-This file is written for AI coding agents (Claude Code, Codex, Gemini CLI, …) and for the humans driving them.
-Read it fully before touching anything. The goal: **a new game shows real, proven progress on its Continue? card.**
+Rules for AI coding agents (Claude Code, Codex, Gemini CLI and others) and for the people who drive them.
+Read the whole page before you start. The goal is one new game whose card tells the truth.
 
-> Status: The runtime plugin (`plugin/py_modules/ddsaves/`), Windows backend (`pc/`), and contribution tools
-> (`tools/new_game.py`, `tools/run_game_tests.py`, `tools/gate/check_cards.py`) are present in this repository.
-> New game additions use the `games/<slug>/` layout described below. Note that `games/<slug>/` is a contribution
-> sandbox and does not integrate into the runtime plugin automatically; maintainers review and export verified
-> readers into release builds.
+Is the save plain JSON, INI, XML, SQLite, MessagePack or an Unreal `GVAS` file? Then the game may not need code at all:
+[one JSON file](docs/community-readers.md) can be enough. This page is for a full reader in Python.
+
+## What a finished card looks like
+
+The God of War Ragnarök card is the measure:
+
+| Line | On the card | Where it comes from |
+|---|---|---|
+| Place | Alfheim – The Forbidden Sands | the save |
+| Quest | After Ragnarök | the save |
+| Number | Hacksilver 387,502 | the hero's wallet in the save |
+| Counters with icons | **Favors of the Nine Realms:** ravens 36/48, draugr holes 6/6, Hel tears 4/6, lindwyrms 5/6, stags 4/4, berserkers 4/12, flowers 7/9 | done: the save; total and name: the files of the game |
+
+So a card answers, in this order:
+
+1. **Where am I?** The place, chapter or level, in the words of the game.
+2. **What was I doing?** The current quest or goal, if the save has it. If it does not, leave it out. Never guess it from the chapter.
+3. **How far am I?** The few numbers that matter in this game, best as counters "done / total", each with its own icon. The card colours a finished counter by itself.
+
+Leave out the same thing said twice, values that are equal in every save, internal names such as `CH_03_B`, and anything you could not prove.
+Three facts that are right are better than ten that may be.
 
 ## What you deliver
 
-Start by scaffolding the contribution skeleton:
-
 ```bash
-python tools/new_game.py <slug> <appid>
+python tools/new_game.py <slug> --appid <STEAM_APPID> --name "<Exact Steam title>"
 ```
 
-This creates:
+creates the folder with everything that belongs to one game:
 
 ```
 games/<slug>/
-  reader.py      save reader: read(path_or_dir) -> card dict (stdlib only)
-  tables.py      generator: builds data/<slug>.<lang>.json from the user's own game files
-  stages.json    the save stages used as proof (see "Proof")
-  icons.json     one entry per fact id: what the icon shows + a reference description (no images required)
-  README.md      where the saves live (Windows / Steam Deck / Proton), what is proven, what is not
-  test_reader.py golden values you checked by meaning, not copied from the reader's own output
+  reader.py       read(path_or_dir) -> card; standard library only, reads and never writes
+  tables.py       makes the tables with names and totals from the files of the installed game
+  stages.json     the saves used as proof, in the order they were played
+  icons.json      one entry for every fact or counter: what its icon shows
+  proof.md        the evidence for every field
+  README.md       where the saves are, what is proven, what is not
+  test_reader.py  expected values that you checked in the game, not copied from the reader
 ```
 
-`<slug>` is lowercase with underscores (`nine_sols`, `until_dawn`). One pull request = one game.
+`<slug>` is lowercase with underscores: `nine_sols`, `until_dawn`. One pull request is one game.
+The folder does not change the plugin. After a review the maintainer moves the reader into it.
 
-## The card contract
+## The card
 
 ```python
 def read(path_or_dir=None) -> dict:
     return {
-        "place": "MEMENTO MORI",          # or None: location / chapter title exactly as the game shows it
-        "chapter": None, "objective": None,
-        "progress": {...},                # every raw field you decoded
-        "facts": [                        # what the card shows, in display order
-            {"id": "totems", "icon": "totems", "value": "1 / 36"},
+        "place": "MEMENTO MORI",        # or None
+        "chapter": None,
+        "objective": None,              # the current goal, only if the save names it
+        "progress": {...},              # every field you decoded
+        "facts": [                      # in the order of the card
+            {"id": "silver", "icon": "silver", "value": "387 502"},
+            {"id": "favors", "groups": [{"kind": "fav", "label": "...", "people": [
+                {"key": "ravens", "name": "...", "done": 36, "total": 48, "value": "36/48"},
+            ]}]},
         ],
-        "proven": ["place", "totems_count", ...],
-        "unproven": [...],                # decoded but not proven: never shown
-        "fact_sources": {"totems": "totems_count"},   # fact id -> proven field
+        "proven": ["place", "silver", "ravens_killed"],
+        "unproven": ["difficulty"],     # decoded, but not proven: never shown
+        "fact_sources": {"silver": "silver", "ravens": "ravens_killed"},  # id of a fact or key of a counter -> proven field
     }
 ```
 
-- **Fact ids are stable English identifiers** (`totems`, `clues`, `butterfly_effects`). Labels come from
-  `i18n/<lang>.json` under `facts.<slug>.<id>`, so add the `en` label (and others you know).
-- Names inside values (places, items, characters) come **only** from `data/<slug>.<lang>.json` produced by `tables.py`.
-- The reader must work on Windows **and** on the Steam Deck: search Proton prefixes
-  (`steamapps/compatdata/<appid>/pfx/drive_c/users/steamuser/…`) and Windows `Documents` / `AppData` / `Saved Games`.
-  Never hard-code a drive letter, a user name or a Steam library path. Use the helpers in `ddsaves/_common.py`.
-- Standard library only. The Deck has no `pip` for plugins.
+- Ids and keys are short English words that never change. The label of an ordinary fact is `facts.<slug>.<id>` in `i18n/<language>.json`: add English and the languages you know.
+- Names inside values (places, items, people) and names of counters come only from the tables that `tables.py` makes.
+- The reader has to work on Windows and on the Steam Deck. There a Windows game keeps its files in a Proton prefix, `steamapps/compatdata/<appid>/pfx/drive_c/users/steamuser/…`. Use the helpers in `plugin/py_modules/ddsaves/_common.py` (`proton_user`, `documents_dirs`, `steam_userdata`, `newest`, `num`) and never write a drive letter, a user name or a library path into the code.
+- Standard library only. Decky's Python also lacks `html.parser`, `http.server`, `socketserver` and `xml`; `tests/test_decky_stdlib_guard.py` stops them.
 
-## Proof (the rule everything else depends on)
+## Proof
 
-1. **A field is a fact only if it changes between save stages in the right direction.** Collect at least
-   two stages of the same playthrough (ideally 3–5): your own saves at different points, backup slots, Deck vs PC copies.
-   Numbers that should only grow must never decrease along the stage order. Values that are constant in every
-   stage are *unproven*, however plausible they look.
-2. **Names only from the game's files.** Localisation tables, data tables, enums in the game's own assets.
-   Not from memory, not from a wiki. If the game has no such string, the card shows nothing.
-3. **No invented totals.** "12 / 40" needs the 40 from the game data, not from a wiki guide.
-4. **Encrypted or compressed?** Measure the entropy of the first ~200 KB: below ~6 bits/byte is an open format,
-   above ~7.8 is compression or encryption (try zlib / zstd / lz4 / Oodle first).
+1. **A field is a fact only if it changes between saves in the right direction.** Take at least two saves of one playthrough, better three to five. What should only grow must never go down. A value that is the same everywhere is unproven, however plausible it looks.
+2. **Names only from the files of the game:** its language files, data tables and enums. Not from memory and not from a wiki. If the game has no such text, the card shows nothing.
+3. **No invented totals.** The 48 in "36 / 48" has to be in the data of the game.
+4. **Encrypted or only compressed?** Look at the first 200 KB. Below about 6 bits of entropy per byte the format is open; above about 7.8 it is compressed or encrypted. Try zlib, zstd, LZ4 and Oodle first. If it is encrypted, stop and report the game as `blocked`.
 
-Run reader unit tests:
+Then run the tests of the game and the proof check:
 
 ```bash
-python tools/run_game_tests.py <slug>
-```
-
-(Note: this command requires an existing `games/<slug>` directory containing `test_reader.py`; it does not run against legacy readers in `plugin/py_modules/ddsaves/`).
-
-Then run the proof gate:
-
-```bash
+python -I tools/run_game_tests.py <slug>
 python tools/gate/check_cards.py <slug>
 ```
 
-It runs your reader on every stage and checks mechanically:
-- every proven field takes ≥ 2 values;
-- every fact points to a proven field;
-- every word shown on the card exists in the generated tables;
-- no display text is typed into the code.
+The check runs the reader on every save and stops when
 
-**A pull request without passing tests and a passing gate is not reviewed.**
+- a proven field never changes, or goes down without a reason;
+- a fact, or one counter in a group, does not come from a proven field;
+- a word on the card is not in the tables of the game;
+- text for the card is typed into the code.
+
+A pull request without passing tests and a passing check is not reviewed.
 
 ## Hard rules
 
-- **Read-only.** Copy saves before parsing. Never write to a save, a game folder or Steam's files.
-- **Do not launch games, restart Steam or kill processes**: the user may be playing.
-- **Commit no game content in a game contribution.** No full extracted localisation, assets, audio or video,
-  or new `data/*.json` generated from game files. Commit the *generator*. The public alpha already includes
-  selected runtime tables in `plugin/py_modules/ddsaves/data/*.json` (including nested game directories).
-  Only the release maintainer may update this selection for card runtime needs, with source provenance
-  and the third-party text declaration in `NOTICE.md`; it is not permission to add full archives.
-  Saves used as proof stay on your machine unless they are
-  your own and contain no personal data; downloaded saves go with a `SOURCE.md` (URL, stage).
-- **Do not break or bypass encryption or DRM.** If the save or the game data is encrypted, stop and report the game
-  as `blocked`.
-- **Downloaded saves only.** No executables, trainers or scripts from the internet.
-- Do not edit shared code (`ddsaves/_common.py`, `plugin/`, `pc/`) in a game PR. Propose such changes separately.
-
-Decky's embedded Python lacks `html.parser`, `http.server`, `socketserver`, `xml.etree`, `xml.dom` — never import them in `plugin/` code; `tests/test_decky_stdlib_guard.py` enforces this.
+- **Saves and games are only read.** Never write to a save, to the folder of a game or to Steam's files.
+- **Do not start games, restart Steam or stop programs.** Somebody may be playing.
+- **Do not get around encryption or copy protection.**
+- **No game content in Git:** no extracted text, pictures, sound or video, and no table made by `tables.py`. Commit the script that makes the table. Which tables the plugin carries is decided by the maintainer and written down in [NOTICE.md](NOTICE.md).
+- **Saves stay on your computer.** `stages/` is ignored by Git. If you use a save from the internet, write its address and its moment into `SOURCE.md`.
+- **From the internet take saves only,** never programs, trainers or scripts.
+- **Do not change shared code** (`plugin/`, `pc/`) in the same pull request.
 
 ## Icons
 
-Continue? icons are flat white silhouettes on transparency, one subject per icon, no background, no text:
-quiet, like the Steam UI. You do **not** need to make images. Fill `icons.json`:
+An icon is a flat white shape on a transparent background, one subject, no text, readable at the size of a line. Its subject comes from the game: a raven for the ravens, the purse from the corner of the screen for the money.
+
+You do not have to draw anything. Describe every icon in `icons.json`:
 
 ```json
-{ "totems": { "subject": "a carved wooden totem pole fragment", "reference": "the totem item in the game's journal" } }
+{"ravens": {"subject": "a raven in flight, seen from the side", "reference": "the raven icon of the favor in the journal"}}
 ```
 
-`python tools/icons/prompts.py <slug>` turns it into ready-made prompts for ChatGPT or Gemini.
-A human generates the images and `tools/icons/import.py` cleans and sizes them.
+## At the end
 
-## Report back
+Tell the person you work for:
 
-End with a short summary for the human:
-- what the card now shows;
-- which fields are proven and on how many stages;
-- what is unproven or blocked and why;
-- the gate output.
+- what the card shows now;
+- which fields are proven, and on how many saves;
+- what is unproven or blocked, and why;
+- what the two commands above printed.

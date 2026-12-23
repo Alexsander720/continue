@@ -1,66 +1,72 @@
-# Linux Desktop Big Picture (experimental)
+# Install on desktop Linux
 
-Run Continue? without Decky in a Linux desktop session with Steam Big Picture. The installer targets Bazzite, ChimeraOS, Arch and Ubuntu Desktop; these distributions still need live Steam/controller acceptance. Steam Deck Game Mode should use the [Decky package](install-deck.md).
+Continue? can run without Decky on an ordinary Linux PC. It adds the card to Big Picture in the Steam you already use. On a Steam Deck install the [Decky plugin](install-deck.md) instead.
 
-Requires Bash, Python **3.10+**, and an ordinary desktop user account. A systemd user session is optional. No administrator privileges, pip packages or game launches are required.
+**This is experimental.** The installer and the program pass their tests, but nobody has tried them yet with a real Steam and a controller on Bazzite, ChimeraOS, Arch or Ubuntu. If you do, [tell how it went](alpha-testers.md): good news helps too.
 
-## Install from this checkout or PC package
+You need Steam, Bash and Python 3.10 or newer. You do not need administrator rights or pip packages.
 
-The `v0.3.0` PC package (`continue-pc-0.3.0.zip`) and any complete source checkout include `pc/install_linux.sh`, `plugin/`, `pc/`, and `plugin/dist/index.js`. Extract the whole package before running it.
+## Install
 
-From the repository/package root:
+1. Download `continue-pc-0.3.0.zip` from the [latest release](https://github.com/Alexsander720/continue/releases/latest) and unpack all of it.
+2. Open a terminal in the unpacked `Continue` folder and run the installer. To see first what it would do, add `--dry-run`: then nothing is written.
 
-```bash
-bash pc/install_linux.sh install --dry-run
-bash pc/install_linux.sh install
-bash pc/install_linux.sh status
-```
+   ```bash
+   bash pc/install_linux.sh install
+   ```
 
-It prints its destinations, copies the application into `~/.local/share/continue-bp/app`, and creates `~/.config/systemd/user/continue-bp.service`. It enables and starts that service with `systemctl --user`. `XDG_DATA_HOME` and `XDG_CONFIG_HOME` are respected. Settings, cache and logs remain in the Continue data directory; the service log is `logs/bp.log`.
+3. Close your games, exit Steam and start it with one extra option:
 
-The service can start before Steam and wait for its UI. Inspect it with:
+   ```bash
+   steam -cef-enable-debugging
+   ```
 
-```bash
-systemctl --user status continue-bp.service --no-pager
-journalctl --user -u continue-bp.service -n 50
-```
+4. Open Big Picture and the page of any game.
 
-### Enable Steam debugging yourself
+The option opens Steam's own debugging port on this PC, `127.0.0.1:8080`. Continue? adds itself to Steam's pages through it. While the port is open, other programs on this PC can control Steam's windows through it too, so the installer never turns it on for you and never restarts Steam.
 
-Continue needs Steam's local remote debugging endpoint at **127.0.0.1:8080**. It permits other local processes to control Steam's UI while enabled. The installer prints these instructions and never edits or restarts Steam.
+To have the option every time, copy the Steam launcher of your distribution (a `.desktop` file) into `~/.local/share/applications/` and add `-cef-enable-debugging` to its `Exec=steam` line. Leave the rest of the line as it is, `%U` too.
 
-When you choose to exit and relaunch Steam, run:
+With Steam from Flatpak the command is `flatpak run com.valvesoftware.Steam -cef-enable-debugging`. Nobody has checked that version yet.
 
-```bash
-steam -cef-enable-debugging
-```
+## What goes where
 
-For persistence, copy your distribution's Steam `.desktop` launcher into `~/.local/share/applications/` and, if you consent, add `-cef-enable-debugging` to its `Exec=steam` line. Preserve existing arguments and `%U`. Launch Steam with that user override. Do not restart Steam while a game is running. Confirm that `http://127.0.0.1:8080/json` lists `SharedJSContext`, then open Big Picture and a supported game's page.
+| Place | What it is |
+|---|---|
+| `~/.local/share/continue-bp/app` | The program |
+| `~/.local/share/continue-bp` | Your settings, downloaded backgrounds and the log, `logs/bp.log` |
+| `~/.config/systemd/user/continue-bp.service` | A user service: it starts Continue? when you log in and waits for Steam |
 
-Flatpak Steam may use `flatpak run com.valvesoftware.Steam -cef-enable-debugging`. Its filesystem restrictions and distro-specific Game Mode launchers need separate verification; the installer does not change them. Use `--save-dir` in the [save-request collector](add-a-game.md#collect-a-save-request-bundle) if automatic save discovery misses that layout.
-
-### Options and manual startup
-
-```bash
-bash pc/install_linux.sh install --port 8794
-bash pc/install_linux.sh install --no-systemd
-bash ~/.local/share/continue-bp/run.sh
-bash pc/install_linux.sh status --no-systemd
-```
-
-`--port` changes Continue's loopback **media port** (default 8793), not Steam's debugging port. Ports 1024–65535 except 8080 are accepted. `--no-systemd` installs a manual launcher without starting a background process. Use it when the desktop has no systemd user session; if a managed service already exists, uninstall that service first. `--dry-run` prints intended changes without writing files or changing services.
+If you use `XDG_DATA_HOME` or `XDG_CONFIG_HOME`, the installer follows them.
 
 ## Update and remove
 
-Get the next complete checkout/package and rerun `install`. The Linux service does not run the Windows automatic updater. Stop a manually started service before replacing it. Application files are replaced; settings/cache/logs are retained.
+Continue? does not update itself on Linux. Unpack the new package and run the installer again; your settings stay.
 
 ```bash
-bash pc/install_linux.sh uninstall --dry-run
 bash pc/install_linux.sh uninstall
-# For a manual installation:
-bash pc/install_linux.sh uninstall --no-systemd
 ```
 
-Uninstall stops Continue, removes its application/launcher and managed user service, and preserves settings, cache, logs and the install receipt for reinstall. It leaves Steam's debugging configuration alone; remove the launch flag from your own launcher if you added it. Keep a copy of the installer to manage an installed service.
+This removes the program and the service. Settings, backgrounds and the log stay in `~/.local/share/continue-bp`, so delete that folder yourself if you do not need them. If you added the option to a launcher of Steam, take it out there.
 
-Linux imports and defaults have automated coverage. Live Steam injection, controller navigation and suspend/resume require Linux hardware testing; Windows-only diagnostics and installers remain Windows tools.
+## Without systemd, or with another port
+
+- `--no-systemd` installs only the program. Start it yourself with `bash ~/.local/share/continue-bp/run.sh`, and add the same option to `status` and `uninstall`.
+- `--port 8794` moves the port on which Continue? serves its pictures and videos. The usual one is 8793. Steam's own port stays 8080.
+
+## If the card does not appear
+
+1. Open `http://127.0.0.1:8080/json` in a browser on this PC. If the page does not open, Steam was started without the option.
+2. See whether Continue? is running, and what it wrote last:
+
+   ```bash
+   bash pc/install_linux.sh status
+   ```
+
+   ```bash
+   journalctl --user -u continue-bp.service -n 50
+   ```
+
+3. If the card is there but says that there is no save, the game may keep it in an unusual place. [Collect the save](add-a-game.md#collect-a-save-request-bundle) and add `--save-dir` with the right folder.
+
+[Steam Deck](install-deck.md) · [Windows](install-pc.md) · [Report a problem](alpha-testers.md) · [README](../README.md)

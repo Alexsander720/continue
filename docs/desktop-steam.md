@@ -1,58 +1,63 @@
-# Desktop Steam
+# Continue? in the ordinary Steam window
 
-**English** · [Русский](desktop-steam.ru.md) · [Українська](desktop-steam.uk.md)
+**English** · [Українська](desktop-steam.uk.md) · [Русский](desktop-steam.ru.md)
 
-Since v0.3.0, the PC package adds Continue? to regular desktop Steam library game pages. The existing Big Picture game page is unchanged.
+Open a game in your library, and under its logo you see where you left off. It works right after [installation](install-pc.md).
 
-## What appears
+![The page of a game: the place, facts from the save and the play bar](img/desktop-sh2.jpg)
 
-- Under the native game logo: the resume location and the visible facts read from the local save. The accent follows the cover art, transparent logo margins are cropped, and a rescue treatment keeps dark logos legible. The latest achievement remains in Steam's own panel.
-- In the play bar: HowLongToBeat Story and Completionist estimates, installed disk size, and the native Play action. Clicking the disk size opens the game folder. The Play action says **Continue** only when the save reader has a real resume location.
-- In the library sidebar and the first shelf header: **All / C: / E:** drive filters. They include Steam games and supported non-Steam shortcuts and emulator games, grouped by the drive holding the game. The selected drive is remembered. The pills are hidden when only one drive is detected.
+## What you see
 
-The desktop page appears only when Continue? has honest card data to show. Games without it keep Steam's native page.
+- **Under the logo:** the place, the chapter or quest, the objective and your numbers from the save. If the game keeps a picture in its save, that picture is there too.
+- **In the play bar:** how long the story takes, how long everything takes, and how much disk space the game uses. A click on the size opens the folder of the game. The button says **Continue** instead of **Play** only when the save tells where you are.
+- **Behind the logo:** a video without sound. It stops when you scroll it away, switch to another window or start a game. On battery it is a still picture.
+- **In the list of games:** the buttons **All / C: / E:** leave only the games from one drive, non-Steam games included. Your choice is remembered. A PC with one drive does not have them.
 
-![Desktop Steam game page with a resume location, card facts and play bar](img/desktop-sh2.jpg)
+![The drive buttons above the list of games](img/desktop-drive-pills.png)
 
-![Desktop Steam library with drive filters](img/desktop-drive-pills.png)
+If Continue? [cannot read a game yet](supported-games.md), you see your achievement count and the next achievement. If there is nothing to show at all, Steam's own page stays as it is.
 
-## Settings and defaults
+## The button on the banner
 
-Open **PC Settings → Backgrounds**:
+The small button in the upper right corner opens a menu for this one game:
 
-| Setting | Default | Effect |
-|---|---|---|
-| Desktop Steam game page | On | Shows Continue? on regular desktop Steam game pages. |
-| Desktop hero video | On | Allows the muted video behind the game logo when live backgrounds are enabled and the power and preset allow playback. |
-| Library drive filter | On | Shows drive filter pills when more than one drive is detected. |
-| Tidy game page | Off | Optional compact layout of the rest of the page (see below). |
+- **Live background** and **Vertical position:** whether there is a video, and which part of the picture you see. **Library default** makes the same choice for all games.
+- One line for every field: tick what you want to see. Two fields are off at first, because Steam shows nearly the same next to them: the time from the save, and the achievement count in games that have numbers of their own.
+- **All settings** opens [everything else](pc-first-start.md). The order of the fields is there too, under **Game card**.
 
-The switches use their defaults when there is no saved preference. The global **Live backgrounds** switch also controls desktop video.
+## Tidy game page
 
-## Video and performance
+This one is off at first. Turn it on under **All settings → Backgrounds**, and the rest of the page gets two columns:
 
-The hero video is muted and pauses when the game page is hidden or scrolled away. The game uses still artwork when the **Light** preset is selected, the PC is on battery, live backgrounds are disabled, or **Desktop hero video** is off.
+- Achievements take one full row: your progress, the latest one, and icons of those you have and do not have yet. A click opens Steam's own list.
+- The activity feed can show everything, only you or only your friends. News from the developers is behind a button that says how many there are.
+- Trading cards, recordings and screenshots take less room. Community content folds away. Your own notes stay in sight.
 
-## Tidy game page (optional)
+Nothing is deleted from Steam's page. Turn the setting off, and the usual page is back at once.
 
-Off by default. When switched on, the page becomes two columns: activity on the left, a wider right column on the right. The right column starts with a full-width achievements card: progress, your latest unlock, earned and still-locked icons, and a count of hidden achievements; clicking it opens Steam's achievement list. Trading cards fit on one row and recordings and screenshots take less room. The controller card and an empty notes card are hidden; notes you have written stay visible.
+## Turning it off
 
-The activity feed gets its own toolbar: **All events**, **Only mine** and **Friends**, plus a **News** button showing how many developer posts are hidden. When everything loaded is hidden, the feed says so and offers a button to bring it back. Community content collapses behind a bar at the bottom of the feed. Community, review and DLC buttons sit in the row of page links. Every choice is remembered.
+All of this is under **Backgrounds**:
 
-Steam's own page elements are only hidden, never removed; switching the setting off brings the native layout back at once.
-
-## Privacy
-
-Save reading, resume facts, installed-drive discovery and drive filtering run locally. Saves are read-only; Continue? does not upload save contents, progress or library paths. If there is no cached HowLongToBeat estimate, the existing PC service can query Steam Store and HowLongToBeat using the game's Steam App ID and title, then cache the result locally. With **Tidy game page** on, achievement icons are fetched from Steam's own image servers through the PC service, the same pictures Steam itself shows.
-
-## Troubleshooting
-
-| Symptom | Check |
+| Setting | When it is off |
 |---|---|
-| Nothing appears on a game page | Make sure the PC service is running and **Desktop Steam game page** is on. Unsupported games and games without honest card data keep Steam's native page. |
-| The video does not play | Check that **Desktop hero video** and **Live backgrounds** are on, the preset is not **Light**, and the PC is connected to power. A still image is expected in the other modes. |
-| Drive pills are missing | The filter appears only when Steam detects more than one drive. Check **Library drive filter** in PC Settings → Backgrounds. |
+| **Desktop Steam game page** | Steam's own page comes back, and the drive buttons disappear. Big Picture keeps its card. To turn it on again, open **Continue?** in the main menu of Big Picture |
+| **Desktop banner video** | The picture behind the logo stands still |
+| **Library drive filter** | Only the drive buttons disappear |
 
-## Turn the desktop features off
+**Live backgrounds** turns off video everywhere, here and in Big Picture.
 
-Turn off **Desktop Steam game page** to remove Continue? from game pages and hide the drive filter. Turn off **Desktop hero video** to keep the page with still artwork. Turn off **Library drive filter** to keep the game page without drive pills. Turning off **Live backgrounds** also keeps still artwork.
+## What leaves your PC
+
+Saves are only read, and only on this PC. To find out how long a game takes, Continue? asks HowLongToBeat and the Steam store by the name and the number of the game, and keeps the answer. With **Tidy game page** the pictures of achievements come from Steam's servers.
+
+## If something is missing
+
+| What happens | What to do |
+|---|---|
+| Nothing under the logo | Look for the game in the [list](supported-games.md). If it is there, play until the game saves, then open its page again |
+| The picture does not move | Check **Desktop banner video** and **Live backgrounds**, and that the PC is not on battery. The first time, the video needs a moment to download |
+| No drive buttons | They appear when Steam has games on more than one drive |
+| Nothing from Continue? in any game | [Check that it is running](install-pc.md#if-something-does-not-work) |
+
+[Settings on the PC](pc-first-start.md) · [Install on Windows](install-pc.md) · [Report a problem](alpha-testers.md) · [README](../README.md)

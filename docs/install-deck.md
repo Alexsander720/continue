@@ -1,79 +1,70 @@
-# Install the public alpha on Steam Deck
+# Install on Steam Deck
 
 **English** · [Українська](install-deck.uk.md) · [Русский](install-deck.ru.md)
 
-> This is an alpha for testers, not a Decky Store release. For Windows / Big Picture, see the [PC guide](install-pc.md) and [quick install](quick-install.md).
+You need [Decky Loader](https://decky.xyz). I use it on SteamOS 3.9.8 with Decky Loader 4.0.0. Since the Steam update of December 2026 only Decky 4 works properly.
 
-## Before you install
+## Install
 
-- Install a current Decky Loader using its official instructions. Checked on SteamOS 3.9.8 with Decky Loader 4.0.0 and the December 2026 Steam client; on that client Decky 4 is the one to use.
-- Download `continue-deck-<version>.zip` from the [latest release](https://github.com/Alexsander720/continue/releases/latest). `<version>` is the version shown on that release page. Do not unpack it.
-- The release also contains `continue-deck-<version>.zip.sha256`. Decky receives the same SHA-256 through Continue?'s update check; a release without a matching checksum is not offered as an update.
-- Keep a supported game's save available locally if you want to test save reading. Continue? only reads it.
+1. Download `continue-deck-0.3.0.zip` from the [latest release](https://github.com/Alexsander720/continue/releases/latest). Do not unpack it.
+2. In Gaming Mode press `…`, open Decky and its settings (the gear) and turn on **General → Developer mode**. The **Developer** section appears only after that.
+3. Open **Developer → Install Plugin from ZIP File → Browse**, choose the file and confirm.
+4. Open the page of a game.
 
-## One-command install & update (Desktop Mode Konsole)
+Decky lists the plugin as **Continue**, because a name there cannot have a question mark.
 
-If you prefer not to toggle Decky Developer Mode manually, use [`deck/install_deck.sh`](../deck/install_deck.sh) in Desktop Mode Konsole (or double-click [`deck/Install-Continue.desktop`](../deck/Install-Continue.desktop)):
+Decky can also take a link instead of a file: **Developer → Install Plugin from URL**. Copy the address of the ZIP file itself, not of the release page.
+
+### With one command
+
+Open Konsole in Desktop Mode and run:
 
 ```bash
-bash deck/install_deck.sh install
+curl -fL https://raw.githubusercontent.com/Alexsander720/continue/main/deck/install_deck.sh -o install_deck.sh && bash install_deck.sh
 ```
 
-It downloads `continue-deck-<version>.zip` and its `.sha256` strictly over HTTPS from GitHub Releases, verifies SHA-256 before unpacking, blocks zip-slip and symlinks, installs atomically with rollback into `~/homebrew/plugins/Continue`, and never touches your saves or `~/homebrew/data/Continue`.
-Useful subcommands: `update`, `status`, `uninstall`, `--zip <local.zip>`, `--dry-run`.
+The script downloads the ZIP from the latest release, compares its SHA-256 and puts the plugin into Decky's folder. If that folder belongs to the system, the script says so; run it once more with `sudo bash install_deck.sh`. It also understands `status`, `update` and `uninstall`.
 
-## Install from the ZIP
+## Settings
 
-1. Switch to Gaming Mode and open Decky from the Quick Access menu (`…`).
-2. Open **Decky → Settings → Developer**.
-3. Select **Install from ZIP**, choose `continue-deck-<version>.zip`, and confirm.
-4. Wait for Decky to finish. Open the Decky plugin list and confirm that **Continue** shows the version you downloaded. (Decky cannot use a `?` in a plugin name, so its list shows “Continue”; the plugin itself says “Continue?”.)
-5. Open a game page. Use Continue?'s `…` menu to select the interface options, background source, preset, cache budget, and brightness bar.
+Press `…` and open **Continue** in Decky. When the page of a game is open, **Customize card fields** at the top changes the card of that very game: hide a field, move it, add your own.
 
-If the Decky version presents one combined **Install from URL/ZIP** action, choose it and then select the ZIP branch.
+| Setting | What it does |
+|---|---|
+| **Battery use** | **Light** is chosen at first: video on game pages only while charging, none on Home. **Balanced** adds Home while charging. **Maximum** plays 1080p video everywhere, on battery too |
+| **Live-background source** | Trailers from Steam. YouTube and your own Steam recordings work after you allow them in the same section |
+| **Video cache limit** | 1, 2, 4 or 8 GB. When the space runs out, the oldest backgrounds are removed |
+| **Continue? library tabs** | **Installed** on this Deck and **From PC** on your other computers. Off at first, and always off next to TabMaster |
+| **Brightness bar** | Shows the level when you change the brightness, in games too |
+| **Games added by the community** | Cards for [more games](community-readers.md), described by other players. Off at first |
+| **No card or video in adult games** | Hides the card, the video and the music in games that Steam marks as adult. Off at first |
 
-## Install from a URL
+The language is the one you chose in Steam: English, Ukrainian, Russian, German, Spanish, Brazilian Portuguese or Simplified Chinese.
 
-1. In the release page, copy the direct URL of the `continue-deck-<version>.zip` asset—not the web page URL.
-2. Open **Decky → Settings → Developer → Install from URL/ZIP**.
-3. Paste the direct HTTPS ZIP URL, confirm, and wait for Decky.
-4. Confirm that **Continue** shows the version you downloaded in the plugin list, then open a game page.
+## Music
 
-Do not use a branch/archive URL or the `.sha256` URL in the ZIP field.
+Choose **Music → Enable automatic music**. The first time Continue? downloads the tools it needs, about 180 MB, into its own folder; SteamOS stays as it is. With 30% of battery or less, connect the charger first. After that it finds a theme on YouTube for every game you open, and you do not need an account there.
 
-## First-run choices
-
-- **Background source:** Steam is the default. YouTube and theme-music downloads show separate consent dialogs; declining leaves those sources disabled. Steam Game Recording is local and only works when a suitable recording exists.
-- **Preset:** Light is the default. Light and Balanced cap generated video at 720p; Maximum caps it at 1080p. Light suppresses Home video and uses a still image on battery. Maximum permits video everywhere.
-- **Cache:** choose 1, 2, 4, or 8 GB separately from the preset. Old background files are evicted within that budget.
-- **Library tabs:** turn on **Continue? tabs** in the plugin settings, then reopen the library to see **Installed** on this device and **From PC** for other connected Steam clients. The option is off by default and stays inactive while TabMaster is present.
-- **Language:** the interface follows Steam and supports English, Ukrainian, Russian, German, Spanish, Brazilian Portuguese, and Simplified Chinese. Game text follows the proof available in that game's files.
-- **Brightness:** Continue?'s brightness bar can be disabled. If the separate Brightness Bar plugin is active, Continue? avoids drawing a duplicate.
+The music can play on Home, on game pages or in both places. For one game you can choose another theme or none. While a game is running, nothing plays and nothing is downloaded.
 
 ## Updates
 
-Continue? checks the GitHub release feed at most once a day and only marks an update available when both the release ZIP and its SHA-256 are present. The update action hands installation to Decky; the plugin does not overwrite itself. After an update, Decky may keep showing its progress dialog and not list the new version straight away — close the dialog and restart the Steam client (or reboot the Deck) once. If the check fails, the installed version keeps working and you can retry from the version row later.
-
-## If installation fails
-
-1. Confirm that Decky itself opens and that **Settings → Developer** is available.
-2. Re-download the ZIP; do not rename, unpack, or recompress it.
-3. If using a URL, verify that it points directly to the `.zip` asset and begins with `https://`.
-4. Restart the Steam client once, then retry through Decky.
-5. If Continue? appears but a page is incomplete, open its `…` menu and choose **Collect a developer report**. Review the sanitized JSON, save the ZIP, and follow the [alpha tester guide](alpha-testers.md).
-
-Do not attach saves, personal Steam logs, or screenshots containing account details unless the developer explicitly asks for a redacted example.
+Once a day Continue? looks on GitHub for a new version and shows a button at the top of its panel. Decky installs it and checks the file. If Decky's window does not close or its list still shows the old version, close the window and restart Steam once.
 
 ## Remove
 
-1. Open Decky from the Quick Access menu.
-2. Open Decky's plugin management/settings view, select **Continue?**, and choose **Uninstall**.
-3. Confirm and let Decky remove the plugin. Restart the Steam client if an old panel remains visible.
+Open Decky's settings, then **Plugins**, press the three dots beside **Continue** and choose **Uninstall**. Your games and saves are not touched. The settings and the backgrounds stay in `~/homebrew/data/Continue`; delete this folder if you do not need them.
 
-Uninstalling must not modify saves or game files. If you want a diagnostic report, create it before uninstalling.
+## If something does not work
 
-[Alpha tester checklist](alpha-testers.md) · [README](../README.md) · [Roadmap](ROADMAP.md)
+| What happens | What to do |
+|---|---|
+| Decky has no **Developer** section | Turn on **General → Developer mode** in its settings |
+| Decky does not accept the file | Download it again and do not unpack or rename it. A link must start with `https://` and end with `.zip` |
+| Installed, but the pages look the same | Restart Steam once: **Steam → Power → Restart Steam** |
+| The card has no place and no facts | The game is not in the [list](supported-games.md) yet, or it has no save on this Deck. Play until it saves, then open its page again |
+| A still picture instead of a video | That is how **Light** works on battery. Choose another **Battery use**, or connect the charger |
+| Music does not start | Press **Try again** in **Music**, or update the downloader there |
+| Something is missing or wrong | Choose **Collect a developer report** at the bottom of the panel and [send it to me](alpha-testers.md) |
 
-## Music setup
-
-Open Continue? in Decky's menu → **Music** → **Enable automatic music**. First setup: ~180 MB, about half a minute; connect the charger at 30% battery or below. Confirm the optional tools download, then individual themes. Tools stay inside Continue? data; SteamOS and PATH are unchanged. Themes prepare for games you open. Choose volume and playback on Home/game pages. For the open game, choose Automatic theme or No music. After setup, audio preparation works on battery above 15%; video preparation still waits for charging. Downloads pause during a running game. If preparation fails, use Try again or Update music downloader; a verified previous downloader can be restored.
+[Install on Windows](install-pc.md) · [Supported games](supported-games.md) · [Report a problem](alpha-testers.md) · [README](../README.md)

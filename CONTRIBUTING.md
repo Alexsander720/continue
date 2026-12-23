@@ -1,66 +1,58 @@
-# Contributing to Continue?
+# Contributing
 
-Continue? by Doctor_Nerd — https://github.com/Alexsander720/continue
+Thank you for helping. Games, translations and reports from devices I do not own are worth the most.
 
-This repository contains the **Continue? static showcase**, the **Deck plugin runtime** (`plugin/`), the **Windows helper** (`pc/`), and the **game contribution tools** (`tools/`). Work against files that exist;
-do not invent missing runtime commands or report an unrun gate as passing.
+| You want to | Start here |
+|---|---|
+| Add a game without programming | One JSON file: [guide](docs/community-readers.md), then [send it to the shared list](community_readers/README.md) |
+| Add a game with a full reader | `games/<slug>/`: [guide](docs/add-a-game.md), rules in [AGENTS.md](AGENTS.md) |
+| Ask for a game | [Game request](https://github.com/Alexsander720/continue/issues/new?template=game_request.yml), saves in [Discussions](https://github.com/Alexsander720/continue/discussions/6) |
+| Report a problem | [Bug report](https://github.com/Alexsander720/continue/issues/new?template=bug_report.yml), [what to put into it](docs/alpha-testers.md) |
+| Correct a translation | See "Where things are" below |
 
-## Useful contributions today
+## Where things are
 
-| Contribution | Where | What to include |
-|---|---|---|
-| Showcase bug / accessibility fix | `site/index.html`, `site/style.css`, `site/app.js` | Reproduction, screenshots and actual checks |
-| Interface translation | `STR` in `site/data.js`; matching README / guides | EN / UK / RU parity, fallback and empty states |
-| Documentation | Root Markdown and `docs/` | Working links, reproducible commands and accurate preview/v1 labels |
-| Game request | [Game request](https://github.com/Alexsander720/continue/issues/new?template=game_request.md) | Appid, generic save location, useful fields |
-| Reader contribution | `games/<slug>/` via [AGENTS.md](AGENTS.md) | Proven save stages, generator, reader, and passing gate |
+| Folder | What it is |
+|---|---|
+| `plugin/` | The Decky plugin. `dist/index.js` is written by hand, there is no build step. `main.py` and `py_modules/` are the backend, `py_modules/ddsaves/` holds one reader per game |
+| `pc/` | Big Picture and desktop Steam on Windows and Linux: service, installer, page scripts |
+| `site/` | The website. `python tools/preview.py` opens it at <http://127.0.0.1:8811/> |
+| `games/`, `community_readers/` | Contributed readers with their proof, and the list of JSON definitions |
+| `tools/`, `tests/` | Checks, packaging, tests |
+| `docs/` | Guides. `.uk.md` and `.ru.md` are the translations |
 
-Run `python tools/preview.py`; see the [preview guide](docs/preview.md). No npm install or frontend build is needed.
+Interface text lives in `I18N` in `plugin/dist/index.js`, in `plugin/py_modules/ui_i18n.py` and in the scripts under `pc/`, always in seven languages. [Where the names inside the games come from](docs/game-text-sources.md) is written down separately.
 
-## Website or documentation pull requests
+## Rules
 
-1. Describe the player's or reader's problem and the resulting behavior.
-2. Keep EN / UK / RU consistent. Game names use only verified source languages; do not manually translate them.
-3. Check relevant narrow/wide layouts, keyboard focus, dialog close/return, reduced motion and missing-media states.
-4. If JavaScript changed, run `node --check site/app.js` and `node --check site/data.js`.
-5. Open changed relative links and check that referenced media are tracked.
-6. Separate checks from assumptions: browser checks do not establish physical controller or real Deck acceptance.
+- **Python standard library only.** Decky's Python also lacks `html.parser`, `http.server`, `socketserver` and `xml`; a test stops them.
+- **Saves are read, never written.** No starting games, no restarting Steam, no getting around encryption or DRM.
+- **Nothing unproven on the card.** A field has to change the right way between at least two saves of one playthrough. Names and totals come from the game's own files, not from memory or a wiki. A game that has no translation keeps its English names.
+- **New network requests** need a reason in [SECURITY.md](docs/SECURITY.md) and a switch that is off by default.
+- **Nothing private in Git:** no saves, account numbers, user names or personal paths, also not in screenshots.
+- AI coding agents are welcome. A person checks the evidence.
 
-New demo snapshots need a source, date, semantic evidence for shown fields and an entry in [DEMO_SOURCES.md](site/DEMO_SOURCES.md).
-Label trailers as trailers and community saves as community saves. Record presentation-asset provenance in
-[ASSET_SOURCES.md](site/img/ASSET_SOURCES.md). Theme audio stays excluded from Git.
+## Before a pull request
 
-## Contributing game readers
+Install the test tools once with `pip install -r requirements-dev.txt`, then run everything:
 
-[AGENTS.md](AGENTS.md) defines the contribution layout and card contract.
+```sh
+python tools/local_ci.py
+```
 
-The repository includes already exported runtime readers in `plugin/py_modules/ddsaves/` and the Windows service in `pc/`.
-New game additions are developed as isolated contributions under `games/<slug>/` with the following workflow:
+It takes a while. For a small change these are enough:
 
-1. **Scaffold the contribution:** `python tools/new_game.py <slug> <appid>` creates the initial `games/<slug>/` skeleton with stub reader, generator, documentation, and tests.
-2. **Implement reader and tests:** Write `reader.py` and independently verified tests in `test_reader.py`. Run tests with `python tools/run_game_tests.py <slug>` (this command expects an existing `games/<slug>` directory; do not run it on legacy readers in `plugin/py_modules/ddsaves/`).
-3. **Run the proof gate:** Run `python tools/gate/check_cards.py <slug>` on your stage data to verify the proof contract mechanically.
+```sh
+python -m pytest -q tests/test_name.py
+python tools/check_links.py
+python tools/scan_private.py
+node --check plugin/dist/index.js
+```
 
-**Important:** New games in `games/<slug>/` do **not** integrate into the shipping plugin automatically. The `games/` folder is a contribution and validation staging area. Integrating accepted game readers into the shipping plugin runtime (`plugin/py_modules/ddsaves/` and runtime metadata) is an explicit maintainer release step requiring provenance and licensing review.
+Say in the pull request what you tried on a real device and what you could not. A new reader in `games/` is moved into the plugin by the maintainer after a review.
 
-- Copy saves and resources; never write to originals, launch games or restart Steam during research.
-- Compare at least two stages of one playthrough, ideally three to five; establish meaning independently of the parser output.
-- Record source URLs/dates and hashes. A changing number alone does not prove its meaning.
-- Generate names and totals from the user's game files. No extracted localization, game assets or generated name tables in a reader PR.
-- Hide unproven fields. Distinguish saved chapter from furthest unlock and current run from historical statistics.
-- Do not upload raw saves with IDs, account names, personal paths or other private content. Describe the evidence first.
-- Run the actual proof gate (`python tools/gate/check_cards.py <slug>`) and reader tests (`python tools/run_game_tests.py <slug>`), and include their real output and remaining limitations in your PR.
-
-AI coding agents are welcome, with human evidence review. A confident answer is not validation.
-
-## Bug reports
-
-Use the [bug template](https://github.com/Alexsander720/continue/issues/new?template=bug_report.md).
-For the showcase include browser, viewport, language, game/device view and steps. For a future installed runtime include
-the actual release, platform and Steam client version. Remove personal identifiers from screenshots/logs;
-do not attach a whole save directory.
+New examples for the website need their source in [DEMO_SOURCES.md](site/DEMO_SOURCES.md), pictures in [ASSET_SOURCES.md](site/img/ASSET_SOURCES.md).
 
 ## License
 
-Code contributions are under GNU GPL v3 and the existing [NOTICE.md](NOTICE.md) terms. Retain attribution and identify
-modified distributions. Third-party game/device media are not licensed by the code license.
+Contributions are published under GNU GPL v3 with the terms in [NOTICE.md](NOTICE.md).

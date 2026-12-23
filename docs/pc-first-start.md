@@ -1,21 +1,70 @@
-# First use on PC
+# Settings on the PC
 
 **English** · [Українська](pc-first-start.uk.md) · [Русский](pc-first-start.ru.md)
 
-Open Big Picture → Steam main menu → **Continue?**, or **…** on a game page. Library, Game card, Backgrounds, Music, Appearance and Connections contain the global settings.
+You do not have to set anything up: open the page of a game and the card is there. This page is for when you want to change something.
 
-Cards, supported local saves, Steam achievements and authored game icons work without accounts. Missing save facts are never invented. Open a game after saving to refresh its progress.
+## How to open them
 
-In **Music**, choose **Enable automatic music** and review the download permission. First setup downloads the processing tools (about 219 MB plus yt-dlp), then theme tracks. Music is selected automatically for games you open. Choose playback locations and volume once; the note button changes a particular track or disables music for that game. YouTube search needs no YouTube account. Downloads and shell audio pause while playing a game.
+- **In Big Picture:** **Continue?** in Steam's main menu, or **…** on the page of a game. **…** also lets you change that one game.
+- **In the ordinary Steam window:** the small button on the game's banner, then **All settings**. There you do not see music, library tabs and the look of Big Picture, because they change nothing in this window.
 
-**Backgrounds** uses Steam first and prepares only games you open. A still image remains while a video prepares or when none is available. Set Home playback, quality ceiling (720p / 1080p / 4K) and shared media cache (2 / 4 / 8 / 16 GB). A ceiling cannot improve the source: Steam often supplies up to 1080p; 4K depends on the source and downloader. YouTube fallback needs separate permission. Older cached media is removed as needed; games and saves are untouched.
+A change applies at once. **B** or **Esc** closes the settings.
 
-In **Game card**, **All games** sets defaults; **This game** adds overrides. Hide story, description, save facts, characters, achievements and playtime independently. The individual details come from the current save, such as totems and clues. **Use global settings** removes that game's overrides without changing its save.
+## What is where
 
-**Connections** explains optional SteamGridDB artwork setup: create an account, open the [API page](https://www.steamgriddb.com/profile/preferences/api), generate a personal key, paste it in the artwork picker. The key stays in your own Continue? profile. Restore default artwork with the picker button.
+| Section | What you can change |
+|---|---|
+| **Start here** | Look for a new version, collect a report for the developer |
+| **Library** | Library tabs, installed games first on Home, data from Steam, [games added by the community](community-readers.md), adult games, [card settings on the PC and the Deck](profile-sync.md) |
+| **Game card** | What the card shows, in every game or in one |
+| **Backgrounds** | Video, the ordinary Steam window, quality, disk space |
+| **Music** | Theme music and how loud it is |
+| **Appearance** | Rounded controls, button symbols, the startup video, themes |
+| **Connections** | [Trophies in emulators and non-Steam games](non-steam-and-trophies.md), [your TEKKEN 8 rank](tekken-wavu.md), your own covers |
 
-Descriptions use your Steam language. An untranslated original is marked. No Google account is needed; Google sign-in and AI translation are not connected in this public alpha.
+## Game card
 
-**Appearance** keeps the existing Big Picture style. Detailed themes are under **More appearance options**. Changes apply immediately; B / Esc closes settings.
+**All games** is the rule for the whole library. **This game** changes only the game whose page is open.
 
-**Status:** public alpha (`continue-pc-0.3.0.zip`), prepared for release v0.3.0. Tested on Windows 11 x64 on the owner's PC. Windows 10, ARM64, and a clean system without Python are experimental — feedback is welcome. See [Windows installation](install-pc.md) and [quick install](quick-install.md).
+- **Compact**, **Story focus** and **Completionist** are three ready sets for one game.
+- Below them every field has a switch and two arrows: hide it, or move it up or down. Fields from the save are listed under **Details in this save**.
+- **Add your own field** puts a line of your own on the card, up to 8 for a game.
+- **Use global settings** puts everything back. The fields you wrote yourself stay.
+
+On the page of a game in Big Picture there is also a button with sliders. It is the short way: a list of the lines on this card, each with a switch. It changes this game only, and only in Big Picture.
+
+The save of the game is never changed.
+
+## Backgrounds
+
+Continue? takes the trailer from Steam and downloads it only for the games you open. Until the video is ready, or when there is none, you see a picture.
+
+- **Find missing backgrounds on YouTube** is off until you allow it.
+- **Video quality limit** is only an upper limit. Most trailers on Steam are 1080p at best, so 4K rarely changes anything.
+- **Media storage limit** covers backgrounds and music together. When the space runs out, the oldest files go first. Games and saves are not touched.
+- **Background for this game** chooses a video, a still picture, Steam's own artwork or a [scene from a pack](scene-packs.md).
+
+Downloads wait while a game is running and while a laptop is on battery.
+
+## Music
+
+Press **Enable automatic music** once. The window tells you what will be downloaded and how big it is. After that Continue? finds a theme on YouTube for every game you open; you do not need an account there.
+
+Music can play on game pages, on Home or in both places. If the theme is not the right one, choose **Choose a track for this game**, or switch the music off for this game only. While a game is running, the music is silent.
+
+## Games for adults
+
+**No card or video in adult games**, under **Library**, hides the card, the video and the music in games that Steam marks as adult. With **Treat this game as adult** you add a game to them yourself.
+
+## Your own covers and logos
+
+Artwork comes from SteamGridDB, and that site gives a free key to every account:
+
+1. Under **Connections** press **Open SteamGridDB API page**, sign in there and create a key.
+2. Open the page of a game, then **Set up artwork**, and paste the key. You do this once.
+3. Choose a cover, a background or a logo. **Restore default** brings back the picture from Steam.
+
+The key stays on this PC.
+
+[Install on Windows](install-pc.md) · [The ordinary Steam window](desktop-steam.md) · [Report a problem](alpha-testers.md) · [README](../README.md)
