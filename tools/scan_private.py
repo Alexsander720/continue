@@ -20,7 +20,7 @@ RULES = {
     "private-platform": re.compile(r"(?i)\b(?:ninten" + r"do|ed" + r"en)\b|\bswitch\b\s*[,)/]|(?<!\\)\(switch\b|\bswitch[- ]?(?:разбор|эмул|сейв|игр)"),
 }
 AUTHOR_ACCOUNT = "7656119" + "8038135489"
-AUTHOR_CREDIT_PATHS = {"README.md", "NOTICE.md", "plugin/NOTICE.md", "site/data.js"}
+AUTHOR_CREDIT_PATHS = {"README.md", "NOTICE.md", "site/data.js"}
 
 
 def approved_author_credit(relative, line, match):

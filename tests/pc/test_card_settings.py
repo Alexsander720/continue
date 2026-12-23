@@ -270,3 +270,46 @@ def test_games_that_are_read_already_offer_no_description_file(settings):
     settings.page.wait_for_function("""() => ['JSON', 'Collect save for game request'].every(text =>
         document.querySelector('.cps-content').textContent.includes(text))""")
     assert "Where you left off" not in settings.rows(), "nothing to switch where no save can be read"
+
+
+def test_report_is_read_in_pieces_before_it_is_saved(settings, monkeypatch, tmp_path):
+    """The whole text can be read with a controller, nothing is written without the second button, and cancelling keeps nothing."""
+    import tester_report
+    full = {"schema": 1, "language": "en", "log_tail": "\n".join(f"line {n}" for n in range(60)), "games": [], "last": "END OF REPORT"}
+    monkeypatch.setattr(tester_report, "collect", lambda *a: full)
+    saved = []
+
+    def save(payload):   # never the real Desktop
+        saved.append(json.loads(payload))
+        path = tmp_path / "Desktop" / "continue-report.zip"
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(b"zip")
+        return path
+    monkeypatch.setattr(tester_report, "save", save)
+
+    settings.open("start")
+    settings.click("Collect a developer report")
+    shown = settings.text()
+    assert "Review the report" in shown and "END OF REPORT" in shown and "line 59" in shown
+    pieces = settings.page.locator(".cps-content .gh-review")
+    assert "".join(pieces.all_text_contents()) == tester_report.encode(full)
+    assert saved == []
+    settings.click("Cancel")
+    assert settings.page.locator(".cps-content .gh-review").count() == 0 and saved == []
+
+    settings.click("Collect a developer report")
+    settings.click("Save ZIP")
+    assert saved == [full]
+    assert "Saved: Desktop/continue-report.zip" in settings.text()
+
+
+def test_failed_report_says_so(settings, monkeypatch):
+    import tester_report
+
+    def broken(*a):
+        raise OSError("no log")
+    monkeypatch.setattr(tester_report, "collect", broken)
+    settings.open("start")
+    settings.click("Collect a developer report")
+    assert settings.page.locator(".cps-content .gh-review").count() == 0
+    assert "Could not collect or save the report: OSError" in settings.page.locator(".cps-root, body").first.inner_text()

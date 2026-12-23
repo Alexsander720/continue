@@ -67,6 +67,28 @@ def test_installed_client_gives_up_every_name():
     assert sorted(wanted - found) == []
 
 
+def every_name():
+    """What extract() returns when nothing is lost: the names of the group "play" sit in playSectionClasses."""
+    classes = {group: dict.fromkeys(keys.split(), 'x') for group, keys in steam_vite._EXPECTED.items()}
+    desktop = {}
+    for group, *_, keys in steam_vite._DESKTOP:
+        desktop.setdefault(group, {}).update(dict.fromkeys(keys.split(), 'x'))
+    classes['playSectionClasses'].update(desktop.pop('play'))
+    return {**classes, 'desktop': desktop}
+
+
+def test_the_log_names_exactly_what_a_steam_update_moved():
+    assert steam_vite.missing(every_name()) == []
+    lost = every_name()
+    lost['appDetailsHeaderClasses'] = {}
+    del lost['playSectionClasses']['StickyHeader']
+    del lost['desktop']['ov']['RightColumn']
+    assert sorted(steam_vite.missing(lost)) == ['TopCapsule', 'ov.RightColumn', 'play.StickyHeader']
+    everything = steam_vite.missing({'ok': False})
+    assert len(everything) == len(set(everything)) == len(steam_vite.missing({}))
+    assert {'TopCapsule', 'home.UpdatesContainer', 'play.StickyHeader'} <= set(everything)
+
+
 def test_missing_steamui_is_not_an_error(tmp_path):
     assert steam_vite.extract(tmp_path / 'absent') == {'clstamp': '', 'ok': False}
 

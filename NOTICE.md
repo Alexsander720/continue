@@ -37,20 +37,14 @@ game owners' rights; the program license does not grant rights in the underlying
 - Game names, logos, artwork, music, video and text belong to their respective owners and are not licensed by
   the project's code license. The website showcase includes third-party presentation artwork and footage;
   sources are documented in `site/DEMO_SOURCES.md` and `site/img/ASSET_SOURCES.md`. Theme audio is excluded from Git.
-- The public alpha checkout and Deck ZIP distribute the selected runtime string tables in
-  `ddsaves/data/*.json` (including nested game directories), under `plugin/py_modules/` in the checkout
-  and `Continue/py_modules/` in the ZIP. These contain game-derived place and chapter names, objectives,
-  some mission descriptions, and provenance needed by the cards. They are not complete localization
-  archives. Their game text remains the property of the respective rights holders, outside the code
-  license; removal requests can be submitted through the project issue tracker. Personal saves and
-  full extracted localization archives are not distributed. There is no blanket 160-character limit.
-  The selected Alan Wake, Inscryption, Nine Sols, Life is Strange 2, Life is Strange: Double Exposure, Sally Face, SILENT HILL 2, SILENT HILL f and Marvel's Spider-Man 2
-  tables also include source-backed German, Spanish, Brazilian Portuguese and
-  Simplified Chinese card strings. Their `_source` records identify the installed
-  asset/member paths and SHA-256 hashes; `tools/refresh_reader_i18n.py` reproduces
-  this selection without distributing complete localization files. The Fran Bow table
-  (chapter titles and names of things, Killmonday Games AB) is built the same way by
-  `games/fran_bow/tables.py`.
+- The source code and both packages carry small tables in `ddsaves/data/` (under `plugin/py_modules/`), so that a card can
+  name a place, a chapter, an objective or a counter the way the game does. They hold only what a card can show, some
+  mission descriptions included, and are not complete localization files. This text remains the property of the respective
+  rights holders, outside the code license; removal requests can be submitted through the project issue tracker.
+  Every table names in `_source` the files of the installed game it was made from, with their SHA-256. All games and
+  languages are listed in [Where the names inside the games come from](https://github.com/Alexsander720/continue/blob/main/docs/game-text-sources.md);
+  `tools/refresh_reader_i18n.py` and `games/<game>/tables.py` make the tables again.
+  Personal saves and complete text archives are not distributed.
 - Steam, Steam Deck and Big Picture are trademarks of Valve Corporation. Continue? is not affiliated with Valve.
 - Per-game icons and character portraits in `assets/game_icons/` (PC: `pc/assets/game_icons/`) and item icon sets
   in `ddsaves/data/*_icons/` identify the games and in-save items and are shown for informational, non-commercial

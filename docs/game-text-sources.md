@@ -18,6 +18,7 @@ An empty cell means the game has no official text in that language or it could n
 | Cult of the Lamb | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `resources.assets` |
 | Expedition 33 | ✓ | ✓ | ✓ | | | | | `Game.locres`, quest and level tables |
 | Fran Bow | ✓ | ✓ | | ✓ | ✓ | ✓ | | `globalgamemanagers`, `resources.assets` |
+| God of War Ragnarök, names of the counters | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `r_lang_*.wad` |
 | Hades | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `HelpText.*.sjson` |
 | Hades II | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `HelpText.*.sjson` |
 | Hogwarts Legacy | ✓ | ✓ | | | | | | `MAIN-*.bin` |
@@ -41,10 +42,11 @@ An empty cell means the game has no official text in that language or it could n
 | Undertale | ✓ | ✓ | | | | | | `data.win` |
 | Until Dawn | ✓ | ✓ | | | | | | `Game.locres`, tables of clues and totems |
 
-Some games need no table, because they write the place into the save themselves, in the language you play in: God of War Ragnarök, Horizon Forbidden West, The Last of Us Part II.
+Some games write the place into the save themselves, in the language you play in, and need no table for it: God of War Ragnarök, Horizon Forbidden West, The Last of Us Part II.
 
-## Two special cases
+## Special cases
 
+- **God of War Ragnarök.** The game has no Ukrainian. The names of its counters in Ukrainian are our own words, and so is the heading above them in every language.
 - **Sally Face.** One goal has Russian text in every language of the game, the English one included, and two achievements with 18 descriptions differ from the game's own texts. Those stay in English.
 - **SILENT HILL 2.** The card joins the name of the building and the name of the save point. Both parts are the game's own.
 

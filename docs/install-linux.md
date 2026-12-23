@@ -67,6 +67,6 @@ This removes the program and the service. Settings, backgrounds and the log stay
    journalctl --user -u continue-bp.service -n 50
    ```
 
-3. If the card is there but says that there is no save, the game may keep it in an unusual place. [Collect the save](add-a-game.md#collect-a-save-request-bundle) and add `--save-dir` with the right folder.
+3. If the card is there but says that there is no save, the game may keep it in an unusual place. [Collect the save](add-a-game.md#send-your-saves) and add `--save-dir` with the right folder.
 
 [Steam Deck](install-deck.md) · [Windows](install-pc.md) · [Report a problem](alpha-testers.md) · [README](../README.md)
