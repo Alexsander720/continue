@@ -21,6 +21,7 @@ from reader_sandbox import validate_card
 MAX_SPEC = 64 * 1024
 MAX_SAVE = 16 * 1024 * 1024
 MAX_REGEX_TEXT = 256 * 1024
+TREES = ('json', 'gvas', 'msgpack')
 LANGS = {'en', 'ru', 'uk', 'de', 'es', 'pt-br', 'zh-cn'}
 ROOTS = {'documents', 'appdata', 'localappdata', 'locallow', 'saved_games', 'linux_data', 'linux_config', 'proton', 'remote'}
 
@@ -258,12 +259,55 @@ def _validate_slot_pattern(value):
     return value
 
 
+def _path_parts(path, fmt='json'):
+    separator = '/' if fmt == 'xml' else '.'
+    parts = path.split(separator) if isinstance(path, str) else []
+    if (not isinstance(path, str) or len(path) > 256 or not 1 <= len(parts) <= 32
+            or any(
+                not (
+                    re.fullmatch(r'@[A-Za-z0-9_:-]+', p)
+                    if (fmt == 'xml' and idx > 0 and idx == len(parts) - 1 and p.startswith('@'))
+                    else re.fullmatch(r'[A-Za-z0-9_:-]+', p)
+                )
+                for idx, p in enumerate(parts)
+            )):
+        raise ValueError('invalid extraction path')
+    return parts
+
+
+def _count_rule(rule, fmt):
+    """``true`` counts every entry; an object narrows it down by key prefix and by one value inside the entry."""
+    if fmt not in TREES:
+        raise ValueError('count needs json, gvas or msgpack')
+    if rule is True:
+        return
+    if not isinstance(rule, dict) or not rule or set(rule) - {'key_prefix', 'field', 'is'}:
+        raise ValueError('invalid count')
+    prefix = rule.get('key_prefix', 'x')
+    if not isinstance(prefix, str) or not 1 <= len(prefix) <= 128:
+        raise ValueError('invalid count key_prefix')
+    if 'field' in rule:
+        _path_parts(rule['field'])
+        if 'is' not in rule:
+            raise ValueError('count field needs is')
+    if 'is' in rule and (type(rule['is']) not in (str, int, float, bool) or len(str(rule['is'])) > 128):
+        raise ValueError('invalid count is')
+
+
+def _credit(value, limit):
+    if not isinstance(value, str) or not 1 <= len(value.strip()) <= limit or not value.isprintable():
+        raise ValueError('invalid name or author')
+
+
 def _schema(spec):
     if not isinstance(spec, dict) or set(spec) - {
         'version', 'format', 'root', 'path', 'place', 'objective', 'facts',
-        'slot_pattern', 'account_dir_wildcard',
+        'slot_pattern', 'account_dir_wildcard', 'name', 'author',
     }:
         raise ValueError('invalid definition')
+    for key, limit in (('name', 120), ('author', 60)):
+        if key in spec:
+            _credit(spec[key], limit)
     if type(spec.get('version')) is not int or spec['version'] != 1 or spec.get('format') not in (
         'json', 'ini', 'xml', 'regex', 'gvas', 'sqlite', 'msgpack'
     ):
@@ -286,7 +330,7 @@ def _schema(spec):
     for field, fact in [(spec.get('place'), False), (spec.get('objective'), False)] + [(f, True) for f in facts]:
         if field is None and not fact:
             continue
-        allowed = {'path', 'pattern', 'map', 'prefix', 'suffix'} | ({'id', 'label'} if fact else set())
+        allowed = {'path', 'pattern', 'map', 'prefix', 'suffix'} | ({'id', 'label', 'count'} if fact else set())
         if not isinstance(field, dict) or set(field) - allowed:
             raise ValueError('invalid field')
         if fact:
@@ -305,29 +349,31 @@ def _schema(spec):
                 raise ValueError('invalid map key')
             _text(value)
         if spec['format'] == 'regex':
-            if 'path' in field:
+            if 'path' in field or 'count' in field:
                 raise ValueError('regex uses pattern')
             _regex_graph(field.get('pattern'))
         else:
             path = field.get('path')
-            separator = '/' if spec['format'] == 'xml' else '.'
-            path_parts = path.split(separator) if isinstance(path, str) else []
-            if ('pattern' in field or not isinstance(path, str) or len(path) > 256
-                    or not 1 <= len(path_parts) <= 32
-                    or any(
-                        not (
-                            re.fullmatch(r'@[A-Za-z0-9_:-]+', p)
-                            if (spec['format'] == 'xml' and idx > 0 and idx == len(path_parts) - 1 and p.startswith('@'))
-                            else re.fullmatch(r'[A-Za-z0-9_:-]+', p)
-                        )
-                        for idx, p in enumerate(path_parts)
-                    )):
-                raise ValueError('invalid extraction path')
+            if 'pattern' in field:
+                raise ValueError('only regex uses pattern')
+            if 'count' in field:
+                _count_rule(field['count'], spec['format'])
+            if not ('count' in field and path == '$'):   # the whole document can only be counted
+                _path_parts(path, spec['format'])
             if spec['format'] in ('ini', 'sqlite') and len(path.split('.')) != 2:
                 raise ValueError('ini/sqlite needs section.key or table.column')
             if spec['format'] == 'sqlite' and any(not re.fullmatch(r'[A-Za-z0-9_]+', p) for p in path.split('.')):
                 raise ValueError('invalid sqlite identifier')
     return parts
+
+
+def check_shared(spec):
+    """A definition for everyone: valid, small enough, and says which game it is for and who made it."""
+    _schema(spec)
+    if 'name' not in spec or 'author' not in spec:
+        raise ValueError('a shared definition needs name and author')
+    if len(json.dumps(spec, ensure_ascii=False).encode('utf-8')) > MAX_SPEC:
+        raise ValueError('definition too large')
 
 
 def _regex_graph(pattern):
@@ -617,6 +663,67 @@ def _read_sqlite_fields(content, paths, source_path=None):
     return values
 
 
+def _walk(node, parts):
+    """Follow a dotted path; -1 is the last entry of a list.
+
+    A key that has dots of its own is tried after the plain reading of the path.
+    """
+    if not parts:
+        return node
+    head = parts[0]
+    index = int(head) if re.fullmatch(r'-?[0-9]{1,9}', head) else None
+    if isinstance(node, list) and index is not None:
+        return _walk(node[index], parts[1:])
+    if not isinstance(node, dict):
+        raise KeyError(head)
+    for size in range(1, len(parts) + 1):
+        key = '.'.join(parts[:size])
+        if key not in node:
+            if size > 1 or index is None or index not in node:
+                continue
+            key = index
+        try:
+            return _walk(node[key], parts[size:])
+        except (KeyError, IndexError):
+            continue
+    raise KeyError(head)
+
+
+def _same(value, wanted):
+    if type(value) in (int, float) and type(wanted) in (int, float):
+        return value == wanted
+    return type(value) in (str, int, float, bool) and _plain(value) == _plain(wanted)
+
+
+def _plain(value):
+    return str(value).lower() if type(value) is bool else str(value)
+
+
+def _count(node, rule):
+    """How many entries of a list or an object match; None when there is nothing to count in."""
+    if isinstance(node, dict):
+        entries = node.items()
+    elif isinstance(node, list):
+        entries = ((None, item) for item in node)
+    else:
+        return None
+    if rule is True:
+        return len(node)
+    prefix, field = rule.get('key_prefix'), rule.get('field')
+    total = 0
+    for key, item in entries:
+        if prefix is not None and not (isinstance(key, str) and key.startswith(prefix)):
+            continue
+        if 'is' in rule:
+            try:
+                if not _same(_walk(item, field.split('.')) if field else item, rule['is']):
+                    continue
+            except (KeyError, IndexError):
+                continue
+        total += 1
+    return total
+
+
 def _card(spec, content, source, observed):
     fmt = spec['format']
     was_compressed = content.startswith(b'\x1f\x8b') or (
@@ -687,27 +794,23 @@ def _card(spec, content, source, observed):
             elif fmt in ('xml', 'sqlite'):
                 raw = parsed.get(path)
             else:
-                raw = parsed
-                for part in path.split('.'):
-                    if isinstance(raw, list) and part.isascii() and part.isdigit():
-                        raw = raw[int(part)]
-                    elif isinstance(raw, dict) and part not in raw and part.isascii() and part.isdigit() and int(part) in raw:
-                        raw = raw[int(part)]
-                    else:
-                        raw = raw[part]
+                raw = parsed if path == '$' else _walk(parsed, path.split('.'))
+                if 'count' in field:
+                    raw = _count(raw, field['count'])
         except (KeyError, IndexError, TypeError, ValueError):
             return None
         if raw is None or type(raw) not in (str, int, float, bool):
             return None
         if type(raw) is float and (raw != raw or abs(raw) >= 1e18):
             return None
-        raw = str(raw)
+        plain, raw = _plain(raw), str(raw)
         if len(raw) > 512:
             return None
         if 'map' in field:
-            if raw not in field['map']:
+            key = raw if raw in field['map'] else plain   # JSON true is "true" in a map, as in the save itself
+            if key not in field['map']:
                 return None  # unmapped enums are unknown, not invented labels
-            raw = _text(field['map'][raw])
+            raw = _text(field['map'][key])
         return _text(field.get('prefix', '')) + raw + _text(field.get('suffix', ''))
 
     facts = []
@@ -794,24 +897,36 @@ def _expand_slot_files(target_path, slot_pattern):
     return ordered
 
 
+def _definition(appid, data_dir):
+    """(definition, where it came from). The player's own file wins, even over a newer one from the shared list."""
+    try:
+        content, _ = _read_file(Path(data_dir) / 'community_readers' / (appid + '.json'), MAX_SPEC)
+        return json.loads(content.decode('utf-8-sig')), 'file'
+    except FileNotFoundError:
+        import community_catalog
+        return community_catalog.entry(appid, data_dir), 'list'
+
+
+def about(appid, data_dir):
+    """Who made the community definition in use for this game and where it came from; None when there is none."""
+    try:
+        spec, origin = _definition(app_id(appid), data_dir)
+        _schema(spec)
+        return {'source': origin, 'author': spec.get('author')}
+    except (OSError, ValueError, TypeError, RecursionError, re.error):
+        return None
+
+
 def has_reader(appid, data_dir):
     """An installed, schema-valid definition establishes support without a save."""
-    try:
-        definition = Path(data_dir) / 'community_readers' / (app_id(appid) + '.json')
-        content, _ = _read_file(definition, MAX_SPEC)
-        _schema(json.loads(content.decode('utf-8-sig')))
-        return True
-    except (OSError, ValueError, TypeError, RecursionError, re.error):
-        return False
+    return about(appid, data_dir) is not None
 
 
 def read(appid, data_dir):
     """Return a validated raw save card or None; never run definition-supplied code."""
     try:
         appid = app_id(appid)
-        definition = Path(data_dir) / 'community_readers' / (appid + '.json')
-        content, _ = _read_file(definition, MAX_SPEC)
-        spec = json.loads(content.decode('utf-8-sig'))
+        spec, _ = _definition(appid, data_dir)
         parts = _schema(spec)
         acct_wc = bool(spec.get('account_dir_wildcard'))
         slot_pat = spec.get('slot_pattern')

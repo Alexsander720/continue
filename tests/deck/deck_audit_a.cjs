@@ -121,7 +121,7 @@ async function cacheFeedback() {
     const calls = [];
     const c = context({useViewing:() => null, viewing:null, IS_LINUX:true, otherTabMaster:() => false, otherBrightnessBar:() => false,
       NowPlaying:noop, GameBgPicker:noop, NoteEditor:noop, CollectSaveBundle:noop, CardLayoutEditor:noop,
-      NonSteamAndCommunityControls:noop, UpdateRow:noop, StartupMovieToggle:noop, ProfileSyncControls:noop,
+      NonSteamAndCommunityControls:noop, CommunityCatalogControls:noop, UpdateRow:noop, StartupMovieToggle:noop, ProfileSyncControls:noop,
       TrophySettingsControls:noop, DeckMusicSection:noop, TekkenWavuSettings:noop, applyHomeLiveSetting:noop,
       homeLiveRefresh:() => calls.push('refresh'), call:async m => {
         if (m === 'clear_media_cache') { if (!result) throw Error('fixture'); return result; }

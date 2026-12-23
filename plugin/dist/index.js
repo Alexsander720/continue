@@ -1188,6 +1188,13 @@ Object.assign(I18N["de"], {non_steam_link_title:"Non-Steam- & Emulator-Verknüpf
 Object.assign(I18N["es"], {non_steam_link_title:"Vínculo Non-Steam y emulador",non_steam_emu_label:"Emulador",non_steam_emu_auto:"Auto / lector integrado",non_steam_emu_custom:"Emulador personalizado",non_steam_custom_dirs_label:"Carpeta de guardados (ruta absoluta)",non_steam_custom_add_btn:"Añadir carpeta",non_steam_custom_clear_btn:"Limpiar carpetas",non_steam_custom_dirs_empty:"Sin carpetas personalizadas",non_steam_custom_dirs_err:"La carpeta debe existir y ser ruta absoluta",non_steam_custom_dirs_limit:"Límite de carpetas alcanzado (máx. 16)",non_steam_custom_added_msg:"Carpeta de guardados añadida",non_steam_custom_cleared_msg:"Carpetas personalizadas borradas",non_steam_tid_label:"TitleID / código (opcional)",non_steam_ra_label:"ID de juego RetroAchievements (opcional)",non_steam_save_btn:"Guardar vínculo",non_steam_clear_btn:"Borrar vínculo",non_steam_saved_msg:"Vínculo actualizado",non_steam_err_msg:"Comprueba el TitleID o Game ID",community_import_btn:"Importar lector JSON comunitario",community_import_ok:"¡Lector comunitario instalado!",community_import_none:"Coloca <appid>.json en Descargas primero."});
 Object.assign(I18N["pt-br"], {non_steam_link_title:"Vínculo Non-Steam e emulador",non_steam_emu_label:"Emulador",non_steam_emu_auto:"Auto / leitor integrado",non_steam_emu_custom:"Emulador personalizado",non_steam_custom_dirs_label:"Pasta de saves (caminho absoluto)",non_steam_custom_add_btn:"Adicionar pasta",non_steam_custom_clear_btn:"Limpar pastas",non_steam_custom_dirs_empty:"Nenhuma pasta personalizada",non_steam_custom_dirs_err:"A pasta precisa existir e ser caminho absoluto",non_steam_custom_dirs_limit:"Limite de pastas atingido (máx. 16)",non_steam_custom_added_msg:"Pasta de saves adicionada",non_steam_custom_cleared_msg:"Pastas personalizadas limpas",non_steam_tid_label:"TitleID / código (opcional)",non_steam_ra_label:"ID do jogo RetroAchievements (opcional)",non_steam_save_btn:"Salvar vínculo",non_steam_clear_btn:"Limpar vínculo",non_steam_saved_msg:"Vínculo atualizado",non_steam_err_msg:"Verifique o TitleID ou Game ID",community_import_btn:"Importar leitor JSON da comunidade",community_import_ok:"Leitor da comunidade instalado!",community_import_none:"Coloque <appid>.json em Downloads primeiro."});
 Object.assign(I18N["zh-cn"], {non_steam_link_title:"非 Steam 与模拟器关联",non_steam_emu_label:"模拟器",non_steam_emu_auto:"自动 / 内置解析器",non_steam_emu_custom:"自定义模拟器",non_steam_custom_dirs_label:"存档目录（绝对路径）",non_steam_custom_add_btn:"添加存档目录",non_steam_custom_clear_btn:"清空自定义目录",non_steam_custom_dirs_empty:"尚未配置自定义存档目录",non_steam_custom_dirs_err:"目录必须存在且为绝对路径",non_steam_custom_dirs_limit:"目录数量已达上限（最多 16 个）",non_steam_custom_added_msg:"存档目录已添加",non_steam_custom_cleared_msg:"已清空自定义存档目录",non_steam_tid_label:"TitleID / 编号（可选）",non_steam_ra_label:"RetroAchievements 游戏 ID（可选）",non_steam_save_btn:"保存关联",non_steam_clear_btn:"清除关联",non_steam_saved_msg:"游戏关联已更新",non_steam_err_msg:"请检查 TitleID 或游戏 ID",community_import_btn:"导入社区 JSON 解析器",community_import_ok:"社区解析器已安装！",community_import_none:"请先将 <appid>.json 放入下载目录。"});
+Object.assign(I18N["en"], {"catalog_title": "Games added by the community", "catalog_desc": "Cards for more games, described by other players. Continue? downloads one list from its GitHub page and checks it for changes once a week. Nothing about you is sent.", "catalog_checking": "Getting the list…", "catalog_state": "Games in the list: {0}. Checked: {1}.", "catalog_empty": "The list is empty so far.", "catalog_failed": "Could not get the list. Try again later.", "catalog_kept": "Could not check for changes. The saved list still works, games: {0}.", "catalog_now": "Check now", "community_by": "Support for this game comes from the community, author: {0}"});
+Object.assign(I18N["ru"], {"catalog_title": "Поддержка игр от сообщества", "catalog_desc": "Карточки для игр, которые описали другие игроки. Continue? скачивает один список со своей страницы на GitHub и раз в неделю проверяет, не изменился ли он. О тебе ничего не отправляется.", "catalog_checking": "Получаю список…", "catalog_state": "Игр в списке: {0}. Проверено {1}.", "catalog_empty": "В списке пока нет игр.", "catalog_failed": "Не удалось получить список. Попробуй позже.", "catalog_kept": "Не удалось проверить обновления. Работает сохранённый список, игр: {0}.", "catalog_now": "Проверить сейчас", "community_by": "Поддержка этой игры от сообщества, автор: {0}"});
+Object.assign(I18N["uk"], {"catalog_title": "Підтримка ігор від спільноти", "catalog_desc": "Картки для ігор, які описали інші гравці. Continue? завантажує один список зі своєї сторінки на GitHub і раз на тиждень перевіряє, чи він не змінився. Про тебе нічого не надсилається.", "catalog_checking": "Отримую список…", "catalog_state": "Ігор у списку: {0}. Перевірено {1}.", "catalog_empty": "У списку поки немає ігор.", "catalog_failed": "Не вдалося отримати список. Спробуй пізніше.", "catalog_kept": "Не вдалося перевірити оновлення. Працює збережений список, ігор: {0}.", "catalog_now": "Перевірити зараз", "community_by": "Підтримка цієї гри від спільноти, автор: {0}"});
+Object.assign(I18N["de"], {"catalog_title": "Spiele aus der Community", "catalog_desc": "Karten für weitere Spiele, beschrieben von anderen Spielern. Continue? lädt eine Liste von seiner GitHub-Seite und prüft sie einmal pro Woche auf Änderungen. Über dich wird nichts gesendet.", "catalog_checking": "Liste wird geladen…", "catalog_state": "Spiele in der Liste: {0}. Geprüft: {1}.", "catalog_empty": "Die Liste ist noch leer.", "catalog_failed": "Liste konnte nicht geladen werden. Versuche es später erneut.", "catalog_kept": "Änderungen konnten nicht geprüft werden. Die gespeicherte Liste funktioniert weiter, Spiele: {0}.", "catalog_now": "Jetzt prüfen", "community_by": "Unterstützung für dieses Spiel aus der Community, Autor: {0}"});
+Object.assign(I18N["es"], {"catalog_title": "Juegos añadidos por la comunidad", "catalog_desc": "Tarjetas para más juegos, descritas por otros jugadores. Continue? descarga una lista de su página de GitHub y comprueba los cambios una vez por semana. No se envía nada sobre ti.", "catalog_checking": "Obteniendo la lista…", "catalog_state": "Juegos en la lista: {0}. Comprobado: {1}.", "catalog_empty": "La lista todavía está vacía.", "catalog_failed": "No se pudo obtener la lista. Inténtalo más tarde.", "catalog_kept": "No se pudieron comprobar los cambios. La lista guardada sigue funcionando, juegos: {0}.", "catalog_now": "Comprobar ahora", "community_by": "Compatibilidad con este juego creada por la comunidad, autor: {0}"});
+Object.assign(I18N["pt-br"], {"catalog_title": "Jogos adicionados pela comunidade", "catalog_desc": "Cartões para mais jogos, descritos por outros jogadores. O Continue? baixa uma lista da sua página no GitHub e verifica mudanças uma vez por semana. Nada sobre você é enviado.", "catalog_checking": "Obtendo a lista…", "catalog_state": "Jogos na lista: {0}. Verificado: {1}.", "catalog_empty": "A lista ainda está vazia.", "catalog_failed": "Não foi possível obter a lista. Tente mais tarde.", "catalog_kept": "Não foi possível verificar mudanças. A lista salva continua funcionando, jogos: {0}.", "catalog_now": "Verificar agora", "community_by": "Suporte a este jogo criado pela comunidade, autor: {0}"});
+Object.assign(I18N["zh-cn"], {"catalog_title": "社区添加的游戏", "catalog_desc": "为更多游戏显示卡片，内容由其他玩家提供。Continue? 会从其 GitHub 页面下载一份列表，并每周检查一次更新。不会发送任何关于你的信息。", "catalog_checking": "正在获取列表…", "catalog_state": "列表中的游戏：{0}。检查时间：{1}。", "catalog_empty": "列表目前是空的。", "catalog_failed": "无法获取列表，请稍后重试。", "catalog_kept": "无法检查更新。已保存的列表仍可使用，游戏数：{0}。", "catalog_now": "立即检查", "community_by": "此游戏由社区提供支持，作者：{0}"});
 Object.assign(I18N["en"], {settings_save_error:"Could not save setting. Try again."});
 Object.assign(I18N["ru"], {settings_save_error:"Не удалось сохранить настройку. Попробуй ещё раз."});
 Object.assign(I18N["uk"], {settings_save_error:"Не вдалося зберегти налаштування. Спробуй ще раз."});
@@ -2558,6 +2565,46 @@ const NON_STEAM_EMU_OPTIONS = [
   { data: "retroarch", label: "RetroArch" },
   { data: "custom", labelKey: "non_steam_emu_custom" },
 ];
+// Games described by other players: one shared list from the project's GitHub page, off until the player turns it on.
+function useCommunityCatalog(settings, update) {
+  const [state, setState] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const mounted = useRef(true);
+  const on = settings?.community_catalog === true;
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useEffect(() => {
+    if (!on) { setState(null); return; }
+    let cancelled = false;
+    // A check that has just finished knows more than this first look, whichever answer comes first.
+    call("get_community_catalog").then(r => { if (!cancelled) setState(old => old && (old.checked || 0) >= (r?.checked || 0) ? old : r); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [on]);
+  const showCard = () => sourceListeners.forEach(f => { try { f(viewing?.appid); } catch {} });
+  const check = async () => {
+    setBusy(true);
+    let next = null;
+    try { next = await call("refresh_community_catalog"); } catch {}
+    if (mounted.current) { setState(old => next || { ...old, error: "network" }); setBusy(false); }
+    showCard();
+  };
+  const change = async value => {
+    if (busy || await update("community_catalog", value) === false) return;
+    if (value) await check(); else showCard();
+  };
+  const games = state?.games || 0;
+  const text = !on ? "" : busy ? t("catalog_checking") : !state ? ""
+    : state.error ? (games ? t("catalog_kept", games) : t("catalog_failed"))
+    : !state.checked ? "" : games ? t("catalog_state", games, dateRu(state.checked)) : t("catalog_empty");
+  return { on, busy, failed: !busy && !!state?.error, text, change, check };
+}
+function CommunityCatalogControls({ settings, update }) {
+  useLanguage();
+  const list = useCommunityCatalog(settings, update);
+  return h(React.Fragment, null,
+    h(DFL.ToggleField, { label: t("catalog_title"), description: t("catalog_desc"), checked: list.on, disabled: list.busy, onChange: list.change }),
+    list.text ? h("div", { role: list.failed ? "alert" : "status", style: { fontSize: "12px", lineHeight: "1.4", margin: "4px 0 8px", color: list.failed ? "#f0a890" : "#b8c2cc" } }, list.text) : null,
+    list.on ? h(DFL.ButtonItem, { layout: "below", disabled: list.busy, onClick: list.check }, t("catalog_now")) : null);
+}
 function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
   useLanguage();
   const aid = Number(appid);
@@ -2569,6 +2616,7 @@ function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
   const [raId, setRaId] = useState("");
   const [customDir, setCustomDir] = useState("");
   const [customNames, setCustomNames] = useState([]);
+  const [author, setAuthor] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [isErr, setIsErr] = useState(false);
@@ -2593,6 +2641,18 @@ function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [aid, isNonSteam, name, validAid]);
+  useEffect(() => {
+    let cancelled = false;
+    setAuthor("");
+    if (!validAid) return;
+    const look = id => {
+      if (id != null && Number(id) !== aid) return;
+      call("get_community_catalog", aid).then(r => { if (!cancelled) setAuthor(String(r?.reader?.author || "")); }).catch(() => {});
+    };
+    look();
+    sourceListeners.add(look);
+    return () => { cancelled = true; sourceListeners.delete(look); };
+  }, [aid, validAid]);
   useEffect(() => {
     if (!open || emu !== "custom") return;
     let cancelled = false;
@@ -2723,6 +2783,7 @@ function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
     onChange: e => setVal(typeof e === "string" ? e : e?.target?.value || ""),
   });
   return h("div", { className: "gh-nonsteam-controls", style: { padding: pcStyle ? "10px 0" : "4px 0" } },
+    author ? h("div", { style: { fontSize: "12px", lineHeight: "1.4", marginBottom: "6px", color: "#b8c2cc" } }, t("community_by", author)) : null,
     h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: importReader }, t("community_import_btn")),
     h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: () => setOpen(o => !o) }, t("non_steam_link_title")),
     open ? h("div", { style: { marginTop: "6px" } },
@@ -5169,6 +5230,7 @@ function QamContent() {
         toggle("home_installed_first", "installed_first", !!s.home_installed_first),
         toggle("sfw_mode", "sfw_mode", s.sfw_mode === true),
         toggle("universal_steam_facts", "universal_facts_toggle", s.universal_steam_facts !== false),
+        row(h(CommunityCatalogControls, { settings: s, update: upd })),
         IS_LINUX ? toggle("pdb_button", "pdb_page", s.pdb_button !== false, { description: t("pdb_page_desc") }) : null,
         IS_LINUX ? toggle("pdb_tiles", "pdb_tiles", s.pdb_tiles !== false, { description: t("pdb_tiles_desc") }) : null) : null,
       message("look")),

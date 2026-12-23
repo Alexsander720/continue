@@ -545,17 +545,21 @@ def extract_title_id(text: str, emulator: Optional[str] = None) -> Optional[str]
     return None
 
 
-def match_builtin_reader_appid(name: str, known_appids: Optional[set[int] | frozenset[int]] = None) -> Optional[int]:
-    """Match a Non-Steam game name to a built-in Continue? save reader AppID."""
+def match_title(name: str, table: dict[str, int]) -> Optional[int]:
+    """AppID for a game title from a table of normalized titles; store and edition tags are ignored."""
     norm = normalize_title(name)
     if not norm:
         return None
-    candidate = BUILTIN_TITLE_TO_APPID.get(norm)
-    if candidate is None:
-        # Strip trailing edition/store tags like "(Epic)", "[GOG]", "PC", "Non-Steam"
-        stripped = re.sub(r"\b(?:epic|gog|heroic|lutris|non\s*steam|pc|edition|goty|remastered)\b", " ", norm)
-        stripped = " ".join(stripped.split())
-        candidate = BUILTIN_TITLE_TO_APPID.get(stripped)
+    if norm in table:
+        return table[norm]
+    # Strip trailing edition/store tags like "(Epic)", "[GOG]", "PC", "Non-Steam"
+    stripped = re.sub(r"\b(?:epic|gog|heroic|lutris|non\s*steam|pc|edition|goty|remastered)\b", " ", norm)
+    return table.get(" ".join(stripped.split()))
+
+
+def match_builtin_reader_appid(name: str, known_appids: Optional[set[int] | frozenset[int]] = None) -> Optional[int]:
+    """Match a Non-Steam game name to a built-in Continue? save reader AppID."""
+    candidate = match_title(name, BUILTIN_TITLE_TO_APPID)
     if candidate is None:
         return None
     if known_appids is not None and candidate not in known_appids:

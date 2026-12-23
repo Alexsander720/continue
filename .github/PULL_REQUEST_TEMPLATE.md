@@ -5,6 +5,7 @@
 ## PR Type
 
 - [ ] Game reader (`games/<slug>/`) — see [docs/add-a-game.md](https://github.com/Alexsander720/continue/blob/main/docs/add-a-game.md)
+- [ ] Game for the community list (`community_readers/<appid>.json`) — see [community_readers/README.md](https://github.com/Alexsander720/continue/blob/main/community_readers/README.md)
 - [ ] Bugfix / UI / runtime (`plugin/`, `pc/`, `site/`)
 - [ ] Documentation / translation / tooling
 
@@ -21,6 +22,14 @@
   - `python tools/gate/check_cards.py <slug>`
   - `python tools/gate/check_cards.py --allow-missing-stages <slug>`
   - `python tools/scan_private.py`
+
+## Community List Checklist
+
+<!-- Skip this section if your PR does not touch community_readers/. -->
+
+- [ ] `name` is the exact Steam title, `author` is the name you want shown
+- [ ] Every field was compared with the game at two or more moments of one playthrough (describe them below)
+- [ ] No save files, account numbers or user names; ran `python tools/build_community_catalog.py` and committed `catalog-v1.json`
 
 ## Bugfix / UI / Docs PR Checklist
 

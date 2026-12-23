@@ -1,6 +1,10 @@
 # Community JSON save readers
 
-Add a local reader without installing Python code or waiting for a release. Put a UTF-8 definition named `<appid>.json` in **`<data_dir>/community_readers/`**, alongside Continue?'s other runtime data. On PC, `data_dir` is the install's `data` directory; on Deck, it is Decky's runtime data directory for Continue. Create `community_readers` yourself if needed. Reopen the game page after editing a definition.
+Add a game with one JSON file: no Python code, no waiting for a release. Keep it on your own machine, or [share it](#share-a-definition-with-everyone) so that everyone who switches on **Games added by the community** gets it.
+
+Put a UTF-8 definition named `<appid>.json` in **`<data_dir>/community_readers/`**, alongside Continue?'s other runtime data. On PC, `data_dir` is the install's `data` directory; on Deck, it is Decky's runtime data directory for Continue. Create `community_readers` yourself if needed. Reopen the game page after editing a definition.
+
+When a game has more than one source, the order is: built-in reader, your own file, the shared list. A mistake in your own file shows no card instead of silently falling back to the list, so you see that it needs fixing.
 
 The appid must contain ASCII digits only, with no leading zero, in the range 1–4294967295. Built-in readers always take precedence, even if their save is missing or their reader fails. Community definitions cannot replace them. Invalid definitions or missing/unsupported saves produce no community card.
 
@@ -52,12 +56,17 @@ The cards show `Forest` and `Level: 7`, or `Reach the village` and `Chapter: 2`.
 
 ## Format and bounds
 
-The only top-level keys are `version` (currently `1`), `format`, `root`, `path`, optional `slot_pattern`, optional `account_dir_wildcard`, optional `place`, optional `objective`, and optional `facts` (up to 32). Unknown keys are rejected. `place` and `objective` are extraction objects; each fact additionally requires a unique English `id` (`a-z`, digits and underscores; starts with a letter, up to 64 characters) and `label`.
+The only top-level keys are `version` (currently `1`), `format`, `root`, `path`, optional `slot_pattern`, optional `account_dir_wildcard`, optional `place`, optional `objective`, optional `facts` (up to 32), and optional `name` (the game, up to 120 characters) and `author` (you, up to 60 characters). The last two are required for the shared list. Unknown keys are rejected. `place` and `objective` are extraction objects; each fact additionally requires a unique English `id` (`a-z`, digits and underscores; starts with a letter, up to 64 characters) and `label`.
 
 - **`slot_pattern`** (optional string, e.g. `"SaveSlot*.sav"`): single-directory filename glob with exactly one `*` (only `[A-Za-z0-9_.-*]`, max 256 scanned files, symlinks rejected). When set, Continue? automatically selects the newest matching slot file in `path`'s parent directory instead of locking onto one slot number.
 - **`account_dir_wildcard`** (optional boolean): when `true`, a single literal `YOUR_STEAM_ID` segment in `path` dynamically resolves against numeric-only (`[0-9]{1,20}`) user directories (max 64, symlinks rejected, newest first) so shared readers work for every Steam user without editing paths.
 
-Each extraction object contains `path` (or `pattern` for regex), and may contain `map`, `prefix`, and `suffix`. JSON, GVAS, and MessagePack paths use dotted keys and zero-based list indexes, for example `slots.0.chapter`. INI paths use `section.key` (headerless files fall back to `root.key`; interpolation is disabled). SQLite paths use `table.column` (strictly read-only `mode=ro`). XML paths include the document root and use `/`, with optional leaf attributes (`save/player/@level`), without XPath expressions or wildcards. Missing paths and non-scalar values are omitted. A `map` uses string keys, including for numeric source values, and omits unknown enum values. Prefix and suffix concatenate directly with the mapped/extracted value.
+Each extraction object contains `path` (or `pattern` for regex), and may contain `map`, `prefix`, and `suffix`. JSON, GVAS, and MessagePack paths use dotted keys and zero-based list indexes, for example `slots.0.chapter`; `-1` is the last entry of a list, and a key that itself contains dots is found as well. INI paths use `section.key` (headerless files fall back to `root.key`; interpolation is disabled). SQLite paths use `table.column` (strictly read-only `mode=ro`). XML paths include the document root and use `/`, with optional leaf attributes (`save/player/@level`), without XPath expressions or wildcards. Missing paths and non-scalar values are omitted. A `map` uses string keys, including for numeric source values (`"3"`) and booleans (`"true"`), and omits unknown enum values. Prefix and suffix concatenate directly with the mapped/extracted value.
+
+A fact in a JSON, GVAS or MessagePack save can count entries instead of showing one value. `"count": true` counts everything in the list or object at `path`. An object narrows it down: `key_prefix` counts keys that start with a text, `is` compares the entry, and `field` compares one value inside each entry. `"path": "$"` stands for the whole document and works only together with `count`.
+
+- `{"id": "chapters", "label": "Chapters finished", "path": "chapters", "count": {"field": "state", "is": "Finished"}}`
+- `{"id": "side_stories", "label": "Side stories", "path": "$", "count": {"key_prefix": "SideContent.Complete.", "is": "true"}}`
 
 Labels, mapped values, prefixes and suffixes accept either a string or a language dictionary with required `en` fallback and optional `ru`, `uk`, `de`, `es`, `pt-br`, `zh-cn` entries. Each text is limited to 512 characters. The current Continue? language is selected automatically.
 
@@ -70,6 +79,7 @@ Labels, mapped values, prefixes and suffixes accept either a string or a languag
 | `documents` | User's `Documents`, also the game's Proton user `Documents` |
 | `appdata` | User's `AppData/Roaming`, also the game's Proton equivalent |
 | `localappdata` | User's `AppData/Local`, also the game's Proton equivalent |
+| `locallow` | User's `AppData/LocalLow` (most Unity games), also the game's Proton equivalent |
 | `saved_games` | User's `Saved Games`, also the game's Proton equivalent |
 | `linux_data` | User's `~/.local/share` |
 | `linux_config` | User's `~/.config` |
@@ -81,6 +91,17 @@ Paths are literal relative paths with `/` separators. Absolute paths, `..`, `.`,
 Definitions are limited to 64 KiB; saves to 16 MiB. Files are opened read-only and copied into a bounded memory buffer before parsing. Only regular files are accepted. Output goes through `reader_sandbox.validate_card()`. No save, game file or Steam file is modified; no game is launched. Bounded `gzip` and `zlib` streams are transparently decompressed (capped at 16 MiB); encrypted saves are unsupported — this format never decrypts or executes anything.
 
 Community declarations are not verified built-in readers: their values are not automatically marked `proven`. Verify field meanings against multiple saves, use names/totals from your own game files, and keep personal saves and copyrighted tables out of contributions. To contribute a verified Python reader, follow [Add a game](add-a-game.md).
+
+## Share a definition with everyone
+
+Shared definitions live in [`community_readers/`](../community_readers/README.md), one file per game. Continue? downloads them as a single list when the player switches on **Games added by the community** (Quick Access on the Deck, Library in PC Settings; off by default), checks for changes once a week, and names the author in that game's settings.
+
+- **Without Git:** open a [community reader issue](https://github.com/Alexsander720/continue/issues/new?template=community_reader.yml) and paste the JSON.
+- **With a pull request:** add `community_readers/<appid>.json`, run `python tools/build_community_catalog.py`, and commit both files.
+
+Before sharing, add `name` and `author`, and check every field against at least two saves from different moments of one playthrough: the value must change the way the game itself does. Games with a built-in reader are not accepted, neither are personal saves, account numbers in `path` (use `YOUR_STEAM_ID` with `account_dir_wildcard`), or names that the game does not use.
+
+The switch downloads one file from GitHub and sends nothing about you or your games. [What exactly happens](SECURITY.md#opt-in-list-of-community-definitions-community_catalogpy).
 
 ## SFW mode
 

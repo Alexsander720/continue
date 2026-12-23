@@ -229,6 +229,11 @@ async function resolvePcMediaJob(result,alive=()=>true,appid=null) {
   }
   return {ok:false,deferred:alive()?'timeout':'superseded'};
 }
+function PcCommunityCatalog({settings,update,toggle,button}) {
+  const list=useCommunityCatalog(settings,update);
+  return h(React.Fragment,null,toggle(t('catalog_title'),list.on,list.change,t('catalog_desc'),list.busy),
+    list.on?h('div',{className:'cps-row'},h('div',{className:'cps-label',role:list.failed?'alert':'status'},h('small',null,list.text)),button(t('catalog_now'),list.check,list.busy?{disabled:true}:{})):null);
+}
 function PcSettings({closeModal, initialSection='start', initialScope='global'}) {
   useLanguage(); useViewing();
   const appid = currentAppId();
@@ -306,6 +311,7 @@ function PcSettings({closeModal, initialSection='start', initialScope='global'})
     toggle(psText('tabs'),s.library_tabs===true,v=>update('library_tabs',v),psText('tabs_detail'),otherTabMaster()),
     toggle(psText('installed'),!!s.home_installed_first,v=>update('home_installed_first',v)),
     toggle(psText('universal_steam_facts'),s.universal_steam_facts!==false,v=>update('universal_steam_facts',v),psText('universal_steam_facts_detail')),
+    typeof useCommunityCatalog==='function'?h(PcCommunityCatalog,{settings:s,update,toggle,button:B}):null,
     toggle(psText('sfw_mode'),s.sfw_mode===true,v=>update('sfw_mode',v)),
     appid?toggle(psText('sfw_hide_game'),(s.sfw_hidden_appids||[]).some(id=>String(id)===String(appid)),v=>update('sfw_hidden_appids',v?[...new Set([...(s.sfw_hidden_appids||[]),appid])]:(s.sfw_hidden_appids||[]).filter(id=>String(id)!==String(appid)))):null,
     typeof ProfileSyncControls==='function'?h(ProfileSyncControls,{pcStyle:true}):null,

@@ -347,6 +347,25 @@ def test_starter_example_templates_all_valid_7lang_and_cli_validator(tmp_path):
             assert card.get('place'), f'{tpl.name} ({lang}) missing place: {card}'
 
 
+def test_validator_previews_a_save_that_sits_in_an_account_folder(tmp_path):
+    import subprocess
+    import sys
+
+    definition = tmp_path / '991236.json'
+    definition.write_text(json.dumps({
+        'version': 1, 'format': 'json', 'root': 'localappdata', 'path': 'Game/YOUR_STEAM_ID/save.json',
+        'account_dir_wildcard': True, 'place': {'path': 'area'},
+    }), encoding='utf-8')
+    sample = tmp_path / 'copy.json'
+    sample.write_text('{"area": "Harbour"}', encoding='utf-8')
+    proc = subprocess.run(
+        [sys.executable, '-B', str(ROOT / 'tools' / 'validate_community_reader.py'), str(definition), '--save', str(sample)],
+        capture_output=True, text=True, encoding='utf-8', timeout=60,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert json.loads(proc.stdout)['card']['place'] == 'Harbour'
+
+
 def test_inspect_save_cli_diffs_and_generates_validated_community_reader(tmp_path):
     import sqlite3
     import subprocess

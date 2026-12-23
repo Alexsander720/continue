@@ -19,7 +19,7 @@ const c={h,DFL,React:{Fragment:'fragment'},t:k=>k,useLanguage:noop,useViewing:()
   useState(v){const i=cursor++;if(!(i in slots))slots[i]=v;return [slots[i],x=>slots[i]=typeof x==='function'?x(slots[i]):x];},
   useRef(v){const i=cursor++;return slots[i]??={current:v};},useEffect(fn){const i=cursor++;if(!effects[i]){effects[i]=1;fn();}},
   call:async m=>m==='get_settings'?{...settings}:m==='clear_media_cache'?{ok:false}:m==='preview_tester_report'?{ok:false,error:'fixture'}:{standalone:true,deck_readers:[],save_games:1}};
-for(const n of ['NowPlaying','GameBgPicker','NoteEditor','CollectSaveBundle','CardLayoutEditor','NonSteamAndCommunityControls','UpdateRow','StartupMovieToggle','ProfileSyncControls','TrophySettingsControls','DeckMusicSection','TekkenWavuSettings','PanelFold','ReviewDialog'])c[n]=()=>null;
+for(const n of ['NowPlaying','GameBgPicker','NoteEditor','CollectSaveBundle','CardLayoutEditor','NonSteamAndCommunityControls','CommunityCatalogControls','UpdateRow','StartupMovieToggle','ProfileSyncControls','TrophySettingsControls','DeckMusicSection','TekkenWavuSettings','PanelFold','ReviewDialog'])c[n]=()=>null;
 vm.createContext(c);vm.runInContext(cut('function QamContent()','function HubIcon()'),c);
 const all=n=>!n||typeof n!=='object'?[]:[n,...n.children.flatMap(all)];
 const render=()=>{cursor=0;return c.QamContent();},tick=()=>new Promise(r=>setImmediate(r));

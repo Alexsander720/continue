@@ -799,7 +799,8 @@ class Backend:
               'export_profile', 'import_profile', 'export_profile_file', 'import_latest_profile',
               'lan_share_start', 'lan_share_status', 'lan_share_stop', 'lan_share_discover', 'lan_receive_profile',
               'get_non_steam_link', 'set_non_steam_link', 'get_custom_emu_roots', 'set_custom_emu_roots',
-              'get_trophies', 'set_ra_credentials', 'import_community_reader', 'import_scene_pack', 'remove_scene_pack',
+              'get_trophies', 'set_ra_credentials', 'import_community_reader', 'get_community_catalog', 'refresh_community_catalog',
+              'import_scene_pack', 'remove_scene_pack',
               'test_launch_curtain',
               'poll_trophy_toasts', 'test_trophy_toast',
               'refresh_tekken_wavu'}
@@ -1309,6 +1310,7 @@ class Backend:
         # and background media must not hold the settings ordering lock across I/O or network timeouts.
         independent = {
             'refresh_tekken_wavu', 'get_about', 'get_hltb', 'get_protondb',
+            'get_community_catalog', 'refresh_community_catalog',
             'check_update', 'refresh_media', 'set_media_context',
             'get_pc_media_status', 'media_job_status', 'get_resume_note',
             'get_resume_entry', 'set_resume_note', 'get_universal_facts',
@@ -1431,7 +1433,7 @@ class Backend:
 
 SLOW_BRIDGE_METHODS = frozenset({
     'get_about', 'get_hltb', 'get_protondb', 'refresh_media', 'install_ytdlp',
-    'check_update', 'apply_pc_update', 'refresh_tekken_wavu', 'music_search',
+    'check_update', 'apply_pc_update', 'refresh_tekken_wavu', 'refresh_community_catalog', 'music_search',
     'music_choose', 'sgdb_list', 'sgdb_image', 'collect_save_request_bundle',
     'preview_tester_report', 'export_profile', 'import_profile', 'import_scene_pack', 'remove_scene_pack',
     'lan_receive_profile', 'get_status', 'clear_media_cache',

@@ -58,6 +58,8 @@ def validate_definition(
             test_appid = appid_str if appid_str.isdigit() else "999999"
             (cr_dir / f"{test_appid}.json").write_bytes(raw)
             fake_root = td_path / "root"
+            if spec.get("account_dir_wildcard"):   # only a numeric folder counts as an account, as on a real PC
+                parts = ["1" if part == "YOUR_STEAM_ID" else part for part in parts]
             target_save = fake_root.joinpath(*parts)
             target_save.parent.mkdir(parents=True, exist_ok=True)
             target_save.write_bytes(sample_bytes)

@@ -1,0 +1,55 @@
+name: Add a game with a JSON reader
+description: Share a community reader definition so every player gets the game
+title: "Community reader: "
+labels: ["game-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for adding a game. The format is described in [Community JSON save readers](https://github.com/Alexsander720/continue/blob/main/docs/community-readers.md).
+        Please do not attach save files here.
+  - type: input
+    id: game
+    attributes:
+      label: Game and Steam appid
+      description: The appid is the number in the address of the game's Steam page.
+      placeholder: "Example Game, 999999"
+    validations:
+      required: true
+  - type: textarea
+    id: definition
+    attributes:
+      label: Definition
+      description: The whole JSON file, with `name` and `author`.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: proof
+    attributes:
+      label: Two moments you compared
+      description: What did the game show, and what did the card show, before and after you played on?
+      placeholder: |
+        1. Game: chapter 3, 41 of 90 notes. Card: chapter 3, 41 notes.
+        2. Game: chapter 4, 44 of 90 notes. Card: chapter 4, 44 notes.
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Where you tried it
+      options:
+        - Steam Deck or another Linux device
+        - Windows PC
+        - Both
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before sending
+      options:
+        - label: Names and totals come from the game itself.
+          required: true
+        - label: There are no account numbers, user names or other personal data in the definition.
+          required: true

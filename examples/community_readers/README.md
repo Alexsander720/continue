@@ -1,6 +1,6 @@
 # Starter Community JSON Readers
 
-Ready-to-adapt, 7-language declarative reader templates covering all 4 formats supported by [`community_readers.py`](../../plugin/py_modules/community_readers.py) (`json`, `ini`, `xml`, `regex`) — with zero Python code execution.
+Ready-to-adapt reader templates in seven languages for the four most common text formats (`json`, `ini`, `xml`, `regex`). [`community_readers.py`](../../plugin/py_modules/community_readers.py) also reads Unreal Engine `gvas`, `sqlite` and `msgpack`. A definition is data: no code from it is ever executed.
 
 | Template | Format | Save Root | Good starting point for |
 | --- | --- | --- | --- |
@@ -21,4 +21,4 @@ Ready-to-adapt, 7-language declarative reader templates covering all 4 formats s
 python tools/validate_community_reader.py path/to/<appid>.json --save path/to/copy_of_save
 ```
 
-See the full schema reference in [`docs/community-readers.md`](../../docs/community-readers.md).
+See the full schema reference in [`docs/community-readers.md`](../../docs/community-readers.md). When it works, [share it](../../community_readers/README.md) so other players get the game too.

@@ -172,6 +172,27 @@ triggers recovery to the previous installation. `.prev` supports explicit
 rollback after a successful update. Recovery still requires filesystem access
 and successful renames; it cannot guarantee repair after hardware failure.
 
+## Opt-in list of community definitions (`community_catalog.py`)
+
+The setting **Games added by the community** is off by default. While it is on, Continue? downloads
+one file, `community_readers/catalog-v1.json` from this repository, over HTTPS from
+`raw.githubusercontent.com`: right after switching it on, then once a week, and when
+"Check now" is pressed. The request carries no appid, game list, Steam identity or save
+data; GitHub sees the network address and the name `Continue`, as with any download.
+Redirects are refused, TLS certificates are checked, and the file is limited to 4 MiB
+and 5,000 games.
+
+The list is data, not code. Every entry goes through the same rules as a definition
+made by hand: fixed root folders, relative paths only, no links, read-only access,
+bounded regular expressions. An entry that breaks a rule is skipped, and an entry for a
+game with a built-in reader is never used. A definition can therefore show a wrong
+value, but it can neither run anything nor write or send anything. The list is reviewed
+through pull requests in this repository.
+
+A failed check keeps the previous copy. Switching the setting off deletes the copy, and
+the community cards disappear with it. Files that you put into `community_readers`
+yourself are not touched.
+
 ## How to verify / audit yourself
 
 Run from the repository root with the project's Python/test dependencies:

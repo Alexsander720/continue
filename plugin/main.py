@@ -47,14 +47,16 @@ DEFAULTS = {"hide_duplicate_playtime": False, "max_visible_facts": 0, "library_t
             "desktop_page": True, "desktop_video": True, "desktop_drive_filter": True, "desktop_drive": "",
             "desktop_tidy": False, "desktop_show_news": False, "desktop_show_dlc": False,
             "desktop_show_review": False, "desktop_show_community": False, "desktop_activity": "all",
-            "tekken_wavu_enabled": False, "tekken_id": "", "ra_enabled": False, "trophy_sound_enabled": False, "trophy_toast_enabled": True}
+            "tekken_wavu_enabled": False, "tekken_id": "", "ra_enabled": False, "trophy_sound_enabled": False, "trophy_toast_enabled": True,
+            "community_catalog": False}
 STANDALONE_DEFAULTS = {"library_tabs": False, "standalone": True, "preset": "light", "bg_source": "steam", "game_source": {},
                        "disk_limit_gb": 2, "youtube_consent": False, "recording_enabled": False,
                        "theme_music_consent": False, "home_music": False, "hub_music": False,
                        "home_installed_first": False, "hide_launch_notice": False, "music_provider": "auto",
                        "universal_steam_facts": True, "universal_screenshot": True,
                        "sfw_mode": False, "sfw_hidden_appids": [], "tekken_wavu_enabled": False, "tekken_id": "",
-                       "ra_enabled": False, "trophy_sound_enabled": False, "trophy_toast_enabled": True}
+                       "ra_enabled": False, "trophy_sound_enabled": False, "trophy_toast_enabled": True,
+                       "community_catalog": False}
 BG_MODES = ("auto", "trailer", "gameplay", "image", "steam")
 BG_SOURCES = ("steam", "youtube", "recording")
 
@@ -148,6 +150,9 @@ class Plugin:
         decky.logger.info("Continue?: reader sandbox %s", reader_sandbox.status())
         self._trophy_watcher = None
         self._sync_trophy_watcher(s)
+        if getattr(self, "_settings_read_err", None) is None and s.get("community_catalog") is not True:
+            import community_catalog
+            community_catalog.clear(DATA)   # the file is what readers look at: off must mean gone
 
     def _is_trophy_event_sfw_hidden(self, appid, event):
         if isinstance(event, dict) and event.get("source") == "test":
@@ -319,6 +324,7 @@ class Plugin:
         settings["tekken_wavu_enabled"] = settings.get("tekken_wavu_enabled") is True
         settings["tekken_id"] = tekken_wavu.normalize_polaris_id(settings.get("tekken_id")) or ""
         settings["ra_enabled"] = settings.get("ra_enabled") is True
+        settings["community_catalog"] = settings.get("community_catalog") is True
         settings["trophy_sound_enabled"] = settings.get("trophy_sound_enabled") is True
         settings["trophy_toast_enabled"] = settings.get("trophy_toast_enabled", True) is not False
         try:
@@ -411,6 +417,9 @@ class Plugin:
             sync_tw = getattr(self, "_sync_trophy_watcher", None)
             if callable(sync_tw):
                 sync_tw(s)
+        if wrote_ok and key == "community_catalog" and value is False:
+            import community_catalog
+            community_catalog.clear(DATA)
         return s
 
     @staticmethod
@@ -419,7 +428,7 @@ class Plugin:
             return False
         if key == "max_visible_facts":
             return type(value) is int and value in (0, 3, 5)
-        if key in ("hide_duplicate_playtime", "tekken_wavu_enabled", "ra_enabled", "trophy_sound_enabled", "trophy_toast_enabled"):
+        if key in ("hide_duplicate_playtime", "tekken_wavu_enabled", "ra_enabled", "trophy_sound_enabled", "trophy_toast_enabled", "community_catalog"):
             return type(value) is bool
         if key == "tekken_id":
             return (isinstance(value, str) and len(value) <= 24
@@ -1095,6 +1104,13 @@ class Plugin:
                     save_id = int(shortcut_info["matched_reader_appid"])
             except Exception:
                 shortcut_info = None
+        if settings.get("community_catalog") is True:
+            import community_catalog
+            if save_id not in deck_saves.READERS and shortcut_info and shortcut_info.get("is_non_steam") and not shortcut_info.get("emulator"):
+                save_id = community_catalog.match(shortcut_info.get("display_name"), DATA) or save_id
+                self._catalog_copies = {appid: save_id}   # whose definition reads the page that is open
+            if community_catalog.due(DATA):
+                self._refresh_catalog()   # in the background; this card never waits for the network
         local = await self._read_card_save(save_id)
         if local is None and shortcut_info and shortcut_info.get("emulator"):
             try:
@@ -1512,6 +1528,43 @@ class Plugin:
             )
         except Exception:
             return {"ok": False, "error": "invalid_spec"}
+
+    # ───── поддержка игр от сообщества: один общий список с GitHub, выключен по умолчанию ─────
+    def _refresh_catalog(self):
+        """One download at a time; whoever asks meanwhile waits for the same one."""
+        import community_catalog
+        turn = community_catalog.turn()
+        asked, job = getattr(self, "_catalog_job", (None, None))
+        if job is None or job.done() or asked != turn:
+            job = asyncio.get_running_loop().run_in_executor(None, community_catalog.refresh, DATA, turn)
+            job.add_done_callback(lambda done: None if done.cancelled() else done.exception())
+            self._catalog_job = (turn, job)
+        return job
+
+    async def get_community_catalog(self, appid=None):
+        """State of the shared list, and who added this game if a community definition is what reads it."""
+        import community_catalog
+        import community_readers
+        aid = _appid(appid) if appid else None
+        settings = await self.get_settings()
+        aid = getattr(self, "_catalog_copies", {}).get(aid, aid)
+
+        def look():
+            reader = None if aid is None or aid in deck_saves.READERS else community_readers.about(aid, DATA)
+            return {**community_catalog.status(DATA), "reader": reader}
+        state = await asyncio.get_running_loop().run_in_executor(None, look)
+        return {"enabled": settings.get("community_catalog") is True, **state}
+
+    async def refresh_community_catalog(self):
+        """Look for a newer list now. Works only while the switch is on."""
+        late = False
+        if (await self.get_settings()).get("community_catalog") is True:
+            try:
+                await asyncio.wait_for(asyncio.shield(self._refresh_catalog()), 50)
+            except asyncio.TimeoutError:
+                late = True   # it may still finish; the next look at the state will show it
+        state = await self.get_community_catalog()
+        return {**state, "error": "network"} if late else state
 
     async def get_trophies(self, appid, name=""):
         """Return full local/emulator trophy list (RPCS3, shadPS4, local pack, opt-in RA)."""
