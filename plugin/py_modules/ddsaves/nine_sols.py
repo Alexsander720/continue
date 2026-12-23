@@ -9,25 +9,16 @@ import sys
 import zlib
 
 sys.dont_write_bytecode = True
-ROOT = Path(__file__).resolve().parents[2]
+HERE = Path(__file__).resolve().parent
 if not __package__:
-    if Path(__file__).resolve().parent.parent.name == "codex":
-        sys.path.insert(0, str(ROOT.parents[min(2, len(ROOT.parents) - 1)] / "GameHub"))
-    else:
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    sys.path.insert(0, str(HERE.parent))
 from ddsaves._common import localize, select, ui, aes_ecb_decrypt, dur, empty, fact, finish, msgpack_unpack, newest, proton_user, read_bytes
 
-HERE = Path(__file__).resolve().parent
-TABLE_PATH = HERE / "data/nine_sols.json"
-if not TABLE_PATH.is_file():
-    TABLE_PATH = HERE.parent / "data/nine_sols.json"
-T = json.loads(TABLE_PATH.read_text(encoding="utf8"))
+T = json.loads((HERE / "data/nine_sols.json").read_text(encoding="utf8"))
 
 
 def tables():
-    """Совместимость с прежним модулем (_ddsaves_test)."""
-    T = localize(globals()["T"])
-    return T
+    return localize(T)
 APPID = 1809540
 SUB = "AppData/LocalLow/RedCandleGames/NineSols"
 MAX_DECOMPRESSED_BYTES = 64 * 1024 * 1024
@@ -160,7 +151,7 @@ def read(path_or_dir=None):
     T = localize(globals()["T"])
     path = find(path_or_dir)
     if path is None:
-        return empty("Файл сохранения Nine Sols не найден")
+        return empty("Nine Sols save not found")
     try:
         meta, flags = unpack(path)
     except (OSError, ValueError, zlib.error, IndexError) as error:

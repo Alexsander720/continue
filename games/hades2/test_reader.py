@@ -54,7 +54,7 @@ class Tests(unittest.TestCase):
         self.assertEqual([f["id"] for f in card["facts"]], ["runs", "weapon", "arcana", "fear", "kudos"])
         self.assertNotIn("play_seconds", [f["id"] for f in card["facts"]])
         self.assertEqual(card["facts"][1]["value"], "The Witch's Staff")
-        self.assertEqual(card["facts"][4]["value"], "1 833")
+        self.assertEqual(card["facts"][4]["value"], "1,833")
         self.assertNotIn("PRIVATE", json.dumps(card))
         self.assertEqual(
             card["fact_sources"],

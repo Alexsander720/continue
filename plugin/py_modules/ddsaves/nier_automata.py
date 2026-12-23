@@ -1,8 +1,7 @@
 """NieR:Automata card parser (appid 524220).
 
 Container format: Platinum Games proprietary binary/ASCII structured format.
-Names come from antigravity/dumps/nier_automata/ (chapters.json, chapter_events.json,
-transporters.json, endings.json, weapons.json, quests.json, experience.json).
+Names and totals come from the game's own archives data002.cpk and data009.cpk (data/nier_automata/).
 
 Fields:
   chapter: Current story chapter
@@ -31,8 +30,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 from _card import Facts, empty, finish
 from ddsaves._common import localize, select, ui, documents_dirs, newest, proton_user
 
-_reader_path = HERE / "_ag_nier_automata_reader.py"
-_spec = importlib.util.spec_from_file_location("agreader_nier_automata", _reader_path)
+_spec = importlib.util.spec_from_file_location("nier_automata_save", HERE / "_nier_automata_reader.py")
 reader = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(reader)
 
@@ -95,18 +93,18 @@ def read(path_or_dir=None) -> dict:
     try:
         return _read(path_or_dir)
     except Exception as e:
-        return empty(f"Сохранение NieR:Automata не прочитано: {type(e).__name__ if isinstance(e, OSError) else e}")
+        return empty(f"NieR:Automata save could not be read: {type(e).__name__ if isinstance(e, OSError) else e}")
 
 
 def _read(path_or_dir=None) -> dict:
     files = find(path_or_dir)
     if not files:
-        return empty("Файлы сохранений NieR:Automata не найдены")
+        return empty("NieR:Automata saves not found")
 
     target = files[0]
     parsed = reader.dump(target)
     if not parsed.get("has_save"):
-        return empty("Не удалось прочитать сохранение NieR:Automata")
+        return empty("NieR:Automata save could not be read")
 
     place = parsed.get("location_name")
     chapter = parsed.get("story_chapter")
@@ -166,7 +164,7 @@ def _read(path_or_dir=None) -> dict:
     out = {
         "place": place,
         "chapter": chapter,
-        "objective": None,  # не доказано: первое активное побочное
+        "objective": None,  # not proven: the first active side quest
         "progress": progress,
         "facts": F.items,
         "fact_sources": F.sources,

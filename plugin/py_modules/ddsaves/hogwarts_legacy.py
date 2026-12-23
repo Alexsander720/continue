@@ -1,7 +1,7 @@
-"""Hogwarts audit candidate: stdlib SQLite, exact enum and unique collections.
+"""Hogwarts Legacy (990080): the SQLite database inside the save, exact enums and unique collections.
 
-Oodle GVAS requires prior research-side decoding; unsupported compressed inputs
-return an explicit empty result. Current location comes from sibling
+Saves compressed with Oodle need the `ooz` package, which only a PC can have; without it
+the result is explicitly empty. Current location comes from sibling
 SaveGameList.sav (`SaveDirectoryEntry.CurrentMap`), and tracked quest comes
 from `MissionDynamic WHERE Type='FocusMission'` (cross-verified 5/5 against
 `SaveGameList.sav` `CurrentAction`). FT State=9 remains unproven.
@@ -18,11 +18,11 @@ import sys
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 if __package__ != "ddsaves":
-    sys.path.insert(0, str(HERE.parents[4] / "GameHub" if HERE.parent.name == "codex" else HERE.parent))
+    sys.path.insert(0, str(HERE.parent))
 from ddsaves._common import localize, select, ui, empty, fact, finish, newest, proton_user, read_bytes
 
 APPID = 990080
-TABLE = HERE.parent / "data/hogwarts_legacy.json" if HERE.parent.name == "codex" else HERE / "data/hogwarts_legacy.json"
+TABLE = HERE / "data/hogwarts_legacy.json"
 
 
 def tables():
@@ -122,10 +122,10 @@ def open_database(path):
     data = read_bytes(path)
     offset = data.find(b"SQLite format 3\x00")
     if offset < 0:
-        # ПРАВКА Claude 04.10 (повторное подключение Codex её затрёт): сжатые Oodle сейвы владельца распаковывает
-        # читатель Антигравити через `ooz` (pip install pyooz в системном Python ПК; на Деке игры нет).
+        # Oodle: needs `ooz` (pip install pyooz) in the system Python of the PC. Imported only here, so that a plain
+        # save still opens without it.
         import importlib.util
-        spec = importlib.util.spec_from_file_location("agreader_hl", Path(__file__).resolve().parent / "_ag_hogwarts_legacy_reader.py")
+        spec = importlib.util.spec_from_file_location("hogwarts_legacy_oodle", HERE / "_hogwarts_legacy_oodle.py")
         reader = importlib.util.module_from_spec(spec); spec.loader.exec_module(reader)
         data = reader.decompress_gvas_sqlite(path)
         offset = data.find(b"SQLite format 3\x00")

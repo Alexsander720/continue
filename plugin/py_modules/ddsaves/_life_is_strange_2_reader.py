@@ -18,8 +18,6 @@ Container format:
           - CollectiblesSaveData: Items (Array of LIS2CollectiblesSaveDataItem)
       * JournalSaveData (StructProperty: LIS2MetaInventoryJournalSaveData):
           - SeenPages (Array of Guid)
-
-No Cyrillic string literals. No card keys.
 """
 from __future__ import annotations
 
@@ -30,7 +28,6 @@ from typing import Any, Dict, Optional, Union
 import zlib
 from ddsaves._common import localize, read_bytes, select, ui
 
-ROOT = Path(__file__).resolve().parents[2]
 DUMPS_DIR = Path(__file__).resolve().parent / "data" / "life_is_strange_2"
 
 _DATA: Optional[Dict[str, Any]] = None

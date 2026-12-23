@@ -110,7 +110,7 @@ class WavuTests(unittest.TestCase):
                 self.assertIsNotNone(card)
                 self.assertEqual(card['place'], 'Jin · Fujin')
                 self.assertEqual({f['id']: f['value'] for f in card['facts']}, {
-                    'tekken_rank': 'Fujin', 'tekken_power': '185 400',
+                    'tekken_rank': 'Fujin', 'tekken_power': {'ru': '185\u00a0400', 'uk': '185\u00a0400', 'en': '185,400', 'zh-cn': '185,400'}.get(language, '185.400'),
                     'tekken_rating': '1742 ±45', 'tekken_matches': '62% (31/50)'})
                 self.assertIn('Wavu Wank', card['detail'])
                 self.assertFalse(card['stale'])

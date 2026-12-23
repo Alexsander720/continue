@@ -1,4 +1,4 @@
-"""Little Nightmares original PC: real AtlasMetaState and cooked RU tables."""
+"""Little Nightmares, the original PC version: AtlasMetaState of the save and the game's own level names."""
 import json
 import os
 import sys
@@ -6,21 +6,17 @@ from collections import Counter
 from pathlib import Path
 
 sys.dont_write_bytecode=True
-ROOT=Path(__file__).resolve().parents[2]
-if __package__!='ddsaves':
-    _here=Path(__file__).resolve().parent
-    sys.path.insert(0,str(ROOT.parents[min(2, len(ROOT.parents) - 1)]/'GameHub' if _here.parent.name=='codex' else _here.parent))
+HERE=Path(__file__).resolve().parent
+if __package__!='ddsaves':sys.path.insert(0,str(HERE.parent))
 from ddsaves._common import localize, select, ui, empty,fact,finish,newest,proton_user,read_bytes
 if __package__=='ddsaves':
     from ._nightmares_binary import atlas_meta
 else:
-    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    sys.path.insert(0,str(HERE))
     from _nightmares_binary import atlas_meta
 
 APPID=424840
-HERE=Path(__file__).resolve().parent
-TABLE=HERE.parent/'data/little_nightmares.json' if HERE.parent.name=='codex' else HERE/'data/little_nightmares.json'
-T=json.loads(TABLE.read_text(encoding='utf-8'))
+T=json.loads((HERE/'data/little_nightmares.json').read_text(encoding='utf-8'))
 
 
 def find(path_or_dir=None):
@@ -37,9 +33,9 @@ def find(path_or_dir=None):
 def read(path_or_dir=None):
     T = localize(globals()["T"])
     path=find(path_or_dir)
-    if path is None or not path.is_file():return empty('Метаданные Little Nightmares не найдены')
+    if path is None or not path.is_file():return empty('Little Nightmares metadata not found')
     try:meta=atlas_meta(read_bytes(path))
-    except (OSError,ValueError,UnicodeError,IndexError):return finish(empty('Не разобран AtlasMetaState'),path)
+    except (OSError,ValueError,UnicodeError,IndexError):return finish(empty('AtlasMetaState not understood'),path)
     cpl=meta.get('CPL')
     if cpl is None:raw_cpl=''
     elif isinstance(cpl,list) and cpl and isinstance(cpl[0],str):raw_cpl=cpl[0]

@@ -8,11 +8,11 @@ import sys
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 if __package__ != "ddsaves":
-    sys.path.insert(0, str(HERE.parents[4] / "GameHub" if HERE.parent.name == "codex" else HERE.parent))
+    sys.path.insert(0, str(HERE.parent))
 from ddsaves._common import localize, select, ui, empty, fact, finish, newest, proton_user, read_text
 
 APPID = 1426210
-TABLE = HERE.parent / "data/it_takes_two.json" if HERE.parent.name == "codex" else HERE / "data/it_takes_two.json"
+TABLE = HERE / "data/it_takes_two.json"
 
 
 def tables():

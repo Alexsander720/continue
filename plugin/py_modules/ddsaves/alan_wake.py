@@ -1,7 +1,7 @@
 """Alan Wake (appid 108710) card parser.
 
 Save: Remedy Entertainment proprietary binary format (savegame.aws + config).
-Names come from antigravity/dumps/alan_wake/ (loc_ru.json, episodes.json, difficulties.json, collectibles.json).
+Names come from the game's string_table.bin (data/alan_wake/).
 
 Accepted card fields are limited to the game-written level/episode keys and
 the six named profile-wide collectible records.  Difficulty, manuscripts,
@@ -104,13 +104,13 @@ def read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
     try:
         return _read(path_or_dir)
     except Exception as e:
-        return {**empty(f"Сохранение Alan Wake не прочитано: {type(e).__name__ if isinstance(e, OSError) else e}"), "proven": [], "fact_sources": {}}
+        return {**empty(f"Alan Wake save could not be read: {type(e).__name__ if isinstance(e, OSError) else e}"), "proven": [], "fact_sources": {}}
 
 
 def _read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
     target = find(path_or_dir)
     if target is None:
-        return {**empty("Сохранение Alan Wake не найдено"), "proven": [], "fact_sources": {}}
+        return {**empty("Alan Wake save not found"), "proven": [], "fact_sources": {}}
 
     stage_dir = target if target.is_dir() else target.parent
     aws_file = (target if target.is_file() and target.suffix.lower() == ".aws"
@@ -120,7 +120,7 @@ def _read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
     config_file = config_candidates[0] if config_candidates else None
 
     if not aws_file and not config_file:
-        return {**empty("Сохранение Alan Wake не найдено"), "proven": [], "fact_sources": {}}
+        return {**empty("Alan Wake save not found"), "proven": [], "fact_sources": {}}
 
     data = get_data()
 

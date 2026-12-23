@@ -1,6 +1,6 @@
 """Stdlib reader for Insomniac DAT1 / serialized-DDL blobs (Spider-Man 2 saves and config assets).
 
-Format notes (verified on owner saves, PlayGround saves and game config/nodegraph assets):
+Format notes (checked on real saves and on the game's own config and nodegraph assets):
   DAT1 header: magic 0x44415431, type, size, section count, unknown count; then 12-byte section
   table (tag, offset, size), 8*unknown bytes, then a NUL-terminated strings block (field names).
   Serialized object: u32 0, u32 0x03150044, u32 field count, u32 payload size; descriptors
@@ -8,7 +8,6 @@ Format notes (verified on owner saves, PlayGround saves and game config/nodegrap
   values start 4-aligned. Kinds: 0 u8, 1 u16, 2 u32, 4 i8, 5 i16, 6 i32, 8 f32, 9 opaque 8 bytes,
   10 string (u32 len, u32 crc32, u64 crc64, bytes, NUL, pad 4), 13 nested object, 15 bool,
   17 u64, 19 null.
-The object layout follows Codex's draft parser (codex/ddsaves/spider_man_2.py); re-checked here.
 String crc32 is Insomniac CRC32 (reflected 0xEDB88320 table, init 0xEDB88320, no final xor),
 the same value the saves use as dict keys (e.g. mission SaveHash = crc32(MissionName)).
 """

@@ -77,7 +77,7 @@ def read(path_or_dir=None):
     try:
         return _read(path_or_dir)
     except Exception as e:
-        return empty(f"Сохранение UNCHARTED не прочитано: {type(e).__name__ if isinstance(e, OSError) else e}")
+        return empty(f"UNCHARTED save could not be read: {type(e).__name__ if isinstance(e, OSError) else e}")
 
 
 def _read(path_or_dir=None):

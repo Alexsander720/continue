@@ -160,7 +160,7 @@ def read(path_or_dir=None, *, language=None):
         else:
             unproven.append("weapon_id")
         for key in ("arcana", "fear", "kudos"):
-            val_str = num(progress[key]) if key == "kudos" else str(progress[key])
+            val_str = num(progress[key], code) if key == "kudos" else str(progress[key])
             facts.append({"id": key, "icon": key, "label": names[key][code], "value": val_str})
             fact_sources[key] = key
             proven.append(key)

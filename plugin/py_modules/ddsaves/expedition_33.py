@@ -2,7 +2,6 @@
 
 Validation: 38 real author-labelled Kelsh Act1/2/3 stages and two independent
 backup sequences. Currency, difficulty and NG+ remain unproven.
-Copy the generated table to ddsaves/data when integrating this candidate.
 """
 from __future__ import annotations
 
@@ -12,16 +11,14 @@ import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-ROOT = Path(__file__).resolve().parents[2]
 _HERE = Path(__file__).resolve().parent
 if __package__ != "ddsaves":
-    sys.path.insert(0, str(ROOT.parents[min(2, len(ROOT.parents) - 1)] / "GameHub" if _HERE.parent.name == "codex" else _HERE.parent))
+    sys.path.insert(0, str(_HERE.parent))
 from ddsaves import gvas
 from ddsaves._common import localize, select, ui, dur, empty, fact, finish, newest, proton_user, read_bytes
 
 APPID = 1903340
-_TABLE_PATH = (_HERE.parent / "data/expedition_33.json" if _HERE.parent.name == "codex"
-               else _HERE / "data/expedition_33.json")
+_TABLE_PATH = _HERE / "data/expedition_33.json"
 T = json.loads(_TABLE_PATH.read_text(encoding="utf-8"))
 
 
@@ -97,11 +94,11 @@ def read(path_or_dir=None):
     T = localize(globals()["T"])
     path = find(path_or_dir)
     if path is None:
-        return empty("Сохранение Expedition 33 (EXPEDITION_*.sav) не найдено")
+        return empty("Expedition 33 save (EXPEDITION_*.sav) not found")
     try:
         props = gvas.unwrap(gvas.read(read_bytes(path))["props"])
     except (ValueError, KeyError, IndexError, OSError):
-        return finish(empty("Сохранение Expedition 33 не разобрано"), path)
+        return finish(empty("Expedition 33 save not understood"), path)
 
     asset = props.get("MapToLoad") or ""
     place = level_name(asset)

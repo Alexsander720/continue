@@ -58,7 +58,7 @@ def read(path_or_dir=None):
 class StaticTests(unittest.TestCase):
     def test_reader_appids_parsed_without_import(self):
         self.assertEqual(reader_sandbox.reader_appids("hollow_knight"), [367520])
-        self.assertEqual(reader_sandbox.reader_appids("silent_hill_2"), [2124490])   # declared in the sibling _ag_ reader too
+        self.assertEqual(reader_sandbox.reader_appids("silent_hill_2"), [2124490])   # declared in its sibling too
         self.assertEqual(reader_sandbox.reader_appids("no_such_reader"), [])
         self.assertEqual(reader_sandbox.reader_appids("../etc"), [])
 

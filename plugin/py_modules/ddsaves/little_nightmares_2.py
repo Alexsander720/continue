@@ -1,4 +1,4 @@
-"""Little Nightmares II: bounded custom HeliosSave; exact RU chapter table."""
+"""Little Nightmares II: a bounded reader of the game's own HeliosSave format and its chapter names."""
 import json
 import math
 import os
@@ -6,20 +6,16 @@ import sys
 from pathlib import Path
 
 sys.dont_write_bytecode=True
-ROOT=Path(__file__).resolve().parents[2]
-if __package__!='ddsaves':
-    _here=Path(__file__).resolve().parent
-    sys.path.insert(0,str(ROOT.parents[min(2, len(ROOT.parents) - 1)]/'GameHub' if _here.parent.name=='codex' else _here.parent))
+HERE=Path(__file__).resolve().parent
+if __package__!='ddsaves':sys.path.insert(0,str(HERE.parent))
 from ddsaves._common import localize, select, ui, dur,empty,fact,finish,newest,proton_user,read_bytes
 if __package__=='ddsaves':from ._nightmares_binary import Cursor,helios
 else:
-    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    sys.path.insert(0,str(HERE))
     from _nightmares_binary import Cursor,helios
 
 APPID=860510
-HERE=Path(__file__).resolve().parent
-TABLE=HERE.parent/'data/little_nightmares_2.json' if HERE.parent.name=='codex' else HERE/'data/little_nightmares_2.json'
-T=json.loads(TABLE.read_text(encoding='utf-8'))
+T=json.loads((HERE/'data/little_nightmares_2.json').read_text(encoding='utf-8'))
 
 
 def metadata_collections(raw):
@@ -57,14 +53,14 @@ def find(path_or_dir=None):
 def read(path_or_dir=None):
     T = localize(globals()["T"])
     path=find(path_or_dir)
-    if path is None or not path.is_file():return empty('Прогресс Little Nightmares II не найден')
+    if path is None or not path.is_file():return empty('Little Nightmares II progress not found')
     try:
         full=helios(read_bytes(path))
         records=full['managers']['__Manager_<MetaGameProgression>']['MetaGameProgressionChalkboard']
         prefix='/Persistent/MetaGameProgression/'
         slot=records[prefix+'SaveSlotName'];level=slot['text']
     except (OSError,ValueError,UnicodeError,IndexError,KeyError,TypeError):
-        return finish(empty('Не разобран настоящий HeliosSave'),path)
+        return finish(empty('HeliosSave not understood'),path)
     row=T['levels'].get(level);chapter=row['localized']['ru']['text'] if row else None
     play=records.get(prefix+'CurrentPlayTime');ticks=records.get(prefix+'SaveSlotTime')
     progress={'level_asset':level,'slot_name_raw':slot,'level_index_reached':records.get(prefix+'LevelIndexReached'),

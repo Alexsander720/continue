@@ -10,17 +10,13 @@ from pathlib import Path
 import sys
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
-IS_CODEX = HERE.parent.name == 'codex'
-ROOT = HERE.parents[1] if IS_CODEX else HERE.parent
 if __package__ != 'ddsaves':
-    GAMEHUB = ROOT.parents[min(2, len(ROOT.parents) - 1)]/'GameHub' if IS_CODEX else HERE.parent
-    sys.path.insert(0, str(GAMEHUB))
+    sys.path.insert(0, str(HERE.parent))
 from ddsaves import gvas
 from ddsaves._common import localize, select, ui, empty, fact, finish, newest, proton_user, read_bytes
 
 APPID = 2172010
-TABLE_PATH = (HERE.parent/'data' if IS_CODEX else HERE/'data')/'until_dawn.json'
-T = json.loads(TABLE_PATH.read_text(encoding='utf-8'))
+T = json.loads((HERE/'data/until_dawn.json').read_text(encoding='utf-8'))
 DISCOVERED = {'Unseen', 'Seen', 'UpdatedUnseen', 'UpdatedSeen'}
 
 def default_files():
@@ -41,7 +37,7 @@ def read(path_or_dir=None):
     try:
         return _read(path_or_dir)
     except Exception as e:
-        return empty(f'Сохранение Until Dawn не прочитано: {type(e).__name__ if isinstance(e, OSError) else e}')
+        return empty(f'Until Dawn save could not be read: {type(e).__name__ if isinstance(e, OSError) else e}')
 
 
 _ONLY_PROPS = {
@@ -57,11 +53,11 @@ _ONLY_PROPS = {
 def _read(path_or_dir=None):
     T = localize(globals()["T"])
     path = find(path_or_dir)
-    if path is None: return empty('Сохранение Until Dawn не найдено')
+    if path is None: return empty('Until Dawn save not found')
     p = gvas.unwrap(gvas.read(read_bytes(path), only=_ONLY_PROPS)['props'])
     g = p.get('GameSaveData') or {}; level = p.get('LevelData') or {}
     if not all(k in g for k in ('TotemTracker','ClueTracker','ButterflyTracker')):
-        return empty('Файл не содержит сюжетное сохранение Until Dawn')
+        return empty('The file holds no Until Dawn story save')
     key = (p.get('GameSaveVersionData') or {}).get('ChapterNameKey')
     title = T['titles'].get(key)
     state_entries = (p.get('GlobalStateSaveData') or {}).get('StateBools', [])
@@ -113,8 +109,7 @@ def _read(path_or_dir=None):
                      'unknown_death_flags':unknown,
                      'other_death_flags':{k:v for k,v in progress['death_flags'].items() if k not in roster}})
     if not unknown:
-        # ПРАВКА Claude 06.10 (владелец: «8 / 8 — Крис, Эшли…» тупо): один факт с массивом персонажей — плагин рисует портреты,
-        # погибшие приглушены; «Погибли» отдельно не нужны (повторное подключение Codex это затрёт)
+        # One fact with every character: the card draws their portraits and dims the dead ones.
         people=[{'key':row['raw_name'],'name':row['title'],'alive':states.get(k) is False} for k,row in roster.items()]
         facts.append(dict(fact('heart','Живы сейчас',f'{len(alive)} / {len(roster)}'),people=people))
         proven+=['alive','alive_names','dead_names','alive_count','dead_count','character_total']

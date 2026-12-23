@@ -1,7 +1,6 @@
-"""Hollow Knight real stages: RU abilities, spells, Dreamers. Stdlib adapter.
+"""Hollow Knight (367520): zone, abilities, spells and Dreamers, proven on real stages.
 
-No chapter, invented objective, or latest-boss inference from unordered flags.
-Shared helpers stay in the accepted ddsaves._common module.
+No chapter, no invented objective, and no guess at the latest boss from flags that have no order.
 """
 from __future__ import annotations
 import json
@@ -10,22 +9,16 @@ from pathlib import Path
 import sys
 
 sys.dont_write_bytecode = True
-ROOT = Path(__file__).resolve().parents[2]
+HERE = Path(__file__).resolve().parent
 if not __package__:
-    if Path(__file__).resolve().parent.parent.name == "codex":
-        sys.path.insert(0, str(ROOT.parents[min(2, len(ROOT.parents) - 1)] / "GameHub"))
-    else:
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    sys.path.insert(0, str(HERE.parent))
 from ddsaves._common import localize, select, ui, aes_ecb_decrypt, dotnet_b64_string, dur, empty, fact, finish, newest, num, proton_user, read_bytes
 
 APPID = 367520
 SUB = "AppData/LocalLow/Team Cherry/Hollow Knight"
 KEY = b"UKu52ePUBwetZ9wNX88o54dnfKRu0T1l"
-LOCAL_TABLE = (Path(__file__).resolve().parent if Path(__file__).resolve().parent.name == "ddsaves" else Path(__file__).resolve().parents[1]) / "data/hollow_knight.json"
-TABLE = LOCAL_TABLE if LOCAL_TABLE.is_file() else Path(__file__).resolve().parent / "data/hollow_knight.json"
-T = json.loads(TABLE.read_text(encoding="utf8"))
+T = json.loads((HERE / "data/hollow_knight.json").read_text(encoding="utf8"))
 ZONES = {int(k): v for k, v in localize(T)["zones"].items()}
-# Public integer-ID mapping consumed by GameHub saves.py/hub_saves.py.
 CHARMS = {int(k): v for k, v in localize(T)["charms"].items()}
 CHARMS[36] = localize(T)["royal_charm"]["B"]
 
@@ -64,14 +57,14 @@ def read(path_or_dir=None):
     T = localize(globals()["T"])
     path = find(path_or_dir)
     if path is None:
-        return empty("Файл сохранения Hollow Knight (user*.dat) не найден")
+        return empty("Hollow Knight save (user*.dat) not found")
     try:
         data = decrypt(read_bytes(path))
         pd = data["playerData"]
         if not isinstance(pd, dict):
-            return empty("В сейве нет playerData")
+            return empty("The save has no playerData")
     except (ValueError, TypeError, KeyError, IndexError, OSError):
-        return empty("Не удалось прочитать user*.dat")
+        return empty("user*.dat could not be read")
     play = round(float(pd.get("playTime") or 0), 1)
     geo = int(pd.get("geo") or 0)
     masks = int(pd.get("maxHealth") or 0)

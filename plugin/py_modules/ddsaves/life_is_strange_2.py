@@ -1,11 +1,11 @@
 """Life is Strange 2 (appid 532210) card parser.
 
 Save: DONTNOD GEVASEND format (zlib-compressed UE4 GVAS savegames).
-Names come from antigravity/dumps/life_is_strange_2/ (episodes.json, chapters.json, loc_ru.json).
+Names come from the game's localization of each episode (data/life_is_strange_2/).
 
 Fields:
-  place: Russian episode title from episodes.json («Дороги», «Правила», «Глушь», «Вера», «Волки»)
-  chapter: Russian chapter (subcontext) title from chapters.json
+  place: title of the episode (episodes.json)
+  chapter: title of the chapter, "subcontext" in the save (chapters.json)
   objective: Checkpoint name if available, else None
   progress: percentage based on completed episodes (20..100%)
   episode: current episode number (1..5)
@@ -27,8 +27,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 from _card import Facts, empty, finish
 from ddsaves._common import localize, select, ui, newest, own_saves, proton_user
 
-_reader_path = HERE / "_ag_life_is_strange_2_reader.py"
-_spec = importlib.util.spec_from_file_location("agreader_life_is_strange_2", _reader_path)
+_spec = importlib.util.spec_from_file_location("life_is_strange_2_save", HERE / "_life_is_strange_2_reader.py")
 reader = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(reader)
 
@@ -77,18 +76,18 @@ def read(path_or_dir: Optional[Union[Path, str]] = None) -> dict:
     try:
         return _read(path_or_dir)
     except Exception as e:
-        return empty(f"Сохранение Life is Strange 2 не прочитано: {type(e).__name__ if isinstance(e, OSError) else e}")
+        return empty(f"Life is Strange 2 save could not be read: {type(e).__name__ if isinstance(e, OSError) else e}")
 
 
 def _read(path_or_dir: Optional[Union[Path, str]] = None) -> dict:
     files = find(path_or_dir)
     if not files:
-        return empty("Файлы сохранений Life is Strange 2 не найдены")
+        return empty("Life is Strange 2 saves not found")
 
     target = files[0]
     parsed = reader.dump(target)
     if not parsed.get("has_save"):
-        return empty("Не удалось прочитать сохранение Life is Strange 2")
+        return empty("Life is Strange 2 save could not be read")
 
     place = parsed.get("episode_title")
     chapter = parsed.get("story_chapter")

@@ -30,7 +30,9 @@ class I18nParityTests(unittest.TestCase):
                 os.environ["CONTINUE_LANG"] = code
                 self.assertEqual(_common.lang(), code)
             os.environ["CONTINUE_LANG"] = "fr"
-            self.assertEqual(_common.lang(), "ru")
+            self.assertEqual(_common.lang(), "en")
+            del os.environ["CONTINUE_LANG"]   # Steam's page has not told its language yet
+            self.assertEqual(_common.lang(), "en")
         finally:
             if old is None:
                 os.environ.pop("CONTINUE_LANG", None)

@@ -8,22 +8,15 @@ import re
 import sys
 
 sys.dont_write_bytecode = True
-ROOT = Path(__file__).resolve().parents[2]
+HERE = Path(__file__).resolve().parent
 if not __package__:
-    if Path(__file__).resolve().parent.parent.name == "codex":
-        sys.path.insert(0, str(ROOT.parents[min(2, len(ROOT.parents) - 1)] / "GameHub"))
-    else:
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    sys.path.insert(0, str(HERE.parent))
 from ddsaves._common import localize, select, ui, deck_home, empty, fact, finish, game_dirs, newest, num, proton_user, read_bytes
 
 APPID = 646570
 NATIVE_DIRS = (".config/SlayTheSpire",)
 
-HERE = Path(__file__).resolve().parent
-TABLE_PATH = HERE / "data/slay_the_spire.json"
-if not TABLE_PATH.is_file():
-    TABLE_PATH = HERE.parent / "data/slay_the_spire.json"
-T = json.loads(TABLE_PATH.read_text(encoding="utf8"))
+T = json.loads((HERE / "data/slay_the_spire.json").read_text(encoding="utf8"))
 
 
 def decode(path):
@@ -89,7 +82,7 @@ def read(path_or_dir=None):
     T = localize(globals()["T"])
     path = find(path_or_dir)
     if path is None or not path.exists():
-        return empty("Сохранение Slay the Spire не найдено")
+        return empty("Slay the Spire save not found")
     if path.is_file() and path.suffix == ".run":
         try:
             history = decode(path)
@@ -106,7 +99,7 @@ def read(path_or_dir=None):
     if active:
         match = re.fullmatch(r"(?:(\d+)_)?([A-Z_]+)\.autosave(?:\.backUp)?", active.name)
         if not match:
-            return empty("Неизвестное имя файла автосохранения")
+            return empty("Unknown name of the autosave file")
         slot, char = (match[1] + "_" if match[1] else ""), match[2]
         try:
             save = decode(active)
@@ -163,7 +156,7 @@ def read(path_or_dir=None):
     if not place:
         unproven.append("place")
     if source is None:
-        return empty("Нет автосохранения или статистики персонажа")
+        return empty("No autosave and no statistics of a character")
     return finish({"place": place, "chapter": None, "objective": None, "progress": progress, "facts": facts, "proven": proven, "unproven": unproven}, source)
 
 

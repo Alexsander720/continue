@@ -160,7 +160,7 @@ class ReaderLocalizationTests(unittest.TestCase):
                     self.assertEqual(_common.select(leaf), leaf["en"], (name, path))
         with patch.dict(os.environ):
             os.environ.pop("CONTINUE_LANG", None)
-            self.assertEqual(_common.select({"en": "EN", "ru": "RU"}), "RU")
+            self.assertEqual(_common.select({"en": "EN", "ru": "RU"}), "EN")
 
     def test_sally_legacy_achievement_fallback(self):
         for code in (*LANGUAGES, "unknown"):

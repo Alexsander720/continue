@@ -2,7 +2,6 @@
 
 Line 4 is maxen, not current HP. The save contains maxhp; loading restores hp=maxhp.
 Route/chapter/objective remain absent; a zero kill count does not prove an ending.
-Uses only stdlib and the accepted ddsaves._common helpers.
 """
 from __future__ import annotations
 
@@ -14,11 +13,8 @@ import os
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-IS_CODEX = HERE.parent.name == 'codex'
-ROOT = HERE.parents[1] if IS_CODEX else HERE.parent
 if __package__ != 'ddsaves':
-    GAMEHUB = ROOT.parents[min(2, len(ROOT.parents) - 1)]/'GameHub' if IS_CODEX else HERE.parent
-    sys.path.insert(0, str(GAMEHUB))
+    sys.path.insert(0, str(HERE.parent))
 from ddsaves._common import localize, select, ui, deck_home, dur, empty, fact, finish, newest, num, proton_user, read_text
 
 APPID = 391540
@@ -28,11 +24,10 @@ NATIVE_DIRS = (
     ".config/UNDERTALE_linux_steamver",
     ".local/share/UNDERTALE",
 )
-TABLE_PATH = (HERE.parent/'data' if IS_CODEX else HERE/'data')/'undertale.json'
-T = json.loads(TABLE_PATH.read_text(encoding='utf-8'))
-# 04.10 (Claude): владелец — «всегда с переводом». Официального RU нет; фанатский русификатор (выгрузка Антигравити
-# antigravity/dumps/undertale/rooms_ru.json, источник и sha256 там) — названия комнат с точками сохранения.
-_RU_PATH = TABLE_PATH.parent / 'undertale_rooms_ru.json'
+T = json.loads((HERE/'data/undertale.json').read_text(encoding='utf-8'))
+# The game has no Russian. The names of the rooms with save points come from the Russian fan translation; the file
+# they were taken from is named in the table.
+_RU_PATH = HERE / 'data/undertale_rooms_ru.json'
 RU_ROOMS = json.loads(_RU_PATH.read_text(encoding='utf-8'))['data']['rooms'] if _RU_PATH.is_file() else {}
 
 def default_dirs():
@@ -69,20 +64,20 @@ def read(path_or_dir=None):
     T = localize(globals()["T"])
     path = find(path_or_dir)
     if path is None:
-        return empty('Undertale file0/file9 не найден; INI не заменяет данные сохранения')
+        return empty('Undertale file0/file9 not found; the INI file does not replace the save')
     try:
         lines = read_text(path, encoding='utf-8-sig').splitlines()
         if len(lines) != len(T['save_schema']):
-            return empty(f'Неизвестный формат Undertale: {len(lines)} строк вместо {len(T["save_schema"])}')
+            return empty(f'Unknown Undertale format: {len(lines)} lines instead of {len(T["save_schema"])}')
         raw = {field: (lines[i].strip() if i == 0 else float(lines[i].strip()))
                for i, field in enumerate(T['save_schema'])}
         if any(not math.isfinite(value) for value in raw.values() if isinstance(value, float)):
-            return empty('Undertale: нечисловые или бесконечные значения')
+            return empty('Undertale: values that are not finite numbers')
     except (OSError, UnicodeError, ValueError) as exc:
-        return empty(f'Не удалось прочитать Undertale: {type(exc).__name__ if isinstance(exc, OSError) else exc}')
+        return empty(f'Undertale save could not be read: {type(exc).__name__ if isinstance(exc, OSError) else exc}')
     integer_fields = ('lv', 'maxhp', 'maxen', 'xp', 'gold', 'kills', 'weapon', 'armor', 'currentroom')
     if any(not raw[field].is_integer() for field in integer_fields):
-        return empty('Undertale: дробное значение в целочисленном поле')
+        return empty('Undertale: a fraction in a whole-number field')
     ints = {key: int(raw[key]) for key in integer_fields}
     room_id = ints['currentroom']
     room = T['rooms'].get(str(room_id))

@@ -245,5 +245,31 @@ class SdCardLibrariesDiscoveryTests(unittest.TestCase):
                 self.assertEqual(found.resolve(), save_file.resolve())
 
 
+class CounterTests(unittest.TestCase):
+    """God of War Ragnarök is the reference: every "x of y" looks alike and what is finished stands out."""
+
+    def _counters(self, *facts):
+        import deck_saves
+        return [(f["value"], f.get("full", False)) for f in deck_saves._counters([dict(zip(("id", "value"), f)) for f in facts])]
+
+    def test_every_reader_writes_counters_the_same_way(self) -> None:
+        self.assertEqual(self._counters(("story_done", "27/36"), ("quests_completed", "0/66"), ("clues", "69 / 79")),
+                         [("27 / 36", False), ("0 / 66", False), ("69 / 79", False)])
+
+    def test_only_something_collected_can_be_finished(self) -> None:
+        self.assertEqual(self._counters(("spiderbots_done", "42/42"), ("butterflies", "22 / 22")),
+                         [("42 / 42", True), ("22 / 22", True)])
+        for fact in ("hp", "lives", "episode", "chapter_num", "act_floor", "alive_count"):
+            self.assertEqual(self._counters((fact, "5 / 5")), [("5 / 5", False)], fact)
+        self.assertEqual(self._counters(("dlc_items", "1 / 1")), [("1 / 1", False)])
+
+    def test_other_values_stay_as_the_reader_wrote_them(self) -> None:
+        for value in ("70%", "Monoco 69, Lune 79", "10+16", "9" * 5000 + "/" + "9" * 5000, "1 / 2 / 3"):
+            self.assertEqual(self._counters(("x", value)), [(value, False)])
+        import deck_saves
+        self.assertEqual(deck_saves._counters([{"id": "n", "value": 5}, "odd", {"id": "g", "groups": []}]),
+                         [{"id": "n", "value": 5}, "odd", {"id": "g", "groups": []}])
+
+
 if __name__ == "__main__":
     unittest.main()

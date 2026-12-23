@@ -114,7 +114,7 @@ def read(path_or_dir: Optional[Union[Path, str]] = None) -> dict:
     try:
         return _read(path_or_dir)
     except Exception as e:
-        return empty(f"Сохранение The Last of Us Part II не прочитано: {type(e).__name__ if isinstance(e, OSError) else e}")
+        return empty(f"The Last of Us Part II save could not be read: {type(e).__name__ if isinstance(e, OSError) else e}")
 
 
 def _read(path_or_dir: Optional[Union[Path, str]] = None) -> dict:
@@ -126,7 +126,7 @@ def _read(path_or_dir: Optional[Union[Path, str]] = None) -> dict:
             target = slot / "USR-DATA"
             break
     if target is None or parsed is None:
-        return empty("Не найдено согласованное сюжетное сохранение The Last of Us Part II")
+        return empty("No consistent story save of The Last of Us Part II found")
 
     hours, minutes = divmod(parsed["play_seconds"] // 60, 60)
     facts = Facts()

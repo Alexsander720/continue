@@ -1,11 +1,11 @@
 """REANIMAL (appid 2129530) card parser.
 
 Save: Unreal Engine 5.4 GVAS SaveSystem format (UserMetaData.sav + Default_<N>.sav).
-Names come from antigravity/dumps/reanimal/ (generator antigravity/tools/reanimal_dump.py:
-Everholm/Content/Localization/Game/{ru,en}/Game.locres decrypted with AES key).
+Names come from Everholm/Content/Localization/Game/{en,ru}/Game.locres, which lies in an encrypted archive of the
+game (data/reanimal/). New tables are not made that way: see "Proof" in AGENTS.md.
 
 Fields:
-  chapter / place: "Глава {num}: {RU title}" from chapters.json
+  chapter / place: title of the chapter (chapters.json)
   chapter_num: 1..9 from chapter row in DT_ChapterSelect / chapters.json
   collected: total collectibles (masks + posters)
   masks: total masks found
@@ -75,13 +75,13 @@ def find(path_or_dir: Optional[Union[str, Path]] = None) -> Optional[Path]:
 def read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
     d = find(path_or_dir)
     if not d:
-        return {**empty("Сохранение REANIMAL (UserMetaData.sav) не найдено"), "proven": [], "fact_sources": {}}
+        return {**empty("REANIMAL save (UserMetaData.sav) not found"), "proven": [], "fact_sources": {}}
 
     meta_file = d / "UserMetaData.sav"
     try:
         meta = gvas.unwrap(gvas.records(read_bytes(meta_file)))
     except Exception as e:
-        return finish({**empty(f"Ошибка чтения UserMetaData.sav ({type(e).__name__})"),
+        return finish({**empty(f"UserMetaData.sav could not be read ({type(e).__name__})"),
                        "proven": [], "fact_sources": {}}, meta_file)
 
     data = get_data()

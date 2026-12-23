@@ -1,10 +1,9 @@
 """Marvel's Spider-Man 2 card: current story mission, its objective and district, story / collectibles progress.
 
-Save: DAT1 type 9, systems as serialized DDL (see _sm2_dat1.py). Names come only from
-antigravity/dumps/spider_man_2/card_*.json (generator antigravity/tools/sm2_card_dump.py: the game's
-mission graph, district and lobby configs, localization). Save keys = Insomniac CRC32 of game names.
+Save: DAT1 type 9, systems as serialized DDL (see _sm2_dat1.py). Names come only from the game's mission
+graph, district and lobby configs and localization (data/spider_man_2/card_*.json). Save keys = Insomniac CRC32 of game names.
 
-Fields (proof in cards/spider_man_2.md):
+Fields:
   current mission  ObjectiveSystem graph node in state kAvailable/kActive whose name is a story mission
                    (GP_*, titled, CompletionWeight > 0 in the mission graph); PlayerSelectedMission breaks ties.
   objective        mission graph UIData.AvailableObjectiveDescription (kAvailable) / MissionDescription (kActive)
@@ -86,18 +85,18 @@ _DEFAULT_SAVE_SYSTEMS = save_systems
 def read(path_or_dir=None):
     path = find(path_or_dir)
     if path is None:
-        return {**empty("Сохранение Spider-Man 2 не найдено"), "proven": [], "fact_sources": {}}
+        return {**empty("Spider-Man 2 save not found"), "proven": [], "fact_sources": {}}
     try:
         raw = read_bytes(path)
         S = save_systems(raw, only=_NEEDED_SYSTEMS) if save_systems is _DEFAULT_SAVE_SYSTEMS else save_systems(raw)
     except (ValueError, KeyError, IndexError, UnicodeError, OSError, struct.error) as e:
-        return finish({**empty(f"Spider-Man 2: неизвестный формат сохранения ({type(e).__name__})"),
+        return finish({**empty(f"Spider-Man 2: unknown save format ({type(e).__name__})"),
                        "proven": [], "fact_sources": {}}, path)
     T = tables()
     M, districts = T["missions"], T["districts"]
     if not all(isinstance(S.get(key), dict) for key in
                ("ObjectiveSystem", "CollectibleSystemGame", "HeroSystem", "SaveFile", "DifficultySystem")):
-        return finish({**empty("Spider-Man 2: файл настроек или неполный сюжетный слот"),
+        return finish({**empty("Spider-Man 2: a settings file or an incomplete story slot"),
                        "proven": [], "fact_sources": {}}, path)
     try:
         obj = S["ObjectiveSystem"]
@@ -175,7 +174,7 @@ def read(path_or_dir=None):
             "mission_graph_matches_dump": graph_ok,
         }
     except (KeyError, IndexError, TypeError, ValueError, StopIteration, AttributeError) as e:
-        return finish({**empty(f"Spider-Man 2: неполный или повреждённый сюжетный слот ({type(e).__name__})"),
+        return finish({**empty(f"Spider-Man 2: an incomplete or damaged story slot ({type(e).__name__})"),
                        "proven": [], "fact_sources": {}}, path)
 
     F = Facts()

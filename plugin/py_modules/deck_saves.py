@@ -1,42 +1,16 @@
-"""«Где остановился» по сейвам, лежащим на самом Деке. Всё офлайн, только чтение.
+"""Where the player stopped, read from the saves on this device. Offline and read-only.
 
-Каждый читатель возвращает «сейв-подобный» словарь в формате хаба
-({place, observed_at, progress{...}}) плюс свои готовые факты; дальше его рисует та же
-логика hubcard.block_from_save / save_facts, что и карточки хаба. Поле считается
-фактом, только если оно прочитано из файла, а не выведено догадкой.
+A reader (ddsaves/<slug>.py) returns {place, chapter, objective, progress, facts, ...}; hubcard.block_from_save and
+save_facts draw the card from it. A field is a fact only when it was read from the file, never when it was guessed.
 """
-import base64, glob, hashlib, json, logging, os, shutil, struct, subprocess, time, zlib
+import hashlib
+import logging
+import os
+import re
 import threading
 
+from ddsaves import _common
 from ui_i18n import date_text, t
-
-HOME = "/home/deck"
-STEAM = f"{HOME}/.local/share/Steam"
-PFX = f"{STEAM}/steamapps/compatdata/{{appid}}/pfx/drive_c/users/steamuser"
-
-
-def _mtime(p):
-    try:
-        return os.path.getmtime(p)
-    except OSError:
-        return None
-
-
-def _date_ru(ts):
-    return date_text(ts)
-
-# ───────────── Inscryption (разбор из хаба, saves.parse_inscryption) ─────────────
-
-def inscryption(data_dir):
-    # 05.10: разбор Codex (ddsaves.inscryption); «Акт 2»/колода/зубы/жизни старого regex были из сюжетного забега
-    out = _dd("inscryption", data_dir)
-    if out:
-        out.pop("_r", None)   # место/этап забега не доказаны — place пустой (Мод Кейси/«сюжет пройден» владельцу не нужны)
-    return out
-
-# ───────────── Разборы ddsaves (приёмка deep_dig 02.10.2026) ─────────────
-# Та же копия, что в хабе (GameHub/ddsaves → py_modules/ddsaves, копирует deck_sync.py). Названия — только из данных
-# игр; прежние таблицы по памяти (царства Odyssey вперемешку, «Плато Начала», «Деревня персиковых цветов») удалены.
 
 _CURRENT = threading.local()   # only bind folders for the card this executor thread is reading
 _LAST_REASONS = {}
@@ -74,11 +48,11 @@ def _slot(r):
             "play_seconds": r.get("play_seconds")}
 
 
-def _dd(slug, data_dir=None, sub=""):
+def _dd(slug, data_dir=None):
     import reader_sandbox
     import save_picture
     appid = getattr(_CURRENT, "appid", None)
-    r = reader_sandbox.read_card(slug, appid)   # None: публичная сборка без этого разбора
+    r = reader_sandbox.read_card(slug, appid)   # None: this build has no such reader
     if r is None:
         return None
     if r.get("error"):
@@ -94,14 +68,14 @@ def _dd(slug, data_dir=None, sub=""):
         prog.setdefault("objective_desc", r["objective"])
     return {"save": {"place": r.get("place"), "chapter": r.get("chapter"), "observed_at": observed, **_slot(r),
                      "progress": prog, "unproven": list(r.get("unproven") or [])},
-            "facts": r.get("facts") or [], "sub": sub(r) if callable(sub) else sub,
-            "detail": t("saved_on", date=_date_ru(observed)) if observed else "",
+            "facts": r.get("facts") or [], "sub": "",
+            "detail": t("saved_on", date=date_text(observed)) if observed else "",
             "shot": save_picture.publish(r.get("save_picture"), r.get("source_path"), appid, data_dir), "_r": r}
 
 
-def _plain(slug, sub=""):
+def _plain(slug):
     def reader(data_dir):
-        out = _dd(slug, data_dir, sub)
+        out = _dd(slug, data_dir)
         if out:
             out.pop("_r", None)
         return out
@@ -109,73 +83,34 @@ def _plain(slug, sub=""):
     return reader
 
 
-hollow_knight = _plain("hollow_knight")
-lego_harry_potter = _plain("lego_harry_potter", lambda r: (r.get("progress") or {}).get("part", ""))
-enslaved = _plain("enslaved")  # сложность — в фактах, второй раз подзаголовком не дублируем
-nine_sols = _plain("nine_sols")
-# Приняты 03.10.2026 из deep_dig/codex (проверены на пошаговых чужих сейвах): прежний undertale брал «Руины»
-# по диапазону номеров комнат (по памяти) — теперь комната из data.win игры.
-undertale = _plain("undertale")
-slay_the_spire = _plain("slay_the_spire")
-little_nightmares = _plain("little_nightmares")
-little_nightmares_2 = _plain("little_nightmares_2")
-# 03.10.2026 вечер: ПК-игры (Big Picture на ПК берёт тот же READERS) и круги 3–4 Антигравити
-spider_man_2 = _plain("spider_man_2")
-reanimal = _plain("reanimal")
-alan_wake = _plain("alan_wake")
-nier_automata = _plain("nier_automata")
-life_is_strange_2 = _plain("life_is_strange_2")
-horizon_forbidden_west = _plain("horizon_forbidden_west")
-expedition_33 = _plain("expedition_33")
-until_dawn = _plain("until_dawn")
-silent_hill_2 = _plain("silent_hill_2")
-# круг 5 (04.10): новые игры на ПК (Hogwarts требует ooz — есть только в Python ПК; на Деке игры нет)
-bleach_rebirth_of_souls = _plain("bleach_rebirth_of_souls")
-it_takes_two = _plain("it_takes_two")
-hogwarts_legacy = _plain("hogwarts_legacy")
-life_is_strange_double_exposure = _plain("life_is_strange_double_exposure")
-# 08.10: GoW Ragnarök из GameHub/gowsave.py — только доказанное (место/задание из заголовка, вороны, серебро, время)
-god_of_war_ragnarok = _plain("god_of_war_ragnarok")
-the_last_of_us_part_ii = _plain("the_last_of_us_part_ii")
-sally_face = _plain("sally_face")
-graveyard_keeper_2 = _plain("graveyard_keeper_2")
-cult_of_the_lamb = _plain("cult_of_the_lamb")
-# Разбор доказывает главу, но не место: заголовком становится глава (hubcard.block_from_save).
 uncharted_lot = _plain("uncharted_lot")
 
-from ddsaves import _common, hollow_knight as _dd_hk  # noqa: E402
-HK_ZONES = _dd_hk.ZONES  # для _hk_tables_test: таблица Деки == данные игры
-
-
 READERS = {
-    367520: hollow_knight,
-    2950340: lego_harry_potter,
-    245280: enslaved,
-    1809540: nine_sols,
-    1092790: inscryption,
-    391540: undertale,
-    646570: slay_the_spire,
-    424840: little_nightmares,
-    2149010: little_nightmares,
-    860510: little_nightmares_2,
-    2651280: spider_man_2,
-    2129530: reanimal,
-    108710: alan_wake,
-    524220: nier_automata,
-    532210: life_is_strange_2,
-    2420110: horizon_forbidden_west,
-    1903340: expedition_33,
-    2172010: until_dawn,
-    2124490: silent_hill_2,
-    1689620: bleach_rebirth_of_souls,
-    1426210: it_takes_two,
-    990080: hogwarts_legacy,
-    1874000: life_is_strange_double_exposure,
-    2322010: god_of_war_ragnarok,
-    2531310: the_last_of_us_part_ii,
+    367520: _plain("hollow_knight"),
+    1809540: _plain("nine_sols"),
+    1092790: _plain("inscryption"),
+    391540: _plain("undertale"),
+    646570: _plain("slay_the_spire"),
+    424840: _plain("little_nightmares"),
+    2149010: _plain("little_nightmares"),
+    860510: _plain("little_nightmares_2"),
+    2651280: _plain("spider_man_2"),
+    2129530: _plain("reanimal"),
+    108710: _plain("alan_wake"),
+    524220: _plain("nier_automata"),
+    532210: _plain("life_is_strange_2"),
+    2420110: _plain("horizon_forbidden_west"),
+    1903340: _plain("expedition_33"),
+    2172010: _plain("until_dawn"),
+    2124490: _plain("silent_hill_2"),
+    1426210: _plain("it_takes_two"),
+    990080: _plain("hogwarts_legacy"),   # compressed saves need `ooz`, which only a PC can have
+    1874000: _plain("life_is_strange_double_exposure"),
+    2322010: _plain("god_of_war_ragnarok"),
+    2531310: _plain("the_last_of_us_part_ii"),
     1659420: uncharted_lot,
-    541570: sally_face,
-    4358690: graveyard_keeper_2,
+    541570: _plain("sally_face"),
+    4358690: _plain("graveyard_keeper_2"),
     1145360: _plain("hades"),
     1145350: _plain("hades2"),
     2379780: _plain("balatro"),
@@ -187,31 +122,51 @@ READERS = {
     413150: _plain("stardew_valley"),
     504230: _plain("celeste"),
     1091500: _plain("cyberpunk2077"),
-    1313140: cult_of_the_lamb,
+    1313140: _plain("cult_of_the_lamb"),
     1850570: _plain("death_stranding_dc"),
     362680: _plain("fran_bow"),
 }
 
-
-# Личные разборы владельца (не публикуются): лежат рядом, в публичной сборке файла нет.
-try:
+try:   # a build of one's own may add readers that are not published
     from deck_saves_private import READERS as _PRIVATE  # noqa: E402
     READERS.update(_PRIVATE)
 except ImportError:
     pass
 
-# Реестр общий с личной сборкой, а в публичной нескольких модулей нет. Оставлять их нельзя: карточка обещала бы
-# «сохранения не найдены» вместо «игра пока не поддержана» и не пускала бы к ней разбор сообщества.
+# A reader whose file is not in this build must not be listed: the card would promise "no saves found" instead of
+# "this game is not supported yet", and a description from the community would not get its turn.
 _SHIPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ddsaves")
 for _appid in [a for a, fn in READERS.items()
                if hasattr(fn, "slug") and not os.path.isfile(os.path.join(_SHIPPED, fn.slug + ".py"))]:
     del READERS[_appid]
 
 
+# Health, lives, the current chapter or episode are written "3 / 5" too, but a full one there is not a finished collection.
+_NOT_COLLECTED = frozenset({"hp", "health", "lives", "episode", "chapter", "chapter_num", "story_chapter",
+                            "act_floor", "alive_count", "dispatches"})
+_COUNTER = re.compile(r"\s*(\d{1,9})\s*/\s*(\d{1,9})\s*")
+
+
+def _counters(facts):
+    """Every reader writes its counters alike, "27 / 36"; a finished one is marked `full`, and the card colours it."""
+    out = []
+    for f in facts or []:
+        m = _COUNTER.fullmatch(f["value"]) if isinstance(f, dict) and isinstance(f.get("value"), str) else None
+        if m:
+            f = dict(f, value=f"{m[1]} / {m[2]}")
+            if int(m[1]) >= int(m[2]) > 1 and f.get("id") not in _NOT_COLLECTED:
+                f["full"] = True
+        out.append(f)
+    return out
+
+
 def read(appid, data_dir, places=None):
     """`places`: where a copy that is not from Steam keeps its files (shortcut_places.find)."""
     with _common.own_places(places):
-        return _read(appid, data_dir)
+        r = _read(appid, data_dir)
+    if r and r.get("facts"):
+        r["facts"] = _counters(r["facts"])
+    return r
 
 
 def _read(appid, data_dir):
@@ -236,7 +191,7 @@ def _read(appid, data_dir):
     _CURRENT.appid = appid
     try:
         return fn(data_dir)
-    except Exception as e:  # битый сейв не должен ронять страницу игры
+    except Exception as e:  # a broken save must not break the page of the game
         return {"error": type(e).__name__ if isinstance(e, OSError) else f"{type(e).__name__}: {e}"}
     finally:
         _CURRENT.appid = previous

@@ -17,7 +17,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 from _card import Facts, empty, finish  # noqa: E402
 from ddsaves._common import lang as _lang, localize, own_saves, proton_user, read_bytes, ui  # noqa: E402
 
-_spec = importlib.util.spec_from_file_location("agreader_silent_hill_2", HERE / "_ag_silent_hill_2_reader.py")
+_spec = importlib.util.spec_from_file_location("silent_hill_2_save", HERE / "_silent_hill_2_reader.py")
 reader = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(reader)
 

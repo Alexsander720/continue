@@ -9,12 +9,12 @@ import sys
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 if __package__ != "ddsaves":
-    sys.path.insert(0, str(HERE.parents[4] / "GameHub" if HERE.parent.name == "codex" else HERE.parent))
+    sys.path.insert(0, str(HERE.parent))
 from ddsaves._common import localize, select, ui, documents_dirs, empty, fact, finish, newest, proton_user, read_bytes
 from ddsaves import gvas
 
 APPID = 1874000
-TABLE = HERE.parent / "data/life_is_strange_double_exposure.json" if HERE.parent.name == "codex" else HERE / "data/life_is_strange_double_exposure.json"
+TABLE = HERE / "data/life_is_strange_double_exposure.json"
 HEADER_NAME = re.compile(r"SaveSlot_([0-9]+)_header(_backup)?\.sav$")
 MAIN_NAME = re.compile(r"SaveSlot_([0-9]+)(_backup)?\.sav$")
 

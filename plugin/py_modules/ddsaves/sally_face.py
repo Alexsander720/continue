@@ -1,11 +1,11 @@
-"""Sally Face (541570): эпизод, цель, предметы и достижения эпизода из сейва (Claude, 04.11.2026).
+"""Sally Face (541570): episode, goal, things carried and the achievements of the episode.
 
-Источник — `SallyFaceGameSave_0.save` (Adventure Creator, BinaryFormatter) + `AC_SallyFaceGameSave_0.prefs`;
-названия — из файлов игры (ddsaves/data/sally_face.json, генератор deep_dig/tools/sally_face_hub_table.py).
+Read from `SallyFaceGameSave_0.save` (Adventure Creator, BinaryFormatter) and `AC_SallyFaceGameSave_0.prefs`; names
+come from the game's own files (data/sally_face.json).
 
-Статус «прочитано из сейва», НЕ «доказано по трём этапам» (правило deep_dig): эпизод/сцена/цель/предметы — прямое чтение
-полей и таблиц игры, подтверждены двумя этапами одного прохождения; счётчики Seals/F/Puzzle/J/K игра переиспользует в
-каждом эпизоде — они сюда не попадают. Достижения: флаг ACH* в .prefs ≡ разблокировка в Steam (11 из 11 совпало 04.11).
+Episode, scene, goal and things are read directly and agree on two stages of one playthrough. The counters
+Seals/F/Puzzle/J/K are used again by every episode, so they stay off the card. An ACH* flag in .prefs is the same as
+the achievement being unlocked in Steam (11 of 11 agreed).
 """
 from __future__ import annotations
 
@@ -21,8 +21,7 @@ NATIVE_DIRS = (".config/unity3d/Steve Gabry/Sally Face",)
 SUB = Path("AppData/LocalLow/Steve Gabry/Sally Face")
 TABLE = Path(__file__).resolve().parent / "data/sally_face.json"
 UNPROVEN = ["seals", "secrets", "mini_games", "episode_completion_percent"]
-# 04.11.2026 решение Alex («да, логично»): прямые чтения полей показываем сейчас, счётчики Seals/F/J/K — после 3 этапов.
-# Хаб (hub_cards) выводит на карточку только поля из proven.
+# Fields read directly are shown; the counters Seals/F/J/K wait until three stages prove them.
 PROVEN = ["chapter", "objective", "episode", "inventory", "inventory_count", "achievements_unlocked",
           "achievements_total", "episode_achievements_left", "episode_achievements_total",
           "episode_achievements_left_count", "fact_rows"]
@@ -61,11 +60,11 @@ def _achievement_text(row, description=False):
 def read(path_or_dir=None):
     path = find(path_or_dir)
     if path is None or path.is_symlink() or not path.is_file():
-        return empty("Sally Face: файл сохранения не найден")
+        return empty("Sally Face save not found")
     parsed = reader.dump(path)
     state = parsed.get("progress")
     if not state:
-        return finish(empty("Sally Face: сохранение не расшифровано"), path)
+        return finish(empty("Sally Face save not understood"), path)
     data = json.loads(TABLE.read_text(encoding="utf-8"))
     lang = "ru" if os.environ.get("CONTINUE_LANG", "ru").strip().lower() == "ru" else "en"
     scene = data["scenes"].get(str(state["scene_id"]))
@@ -78,8 +77,8 @@ def read(path_or_dir=None):
         if row:
             items.append(_t(row, lang) if it["quantity"] == 1 else f"{_t(row, lang)} ×{it['quantity']}")
     out = empty()
-    # «Глава» отдельно не отдаём: её название уже в «месте» (Эпизод 4 · Суд) — иначе на карточке повтор (06.11.2026)
-    # В игре нет названий локаций (только имена сцен вроде 04_F3), поэтому «где остановился» = эпизод + его название из строк игры
+    # The game has no names for its places, only scenes like 04_F3, so the place is the episode and its title. It is not
+    # given as the chapter too: the card would say the same thing twice.
     if ep_row:
         episode_label = select(labels()["labels"]["episode"])
         out["place"] = f"{episode_label} {episode} · " + _t(ep_row, lang)
@@ -102,8 +101,8 @@ def read(path_or_dir=None):
                                                       condition=_achievement_text(a, description=True)) for a in left]
             prog["episode_achievements_total"] = len(here)
             prog["episode_achievements_left_count"] = len(left)
-    # Одна «стеклянная» панель как на макете C (06.11.2026): слева достижения N/M с полосой, справа — значки достижений
-    # эпизода и предметы в кармане. Серые иконки Steam подставляет витрина по ach_key, предметы — из файлов игры.
+    # One panel: the achievements still to get in this episode and the things in the pocket. The page puts Steam's grey
+    # icons in by ach_key; the pictures of the things come from the game.
     groups = []
     left = prog.get("episode_achievements_left")
     if episode and left is not None:

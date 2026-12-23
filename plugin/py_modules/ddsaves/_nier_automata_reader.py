@@ -26,7 +26,6 @@ import re
 import struct
 from ddsaves._common import localize, read_bytes, select, ui
 
-ROOT = Path(__file__).resolve().parents[2]
 DUMPS_DIR = Path(__file__).resolve().parent / "data" / "nier_automata"
 
 

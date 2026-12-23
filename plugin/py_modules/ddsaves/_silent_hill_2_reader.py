@@ -8,9 +8,9 @@ import uuid
 import zlib
 from pathlib import Path
 
-GAMEHUB_DIR = Path(__file__).resolve().parents[1]
-if str(GAMEHUB_DIR) not in sys.path:
-    sys.path.insert(0, str(GAMEHUB_DIR))
+PY_MODULES = Path(__file__).resolve().parents[1]
+if str(PY_MODULES) not in sys.path:
+    sys.path.insert(0, str(PY_MODULES))
 
 from ddsaves._common import read_bytes
 

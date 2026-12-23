@@ -1,7 +1,7 @@
-"""Helper for card parsers (written by Claude; do not edit). Facts that remember which proven field they show.
+"""Helper for readers: facts that remember which proven field they show.
 
     F = Facts()
-    F.sfact("max_health", "mask", "Маски", masks)      # label is the only place Russian text may be typed
+    F.sfact("max_health", "mask", "Маски", masks)      # the label is looked up in data/_labels.json
     return finish({... "facts": F.items, "fact_sources": F.sources, ...}, path)
 """
 import sys

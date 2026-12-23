@@ -3,7 +3,7 @@ Game Hub (saveMain / stateMain / SAVE_FACTS). Общий модуль: им по
 (карточки хаба), и бэкенд плагина на Деке (сейвы, разобранные на самом Деке)."""
 import re
 
-from ddsaves._common import lang
+from ddsaves._common import num as fmt_num
 from ui_i18n import authored_label, stamina_value, t
 
 STATE_PLACEHOLDERS = {"настройки", "settings", "options", "параметры", "опции", "главное меню", "меню", "main menu",
@@ -60,6 +60,7 @@ def block_from_save(save, state=None, last_known=None):
     else:
         title, sub = split_place(place) if place else (chapter, "")
     detail = clean((s.get("progress") or {}).get("objective_desc")) or clean((state or {}).get("objective_detail"))
+    detail = detail[:1].upper() + detail[1:]   # some games keep it as a piece of a sentence: "остановить культ"
     return {"kicker": t("where_left_off"), "title": title, "sub": sub, "detail": detail,
             "observed_at": mine or None, "source": "save"}
 
@@ -87,12 +88,6 @@ def main_block(c):
         return {"kicker": t("where_stopped"), "title": act or loc, "sub": loc if act else "", "detail": "",
                 "observed_at": None, "source": "screen"}
     return None
-
-
-def fmt_num(v):
-    if isinstance(v, float) and not v.is_integer():
-        return f"{v:,.1f}" if lang() == "en" else f"{v:,.1f}".replace(",", " ").replace(".", ",")
-    return f"{int(v):,}" if lang() == "en" else f"{int(v):,}".replace(",", " ")
 
 
 def _ravens(v):

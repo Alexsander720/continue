@@ -101,11 +101,11 @@ def _assignments(path: Path):
 
 
 def reader_appids(slug: str) -> List[int]:
-    """APPID constants declared by the reader and its sibling `_ag_<slug>_reader.py`, parsed without importing."""
+    """APPID constants declared by the reader and its sibling `_<slug>_reader.py`, parsed without importing."""
     if not SLUG.fullmatch(slug):
         return []
     out: List[int] = []
-    files = [PY_MODULES / "ddsaves" / name for name in (f"{slug}.py", f"_ag_{slug}_reader.py", f"_{slug}_reader.py")]
+    files = [PY_MODULES / "ddsaves" / name for name in (f"{slug}.py", f"_{slug}_reader.py")]
     for path in files:
         for node in _assignments(path):
             names = [t.id for t in node.targets if isinstance(t, ast.Name) and APPID_NAME.match(t.id)]

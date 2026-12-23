@@ -431,7 +431,7 @@ def build_tekken_card(appid, settings, data_dir, language="en", *, fetcher=None,
         if not data or (consent_check and not consent_check()):
             return None
         import ui_i18n
-        from ddsaves._common import labels
+        from ddsaves._common import labels, num
         language = language if language in ui_i18n.I18N else "en"
         text = ui_i18n.I18N[language]
         rank = data.get("rank")
@@ -439,7 +439,7 @@ def build_tekken_card(appid, settings, data_dir, language="en", *, fetcher=None,
         if type(rank) is int and rank >= 30:
             rank_name = "God of Destruction +" + str(rank - 29)
         values = {"tekken_rank": rank_name,
-                  "tekken_power": f'{data["power"]:,}'.replace(",", " ") if "power" in data else None,
+                  "tekken_power": num(data["power"], language) if "power" in data else None,
                   "tekken_rating": str(data["rating"]) + (f' ±{data["deviation"]}' if data.get("deviation") is not None else ""),
                   "tekken_matches": f'{round(100 * data["wins"] / data["matches"])}% ({data["wins"]}/{data["matches"]})' if data.get("matches") else None}
         fact_labels = labels()["labels"]

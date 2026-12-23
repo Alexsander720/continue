@@ -136,7 +136,7 @@ class CommonPerfHelpersTests(unittest.TestCase):
 
     def test_hogwarts_oodle_bounds_and_no_path_leak(self):
         try:
-            from ddsaves import _ag_hogwarts_legacy_reader as hl_ag
+            from ddsaves import _hogwarts_legacy_oodle as oodle
         except ImportError:
             self.skipTest("pyooz not installed on this platform")
         with tempfile.TemporaryDirectory(prefix="HL_SECRET_DIR_") as td:
@@ -144,25 +144,25 @@ class CommonPerfHelpersTests(unittest.TestCase):
             bad = Path(td) / "empty.sav"
             bad.write_bytes(b"not a hogwarts save")
             with self.assertRaises(ValueError) as ctx:
-                hl_ag.decompress_gvas_sqlite(bad)
+                oodle.decompress_gvas_sqlite(bad)
             self.assertNotIn("HL_SECRET_DIR_", str(ctx.exception))
 
             # 2. Crafted Oodle bomb (u_sz = 1 GiB) rejected BEFORE ooz.decompress
             bomb = Path(td) / "bomb.sav"
-            hdr = hl_ag.CHUNK_MAGIC + b"\x00\x00\x00\x00" + struct.pack("<QQQ", 0, 16, 1024 ** 3)
+            hdr = oodle.CHUNK_MAGIC + b"\x00\x00\x00\x00" + struct.pack("<QQQ", 0, 16, 1024 ** 3)
             hdr += struct.pack("<QQ", 16, 1024 ** 3) + (b"\x00" * 16)
             bomb.write_bytes(hdr)
             with self.assertRaises(ValueError) as ctx2:
-                hl_ag.decompress_gvas_sqlite(bomb)
+                oodle.decompress_gvas_sqlite(bomb)
             self.assertIn("limit", str(ctx2.exception).lower())
 
             # 3. Corrupt Oodle payload converts RuntimeError -> clean ValueError
             corrupt = Path(td) / "corrupt.sav"
-            hdr2 = hl_ag.CHUNK_MAGIC + b"\x00\x00\x00\x00" + struct.pack("<QQQ", 0, 16, 64)
+            hdr2 = oodle.CHUNK_MAGIC + b"\x00\x00\x00\x00" + struct.pack("<QQQ", 0, 16, 64)
             hdr2 += struct.pack("<QQ", 16, 64) + bytes(range(16))
             corrupt.write_bytes(hdr2)
             with self.assertRaises(ValueError) as ctx3:
-                hl_ag.decompress_gvas_sqlite(corrupt)
+                oodle.decompress_gvas_sqlite(corrupt)
             self.assertNotIn("HL_SECRET_DIR_", str(ctx3.exception))
 
     def test_stat_is_link_rejects_symlinks_junctions_but_allows_onedrive_cloud(self):

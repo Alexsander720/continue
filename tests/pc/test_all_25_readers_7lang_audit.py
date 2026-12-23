@@ -275,6 +275,22 @@ class CultOfTheLambLabels(unittest.TestCase):
 
 
 class GodOfWarRagnarokFallback(unittest.TestCase):
+    def test_every_counter_has_its_own_name_in_all_languages(self):
+        from ddsaves._common import LANGUAGES, table
+        from ddsaves.god_of_war_ragnarok import panel_row, FAVOR_ROW
+        doc = table("god_of_war_ragnarok")
+        self.assertEqual(set(doc["names"]), {*FAVOR_ROW, "nornir", "chests", "apples", "horns"})
+        for leaf in (doc["heading"], *doc["names"].values()):
+            self.assertEqual({key for key in leaf if key != "_i18n"}, set(LANGUAGES))
+        for lang in LANGUAGES:
+            with self.subTest(language=lang):
+                row = panel_row({"stags": {"done": 4, "total": 4}}, {"chests": 1, "apples": 1, "horns": 0}, lang)
+                self.assertEqual([group["label"] for group in row["groups"]], [doc["names"]["nornir"][lang], doc["heading"][lang]])
+                names = [person["name"] for group in row["groups"] for person in group["people"]]
+                self.assertEqual(len(names), len(set(names)), names)
+                if lang != "en":
+                    self.assertFalse({names["en"] for names in doc["names"].values()} & set(names), "an English name is left")
+
     def test_favor_row_no_cyrillic_for_western_languages(self):
         from ddsaves.god_of_war_ragnarok import favor_row, JOURNAL_COUNTERS
         fake_journal = {key: {"done": 5, "total": total}

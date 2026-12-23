@@ -73,7 +73,8 @@ def test_reader_chapter_reaches_the_card():
     (None, None, None),
 ])
 def test_life_is_strange_2_names_a_chapter_only_when_the_save_does(tmp_path, monkeypatch, name, ident, expected):
-    from ddsaves import _ag_life_is_strange_2_reader as reader
+    from ddsaves import _life_is_strange_2_reader as reader
+    monkeypatch.setenv('CONTINUE_LANG', 'ru')
     save = tmp_path / 'GameSave_Slot0.sav'
     save.write_bytes(b'GEVASEND' + b'\0' * 0x60)
     monkeypatch.setattr(reader, '_decompress_save', lambda raw: b'\0' * 64)

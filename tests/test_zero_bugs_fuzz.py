@@ -151,7 +151,6 @@ class ZeroBugsFuzzTests(unittest.TestCase):
                 hostile = [None, True, -1, float("nan"), float("inf"), "", "../x", "\x00", [], {}, {"a": float("nan")}]
                 calls = [
                     ("get_card", []),
-                    ("get_card_fields", []),
                     *[("set_setting", [k, v]) for k in ("lang", "disk_limit_gb", "music_volume") for v in hostile],
                     *[("set_card_layout", [413150, v]) for v in hostile],
                     *[("set_resume_note", [413150, v]) for v in hostile],
@@ -299,16 +298,15 @@ class ZeroBugsFuzzTests(unittest.TestCase):
             finally:
                 cust.close()
 
-            # 2b. R6-Item 8: _ag_it_takes_two_reader corrupt save & public_media_runtime._safe_err never leak paths
-            from ddsaves import _ag_it_takes_two_reader
+            # 2b. A damaged save and public_media_runtime._safe_err never leak paths
+            from ddsaves import it_takes_two
             import public_media_runtime
 
             bad_nuts = base / "SaveData.Nuts"
             bad_nuts.write_bytes(b"{corrupt json")
-            itt_res = _ag_it_takes_two_reader.read_save(bad_nuts)
-            self.assertFalse(itt_res.get("has_save"))
-            self.assertNotIn("path", itt_res)
-            self.assertNotIn(sentinel, json.dumps(itt_res, default=str))
+            itt_res = it_takes_two.read(bad_nuts)
+            self.assertFalse(itt_res.get("place"))
+            self.assertNotIn(sentinel, str(itt_res.get("reason")))
 
             outside_path = "\\".join(["X:", "Users", "secret_user", "AppData", "Local", "Temp", "cert.pem"])
             pmr_msg = public_media_runtime._safe_err(RuntimeError(f"bad cert at {outside_path}"), base)

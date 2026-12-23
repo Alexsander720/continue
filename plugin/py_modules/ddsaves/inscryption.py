@@ -1,7 +1,7 @@
 """Inscryption FullSerializer save: mode, permanent story history and Kaycee stats.
 
-The game skips currentScene updates in Ascension; the owner's GBC scene is stale.
-Names and enum values come only from codex/tools/inscryption_tables.py.
+The game does not update currentScene in Kaycee's Mod (Ascension), so the scene in such a save is stale.
+Names and enum values come only from the game's own assets (data/inscryption.json).
 """
 from __future__ import annotations
 import json
@@ -11,16 +11,11 @@ import re
 import sys
 sys.dont_write_bytecode=True
 HERE=Path(__file__).resolve().parent
-IS_CODEX=HERE.parent.name=='codex'
-ROOT=HERE.parents[1] if IS_CODEX else HERE.parent
-if __package__!='ddsaves':
-    GAMEHUB=ROOT.parents[min(2, len(ROOT.parents) - 1)]/'GameHub' if IS_CODEX else HERE.parent
-    sys.path.insert(0,str(GAMEHUB))
+if __package__!='ddsaves':sys.path.insert(0,str(HERE.parent))
 from ddsaves._common import localize, select, ui, empty, fact, finish, game_dirs, newest, num, proton_user, read_text
 
 APPID=1092790
-TABLE_PATH=(HERE.parent/'data' if IS_CODEX else HERE/'data')/'inscryption.json'
-T=json.loads(TABLE_PATH.read_text(encoding='utf-8'))
+T=json.loads((HERE/'data/inscryption.json').read_text(encoding='utf-8'))
 # Totals of Kaycee's Mod, from the game's own AscensionUnlocks and StarterDeckInfo assets: every challenge the
 # selection screen offers, every starter deck, and AscensionUnlockSchedule.MAX_CHALLENGE_LEVEL (the last tier).
 CHALLENGES=frozenset(c for tier in T['unlock_schedule'] for c in tier['challenges'])
@@ -101,7 +96,7 @@ def _list(value,refs):
     return items
 
 def default_files():
-    roots=game_dirs('Inscryption')   # все библиотеки Steam (другие диски ПК, microSD Деки)
+    roots=game_dirs('Inscryption')   # every Steam library: other disks of a PC, the microSD card of a Deck
     files=[r/'SaveFile.gwsave' for r in roots if (r/'SaveFile.gwsave').is_file()]
     # Actual game SaveFolderPath is Application.dataPath + '/../': installation
     # roots above are primary. Also support a game installed inside its own prefix.
@@ -213,7 +208,7 @@ def _read_data(data,refs,path):
               'gbc':{'currency':gbc.get('currency'),'overworld_scene':gbc.get('overworldScene'),
                      'overworld_node':gbc.get('overworldNode'),'card_ids':_list((gbc.get('deck') or {}).get('cardIds'),refs)},
               'part3':_run_summary(data.get('part3Data'),refs)}
-    facts=[]  # ПРАВКА Claude 06.10 (владелец): «Режим» не нужен
+    facts=[]   # the mode is not a fact of its own, nor is a story finished long ago or the number of achievements
     place=chapter=None
     proven=['ascension_active']+(['mode_name','saved_scene_is_current'] if ascension else [])
     unproven=['act','place','chapter','objective','last_event','play_seconds','story_events',
@@ -226,11 +221,9 @@ def _read_data(data,refs,path):
             if key in unproven:unproven.remove(key)
             if key not in proven:proven.append(key)
     if story_completed:
-        pass  # ПРАВКА Claude 06.10 (владелец): «Основной сюжет: Пройден» не нужен
         proven+=['story_ever_completed','story_completion_basis']
     else:unproven+=['story_ever_completed','story_completion_basis']
-    if 'unlockedAchievements' in data:
-        pass  # ПРАВКА Claude 05.10: «Достижения 29 / 40» уже в строке Steam на карточке — дубль убран
+    if 'unlockedAchievements' in data:   # the card already shows them in the line from Steam
         proven+=['achievements_count','achievements_total','achievement_ids']
     if ascension:
         proven+=['ascension_run_available','ascension_run_continue_available']
@@ -281,9 +274,8 @@ def _read_data(data,refs,path):
             for meta in T['stat_types'].values():
                 name=meta['enum_name'];key='ascension_stats.all_time.'+name
                 (proven if name in proven_stats else unproven).append(key)
-                if name == 'MostDamageDealt':   # ПРАВКА Claude 06.10: поражения/боссы/оплошности владелец убрал, оставлен только рекорд урона
-                    icon='skull' if name=='Losses' else 'sword' if name in ('BossesDefeated','MostDamageDealt') else 'eye'
-                    facts.append(fact(icon,meta['label']['name'],num(all_time[name]), id='most_damage_dealt'))
+                if name == 'MostDamageDealt':   # the one number worth a place on the card; the others are totals of failures
+                    facts.append(fact('sword',meta['label']['name'],num(all_time[name]), id='most_damage_dealt'))
             unproven.append('ascension_stats.current_run')
     progress['resume_summary']=' · '.join(x for x in (ui('story_completed') if story_completed else None,label if ascension else None) if x) or None
     if progress['resume_summary']:proven.append('resume_summary')
@@ -292,14 +284,14 @@ def _read_data(data,refs,path):
 
 def read(path_or_dir=None):
     path=find(path_or_dir)
-    if path is None:return empty('Сохранение Inscryption не найдено')
+    if path is None:return empty('Inscryption save not found')
     try:
         data,refs=load(path)
         if not isinstance(data,dict) or str(data.get('$type','')).split('|')[-1]!='SaveFile, Assembly-CSharp':
-            return empty('Файл не содержит SaveFile Inscryption')
+            return empty('The file is not an Inscryption SaveFile')
         return _read_data(data,refs,path)
     except (ValueError,OSError,IndexError,TypeError,AttributeError,KeyError,RecursionError) as e:
-        return empty('Не удалось прочитать Inscryption: '+(type(e).__name__ if isinstance(e, OSError) else str(e)))
+        return empty('Inscryption save could not be read: '+(type(e).__name__ if isinstance(e, OSError) else str(e)))
 
 if __name__=='__main__':
     sys.stdout.reconfigure(encoding='utf-8')
