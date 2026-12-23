@@ -17,7 +17,7 @@ import re
 import stat
 import urllib.parse
 
-from ddsaves._common import LANGUAGES, _stat_is_link, empty, finish, is_unsafe_path, lang, proton_user, table
+from ddsaves._common import LANGUAGES, _stat_is_link, dur, empty, finish, is_unsafe_path, lang, proton_user, table
 
 APPID = 1850570
 MAX_BYTES = 16 * 1024 * 1024
@@ -376,13 +376,6 @@ def _select_best(path_or_dir: str | Path | None, cfg: dict) -> dict | None:
     return parsed_rows[0][1]
 
 
-def _fmt_hms(seconds: int) -> str:
-    total = max(0, int(seconds))
-    h, rem = divmod(total, 3600)
-    m, s = divmod(rem, 60)
-    return f"{h}:{m:02d}:{s:02d}"
-
-
 def read(path_or_dir: str | Path | None = None, *, language: str | None = None) -> dict:
     req = (language or "").strip().lower()
     lg = req if req in LANGUAGES else lang()
@@ -400,7 +393,6 @@ def read(path_or_dir: str | Path | None = None, *, language: str | None = None) 
     status_code = selected["order_status_code"]
     status_display = _pick_i18n((cfg.get("status") or {}).get(status_code), lg) if status_code else None
     slot_code = selected["save_slot_type_code"]
-    slot_display = _pick_i18n((cfg.get("slot_types") or {}).get(slot_code), lg) if slot_code else None
 
     facts: list[dict] = [
         {
@@ -413,17 +405,8 @@ def read(path_or_dir: str | Path | None = None, *, language: str | None = None) 
     fact_sources: dict[str, str] = {"order_id": "order_id"}
     proven: list[str] = ["order_id", "playtime_seconds", "modification_time_ticks"]
 
-    if selected["order_name"]:
-        facts.append(
-            {
-                "id": "order_name",
-                "icon": "order",
-                "label": lbl("ds_order_name"),
-                "value": selected["order_name"],
-            }
-        )
-        fact_sources["order_name"] = "order_name"
-        proven.append("order_name")
+    if selected["order_name"]:   # the delivery itself is the line under the place, not one more fact
+        proven += ["order_name", "chapter"]
 
     if status_display and status_code:
         facts.append(
@@ -437,29 +420,25 @@ def read(path_or_dir: str | Path | None = None, *, language: str | None = None) 
         fact_sources["order_status"] = "order_status"
         proven.append("order_status")
 
-    if slot_display and slot_code:
-        facts.append(
-            {
-                "id": "save_slot_type",
-                "icon": "episode",
-                "label": lbl("ds_save_slot"),
-                "value": slot_display,
-            }
-        )
-        fact_sources["save_slot_type"] = "save_slot_type"
+    if slot_code:
         proven.append("save_slot_type")
 
-    facts.append(
-        {
-            "id": "playtime_seconds",
-            "icon": "time",
-            "label": lbl("play_seconds"),
-            "value": _fmt_hms(selected["playtime_seconds"]),
-        }
-    )
-    fact_sources["playtime_seconds"] = "playtime_seconds"
+    if dur(selected["playtime_seconds"]):
+        facts.append(
+            {
+                "id": "playtime_seconds",
+                "icon": "time",
+                "label": lbl("play_seconds"),
+                "value": dur(selected["playtime_seconds"]),
+            }
+        )
+        fact_sources["playtime_seconds"] = "playtime_seconds"
 
-    unproven: list[str] = ["chapter", "episode_number", "encrypted_payload_stats", "objective"]
+    unproven: list[str] = ["episode_number", "encrypted_payload_stats"]
+    if not selected["order_name"]:
+        unproven.append("chapter")
+    if not selected["objective"]:   # the first orders are saved without a task
+        unproven.append("objective")
     if selected["place"]:
         proven.append("place")
     else:
@@ -480,7 +459,7 @@ def read(path_or_dir: str | Path | None = None, *, language: str | None = None) 
     card = finish(
         {
             "place": selected["place"],
-            "chapter": None,
+            "chapter": selected["order_name"] or None,
             "objective": selected["objective"],
             "progress": progress,
             "facts": facts,

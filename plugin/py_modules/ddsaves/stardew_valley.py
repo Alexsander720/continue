@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import pyexpat
 
-from ddsaves._common import LANGUAGES, deck_home, empty, finish, is_unsafe_path, labels, lang, newest, proton_user, table
+from ddsaves._common import LANGUAGES, deck_home, empty, finish, is_unsafe_path, labels, lang, newest, num, proton_user, table
 from ddsaves._engines import bounded_read_bytes
 
 APPID = 413150
@@ -147,8 +147,8 @@ def read(path_or_dir=None, *, language=None):
         season_name = source["seasons"].get(str(season), {}).get(code)
         place = f"{season_name} {day}" if season_name else None
         names = {**labels()["labels"], **source["labels"]}
-        fact_keys = ("day", "gold")
-        values = (str(day), str(progress["gold"]))
+        fact_keys = ("gold",)   # the day is in the title: "Spring 18"
+        values = (num(progress["gold"], code),)
         facts = [{"id": key, "icon": key, "label": names[key][code], "value": value}
                  for key, value in zip(fact_keys, values)]
         out = _empty("")

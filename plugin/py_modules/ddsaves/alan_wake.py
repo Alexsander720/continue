@@ -21,7 +21,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from _card import Facts, empty, finish
-from ddsaves._common import documents_dirs, newest, proton_user, read_bytes, select, steam_userdata, ui
+from ddsaves._common import documents_dirs, labels, newest, proton_user, read_bytes, select, steam_userdata
 
 APPID = 108710
 DUMPS = HERE / "data" / "alan_wake"
@@ -157,25 +157,26 @@ def _read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
 
     F = Facts()
     fields = {
-        "THERMOS": ("coffee_thermos", "cup"),
-        "CHESTS": ("chests", "box"),
-        "CANPYRAMIDS": ("can_pyramids", "target"),
-        "TVSHOWS": ("tv_shows", "tv"),
-        "RADIOSHOWS": ("radio_shows", "radio"),
-        "SIGNS": ("signs", "sign"),
+        "THERMOS": "coffee_thermos",
+        "CHESTS": "chests",
+        "CANPYRAMIDS": "can_pyramids",
+        "TVSHOWS": "tv_shows",
+        "RADIOSHOWS": "radio_shows",
+        "SIGNS": "signs",
     }
     proven = [key for key, value in (("place", place), ("place_key", place_key),
                                       ("chapter", chapter), ("chapter_key", chapter_key)) if value]
-    values = {}
-    for record, (field, icon) in fields.items():
+    values, cells = {}, []
+    for record, field in fields.items():
         count = collectibles.get(record)
         values[field] = count
         if count is None:
             continue
         definition = data["collectibles"][record]
         name = select({c: definition.get(c) for c in ("ru", "en", "uk", "de", "es", "pt-br", "zh-cn") if definition.get(c)}) or record
-        F.sfact(field, icon, ui("profile_counter", name=name), f"{count}/{definition['total']}")
+        cells.append((field, name, count, definition["total"]))
         proven.append(field)
+    F.counters("aw_collectibles", select(labels()["labels"]["collected"]), cells)
 
     out = {
         "place": place,

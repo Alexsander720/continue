@@ -148,9 +148,14 @@ _COUNTER = re.compile(r"\s*(\d{1,9})\s*/\s*(\d{1,9})\s*")
 
 
 def _counters(facts):
-    """Every reader writes its counters alike, "27 / 36"; a finished one is marked `full`, and the card colours it."""
+    """Every reader writes its counters alike, "27 / 36"; a finished one is marked `full`, and the card colours it.
+
+    A bare zero ("Photos: 0") says nothing about where you are, so it waits until there is something to count.
+    """
     out = []
     for f in facts or []:
+        if isinstance(f, dict) and f.get("value") == "0":
+            continue
         m = _COUNTER.fullmatch(f["value"]) if isinstance(f, dict) and isinstance(f.get("value"), str) else None
         if m:
             f = dict(f, value=f"{m[1]} / {m[2]}")

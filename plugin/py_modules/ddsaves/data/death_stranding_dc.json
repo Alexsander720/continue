@@ -20,35 +20,6 @@
       "zh-cn": "已完成"
     }
   },
-  "slot_types": {
-    "autosave": {
-      "en": "Autosave",
-      "ru": "Автосохранение",
-      "uk": "Автозбереження",
-      "de": "Autom. Speichern",
-      "es": "Autoguardado",
-      "pt-br": "Salvamento automático",
-      "zh-cn": "自动保存"
-    },
-    "checkpoint": {
-      "en": "Checkpoint",
-      "ru": "Контрольная точка",
-      "uk": "Контрольна точка",
-      "de": "Kontrollpunkt",
-      "es": "Punto de control",
-      "pt-br": "Ponto de controle",
-      "zh-cn": "检查点"
-    },
-    "manual": {
-      "en": "Manual save",
-      "ru": "Ручное сохранение",
-      "uk": "Ручне збереження",
-      "de": "Manuelles Speichern",
-      "es": "Guardado manual",
-      "pt-br": "Salvamento manual",
-      "zh-cn": "手动保存"
-    }
-  },
   "status_tokens": {
     "completed": [
       "completed",

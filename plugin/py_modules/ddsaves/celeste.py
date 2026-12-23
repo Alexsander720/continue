@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 import re
 
-from ddsaves._common import LANGUAGES, deck_home, empty, finish, game_dirs, is_unsafe_path, lang, newest, table
+from ddsaves._common import LANGUAGES, deck_home, empty, finish, game_dirs, is_unsafe_path, lang, newest, num, table
 from ddsaves._engines import bounded_read_bytes, SaveFormatError
 
 APPID = 504230
@@ -132,7 +132,7 @@ def read(path_or_dir=None, *, language=None):
             if place and mode:
                 place += " · " + mode
         fact_keys = ("strawberries", "deaths")
-        values = (str(progress["strawberries"]), str(progress["deaths"]))
+        values = (num(progress["strawberries"], code), num(progress["deaths"], code))
         facts = [{"id": key, "icon": key, "label": source["labels"][key][code], "value": value}
                  for key, value in zip(fact_keys, values)]
         out = _empty("")

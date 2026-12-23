@@ -27,7 +27,7 @@ from typing import Any, Dict, List, Optional
 import importlib.util
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
-from _card import Facts, empty, finish
+from _card import Facts, empty, finish, num
 from ddsaves._common import localize, select, ui, documents_dirs, newest, proton_user
 
 _spec = importlib.util.spec_from_file_location("nier_automata_save", HERE / "_nier_automata_reader.py")
@@ -133,7 +133,7 @@ def _read(path_or_dir=None) -> dict:
     }
 
     F = Facts()
-    F.sfact("player_level", "star", "Уровень", f"Lv. {player_level}")
+    F.sfact("player_level", "star", "Уровень", player_level)
     if story_route:
         F.sfact("story_route", "compass", "Ветка сюжета", story_route)
     if active_character:
@@ -141,7 +141,7 @@ def _read(path_or_dir=None) -> dict:
     F.sfact("endings_unlocked", "trophy", "Концовки", f"{endings_unlocked}/26")
     F.sfact("quests_completed", "check", "Побочные задания", f"{quests_completed}/{quests_total}")
     F.sfact("weapons_owned", "crosshair", "Оружие", f"{weapons_owned}/39")
-    F.sfact("gold", "coin", "Деньги (G)", f"{gold} G")
+    F.sfact("gold", "coin", "Деньги (G)", num(gold))
 
     proven = [
         "player_level",

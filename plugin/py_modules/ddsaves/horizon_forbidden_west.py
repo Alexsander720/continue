@@ -15,7 +15,7 @@ from typing import List, Optional, Union
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
-from _card import Facts, empty, finish
+from _card import Facts, dur, empty, finish
 from ddsaves._common import documents_dirs, own_saves, proton_user, read_bytes
 
 APPID = 2420110
@@ -112,7 +112,6 @@ def _slot(path: Path) -> Optional[dict]:
         "description": description,
         "level": _level(level_text),
         "play_time_seconds": play_time_seconds,
-        "play_time_text": time_text if play_time_seconds is not None else None,
     }
 
 
@@ -144,8 +143,9 @@ def _read(path_or_dir: Optional[Union[Path, str]] = None) -> dict:
         proven.append("aloy_level")
     if parsed["play_time_seconds"] is not None:
         progress["play_time_seconds"] = parsed["play_time_seconds"]
-        facts.sfact("play_time_seconds", "clock", "В этом сейве", parsed["play_time_text"])
         proven.append("play_time_seconds")
+        if dur(parsed["play_time_seconds"]):
+            facts.sfact("play_time_seconds", "clock", "В этом сейве", dur(parsed["play_time_seconds"]))
 
     out = {
         "place": parsed["quest"],

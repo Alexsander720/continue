@@ -282,6 +282,14 @@ def num(v, language: Optional[str] = None) -> str:
     return text.translate({ord(","): thousands, ord("."): point})
 
 
+def calm(name: str) -> str:
+    """"The TEMPLE of STYX" -> "The Temple of Styx": some games write names in capitals, a card does not shout.
+
+    For the scripts that build name tables; a word that is not all capitals stays as the game has it.
+    """
+    return re.sub(r"[^\W\d_]{2,}", lambda m: m[0].capitalize() if m[0].isupper() else m[0], name)
+
+
 def dur(sec) -> str:
     try:
         s = float(sec)

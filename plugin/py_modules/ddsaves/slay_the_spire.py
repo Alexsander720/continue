@@ -112,7 +112,7 @@ def read(path_or_dir=None):
         place = T["dungeons"].get(progress["level_name"])
         if place:
             proven.append("place")
-        if progress["character"] and char in ["WATCHER", "THE_SILENT"]:
+        if progress["character"]:
             facts.append(fact("sword", "Персонаж", progress["character"]))
             proven.append("character")
         else:

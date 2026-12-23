@@ -8,6 +8,7 @@ import re
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "plugin/py_modules"))
+from ddsaves._common import calm
 from ddsaves._engines import bounded_read_bytes
 
 def _is_reparse_link(info):
@@ -107,7 +108,7 @@ def subset(extracted):
         return values
 
     return {
-        "locations": {key: localized(key) for key in LOCATIONS},
+        "locations": {key: {code: calm(name) for code, name in localized(key).items()} for key in LOCATIONS},
         "weapons": {key: localized(source) for key, source in WEAPONS.items()},
         "labels": {key: localized(source) for key, source in LABELS.items()},
         "_source": {"files": extracted["sources"], "fallbacks": {}},

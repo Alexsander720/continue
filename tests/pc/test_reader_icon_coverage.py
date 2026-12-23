@@ -1,7 +1,7 @@
 """All working readers: fixture-derived icon contracts must resolve to files.
 
-The inventory was read from 423 explicit fixture stages (golden stage paths and
-the preserved audit copies for the two readers without positive golden files).
+The inventory is what the readers showed on every real save at hand, written by
+tools/refresh_reader_inventory.py: single facts, portraits and rows of counters.
 Reader hashes make a stale inventory fail when a reader changes.
 """
 import ast
@@ -47,14 +47,18 @@ def test_all_fixture_reader_icons_and_portraits_have_packaged_files(tmp_path, ap
     method = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == '_apply_icons')
     ns = {'os': os, 'DATA': str(tmp_path)}
     exec(compile(ast.Module(body=[method], type_ignores=[]), 'shipped_main._apply_icons', 'exec'), ns)
-    plugin = types.SimpleNamespace(_icon_map=lambda: manifest)
+    plugin = types.SimpleNamespace(_icon_map=lambda: manifest, _plugin_dir=lambda: str(PLUGIN))
     card = {'facts': copy.deepcopy(row['facts'])}
     ids = [int(appid), 424840] if appid == '2149010' else [int(appid)]
     ns['_apply_icons'](plugin, card, ids)
     for fact in card['facts']:
-        values = [fact.get('icon')] + [p.get('icon') for p in fact.get('people') or []]
-        for value in values:
-            assert value and value.startswith('img:icons/'), (appid, fact['id'], value)
+        # The picture of an achievement comes from Steam (ach_key), everything else from the package.
+        cells = [p for g in fact.get('groups') or [] for p in g['people'] if not p.get('ach_key')]
+        # A row of counters has no picture of its own: every counter in it does.
+        values = [] if fact.get('groups') else [(fact['id'], fact.get('icon'))]
+        values += [(p['key'], p.get('icon')) for p in (fact.get('people') or []) + cells]
+        for key, value in values:
+            assert value and value.startswith('img:icons/'), (appid, fact['id'], key, value)
             path = tmp_path / value[4:].split('?')[0]
             assert path.is_file(), (appid, fact['id'], path.name)
             assert path.suffix.lower() in {'.png', '.svg', '.webp', '.jpg', '.jpeg'}

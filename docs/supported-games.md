@@ -14,7 +14,7 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 | Cult of the Lamb | 1313140 | Day, followers, play time | 5 |
 | Cyberpunk 2077 | 1091500 | Level, street cred, finished quests; the picture of the save | 5 |
 | Dead Cells | 588650 | Runs, cells and gold earned | 7 |
-| DEATH STRANDING DIRECTOR'S CUT | 1850570 | Place and task; order number, delivery and its status, kind of save, play time | 6 |
+| DEATH STRANDING DIRECTOR'S CUT | 1850570 | Place, delivery and task; order number and status, play time | 6 |
 | Dispatch | 2592160 | Episodes, shifts, branch rating, dispatches, hacks | 4 |
 | Fran Bow | 362680 | Chapter and its title; what Fran put into her purse last; the picture of the save | 9 |
 | Ghost of Tsushima DIRECTOR'S CUT | 2215430 | Katana level, charm slots, supplies, flowers | 7 |
@@ -27,7 +27,7 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 | Horizon Forbidden West | 2420110 | Quest; Aloy's level, time in this save | 14 |
 | Inscryption | 1092790 | Region of a Kaycee's Mod run or the mode itself, challenge level; conquered challenges and starter decks, wins, highest damage in one turn, during a run also deck, teeth and lives | 22 |
 | It Takes Two | 1426210 | Place and chapter; minigames found | 8 |
-| Life is Strange 2 | 532210 | Episode, chapter and checkpoint; finished episodes, souvenirs, journal pages, the brothers' bond, Daniel's morality | 11 |
+| Life is Strange 2 | 532210 | Episode, chapter and checkpoint; souvenirs, journal pages, the brothers' bond, Daniel's morality | 11 |
 | Life is Strange: Double Exposure | 1874000 | Episode and scene; photos taken | 7 |
 | Little Nightmares | 424840 | Chapter; Nomes, statues, DLC items. The Enhanced Edition too | 24 |
 | Little Nightmares II | 860510 | Chapter; time in this save | 13 |

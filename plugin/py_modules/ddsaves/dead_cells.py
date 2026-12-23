@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import struct
 import zlib
-from ddsaves._common import LANGUAGES, empty, finish, game_dirs, is_unsafe_path, labels, lang, newest, steam_userdata
+from ddsaves._common import LANGUAGES, empty, finish, game_dirs, is_unsafe_path, labels, lang, newest, num, steam_userdata
 from ddsaves._engines import bounded_read_bytes
 
 APPID = 588650
@@ -245,7 +245,7 @@ def read(path_or_dir=None, *, language=None):
             raise ValueError("invalid counters")
         code = lang() if language is None else (language if language in LANGUAGES else "en")
         names = labels()["labels"]
-        facts = [{"id": key, "icon": key, "label": names[key][code], "value": str(value)}
+        facts = [{"id": key, "icon": key, "label": names[key][code], "value": num(value, code)}
                  for key, value in progress.items()]
         out = _empty("")
         out.update(progress=progress, facts=facts, proven=list(_FIELDS),

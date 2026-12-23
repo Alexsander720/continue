@@ -16,6 +16,7 @@ def _is_reparse_link(info):
     return bool(getattr(info, "st_file_attributes", 0) & 0x400)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'plugin/py_modules'))
+from ddsaves._common import calm
 try:
     from .safe_data import checked_directory, snapshot, SaveFormatError
 except ImportError:
@@ -91,7 +92,8 @@ def select_tables(exports):
                     'labels': {'strawberries': 'STAT_BERRIES', 'deaths': 'STAT_DEATHS',
                                'play_seconds': 'Continue? _labels.json/play_seconds'}},
         'areas': {str(i): term('AREA_' + str(i)) for i in range(11)},
-        'modes': {mode: term('JOURNAL_MODE_' + mode.upper()) for mode in ('BSide', 'CSide')},
+        'modes': {mode: {code: calm(text) for code, text in term('JOURNAL_MODE_' + mode.upper()).items()}
+                  for mode in ('BSide', 'CSide')},
         'labels': {'strawberries': term('STAT_BERRIES'), 'deaths': term('STAT_DEATHS'),
                    'play_seconds': labels['play_seconds']},
     }

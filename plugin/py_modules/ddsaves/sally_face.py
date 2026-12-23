@@ -14,7 +14,7 @@ import os
 from pathlib import Path
 
 from ddsaves import _sally_face_reader as reader
-from ddsaves._common import deck_home, empty, fact, finish, labels, newest, proton_user, select, ui
+from ddsaves._common import deck_home, empty, fact, finish, labels, lang as card_language, newest, proton_user, select, ui
 
 APPID = 541570
 NATIVE_DIRS = (".config/unity3d/Steve Gabry/Sally Face",)
@@ -66,7 +66,7 @@ def read(path_or_dir=None):
     if not state:
         return finish(empty("Sally Face save not understood"), path)
     data = json.loads(TABLE.read_text(encoding="utf-8"))
-    lang = "ru" if os.environ.get("CONTINUE_LANG", "ru").strip().lower() == "ru" else "en"
+    lang = "ru" if card_language() == "ru" else "en"
     scene = data["scenes"].get(str(state["scene_id"]))
     episode = scene["episode"] if scene and scene["name"] == state["scene_name"] else None
     ep_row = data["episodes"].get(str(episode)) if episode else None
@@ -86,8 +86,6 @@ def read(path_or_dir=None):
     prog = dict(episode=episode, scene_name=state["scene_name"], game_version=state.get("game_version"),
                 goal_speech_id=state.get("goal_speech_id"), inventory=items, inventory_count=len(items))
     facts = []
-    if ep_row:
-        facts.append(fact("flag", select(labels()["labels"]["episode"]), f"{episode} · {_t(ep_row, lang)}", id="episode"))
     flags = (parsed.get("profile") or {}).get("linked_variables") or {}
     if flags:
         unlocked = {str(a["var"]) for a in data["achievements"] if flags.get(str(a["var"])) == "1"}

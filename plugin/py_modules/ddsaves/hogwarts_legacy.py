@@ -19,7 +19,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 if __package__ != "ddsaves":
     sys.path.insert(0, str(HERE.parent))
-from ddsaves._common import localize, select, ui, empty, fact, finish, newest, proton_user, read_bytes
+from ddsaves._common import localize, select, ui, empty, fact, finish, newest, num, proton_user, read_bytes
 
 APPID = 990080
 TABLE = HERE / "data/hogwarts_legacy.json"
@@ -195,7 +195,7 @@ def read(path_or_dir=None):
         if house:
             facts.append(fact("shield", "Факультет", house)); proven.append("house_id")
         facts += [fact("puzzle", "Испытания Мерлина", f"{merlin} / {len(data['merlin_locations'])}"),
-                  fact("book", "Коллекции", collections), fact("coin", "Золото", gold)]
+                  fact("book", "Коллекции", num(collections)), fact("coin", "Золото", num(gold))]
         if potions:
             facts.append(fact("potion", "Рябиновый отвар", potions))
         return finish({"place": place, "chapter": None, "objective": objective, "progress": progress, "facts": facts,

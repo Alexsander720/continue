@@ -29,14 +29,14 @@ class Tests(unittest.TestCase):
         card=self.read(fixture(),language='en')
         self.assertEqual(card['progress'], {'day': 17, 'gold': 1477, 'play_seconds': 12514, 'year': 1})
         self.assertEqual(card['place'], 'Spring 17')
-        self.assertEqual(len(card['facts']),2)
+        self.assertEqual([f['id'] for f in card['facts']],['gold'])  # the day is the title of the card
         self.assertNotIn('PRIVATE',json.dumps(card))
-        self.assertEqual(card['fact_sources'],{k:k for k in ('day', 'gold')})
+        self.assertEqual(card['fact_sources'],{'gold':'gold'})
 
     def test_seven_languages(self):
         for code in LANGUAGES:
             card=self.read(fixture(),language=code)
-            self.assertEqual(len(card['facts']),2)
+            self.assertEqual(len(card['facts']),1)
             self.assertTrue(card['place'])
             if code not in ('ru','uk'):
                 for fact in card['facts']:

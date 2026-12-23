@@ -6,7 +6,7 @@
   - Windows: `%LOCALAPPDATA%\KojimaProductions\DeathStrandingDC\<account>\<slot>\checkpoint.dat`
   - Steam Deck / Linux Proton: `compatdata/1850570/pfx/drive_c/users/steamuser/AppData/Local/KojimaProductions/DeathStrandingDC/<account>/<slot>/checkpoint.dat`
 
-Reads only the unencrypted 24-byte size header and UTF-8 URL-encoded `[Slot]` INI section of `checkpoint.dat` (order ID, verbatim order name, order status, save slot type, elapsed playtime, facility location, and current task/goal). Never decrypts the payload or reads account identifiers.
+Reads only the unencrypted 24-byte size header and UTF-8 URL-encoded `[Slot]` INI section of `checkpoint.dat` (facility, title of the delivery and current task for the main lines; order number, its status and play time as facts). Never decrypts the payload or reads account identifiers.
 
 ## Verification
 

@@ -8,6 +8,7 @@ import re
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'plugin/py_modules'))
+from ddsaves._common import calm
 from ddsaves._engines import bounded_read_bytes
 
 def _is_reparse_link(info):
@@ -41,7 +42,7 @@ def subset(extracted):
         values={code:extracted['strings'][code][key] for code in SOURCES}
         if any(not isinstance(v,str) or not v.strip() for v in values.values()):
             raise ValueError('missing official text')
-        return {**values,'uk':values['en']}
+        return {code:calm(text) for code,text in {**values,'uk':values['en']}.items()}
     return {'locations':{key:localized('DeathArea' if key=='Location_Home' else key) for key in LOCATIONS},
             'labels':{key:localized(source) for key,source in LABELS.items()},
             '_source':{'files':extracted['sources'],'fallbacks':{'uk':'en'}}}

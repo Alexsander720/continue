@@ -16,7 +16,7 @@ from typing import List, Optional, Union
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
-from _card import Facts, empty, finish
+from _card import Facts, dur, empty, finish
 from ddsaves._common import documents_dirs, own_saves, proton_user, read_bytes, read_text
 
 APPID = 2531310
@@ -128,10 +128,10 @@ def _read(path_or_dir: Optional[Union[Path, str]] = None) -> dict:
     if target is None or parsed is None:
         return empty("No consistent story save of The Last of Us Part II found")
 
-    hours, minutes = divmod(parsed["play_seconds"] // 60, 60)
     facts = Facts()
     facts.sfact("collected", "gem", "Находки", parsed["collected"])
-    facts.sfact("play_time_seconds", "clock", "В этом сейве", f"{hours}:{minutes:02d}")
+    if dur(parsed["play_seconds"]):
+        facts.sfact("play_time_seconds", "clock", "В этом сейве", dur(parsed["play_seconds"]))
     out = {
         "place": parsed["chapter"],
         "chapter": parsed["chapter"],

@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import struct
 
-from ddsaves._common import LANGUAGES, empty, finish, is_unsafe_path, labels, lang, newest, proton_user, table
+from ddsaves._common import LANGUAGES, empty, finish, is_unsafe_path, labels, lang, newest, num, proton_user, table
 from ddsaves._engines import _open_regular
 
 APPID = 1145360
@@ -81,13 +81,14 @@ def read(path_or_dir=None, *, language=None):
         location, progress = _header(raw)
         source = table("hades")
         code = lang() if language is None else (language if language in LANGUAGES else "en")
-        place = source["locations"].get(location, {}).get(code)
+        # The game writes this file at the House of Hades only, so the place there says nothing.
+        place = None if location == "Location_Home" else source["locations"].get(location, {}).get(code)
         names = {**labels()["labels"], **source["labels"]}
-        facts = [{"id": key, "icon": key, "label": names[key][code], "value": str(progress[key])}
+        facts = [{"id": key, "icon": key, "label": names[key][code], "value": num(progress[key], code)}
                  for key in _FIELDS]
         out = _empty("")
         out.update(place=place, progress=progress, facts=facts, proven=list(_FIELDS),
-                   unproven=["place", "god_mode", "hell_mode"],
+                   unproven=["god_mode", "hell_mode"] + ([] if place else ["place"]),
                    fact_sources={key: key for key in _FIELDS},
                    field_sources={"place": "/".join(('SGB1', 'header', 'location')), "runs": "SGB1/header/runs",
                                   "darkness": "SGB1/header/active_meta_points",

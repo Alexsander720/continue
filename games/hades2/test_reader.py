@@ -49,7 +49,7 @@ class Tests(unittest.TestCase):
             card["progress"],
             {"runs": 15, "arcana": 26, "fear": 2, "kudos": 1833, "weapon_id": "Staff"},
         )
-        self.assertEqual(card["place"], "The CROSSROADS")
+        self.assertEqual(card["place"], "The Crossroads")
         self.assertEqual(len(card["facts"]), 5)
         self.assertEqual([f["id"] for f in card["facts"]], ["runs", "weapon", "arcana", "fear", "kudos"])
         self.assertNotIn("play_seconds", [f["id"] for f in card["facts"]])
@@ -72,7 +72,7 @@ class Tests(unittest.TestCase):
         uk_card = self.read(fixture(b"Location_Home"), language="uk")
         ru_card = self.read(fixture(b"Location_Home"), language="ru")
         en_card = self.read(fixture(b"Location_Home"), language="en")
-        self.assertEqual(uk_card["place"], "РОЗДОРІЖЖЯ")
+        self.assertEqual(uk_card["place"], "Роздоріжжя")
         self.assertNotEqual(uk_card["place"], en_card["place"])
         self.assertNotEqual(uk_card["place"], ru_card["place"])
         self.assertEqual(uk_card["facts"][1]["value"], "Відьомський посох")
@@ -87,7 +87,7 @@ class Tests(unittest.TestCase):
             fixture(b"Location_BiomeG", ts=2000, runs=15, keys=(b"WeaponAxe",))
         )
         card = reader.read(folder, language="en")
-        self.assertEqual(card["place"], "OCEANUS")
+        self.assertEqual(card["place"], "Oceanus")
         self.assertEqual(card["progress"]["runs"], 15)
         self.assertEqual(card["progress"]["weapon_id"], "Axe")
 
@@ -96,7 +96,7 @@ class Tests(unittest.TestCase):
             fixture(b"Location_Home", ts=3000, runs=16, keys=(b"WeaponSuit",))
         )
         card2 = reader.read(folder, language="en")
-        self.assertEqual(card2["place"], "The CROSSROADS")
+        self.assertEqual(card2["place"], "The Crossroads")
         self.assertEqual(card2["progress"]["runs"], 16)
         self.assertEqual(card2["progress"]["weapon_id"], "Suit")
 
@@ -117,13 +117,13 @@ class Tests(unittest.TestCase):
     def test_real_stages_and_hashes(self):
         config = json.loads((HERE / "stages.json").read_text(encoding="utf-8"))
         expected = [
-            ("The CROSSROADS", 4, "Staff", 12, 0, 0),
-            ("OCEANUS", 15, "Axe", 18, 0, 0),
-            ("The FIELDS", 27, "Dagger", 26, 0, 0),
-            ("The CROSSROADS", 35, "Axe", 28, 1, 0),
-            ("The CROSSROADS", 44, "Axe", 29, 0, 1833),
-            ("EPHYRA", 74, "Suit", 30, 5, 2646),
-            ("EPHYRA", 88, "Axe", 30, 5, 2646),
+            ("The Crossroads", 4, "Staff", 12, 0, 0),
+            ("Oceanus", 15, "Axe", 18, 0, 0),
+            ("The Fields", 27, "Dagger", 26, 0, 0),
+            ("The Crossroads", 35, "Axe", 28, 1, 0),
+            ("The Crossroads", 44, "Axe", 29, 0, 1833),
+            ("Ephyra", 74, "Suit", 30, 5, 2646),
+            ("Ephyra", 88, "Axe", 30, 5, 2646),
         ]
         self.assertEqual(len(config["stages"]), len(expected))
         for row, exp in zip(config["stages"], expected):

@@ -46,6 +46,7 @@ Some games write the place into the save themselves, in the language you play in
 
 ## Special cases
 
+- **Names in capitals.** Games that write their places in capitals (Hades, Hades II, SILENT HILL 2, Until Dawn, the sides of Celeste) are shown in normal letters: "The CROSSROADS" becomes "The Crossroads". The words themselves do not change.
 - **God of War Ragnarök.** The game has no Ukrainian. The names of its counters in Ukrainian are our own words, and so is the heading above them in every language.
 - **Sally Face.** One goal has Russian text in every language of the game, the English one included, and two achievements with 18 descriptions differ from the game's own texts. Those stay in English.
 - **SILENT HILL 2.** The card joins the name of the building and the name of the save point. Both parts are the game's own.

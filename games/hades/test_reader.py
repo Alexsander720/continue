@@ -28,7 +28,7 @@ class Tests(unittest.TestCase):
     def test_golden_and_private_text(self):
         card=self.read(fixture(),language='en')
         self.assertEqual(card['progress'], {'runs': 11, 'darkness': 2326, 'heat': 0})
-        self.assertEqual(card['place'], 'House of Hades')
+        self.assertIsNone(card['place'])  # every one of these files is written at the House
         self.assertEqual(len(card['facts']),3)
         self.assertNotIn('PRIVATE',json.dumps(card))
         self.assertEqual(card['fact_sources'],{k:k for k in ('runs', 'darkness', 'heat')})
@@ -37,11 +37,9 @@ class Tests(unittest.TestCase):
         for code in LANGUAGES:
             card=self.read(fixture(),language=code)
             self.assertEqual(len(card['facts']),3)
-            self.assertTrue(card['place'])
             if code not in ('ru','uk'):
                 for fact in card['facts']:
                     self.assertNotRegex(fact['label'],r'[\u0400-\u052f]')
-        self.assertEqual(self.read(fixture(),language='uk')['place'],self.read(fixture(),language='en')['place'])
 
     def test_symlink_file_and_parent(self):
         self.path.write_bytes(fixture())

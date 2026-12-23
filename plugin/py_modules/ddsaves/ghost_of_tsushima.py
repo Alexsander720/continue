@@ -11,7 +11,7 @@ import re
 import struct
 
 from ddsaves._common import (
-    LANGUAGES, _is_link_or_reparse, documents_dirs, empty, finish, is_unsafe_path, lang, newest, proton_user, table,
+    LANGUAGES, _is_link_or_reparse, documents_dirs, empty, finish, is_unsafe_path, lang, newest, num, proton_user, table,
 )
 from ddsaves._engines import SaveFormatError, bounded_read_bytes
 
@@ -177,13 +177,13 @@ def read(path_or_dir=None, *, language=None) -> dict:
                 "id": "supplies",
                 "icon": "supplies",
                 "label": names["supplies"][code],
-                "value": str(parsed["supplies"]),
+                "value": num(parsed["supplies"], code),
             },
             {
                 "id": "flowers",
                 "icon": "flowers",
                 "label": names["flowers"][code],
-                "value": str(parsed["flowers"]),
+                "value": num(parsed["flowers"], code),
             },
         ]
         out = _empty("")

@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 import zlib
 
-from ddsaves._common import LANGUAGES, empty, finish, is_unsafe_path, lang, newest, proton_user, table
+from ddsaves._common import LANGUAGES, empty, finish, is_unsafe_path, lang, newest, num, proton_user, table
 from ddsaves._engines import SaveFormatError, bounded_read_bytes
 
 APPID = 2379780
@@ -350,7 +350,7 @@ def read(path_or_dir=None, *, language=None) -> dict:
                     "id": fid,
                     "icon": fid,
                     "label": names[fid][code],
-                    "value": str(progress[pkey]),
+                    "value": num(progress[pkey], code),
                 })
                 fact_sources[fid] = pkey
 

@@ -65,7 +65,7 @@ def find(path_or_dir: Optional[Union[Path, str]] = None) -> Optional[Path]:
 
 
 def read(path_or_dir=None) -> dict:
-    lg = "ru" if os.environ.get("CONTINUE_LANG", "ru").strip().lower() == "ru" else "en"
+    lg = "ru" if _lang() == "ru" else "en"
     loc_names = localize(globals()["NAMES"])
     path = find(path_or_dir)
     if path is None:
@@ -86,8 +86,6 @@ def read(path_or_dir=None) -> dict:
     if not place:
         p_ext = (ICONS_DOC.get("places_extra") or {}).get(loc_tag) or {}
         place = p_ext.get(lg)
-    if isinstance(place, str):
-        place = place.replace(". — ", " — ")
 
     health = int(round(s["health"])) if isinstance(s["health"], (int, float)) else None
     drinks = items.get("HealthDrink", 0) if s["items"] is not None else None
@@ -317,11 +315,11 @@ def read(path_or_dir=None) -> dict:
 
     arsenal_people = []
     for w in weapons_detail:
-        val = f"{w['loaded']}+{w['reserve']}" if w["kind"] == "ranged" else (f"{w['kills']}" if w["kills"] > 0 else "✓")
+        # Rounds in the gun and in the pocket. A pipe has nothing to count: its picture is enough.
         arsenal_people.append({
             "key": f"sh2:w:{w['id']}",
             "name": w["name"],
-            "value": val,
+            "value": f"{w['loaded']}+{w['reserve']}" if w["kind"] == "ranged" else None,
             "done": w["total_ammo"] if w["kind"] == "ranged" else 1,
             "icon_rel": w["icon_rel"],
         })

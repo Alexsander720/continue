@@ -397,7 +397,7 @@ def read(path_or_dir: str | Path | None = None, *, language: str | None = None) 
     ]
     unproven = [
         "chapter",
-        "objective",
+        *([] if selected["objective"] else ["objective"]),   # the first save of the story has no mission yet
         "documents_total",
         "journal_total",
         "omamori_total",

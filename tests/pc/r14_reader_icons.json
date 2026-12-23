@@ -1,37 +1,42 @@
 {
   "108710": {
     "slug": "alan_wake",
-    "reader_sha256": "1cace78957f8740a40674c9ecb2442b041078a96d68b8b42ca7a3a6da19d740f",
+    "reader_sha256": "fe78345e3bfef330dc7466afca8d679c5028fd3b2eabb4ca6604c8aaeef52ee1",
     "facts": [
       {
-        "id": "coffee_thermos",
-        "label": "Найдено термосов с кофе (профиль)",
-        "icon": "cup"
-      },
-      {
-        "id": "chests",
-        "label": "Найдено ящиков (профиль)",
-        "icon": "box"
-      },
-      {
-        "id": "can_pyramids",
-        "label": "Сбито пирамид из банок (профиль)",
-        "icon": "target"
-      },
-      {
-        "id": "tv_shows",
-        "label": "Найдено телепрограмм (профиль)",
-        "icon": "tv"
-      },
-      {
-        "id": "radio_shows",
-        "label": "Найдено радиопрограмм (профиль)",
-        "icon": "radio"
-      },
-      {
-        "id": "signs",
-        "label": "Найдено знаков (профиль)",
-        "icon": "sign"
+        "id": "aw_collectibles",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Collectibles",
+            "people": [
+              {
+                "key": "coffee_thermos",
+                "name": "Coffee thermoses found"
+              },
+              {
+                "key": "chests",
+                "name": "Chests found"
+              },
+              {
+                "key": "can_pyramids",
+                "name": "Can pyramids knocked over"
+              },
+              {
+                "key": "tv_shows",
+                "name": "TV shows found"
+              },
+              {
+                "key": "radio_shows",
+                "name": "Radio shows found"
+              },
+              {
+                "key": "signs",
+                "name": "Signs found"
+              }
+            ]
+          }
+        ]
       }
     ],
     "stages": 12,
@@ -43,52 +48,52 @@
     "facts": [
       {
         "id": "completed",
-        "label": "Пройдено",
+        "label": "Completed",
         "icon": "pie"
       },
       {
         "id": "masks",
-        "label": "Маски",
+        "label": "Masks",
         "icon": "mask"
       },
       {
         "id": "nail",
-        "label": "Гвоздь",
+        "label": "Nail",
         "icon": "sword"
       },
       {
         "id": "geo",
-        "label": "Гео",
+        "label": "Geo",
         "icon": "gem"
       },
       {
         "id": "charms",
-        "label": "Амулеты",
+        "label": "Charms",
         "icon": "shield"
       },
       {
         "id": "abilities",
-        "label": "Способности",
+        "label": "Abilities",
         "icon": "sword"
       },
       {
         "id": "spells",
-        "label": "Заклинания",
+        "label": "Spells",
         "icon": "eye"
       },
       {
         "id": "dreamers",
-        "label": "Грезящие",
+        "label": "Dreamers",
         "icon": "eye"
       },
       {
         "id": "grubs",
-        "label": "Гусенички",
+        "label": "Grubs",
         "icon": "smile"
       },
       {
         "id": "save_time",
-        "label": "В этом сейве",
+        "label": "In this save",
         "icon": "clock"
       }
     ],
@@ -106,7 +111,7 @@
       },
       {
         "id": "max_hp",
-        "label": "Макс. HP",
+        "label": "Max HP",
         "icon": "heart"
       },
       {
@@ -116,22 +121,22 @@
       },
       {
         "id": "weapons",
-        "label": "Оружие",
+        "label": "Weapons",
         "icon": "sword"
       },
       {
         "id": "armor",
-        "label": "Броня",
+        "label": "Armor",
         "icon": "shield"
       },
       {
         "id": "save_time",
-        "label": "В этом сейве",
+        "label": "In this save",
         "icon": "clock"
       },
       {
         "id": "kills",
-        "label": "Убийства",
+        "label": "Kills",
         "icon": "skull"
       }
     ],
@@ -144,17 +149,17 @@
     "facts": [
       {
         "id": "nomes",
-        "label": "Номы",
+        "label": "Nomes",
         "icon": "smile"
       },
       {
         "id": "statues",
-        "label": "Статуэтки",
+        "label": "Statues",
         "icon": "gem"
       },
       {
         "id": "dlc_items",
-        "label": "Предметы DLC",
+        "label": "DLC items",
         "icon": "star"
       }
     ],
@@ -163,41 +168,41 @@
   },
   "524220": {
     "slug": "nier_automata",
-    "reader_sha256": "96feaaa629dada06112fad838fe0f91991327eb8ef81a8071668955727bcb4be",
+    "reader_sha256": "e8b61a7ecf70207d7e422ea75cb42be9857260397c4689a4fd3c74c308e0bf9a",
     "facts": [
       {
         "id": "player_level",
-        "label": "Уровень",
+        "label": "Level",
         "icon": "star"
       },
       {
         "id": "story_route",
-        "label": "Ветка сюжета",
+        "label": "Story route",
         "icon": "compass"
       },
       {
         "id": "active_character",
-        "label": "Персонаж",
+        "label": "Character",
         "icon": "user"
       },
       {
         "id": "endings_unlocked",
-        "label": "Концовки",
+        "label": "Endings",
         "icon": "trophy"
       },
       {
         "id": "quests_completed",
-        "label": "Побочные задания",
+        "label": "Side quests",
         "icon": "check"
       },
       {
         "id": "weapons_owned",
-        "label": "Оружие",
+        "label": "Weapons",
         "icon": "crosshair"
       },
       {
         "id": "gold",
-        "label": "Деньги (G)",
+        "label": "Money (G)",
         "icon": "coin"
       }
     ],
@@ -206,36 +211,31 @@
   },
   "532210": {
     "slug": "life_is_strange_2",
-    "reader_sha256": "0dc14e6b4f613ecfa7025d26295b9d6564c99940c2a5871f795b598dbd9f72d5",
+    "reader_sha256": "bc0ec411212b2f87de9bc0e4c0dd5e6a0a0eb22fdba4c3e98d219d57defc2764",
     "facts": [
       {
         "id": "episode",
-        "label": "Эпизод",
+        "label": "Episode",
         "icon": "book"
       },
       {
-        "id": "episodes_completed",
-        "label": "Пройдено эпизодов",
-        "icon": "check"
-      },
-      {
         "id": "collectibles_count",
-        "label": "Сувениры",
+        "label": "Souvenirs",
         "icon": "star"
       },
       {
         "id": "journal_pages",
-        "label": "Страницы дневника",
+        "label": "Journal pages",
         "icon": "pencil"
       },
       {
         "id": "brotherhood",
-        "label": "Отношения братьев",
+        "label": "Brothers' relationship",
         "icon": "heart"
       },
       {
         "id": "morality",
-        "label": "Мораль Даниэля",
+        "label": "Daniel's morality",
         "icon": "shield"
       }
     ],
@@ -244,42 +244,42 @@
   },
   "646570": {
     "slug": "slay_the_spire",
-    "reader_sha256": "49c21c7abce1dd2a5c590a4fd94d2ca9f8c86b521770562c359295991142a11b",
+    "reader_sha256": "4a26d24874daac256f8dae8de4e683370574c4ff1495d4c44f0ba32f3df041e1",
     "facts": [
       {
+        "id": "character",
+        "label": "Character",
+        "icon": "sword"
+      },
+      {
         "id": "act_floor",
-        "label": "Акт / этаж",
+        "label": "Act / floor",
         "icon": "flag"
       },
       {
         "id": "hp",
-        "label": "ОЗ",
+        "label": "HP",
         "icon": "heart"
       },
       {
         "id": "gold",
-        "label": "Золото",
+        "label": "Gold",
         "icon": "gem"
       },
       {
         "id": "ascension",
-        "label": "Возвышение",
+        "label": "Ascension",
         "icon": "star"
       },
       {
         "id": "wins",
-        "label": "Побед",
+        "label": "Wins",
         "icon": "trophy"
       },
       {
         "id": "unlocked_ascension",
-        "label": "Открытое Возвышение",
+        "label": "Unlocked ascension",
         "icon": "star"
-      },
-      {
-        "id": "character",
-        "label": "Персонаж",
-        "icon": "sword"
       }
     ],
     "stages": 16,
@@ -291,7 +291,7 @@
     "facts": [
       {
         "id": "save_time",
-        "label": "В этом сейве",
+        "label": "In this save",
         "icon": "clock"
       }
     ],
@@ -300,36 +300,36 @@
   },
   "990080": {
     "slug": "hogwarts_legacy",
-    "reader_sha256": "95d61456efb9f57ba2b16ef57c890764659009ef2025df22be7909a7c505713b",
+    "reader_sha256": "6524ee43e1747d4bed04957f5316f700ac990f5c0e73d213ee685f2a1374b29b",
     "facts": [
       {
         "id": "level",
-        "label": "Уровень",
+        "label": "Level",
         "icon": "badge"
       },
       {
         "id": "house",
-        "label": "Факультет",
+        "label": "House",
         "icon": "shield"
       },
       {
         "id": "merlin_trials",
-        "label": "Испытания Мерлина",
+        "label": "Merlin trials",
         "icon": "puzzle"
       },
       {
         "id": "collections",
-        "label": "Коллекции",
+        "label": "Collections",
         "icon": "book"
       },
       {
         "id": "gold",
-        "label": "Золото",
+        "label": "Gold",
         "icon": "coin"
       },
       {
         "id": "healing_potions",
-        "label": "Рябиновый отвар",
+        "label": "Healing potions",
         "icon": "potion"
       }
     ],
@@ -342,38 +342,38 @@
     "facts": [
       {
         "id": "deck",
-        "label": "Колода",
+        "label": "Deck",
         "icon": "book"
       },
       {
         "id": "teeth",
-        "label": "Зубы",
+        "label": "Teeth",
         "icon": "coin"
       },
       {
         "id": "lives",
-        "label": "Жизни",
+        "label": "Lives",
         "icon": "heart"
       },
       {
+        "id": "most_damage_dealt",
+        "label": "Most damage dealt",
+        "icon": "sword"
+      },
+      {
         "id": "challenges",
-        "label": "Препятствия",
+        "label": "Challenges",
         "icon": "skull"
       },
       {
         "id": "starter_decks",
-        "label": "Стартовые колоды",
+        "label": "Starter decks",
         "icon": "book"
       },
       {
         "id": "wins",
-        "label": "Победы",
+        "label": "Wins",
         "icon": "trophy"
-      },
-      {
-        "id": "most_damage_dealt",
-        "label": "Макс. урон за 1 ход",
-        "icon": "sword"
       }
     ],
     "stages": 22,
@@ -385,12 +385,12 @@
     "facts": [
       {
         "id": "chapter",
-        "label": "Глава",
+        "label": "Chapter",
         "icon": "flag"
       },
       {
         "id": "minigames",
-        "label": "Мини-игры",
+        "label": "Minigames",
         "icon": "trophy"
       }
     ],
@@ -403,17 +403,17 @@
     "facts": [
       {
         "id": "completion_percent",
-        "label": "Прохождение",
+        "label": "Completion",
         "icon": "pie"
       },
       {
         "id": "treasures_collected",
-        "label": "Найдено сокровищ",
+        "label": "Treasures Found",
         "icon": "gem"
       },
       {
         "id": "play_time_minutes",
-        "label": "В этом сейве",
+        "label": "In this save",
         "icon": "clock"
       }
     ],
@@ -426,52 +426,52 @@
     "facts": [
       {
         "id": "seals",
-        "label": "Печати Солов",
+        "label": "Sol seals",
         "icon": "sun"
       },
       {
         "id": "obtained_seals",
-        "label": "Полученные печати",
+        "label": "Obtained seals",
         "icon": "sun"
       },
       {
         "id": "level",
-        "label": "Уровень",
+        "label": "Level",
         "icon": "level"
       },
       {
         "id": "save_time",
-        "label": "В этом сейве",
+        "label": "In this save",
         "icon": "clock"
       },
       {
         "id": "jades",
-        "label": "Нефриты",
+        "label": "Jades",
         "icon": "gem"
       },
       {
         "id": "skills",
-        "label": "Навыки",
+        "label": "Skills",
         "icon": "bolt"
       },
       {
         "id": "encyclopedia",
-        "label": "Энциклопедия",
+        "label": "Encyclopedia",
         "icon": "book"
       },
       {
         "id": "equipped_jades",
-        "label": "Надеты нефриты",
+        "label": "Equipped jades",
         "icon": "gem"
       },
       {
         "id": "deaths",
-        "label": "Смертей",
+        "label": "Deaths",
         "icon": "skull"
       },
       {
         "id": "last_node",
-        "label": "Последний узел",
+        "label": "Last node",
         "icon": "map-pin"
       }
     ],
@@ -484,12 +484,12 @@
     "facts": [
       {
         "id": "episode",
-        "label": "Эпизод",
+        "label": "Episode",
         "icon": "flag"
       },
       {
         "id": "photos_taken",
-        "label": "Снимки",
+        "label": "Photos",
         "icon": "camera"
       }
     ],
@@ -502,17 +502,17 @@
     "facts": [
       {
         "id": "story",
-        "label": "Сюжет",
+        "label": "Story",
         "icon": "scroll"
       },
       {
         "id": "levels",
-        "label": "Уровни",
+        "label": "Levels",
         "icon": "level"
       },
       {
         "id": "save_time",
-        "label": "В этом сейве",
+        "label": "In this save",
         "icon": "clock"
       }
     ],
@@ -521,72 +521,218 @@
   },
   "2124490": {
     "slug": "silent_hill_2",
-    "reader_sha256": "58ee7228ec397ee9808ff3d7c49ba4c71724cb2b5c6f95780fdfd6dd03b74b56",
+    "reader_sha256": "d573780e4aafb046660dde728e2da540b320b934fe8ef314ba38725624900303",
     "facts": [
       {
-        "id": "health",
-        "label": "Здоровье",
-        "icon": "heart"
+        "id": "sh2_panel",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Condition",
+            "people": [
+              {
+                "key": "sh2:health",
+                "name": "Health",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/_health_cross.png"
+              },
+              {
+                "key": "sh2:drinks",
+                "name": "Health Drink",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/HealthDrink_Inv_TB.png"
+              },
+              {
+                "key": "sh2:syringes",
+                "name": "Syringe",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/SyringeConsumable_Inv_TB.png"
+              }
+            ]
+          },
+          {
+            "kind": "fav",
+            "label": "Arsenal",
+            "people": [
+              {
+                "key": "sh2:w:IronPipe",
+                "name": "Steel Pipe",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/IronPipe_Inv_TB.png"
+              },
+              {
+                "key": "sh2:w:Pistol",
+                "name": "Handgun",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/Pistol_Inv_TB.png"
+              },
+              {
+                "key": "sh2:w:Shotgun",
+                "name": "Shotgun",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/Shotgun_Inv_TB.png"
+              },
+              {
+                "key": "sh2:w:Rifle",
+                "name": "Hunting Rifle",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/Rifle_Inv_TB.png"
+              },
+              {
+                "key": "sh2:a:ShotgunAmmo",
+                "name": "Shotgun Shells",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/ShotgunAmmo_Inv_TB.png"
+              },
+              {
+                "key": "sh2:w:WoodenPlank",
+                "name": "Wooden Plank",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/WoodenPlank_Inv_TB.png"
+              },
+              {
+                "key": "sh2:a:RifleAmmo",
+                "name": "Rifle Rounds",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/RifleAmmo_Inv_TB.png"
+              },
+              {
+                "key": "sh2:a:HandgunAmmo",
+                "name": "Handgun Ammo",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/HandgunAmmo_Inv_TB.png"
+              }
+            ]
+          },
+          {
+            "kind": "items",
+            "label": "In pocket · 3",
+            "people": [
+              {
+                "key": "sh2:item:PhotoOfMary",
+                "name": "Photo of Mary",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/PhotoMary_Inv_TB.png"
+              },
+              {
+                "key": "sh2:item:WsaFW_MarysScarf",
+                "name": "Handkerchief",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/WsaFW_MarysScarf_Inv_TB.png"
+              },
+              {
+                "key": "sh2:item:BcaOW_AngelasKnife",
+                "name": "Angela's Knife",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/PriOW_Weight02_Inv_TB.png"
+              },
+              {
+                "key": "sh2:item:LetterFromMary",
+                "name": "Mary's Letter",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/LetterFromMary3_Inv_TB.png"
+              }
+            ]
+          },
+          {
+            "kind": "items",
+            "label": "In pocket · 8",
+            "people": [
+              {
+                "key": "sh2:item:LhOW_RottenApple",
+                "name": "Rotten Apple",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/LhOW_RottenApple_Inv_TB.png"
+              },
+              {
+                "key": "sh2:item:LhOW_312Key",
+                "name": "Key to Hotel Room 312",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/LhOW_312Key_Inv_TB.png"
+              },
+              {
+                "key": "sh2:item:LhOW_FreshApple",
+                "name": "Ripe Apple",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/LhOW_FreshApple_Inv_TB.png"
+              },
+              {
+                "key": "sh2:item:LhOW_Figurine_A_Damaged",
+                "name": "Cinderella Figurine",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/LhOW_Figurine_A_Inv_TB.png"
+              },
+              {
+                "key": "sh2:item:PhotoOfMary",
+                "name": "Photo of Mary",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/PhotoMary_Inv_TB.png"
+              },
+              {
+                "key": "sh2:item:LhOW_VideoTape",
+                "name": "Video Tape",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/LhOW_VideoTape_Inv_TB.png"
+              }
+            ]
+          },
+          {
+            "kind": "items",
+            "label": "In pocket · 2",
+            "people": [
+              {
+                "key": "sh2:item:LhOW_VideoTape",
+                "name": "Video Tape",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/LhOW_VideoTape_Inv_TB.png"
+              },
+              {
+                "key": "sh2:item:LhOW_Figurine_C",
+                "name": "The Little Mermaid Figurine",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/LhOW_Figurine_C_Inv_TB.png"
+              },
+              {
+                "key": "sh2:item:PhotoOfMary",
+                "name": "Photo of Mary",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/PhotoMary_Inv_TB.png"
+              },
+              {
+                "key": "sh2:item:LetterFromMary",
+                "name": "Mary's Letter",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/LetterFromMary3_Inv_TB.png"
+              }
+            ]
+          },
+          {
+            "kind": "items",
+            "label": "In pocket · 4",
+            "people": [
+              {
+                "key": "sh2:item:PhotoOfMary",
+                "name": "Photo of Mary",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/PhotoMary_Inv_TB.png"
+              },
+              {
+                "key": "sh2:item:WsaFW_MarysScarf",
+                "name": "Handkerchief",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/WsaFW_MarysScarf_Inv_TB.png"
+              },
+              {
+                "key": "sh2:item:BcaOW_AngelasKnife",
+                "name": "Angela's Knife",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/PriOW_Weight02_Inv_TB.png"
+              },
+              {
+                "key": "sh2:item:LetterFromMary3",
+                "name": "Mary's Letter",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/LetterFromMary3_Inv_TB.png"
+              },
+              {
+                "key": "sh2:item:LetterFromMary",
+                "name": "Mary's Letter",
+                "icon_rel": "ddsaves/data/silent_hill_2_icons/LetterFromMary3_Inv_TB.png"
+              }
+            ]
+          }
+        ]
       },
       {
-        "id": "healing_drinks",
-        "label": "Лечебные напитки",
-        "icon": "bottle"
+        "id": "photos_count",
+        "label": "Strange Photos",
+        "icon": "camera"
       },
       {
-        "id": "healing_syringes",
-        "label": "Шприцы",
-        "icon": "syringe"
-      },
-      {
-        "id": "ammo_handgun",
-        "label": "Патроны для пистолета",
-        "icon": "sword"
-      },
-      {
-        "id": "ammo_shotgun",
-        "label": "Патроны для дробовика",
-        "icon": "sword"
-      },
-      {
-        "id": "weapons",
-        "label": "Оружие",
-        "icon": "sword"
-      },
-      {
-        "id": "kills_total",
-        "label": "Убито врагов",
-        "icon": "skull"
-      },
-      {
-        "id": "investigated",
-        "label": "Изучено на картах",
-        "icon": "search"
+        "id": "glimpses_count",
+        "label": "Glimpses of the Past",
+        "icon": "sparkles"
       },
       {
         "id": "memos_count",
-        "label": "Подобрано записок",
+        "label": "Memos collected",
         "icon": "book"
       },
       {
-        "id": "last_memo",
-        "label": "Последняя записка",
-        "icon": "book"
-      },
-      {
-        "id": "maps_count",
-        "label": "Карт в инвентаре",
-        "icon": "map-pin"
-      },
-      {
-        "id": "maps_by_building",
-        "label": "Карты по зданиям",
-        "icon": "map-pin"
-      },
-      {
-        "id": "ammo_rifle",
-        "label": "Патроны для винтовки",
-        "icon": "sword"
+        "id": "kills_total",
+        "label": "Enemies killed",
+        "icon": "skull"
       }
     ],
     "stages": 19,
@@ -598,27 +744,27 @@
     "facts": [
       {
         "id": "chapter_num",
-        "label": "Глава",
+        "label": "Chapter",
         "icon": "flag"
       },
       {
         "id": "collected",
-        "label": "Находки",
+        "label": "Collectibles",
         "icon": "gem"
       },
       {
         "id": "masks",
-        "label": "Маски",
+        "label": "Masks",
         "icon": "mask"
       },
       {
         "id": "posters",
-        "label": "Плакаты",
+        "label": "Posters",
         "icon": "scroll"
       },
       {
         "id": "active_gameplay_seconds",
-        "label": "В этом сейве",
+        "label": "In this save",
         "icon": "clock"
       }
     ],
@@ -631,17 +777,17 @@
     "facts": [
       {
         "id": "nomes",
-        "label": "Номы",
+        "label": "Nomes",
         "icon": "smile"
       },
       {
         "id": "statues",
-        "label": "Статуэтки",
+        "label": "Statues",
         "icon": "gem"
       },
       {
         "id": "dlc_items",
-        "label": "Предметы DLC",
+        "label": "DLC items",
         "icon": "star"
       }
     ],
@@ -654,47 +800,55 @@
     "facts": [
       {
         "id": "totems",
-        "label": "Тотемы",
+        "label": "Totems",
         "icon": "eye"
       },
       {
         "id": "clues",
-        "label": "Улики",
+        "label": "Clues",
         "icon": "book"
       },
       {
         "id": "butterflies",
-        "label": "Эффекты бабочки",
+        "label": "Butterfly effects",
         "icon": "leaf"
       },
       {
         "id": "alive_count",
-        "label": "Живы сейчас",
+        "label": "Currently alive",
         "icon": "heart",
         "people": [
           {
-            "key": "Chris"
+            "key": "Chris",
+            "name": "Chris"
           },
           {
-            "key": "Ashley"
+            "key": "Ashley",
+            "name": "Ashley"
           },
           {
-            "key": "Emily"
+            "key": "Emily",
+            "name": "Emily"
           },
           {
-            "key": "Matt"
+            "key": "Matt",
+            "name": "Matt"
           },
           {
-            "key": "Mike"
+            "key": "Mike",
+            "name": "Mike"
           },
           {
-            "key": "Jessica"
+            "key": "Jessica",
+            "name": "Jessica"
           },
           {
-            "key": "Sam"
+            "key": "Sam",
+            "name": "Sam"
           },
           {
-            "key": "Josh"
+            "key": "Josh",
+            "name": "Josh"
           }
         ]
       }
@@ -707,36 +861,88 @@
     "reader_sha256": "f90f1f4fdb81612ebabca80422d4f52eb7326409f883cb755ac5f031f4615131",
     "facts": [
       {
-        "id": "raven",
-        "label": "Вороны Одина",
-        "icon": "raven"
-      },
-      {
         "id": "silver",
-        "label": "Серебро",
+        "label": "Hacksilver",
         "icon": "coins"
       },
       {
         "id": "play_time",
-        "label": "Время игры",
+        "label": "Play time",
         "icon": "clock"
+      },
+      {
+        "id": "gow_favors",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Favors of the Nine Realms",
+            "people": [
+              {
+                "key": "fav:odin_ravens",
+                "name": "Odin's Ravens"
+              },
+              {
+                "key": "fav:draugr_holes",
+                "name": "Draugr Holes"
+              },
+              {
+                "key": "fav:hel_tears",
+                "name": "Hel Tears"
+              },
+              {
+                "key": "fav:lindwyrms_caught",
+                "name": "The Lost Lindwyrms"
+              },
+              {
+                "key": "fav:stags",
+                "name": "Seasonal Stags"
+              },
+              {
+                "key": "fav:berserkers",
+                "name": "Berserker Souls"
+              },
+              {
+                "key": "fav:flowers",
+                "name": "Nine Realms in Bloom"
+              }
+            ]
+          },
+          {
+            "kind": "fav",
+            "label": "Nornir Chests",
+            "people": [
+              {
+                "key": "nornir:chests",
+                "name": "Nornir Chests Opened"
+              },
+              {
+                "key": "nornir:apples",
+                "name": "Apples of Iðunn"
+              },
+              {
+                "key": "nornir:horns",
+                "name": "Horns of Blood Mead"
+              }
+            ]
+          }
+        ]
       }
     ],
-    "stages": 1,
-    "positive": 1
+    "stages": 25,
+    "positive": 25
   },
   "2420110": {
     "slug": "horizon_forbidden_west",
-    "reader_sha256": "d0e5fa2f42c32916ac6865847a8f260a6f305fb2efc795dd63e08679268b4340",
+    "reader_sha256": "c496a00e84f5542c2b73b42f58544fee7dc25c87cce3d18cabf6f370fe531ab7",
     "facts": [
       {
         "id": "aloy_level",
-        "label": "Уровень",
+        "label": "Level",
         "icon": "hero"
       },
       {
         "id": "play_time_seconds",
-        "label": "В этом сейве",
+        "label": "In this save",
         "icon": "clock"
       }
     ],
@@ -745,7 +951,7 @@
   },
   "2531310": {
     "slug": "the_last_of_us_part_ii",
-    "reader_sha256": "645a0da954ebf7b13cc566811757b9e0220522610d7708293ad55060aa8d0545",
+    "reader_sha256": "7f224498e4f8a4e291b9160263319e3959f62512290459c0c328f1bc6c76abd5",
     "facts": [
       {
         "id": "collected",
@@ -767,32 +973,32 @@
     "facts": [
       {
         "id": "game_percent",
-        "label": "Прохождение",
+        "label": "Completion",
         "icon": "pie"
       },
       {
         "id": "story_done",
-        "label": "Сюжет",
+        "label": "Story",
         "icon": "sword"
       },
       {
         "id": "level",
-        "label": "Уровень",
+        "label": "Level",
         "icon": "shield"
       },
       {
         "id": "spiderbots_done",
-        "label": "Паукоботы",
+        "label": "Spider-bots",
         "icon": "gem"
       },
       {
         "id": "photos_done",
-        "label": "Фототочки",
+        "label": "Photo locations",
         "icon": "eye"
       },
       {
         "id": "prowler_done",
-        "label": "Тайники Бродяги",
+        "label": "Prowler stashes",
         "icon": "mask"
       }
     ],
@@ -852,7 +1058,7 @@
   },
   "504230": {
     "slug": "celeste",
-    "reader_sha256": "903316b3992600cc0c1438ff3056fce62874e80ddf11be65d6e041f39ef35fe0",
+    "reader_sha256": "09e99a774b88997d63eb6fa856a71c70bb4c01fce389d39a97a412dba8f0c707",
     "facts": [
       {
         "id": "strawberries",
@@ -893,7 +1099,7 @@
   },
   "1145360": {
     "slug": "hades",
-    "reader_sha256": "6ac68fdbac0f918b18e08938e30e5caa81265494ffcb91635ac4cba2c66c0aac",
+    "reader_sha256": "7a285682fc6a7620cb22a47b7472c8e86ac0a6d38ec5247895763713fc1e7850",
     "facts": [
       {
         "id": "runs",
@@ -916,13 +1122,8 @@
   },
   "413150": {
     "slug": "stardew_valley",
-    "reader_sha256": "54ec9805ee56ff780d8effe215c8344aad3e9a1a59869f6d60f5fc4631d8ac60",
+    "reader_sha256": "7ce0ebf8dabc5136823bd012f98e4d50f293e57d2c35e6dce5a444d38588201d",
     "facts": [
-      {
-        "id": "day",
-        "label": "Day",
-        "icon": "day"
-      },
       {
         "id": "gold",
         "label": "Gold",
@@ -934,7 +1135,7 @@
   },
   "588650": {
     "slug": "dead_cells",
-    "reader_sha256": "40036d3872b81f9866ddf28001c8d7c3c00cc8c80e0ec7283d5f8e5e87e6b54c",
+    "reader_sha256": "e8ea9163d2430d43197301bc7fe09e311f53db2354be65d09ea0baddd27b647e",
     "facts": [
       {
         "id": "runs",
@@ -990,7 +1191,7 @@
   },
   "2379780": {
     "slug": "balatro",
-    "reader_sha256": "97e9b371efae9449c718f0ab42af76ba4cb981438979562be4c1291f4a1a8cce",
+    "reader_sha256": "d7df9956bf3be2c4c96361de3f77c94d4551ed3b82f0abe3388a9ba740535a72",
     "facts": [
       {
         "id": "wins",
@@ -1018,11 +1219,11 @@
   },
   "2215430": {
     "slug": "ghost_of_tsushima",
-    "reader_sha256": "3fe4af42f706e205118588953bdaccbac988a2b213fd3d89a388188c1addc537",
+    "reader_sha256": "fb92a997dfd581f6528ed8d8bf0355e92ad4ebdbbd0c35ca049065553f589818",
     "facts": [
       {
         "id": "katana_level",
-        "label": "Katana",
+        "label": "Katana level",
         "icon": "katana_level"
       },
       {
@@ -1079,31 +1280,31 @@
   },
   "2947440": {
     "slug": "silent_hill_f",
-    "reader_sha256": "da17dd5e58fe3d7e44600f9676b42d2bff82d09cfc8c4cc58a205a2fde9764e3",
+    "reader_sha256": "d4065babbefc47c34813cfb396a9529f34e00fbd2ed7680800862ccc71d5513f",
     "facts": [
       {
         "id": "story_chapter",
-        "label": "Глава",
+        "label": "Chapter",
         "icon": "story_chapter"
       },
       {
         "id": "documents",
-        "label": "Документы",
+        "label": "Documents",
         "icon": "documents"
       },
       {
         "id": "journal",
-        "label": "Дневник",
+        "label": "Journal",
         "icon": "journal"
       },
       {
         "id": "omamori",
-        "label": "Омамори",
+        "label": "Omamori",
         "icon": "omamori"
       },
       {
         "id": "endings",
-        "label": "Концовки",
+        "label": "Endings",
         "icon": "endings"
       }
     ],
@@ -1116,27 +1317,27 @@
     "facts": [
       {
         "id": "completion",
-        "label": "Прогресс",
+        "label": "Completion",
         "icon": "completion"
       },
       {
         "id": "crystals",
-        "label": "Кристаллы",
+        "label": "Crystals",
         "icon": "crystals"
       },
       {
         "id": "gems",
-        "label": "Самоцветы",
+        "label": "Gems",
         "icon": "gems"
       },
       {
         "id": "relics",
-        "label": "Реликвии",
+        "label": "Relics",
         "icon": "relics"
       },
       {
         "id": "lives",
-        "label": "Жизни",
+        "label": "Lives",
         "icon": "lives"
       }
     ],
@@ -1145,7 +1346,7 @@
   },
   "1850570": {
     "slug": "death_stranding_dc",
-    "reader_sha256": "b8b63a77f3ddae7a3d80597985d4e0b755557c082c4a3661e21b32503c9f2f6e",
+    "reader_sha256": "8537924b0084d461ba99fa28c940744df28b7ee98f76bb8cdee20fa3bc61d14d",
     "facts": [
       {
         "id": "order_id",
@@ -1153,19 +1354,9 @@
         "icon": "order"
       },
       {
-        "id": "order_name",
-        "label": "Delivery",
-        "icon": "order"
-      },
-      {
         "id": "order_status",
         "label": "Status",
         "icon": "status"
-      },
-      {
-        "id": "save_slot_type",
-        "label": "Save type",
-        "icon": "episode"
       },
       {
         "id": "playtime_seconds",
@@ -1188,5 +1379,34 @@
     ],
     "stages": 9,
     "positive": 7
+  },
+  "541570": {
+    "slug": "sally_face",
+    "reader_sha256": "26e5283910803f3420ab0d9cd19f3844a524ecab216279fdcbf4e501d61a1adf",
+    "facts": [
+      {
+        "id": "achievements",
+        "label": "Achievements",
+        "icon": "trophy"
+      },
+      {
+        "id": "sf_panel",
+        "groups": [
+          {
+            "kind": "ach",
+            "label": "Left this episode · 1",
+            "people": [
+              {
+                "key": "ACH_5_EP",
+                "name": "Epilogue",
+                "ach_key": "ACH_5_EP"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "stages": 6,
+    "positive": 2
   }
 }

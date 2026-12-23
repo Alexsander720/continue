@@ -216,7 +216,7 @@ class ReaderTests(unittest.TestCase):
 @unittest.skipUnless((ROOT / 'stages/stage_01_a1d73c4/0.celeste').exists(), 'local public stages absent')
 class RealStages(unittest.TestCase):
     def test_primary_known_answers_and_hashes(self):
-        expected = [(7, 407, 7062, 'Celestial Resort'), (177, 16281, 213638, 'The Summit · C-SIDE')]
+        expected = [(7, 407, 7062, 'Celestial Resort'), (177, 16281, 213638, 'The Summit · C-Side')]
         config = json.loads((ROOT / 'stages.json').read_text('utf8'))
         self.assertEqual(len(config['stages']), 2)
         for stage, (berries, deaths, seconds, place) in zip(config['stages'], expected):

@@ -1,7 +1,7 @@
 """Stdlib proof gate for games/<slug>/reader.py, adapted from the research gate.
 
-Input stages are paths relative to games/<slug>; generated name tables are local
-data/<slug>.<lang>.json or games/<slug>/data/*.json. It never uses owner directories.
+Input stages are paths relative to games/<slug>; the name tables are data/<slug>.<lang>.json or
+games/<slug>/data/*.json made locally, or the one shipped with the plugin. It never uses owner directories.
 Reader execution occurs in an isolated subprocess with an offline audit guard,
 copied stage files, bounded parsing time and (where available) memory limits.
 """
@@ -187,7 +187,11 @@ def check_game(root: Path, slug: str, timeout: float, *, allow_missing_stages: b
             return errors + [f"{slug}: unsupported verbatim_save_text mode: {verbatim_mode}"], []
         if not isinstance(stages, list) or len(stages) < 2:
             return errors + [f"{slug}: at least two ordered save stages are required"], []
-        table_paths = list((root / "data").glob(f"{slug}*.json")) + list((folder / "data").glob("*.json"))
+        # Words may come from the game's own tables (generated here, or shipped with the plugin) and from the labels the
+        # cards of all games share: "Play time", "2 h 58 min".
+        shipped = root / "plugin/py_modules/ddsaves/data"
+        table_paths = [*(root / "data").glob(f"{slug}*.json"), *(folder / "data").glob("*.json"),
+                       *(path for path in (shipped / f"{slug}.json", shipped / "_labels.json") if path.is_file())]
         words = set()
         for path in table_paths:
             for text in strings(json.loads(path.read_text(encoding="utf-8"))):
@@ -263,6 +267,9 @@ def check_game(root: Path, slug: str, timeout: float, *, allow_missing_stages: b
             if any(not isinstance(field, str) for field in card["proven"] + card["unproven"]) or not isinstance(card.get("nonmonotonic", {}), dict):
                 raise ValueError("invalid proof contract types")
             displayed = [card.get(key) for key in ("place", "chapter", "objective")]
+            for key in ("place", "chapter", "objective"):
+                if card.get(key) and key in card["unproven"]:
+                    errors.append(f"{slug}: stage {index} gives {key} and calls it unproven, so the card would hide it")
             for fact in card["facts"]:
                 if not isinstance(fact, dict) or not isinstance(fact.get("id"), str):
                     errors.append(f"{slug}: stage {index} fact needs stable id")

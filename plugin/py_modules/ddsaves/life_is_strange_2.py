@@ -115,8 +115,6 @@ def _read(path_or_dir: Optional[Union[Path, str]] = None) -> dict:
     F = Facts()
     if episode is not None:
         F.sfact("episode", "book", "Эпизод", f"{episode}/5")
-    if episodes_completed is not None:
-        F.sfact("episodes_completed", "check", "Пройдено эпизодов", f"{episodes_completed}/5")
     F.sfact("collectibles_count", "star", "Сувениры", f"{collectibles_count}/30")
     F.sfact("journal_pages", "pencil", "Страницы дневника", str(journal_pages))
     if brotherhood is not None:

@@ -59,7 +59,8 @@ def block_from_save(save, state=None, last_known=None):
         title, sub = place, chapter
     else:
         title, sub = split_place(place) if place else (chapter, "")
-    detail = clean((s.get("progress") or {}).get("objective_desc")) or clean((state or {}).get("objective_detail"))
+    goal = None if "objective" in (s.get("unproven") or ()) else (s.get("progress") or {}).get("objective_desc")
+    detail = clean(goal) or clean((state or {}).get("objective_detail"))
     detail = detail[:1].upper() + detail[1:]   # some games keep it as a piece of a sentence: "остановить культ"
     return {"kicker": t("where_left_off"), "title": title, "sub": sub, "detail": detail,
             "observed_at": mine or None, "source": "save"}
