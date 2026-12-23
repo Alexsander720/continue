@@ -186,6 +186,12 @@ class Plugin:
             return False
         return self._adult_game(appid, saved)
 
+    def _player(self):
+        """What is remembered about a game belongs to the Steam account that is signed in."""
+        import steam_account
+        from ddsaves import _common
+        return steam_account.tag(_common.steam_roots())
+
     def _trophy_userdata_dirs(self):
         sr_fn = getattr(self, "_steam_root", None)
         if not callable(sr_fn):
@@ -802,8 +808,9 @@ class Plugin:
             media = await asyncio.get_running_loop().run_in_executor(None, self._media().status)
             # QAM never initiates save discovery. Only card reads establish known
             # results; unvisited, timed-out and failed readers remain unknown.
-            known = getattr(self, "_known_card_saves", {})
-            base.update({"save_games": sum(known.values()) if known else None,
+            player = self._player()
+            known = [has for (_, who, _), has in getattr(self, "_known_card_saves", {}).items() if who == player]
+            base.update({"save_games": sum(known) if known else None,
                          "save_games_state": "partial" if known else "unknown",
                          "cached_backgrounds": media["cached_backgrounds"], "media": media})
         return base
@@ -992,7 +999,8 @@ class Plugin:
         jobs = getattr(self, "_card_save_jobs", None)
         if jobs is None:
             jobs = self._card_save_jobs = {}
-        game = (save_id, repr(places)) if places else save_id   # a copy that is not from Steam has its own save
+        # A copy that is not from Steam has its own save, and so does every Steam account.
+        game = (save_id, self._player(), repr(places) if places else "")
         key = (game, ui_i18n.lang())
         for old in list(jobs):
             if old != key and jobs[old].done():
@@ -1324,6 +1332,7 @@ class Plugin:
                     or ((result.get("block") or {}).get("observed_at"))
                     or 0
                 ) if (local and not local.get("error")) or hub else 0.0
+                _sd_save = (local or {}).get("save") or {} if result.get("source") == "deck" else {}
                 _recap = await asyncio.get_running_loop().run_in_executor(
                     None,
                     lambda: session_delta.observe_and_recap(
@@ -1336,6 +1345,9 @@ class Plugin:
                         show_place=_show_place,
                         show_ach=_show_ach,
                         show_playtime=_show_playtime,
+                        player=self._player(),
+                        slot=_sd_save.get("slot") or "",
+                        save_seconds=_sd_save.get("play_seconds"),
                     ),
                 )
                 if _recap:

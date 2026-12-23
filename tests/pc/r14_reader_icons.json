@@ -206,7 +206,7 @@
   },
   "532210": {
     "slug": "life_is_strange_2",
-    "reader_sha256": "02f099ed1cdc2eb0ad3c4b40a910e6d225b5f1cee21a8b22f5daad00593a6780",
+    "reader_sha256": "26f63576fc51e5195fd57d7b7f15d620ca7cf498b555beab02e0be23a78d3474",
     "facts": [
       {
         "id": "episode",
@@ -338,7 +338,7 @@
   },
   "1092790": {
     "slug": "inscryption",
-    "reader_sha256": "bc42b2b4a3ea4fcbee469eea00b5cc27a4f512f8f01a69c4f82ee9ae17744441",
+    "reader_sha256": "5be6cf64bcdc26f1439c55335c7bd9b65576ef334e920144785cef2a28879171",
     "facts": [
       {
         "id": "deck",
@@ -384,7 +384,7 @@
   },
   "1659420": {
     "slug": "uncharted_lot",
-    "reader_sha256": "b426be315be93eeee466e81479e048d1a3a94485e93787953f11767abf6c8445",
+    "reader_sha256": "1c65070cae766be670f84acb308f3b10fdd7d7929414c85d8abf18c6e8a065f8",
     "facts": [
       {
         "id": "completion_percent",
@@ -506,7 +506,7 @@
   },
   "2124490": {
     "slug": "silent_hill_2",
-    "reader_sha256": "a355f8aa10334edb8eb69b5141cc405140b56a296afb3d78a3bf59def80f9cd9",
+    "reader_sha256": "91190789d565abc6717341036f0312c23770b97d8dcac8694de2a449c0d5398a",
     "facts": [
       {
         "id": "health",
@@ -689,7 +689,7 @@
   },
   "2322010": {
     "slug": "god_of_war_ragnarok",
-    "reader_sha256": "380a28ec9ea323b2c29724199104e8921b7bc20828d0fb89bd9dcb9408a5a24d",
+    "reader_sha256": "2282d01f87c8708d176519e20566548ff174b1fdae072483917598586bc85479",
     "facts": [
       {
         "id": "raven",
@@ -712,7 +712,7 @@
   },
   "2420110": {
     "slug": "horizon_forbidden_west",
-    "reader_sha256": "bb8364e444be9453b9699c90ed8d5ee5526e64c1623b5ed0fd703aad052f0bc8",
+    "reader_sha256": "7fb02842079370be1efd1536cab12e5c663c0b0d391c915e06a0ad3068126302",
     "facts": [
       {
         "id": "aloy_level",
@@ -730,7 +730,7 @@
   },
   "2531310": {
     "slug": "the_last_of_us_part_ii",
-    "reader_sha256": "0f0df7ea4790c0a59de3c019f3f94eeb7f2a77f577f4f6219b373ae140412273",
+    "reader_sha256": "4f4dd94e7d547699fdba39aad33365c55a80ccd3a98773c4b02f85ae6047d4ea",
     "facts": [
       {
         "id": "collected",

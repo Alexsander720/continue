@@ -2,7 +2,8 @@
 
 Records compact per-game progress snapshots in ``DATA/last_seen_cards.json``
 (bounded LRU max 500 games, atomic writes, Name Surrogate reparse guards,
-zero filesystem paths, usernames, SteamIDs, or notes).
+zero filesystem paths, usernames, SteamIDs, or notes). When several Steam accounts
+use the device, each has its own snapshot under a short digest (steam_account.tag).
 
 When a player returns after a session where playtime, unlocked achievements,
 or saved location/chapter progressed, produces a concise 7-language recap line
@@ -29,6 +30,9 @@ _MAX_FILE_BYTES = 512 * 1024
 _MAX_GAMES = 500
 _MAX_PLACE_CHARS = 96
 _CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
+_PLAYER_KEY = re.compile(r"([0-9]{1,10})@([0-9a-f]{12})")
+_CLOCK_SLACK = 15 * 60   # Steam counts whole minutes and writes them late; games round their own clocks too
+_SAVE_KEYS = ("slot", "save_seconds", "save_min")
 _LOCK = threading.Lock()
 
 
@@ -86,8 +90,11 @@ def _load_store(data_dir: Path, *, raise_on_io_error: bool = False) -> dict[str,
         return {}
     out: dict[str, dict[str, Any]] = {}
     for k, v in raw.items():
-        if valid_appid(k) and isinstance(v, dict):
-            out[str(int(k))] = v
+        if not isinstance(v, dict):
+            continue
+        player = _PLAYER_KEY.fullmatch(k)
+        if valid_appid(player[1] if player else k):
+            out[k if player else str(int(k))] = v
     return out
 
 
@@ -156,6 +163,20 @@ def _format_minutes_delta(mins: int) -> str:
     return t("minutes", m=mins)
 
 
+def _same_playthrough(prev: dict[str, Any], save: dict[str, Any], elapsed: float) -> bool:
+    """The save continues the one seen before: not another slot, a new game or an older save.
+
+    The clock inside a save goes on with the game, so it can only have moved by the time played since: what Steam
+    counted, or for a game that Steam does not count, `elapsed` seconds between the two saves. Without that clock only
+    the very same file is a continuation."""
+    before, after = _safe_pos_int(prev.get("save_seconds")), save.get("save_seconds")
+    if after is None or before is None:
+        return prev.get("slot", "") == save.get("slot", "")
+    then, counted = _safe_pos_int(prev.get("save_min")), save.get("save_min")
+    limit = elapsed if counted is None or then is None else (counted - then) * 60
+    return 0 <= after - before <= limit + _CLOCK_SLACK
+
+
 def format_recap(
     entry: dict[str, Any],
     *,
@@ -192,20 +213,35 @@ def observe_and_recap(
     show_place: bool = True,
     show_ach: bool = True,
     show_playtime: bool = True,
+    player: str = "",
+    slot: str = "",
+    save_seconds: Optional[float] = None,
 ) -> str:
     """Update per-game snapshot when forward progress occurs and return localized recap string.
 
+    `player`: steam_account.tag, empty on a device with one Steam account.
+    `slot`, `save_seconds`: deck_saves._slot; they keep "where from → where to" within one playthrough.
     Never raises; returns '' on first observation or when no visible delta exists.
     """
     try:
         if isinstance(appid, bool) or not valid_appid(appid):
             return ""
         aid = str(int(appid))
+        if player:
+            aid = f"{aid}@{player}"
+            if not _PLAYER_KEY.fullmatch(aid):
+                return ""
         cur_place = _clean_place(place)
         cur_pt = int(playtime_min) if isinstance(playtime_min, int) and not isinstance(playtime_min, bool) and playtime_min > 0 else None
         cur_ach = int(ach_unlocked) if isinstance(ach_unlocked, int) and not isinstance(ach_unlocked, bool) and ach_unlocked >= 0 else None
         raw_obs = _safe_float(observed_at, 0.0)
         cur_obs = raw_obs if raw_obs > 0 else 0.0
+        seconds = _safe_float(save_seconds, -1.0)
+        cur_save = {"slot": slot} if isinstance(slot, str) and slot else {}
+        if seconds >= 0:
+            cur_save["save_seconds"] = int(seconds)
+            if cur_pt is not None:
+                cur_save["save_min"] = cur_pt   # Steam's hours at the same moment
         if not cur_place and cur_pt is None and cur_ach is None:
             return ""
 
@@ -214,18 +250,20 @@ def observe_and_recap(
             ts_now = float(time.time())
         cur_lang = current_lang()
         root = Path(data_dir)
+        first = {
+            "place": cur_place,
+            "playtime_min": cur_pt,
+            "ach_unlocked": cur_ach,
+            "observed_at": cur_obs,
+            "lang": cur_lang,
+            "updated_at": ts_now,
+            **cur_save,
+        }
         with _LOCK:
             store = _load_store(root, raise_on_io_error=True)
             prev = store.get(aid)
             if not isinstance(prev, dict):
-                store[aid] = {
-                    "place": cur_place,
-                    "playtime_min": cur_pt,
-                    "ach_unlocked": cur_ach,
-                    "observed_at": cur_obs,
-                    "lang": cur_lang,
-                    "updated_at": ts_now,
-                }
+                store[aid] = first
                 _save_store(root, store)
                 return ""
 
@@ -245,6 +283,7 @@ def observe_and_recap(
                 save_advanced = False
             else:
                 save_advanced = not lang_changed
+            same = _same_playthrough(prev, cur_save, cur_obs - prev_obs)
             # Never compare localized display place strings across two different UI languages
             place_moved = bool(
                 not lang_changed
@@ -252,6 +291,7 @@ def observe_and_recap(
                 and prev_place
                 and cur_place != prev_place
                 and (save_advanced or d_pt >= 5 or d_ach > 0)
+                and same
             )
 
             if d_pt >= 5 or d_ach > 0 or place_moved:
@@ -266,10 +306,18 @@ def observe_and_recap(
                     "delta_ach": d_ach if d_ach > 0 else 0,
                     "delta_ts": ts_now,
                     "updated_at": ts_now,
+                    # The place and what identifies its save stay together, also when the save cannot be read right now.
+                    **(cur_save if cur_place else {k: prev[k] for k in _SAVE_KEYS if k in prev}),
                 }
                 store[aid] = updated
                 _save_store(root, store)
                 return format_recap(updated, show_place=show_place, show_ach=show_ach, show_playtime=show_playtime)
+
+            if cur_place and save_advanced and not same and (cur_pt is None or prev_pt is None):
+                # Another slot or a new game, and no hours in Steam that would tell a session: start from here.
+                store[aid] = first
+                _save_store(root, store)
+                return ""
 
             # First time filling a previously missing baseline metric, or refreshing display place on UI language change,
             # without fabricating a session delta.
@@ -300,7 +348,9 @@ def observe_and_recap(
             # Reuse last recorded delta for up to 30 days on subsequent views of the same session
             delta_ts = _safe_float(prev.get("delta_ts"), 0.0)
             if delta_ts > 0 and (ts_now - delta_ts) <= 30 * 86400:
-                return format_recap(prev, show_place=show_place, show_ach=show_ach, show_playtime=show_playtime)
+                # An older save or another slot is on the card now: where that session led is not where you are.
+                here = not cur_place or cur_place == _clean_place(prev.get("place"))
+                return format_recap(prev, show_place=show_place and here, show_ach=show_ach, show_playtime=show_playtime)
             return ""
     except Exception:
         return ""

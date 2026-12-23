@@ -88,6 +88,16 @@ including excessive nesting. Screenshot enumeration is capped at 500 entries
 per directory. The recursive VDF parser has no independent depth budget;
 exception handling is not a memory or CPU sandbox.
 
+On a device with several Steam accounts only the one that is signed in is read.
+[`steam_account.py`](../plugin/py_modules/steam_account.py) takes it from Steam's
+`config/loginusers.vdf` (on Windows also from the running client's registry
+entry) and uses account numbers only as folder names to read or to skip: hours,
+achievements, screenshots, recordings, button layouts, saves in a folder of
+another known account, and the save request archive. If Steam does not say who is
+signed in, the newest data on the device is used, as with a single account. The
+snapshots behind the "last time" line are kept per account under a 12-character
+digest, never under the account number.
+
 SteamID/account directory names and OS usernames are not included in the facts
 sent to the UI by `Plugin.get_universal_facts()` in
 [`plugin/main.py`](../plugin/main.py). That RPC constructs a result containing

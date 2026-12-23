@@ -17,7 +17,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from _card import Facts, empty, finish
-from ddsaves._common import documents_dirs, proton_user, read_bytes, read_text
+from ddsaves._common import documents_dirs, own_saves, proton_user, read_bytes, read_text
 
 APPID = 2531310
 DESC_OFFSET = 0x05A4
@@ -37,7 +37,7 @@ def default_dirs() -> List[Path]:
         if base.is_dir():
             roots.extend(path / "savedata" for path in base.iterdir()
                          if path.is_dir() and (path / "savedata").is_dir())
-    return roots
+    return own_saves(roots)
 
 
 def _story_slot(path: Path) -> bool:

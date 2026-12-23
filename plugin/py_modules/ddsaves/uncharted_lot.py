@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 import re
 import struct
-from ddsaves._common import empty, finish, lang, proton_user, read_prefix, select, table, ui, fact
+from ddsaves._common import empty, finish, lang, own_saves, proton_user, read_prefix, select, table, ui, fact
 
 APPID = 1659420
 
@@ -22,7 +22,7 @@ def default_dirs():
     home = Path(os.environ['USERPROFILE']) if os.environ.get('USERPROFILE') else Path.home()
     roots = [home / 'Saved Games/Uncharted Legacy of Thieves Collection']
     roots.extend(user / 'Saved Games/Uncharted Legacy of Thieves Collection' for user in proton_user(APPID))
-    return [path for root in roots for path in root.glob('users/*/*/saves') if path.is_dir()]
+    return own_saves(path for root in roots for path in root.glob('users/*/*/saves') if path.is_dir())
 
 
 def find(path_or_dir=None):

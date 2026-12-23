@@ -15,7 +15,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from _card import Facts, empty, finish  # noqa: E402
-from ddsaves._common import lang as _lang, localize, proton_user, read_bytes, ui  # noqa: E402
+from ddsaves._common import lang as _lang, localize, own_saves, proton_user, read_bytes, ui  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("agreader_silent_hill_2", HERE / "_ag_silent_hill_2_reader.py")
 reader = importlib.util.module_from_spec(_spec)
@@ -56,7 +56,7 @@ def find(path_or_dir: Optional[Union[Path, str]] = None) -> Optional[Path]:
         elif r.exists():
             cands.extend(r.rglob("SaveGameData_*.sav"))
     scored = []
-    for p in cands:
+    for p in own_saves(cands):
         try:
             scored.append((reader._header(read_bytes(p))[0]["ticks"], str(p), p))
         except (OSError, ValueError, IndexError, struct.error, zlib.error):

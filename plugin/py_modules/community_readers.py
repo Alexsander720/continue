@@ -220,7 +220,7 @@ def _roots(appid, kind):
     if kind == 'proton':
         return [p / 'steamapps/compatdata' / appid / 'pfx/drive_c/users/steamuser'
                 for p in _libraries()]
-    result = []
+    result, others = [], _common.other_accounts()
     for steam in _common.steam_roots()[:64]:
         users = steam / 'userdata'
         try:
@@ -231,7 +231,7 @@ def _roots(appid, kind):
                 for index, entry in enumerate(entries):
                     if index >= 1024:
                         break
-                    if re.fullmatch(r'[0-9]{1,20}', entry.name):
+                    if re.fullmatch(r'[0-9]{1,20}', entry.name) and entry.name not in others:
                         result.append(users / entry.name / appid / 'remote')
         except OSError:
             continue
@@ -842,11 +842,12 @@ def _expand_account_dirs(root, parts, wildcard):
         if not _unlinked(parent) or not parent.is_dir():
             return []
         dirs = []
+        others = _common.other_accounts()
         with os.scandir(parent) as it:
             for count, entry in enumerate(it):
                 if count >= 64:
                     break
-                if not re.fullmatch(r'[0-9]{1,20}', entry.name):
+                if not re.fullmatch(r'[0-9]{1,20}', entry.name) or entry.name in others:
                     continue
                 try:
                     if not entry.is_dir(follow_symlinks=False):

@@ -17,7 +17,7 @@ import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path, PureWindowsPath
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, FrozenSet, Iterable, List, Optional
 
 DATA = Path(__file__).resolve().parent / "data"
 LANGUAGES = ("ru", "en", "uk", "de", "es", "pt-br", "zh-cn")
@@ -217,9 +217,12 @@ def newest(paths: Iterable[Path]) -> Optional[Path]:
     # Cache parent ancestor link checks within a single newest() call so scanning
     # a directory with dozens of save files does not lstat the same parents N times.
     checked_parents: Dict[Path, bool] = {}
+    others = other_accounts()
     for p in paths:
         try:
             abs_p = Path(os.path.abspath(p))
+            if not others.isdisjoint(abs_p.parts):
+                continue
             parent = abs_p.parent
             parent_linked = checked_parents.get(parent)
             if parent_linked is None:
@@ -822,6 +825,26 @@ def game_dirs(installdir: str) -> List[Path]:
     return [d for d in _own("folders") + steam if d.is_dir()]
 
 
+OTHER_ACCOUNTS_ENV = "CONTINUE_OTHER_ACCOUNTS"
+
+
+def other_accounts() -> FrozenSet[str]:
+    """Names of the folders that belong to the other Steam accounts of this device (steam_account.others)."""
+    given = os.environ.get(OTHER_ACCOUNTS_ENV)
+    if given is not None:   # the sandbox child cannot see Steam's list of accounts
+        return frozenset(given.split(","))
+    import steam_account
+    return steam_account.others(steam_roots())
+
+
+def own_saves(paths: Iterable[Path]) -> List[Path]:
+    """Without the saves of another person who plays on this device with their own Steam account.
+
+    newest() does the same; a reader that picks the save by itself passes its list through this."""
+    others = other_accounts()
+    return [p for p in paths if others.isdisjoint(Path(p).parts)]
+
+
 def steam_userdata(appid: int, sub: str = "") -> List[Path]:
     """userdata/<аккаунт>/<appid>[/sub] во всех установках Steam (облачные сейвы)."""
     if isinstance(appid, bool) or not isinstance(appid, int):
@@ -850,7 +873,7 @@ def steam_userdata(appid: int, sub: str = "") -> List[Path]:
                 p = p / part
             if p.is_dir() or p.is_file():
                 out.append(p)
-    return out
+    return own_saves(out)
 
 
 def proton_user(appid: int) -> List[Path]:

@@ -208,7 +208,8 @@ def _discover(appid, libraries, home, game_name, extra_userdata=None):
     return list(dict.fromkeys(p for p in sources if _safe(p) and p.is_dir()))
 
 
-def _files(sources):
+def _files(sources, skip=frozenset()):
+    """`skip`: folder names of the other Steam accounts of this device; their saves are not this player's to send."""
     seen, entries = set(), 0
     for source_index, source in enumerate(sources, 1):
         stack = [(source, 0)]
@@ -218,7 +219,7 @@ def _files(sources):
                 entries += 1
                 if entries > MAX_ENTRIES or depth > MAX_DEPTH:
                     raise ValueError('Save scan limit reached; choose a narrower --save-dir')
-                if not _safe(path) or path.name.startswith('.'):
+                if not _safe(path) or path.name.startswith('.') or path.name in skip:
                     continue
                 info = path.lstat()
                 if stat.S_ISDIR(info.st_mode):
@@ -304,11 +305,14 @@ def collect_bundle(appid, *, out=None, save_dir=None, dry_run=False, libraries=N
         source = Path(save_dir).absolute()
         if not _safe(source) or not source.is_dir():
             raise ValueError('Save directory must exist without symlinks or junctions')
-        sources = [source]
+        sources, skip = [source], frozenset()
     else:
-        sources = _discover(appid, libraries, home, game_name, extra_userdata=extra_userdata)
+        import steam_account
+        skip = steam_account.others([*libraries, *(ud.parent for ud in extra_userdata)])
+        sources = [p for p in _discover(appid, libraries, home, game_name, extra_userdata=extra_userdata)
+                   if skip.isdisjoint(p.parts)]
     files, total = [], 0
-    for source_index, path, size in _files(sources):
+    for source_index, path, size in _files(sources, skip):
         if len(files) >= MAX_FILES or total + size > MAX_TOTAL_BYTES:
             raise ValueError('Save request exceeds 32 MiB or 200 files; choose a narrower --save-dir')
         files.append((source_index, path))

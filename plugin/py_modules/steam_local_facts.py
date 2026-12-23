@@ -25,6 +25,7 @@ from typing import Optional, Tuple
 
 from sfw import valid_appid
 from ddsaves._engines import bounded_read_bytes
+import steam_account
 
 _MAX_SCREENSHOT_BYTES: int = 8 * 1024 * 1024   # 8 MiB hard cap
 _JPEG_MAGIC = b"\xff\xd8\xff"
@@ -118,7 +119,13 @@ def _resolve_userdata_dirs(extra_userdata: Optional[list] = None) -> list:
 
 
 def _uid_dirs(userdata: Path):
-    """Yield non-symlink uid subdirectories with numeric names."""
+    """Folder of the account that is signed in. Every account's folder only when Steam does not say who that is."""
+    account = steam_account.signed_in(userdata.parent)
+    if account is not None:
+        own = userdata / str(account)
+        if not own.is_symlink() and own.is_dir():
+            yield own
+        return
     try:
         for entry in userdata.iterdir():
             if not entry.is_symlink() and entry.is_dir() and entry.name.isdigit():
@@ -214,59 +221,6 @@ def _app_node(vdf: dict, appid_str: str) -> Optional[dict]:
     return None
 
 
-_STEAMID64_BASE: int = 0x0110000100000000
-
-
-def _active_account_id(userdata: Path) -> Optional[str]:
-    """Return the active Steam3 accountid string from config/loginusers.vdf (MostRecent='1'), or None."""
-    steam_root = userdata.parent
-    login_vdf = steam_root / "config" / "loginusers.vdf"
-    if login_vdf.is_symlink() or not login_vdf.is_file():
-        return None
-    if _ancestor_has_symlink(login_vdf, steam_root):
-        return None
-    try:
-        if login_vdf.stat().st_size > _MAX_VDF_BYTES:
-            return None
-        text = login_vdf.read_text(encoding="utf-8", errors="replace")
-    except (OSError, PermissionError):
-        return None
-    try:
-        vdf = _parse(_tokenize(text))
-    except Exception:
-        return None
-    users = vdf.get("users")
-    if not isinstance(users, dict):
-        return None
-    best_ts = -1
-    best_uid: Optional[str] = None
-    for sid64_str, info in users.items():
-        if not isinstance(info, dict):
-            continue
-        if str(info.get("mostrecent", "")).strip() != "1":
-            continue
-        sid_clean = str(sid64_str).strip()
-        if not sid_clean.isdigit():
-            continue
-        try:
-            account_id = int(sid_clean) - _STEAMID64_BASE
-        except ValueError:
-            continue
-        if not (0 < account_id < 2 ** 32):
-            continue
-        ts_val = 0
-        try:
-            ts_raw = info.get("timestamp")
-            if ts_raw is not None:
-                ts_val = int(str(ts_raw).strip())
-        except (ValueError, TypeError):
-            ts_val = 0
-        if ts_val >= best_ts:
-            best_ts = ts_val
-            best_uid = str(account_id)
-    return best_uid
-
-
 def _parse_localconfig_app(uid_dir: Path, userdata: Path, appid_str: str) -> Tuple[Optional[int], Optional[int]]:
     """Read (last_played_ts, playtime_minutes) for appid_str from one account's localconfig.vdf."""
     vdf_path = uid_dir / "config" / "localconfig.vdf"
@@ -310,29 +264,13 @@ def _parse_localconfig_app(uid_dir: Path, userdata: Path, appid_str: str) -> Tup
 def _read_app_data(appid: int, extra_userdata: Optional[list] = None) -> Tuple[Optional[int], Optional[int]]:
     """
     Return (last_played_ts, playtime_minutes) from localconfig.vdf, or (None, None).
-    Prefers the active account from Steam config/loginusers.vdf (MostRecent="1");
-    falls back to the account with the greatest LastPlayed for this app.
+    With several accounts and none known to be signed in, takes the one with the greatest LastPlayed for this app.
     Skips oversized files (> 16 MiB) and symlinks.
     """
     appid_str = str(appid)
-    userdata_dirs = _resolve_userdata_dirs(extra_userdata)
-
-    # 1. Prefer the active Steam account from config/loginusers.vdf
-    for userdata in userdata_dirs:
-        active_uid = _active_account_id(userdata)
-        if not active_uid:
-            continue
-        uid_dir = userdata / active_uid
-        if uid_dir.is_symlink() or not uid_dir.is_dir():
-            continue
-        last_played, playtime = _parse_localconfig_app(uid_dir, userdata, appid_str)
-        if last_played or playtime:
-            return last_played, playtime
-
-    # 2. Fallback: pick the account with the greatest LastPlayed (tie-break by Playtime)
     best_rank: Optional[Tuple[int, int]] = None
     best_val: Tuple[Optional[int], Optional[int]] = (None, None)
-    for userdata in userdata_dirs:
+    for userdata in _resolve_userdata_dirs(extra_userdata):
         for uid_dir in _uid_dirs(userdata):
             last_played, playtime = _parse_localconfig_app(uid_dir, userdata, appid_str)
             if not (last_played or playtime):
@@ -536,7 +474,6 @@ def _read_local_achievements(appid: int, language: Optional[str] = None, extra_u
     """
     appid_str = str(appid)
     lg = _active_lang(language)
-    user_re = re.compile(r"UserGameStats_[0-9]{1,12}_" + re.escape(appid_str) + r"\.bin\Z")
     best: Optional[Tuple[Tuple[int, int, float], dict]] = None
 
     for steam_root, stats_dir in _steam_stats_dirs(extra_userdata):
@@ -574,6 +511,8 @@ def _read_local_achievements(appid: int, language: Optional[str] = None, extra_u
         if total <= 0:
             continue
 
+        account = steam_account.signed_in(steam_root)
+        user_re = re.compile(r"UserGameStats_(?:%s)_%s\.bin" % ("[0-9]{1,12}" if account is None else account, appid_str))
         scanned = 0
         try:
             entries = list(stats_dir.iterdir())

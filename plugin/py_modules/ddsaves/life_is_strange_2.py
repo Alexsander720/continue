@@ -25,7 +25,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from _card import Facts, empty, finish
-from ddsaves._common import localize, select, ui, newest, proton_user
+from ddsaves._common import localize, select, ui, newest, own_saves, proton_user
 
 _reader_path = HERE / "_ag_life_is_strange_2_reader.py"
 _spec = importlib.util.spec_from_file_location("agreader_life_is_strange_2", _reader_path)
@@ -51,7 +51,7 @@ def default_dirs() -> List[Path]:
                 cand = user_dir / "LIS2/Saved/SaveGames"
                 if cand.is_dir():
                     roots.append(cand)
-    return roots
+    return own_saves(roots)
 
 
 def find(path_or_dir: Optional[Union[Path, str]] = None) -> List[Path]:

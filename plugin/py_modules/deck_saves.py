@@ -5,7 +5,7 @@
 логика hubcard.block_from_save / save_facts, что и карточки хаба. Поле считается
 фактом, только если оно прочитано из файла, а не выведено догадкой.
 """
-import base64, glob, json, logging, os, shutil, struct, subprocess, time, zlib
+import base64, glob, hashlib, json, logging, os, shutil, struct, subprocess, time, zlib
 import threading
 
 from ui_i18n import date_text, t
@@ -67,6 +67,13 @@ def _record_empty_reason(slug, appid, reason):
             pass
 
 
+def _slot(r):
+    """What tells one playthrough from another (session_delta): a digest of the save file's path and the clock inside it."""
+    path = os.path.normcase(str(r.get("source_path") or ""))
+    return {"slot": hashlib.sha256(path.encode("utf-8", "replace")).hexdigest()[:12] if path else "",
+            "play_seconds": r.get("play_seconds")}
+
+
 def _dd(slug, data_dir=None, sub=""):
     import reader_sandbox
     import save_picture
@@ -85,7 +92,7 @@ def _dd(slug, data_dir=None, sub=""):
     prog = dict(r.get("progress") or {})
     if r.get("objective"):
         prog.setdefault("objective_desc", r["objective"])
-    return {"save": {"place": r.get("place"), "chapter": r.get("chapter"), "observed_at": observed,
+    return {"save": {"place": r.get("place"), "chapter": r.get("chapter"), "observed_at": observed, **_slot(r),
                      "progress": prog, "unproven": list(r.get("unproven") or [])},
             "facts": r.get("facts") or [], "sub": sub(r) if callable(sub) else sub,
             "detail": t("saved_on", date=_date_ru(observed)) if observed else "",
@@ -222,7 +229,7 @@ def _read(appid, data_dir):
         progress = dict(r.get("progress") or {})
         if r.get("objective"):
             progress["objective_desc"] = r["objective"]
-        return {"save": {"place": r.get("place"), "observed_at": r.get("observed_at"),
+        return {"save": {"place": r.get("place"), "observed_at": r.get("observed_at"), **_slot(r),
                          "progress": progress, "unproven": r.get("unproven", [])},
                 "facts": r["facts"], "_r": r, "shot": None}
     previous = getattr(_CURRENT, "appid", None)

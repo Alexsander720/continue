@@ -337,6 +337,15 @@ def _in_process(slug: str) -> Optional[Dict[str, Any]]:
 
 def read_card(slug: str, appid: Optional[int] = None, lang: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """Card dict from the reader `ddsaves.<slug>`, sandboxed when possible. None when the reader is absent."""
+    card = _read_card(slug, appid, lang)
+    source = card.get("source_path") if isinstance(card, dict) else None
+    if source and not _common.own_saves([Path(source)]):
+        # Readers skip these folders themselves; whatever slips through still must not reach another player's page.
+        return _common.empty("the save belongs to another Steam account of this device")
+    return card
+
+
+def _read_card(slug: str, appid: Optional[int], lang: Optional[str]) -> Optional[Dict[str, Any]]:
     if _module_file(slug) is None:
         return None
     sandbox = status()
@@ -355,6 +364,7 @@ def read_card(slug: str, appid: Optional[int] = None, lang: Optional[str] = None
     places = _common.current_places()
     if places:
         env[_common.OWN_PLACES_ENV] = json.dumps(places)
+    env[_common.OTHER_ACCOUNTS_ENV] = ",".join(sorted(_common.other_accounts()))
     try:
         proc = sandbox_exec([sandbox["python"], "-I", "-B", str(RUNNER), slug], dirs, files, env)
     except subprocess.TimeoutExpired:

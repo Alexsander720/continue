@@ -16,7 +16,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from _card import Facts, empty, finish
-from ddsaves._common import documents_dirs, proton_user, read_bytes
+from ddsaves._common import documents_dirs, own_saves, proton_user, read_bytes
 
 APPID = 2420110
 HEADER_SIZE = 0x194
@@ -33,7 +33,7 @@ def default_dirs() -> List[Path]:
         base = user / "Documents/Horizon Forbidden West Complete Edition"
         if base.is_dir():
             roots.extend(p for p in base.iterdir() if p.is_dir())
-    return roots
+    return own_saves(roots)
 
 
 def find(path_or_dir: Optional[Union[Path, str]] = None) -> List[Path]:

@@ -1449,11 +1449,13 @@ class MediaManager:
         return list(dict.fromkeys(root.resolve() for root in roots if root.is_dir()))
 
     def recording_candidates(self, appid):
+        import steam_account
         appid = str(int(appid))
         files = []
         exact = re.compile(r"^(?:(?:bg|clip)_" + appid + r"_\d{8}_\d{6}|app_" + appid + r"_(?:clip|recording))$")
         for root in self._steam_roots():
-            for rec in root.glob("userdata/*/gamerecordings"):
+            # Somebody else's game never becomes the background of this player's page.
+            for rec in root.glob(f"userdata/{steam_account.signed_in(root) or '*'}/gamerecordings"):
                 try:
                     for path in rec.rglob("*"):
                         if not path.is_file() or not any(exact.fullmatch(p.name) for p in path.parents if p != rec):

@@ -33,6 +33,11 @@ def bundle(baseline=False):
         # Assemble the original function and original changed adapter inputs without a checkout.
         import ast
         source = subprocess.check_output(["git", "show", "9dcf84f:pc/gamehub_bp.py"], cwd=ROOT).decode("utf-8")
+        # The shared page now leaves out a count of zero achievements; the row is the same otherwise.
+        for was, now in (("'  if (ach) facts.push({", "'  if (ach?.got > 0) facts.push({"),
+                         ("'if (ach)', 'if (ach && ", "'if (ach?.got > 0)', 'if (ach?.got > 0 && ")):
+            assert source.count(was) == 1, was
+            source = source.replace(was, now)
         node = next(n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef) and n.name == "build_bundle")
         exec(compile(ast.Module(body=[node], type_ignores=[]), "baseline_build", "exec"), mod.__dict__)
         original = Path.read_text
@@ -443,8 +448,11 @@ def test_desktop_page_locale_and_native_button_state(browser):
 def test_desktop_page_selection_fallback_and_native_achievements(browser):
     page = mount(browser, {**CARD, 'facts': []}, route='/library')
     hero(page)
-    page.evaluate("() => {window.appDetailsStore.GetAchievements=()=>({nTotal:43,nAchieved:0});document.body.append(document.createElement('i'));}")
-    page.wait_for_function("document.querySelector('.continue-desktop-facts')?.textContent.includes('0 / 43')")
+    show = "got => {window.appDetailsStore.GetAchievements=()=>({nTotal:43,nAchieved:got});document.body.append(document.createElement('i'));}"
+    page.evaluate(show, 5)
+    page.wait_for_function("document.querySelector('.continue-desktop-facts')?.textContent.includes('5 / 43')")
+    page.evaluate(show, 0)
+    page.wait_for_function("!document.querySelector('.continue-desktop-facts')?.textContent.includes('43')")
     page.close()
 
 

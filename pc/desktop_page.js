@@ -82,7 +82,7 @@ function installDesktopPage() {
     const nativeValid=Number(native?.nTotal)>0 && Number.isFinite(Number(native?.nAchieved));
     const got=nativeValid ? Number(native.nAchieved) : Number(u.achievements_unlocked);
     const total=nativeValid ? Number(native.nTotal) : Number(u.achievements_total);
-    const counted=total>0 && (nativeValid || got>0);
+    const counted=total>0 && got>0;   // "0 / 43 · 0%" tells nothing about where you are
     if (display.facts !== false) for (const fact of c.facts || []) {
       if (!fact || (counted && fact.id === 'achievements')) continue;   // a reader's save-based count would repeat Steam's
       if (fact.groups) for (const [index,group] of fact.groups.entries()) facts.push({id:(fact.id || 'group') + '.' + index,kind:'group',icon:fact.icon || 'book',label:group.label,people:group.people || []});

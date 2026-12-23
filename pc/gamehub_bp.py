@@ -740,12 +740,12 @@ def build_bundle(config):
     body, count = re.subn(r'^const DATA = .*;$', 'const DATA = %s;' % json.dumps(config.media_url), body, flags=re.M)
     if count != 1:
         raise ValueError('Expected single DATA declaration')
-    achievement_row = '  if (ach) facts.push({ icon: card.ach_icon || "trophy", label: t("achievements"), value: `${ach.got} / ${ach.total} · ${Math.round(ach.got * 100 / ach.total)}%` });'
+    achievement_row = '  if (ach?.got > 0) facts.push({ icon: card.ach_icon || "trophy", label: t("achievements"), value: `${ach.got} / ${ach.total} · ${Math.round(ach.got * 100 / ach.total)}%` });'
     if body.count(achievement_row) != 1:
         raise ValueError('Expected single native achievement fact row')
     body = body.replace(
         achievement_row,
-        achievement_row.replace('if (ach)', 'if (ach && card.display?.achievements !== false)')
+        achievement_row.replace('if (ach?.got > 0)', 'if (ach?.got > 0 && card.display?.achievements !== false)')
         + '\n  if ((ach?.latest || card.universal?.last_achievement_name) && card.display?.latest_achievement !== false) '
         + 'facts.push({icon: ach?.latest ? ach.latest.icon : "trophy", label: t("last_achievement"), value: ach?.latest ? ach.latest.name : card.universal.last_achievement_name});',
     )

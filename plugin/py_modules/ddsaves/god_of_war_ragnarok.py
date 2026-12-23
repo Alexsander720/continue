@@ -24,7 +24,7 @@ import struct
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-from ddsaves._common import dur, empty, fact, finish, lang, num, proton_user, read_bytes, read_prefix
+from ddsaves._common import dur, empty, fact, finish, lang, num, own_saves, proton_user, read_bytes, read_prefix
 
 APPID = 2322010
 MAGIC_VERSION = 0x00660404
@@ -99,7 +99,7 @@ def default_dirs() -> List[Path]:
             root = base / name
             if root.is_dir():
                 dirs += [d for d in root.iterdir() if d.is_dir() and any(d.glob("GOWRSAVE*"))]
-    return dirs
+    return own_saves(dirs)
 
 
 def header(buf: bytes) -> Optional[Dict[str, Any]]:
