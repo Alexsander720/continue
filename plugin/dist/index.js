@@ -94,10 +94,8 @@ const I18N = {
     "stream": "Играть с ПК (трансляция)",
     "store": "Магазин и отзывы",
     "save_prefix": "Сохранение от ",
-    "save_word": "сейв",
     "story": "Сюжет",
     "completionist": "На 100%",
-    "not_started": "Ещё не начата",
     "achievements": "Достижения",
     "save_frame": "кадр сохранения",
     "last_achievement": "Последнее достижение",
@@ -106,7 +104,7 @@ const I18N = {
     "background": "Фон: {0}",
     "game_live": "Живой фон этой игры",
     "no_video": "Для этой игры нет видео — только картинка",
-    "version_now": "Сейчас {0}",
+    "version_now": "Установлена версия {0}",
     "update_to": "Обновить до {0}",
     "version_latest": "Последняя версия: {0}",
     "update_offline": "Не удалось проверить — нет сети?",
@@ -127,7 +125,7 @@ const I18N = {
     "home_music_desc": "Тема выбранной игры играет, пока листаешь обложки",
     "installed_first": "Главная: сначала установленные",
     "live_policy": "Живой фон (общий)",
-    "live_policy_desc": "По умолчанию для игр без своего выбора (~0,4 Вт, во время игры на паузе)",
+    "live_policy_desc": "Для игр без отдельного выбора. Около 0,4 Вт, во время игры стоит на паузе.",
     "pdb_page": "ProtonDB на странице игры",
     "pdb_page_desc": "Совместимость с Linux; нажатие — отзывы",
     "pdb_tiles": "ProtonDB на обложках",
@@ -138,27 +136,23 @@ const I18N = {
     "startup_movie_desc": "Ролик при включении и входе в Big Picture",
     "media_deferred": "Подготовка продолжится на зарядке, когда игра закрыта.",
     "media_setup_failed": "Не удалось подготовить YouTube. Можно оставить фон из Steam.",
-    "standalone_status": "Игр с сейвом: {0} · фонов в кэше: {1}",
-    "preset": "Пресет расхода батареи",
+    "preset": "Расход батареи",
     "preset_light": "Лёгкий",
     "preset_balanced": "Сбалансированный",
     "preset_maximum": "Максимум",
-    "preset_desc": "Лёгкий: стоп-кадр от батареи и без видео на главной; Максимум: 1080p и видео везде",
+    "preset_desc": "Лёгкий: от батареи неподвижная картинка, на главной без видео. Максимум: видео 1080p везде.",
     "bg_source": "Источник живого фона",
     "source_for_game": "Источник для этой игры",
     "source_steam": "Магазин Steam",
     "source_youtube": "YouTube (экспериментально)",
     "source_recording": "Записи моей игры",
-    "youtube_optin": "Разрешить YouTube и скачать yt-dlp",
-    "youtube_desc": "Явное согласие на загрузку официального yt-dlp; без Node обход YouTube может не работать",
+    "youtube_optin": "Искать видео на YouTube",
+    "youtube_desc": "Скачивает программу yt-dlp. Надёжнее работает после настройки музыки: она добавляет недостающие инструменты.",
     "recording_optin": "Использовать Steam Background Recording",
-    "recording_desc": "По умолчанию выключено; обработка идёт только на зарядке и вне игры",
-    "theme_optin": "Искать музыку темы",
-    "theme_desc": "По умолчанию выключено: возможны авторские ограничения; используется yt-dlp",
-    "disk_limit": "Лимит кэша видео",
-    "clear_cache": "Очистить кэш фонов",
-    "cache_cleared": "Кэш фонов очищен",
-    "original_description": "Описание показано на языке Steam без перевода"
+    "recording_desc": "Записи обрабатываются только на зарядке и никогда во время игры.",
+    "disk_limit": "Место для фонов",
+    "clear_cache": "Очистить кеш фонов",
+    "original_description": "в Steam нет перевода"
   },
   "en": {
     "library_tabs": "Continue? library tabs",
@@ -231,10 +225,8 @@ const I18N = {
     "stream": "Stream from PC",
     "store": "Store and reviews",
     "save_prefix": "Saved on ",
-    "save_word": "save",
     "story": "Main story",
     "completionist": "Completionist",
-    "not_started": "Not started yet",
     "achievements": "Achievements",
     "save_frame": "save screenshot",
     "last_achievement": "Latest achievement",
@@ -243,7 +235,7 @@ const I18N = {
     "background": "Background: {0}",
     "game_live": "Live background for this game",
     "no_video": "This game has an image only; no video is available",
-    "version_now": "Current version: {0}",
+    "version_now": "Installed version: {0}",
     "update_to": "Update to {0}",
     "version_latest": "Latest version: {0}",
     "update_offline": "Could not check. Are you offline?",
@@ -264,7 +256,7 @@ const I18N = {
     "home_music_desc": "Play the selected game's theme as you browse your Library",
     "installed_first": "Home: installed games first",
     "live_policy": "Live background (default)",
-    "live_policy_desc": "Default for games without an override (~0.4 W; paused while playing)",
+    "live_policy_desc": "For games without a choice of their own. About 0.4 W, paused while you play.",
     "pdb_page": "ProtonDB on game pages",
     "pdb_page_desc": "Linux compatibility; select to read reports",
     "pdb_tiles": "ProtonDB on Library artwork",
@@ -275,27 +267,23 @@ const I18N = {
     "startup_movie_desc": "Play a movie at startup and when entering Big Picture",
     "media_deferred": "Setup will continue on AC power when no game is running.",
     "media_setup_failed": "YouTube setup failed. Steam backgrounds remain available.",
-    "standalone_status": "Games with saves: {0} · cached backgrounds: {1}",
-    "preset": "Battery-use preset",
+    "preset": "Battery use",
     "preset_light": "Light",
     "preset_balanced": "Balanced",
     "preset_maximum": "Maximum",
-    "preset_desc": "Light: still image on battery and no Home video; Maximum: 1080p video everywhere",
+    "preset_desc": "Light: a still picture on battery, no video on Home. Maximum: 1080p video everywhere.",
     "bg_source": "Live-background source",
     "source_for_game": "Source for this game",
     "source_steam": "Steam Store",
     "source_youtube": "YouTube (experimental)",
     "source_recording": "My gameplay recordings",
-    "youtube_optin": "Allow YouTube and download yt-dlp",
-    "youtube_desc": "Explicit consent to download official yt-dlp; YouTube may fail without Node",
+    "youtube_optin": "Look for videos on YouTube",
+    "youtube_desc": "Downloads the yt-dlp program. More reliable once music is set up, because that adds the missing tools.",
     "recording_optin": "Use Steam Background Recording",
-    "recording_desc": "Off by default; processing runs only while charging and outside games",
-    "theme_optin": "Find theme music",
-    "theme_desc": "Off by default due to copyright; uses yt-dlp",
+    "recording_desc": "Recordings are prepared only while charging and never during a game.",
     "disk_limit": "Video cache limit",
     "clear_cache": "Clear background cache",
-    "cache_cleared": "Background cache cleared",
-    "original_description": "Description is shown in Steam's original language"
+    "original_description": "no translation on Steam"
   },
   "uk": {
     "library_tabs": "Вкладки Continue?",
@@ -368,10 +356,8 @@ const I18N = {
     "stream": "Транслювати з ПК",
     "store": "Крамниця й огляди",
     "save_prefix": "Збереження від ",
-    "save_word": "збереження",
     "story": "Основний сюжет",
     "completionist": "На 100%",
-    "not_started": "Ще не розпочато",
     "achievements": "Досягнення",
     "save_frame": "знімок збереження",
     "last_achievement": "Останнє досягнення",
@@ -380,7 +366,7 @@ const I18N = {
     "background": "Тло: {0}",
     "game_live": "Живе тло цієї гри",
     "no_video": "Для цієї гри є лише зображення — відео немає",
-    "version_now": "Поточна версія: {0}",
+    "version_now": "Встановлено версію {0}",
     "update_to": "Оновити до {0}",
     "version_latest": "Остання версія: {0}",
     "update_offline": "Не вдалося перевірити — немає мережі?",
@@ -398,12 +384,12 @@ const I18N = {
     "home_live": "Головна: живе тло гри",
     "home_live_desc": "Відео й логотип вибраної гри на тлі головної сторінки",
     "home_music": "Головна: музика гри",
-    "home_music_desc": "Тема вибраної гри звучить, поки ви переглядаєте обкладинки",
+    "home_music_desc": "Тема вибраної гри звучить, поки гортаєш обкладинки",
     "installed_first": "Головна: спочатку встановлені ігри",
     "live_policy": "Живе тло (загальне)",
-    "live_policy_desc": "Для ігор без окремого налаштування (~0,4 Вт; під час гри призупинено)",
+    "live_policy_desc": "Для ігор без окремого вибору. Близько 0,4 Вт, під час гри стоїть на паузі.",
     "pdb_page": "ProtonDB на сторінці гри",
-    "pdb_page_desc": "Сумісність із Linux; натисніть, щоб прочитати звіти",
+    "pdb_page_desc": "Сумісність із Linux; натисни, щоб прочитати відгуки",
     "pdb_tiles": "ProtonDB на обкладинках",
     "pdb_tiles_desc": "Поруч зі значком Steam Deck у бібліотеці",
     "hub_music": "Музика з хаба",
@@ -412,27 +398,23 @@ const I18N = {
     "startup_movie_desc": "Відео під час увімкнення й переходу в Big Picture",
     "media_deferred": "Підготовка продовжиться під час заряджання, коли гру закрито.",
     "media_setup_failed": "Не вдалося підготувати YouTube. Тло зі Steam доступне.",
-    "standalone_status": "Ігор зі збереженням: {0} · тло в кеші: {1}",
-    "preset": "Режим витрати батареї",
+    "preset": "Витрата батареї",
     "preset_light": "Легкий",
     "preset_balanced": "Збалансований",
     "preset_maximum": "Максимум",
-    "preset_desc": "Легкий: нерухоме тло під час роботи від батареї й без відео на головній; Максимум: 1080p і відео всюди",
+    "preset_desc": "Легкий: від батареї нерухома картинка, на головній без відео. Максимум: відео 1080p усюди.",
     "bg_source": "Джерело живого тла",
     "source_for_game": "Джерело для цієї гри",
     "source_steam": "Крамниця Steam",
     "source_youtube": "YouTube (експериментально)",
     "source_recording": "Записи моєї гри",
-    "youtube_optin": "Дозволити YouTube і завантажити yt-dlp",
-    "youtube_desc": "Явна згода на завантаження офіційного yt-dlp; без Node YouTube може не працювати",
+    "youtube_optin": "Шукати відео на YouTube",
+    "youtube_desc": "Завантажує програму yt-dlp. Надійніше працює після налаштування музики: воно додає потрібні інструменти.",
     "recording_optin": "Використовувати Steam Background Recording",
-    "recording_desc": "Типово вимкнено; обробка лише під час заряджання й поза грою",
-    "theme_optin": "Шукати музику теми",
-    "theme_desc": "Типово вимкнено через авторські обмеження; використовується yt-dlp",
-    "disk_limit": "Ліміт кешу відео",
+    "recording_desc": "Записи обробляються лише на зарядці й ніколи під час гри.",
+    "disk_limit": "Місце для тла",
     "clear_cache": "Очистити кеш тла",
-    "cache_cleared": "Кеш тла очищено",
-    "original_description": "Опис показано мовою Steam без перекладу"
+    "original_description": "у Steam немає перекладу"
   },
   "de": {
     "library_tabs": "Continue?-Bibliothekstabs",
@@ -505,10 +487,8 @@ const I18N = {
     "stream": "Vom PC streamen",
     "store": "Shop und Reviews",
     "save_prefix": "Gespeichert am ",
-    "save_word": "spielstand",
     "story": "Hauptstory",
     "completionist": "100 %",
-    "not_started": "Noch nicht gestartet",
     "achievements": "Errungenschaften",
     "save_frame": "Speicher-Screenshot",
     "last_achievement": "Letzte Errungenschaft",
@@ -517,7 +497,7 @@ const I18N = {
     "background": "Hintergrund: {0}",
     "game_live": "Live-Hintergrund für dieses Spiel",
     "no_video": "Für dieses Spiel ist nur ein Bild verfügbar",
-    "version_now": "Aktuelle Version: {0}",
+    "version_now": "Installierte Version: {0}",
     "update_to": "Auf {0} aktualisieren",
     "version_latest": "Neueste Version: {0}",
     "update_offline": "Prüfung fehlgeschlagen. Offline?",
@@ -538,7 +518,7 @@ const I18N = {
     "home_music_desc": "Spielt das Thema des gewählten Spiels beim Durchblättern",
     "installed_first": "Startseite: Installierte zuerst",
     "live_policy": "Live-Hintergrund (Standard)",
-    "live_policy_desc": "Standard für Spiele ohne eigene Wahl (~0,4 W; im Spiel pausiert)",
+    "live_policy_desc": "Für Spiele ohne eigene Auswahl. Etwa 0,4 W, im Spiel pausiert.",
     "pdb_page": "ProtonDB auf Spielseiten",
     "pdb_page_desc": "Linux-Kompatibilität; auswählen für Berichte",
     "pdb_tiles": "ProtonDB auf Bibliothekskacheln",
@@ -549,27 +529,23 @@ const I18N = {
     "startup_movie_desc": "Video beim Start und beim Wechsel in Big Picture",
     "media_deferred": "Einrichtung wird am Netzteil ohne laufendes Spiel fortgesetzt.",
     "media_setup_failed": "YouTube-Einrichtung fehlgeschlagen. Steam-Hintergründe bleiben verfügbar.",
-    "standalone_status": "Spiele mit Spielstand: {0} · zwischengespeicherte Hintergründe: {1}",
-    "preset": "Akku-Profil",
+    "preset": "Akkuverbrauch",
     "preset_light": "Leicht",
     "preset_balanced": "Ausgewogen",
     "preset_maximum": "Maximum",
-    "preset_desc": "Leicht: Standbild im Akkubetrieb ohne Startseiten-Video; Maximum: 1080p überall",
+    "preset_desc": "Leicht: Standbild im Akkubetrieb, kein Video auf der Startseite. Maximum: überall Video in 1080p.",
     "bg_source": "Quelle für Live-Hintergrund",
     "source_for_game": "Quelle für dieses Spiel",
     "source_steam": "Steam-Shop",
     "source_youtube": "YouTube (experimentell)",
     "source_recording": "Meine Spielaufnahmen",
-    "youtube_optin": "YouTube erlauben und yt-dlp laden",
-    "youtube_desc": "Ausdrückliche Zustimmung zum Download von yt-dlp; ohne Node kann YouTube scheitern",
+    "youtube_optin": "Videos auf YouTube suchen",
+    "youtube_desc": "Lädt das Programm yt-dlp. Zuverlässiger, sobald Musik eingerichtet ist, denn das bringt die fehlenden Werkzeuge mit.",
     "recording_optin": "Steam-Hintergrundaufnahme nutzen",
-    "recording_desc": "Standardmäßig aus; Verarbeitung nur beim Laden und außerhalb von Spielen",
-    "theme_optin": "Titelmusik suchen",
-    "theme_desc": "Standardmäßig aus (Urheberrecht); nutzt yt-dlp",
+    "recording_desc": "Aufnahmen werden nur beim Laden vorbereitet, nie während eines Spiels.",
     "disk_limit": "Video-Cache-Limit",
     "clear_cache": "Hintergrund-Cache leeren",
-    "cache_cleared": "Hintergrund-Cache geleert",
-    "original_description": "Beschreibung in der Originalsprache von Steam"
+    "original_description": "auf Steam nicht übersetzt"
   },
   "es": {
     "library_tabs": "Pestañas de Continue?",
@@ -642,10 +618,8 @@ const I18N = {
     "stream": "Retransmitir desde PC",
     "store": "Tienda y reseñas",
     "save_prefix": "Guardado el ",
-    "save_word": "partida",
     "story": "Historia",
     "completionist": "Al 100 %",
-    "not_started": "Aún sin empezar",
     "achievements": "Logros",
     "save_frame": "captura de guardado",
     "last_achievement": "Último logro",
@@ -654,7 +628,7 @@ const I18N = {
     "background": "Fondo: {0}",
     "game_live": "Fondo animado de este juego",
     "no_video": "Este juego solo tiene imagen; no hay vídeo disponible",
-    "version_now": "Versión actual: {0}",
+    "version_now": "Versión instalada: {0}",
     "update_to": "Actualizar a {0}",
     "version_latest": "Última versión: {0}",
     "update_offline": "No se pudo comprobar. ¿Sin conexión?",
@@ -675,7 +649,7 @@ const I18N = {
     "home_music_desc": "Reproduce el tema del juego seleccionado al navegar por la biblioteca",
     "installed_first": "Inicio: instalados primero",
     "live_policy": "Fondo animado (predeterminado)",
-    "live_policy_desc": "Por defecto para juegos sin ajuste propio (~0,4 W; pausado al jugar)",
+    "live_policy_desc": "Para juegos sin elección propia. Unos 0,4 W, en pausa mientras juegas.",
     "pdb_page": "ProtonDB en páginas de juego",
     "pdb_page_desc": "Compatibilidad con Linux; pulsa para ver informes",
     "pdb_tiles": "ProtonDB en portadas",
@@ -686,27 +660,23 @@ const I18N = {
     "startup_movie_desc": "Reproduce un vídeo al arrancar y al entrar en Big Picture",
     "media_deferred": "La preparación seguirá cargando y sin juegos abiertos.",
     "media_setup_failed": "Error al preparar YouTube. Los fondos de Steam siguen disponibles.",
-    "standalone_status": "Juegos con guardado: {0} · fondos en caché: {1}",
-    "preset": "Perfil de batería",
+    "preset": "Consumo de batería",
     "preset_light": "Ligero",
     "preset_balanced": "Equilibrado",
     "preset_maximum": "Máximo",
-    "preset_desc": "Ligero: imagen fija en batería y sin vídeo en Inicio; Máximo: 1080p en todo",
+    "preset_desc": "Ligero: imagen fija con batería, sin vídeo en Inicio. Máximo: vídeo 1080p en todas partes.",
     "bg_source": "Fuente del fondo animado",
     "source_for_game": "Fuente para este juego",
     "source_steam": "Tienda de Steam",
     "source_youtube": "YouTube (experimental)",
     "source_recording": "Mis grabaciones",
-    "youtube_optin": "Permitir YouTube y descargar yt-dlp",
-    "youtube_desc": "Consentimiento explícito para descargar yt-dlp oficial; sin Node YouTube puede fallar",
+    "youtube_optin": "Buscar vídeos en YouTube",
+    "youtube_desc": "Descarga el programa yt-dlp. Va mejor tras configurar la música, que añade las herramientas que faltan.",
     "recording_optin": "Usar Grabación en segundo plano de Steam",
-    "recording_desc": "Desactivado por defecto; solo procesa cargando y fuera de juegos",
-    "theme_optin": "Buscar música del tema",
-    "theme_desc": "Desactivado por defecto por derechos de autor; usa yt-dlp",
+    "recording_desc": "Las grabaciones se preparan solo al cargar y nunca durante un juego.",
     "disk_limit": "Límite de caché de vídeo",
     "clear_cache": "Vaciar caché de fondos",
-    "cache_cleared": "Caché de fondos vaciada",
-    "original_description": "Descripción mostrada en el idioma original de Steam"
+    "original_description": "sin traducción en Steam"
   },
   "pt-br": {
     "library_tabs": "Abas do Continue?",
@@ -779,10 +749,8 @@ const I18N = {
     "stream": "Transmitir do PC",
     "store": "Loja e análises",
     "save_prefix": "Salvo em ",
-    "save_word": "save",
     "story": "História",
     "completionist": "100%",
-    "not_started": "Ainda não iniciado",
     "achievements": "Conquistas",
     "save_frame": "captura do save",
     "last_achievement": "Última conquista",
@@ -791,7 +759,7 @@ const I18N = {
     "background": "Fundo: {0}",
     "game_live": "Fundo animado deste jogo",
     "no_video": "Este jogo só tem imagem; não há vídeo disponível",
-    "version_now": "Versão atual: {0}",
+    "version_now": "Versão instalada: {0}",
     "update_to": "Atualizar para {0}",
     "version_latest": "Última versão: {0}",
     "update_offline": "Não foi possível verificar. Sem internet?",
@@ -812,7 +780,7 @@ const I18N = {
     "home_music_desc": "Toca o tema do jogo selecionado ao navegar na biblioteca",
     "installed_first": "Início: instalados primeiro",
     "live_policy": "Fundo animado (padrão)",
-    "live_policy_desc": "Padrão para jogos sem escolha própria (~0,4 W; pausado ao jogar)",
+    "live_policy_desc": "Para jogos sem escolha própria. Cerca de 0,4 W, pausado enquanto você joga.",
     "pdb_page": "ProtonDB nas páginas de jogo",
     "pdb_page_desc": "Compatibilidade Linux; selecione para ler relatos",
     "pdb_tiles": "ProtonDB nas capas",
@@ -823,27 +791,23 @@ const I18N = {
     "startup_movie_desc": "Reproduz vídeo ao iniciar e ao entrar no Big Picture",
     "media_deferred": "A preparação continuará na tomada e sem jogo aberto.",
     "media_setup_failed": "Falha ao configurar o YouTube. Os fundos do Steam continuam ativos.",
-    "standalone_status": "Jogos com save: {0} · fundos em cache: {1}",
-    "preset": "Perfil de bateria",
+    "preset": "Consumo de bateria",
     "preset_light": "Leve",
     "preset_balanced": "Equilibrado",
     "preset_maximum": "Máximo",
-    "preset_desc": "Leve: imagem fixa na bateria sem vídeo no Início; Máximo: 1080p em tudo",
+    "preset_desc": "Leve: imagem parada na bateria, sem vídeo no Início. Máximo: vídeo 1080p em tudo.",
     "bg_source": "Fonte do fundo animado",
     "source_for_game": "Fonte para este jogo",
     "source_steam": "Loja Steam",
     "source_youtube": "YouTube (experimental)",
     "source_recording": "Minhas gravações",
-    "youtube_optin": "Permitir YouTube e baixar yt-dlp",
-    "youtube_desc": "Consentimento explícito para baixar o yt-dlp oficial; sem Node o YouTube pode falhar",
+    "youtube_optin": "Procurar vídeos no YouTube",
+    "youtube_desc": "Baixa o programa yt-dlp. Funciona melhor depois de configurar a música, que adiciona as ferramentas que faltam.",
     "recording_optin": "Usar Gravação em segundo plano do Steam",
-    "recording_desc": "Desativado por padrão; processa apenas carregando e fora de jogos",
-    "theme_optin": "Buscar música tema",
-    "theme_desc": "Desativado por padrão por direitos autorais; usa yt-dlp",
+    "recording_desc": "As gravações são preparadas só durante a recarga, nunca durante um jogo.",
     "disk_limit": "Limite do cache de vídeo",
     "clear_cache": "Limpar cache de fundos",
-    "cache_cleared": "Cache de fundos limpo",
-    "original_description": "Descrição exibida no idioma original do Steam"
+    "original_description": "sem tradução no Steam"
   },
   "zh-cn": {
     "library_tabs": "Continue? 库标签页",
@@ -916,10 +880,8 @@ const I18N = {
     "stream": "从电脑串流",
     "store": "商店与评测",
     "save_prefix": "存档于 ",
-    "save_word": "存档",
     "story": "主线时长",
     "completionist": "全收集",
-    "not_started": "尚未开始",
     "achievements": "成就",
     "save_frame": "存档画面",
     "last_achievement": "最新成就",
@@ -928,7 +890,7 @@ const I18N = {
     "background": "背景：{0}",
     "game_live": "此游戏的动态背景",
     "no_video": "此游戏仅有静图，暂无可用视频",
-    "version_now": "当前版本：{0}",
+    "version_now": "已安装版本：{0}",
     "update_to": "更新至 {0}",
     "version_latest": "最新版本：{0}",
     "update_offline": "检查失败，是否处于离线状态？",
@@ -949,7 +911,7 @@ const I18N = {
     "home_music_desc": "浏览游戏库时播放所选游戏的主题曲",
     "installed_first": "主页：优先显示已安装游戏",
     "live_policy": "动态背景（默认）",
-    "live_policy_desc": "未单独设置的游戏默认策略（约 0.4 W，游玩时暂停）",
+    "live_policy_desc": "用于没有单独设置的游戏。约 0.4 W，游玩时暂停。",
     "pdb_page": "游戏页显示 ProtonDB",
     "pdb_page_desc": "Linux 兼容性，选中可查看报告",
     "pdb_tiles": "库封面显示 ProtonDB",
@@ -960,116 +922,105 @@ const I18N = {
     "startup_movie_desc": "开机及进入大屏幕模式时播放动画",
     "media_deferred": "将在连接电源且未运行游戏时继续准备。",
     "media_setup_failed": "YouTube 准备失败，Steam 背景仍可正常使用。",
-    "standalone_status": "已有存档的游戏：{0} · 已缓存背景：{1}",
-    "preset": "续航预设",
+    "preset": "电量消耗",
     "preset_light": "轻量",
     "preset_balanced": "均衡",
     "preset_maximum": "极致",
-    "preset_desc": "轻量：电池供电用静图且主页无视频；极致：全局 1080p 视频",
+    "preset_desc": "轻量：使用电池时显示静态图片，主页不播放视频。极致：全部使用 1080p 视频。",
     "bg_source": "动态背景来源",
     "source_for_game": "此游戏的背景来源",
     "source_steam": "Steam 商店",
     "source_youtube": "YouTube（实验性）",
     "source_recording": "我的游戏录像",
-    "youtube_optin": "允许 YouTube 并下载 yt-dlp",
-    "youtube_desc": "明确授权下载官方 yt-dlp；无 Node 时 YouTube 可能失败",
+    "youtube_optin": "在 YouTube 上查找视频",
+    "youtube_desc": "下载 yt-dlp 程序。设置音乐后会补齐所需工具，更加稳定。",
     "recording_optin": "使用 Steam 后台录制",
-    "recording_desc": "默认关闭；仅在充电且未运行游戏时处理",
-    "theme_optin": "查找游戏主题曲",
-    "theme_desc": "因版权默认关闭；使用 yt-dlp",
+    "recording_desc": "仅在充电时处理录像，游戏运行时绝不处理。",
     "disk_limit": "视频缓存上限",
     "clear_cache": "清除背景缓存",
-    "cache_cleared": "背景缓存已清除",
-    "original_description": "简介以 Steam 原始语言显示"
+    "original_description": "Steam 上没有译文"
   }
 };
 
 Object.assign(I18N.ru, {
-  hide_launch_notice: "Скрывать подсказку раскладки", music_provider: "Кто играет музыку",
+  hide_launch_notice: "Скрывать подсказку о раскладке при запуске игры", music_provider: "Кто играет музыку",
   music_auto: "Авто", music_theme: "Game Theme Music", music_continue: "Continue?",
-  report_collect: "Собрать отчёт для разработчика", report_description: "Сначала просмотри обезличенные данные, затем сохрани ZIP и приложи его к Issue вручную.",
-  report_title: "Проверка отчёта", report_privacy: "В ZIP войдёт только показанный ниже JSON: версии, язык, настройки, хвост лога, установленные игры и результаты читателей, состояние кеша. Сейвы и медиа не включаются. Имена, пути профиля и Steam ID скрыты. Проверь текст перед сохранением.",
+  report_collect: "Собрать отчёт для разработчика", report_description: "Сначала покажет, что попадёт в файл, потом сохранит ZIP, который можно приложить к сообщению на GitHub.",
+  report_title: "Проверка отчёта", report_privacy: "В ZIP попадёт только текст ниже: версии, язык, настройки, конец журнала, установленные игры и прочитались ли их сохранения, состояние кеша. Самих сохранений, картинок и музыки там нет. Имена, личные папки и Steam ID скрыты. Просмотри текст перед сохранением.",
   report_save: "Сохранить ZIP", report_saved: "Сохранено: {0}/{1}", report_failed: "Не удалось собрать или сохранить отчёт: {0}",
   report_busy: "Собираем отчёт…", dialog_cancel: "Отмена", dialog_accept: "Разрешить", consent_title: "Разрешить yt-dlp?",
-  consent_youtube: "Continue? скачает yt-dlp с проверкой SHA256. Поиск и загрузка трейлеров YouTube требуют сети; без JS-рантайма источник экспериментальный. Разрешение можно выключить в меню.",
-  consent_theme: "Continue? скачает yt-dlp с проверкой SHA256 для поиска музыки тем. Музыка загружается только с твоего согласия; права принадлежат авторам. Это отдельное разрешение от трейлеров YouTube."
+  consent_youtube: "Continue? скачает программу yt-dlp, проверит её контрольную сумму и будет искать на YouTube трейлеры игр, которые ты открываешь. Выключить можно в этом же меню.",
 });
 Object.assign(I18N.en, {
-  hide_launch_notice: "Hide layout hint", music_provider: "Music player",
+  hide_launch_notice: "Hide the controller layout hint when a game starts", music_provider: "Music player",
   music_auto: "Automatic", music_theme: "Game Theme Music", music_continue: "Continue?",
-  report_collect: "Collect a developer report", report_description: "Review the sanitized data first, then save a ZIP and attach it to an Issue manually.",
-  report_title: "Review the report", report_privacy: "The ZIP contains only the JSON shown below: versions, language, settings, a log tail, installed games and reader results, and cache status. Saves and media are excluded. Names, profile paths and Steam IDs are redacted. Review the text before saving.",
+  report_collect: "Collect a developer report", report_description: "First shows what goes into the file, then saves a ZIP you can attach to your message on GitHub.",
+  report_title: "Review the report", report_privacy: "Only the text below goes into the ZIP: versions, language, settings, the end of the log, installed games and whether their saves could be read, the state of the cache. No saves, pictures or music. Names, personal folders and Steam IDs are hidden. Look it through before saving.",
   report_save: "Save ZIP", report_saved: "Saved: {0}/{1}", report_failed: "Could not collect or save the report: {0}",
   report_busy: "Collecting report…", dialog_cancel: "Cancel", dialog_accept: "Allow", consent_title: "Allow yt-dlp?",
-  consent_youtube: "Continue? will download yt-dlp and verify its SHA256. YouTube trailer search and downloads use the network; this source is experimental without a JS runtime. You can withdraw permission in the menu.",
-  consent_theme: "Continue? will download yt-dlp and verify its SHA256 to search for theme music. Music downloads require your consent; rights belong to their authors. This permission is separate from YouTube trailers."
+  consent_youtube: "Continue? will download the yt-dlp program, check its checksum and look on YouTube for trailers of the games you open. You can switch this off in the same menu.",
 });
 Object.assign(I18N.uk, {
-  hide_launch_notice: "Приховувати підказку розкладки", music_provider: "Хто відтворює музику",
+  hide_launch_notice: "Приховувати підказку про розкладку під час запуску гри", music_provider: "Хто відтворює музику",
   music_auto: "Авто", music_theme: "Game Theme Music", music_continue: "Continue?",
-  report_collect: "Зібрати звіт для розробника", report_description: "Спершу переглянь знеособлені дані, потім збережи ZIP і додай його до Issue вручну.",
-  report_title: "Перевірка звіту", report_privacy: "ZIP міститиме лише показаний нижче JSON: версії, мову, налаштування, кінець журналу, встановлені ігри й результати читачів, стан кешу. Збереження та медіа не додаються. Імена, шляхи профілю й Steam ID приховано. Перевір текст перед збереженням.",
+  report_collect: "Зібрати звіт для розробника", report_description: "Спершу покаже, що потрапить у файл, потім збереже ZIP, який можна додати до повідомлення на GitHub.",
+  report_title: "Перевірка звіту", report_privacy: "До ZIP потрапить лише текст нижче: версії, мова, налаштування, кінець журналу, встановлені ігри та чи прочиталися їхні збереження, стан кешу. Самих збережень, зображень і музики там немає. Імена, особисті теки та Steam ID приховано. Переглянь текст перед збереженням.",
   report_save: "Зберегти ZIP", report_saved: "Збережено: {0}/{1}", report_failed: "Не вдалося зібрати або зберегти звіт: {0}",
   report_busy: "Збираємо звіт…", dialog_cancel: "Скасувати", dialog_accept: "Дозволити", consent_title: "Дозволити yt-dlp?",
-  consent_youtube: "Continue? завантажить yt-dlp і перевірить SHA256. Пошук і завантаження трейлерів YouTube потребують мережі; без JS-рантайму джерело експериментальне. Дозвіл можна відкликати в меню.",
-  consent_theme: "Continue? завантажить yt-dlp і перевірить SHA256 для пошуку музичних тем. Музика завантажується лише за твоєю згодою; права належать авторам. Цей дозвіл окремий від трейлерів YouTube."
+  consent_youtube: "Continue? завантажить програму yt-dlp, перевірить її контрольну суму й шукатиме на YouTube трейлери ігор, які ти відкриваєш. Вимкнути можна в цьому ж меню.",
 });
 Object.assign(I18N.de, {
-  hide_launch_notice: "Layout-Hinweis ausblenden", music_provider: "Musikplayer",
+  hide_launch_notice: "Hinweis zum Controller-Layout beim Spielstart ausblenden", music_provider: "Musikplayer",
   music_auto: "Automatisch", music_theme: "Game Theme Music", music_continue: "Continue?",
-  report_collect: "Entwicklerbericht erstellen", report_description: "Prüfe zuerst die bereinigten Daten, speichere dann eine ZIP-Datei und hänge sie manuell an ein Issue an.",
-  report_title: "Bericht prüfen", report_privacy: "Die ZIP enthält nur das unten gezeigte JSON: Versionen, Sprache, Einstellungen, Log-Ende, installierte Spiele, Reader-Ergebnisse und Cache-Status. Spielstände und Medien sind ausgeschlossen. Namen, Profilpfade und Steam-IDs sind geschwärzt. Prüfe den Text vor dem Speichern.",
+  report_collect: "Entwicklerbericht erstellen", report_description: "Zeigt zuerst, was in die Datei kommt, und speichert dann eine ZIP-Datei für deine Meldung auf GitHub.",
+  report_title: "Bericht prüfen", report_privacy: "In die ZIP-Datei kommt nur der Text unten: Versionen, Sprache, Einstellungen, das Ende des Protokolls, installierte Spiele und ob ihre Spielstände lesbar waren, Zustand des Caches. Keine Spielstände, Bilder oder Musik. Namen, persönliche Ordner und Steam-IDs sind ausgeblendet. Sieh den Text vor dem Speichern durch.",
   report_save: "ZIP speichern", report_saved: "Gespeichert: {0}/{1}", report_failed: "Bericht konnte nicht erstellt oder gespeichert werden: {0}",
   report_busy: "Bericht wird erstellt…", dialog_cancel: "Abbrechen", dialog_accept: "Erlauben", consent_title: "yt-dlp erlauben?",
-  consent_youtube: "Continue? lädt yt-dlp herunter und prüft dessen SHA256. Suche und Download von YouTube-Trailern nutzen das Netzwerk; ohne JS-Laufzeit ist diese Quelle experimentell. Du kannst die Erlaubnis im Menü widerrufen.",
-  consent_theme: "Continue? lädt yt-dlp herunter und prüft dessen SHA256 zur Suche nach Titelmusik. Musik-Downloads erfordern deine Zustimmung; die Rechte liegen bei den Urhebern. Diese Erlaubnis ist getrennt von YouTube-Trailern."
+  consent_youtube: "Continue? lädt das Programm yt-dlp, prüft dessen Prüfsumme und sucht auf YouTube nach Trailern der Spiele, die du öffnest. Im selben Menü lässt sich das wieder ausschalten.",
 });
 Object.assign(I18N.es, {
-  hide_launch_notice: "Ocultar aviso de distribución", music_provider: "Reproductor de música",
+  hide_launch_notice: "Ocultar el aviso de disposición del mando al iniciar un juego", music_provider: "Reproductor de música",
   music_auto: "Automático", music_theme: "Game Theme Music", music_continue: "Continue?",
-  report_collect: "Crear informe para el desarrollador", report_description: "Revisa primero los datos anonimizados, guarda un ZIP y adjúntalo manualmente a un Issue.",
-  report_title: "Revisar el informe", report_privacy: "El ZIP contiene solo el JSON mostrado abajo: versiones, idioma, ajustes, final del registro, juegos instalados, resultados de lectores y estado de la caché. Se excluyen partidas guardadas y archivos multimedia. Nombres, rutas de perfil y Steam ID están ocultos. Revisa el texto antes de guardar.",
+  report_collect: "Crear informe para el desarrollador", report_description: "Primero muestra lo que va en el archivo y luego guarda un ZIP que puedes adjuntar a tu mensaje en GitHub.",
+  report_title: "Revisar el informe", report_privacy: "En el ZIP entra solo el texto de abajo: versiones, idioma, ajustes, final del registro, juegos instalados y si se pudieron leer sus partidas, estado de la caché. Sin partidas, imágenes ni música. Los nombres, las carpetas personales y los Steam ID están ocultos. Revisa el texto antes de guardar.",
   report_save: "Guardar ZIP", report_saved: "Guardado: {0}/{1}", report_failed: "No se pudo crear ni guardar el informe: {0}",
   report_busy: "Recopilando informe…", dialog_cancel: "Cancelar", dialog_accept: "Permitir", consent_title: "¿Permitir yt-dlp?",
-  consent_youtube: "Continue? descargará yt-dlp y verificará su SHA256. La búsqueda y descarga de tráileres de YouTube usa la red; esta fuente es experimental sin un entorno JS. Puedes retirar el permiso en el menú.",
-  consent_theme: "Continue? descargará yt-dlp y verificará su SHA256 para buscar temas musicales. Las descargas de música requieren tu consentimiento; los derechos pertenecen a sus autores. Este permiso es independiente de los tráileres de YouTube."
+  consent_youtube: "Continue? descargará el programa yt-dlp, comprobará su suma de verificación y buscará en YouTube tráileres de los juegos que abras. Puedes desactivarlo en este mismo menú.",
 });
 Object.assign(I18N["pt-br"], {
-  hide_launch_notice: "Ocultar dica de layout", music_provider: "Reprodutor de música",
+  hide_launch_notice: "Ocultar o aviso de layout do controle ao iniciar um jogo", music_provider: "Reprodutor de música",
   music_auto: "Automático", music_theme: "Game Theme Music", music_continue: "Continue?",
-  report_collect: "Coletar relatório de diagnóstico", report_description: "Revise os dados anonimizados primeiro, depois salve um ZIP e anexe-o manualmente a uma Issue.",
-  report_title: "Revisar relatório", report_privacy: "O ZIP contém apenas o JSON mostrado abaixo: versões, idioma, configurações, fim do log, jogos instalados, resultados dos leitores e status do cache. Saves e mídias são excluídos. Nomes, caminhos de perfil e Steam IDs são ocultados. Revise o texto antes de salvar.",
+  report_collect: "Coletar relatório de diagnóstico", report_description: "Primeiro mostra o que vai no arquivo e depois salva um ZIP que você pode anexar à mensagem no GitHub.",
+  report_title: "Revisar relatório", report_privacy: "Só o texto abaixo entra no ZIP: versões, idioma, configurações, fim do registro, jogos instalados e se os saves deles puderam ser lidos, estado do cache. Nenhum save, imagem ou música. Nomes, pastas pessoais e Steam IDs ficam ocultos. Confira o texto antes de salvar.",
   report_save: "Salvar ZIP", report_saved: "Salvo: {0}/{1}", report_failed: "Não foi possível coletar ou salvar o relatório: {0}",
   report_busy: "Coletando relatório…", dialog_cancel: "Cancelar", dialog_accept: "Permitir", consent_title: "Permitir yt-dlp?",
-  consent_youtube: "Continue? baixará o yt-dlp e verificará seu SHA256. A busca e o download de trailers do YouTube usam a rede; esta fonte é experimental sem um runtime JS. Você pode revogar a permissão no menu.",
-  consent_theme: "Continue? baixará o yt-dlp e verificará seu SHA256 para buscar músicas-tema. Downloads de música exigem seu consentimento; os direitos pertencem aos autores. Esta permissão é separada dos trailers do YouTube."
+  consent_youtube: "O Continue? baixará o programa yt-dlp, conferirá a soma de verificação e procurará no YouTube trailers dos jogos que você abrir. Dá para desligar neste mesmo menu.",
 });
 Object.assign(I18N["zh-cn"], {
-  hide_launch_notice: "隐藏布局提示", music_provider: "音乐播放器",
+  hide_launch_notice: "启动游戏时隐藏手柄布局提示", music_provider: "音乐播放器",
   music_auto: "自动", music_theme: "Game Theme Music", music_continue: "Continue?",
-  report_collect: "收集开发者报告", report_description: "请先查看脱敏数据，然后保存 ZIP 并手动附加到 Issue。",
-  report_title: "查看报告", report_privacy: "ZIP 仅包含下方显示的 JSON：版本、语言、设置、日志尾部、已安装游戏与读取器结果以及缓存状态。不包含存档和媒体文件。名称、配置路径和 Steam ID 均已隐藏。保存前请先核对文本。",
+  report_collect: "收集开发者报告", report_description: "先显示文件内容，再保存 ZIP，可附在 GitHub 反馈中。",
+  report_title: "查看报告", report_privacy: "ZIP 只包含下方文字：版本、语言、设置、日志末尾、已安装的游戏及其存档能否读取、缓存状态。不含存档、图片或音乐。姓名、个人文件夹和 Steam ID 均已隐藏。保存前请先查看。",
   report_save: "保存 ZIP", report_saved: "已保存：{0}/{1}", report_failed: "无法收集或保存报告：{0}",
   report_busy: "正在收集报告…", dialog_cancel: "取消", dialog_accept: "允许", consent_title: "允许下载 yt-dlp？",
-  consent_youtube: "Continue? 将下载 yt-dlp 并校验其 SHA256。YouTube 预告片搜索和下载需要联网；在无 JS 运行时环境下此来源为实验性功能。你可随时在菜单中撤回授权。",
-  consent_theme: "Continue? 将下载 yt-dlp 并校验其 SHA256 以搜索游戏主题曲。音乐下载需要你的同意，版权归原作者所有。此授权与 YouTube 预告片相互独立。"
+  consent_youtube: "Continue? 会下载 yt-dlp 程序并核对校验和，然后在 YouTube 上查找你打开的游戏的预告片。可在同一菜单中关闭。",
 });
 // Universal card + resume notes i18n
-Object.assign(I18N.ru, { resume_note_label: "Моя заметка", resume_note_placeholder: "На чём остановился…", resume_note_add: "Добавить заметку", resume_note_edit: "Изменить", resume_note_save: "Сохранить", resume_note_clear: "Удалить", controls_label: "Управление / подсказки", controls_placeholder: "LT/RT — прицел/выстрел…", universal_last_played: "Последний запуск", universal_playtime: "Наиграно", universal_facts_toggle: "Данные Steam", universal_screenshot_label: "Скриншоты Steam" });
-Object.assign(I18N.en, { resume_note_label: "My note", resume_note_placeholder: "Where I left off…", resume_note_add: "Add note", resume_note_edit: "Edit", resume_note_save: "Save", resume_note_clear: "Clear", controls_label: "Controls / keybinds", controls_placeholder: "LT/RT — aim/fire…", universal_last_played: "Last played", universal_playtime: "Playtime", universal_facts_toggle: "Steam local info", universal_screenshot_label: "Steam screenshots" });
-Object.assign(I18N.uk, { resume_note_label: "Моя нотатка", resume_note_placeholder: "На чому зупинився…", resume_note_add: "Додати нотатку", resume_note_edit: "Змінити", resume_note_save: "Зберегти", resume_note_clear: "Видалити", controls_label: "Керування / підказки", controls_placeholder: "LT/RT — приціл/постріл…", universal_last_played: "Останній запуск", universal_playtime: "Зіграно", universal_facts_toggle: "Дані Steam", universal_screenshot_label: "Скриншоти Steam" });
-Object.assign(I18N.de, { resume_note_label: "Meine Notiz", resume_note_placeholder: "Wo ich aufgehört habe…", resume_note_add: "Notiz hinzufügen", resume_note_edit: "Bearbeiten", resume_note_save: "Speichern", resume_note_clear: "Löschen", controls_label: "Steuerung / Tasten", controls_placeholder: "LT/RT — Zielen/Schießen…", universal_last_played: "Zuletzt gespielt", universal_playtime: "Spielzeit", universal_facts_toggle: "Steam-Daten", universal_screenshot_label: "Steam-Screenshots" });
-Object.assign(I18N.es, { resume_note_label: "Mi nota", resume_note_placeholder: "Donde lo dejé…", resume_note_add: "Añadir nota", resume_note_edit: "Editar", resume_note_save: "Guardar", resume_note_clear: "Borrar", controls_label: "Controles / teclas", controls_placeholder: "LT/RT — apuntar/disparar…", universal_last_played: "Último acceso", universal_playtime: "Tiempo jugado", universal_facts_toggle: "Datos de Steam", universal_screenshot_label: "Capturas de Steam" });
-Object.assign(I18N["pt-br"], { resume_note_label: "Minha nota", resume_note_placeholder: "Onde eu parei…", resume_note_add: "Adicionar nota", resume_note_edit: "Editar", resume_note_save: "Salvar", resume_note_clear: "Limpar", controls_label: "Controles / teclas", controls_placeholder: "LT/RT — mirar/atirar…", universal_last_played: "Último acesso", universal_playtime: "Tempo jogado", universal_facts_toggle: "Dados Steam", universal_screenshot_label: "Capturas do Steam" });
-Object.assign(I18N["zh-cn"], { resume_note_label: "我的备注", resume_note_placeholder: "上次停在哪里…", resume_note_add: "添加备注", resume_note_edit: "编辑", resume_note_save: "保存", resume_note_clear: "清除", controls_label: "操控 / 按键", controls_placeholder: "LT/RT — 瞄准/射击…", universal_last_played: "上次游玩", universal_playtime: "游玩时长", universal_facts_toggle: "Steam 本地信息", universal_screenshot_label: "Steam 截图" });
+Object.assign(I18N.ru, { resume_note_label: "Моя заметка", resume_note_placeholder: "На чём остановился…", resume_note_add: "Добавить заметку", resume_note_edit: "Изменить", resume_note_save: "Сохранить", resume_note_clear: "Удалить", controls_label: "Управление / подсказки", controls_placeholder: "LT/RT — прицел/выстрел…", universal_playtime: "Наиграно", universal_facts_toggle: "Данные Steam", universal_screenshot_label: "Скриншоты Steam" });
+Object.assign(I18N.en, { resume_note_label: "My note", resume_note_placeholder: "Where I left off…", resume_note_add: "Add note", resume_note_edit: "Edit", resume_note_save: "Save", resume_note_clear: "Clear", controls_label: "Controls / keybinds", controls_placeholder: "LT/RT — aim/fire…", universal_playtime: "Playtime", universal_facts_toggle: "Data from Steam", universal_screenshot_label: "Steam screenshots" });
+Object.assign(I18N.uk, { resume_note_label: "Моя нотатка", resume_note_placeholder: "На чому зупинився…", resume_note_add: "Додати нотатку", resume_note_edit: "Змінити", resume_note_save: "Зберегти", resume_note_clear: "Видалити", controls_label: "Керування / підказки", controls_placeholder: "LT/RT — приціл/постріл…", universal_playtime: "Зіграно", universal_facts_toggle: "Дані Steam", universal_screenshot_label: "Знімки екрана Steam" });
+Object.assign(I18N.de, { resume_note_label: "Meine Notiz", resume_note_placeholder: "Wo ich aufgehört habe…", resume_note_add: "Notiz hinzufügen", resume_note_edit: "Bearbeiten", resume_note_save: "Speichern", resume_note_clear: "Löschen", controls_label: "Steuerung / Tasten", controls_placeholder: "LT/RT — Zielen/Schießen…", universal_playtime: "Spielzeit", universal_facts_toggle: "Daten aus Steam", universal_screenshot_label: "Steam-Screenshots" });
+Object.assign(I18N.es, { resume_note_label: "Mi nota", resume_note_placeholder: "Donde lo dejé…", resume_note_add: "Añadir nota", resume_note_edit: "Editar", resume_note_save: "Guardar", resume_note_clear: "Borrar", controls_label: "Controles / teclas", controls_placeholder: "LT/RT — apuntar/disparar…", universal_playtime: "Tiempo jugado", universal_facts_toggle: "Datos de Steam", universal_screenshot_label: "Capturas de Steam" });
+Object.assign(I18N["pt-br"], { resume_note_label: "Minha nota", resume_note_placeholder: "Onde eu parei…", resume_note_add: "Adicionar nota", resume_note_edit: "Editar", resume_note_save: "Salvar", resume_note_clear: "Limpar", controls_label: "Controles / teclas", controls_placeholder: "LT/RT — mirar/atirar…", universal_playtime: "Tempo jogado", universal_facts_toggle: "Dados do Steam", universal_screenshot_label: "Capturas do Steam" });
+Object.assign(I18N["zh-cn"], { resume_note_label: "我的备注", resume_note_placeholder: "上次停在哪里…", resume_note_add: "添加备注", resume_note_edit: "编辑", resume_note_save: "保存", resume_note_clear: "清除", controls_label: "操控 / 按键", controls_placeholder: "LT/RT — 瞄准/射击…", universal_playtime: "游玩时长", universal_facts_toggle: "Steam 数据", universal_screenshot_label: "Steam 截图" });
 // Explicit local export and PC updates. All status output uses React text nodes.
-Object.assign(I18N.en, {resume_note_placeholder:"Where you left off, next objective, or controls (e.g. RB = parry)...",collect_save:"Collect save for game request",bundle_collecting:"Collecting local saves…",bundle_saved:"Saved {0} · {1} files. Review it, then share in GitHub Discussions #6.",bundle_no_saves:"No saves found. Play and save once, or use pc/collect_save.py with --save-dir.",bundle_failed:"Could not collect saves. Check output permissions and whether a bundle already exists.",install_update:"Install update",update_installing:"Downloading and verifying update…",update_failed:"Update could not be installed. Your previous installation is kept; try again.",update_restart:"Update prepared. Continue? is restarting…"});
-Object.assign(I18N.ru, {resume_note_placeholder:"Где остановился, следующая цель или управление (например, RB = парирование)...",collect_save:"Собрать сохранение для заявки на игру",bundle_collecting:"Собираем локальные сохранения…",bundle_saved:"Сохранён {0} · файлов: {1}. Проверь архив и поделись в GitHub Discussions #6.",bundle_no_saves:"Сохранения не найдены. Сохранись в игре или укажи --save-dir в pc/collect_save.py.",bundle_failed:"Не удалось собрать сохранения. Проверь права на запись и нет ли уже такого архива.",install_update:"Установить обновление",update_installing:"Загружаем и проверяем обновление…",update_failed:"Не удалось установить обновление. Прежняя установка сохранена; попробуй ещё раз.",update_restart:"Обновление подготовлено. Continue? перезапускается…"});
-Object.assign(I18N.uk, {resume_note_placeholder:"Де зупинився, наступна ціль або керування (наприклад, RB = парирування)...",collect_save:"Зібрати збереження для заявки на гру",bundle_collecting:"Збираємо локальні збереження…",bundle_saved:"Збережено {0} · файлів: {1}. Перевір архів і поділися в GitHub Discussions #6.",bundle_no_saves:"Збережень не знайдено. Збережися в грі або вкажи --save-dir у pc/collect_save.py.",bundle_failed:"Не вдалося зібрати збереження. Перевір права на запис і чи немає вже такого архіву.",install_update:"Встановити оновлення",update_installing:"Завантажуємо й перевіряємо оновлення…",update_failed:"Не вдалося встановити оновлення. Попереднє встановлення збережено; спробуй ще раз.",update_restart:"Оновлення підготовлено. Continue? перезапускається…"});
-Object.assign(I18N.de, {resume_note_placeholder:"Letzter Stand, nächstes Ziel oder Steuerung (z. B. RB = Parieren)...",collect_save:"Spielstand für Spielanfrage sammeln",bundle_collecting:"Lokale Spielstände werden gesammelt…",bundle_saved:"{0} gespeichert · {1} Dateien. Archiv prüfen und in GitHub Discussions #6 teilen.",bundle_no_saves:"Keine Spielstände gefunden. Im Spiel speichern oder pc/collect_save.py mit --save-dir verwenden.",bundle_failed:"Spielstände konnten nicht gesammelt werden. Schreibrechte und vorhandene Archive prüfen.",install_update:"Update installieren",update_installing:"Update wird geladen und geprüft…",update_failed:"Update fehlgeschlagen. Die vorherige Installation bleibt erhalten. Bitte erneut versuchen.",update_restart:"Update vorbereitet. Continue? startet neu…"});
-Object.assign(I18N.es, {resume_note_placeholder:"Dónde lo dejaste, próximo objetivo o controles (p. ej., RB = parar ataque)...",collect_save:"Recopilar partida para solicitar un juego",bundle_collecting:"Recopilando partidas locales…",bundle_saved:"Guardado {0} · {1} archivos. Revísalo y compártelo en GitHub Discussions #6.",bundle_no_saves:"No se encontraron partidas. Guarda en el juego o usa pc/collect_save.py con --save-dir.",bundle_failed:"No se pudieron recopilar las partidas. Revisa los permisos y si el archivo ya existe.",install_update:"Instalar actualización",update_installing:"Descargando y verificando la actualización…",update_failed:"No se pudo instalar. Se conserva la instalación anterior; vuelve a intentarlo.",update_restart:"Actualización preparada. Continue? se está reiniciando…"});
-Object.assign(I18N['pt-br'], {resume_note_placeholder:"Onde parou, próximo objetivo ou controles (ex.: RB = aparar)...",collect_save:"Coletar save para solicitar um jogo",bundle_collecting:"Coletando saves locais…",bundle_saved:"Salvo {0} · {1} arquivos. Confira e compartilhe no GitHub Discussions #6.",bundle_no_saves:"Nenhum save encontrado. Salve no jogo ou use pc/collect_save.py com --save-dir.",bundle_failed:"Não foi possível coletar os saves. Verifique as permissões e se o arquivo já existe.",install_update:"Instalar atualização",update_installing:"Baixando e verificando atualização…",update_failed:"Não foi possível instalar. A instalação anterior foi mantida; tente novamente.",update_restart:"Atualização preparada. O Continue? está reiniciando…"});
-Object.assign(I18N['zh-cn'], {resume_note_placeholder:"上次进度、下个目标或操作提示（如 RB = 招架）...",collect_save:"为游戏支持请求收集存档",bundle_collecting:"正在收集本地存档…",bundle_saved:"已保存 {0} · {1} 个文件。检查后请分享到 GitHub Discussions #6。",bundle_no_saves:"未找到存档。请先在游戏中保存，或使用 pc/collect_save.py 的 --save-dir 参数。",bundle_failed:"无法收集存档。请检查写入权限以及是否已有同名压缩包。",install_update:"安装更新",update_installing:"正在下载并验证更新…",update_failed:"无法安装更新。已保留原安装，请重试。",update_restart:"更新已准备好。Continue? 正在重新启动…"});
+Object.assign(I18N.en, {resume_note_placeholder:"Where you left off, next objective, or controls (e.g. RB = parry)...",collect_save:"Collect save for game request",bundle_collecting:"Collecting local saves…",bundle_saved:"Saved {0} · {1} files. Review it, then share in GitHub Discussions #6.",bundle_no_saves:"No saves found. Save in the game once and try again.",bundle_failed:"Could not collect saves. Check output permissions and whether a bundle already exists.",install_update:"Install update",update_installing:"Downloading and verifying update…",update_failed:"Update could not be installed. Your previous installation is kept; try again.",update_restart:"Update prepared. Continue? is restarting…"});
+Object.assign(I18N.ru, {resume_note_placeholder:"Где остановился, следующая цель или управление (например, RB = парирование)...",collect_save:"Собрать сохранение для заявки на игру",bundle_collecting:"Собираем локальные сохранения…",bundle_saved:"Сохранён {0} · файлов: {1}. Проверь архив и поделись в GitHub Discussions #6.",bundle_no_saves:"Сохранения не найдены. Сохранись в игре и попробуй ещё раз.",bundle_failed:"Не удалось собрать сохранения. Проверь права на запись и нет ли уже такого архива.",install_update:"Установить обновление",update_installing:"Загружаем и проверяем обновление…",update_failed:"Не удалось установить обновление. Прежняя установка сохранена; попробуй ещё раз.",update_restart:"Обновление подготовлено. Continue? перезапускается…"});
+Object.assign(I18N.uk, {resume_note_placeholder:"Де зупинився, наступна ціль або керування (наприклад, RB = парирування)...",collect_save:"Зібрати збереження для заявки на гру",bundle_collecting:"Збираємо локальні збереження…",bundle_saved:"Збережено {0} · файлів: {1}. Перевір архів і поділися в GitHub Discussions #6.",bundle_no_saves:"Збережень не знайдено. Збережися в грі та спробуй ще раз.",bundle_failed:"Не вдалося зібрати збереження. Перевір права на запис і чи немає вже такого архіву.",install_update:"Встановити оновлення",update_installing:"Завантажуємо й перевіряємо оновлення…",update_failed:"Не вдалося встановити оновлення. Попереднє встановлення збережено; спробуй ще раз.",update_restart:"Оновлення підготовлено. Continue? перезапускається…"});
+Object.assign(I18N.de, {resume_note_placeholder:"Letzter Stand, nächstes Ziel oder Steuerung (z. B. RB = Parieren)...",collect_save:"Spielstand für Spielanfrage sammeln",bundle_collecting:"Lokale Spielstände werden gesammelt…",bundle_saved:"{0} gespeichert · {1} Dateien. Archiv prüfen und in GitHub Discussions #6 teilen.",bundle_no_saves:"Keine Spielstände gefunden. Speichere einmal im Spiel und versuche es erneut.",bundle_failed:"Spielstände konnten nicht gesammelt werden. Schreibrechte und vorhandene Archive prüfen.",install_update:"Update installieren",update_installing:"Update wird geladen und geprüft…",update_failed:"Update fehlgeschlagen. Die vorherige Installation bleibt erhalten. Bitte erneut versuchen.",update_restart:"Update vorbereitet. Continue? startet neu…"});
+Object.assign(I18N.es, {resume_note_placeholder:"Dónde lo dejaste, próximo objetivo o controles (p. ej., RB = parar ataque)...",collect_save:"Recopilar partida para solicitar un juego",bundle_collecting:"Recopilando partidas locales…",bundle_saved:"Guardado {0} · {1} archivos. Revísalo y compártelo en GitHub Discussions #6.",bundle_no_saves:"No se encontraron partidas. Guarda una vez en el juego e inténtalo de nuevo.",bundle_failed:"No se pudieron recopilar las partidas. Revisa los permisos y si el archivo ya existe.",install_update:"Instalar actualización",update_installing:"Descargando y verificando la actualización…",update_failed:"No se pudo instalar. Se conserva la instalación anterior; vuelve a intentarlo.",update_restart:"Actualización preparada. Continue? se está reiniciando…"});
+Object.assign(I18N['pt-br'], {resume_note_placeholder:"Onde parou, próximo objetivo ou controles (ex.: RB = aparar)...",collect_save:"Coletar save para solicitar um jogo",bundle_collecting:"Coletando saves locais…",bundle_saved:"Salvo {0} · {1} arquivos. Confira e compartilhe no GitHub Discussions #6.",bundle_no_saves:"Nenhum save encontrado. Salve uma vez no jogo e tente de novo.",bundle_failed:"Não foi possível coletar os saves. Verifique as permissões e se o arquivo já existe.",install_update:"Instalar atualização",update_installing:"Baixando e verificando atualização…",update_failed:"Não foi possível instalar. A instalação anterior foi mantida; tente novamente.",update_restart:"Atualização preparada. O Continue? está reiniciando…"});
+Object.assign(I18N['zh-cn'], {resume_note_placeholder:"上次进度、下个目标或操作提示（如 RB = 招架）...",collect_save:"为游戏支持请求收集存档",bundle_collecting:"正在收集本地存档…",bundle_saved:"已保存 {0} · {1} 个文件。检查后请分享到 GitHub Discussions #6。",bundle_no_saves:"未找到存档。请先在游戏中存档一次，然后重试。",bundle_failed:"无法收集存档。请检查写入权限以及是否已有同名压缩包。",install_update:"安装更新",update_installing:"正在下载并验证更新…",update_failed:"无法安装更新。已保留原安装，请重试。",update_restart:"更新已准备好。Continue? 正在重新启动…"});
 let LANGUAGE = "ru";
 function steamLang(value) {
   const v = String(value || "").trim().toLowerCase().replace(/_/g, "-");
@@ -1118,34 +1069,34 @@ function ago(ts) {
   return shown(Math.round(days / 365), "years");
 }
 const hours = v => (Math.round(v * 10) / 10).toLocaleString({ ru: "ru-RU", en: "en-US", uk: "uk-UA", de: "de-DE", es: "es-ES", "pt-br": "pt-BR", "zh-cn": "zh-CN" }[LANGUAGE] || "en-US");
-Object.assign(I18N["en"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "TEKKEN 8 ranked card (Wavu Wank)", "tekken_wavu_id": "Tekken ID", "tekken_wavu_privacy": "Opt-in: queries public wank.wavu.wiki using your Tekken ID (cached 30 min)", "tekken_wavu_refresh": "Refresh ranked card", "tekken_wavu_source": "Wavu Wank (ranked replays)", "tekken_wavu_stale": "Cached data; refresh unavailable", "tekken_wavu_unavailable": "Ranked replay data is unavailable"});
-Object.assign(I18N["ru"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "Рейтинговая карточка TEKKEN 8 (Wavu Wank)", "tekken_wavu_id": "Tekken ID", "tekken_wavu_privacy": "По желанию: запрос к публичному wank.wavu.wiki по твоему Tekken ID (кеш 30 мин)", "tekken_wavu_refresh": "Обновить рейтинговую карточку", "tekken_wavu_source": "Wavu Wank (рейтинговые повторы)", "tekken_wavu_stale": "Данные из кеша; обновление недоступно", "tekken_wavu_unavailable": "Данные рейтинговых повторов недоступны"});
-Object.assign(I18N["uk"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "Рейтингова картка TEKKEN 8 (Wavu Wank)", "tekken_wavu_id": "Tekken ID", "tekken_wavu_privacy": "За бажанням: запит до публічного wank.wavu.wiki за твоїм Tekken ID (кеш 30 хв)", "tekken_wavu_refresh": "Оновити рейтингову картку", "tekken_wavu_source": "Wavu Wank (рейтингові повтори)", "tekken_wavu_stale": "Дані з кешу; оновлення недоступне", "tekken_wavu_unavailable": "Дані рейтингових повторів недоступні"});
-Object.assign(I18N["de"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "TEKKEN 8 Ranglistenkarte (Wavu Wank)", "tekken_wavu_id": "Tekken-ID", "tekken_wavu_privacy": "Optional: fragt öffentliches wank.wavu.wiki mit deiner Tekken-ID ab (30 Min. Cache)", "tekken_wavu_refresh": "Ranglistenkarte aktualisieren", "tekken_wavu_source": "Wavu Wank (Ranglisten-Replays)", "tekken_wavu_stale": "Gespeicherte Daten; Aktualisierung nicht verfügbar", "tekken_wavu_unavailable": "Ranglisten-Replaydaten sind nicht verfügbar"});
-Object.assign(I18N["es"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "Tarjeta clasificatoria de TEKKEN 8 (Wavu Wank)", "tekken_wavu_id": "ID de Tekken", "tekken_wavu_privacy": "Opcional: consulta el sitio público wank.wavu.wiki con tu ID de Tekken (caché de 30 min)", "tekken_wavu_refresh": "Actualizar tarjeta clasificatoria", "tekken_wavu_source": "Wavu Wank (repeticiones clasificatorias)", "tekken_wavu_stale": "Datos en caché; actualización no disponible", "tekken_wavu_unavailable": "Datos de repeticiones clasificatorias no disponibles"});
-Object.assign(I18N["pt-br"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "Cartão ranqueado de TEKKEN 8 (Wavu Wank)", "tekken_wavu_id": "ID de Tekken", "tekken_wavu_privacy": "Opcional: consulta o site público wank.wavu.wiki com seu ID de Tekken (cache de 30 min)", "tekken_wavu_refresh": "Atualizar cartão ranqueado", "tekken_wavu_source": "Wavu Wank (replays ranqueados)", "tekken_wavu_stale": "Dados em cache; atualização indisponível", "tekken_wavu_unavailable": "Dados de replays ranqueados indisponíveis"});
-Object.assign(I18N["zh-cn"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "TEKKEN 8 排名卡片（Wavu Wank）", "tekken_wavu_id": "Tekken ID", "tekken_wavu_privacy": "自愿启用：使用你的 Tekken ID 查询公开的 wank.wavu.wiki（缓存 30 分钟）", "tekken_wavu_refresh": "刷新排名卡片", "tekken_wavu_source": "Wavu Wank（排名赛回放）", "tekken_wavu_stale": "缓存数据；暂时无法刷新", "tekken_wavu_unavailable": "排名赛回放数据不可用"});
-Object.assign(I18N.en, {sfw_mode:"SFW mode (hide 18+ games)",universal_clip_label:"Steam clip",universal_recording_markers:"{0} timeline markers",universal_recording_clips:"{0} clips"});
-Object.assign(I18N.ru, {sfw_mode:"SFW-режим (скрывать игры 18+)",universal_clip_label:"Клип Steam",universal_recording_markers:"меток на записи: {0}",universal_recording_clips:"клипов: {0}"});
-Object.assign(I18N.uk, {sfw_mode:"SFW-режим (приховувати ігри 18+)",universal_clip_label:"Кліп Steam",universal_recording_markers:"міток на записі: {0}",universal_recording_clips:"кліпів: {0}"});
-Object.assign(I18N.de, {sfw_mode:"SFW-Modus (Spiele ab 18 ausblenden)",universal_clip_label:"Steam-Clip",universal_recording_markers:"{0} Aufnahme-Marken",universal_recording_clips:"{0} Clips"});
-Object.assign(I18N.es, {sfw_mode:"Modo SFW (ocultar juegos para mayores de 18)",universal_clip_label:"Clip de Steam",universal_recording_markers:"{0} marcadores de grabación",universal_recording_clips:"{0} clips"});
-Object.assign(I18N["pt-br"], {sfw_mode:"Modo SFW (ocultar jogos para maiores de 18)",universal_clip_label:"Clipe do Steam",universal_recording_markers:"{0} marcadores de gravação",universal_recording_clips:"{0} clipes"});
-Object.assign(I18N["zh-cn"], {sfw_mode:"SFW 模式（隐藏 18+ 游戏）",universal_clip_label:"Steam 录屏片段",universal_recording_markers:"{0} 个录屏标记",universal_recording_clips:"{0} 个片段"});
-Object.assign(I18N.en, {profile_sync_title:"Profile sync (PC ↔ Deck)",profile_sync_desc:"Export or merge personal notes and card layouts via Desktop/Downloads. Saves, Steam IDs, and tokens are never included.",profile_export:"Export profile JSON",profile_import:"Import latest profile (merge)",profile_import_confirm:"Apply merge",profile_exported:"Saved to {0}/{1} ({2} notes, {3} layouts).",profile_preview:"Ready to merge {0}/{1}: {2} notes, {3} layouts to add/update.",profile_imported:"Merged {0} notes and {1} layouts.",profile_not_found:"No continue-profile*.json found in Desktop or Downloads.",profile_changed:"Profile file changed since preview — click Import again.",profile_failed:"Could not sync profile. Check Desktop/Downloads and JSON file."});
-Object.assign(I18N.ru, {profile_sync_title:"Синхронизация профиля (ПК ↔ Deck)",profile_sync_desc:"Экспорт и слияние личных заметок и раскладок карточек через Desktop/Downloads. Сейвы, Steam ID и ключи не включаются.",profile_export:"Экспортировать профиль (JSON)",profile_import:"Импортировать свежий профиль (слияние)",profile_import_confirm:"Применить слияние",profile_exported:"Сохранено в {0}/{1} (заметок: {2}, раскладок: {3}).",profile_preview:"Готово к слиянию {0}/{1}: заметок — {2}, раскладок — {3} (добавить/обновить).",profile_imported:"Объединено: заметок — {0}, раскладок — {1}.",profile_not_found:"Файл continue-profile*.json не найден в Desktop или Downloads.",profile_changed:"Файл профиля изменился после предпросмотра — нажми «Импорт» ещё раз.",profile_failed:"Не удалось синхронизировать профиль. Проверь Desktop/Downloads и JSON-файл."});
-Object.assign(I18N.uk, {profile_sync_title:"Синхронізація профілю (ПК ↔ Deck)",profile_sync_desc:"Експорт і злиття особистих нотаток та розкладок карток через Desktop/Downloads. Збереження, Steam ID і ключі не додаються.",profile_export:"Експортувати профіль (JSON)",profile_import:"Імпортувати найсвіжіший профіль (злиття)",profile_import_confirm:"Застосувати злиття",profile_exported:"Збережено в {0}/{1} (нотаток: {2}, розкладок: {3}).",profile_preview:"Готово до злиття {0}/{1}: нотаток — {2}, розкладок — {3} (додати/оновити).",profile_imported:"Об’єднано: нотаток — {0}, розкладок — {1}.",profile_not_found:"Файл continue-profile*.json не знайдено в Desktop або Downloads.",profile_changed:"Файл профілю змінився після перегляду — натисни «Імпорт» ще раз.",profile_failed:"Не вдалося синхронізувати профіль. Перевір Desktop/Downloads і JSON-файл."});
-Object.assign(I18N.de, {profile_sync_title:"Profil-Sync (PC ↔ Deck)",profile_sync_desc:"Exportiert oder führt Notizen und Kartenlayouts über Desktop/Downloads zusammen. Spielstände, Steam-IDs und Schlüssel werden nie enthalten.",profile_export:"Profil exportieren (JSON)",profile_import:"Neuestes Profil importieren (zusammenführen)",profile_import_confirm:"Zusammenführen anwenden",profile_exported:"Gespeichert unter {0}/{1} ({2} Notizen, {3} Layouts).",profile_preview:"Bereit zum Zusammenführen von {0}/{1}: {2} Notizen, {3} Layouts hinzufügen/aktualisieren.",profile_imported:"{0} Notizen und {1} Layouts zusammengeführt.",profile_not_found:"Keine continue-profile*.json auf Desktop oder in Downloads gefunden.",profile_changed:"Profildatei wurde nach der Vorschau geändert — klicke erneut auf Importieren.",profile_failed:"Profil-Sync fehlgeschlagen. Prüfe Desktop/Downloads und die JSON-Datei."});
-Object.assign(I18N.es, {profile_sync_title:"Sincronizar perfil (PC ↔ Deck)",profile_sync_desc:"Exporta o fusiona notas personales y diseños de tarjetas vía Desktop/Downloads. Nunca incluye guardados, Steam ID ni claves.",profile_export:"Exportar perfil (JSON)",profile_import:"Importar perfil más reciente (fusionar)",profile_import_confirm:"Aplicar fusión",profile_exported:"Guardado en {0}/{1} ({2} notas, {3} diseños).",profile_preview:"Listo para fusionar {0}/{1}: {2} notas, {3} diseños por añadir/actualizar.",profile_imported:"Se fusionaron {0} notas y {1} diseños.",profile_not_found:"No se encontró continue-profile*.json en Desktop ni en Downloads.",profile_changed:"El archivo de perfil cambió tras la vista previa: pulsa Importar de nuevo.",profile_failed:"No se pudo sincronizar el perfil. Revisa Desktop/Downloads y el archivo JSON."});
-Object.assign(I18N["pt-br"], {profile_sync_title:"Sincronizar perfil (PC ↔ Deck)",profile_sync_desc:"Exporta ou mescla notas pessoais e layouts de cartões via Desktop/Downloads. Saves, Steam IDs e chaves nunca são incluídos.",profile_export:"Exportar perfil (JSON)",profile_import:"Importar perfil mais recente (mesclar)",profile_import_confirm:"Aplicar mesclagem",profile_exported:"Salvo em {0}/{1} ({2} notas, {3} layouts).",profile_preview:"Pronto para mesclar {0}/{1}: {2} notas, {3} layouts para adicionar/atualizar.",profile_imported:"{0} notas e {1} layouts mesclados.",profile_not_found:"Nenhum continue-profile*.json encontrado em Desktop ou Downloads.",profile_changed:"O arquivo de perfil mudou após a prévia — clique em Importar novamente.",profile_failed:"Não foi possível sincronizar o perfil. Verifique Desktop/Downloads e o arquivo JSON."});
-Object.assign(I18N["zh-cn"], {profile_sync_title:"配置同步（PC ↔ Deck）",profile_sync_desc:"通过 Desktop/Downloads 导出或合并个人备注与卡片布局。绝不包含存档、Steam ID 或密钥。",profile_export:"导出配置 (JSON)",profile_import:"导入最新配置（合并）",profile_import_confirm:"确认合并",profile_exported:"已保存至 {0}/{1}（{2} 条备注，{3} 个布局）。",profile_preview:"准备合并 {0}/{1}：新增/更新 {2} 条备注、{3} 个布局。",profile_imported:"已合并 {0} 条备注和 {1} 个布局。",profile_not_found:"在 Desktop 或 Downloads 中未找到 continue-profile*.json。",profile_changed:"预览后配置文件已更改，请重新点击导入。",profile_failed:"配置同步失败，请检查 Desktop/Downloads 和 JSON 文件。"});
-Object.assign(I18N.en, {lan_share:"Share over Wi-Fi",lan_stop:"Stop Wi-Fi share",lan_receive:"Receive over Wi-Fi",lan_sharing_info:"Wi-Fi ready — Address: {0} · PIN: {1} (expires in ~{2}s)",lan_addr_label:"Device address (IP:port)",lan_pin_label:"6-digit PIN",lan_preview_btn:"Preview from Wi-Fi",lan_preview_msg:"Wi-Fi {0}: ready to merge {1} notes, {2} layouts.",lan_err_addr:"Enter the local IP:port shown on the other device.",lan_err_pin:"Invalid 6-digit PIN.",lan_err_locked:"Too many wrong PIN attempts — sharing stopped on the sender.",lan_err_expired:"Wi-Fi share expired or already used. Start sharing again.",lan_err_unreachable:"Could not reach device on local Wi-Fi. Check IP:port and firewall."});
-Object.assign(I18N.ru, {lan_share:"Поделиться по Wi-Fi",lan_stop:"Остановить раздачу",lan_receive:"Принять по Wi-Fi",lan_sharing_info:"Wi-Fi готов — Адрес: {0} · PIN: {1} (активно ~{2}с)",lan_addr_label:"Адрес устройства (IP:порт)",lan_pin_label:"6-значный PIN",lan_preview_btn:"Проверить по Wi-Fi",lan_preview_msg:"Wi-Fi {0}: готово к слиянию заметок — {1}, раскладок — {2}.",lan_err_addr:"Введи локальный IP:порт, показанный на другом устройстве.",lan_err_pin:"Неверный 6-значный PIN.",lan_err_locked:"Слишком много неверных PIN — раздача на отправителе остановлена.",lan_err_expired:"Раздача по Wi-Fi истекла или уже использована. Запусти её снова.",lan_err_unreachable:"Не удалось подключиться по Wi-Fi. Проверь IP:порт и фаервол."});
-Object.assign(I18N.uk, {lan_share:"Поділитися через Wi-Fi",lan_stop:"Зупинити роздачу",lan_receive:"Прийняти через Wi-Fi",lan_sharing_info:"Wi-Fi готовий — Адреса: {0} · PIN: {1} (активно ~{2}с)",lan_addr_label:"Адреса пристрою (IP:порт)",lan_pin_label:"6-значний PIN",lan_preview_btn:"Перевірити через Wi-Fi",lan_preview_msg:"Wi-Fi {0}: готово до злиття нотаток — {1}, макетів — {2}.",lan_err_addr:"Введи локальну адресу IP:порт з іншого пристрою.",lan_err_pin:"Неправильний 6-значний PIN.",lan_err_locked:"Забагато хибних PIN — роздачу на відправнику зупинено.",lan_err_expired:"Роздача через Wi-Fi завершилась або вже використана. Запусти її знову.",lan_err_unreachable:"Не вдалося підключитися через Wi-Fi. Перевір IP:порт і фаєрвол."});
-Object.assign(I18N.de, {lan_share:"Über WLAN teilen",lan_stop:"WLAN-Freigabe stoppen",lan_receive:"Über WLAN empfangen",lan_sharing_info:"WLAN bereit — Adresse: {0} · PIN: {1} (läuft in ~{2}s ab)",lan_addr_label:"Geräteadresse (IP:Port)",lan_pin_label:"6-stellige PIN",lan_preview_btn:"Per WLAN prüfen",lan_preview_msg:"WLAN {0}: bereit zum Zusammenführen von {1} Notizen, {2} Layouts.",lan_err_addr:"Gib die lokale IP:Port-Adresse des anderen Geräts ein.",lan_err_pin:"Ungültige 6-stellige PIN.",lan_err_locked:"Zu viele falsche PIN-Versuche — Freigabe beendet.",lan_err_expired:"WLAN-Freigabe abgelaufen oder bereits genutzt. Neu starten.",lan_err_unreachable:"Gerät im lokalen WLAN nicht erreichbar. Prüfe IP:Port und Firewall."});
-Object.assign(I18N.es, {lan_share:"Compartir por Wi-Fi",lan_stop:"Detener Wi-Fi",lan_receive:"Recibir por Wi-Fi",lan_sharing_info:"Wi-Fi listo — Dirección: {0} · PIN: {1} (caduca en ~{2}s)",lan_addr_label:"Dirección del dispositivo (IP:puerto)",lan_pin_label:"PIN de 6 dígitos",lan_preview_btn:"Vista previa por Wi-Fi",lan_preview_msg:"Wi-Fi {0}: listo para fusionar {1} notas y {2} diseños.",lan_err_addr:"Introduce la dirección local IP:puerto mostrada en el otro dispositivo.",lan_err_pin:"PIN de 6 dígitos no válido.",lan_err_locked:"Demasiados intentos erróneos: envío bloqueado en el origen.",lan_err_expired:"La sesión Wi-Fi caducó o ya se usó. Compártela de nuevo.",lan_err_unreachable:"No se pudo conectar por Wi-Fi local. Revisa IP:puerto y firewall."});
-Object.assign(I18N["pt-br"], {lan_share:"Compartilhar via Wi-Fi",lan_stop:"Parar Wi-Fi",lan_receive:"Receber via Wi-Fi",lan_sharing_info:"Wi-Fi pronto — Endereço: {0} · PIN: {1} (expira em ~{2}s)",lan_addr_label:"Endereço do dispositivo (IP:porta)",lan_pin_label:"PIN de 6 dígitos",lan_preview_btn:"Pré-visualizar via Wi-Fi",lan_preview_msg:"Wi-Fi {0}: pronto para mesclar {1} notas e {2} layouts.",lan_err_addr:"Digite o endereço local IP:porta exibido no outro dispositivo.",lan_err_pin:"PIN de 6 dígitos inválido.",lan_err_locked:"Muitas tentativas incorretas — compartilhamento encerrado.",lan_err_expired:"Sessão Wi-Fi expirada ou já usada. Compartilhe novamente.",lan_err_unreachable:"Não foi possível conectar no Wi-Fi local. Verifique IP:porta e firewall."});
-Object.assign(I18N["zh-cn"], {lan_share:"通过 Wi-Fi 分享",lan_stop:"停止 Wi-Fi 分享",lan_receive:"通过 Wi-Fi 接收",lan_sharing_info:"Wi-Fi 已就绪 — 地址：{0} · PIN：{1}（约 {2} 秒后过期）",lan_addr_label:"设备地址 (IP:端口)",lan_pin_label:"6 位 PIN 码",lan_preview_btn:"从 Wi-Fi 预览",lan_preview_msg:"Wi-Fi {0}：准备合并 {1} 条备注、{2} 个布局。",lan_err_addr:"请输入另一台设备上显示的局域网 IP:端口。",lan_err_pin:"6 位 PIN 码无效。",lan_err_locked:"PIN 码错误次数过多，发送端已停止分享。",lan_err_expired:"Wi-Fi 分享已过期或已使用，请重新开启。",lan_err_unreachable:"无法连接到局域网设备，请检查 IP:端口和防火墙。"});
+Object.assign(I18N["en"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "TEKKEN 8 ranked card (Wavu Wank)", "tekken_wavu_id": "Tekken ID", "tekken_wavu_privacy": "Your Tekken ID is sent to the public site wank.wavu.wiki, at most every 30 minutes.", "tekken_wavu_refresh": "Refresh ranked card", "tekken_wavu_source": "Wavu Wank (ranked replays)", "tekken_wavu_stale": "Cached data; refresh unavailable", "tekken_wavu_unavailable": "Ranked replay data is unavailable"});
+Object.assign(I18N["ru"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "Рейтинговая карточка TEKKEN 8 (Wavu Wank)", "tekken_wavu_id": "Tekken ID", "tekken_wavu_privacy": "Твой Tekken ID отправляется на открытый сайт wank.wavu.wiki, не чаще раза в 30 минут.", "tekken_wavu_refresh": "Обновить рейтинговую карточку", "tekken_wavu_source": "Wavu Wank (рейтинговые повторы)", "tekken_wavu_stale": "Данные из кеша; обновление недоступно", "tekken_wavu_unavailable": "Данные рейтинговых повторов недоступны"});
+Object.assign(I18N["uk"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "Рейтингова картка TEKKEN 8 (Wavu Wank)", "tekken_wavu_id": "Tekken ID", "tekken_wavu_privacy": "Твій Tekken ID надсилається на відкритий сайт wank.wavu.wiki, не частіше ніж раз на 30 хвилин.", "tekken_wavu_refresh": "Оновити рейтингову картку", "tekken_wavu_source": "Wavu Wank (рейтингові повтори)", "tekken_wavu_stale": "Дані з кешу; оновлення недоступне", "tekken_wavu_unavailable": "Дані рейтингових повторів недоступні"});
+Object.assign(I18N["de"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "TEKKEN 8 Ranglistenkarte (Wavu Wank)", "tekken_wavu_id": "Tekken-ID", "tekken_wavu_privacy": "Deine Tekken ID wird an die öffentliche Seite wank.wavu.wiki gesendet, höchstens alle 30 Minuten.", "tekken_wavu_refresh": "Ranglistenkarte aktualisieren", "tekken_wavu_source": "Wavu Wank (Ranglisten-Replays)", "tekken_wavu_stale": "Gespeicherte Daten; Aktualisierung nicht verfügbar", "tekken_wavu_unavailable": "Ranglisten-Replaydaten sind nicht verfügbar"});
+Object.assign(I18N["es"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "Tarjeta clasificatoria de TEKKEN 8 (Wavu Wank)", "tekken_wavu_id": "ID de Tekken", "tekken_wavu_privacy": "Tu Tekken ID se envía al sitio público wank.wavu.wiki, como máximo cada 30 minutos.", "tekken_wavu_refresh": "Actualizar tarjeta clasificatoria", "tekken_wavu_source": "Wavu Wank (repeticiones clasificatorias)", "tekken_wavu_stale": "Datos en caché; actualización no disponible", "tekken_wavu_unavailable": "Datos de repeticiones clasificatorias no disponibles"});
+Object.assign(I18N["pt-br"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "Cartão ranqueado de TEKKEN 8 (Wavu Wank)", "tekken_wavu_id": "ID de Tekken", "tekken_wavu_privacy": "Seu Tekken ID é enviado ao site público wank.wavu.wiki, no máximo a cada 30 minutos.", "tekken_wavu_refresh": "Atualizar cartão ranqueado", "tekken_wavu_source": "Wavu Wank (replays ranqueados)", "tekken_wavu_stale": "Dados em cache; atualização indisponível", "tekken_wavu_unavailable": "Dados de replays ranqueados indisponíveis"});
+Object.assign(I18N["zh-cn"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "TEKKEN 8 排名卡片（Wavu Wank）", "tekken_wavu_id": "Tekken ID", "tekken_wavu_privacy": "你的 Tekken ID 会发送到公开网站 wank.wavu.wiki，最多每 30 分钟一次。", "tekken_wavu_refresh": "刷新排名卡片", "tekken_wavu_source": "Wavu Wank（排名赛回放）", "tekken_wavu_stale": "缓存数据；暂时无法刷新", "tekken_wavu_unavailable": "排名赛回放数据不可用"});
+Object.assign(I18N.en, {sfw_mode:"No card or video in adult games",universal_clip_label:"Steam clip",universal_recording_markers:"{0} timeline markers",universal_recording_clips:"{0} clips"});
+Object.assign(I18N.ru, {sfw_mode:"Без карточки и видео в играх для взрослых",universal_clip_label:"Клип Steam",universal_recording_markers:"меток на записи: {0}",universal_recording_clips:"клипов: {0}"});
+Object.assign(I18N.uk, {sfw_mode:"Без картки й відео в іграх для дорослих",universal_clip_label:"Кліп Steam",universal_recording_markers:"міток на записі: {0}",universal_recording_clips:"кліпів: {0}"});
+Object.assign(I18N.de, {sfw_mode:"Keine Karte und kein Video in Spielen ab 18",universal_clip_label:"Steam-Clip",universal_recording_markers:"{0} Aufnahme-Marken",universal_recording_clips:"{0} Clips"});
+Object.assign(I18N.es, {sfw_mode:"Sin tarjeta ni vídeo en juegos para adultos",universal_clip_label:"Clip de Steam",universal_recording_markers:"{0} marcadores de grabación",universal_recording_clips:"{0} clips"});
+Object.assign(I18N["pt-br"], {sfw_mode:"Sem cartão nem vídeo em jogos adultos",universal_clip_label:"Clipe do Steam",universal_recording_markers:"{0} marcadores de gravação",universal_recording_clips:"{0} clipes"});
+Object.assign(I18N["zh-cn"], {sfw_mode:"成人游戏不显示卡片和视频",universal_clip_label:"Steam 录屏片段",universal_recording_markers:"{0} 个录屏标记",universal_recording_clips:"{0} 个片段"});
+Object.assign(I18N.en, {profile_sync_title:"Card settings: PC ↔ Deck",profile_sync_desc:"Hidden fields and their order go to the other device through a file or over Wi-Fi. Saves, Steam IDs and keys are never included.",profile_export:"Save to a file",profile_import:"Take from a file",profile_import_confirm:"Merge",profile_exported:"Saved: {0}/{1}. Card settings: {3}, notes: {2}.",profile_preview:"Found {0}/{1}. Card settings: {3}, notes: {2}.",profile_imported:"Merged. Card settings: {1}, notes: {0}.",profile_not_found:"No continue-profile*.json found in Desktop or Downloads.",profile_changed:"The file has changed since then. Take it again.",profile_failed:"It did not work. Check the file in Desktop or Downloads."});
+Object.assign(I18N.ru, {profile_sync_title:"Настройки карточек: ПК ↔ Deck",profile_sync_desc:"Скрытые поля и их порядок передаются на другое устройство файлом или по Wi-Fi. Сохранений, Steam ID и ключей там нет.",profile_export:"Сохранить в файл",profile_import:"Взять из файла",profile_import_confirm:"Объединить",profile_exported:"Сохранено: {0}/{1}. Настроек карточек: {3}, заметок: {2}.",profile_preview:"Найден {0}/{1}. Настроек карточек: {3}, заметок: {2}.",profile_imported:"Объединено. Настроек карточек: {1}, заметок: {0}.",profile_not_found:"На рабочем столе и в загрузках нет файла continue-profile*.json.",profile_changed:"Файл с тех пор изменился. Возьми его ещё раз.",profile_failed:"Не получилось. Проверь файл на рабочем столе или в загрузках."});
+Object.assign(I18N.uk, {profile_sync_title:"Налаштування карток: ПК ↔ Deck",profile_sync_desc:"Приховані поля та їхній порядок передаються на інший пристрій файлом або через Wi-Fi. Збережень, Steam ID і ключів там немає.",profile_export:"Зберегти у файл",profile_import:"Узяти з файлу",profile_import_confirm:"Об'єднати",profile_exported:"Збережено: {0}/{1}. Налаштувань карток: {3}, нотаток: {2}.",profile_preview:"Знайдено {0}/{1}. Налаштувань карток: {3}, нотаток: {2}.",profile_imported:"Об'єднано. Налаштувань карток: {1}, нотаток: {0}.",profile_not_found:"На робочому столі та в завантаженнях немає файлу continue-profile*.json.",profile_changed:"Файл відтоді змінився. Візьми його ще раз.",profile_failed:"Не вийшло. Перевір файл на робочому столі або в завантаженнях."});
+Object.assign(I18N.de, {profile_sync_title:"Karteneinstellungen: PC ↔ Deck",profile_sync_desc:"Ausgeblendete Felder und ihre Reihenfolge gelangen per Datei oder WLAN auf das andere Gerät. Spielstände, Steam-IDs und Schlüssel sind nie dabei.",profile_export:"In Datei speichern",profile_import:"Aus Datei übernehmen",profile_import_confirm:"Zusammenführen",profile_exported:"Gespeichert: {0}/{1}. Karteneinstellungen: {3}, Notizen: {2}.",profile_preview:"Gefunden: {0}/{1}. Karteneinstellungen: {3}, Notizen: {2}.",profile_imported:"Zusammengeführt. Karteneinstellungen: {1}, Notizen: {0}.",profile_not_found:"Keine continue-profile*.json auf Desktop oder in Downloads gefunden.",profile_changed:"Die Datei hat sich seitdem geändert. Übernimm sie erneut.",profile_failed:"Das hat nicht geklappt. Prüfe die Datei auf dem Desktop oder in den Downloads."});
+Object.assign(I18N.es, {profile_sync_title:"Ajustes de tarjetas: PC ↔ Deck",profile_sync_desc:"Los campos ocultos y su orden pasan al otro dispositivo en un archivo o por Wi-Fi. Nunca incluye partidas, Steam ID ni claves.",profile_export:"Guardar en un archivo",profile_import:"Tomar de un archivo",profile_import_confirm:"Combinar",profile_exported:"Guardado: {0}/{1}. Ajustes de tarjetas: {3}, notas: {2}.",profile_preview:"Encontrado: {0}/{1}. Ajustes de tarjetas: {3}, notas: {2}.",profile_imported:"Combinado. Ajustes de tarjetas: {1}, notas: {0}.",profile_not_found:"No se encontró continue-profile*.json en Desktop ni en Downloads.",profile_changed:"El archivo ha cambiado. Tómalo de nuevo.",profile_failed:"No ha funcionado. Revisa el archivo en el Escritorio o en Descargas."});
+Object.assign(I18N["pt-br"], {profile_sync_title:"Ajustes dos cartões: PC ↔ Deck",profile_sync_desc:"Os campos ocultos e a ordem vão para o outro dispositivo em um arquivo ou pelo Wi-Fi. Saves, Steam IDs e chaves nunca são incluídos.",profile_export:"Salvar em um arquivo",profile_import:"Carregar de um arquivo",profile_import_confirm:"Mesclar",profile_exported:"Salvo: {0}/{1}. Ajustes de cartões: {3}, notas: {2}.",profile_preview:"Encontrado: {0}/{1}. Ajustes de cartões: {3}, notas: {2}.",profile_imported:"Mesclado. Ajustes de cartões: {1}, notas: {0}.",profile_not_found:"Nenhum continue-profile*.json encontrado em Desktop ou Downloads.",profile_changed:"O arquivo mudou desde então. Carregue-o de novo.",profile_failed:"Não deu certo. Confira o arquivo na Área de Trabalho ou em Downloads."});
+Object.assign(I18N["zh-cn"], {profile_sync_title:"卡片设置：PC ↔ Deck",profile_sync_desc:"隐藏的字段及其顺序可通过文件或 Wi-Fi 传到另一台设备，绝不包含存档、Steam ID 或密钥。",profile_export:"保存到文件",profile_import:"从文件读取",profile_import_confirm:"合并",profile_exported:"已保存：{0}/{1}。卡片设置 {3} 项，备注 {2} 条。",profile_preview:"找到 {0}/{1}。卡片设置 {3} 项，备注 {2} 条。",profile_imported:"已合并。卡片设置 {1} 项，备注 {0} 条。",profile_not_found:"在 Desktop 或 Downloads 中未找到 continue-profile*.json。",profile_changed:"文件已更改，请重新读取。",profile_failed:"未能完成。请检查桌面或“下载”文件夹中的文件。"});
+Object.assign(I18N.en, {lan_share:"Share over Wi-Fi",lan_stop:"Stop sharing",lan_receive:"Receive over Wi-Fi",lan_sharing_info:"Address: {0} · PIN: {1} · {2} s left",lan_addr_label:"Address of the other device",lan_pin_label:"6-digit PIN",lan_preview_btn:"Connect",lan_preview_msg:"{0}. Card settings: {2}, notes: {1}.",lan_err_addr:"Type the address shown on the other device.",lan_err_pin:"Wrong PIN.",lan_err_locked:"Too many wrong PINs. The other device has stopped sharing.",lan_err_expired:"The time is up or the settings were already taken. Start sharing again.",lan_err_unreachable:"The other device does not answer. Check the address, the Wi-Fi and the firewall."});
+Object.assign(I18N.ru, {lan_share:"Поделиться по Wi-Fi",lan_stop:"Прекратить раздачу",lan_receive:"Принять по Wi-Fi",lan_sharing_info:"Адрес: {0} · PIN: {1} · осталось {2} с",lan_addr_label:"Адрес другого устройства",lan_pin_label:"6-значный PIN",lan_preview_btn:"Подключиться",lan_preview_msg:"{0}. Настроек карточек: {2}, заметок: {1}.",lan_err_addr:"Введи адрес, который показывает другое устройство.",lan_err_pin:"Неверный PIN.",lan_err_locked:"Слишком много неверных PIN. Другое устройство прекратило раздачу.",lan_err_expired:"Время вышло, или настройки уже забрали. Начни раздачу заново.",lan_err_unreachable:"Другое устройство не отвечает. Проверь адрес, Wi-Fi и брандмауэр."});
+Object.assign(I18N.uk, {lan_share:"Поділитися через Wi-Fi",lan_stop:"Припинити роздачу",lan_receive:"Прийняти через Wi-Fi",lan_sharing_info:"Адреса: {0} · PIN: {1} · лишилося {2} с",lan_addr_label:"Адреса іншого пристрою",lan_pin_label:"6-значний PIN",lan_preview_btn:"Під'єднатися",lan_preview_msg:"{0}. Налаштувань карток: {2}, нотаток: {1}.",lan_err_addr:"Введи адресу, яку показує інший пристрій.",lan_err_pin:"Неправильний PIN.",lan_err_locked:"Забагато неправильних PIN. Інший пристрій припинив роздачу.",lan_err_expired:"Час вийшов, або налаштування вже забрали. Почни роздачу знову.",lan_err_unreachable:"Інший пристрій не відповідає. Перевір адресу, Wi-Fi і брандмауер."});
+Object.assign(I18N.de, {lan_share:"Über WLAN teilen",lan_stop:"Teilen beenden",lan_receive:"Über WLAN empfangen",lan_sharing_info:"Adresse: {0} · PIN: {1} · noch {2} s",lan_addr_label:"Adresse des anderen Geräts",lan_pin_label:"6-stellige PIN",lan_preview_btn:"Verbinden",lan_preview_msg:"{0}. Karteneinstellungen: {2}, Notizen: {1}.",lan_err_addr:"Gib die Adresse ein, die das andere Gerät zeigt.",lan_err_pin:"Falsche PIN.",lan_err_locked:"Zu viele falsche PINs. Das andere Gerät teilt nicht mehr.",lan_err_expired:"Die Zeit ist um oder die Einstellungen wurden schon abgeholt. Starte das Teilen neu.",lan_err_unreachable:"Das andere Gerät antwortet nicht. Prüfe Adresse, WLAN und Firewall."});
+Object.assign(I18N.es, {lan_share:"Compartir por Wi-Fi",lan_stop:"Dejar de compartir",lan_receive:"Recibir por Wi-Fi",lan_sharing_info:"Dirección: {0} · PIN: {1} · quedan {2} s",lan_addr_label:"Dirección del otro dispositivo",lan_pin_label:"PIN de 6 dígitos",lan_preview_btn:"Conectar",lan_preview_msg:"{0}. Ajustes de tarjetas: {2}, notas: {1}.",lan_err_addr:"Escribe la dirección que muestra el otro dispositivo.",lan_err_pin:"PIN incorrecto.",lan_err_locked:"Demasiados PIN incorrectos. El otro dispositivo ha dejado de compartir.",lan_err_expired:"Se acabó el tiempo o los ajustes ya se recogieron. Vuelve a compartir.",lan_err_unreachable:"El otro dispositivo no responde. Revisa la dirección, el Wi-Fi y el cortafuegos."});
+Object.assign(I18N["pt-br"], {lan_share:"Compartilhar via Wi-Fi",lan_stop:"Parar de compartilhar",lan_receive:"Receber via Wi-Fi",lan_sharing_info:"Endereço: {0} · PIN: {1} · restam {2} s",lan_addr_label:"Endereço do outro dispositivo",lan_pin_label:"PIN de 6 dígitos",lan_preview_btn:"Conectar",lan_preview_msg:"{0}. Ajustes de cartões: {2}, notas: {1}.",lan_err_addr:"Digite o endereço mostrado no outro dispositivo.",lan_err_pin:"PIN incorreto.",lan_err_locked:"Muitos PINs incorretos. O outro dispositivo parou de compartilhar.",lan_err_expired:"O tempo acabou ou os ajustes já foram recebidos. Compartilhe de novo.",lan_err_unreachable:"O outro dispositivo não responde. Confira o endereço, o Wi-Fi e o firewall."});
+Object.assign(I18N["zh-cn"], {lan_share:"通过 Wi-Fi 分享",lan_stop:"停止分享",lan_receive:"通过 Wi-Fi 接收",lan_sharing_info:"地址：{0} · PIN：{1} · 剩余 {2} 秒",lan_addr_label:"另一台设备的地址",lan_pin_label:"6 位 PIN 码",lan_preview_btn:"连接",lan_preview_msg:"{0}。卡片设置 {2} 项，备注 {1} 条。",lan_err_addr:"请输入另一台设备上显示的地址。",lan_err_pin:"PIN 错误。",lan_err_locked:"PIN 错误次数过多，另一台设备已停止分享。",lan_err_expired:"时间已到或设置已被领取，请重新开始分享。",lan_err_unreachable:"另一台设备没有响应。请检查地址、Wi-Fi 和防火墙。"});
 Object.assign(I18N["en"], {trophies_label:"Trophies",trophies_earned:"Earned",trophies_locked:"Locked",trophies_hidden:"Hidden trophy",trophies_show_hidden:"Show hidden",trophies_hide_hidden:"Hide hidden",trophies_empty:"No trophies unlocked yet",trophies_loading:"Loading trophies…",trophies_error:"Could not load trophies",trophy_platinum:"Platinum",trophy_gold:"Gold",trophy_silver:"Silver",trophy_bronze:"Bronze"});
 Object.assign(I18N["ru"], {trophies_label:"Трофеи",trophies_earned:"Получено",trophies_locked:"Не получено",trophies_hidden:"Скрытый трофей",trophies_show_hidden:"Показать скрытые",trophies_hide_hidden:"Спрятать скрытые",trophies_empty:"Первый трофей ещё впереди",trophies_loading:"Загружаем трофеи…",trophies_error:"Не удалось открыть трофеи",trophy_platinum:"Платина",trophy_gold:"Золото",trophy_silver:"Серебро",trophy_bronze:"Бронза"});
 Object.assign(I18N["uk"], {trophies_label:"Трофеї",trophies_earned:"Отримано",trophies_locked:"Не отримано",trophies_hidden:"Прихований трофей",trophies_show_hidden:"Показати приховані",trophies_hide_hidden:"Сховати приховані",trophies_empty:"Перший трофей ще попереду",trophies_loading:"Завантажуємо трофеї…",trophies_error:"Не вдалося відкрити трофеї",trophy_platinum:"Платина",trophy_gold:"Золото",trophy_silver:"Срібло",trophy_bronze:"Бронза"});
@@ -1153,13 +1104,13 @@ Object.assign(I18N["de"], {trophies_label:"Trophäen",trophies_earned:"Freigesch
 Object.assign(I18N["es"], {trophies_label:"Trofeos",trophies_earned:"Obtenidos",trophies_locked:"Pendientes",trophies_hidden:"Trofeo oculto",trophies_show_hidden:"Mostrar ocultos",trophies_hide_hidden:"Ocultar spoilers",trophies_empty:"Aún no hay trofeos desbloqueados",trophies_loading:"Cargando trofeos…",trophies_error:"No se pudieron cargar los trofeos",trophy_platinum:"Platino",trophy_gold:"Oro",trophy_silver:"Plata",trophy_bronze:"Bronce"});
 Object.assign(I18N["pt-br"], {trophies_label:"Troféus",trophies_earned:"Conquistados",trophies_locked:"Bloqueados",trophies_hidden:"Troféu oculto",trophies_show_hidden:"Mostrar ocultos",trophies_hide_hidden:"Ocultar spoilers",trophies_empty:"Nenhum troféu conquistado ainda",trophies_loading:"Carregando troféus…",trophies_error:"Não foi possível carregar os troféus",trophy_platinum:"Platina",trophy_gold:"Ouro",trophy_silver:"Prata",trophy_bronze:"Bronze"});
 Object.assign(I18N["zh-cn"], {trophies_label:"奖杯",trophies_earned:"已获得",trophies_locked:"未获得",trophies_hidden:"隐藏奖杯",trophies_show_hidden:"显示隐藏",trophies_hide_hidden:"隐藏剧透",trophies_empty:"尚未解锁任何奖杯",trophies_loading:"正在加载奖杯…",trophies_error:"无法加载奖杯列表",trophy_platinum:"白金",trophy_gold:"黄金",trophy_silver:"白银",trophy_bronze:"青铜"});
-Object.assign(I18N["en"], {lan_scan_btn:"Scan LAN",lan_scan_none:"No sharing Continue? device found on Wi-Fi.",card_preset_compact:"Compact",card_preset_story:"Story focus",card_preset_completionist:"Completionist"});
-Object.assign(I18N["ru"], {lan_scan_btn:"Найти в Wi-Fi",lan_scan_none:"В локальной Wi-Fi сети не найдено активной раздачи Continue?.",card_preset_compact:"Компактный",card_preset_story:"Фокус на сюжете",card_preset_completionist:"На 100%"});
-Object.assign(I18N["uk"], {lan_scan_btn:"Знайти в Wi-Fi",lan_scan_none:"У локальній Wi-Fi мережі не знайдено активної роздачі Continue?.",card_preset_compact:"Компактний",card_preset_story:"Фокус на сюжеті",card_preset_completionist:"На 100%"});
-Object.assign(I18N["de"], {lan_scan_btn:"WLAN scannen",lan_scan_none:"Kein teilendes Continue?-Gerät im WLAN gefunden.",card_preset_compact:"Kompakt",card_preset_story:"Story-Fokus",card_preset_completionist:"Komplett"});
-Object.assign(I18N["es"], {lan_scan_btn:"Buscar en Wi-Fi",lan_scan_none:"No se encontró ningún dispositivo Continue? compartiendo en Wi-Fi.",card_preset_compact:"Compacto",card_preset_story:"Enfoque historia",card_preset_completionist:"100%"});
-Object.assign(I18N["pt-br"], {lan_scan_btn:"Buscar no Wi-Fi",lan_scan_none:"Nenhum dispositivo Continue? compartilhando no Wi-Fi.",card_preset_compact:"Compacto",card_preset_story:"Foco na história",card_preset_completionist:"100%"});
-Object.assign(I18N["zh-cn"], {lan_scan_btn:"扫描局域网",lan_scan_none:"未在局域网中找到正在分享的 Continue? 设备。",card_preset_compact:"精简",card_preset_story:"剧情优先",card_preset_completionist:"全收集"});
+Object.assign(I18N["en"], {lan_scan_btn:"Find on Wi-Fi",lan_scan_none:"No device is sharing on this Wi-Fi.",card_preset_compact:"Compact",card_preset_story:"Story focus",card_preset_completionist:"Completionist"});
+Object.assign(I18N["ru"], {lan_scan_btn:"Найти в Wi-Fi",lan_scan_none:"В этой сети никто не раздаёт настройки.",card_preset_compact:"Компактный",card_preset_story:"Фокус на сюжете",card_preset_completionist:"На 100%"});
+Object.assign(I18N["uk"], {lan_scan_btn:"Знайти у Wi-Fi",lan_scan_none:"У цій мережі ніхто не роздає налаштування.",card_preset_compact:"Компактний",card_preset_story:"Фокус на сюжеті",card_preset_completionist:"На 100%"});
+Object.assign(I18N["de"], {lan_scan_btn:"Im WLAN suchen",lan_scan_none:"In diesem WLAN teilt gerade kein Gerät.",card_preset_compact:"Kompakt",card_preset_story:"Story-Fokus",card_preset_completionist:"Komplett"});
+Object.assign(I18N["es"], {lan_scan_btn:"Buscar en el Wi-Fi",lan_scan_none:"Ningún dispositivo comparte en este Wi-Fi.",card_preset_compact:"Compacto",card_preset_story:"Enfoque historia",card_preset_completionist:"100%"});
+Object.assign(I18N["pt-br"], {lan_scan_btn:"Procurar no Wi-Fi",lan_scan_none:"Nenhum dispositivo está compartilhando neste Wi-Fi.",card_preset_compact:"Compacto",card_preset_story:"Foco na história",card_preset_completionist:"100%"});
+Object.assign(I18N["zh-cn"], {lan_scan_btn:"在 Wi-Fi 中查找",lan_scan_none:"此 Wi-Fi 中没有设备正在分享。",card_preset_compact:"精简",card_preset_story:"剧情优先",card_preset_completionist:"全收集"});
 Object.assign(I18N["en"], {universal_next_achievement:"Next: {0}",universal_auto_controls:"Steam Input: {0}"});
 Object.assign(I18N["ru"], {universal_next_achievement:"Дальше: {0}",universal_auto_controls:"Steam Input: {0}"});
 Object.assign(I18N["uk"], {universal_next_achievement:"Далі: {0}",universal_auto_controls:"Steam Input: {0}"});
@@ -1167,27 +1118,27 @@ Object.assign(I18N["de"], {universal_next_achievement:"Als Nächstes: {0}",unive
 Object.assign(I18N["es"], {universal_next_achievement:"Siguiente: {0}",universal_auto_controls:"Steam Input: {0}"});
 Object.assign(I18N["pt-br"], {universal_next_achievement:"Próxima: {0}",universal_auto_controls:"Steam Input: {0}"});
 Object.assign(I18N["zh-cn"], {universal_next_achievement:"下一个：{0}",universal_auto_controls:"Steam Input：{0}"});
-Object.assign(I18N["en"], {trophy_alerts_title:"Trophies & Achievements (Non-Steam / Emulators)",trophy_toast_enabled:"In-game trophy alerts",trophy_sound_enabled:"Trophy unlock sound (Steam chime)",trophy_test_btn:"Test trophy alert",trophy_test_sent:"Test trophy alert sent",trophy_alerts_disabled_msg:"In-game trophy alerts are turned off",ra_toggle_label:"RetroAchievements (opt-in)",ra_user_label:"RetroAchievements username",ra_key_label:"RetroAchievements Web API key",ra_saved_msg:"RetroAchievements credentials saved",ra_err_msg:"Check username and API key"});
-Object.assign(I18N["ru"], {trophy_alerts_title:"Трофеи и достижения (Non-Steam / эмуляторы)",trophy_toast_enabled:"Уведомления о трофеях во время игры",trophy_sound_enabled:"Звук трофея (родной звук Steam)",trophy_test_btn:"Проверить уведомление",trophy_test_sent:"Тестовый трофей отправлен",trophy_alerts_disabled_msg:"Уведомления о трофеях выключены",ra_toggle_label:"RetroAchievements (по желанию)",ra_user_label:"Имя пользователя RetroAchievements",ra_key_label:"Web API ключ RetroAchievements",ra_saved_msg:"Ключ RetroAchievements сохранён",ra_err_msg:"Проверь логин и API-ключ"});
-Object.assign(I18N["uk"], {trophy_alerts_title:"Трофеї та досягнення (Non-Steam / емулятори)",trophy_toast_enabled:"Сповіщення про трофеї під час гри",trophy_sound_enabled:"Звук трофея (рідний звук Steam)",trophy_test_btn:"Перевірити сповіщення",trophy_test_sent:"Тестовий трофей надіслано",trophy_alerts_disabled_msg:"Сповіщення про трофеї вимкнено",ra_toggle_label:"RetroAchievements (за бажанням)",ra_user_label:"Ім'я користувача RetroAchievements",ra_key_label:"Web API ключ RetroAchievements",ra_saved_msg:"Ключ RetroAchievements збережено",ra_err_msg:"Перевір логін та API-ключ"});
-Object.assign(I18N["de"], {trophy_alerts_title:"Trophäen & Erfolge (Non-Steam / Emulatoren)",trophy_toast_enabled:"Trophäen-Hinweise im Spiel",trophy_sound_enabled:"Trophäen-Sound (Steam-Ton)",trophy_test_btn:"Hinweis testen",trophy_test_sent:"Test-Trophäe gesendet",trophy_alerts_disabled_msg:"Trophäen-Hinweise sind deaktiviert",ra_toggle_label:"RetroAchievements (Opt-in)",ra_user_label:"RetroAchievements-Benutzername",ra_key_label:"RetroAchievements-Web-API-Schlüssel",ra_saved_msg:"RetroAchievements-Daten gespeichert",ra_err_msg:"Benutzername und API-Schlüssel prüfen"});
-Object.assign(I18N["es"], {trophy_alerts_title:"Trofeos y logros (Non-Steam / emuladores)",trophy_toast_enabled:"Alertas de trofeos en juego",trophy_sound_enabled:"Sonido de trofeo (sonido de Steam)",trophy_test_btn:"Probar alerta",trophy_test_sent:"Alerta de prueba enviada",trophy_alerts_disabled_msg:"Las alertas de trofeos están desactivadas",ra_toggle_label:"RetroAchievements (opcional)",ra_user_label:"Usuario de RetroAchievements",ra_key_label:"Clave API web de RetroAchievements",ra_saved_msg:"Credenciales de RetroAchievements guardadas",ra_err_msg:"Comprueba el usuario y la clave API"});
-Object.assign(I18N["pt-br"], {trophy_alerts_title:"Troféus e conquistas (Non-Steam / emuladores)",trophy_toast_enabled:"Alertas de troféu no jogo",trophy_sound_enabled:"Som de troféu (som do Steam)",trophy_test_btn:"Testar alerta",trophy_test_sent:"Alerta de teste enviado",trophy_alerts_disabled_msg:"Alertas de troféu estão desativados",ra_toggle_label:"RetroAchievements (opcional)",ra_user_label:"Usuário do RetroAchievements",ra_key_label:"Chave API Web do RetroAchievements",ra_saved_msg:"Credenciais do RetroAchievements salvas",ra_err_msg:"Verifique usuário e chave API"});
-Object.assign(I18N["zh-cn"], {trophy_alerts_title:"奖杯与成就（非 Steam / 模拟器）",trophy_toast_enabled:"游戏内奖杯弹窗提醒",trophy_sound_enabled:"奖杯解锁提示音（Steam 原声）",trophy_test_btn:"测试奖杯提醒",trophy_test_sent:"已发送测试奖杯提醒",trophy_alerts_disabled_msg:"游戏内奖杯提醒已关闭",ra_toggle_label:"RetroAchievements（可选开启）",ra_user_label:"RetroAchievements 用户名",ra_key_label:"RetroAchievements Web API 密钥",ra_saved_msg:"RetroAchievements 凭据已保存",ra_err_msg:"请检查用户名和 API 密钥"});
-Object.assign(I18N["en"], {"scene_auto": "{0}: by time of day", "scene_import": "Import background pack (ZIP)", "scene_import_ok": "Background pack installed.", "scene_not_found": "Put continue-scene-….zip for this game in Downloads first.", "scene_damaged": "This background pack is damaged or not supported.", "scene_no_space": "Not enough free space for this background pack.", "scene_copying": "Still copying. The background will appear when it finishes.", "scene_remove": "Remove pack: {0}", "scene_remove_confirm": "Press again to remove: {0}", "scene_busy": "Close the video using this pack and try again.", "scene_change": "Change background"});
-Object.assign(I18N["ru"], {"scene_auto": "{0}: по времени суток", "scene_import": "Импортировать набор фонов (ZIP)", "scene_import_ok": "Набор фонов установлен.", "scene_not_found": "Сначала положите continue-scene-….zip для этой игры в «Загрузки».", "scene_damaged": "Набор фонов повреждён или не поддерживается.", "scene_no_space": "Не хватает свободного места для набора фонов.", "scene_copying": "Копирование ещё идёт. Фон появится, когда оно закончится.", "scene_remove": "Удалить набор: {0}", "scene_remove_confirm": "Нажмите ещё раз, чтобы удалить: {0}", "scene_busy": "Набор сейчас используется. Смените фон и повторите.", "scene_change": "Сменить фон"});
-Object.assign(I18N["uk"], {"scene_auto": "{0}: за часом доби", "scene_import": "Імпортувати набір фонів (ZIP)", "scene_import_ok": "Набір фонів установлено.", "scene_not_found": "Спочатку покладіть continue-scene-….zip для цієї гри в «Завантаження».", "scene_damaged": "Набір фонів пошкоджений або не підтримується.", "scene_no_space": "Не вистачає вільного місця для набору фонів.", "scene_copying": "Копіювання ще триває. Тло з’явиться, коли воно завершиться.", "scene_remove": "Видалити набір: {0}", "scene_remove_confirm": "Натисніть ще раз, щоб видалити: {0}", "scene_busy": "Набір зараз використовується. Змініть тло й повторіть.", "scene_change": "Змінити тло"});
+Object.assign(I18N["en"], {trophy_alerts_title:"Trophies in emulators and non-Steam games",trophy_toast_enabled:"In-game trophy alerts",trophy_sound_enabled:"Trophy unlock sound (Steam chime)",trophy_test_btn:"Test trophy alert",trophy_test_sent:"Test trophy alert sent",trophy_alerts_disabled_msg:"In-game trophy alerts are turned off",ra_toggle_label:"RetroAchievements",ra_user_label:"RetroAchievements username",ra_key_label:"RetroAchievements Web API key",ra_saved_msg:"RetroAchievements credentials saved",ra_err_msg:"Check username and API key"});
+Object.assign(I18N["ru"], {trophy_alerts_title:"Трофеи в эмуляторах и играх не из Steam",trophy_toast_enabled:"Уведомления о трофеях во время игры",trophy_sound_enabled:"Звук трофея (родной звук Steam)",trophy_test_btn:"Проверить уведомление",trophy_test_sent:"Тестовый трофей отправлен",trophy_alerts_disabled_msg:"Уведомления о трофеях выключены",ra_toggle_label:"RetroAchievements (по желанию)",ra_user_label:"Имя пользователя RetroAchievements",ra_key_label:"Web API ключ RetroAchievements",ra_saved_msg:"Ключ RetroAchievements сохранён",ra_err_msg:"Проверь логин и API-ключ"});
+Object.assign(I18N["uk"], {trophy_alerts_title:"Трофеї в емуляторах та іграх не зі Steam",trophy_toast_enabled:"Сповіщення про трофеї під час гри",trophy_sound_enabled:"Звук трофея (рідний звук Steam)",trophy_test_btn:"Перевірити сповіщення",trophy_test_sent:"Тестовий трофей надіслано",trophy_alerts_disabled_msg:"Сповіщення про трофеї вимкнено",ra_toggle_label:"RetroAchievements (за бажанням)",ra_user_label:"Ім'я користувача RetroAchievements",ra_key_label:"Web API ключ RetroAchievements",ra_saved_msg:"Ключ RetroAchievements збережено",ra_err_msg:"Перевір логін та API-ключ"});
+Object.assign(I18N["de"], {trophy_alerts_title:"Trophäen in Emulatoren und Nicht-Steam-Spielen",trophy_toast_enabled:"Trophäen-Hinweise im Spiel",trophy_sound_enabled:"Trophäen-Sound (Steam-Ton)",trophy_test_btn:"Hinweis testen",trophy_test_sent:"Test-Trophäe gesendet",trophy_alerts_disabled_msg:"Trophäen-Hinweise sind deaktiviert",ra_toggle_label:"RetroAchievements (Opt-in)",ra_user_label:"RetroAchievements-Benutzername",ra_key_label:"RetroAchievements-Web-API-Schlüssel",ra_saved_msg:"RetroAchievements-Daten gespeichert",ra_err_msg:"Benutzername und API-Schlüssel prüfen"});
+Object.assign(I18N["es"], {trophy_alerts_title:"Trofeos en emuladores y juegos ajenos a Steam",trophy_toast_enabled:"Alertas de trofeos en juego",trophy_sound_enabled:"Sonido de trofeo (sonido de Steam)",trophy_test_btn:"Probar alerta",trophy_test_sent:"Alerta de prueba enviada",trophy_alerts_disabled_msg:"Las alertas de trofeos están desactivadas",ra_toggle_label:"RetroAchievements (opcional)",ra_user_label:"Usuario de RetroAchievements",ra_key_label:"Clave API web de RetroAchievements",ra_saved_msg:"Credenciales de RetroAchievements guardadas",ra_err_msg:"Comprueba el usuario y la clave API"});
+Object.assign(I18N["pt-br"], {trophy_alerts_title:"Troféus em emuladores e jogos de fora do Steam",trophy_toast_enabled:"Alertas de troféu no jogo",trophy_sound_enabled:"Som de troféu (som do Steam)",trophy_test_btn:"Testar alerta",trophy_test_sent:"Alerta de teste enviado",trophy_alerts_disabled_msg:"Alertas de troféu estão desativados",ra_toggle_label:"RetroAchievements (opcional)",ra_user_label:"Usuário do RetroAchievements",ra_key_label:"Chave API Web do RetroAchievements",ra_saved_msg:"Credenciais do RetroAchievements salvas",ra_err_msg:"Verifique usuário e chave API"});
+Object.assign(I18N["zh-cn"], {trophy_alerts_title:"模拟器与非 Steam 游戏的奖杯",trophy_toast_enabled:"游戏内奖杯弹窗提醒",trophy_sound_enabled:"奖杯解锁提示音（Steam 原声）",trophy_test_btn:"测试奖杯提醒",trophy_test_sent:"已发送测试奖杯提醒",trophy_alerts_disabled_msg:"游戏内奖杯提醒已关闭",ra_toggle_label:"RetroAchievements（可选开启）",ra_user_label:"RetroAchievements 用户名",ra_key_label:"RetroAchievements Web API 密钥",ra_saved_msg:"RetroAchievements 凭据已保存",ra_err_msg:"请检查用户名和 API 密钥"});
+Object.assign(I18N["en"], {"scene_auto": "{0}: by time of day", "scene_import": "Import background pack (ZIP)", "scene_import_ok": "Background pack installed.", "scene_not_found": "Put continue-scene-….zip for this game in Downloads first.", "scene_damaged": "This background pack is damaged or not supported.", "scene_no_space": "Not enough free space for this background pack.", "scene_copying": "Still copying. The background will appear when it finishes.", "scene_remove": "Remove pack: {0}", "scene_remove_confirm": "Press again to remove: {0}", "scene_busy": "This pack is in use. Change the background and try again.", "scene_change": "Change background"});
+Object.assign(I18N["ru"], {"scene_auto": "{0}: по времени суток", "scene_import": "Импортировать набор фонов (ZIP)", "scene_import_ok": "Набор фонов установлен.", "scene_not_found": "Сначала положи continue-scene-….zip для этой игры в «Загрузки».", "scene_damaged": "Набор фонов повреждён или не поддерживается.", "scene_no_space": "Не хватает свободного места для набора фонов.", "scene_copying": "Копирование ещё идёт. Фон появится, когда оно закончится.", "scene_remove": "Удалить набор: {0}", "scene_remove_confirm": "Нажми ещё раз, чтобы удалить: {0}", "scene_busy": "Набор сейчас используется. Смени фон и повтори.", "scene_change": "Сменить фон"});
+Object.assign(I18N["uk"], {"scene_auto": "{0}: за часом доби", "scene_import": "Імпортувати набір фонів (ZIP)", "scene_import_ok": "Набір фонів установлено.", "scene_not_found": "Спершу поклади continue-scene-….zip для цієї гри в «Завантаження».", "scene_damaged": "Набір фонів пошкоджений або не підтримується.", "scene_no_space": "Не вистачає вільного місця для набору фонів.", "scene_copying": "Копіювання ще триває. Тло з’явиться, коли воно завершиться.", "scene_remove": "Видалити набір: {0}", "scene_remove_confirm": "Натисни ще раз, щоб видалити: {0}", "scene_busy": "Набір зараз використовується. Зміни тло й повтори.", "scene_change": "Змінити тло"});
 Object.assign(I18N["de"], {"scene_auto": "{0}: nach Tageszeit", "scene_import": "Hintergrundpaket importieren (ZIP)", "scene_import_ok": "Hintergrundpaket installiert.", "scene_not_found": "Lege zuerst continue-scene-….zip für dieses Spiel in „Downloads“ ab.", "scene_damaged": "Dieses Hintergrundpaket ist beschädigt oder wird nicht unterstützt.", "scene_no_space": "Nicht genug freier Speicher für dieses Hintergrundpaket.", "scene_copying": "Der Kopiervorgang läuft noch. Der Hintergrund erscheint danach.", "scene_remove": "Paket entfernen: {0}", "scene_remove_confirm": "Zum Entfernen erneut drücken: {0}", "scene_busy": "Das Paket wird gerade verwendet. Wechsle den Hintergrund und versuche es erneut.", "scene_change": "Hintergrund wechseln"});
-Object.assign(I18N["es"], {"scene_auto": "{0}: según la hora del día", "scene_import": "Importar paquete de fondos (ZIP)", "scene_import_ok": "Paquete de fondos instalado.", "scene_not_found": "Primero coloca continue-scene-….zip de este juego en Descargas.", "scene_damaged": "Este paquete de fondos está dañado o no es compatible.", "scene_no_space": "No hay espacio libre suficiente para este paquete de fondos.", "scene_copying": "La copia sigue en curso. El fondo aparecerá al terminar.", "scene_remove": "Eliminar paquete: {0}", "scene_remove_confirm": "Pulsa otra vez para eliminar: {0}", "scene_busy": "El paquete está en uso. Cambia el fondo e inténtalo de nuevo.", "scene_change": "Cambiar fondo"});
-Object.assign(I18N["pt-br"], {"scene_auto": "{0}: conforme a hora do dia", "scene_import": "Importar pacote de fundos (ZIP)", "scene_import_ok": "Pacote de fundos instalado.", "scene_not_found": "Primeiro coloque continue-scene-….zip deste jogo em Downloads.", "scene_damaged": "Este pacote de fundos está danificado ou não é compatível.", "scene_no_space": "Não há espaço livre suficiente para este pacote de fundos.", "scene_copying": "A cópia ainda está em andamento. O fundo aparecerá ao terminar.", "scene_remove": "Remover pacote: {0}", "scene_remove_confirm": "Pressione novamente para remover: {0}", "scene_busy": "O pacote está em uso. Troque o fundo e tente novamente.", "scene_change": "Trocar fundo"});
+Object.assign(I18N["es"], {"scene_auto": "{0}: según la hora del día", "scene_import": "Importar paquete de fondos (ZIP)", "scene_import_ok": "Paquete de fondos instalado.", "scene_not_found": "Primero pon continue-scene-….zip de este juego en Descargas.", "scene_damaged": "Este paquete de fondos está dañado o no es compatible.", "scene_no_space": "No hay espacio libre suficiente para este paquete de fondos.", "scene_copying": "La copia sigue en curso. El fondo aparecerá al terminar.", "scene_remove": "Eliminar paquete: {0}", "scene_remove_confirm": "Pulsa otra vez para eliminar: {0}", "scene_busy": "El paquete está en uso. Cambia el fondo e inténtalo de nuevo.", "scene_change": "Cambiar fondo"});
+Object.assign(I18N["pt-br"], {"scene_auto": "{0}: conforme a hora do dia", "scene_import": "Importar pacote de fundos (ZIP)", "scene_import_ok": "Pacote de fundos instalado.", "scene_not_found": "Primeiro coloque continue-scene-….zip deste jogo em Downloads.", "scene_damaged": "Este pacote de fundos está danificado ou não é compatível.", "scene_no_space": "Não há espaço livre suficiente para este pacote de fundos.", "scene_copying": "A cópia ainda está em andamento. O fundo aparecerá ao terminar.", "scene_remove": "Remover pacote: {0}", "scene_remove_confirm": "Pressione de novo para remover: {0}", "scene_busy": "O pacote está em uso. Troque o fundo e tente de novo.", "scene_change": "Trocar fundo"});
 Object.assign(I18N["zh-cn"], {"scene_auto": "{0}：随时间变化", "scene_import": "导入背景包（ZIP）", "scene_import_ok": "背景包已安装。", "scene_not_found": "请先将此游戏的 continue-scene-….zip 放入“下载”文件夹。", "scene_damaged": "此背景包已损坏或不受支持。", "scene_no_space": "可用空间不足，无法安装此背景包。", "scene_copying": "仍在复制，完成后会显示背景。", "scene_remove": "移除背景包：{0}", "scene_remove_confirm": "再按一次以移除：{0}", "scene_busy": "背景包正在使用，请更换背景后重试。", "scene_change": "更换背景"});
-Object.assign(I18N["en"], {non_steam_link_title:"Non-Steam & Emulator Link",non_steam_emu_label:"Emulator",non_steam_emu_auto:"Auto / Built-in reader",non_steam_emu_custom:"Custom Emulator",non_steam_custom_dirs_label:"Custom save folder (absolute path)",non_steam_custom_add_btn:"Add save folder",non_steam_custom_clear_btn:"Clear custom folders",non_steam_custom_dirs_empty:"No custom save folders configured",non_steam_custom_dirs_err:"Folder must exist and be an absolute path",non_steam_custom_dirs_limit:"Folder limit reached (max 16)",non_steam_custom_added_msg:"Save folder added",non_steam_custom_cleared_msg:"Custom save folders cleared",non_steam_tid_label:"TitleID / Serial (optional)",non_steam_ra_label:"RetroAchievements Game ID (optional)",non_steam_save_btn:"Save link",non_steam_clear_btn:"Clear link",non_steam_saved_msg:"Game link updated",non_steam_err_msg:"Check TitleID or Game ID",community_import_btn:"Import Community JSON Reader",community_import_ok:"Community reader installed!",community_import_none:"Place <appid>.json in Downloads first."});
-Object.assign(I18N["ru"], {non_steam_link_title:"Связь Non-Steam и эмулятора",non_steam_emu_label:"Эмулятор",non_steam_emu_auto:"Авто / встроенный читатель",non_steam_emu_custom:"Свой эмулятор",non_steam_custom_dirs_label:"Папка сохранений (абсолютный путь)",non_steam_custom_add_btn:"Добавить папку сейвов",non_steam_custom_clear_btn:"Очистить папки",non_steam_custom_dirs_empty:"Папки своего эмулятора не заданы",non_steam_custom_dirs_err:"Укажи абсолютный путь к существующей папке",non_steam_custom_dirs_limit:"Достигнут лимит папок (макс. 16)",non_steam_custom_added_msg:"Папка сохранений добавлена",non_steam_custom_cleared_msg:"Папки своего эмулятора очищены",non_steam_tid_label:"TitleID / код игры (опционально)",non_steam_ra_label:"RetroAchievements Game ID (опционально)",non_steam_save_btn:"Сохранить связь",non_steam_clear_btn:"Сбросить связь",non_steam_saved_msg:"Связь игры обновлена",non_steam_err_msg:"Проверь TitleID или Game ID",community_import_btn:"Импорт JSON-читателя сообщества",community_import_ok:"Читатель сообщества установлен!",community_import_none:"Сначала положи <appid>.json в «Загрузки»."});
-Object.assign(I18N["uk"], {non_steam_link_title:"Зв'язок Non-Steam та емулятора",non_steam_emu_label:"Емулятор",non_steam_emu_auto:"Авто / вбудований читач",non_steam_emu_custom:"Власний емулятор",non_steam_custom_dirs_label:"Тека збережень (абсолютний шлях)",non_steam_custom_add_btn:"Додати теку збережень",non_steam_custom_clear_btn:"Очистити теки",non_steam_custom_dirs_empty:"Теки власного емулятора не задані",non_steam_custom_dirs_err:"Вкажи абсолютний шлях до наявної теки",non_steam_custom_dirs_limit:"Досягнуто ліміту тек (макс. 16)",non_steam_custom_added_msg:"Теку збережень додано",non_steam_custom_cleared_msg:"Теки власного емулятора очищено",non_steam_tid_label:"TitleID / код гри (опційно)",non_steam_ra_label:"RetroAchievements Game ID (опційно)",non_steam_save_btn:"Зберегти зв'язок",non_steam_clear_btn:"Скинути зв'язок",non_steam_saved_msg:"Зв'язок гри оновлено",non_steam_err_msg:"Перевір TitleID або Game ID",community_import_btn:"Імпорт JSON-читача спільноти",community_import_ok:"Читача спільноти встановлено!",community_import_none:"Спочатку поклади <appid>.json у «Завантаження»."});
-Object.assign(I18N["de"], {non_steam_link_title:"Non-Steam- & Emulator-Verknüpfung",non_steam_emu_label:"Emulator",non_steam_emu_auto:"Auto / Eingebauter Reader",non_steam_emu_custom:"Eigener Emulator",non_steam_custom_dirs_label:"Speicherordner (absoluter Pfad)",non_steam_custom_add_btn:"Speicherordner hinzufügen",non_steam_custom_clear_btn:"Ordner löschen",non_steam_custom_dirs_empty:"Keine eigenen Speicherordner konfiguriert",non_steam_custom_dirs_err:"Ordner muss existieren (absoluter Pfad)",non_steam_custom_dirs_limit:"Ordnerlimit erreicht (max. 16)",non_steam_custom_added_msg:"Speicherordner hinzugefügt",non_steam_custom_cleared_msg:"Eigene Speicherordner gelöscht",non_steam_tid_label:"TitleID / Seriennummer (optional)",non_steam_ra_label:"RetroAchievements-Spiel-ID (optional)",non_steam_save_btn:"Verknüpfung speichern",non_steam_clear_btn:"Verknüpfung löschen",non_steam_saved_msg:"Spielverknüpfung aktualisiert",non_steam_err_msg:"TitleID oder Spiel-ID prüfen",community_import_btn:"Community-JSON-Reader importieren",community_import_ok:"Community-Reader installiert!",community_import_none:"Zuerst <appid>.json in Downloads ablegen."});
-Object.assign(I18N["es"], {non_steam_link_title:"Vínculo Non-Steam y emulador",non_steam_emu_label:"Emulador",non_steam_emu_auto:"Auto / lector integrado",non_steam_emu_custom:"Emulador personalizado",non_steam_custom_dirs_label:"Carpeta de guardados (ruta absoluta)",non_steam_custom_add_btn:"Añadir carpeta",non_steam_custom_clear_btn:"Limpiar carpetas",non_steam_custom_dirs_empty:"Sin carpetas personalizadas",non_steam_custom_dirs_err:"La carpeta debe existir y ser ruta absoluta",non_steam_custom_dirs_limit:"Límite de carpetas alcanzado (máx. 16)",non_steam_custom_added_msg:"Carpeta de guardados añadida",non_steam_custom_cleared_msg:"Carpetas personalizadas borradas",non_steam_tid_label:"TitleID / código (opcional)",non_steam_ra_label:"ID de juego RetroAchievements (opcional)",non_steam_save_btn:"Guardar vínculo",non_steam_clear_btn:"Borrar vínculo",non_steam_saved_msg:"Vínculo actualizado",non_steam_err_msg:"Comprueba el TitleID o Game ID",community_import_btn:"Importar lector JSON comunitario",community_import_ok:"¡Lector comunitario instalado!",community_import_none:"Coloca <appid>.json en Descargas primero."});
-Object.assign(I18N["pt-br"], {non_steam_link_title:"Vínculo Non-Steam e emulador",non_steam_emu_label:"Emulador",non_steam_emu_auto:"Auto / leitor integrado",non_steam_emu_custom:"Emulador personalizado",non_steam_custom_dirs_label:"Pasta de saves (caminho absoluto)",non_steam_custom_add_btn:"Adicionar pasta",non_steam_custom_clear_btn:"Limpar pastas",non_steam_custom_dirs_empty:"Nenhuma pasta personalizada",non_steam_custom_dirs_err:"A pasta precisa existir e ser caminho absoluto",non_steam_custom_dirs_limit:"Limite de pastas atingido (máx. 16)",non_steam_custom_added_msg:"Pasta de saves adicionada",non_steam_custom_cleared_msg:"Pastas personalizadas limpas",non_steam_tid_label:"TitleID / código (opcional)",non_steam_ra_label:"ID do jogo RetroAchievements (opcional)",non_steam_save_btn:"Salvar vínculo",non_steam_clear_btn:"Limpar vínculo",non_steam_saved_msg:"Vínculo atualizado",non_steam_err_msg:"Verifique o TitleID ou Game ID",community_import_btn:"Importar leitor JSON da comunidade",community_import_ok:"Leitor da comunidade instalado!",community_import_none:"Coloque <appid>.json em Downloads primeiro."});
-Object.assign(I18N["zh-cn"], {non_steam_link_title:"非 Steam 与模拟器关联",non_steam_emu_label:"模拟器",non_steam_emu_auto:"自动 / 内置解析器",non_steam_emu_custom:"自定义模拟器",non_steam_custom_dirs_label:"存档目录（绝对路径）",non_steam_custom_add_btn:"添加存档目录",non_steam_custom_clear_btn:"清空自定义目录",non_steam_custom_dirs_empty:"尚未配置自定义存档目录",non_steam_custom_dirs_err:"目录必须存在且为绝对路径",non_steam_custom_dirs_limit:"目录数量已达上限（最多 16 个）",non_steam_custom_added_msg:"存档目录已添加",non_steam_custom_cleared_msg:"已清空自定义存档目录",non_steam_tid_label:"TitleID / 编号（可选）",non_steam_ra_label:"RetroAchievements 游戏 ID（可选）",non_steam_save_btn:"保存关联",non_steam_clear_btn:"清除关联",non_steam_saved_msg:"游戏关联已更新",non_steam_err_msg:"请检查 TitleID 或游戏 ID",community_import_btn:"导入社区 JSON 解析器",community_import_ok:"社区解析器已安装！",community_import_none:"请先将 <appid>.json 放入下载目录。"});
+Object.assign(I18N["en"], {non_steam_link_title:"Non-Steam game or emulator",non_steam_emu_label:"Emulator",non_steam_emu_auto:"Automatic",non_steam_emu_custom:"Custom Emulator",non_steam_custom_dirs_label:"Custom save folder (absolute path)",non_steam_custom_add_btn:"Add save folder",non_steam_custom_clear_btn:"Clear custom folders",non_steam_custom_dirs_empty:"No custom save folders configured",non_steam_custom_dirs_err:"Folder must exist and be an absolute path",non_steam_custom_dirs_limit:"Folder limit reached (max 16)",non_steam_custom_added_msg:"Save folder added",non_steam_custom_cleared_msg:"Custom save folders cleared",non_steam_tid_label:"TitleID / Serial (optional)",non_steam_ra_label:"RetroAchievements Game ID (optional)",non_steam_save_btn:"Save link",non_steam_clear_btn:"Clear link",non_steam_saved_msg:"Game link updated",non_steam_err_msg:"Check TitleID or Game ID",community_import_btn:"Add a game description (JSON)",community_import_ok:"The game description is added.",community_import_none:"Place <appid>.json in Downloads first."});
+Object.assign(I18N["ru"], {non_steam_link_title:"Игра не из Steam или эмулятор",non_steam_emu_label:"Эмулятор",non_steam_emu_auto:"Автоматически",non_steam_emu_custom:"Свой эмулятор",non_steam_custom_dirs_label:"Папка сохранений (абсолютный путь)",non_steam_custom_add_btn:"Добавить папку сохранений",non_steam_custom_clear_btn:"Очистить папки",non_steam_custom_dirs_empty:"Папки своего эмулятора не заданы",non_steam_custom_dirs_err:"Укажи абсолютный путь к существующей папке",non_steam_custom_dirs_limit:"Достигнут лимит папок (макс. 16)",non_steam_custom_added_msg:"Папка сохранений добавлена",non_steam_custom_cleared_msg:"Папки своего эмулятора очищены",non_steam_tid_label:"TitleID / код игры (необязательно)",non_steam_ra_label:"RetroAchievements Game ID (необязательно)",non_steam_save_btn:"Сохранить связь",non_steam_clear_btn:"Сбросить связь",non_steam_saved_msg:"Связь игры обновлена",non_steam_err_msg:"Проверь TitleID или Game ID",community_import_btn:"Добавить описание игры (JSON)",community_import_ok:"Описание игры добавлено.",community_import_none:"Сначала положи <appid>.json в «Загрузки»."});
+Object.assign(I18N["uk"], {non_steam_link_title:"Гра не зі Steam або емулятор",non_steam_emu_label:"Емулятор",non_steam_emu_auto:"Автоматично",non_steam_emu_custom:"Власний емулятор",non_steam_custom_dirs_label:"Тека збережень (абсолютний шлях)",non_steam_custom_add_btn:"Додати теку збережень",non_steam_custom_clear_btn:"Очистити теки",non_steam_custom_dirs_empty:"Теки власного емулятора не задані",non_steam_custom_dirs_err:"Вкажи абсолютний шлях до наявної теки",non_steam_custom_dirs_limit:"Досягнуто ліміту тек (макс. 16)",non_steam_custom_added_msg:"Теку збережень додано",non_steam_custom_cleared_msg:"Теки власного емулятора очищено",non_steam_tid_label:"TitleID / код гри (необов'язково)",non_steam_ra_label:"RetroAchievements Game ID (необов'язково)",non_steam_save_btn:"Зберегти зв'язок",non_steam_clear_btn:"Скинути зв'язок",non_steam_saved_msg:"Зв'язок гри оновлено",non_steam_err_msg:"Перевір TitleID або Game ID",community_import_btn:"Додати опис гри (JSON)",community_import_ok:"Опис гри додано.",community_import_none:"Спочатку поклади <appid>.json у «Завантаження»."});
+Object.assign(I18N["de"], {non_steam_link_title:"Nicht-Steam-Spiel oder Emulator",non_steam_emu_label:"Emulator",non_steam_emu_auto:"Automatisch",non_steam_emu_custom:"Eigener Emulator",non_steam_custom_dirs_label:"Speicherordner (absoluter Pfad)",non_steam_custom_add_btn:"Speicherordner hinzufügen",non_steam_custom_clear_btn:"Ordner löschen",non_steam_custom_dirs_empty:"Keine eigenen Speicherordner konfiguriert",non_steam_custom_dirs_err:"Ordner muss existieren (absoluter Pfad)",non_steam_custom_dirs_limit:"Ordnerlimit erreicht (max. 16)",non_steam_custom_added_msg:"Speicherordner hinzugefügt",non_steam_custom_cleared_msg:"Eigene Speicherordner gelöscht",non_steam_tid_label:"TitleID / Seriennummer (optional)",non_steam_ra_label:"RetroAchievements-Spiel-ID (optional)",non_steam_save_btn:"Verknüpfung speichern",non_steam_clear_btn:"Verknüpfung löschen",non_steam_saved_msg:"Spielverknüpfung aktualisiert",non_steam_err_msg:"TitleID oder Spiel-ID prüfen",community_import_btn:"Spielbeschreibung hinzufügen (JSON)",community_import_ok:"Die Spielbeschreibung ist hinzugefügt.",community_import_none:"Zuerst <appid>.json in Downloads ablegen."});
+Object.assign(I18N["es"], {non_steam_link_title:"Juego ajeno a Steam o emulador",non_steam_emu_label:"Emulador",non_steam_emu_auto:"Automático",non_steam_emu_custom:"Emulador personalizado",non_steam_custom_dirs_label:"Carpeta de guardados (ruta absoluta)",non_steam_custom_add_btn:"Añadir carpeta",non_steam_custom_clear_btn:"Limpiar carpetas",non_steam_custom_dirs_empty:"Sin carpetas personalizadas",non_steam_custom_dirs_err:"La carpeta debe existir y ser ruta absoluta",non_steam_custom_dirs_limit:"Límite de carpetas alcanzado (máx. 16)",non_steam_custom_added_msg:"Carpeta de guardados añadida",non_steam_custom_cleared_msg:"Carpetas personalizadas borradas",non_steam_tid_label:"TitleID / código (opcional)",non_steam_ra_label:"ID de juego RetroAchievements (opcional)",non_steam_save_btn:"Guardar vínculo",non_steam_clear_btn:"Borrar vínculo",non_steam_saved_msg:"Vínculo actualizado",non_steam_err_msg:"Comprueba el TitleID o Game ID",community_import_btn:"Añadir la descripción de un juego (JSON)",community_import_ok:"Descripción del juego añadida.",community_import_none:"Coloca <appid>.json en Descargas primero."});
+Object.assign(I18N["pt-br"], {non_steam_link_title:"Jogo de fora do Steam ou emulador",non_steam_emu_label:"Emulador",non_steam_emu_auto:"Automático",non_steam_emu_custom:"Emulador personalizado",non_steam_custom_dirs_label:"Pasta de saves (caminho absoluto)",non_steam_custom_add_btn:"Adicionar pasta",non_steam_custom_clear_btn:"Limpar pastas",non_steam_custom_dirs_empty:"Nenhuma pasta personalizada",non_steam_custom_dirs_err:"A pasta precisa existir e ser caminho absoluto",non_steam_custom_dirs_limit:"Limite de pastas atingido (máx. 16)",non_steam_custom_added_msg:"Pasta de saves adicionada",non_steam_custom_cleared_msg:"Pastas personalizadas limpas",non_steam_tid_label:"TitleID / código (opcional)",non_steam_ra_label:"ID do jogo RetroAchievements (opcional)",non_steam_save_btn:"Salvar vínculo",non_steam_clear_btn:"Limpar vínculo",non_steam_saved_msg:"Vínculo atualizado",non_steam_err_msg:"Verifique o TitleID ou Game ID",community_import_btn:"Adicionar a descrição de um jogo (JSON)",community_import_ok:"Descrição do jogo adicionada.",community_import_none:"Coloque <appid>.json em Downloads primeiro."});
+Object.assign(I18N["zh-cn"], {non_steam_link_title:"非 Steam 游戏或模拟器",non_steam_emu_label:"模拟器",non_steam_emu_auto:"自动",non_steam_emu_custom:"自定义模拟器",non_steam_custom_dirs_label:"存档目录（绝对路径）",non_steam_custom_add_btn:"添加存档目录",non_steam_custom_clear_btn:"清空自定义目录",non_steam_custom_dirs_empty:"尚未配置自定义存档目录",non_steam_custom_dirs_err:"目录必须存在且为绝对路径",non_steam_custom_dirs_limit:"目录数量已达上限（最多 16 个）",non_steam_custom_added_msg:"存档目录已添加",non_steam_custom_cleared_msg:"已清空自定义存档目录",non_steam_tid_label:"TitleID / 编号（可选）",non_steam_ra_label:"RetroAchievements 游戏 ID（可选）",non_steam_save_btn:"保存关联",non_steam_clear_btn:"清除关联",non_steam_saved_msg:"游戏关联已更新",non_steam_err_msg:"请检查 TitleID 或游戏 ID",community_import_btn:"添加游戏描述（JSON）",community_import_ok:"游戏描述已添加。",community_import_none:"请先将 <appid>.json 放入下载目录。"});
 Object.assign(I18N["en"], {"catalog_title": "Games added by the community", "catalog_desc": "Cards for more games, described by other players. Continue? downloads one list from its GitHub page and checks it for changes once a week. Nothing about you is sent.", "catalog_checking": "Getting the list…", "catalog_state": "Games in the list: {0}. Checked: {1}.", "catalog_empty": "The list is empty so far.", "catalog_failed": "Could not get the list. Try again later.", "catalog_kept": "Could not check for changes. The saved list still works, games: {0}.", "catalog_now": "Check now", "community_by": "Support for this game comes from the community, author: {0}"});
 Object.assign(I18N["ru"], {"catalog_title": "Поддержка игр от сообщества", "catalog_desc": "Карточки для игр, которые описали другие игроки. Continue? скачивает один список со своей страницы на GitHub и раз в неделю проверяет, не изменился ли он. О тебе ничего не отправляется.", "catalog_checking": "Получаю список…", "catalog_state": "Игр в списке: {0}. Проверено {1}.", "catalog_empty": "В списке пока нет игр.", "catalog_failed": "Не удалось получить список. Попробуй позже.", "catalog_kept": "Не удалось проверить обновления. Работает сохранённый список, игр: {0}.", "catalog_now": "Проверить сейчас", "community_by": "Поддержка этой игры от сообщества, автор: {0}"});
 Object.assign(I18N["uk"], {"catalog_title": "Підтримка ігор від спільноти", "catalog_desc": "Картки для ігор, які описали інші гравці. Continue? завантажує один список зі своєї сторінки на GitHub і раз на тиждень перевіряє, чи він не змінився. Про тебе нічого не надсилається.", "catalog_checking": "Отримую список…", "catalog_state": "Ігор у списку: {0}. Перевірено {1}.", "catalog_empty": "У списку поки немає ігор.", "catalog_failed": "Не вдалося отримати список. Спробуй пізніше.", "catalog_kept": "Не вдалося перевірити оновлення. Працює збережений список, ігор: {0}.", "catalog_now": "Перевірити зараз", "community_by": "Підтримка цієї гри від спільноти, автор: {0}"});
@@ -1210,20 +1161,20 @@ Object.assign(I18N["es"], {fact_next_goal:"Siguiente logro",fact_recording:"Grab
 Object.assign(I18N["pt-br"], {fact_next_goal:"Próxima conquista",fact_recording:"Gravação"});
 Object.assign(I18N["zh-cn"], {fact_next_goal:"下一个成就",fact_recording:"游戏录制"});
 Object.assign(I18N["en"], {"clear_cache_done": "Cache cleared.", "clear_cache_busy": "Cache is busy. Try again shortly.", "clear_cache_failed": "Could not clear the cache. Try again.", "standalone_status_unknown": "Saves: unknown · Backgrounds: {1}", "standalone_status_partial": "Saves found so far: {0} · Backgrounds: {1}"});
-Object.assign(I18N["ru"], {"clear_cache_done": "Кэш очищен.", "clear_cache_busy": "Кэш занят. Попробуй чуть позже.", "clear_cache_failed": "Не удалось очистить кэш. Попробуй ещё раз.", "standalone_status_unknown": "Сохранения: пока неизвестно · Фоны: {1}", "standalone_status_partial": "Найдено сохранений пока: {0} · Фоны: {1}"});
+Object.assign(I18N["ru"], {"clear_cache_done": "Кеш очищен.", "clear_cache_busy": "Кеш занят. Попробуй чуть позже.", "clear_cache_failed": "Не удалось очистить кеш. Попробуй ещё раз.", "standalone_status_unknown": "Сохранения: пока неизвестно · Фоны: {1}", "standalone_status_partial": "Найдено сохранений пока: {0} · Фоны: {1}"});
 Object.assign(I18N["uk"], {"clear_cache_done": "Кеш очищено.", "clear_cache_busy": "Кеш зайнятий. Спробуй трохи пізніше.", "clear_cache_failed": "Не вдалося очистити кеш. Спробуй ще раз.", "standalone_status_unknown": "Збереження: поки невідомо · Фони: {1}", "standalone_status_partial": "Знайдено збережень поки що: {0} · Фони: {1}"});
 Object.assign(I18N["de"], {"clear_cache_done": "Cache geleert.", "clear_cache_busy": "Der Cache ist beschäftigt. Versuche es gleich noch einmal.", "clear_cache_failed": "Der Cache konnte nicht geleert werden. Versuche es erneut.", "standalone_status_unknown": "Spielstände: unbekannt · Hintergründe: {1}", "standalone_status_partial": "Bisher gefundene Spielstände: {0} · Hintergründe: {1}"});
 Object.assign(I18N["es"], {"clear_cache_done": "Caché borrada.", "clear_cache_busy": "La caché está ocupada. Inténtalo en un momento.", "clear_cache_failed": "No se pudo borrar la caché. Inténtalo de nuevo.", "standalone_status_unknown": "Guardados: aún sin comprobar · Fondos: {1}", "standalone_status_partial": "Guardados encontrados hasta ahora: {0} · Fondos: {1}"});
 Object.assign(I18N["pt-br"], {"clear_cache_done": "Cache limpo.", "clear_cache_busy": "O cache está ocupado. Tente novamente em instantes.", "clear_cache_failed": "Não foi possível limpar o cache. Tente novamente.", "standalone_status_unknown": "Saves: ainda desconhecidos · Fundos: {1}", "standalone_status_partial": "Saves encontrados até agora: {0} · Fundos: {1}"});
 Object.assign(I18N["zh-cn"], {"clear_cache_done": "缓存已清除。", "clear_cache_busy": "缓存正忙，请稍后重试。", "clear_cache_failed": "无法清除缓存，请重试。", "standalone_status_unknown": "存档：尚不确定 · 背景：{1}", "standalone_status_partial": "目前已找到存档：{0} · 背景：{1}"});
 // I18N_END
-Object.assign(I18N["en"], {"sh2_vital_fine":"Fine","sh2_vital_caution":"Caution","sh2_vital_danger":"Danger","sh2_vital_critical":"Critical","sh2_vital_unknown":"Unknown","sh2_condition_label":"Condition","sh2_dossier_label":"Survival Dossier","sh2_vitals_tab":"Vitals & Combat","sh2_pocket_tab":"Pocket & Archive","sh2_diff_unknown":"—","sh2_health_label":"Health","sh2_drinks_label":"Drinks","sh2_syringes_label":"Syringes","sh2_combat_diff_label":"Combat diff.","sh2_puzzle_diff_label":"Puzzle diff.","sh2_weapons_label":"Weapons","sh2_ammo_label":"Loose ammo","sh2_pocket_label":"Pocket","sh2_photos_label":"Polaroids","sh2_memos_label":"Memos","sh2_maps_label":"Maps","sh2_glimpses_label":"Glimpses","sh2_kills_label":"Kills","sh2_distance_label":"Distance"});
-Object.assign(I18N["ru"], {"sh2_vital_fine":"Норма","sh2_vital_caution":"Осторожно","sh2_vital_danger":"Опасно","sh2_vital_critical":"Критично","sh2_vital_unknown":"Неизвестно","sh2_condition_label":"Состояние","sh2_dossier_label":"Досье выжившего","sh2_vitals_tab":"Состояние и бой","sh2_pocket_tab":"Карманы и архив","sh2_diff_unknown":"—","sh2_health_label":"Здоровье","sh2_drinks_label":"Напитки","sh2_syringes_label":"Шприцы","sh2_combat_diff_label":"Боевой","sh2_puzzle_diff_label":"Загадки","sh2_weapons_label":"Оружие","sh2_ammo_label":"Патроны","sh2_pocket_label":"Карманы","sh2_photos_label":"Поляроиды","sh2_memos_label":"Записки","sh2_maps_label":"Карты","sh2_glimpses_label":"Отголоски прошлого","sh2_kills_label":"Убийства","sh2_distance_label":"Путь"});
-Object.assign(I18N["uk"], {"sh2_vital_fine":"Норма","sh2_vital_caution":"Обережно","sh2_vital_danger":"Небезпечно","sh2_vital_critical":"Критично","sh2_vital_unknown":"Невідомо","sh2_condition_label":"Стан","sh2_dossier_label":"Досьє вцілілого","sh2_vitals_tab":"Стан та бій","sh2_pocket_tab":"Кишені та архів","sh2_diff_unknown":"—","sh2_health_label":"Здоров'я","sh2_drinks_label":"Напої","sh2_syringes_label":"Шприци","sh2_combat_diff_label":"Бойовий","sh2_puzzle_diff_label":"Головоломки","sh2_weapons_label":"Зброя","sh2_ammo_label":"Набої","sh2_pocket_label":"Кишені","sh2_photos_label":"Поляроїди","sh2_memos_label":"Записки","sh2_maps_label":"Карти","sh2_glimpses_label":"Відлуння минулого","sh2_kills_label":"Вбивства","sh2_distance_label":"Шлях"});
-Object.assign(I18N["de"], {"sh2_vital_fine":"Gut","sh2_vital_caution":"Vorsicht","sh2_vital_danger":"Gefahr","sh2_vital_critical":"Kritisch","sh2_vital_unknown":"Unbekannt","sh2_condition_label":"Zustand","sh2_dossier_label":"Überlebens-Dossier","sh2_vitals_tab":"Zustand & Kampf","sh2_pocket_tab":"Tasche & Archiv","sh2_diff_unknown":"—","sh2_health_label":"Gesundheit","sh2_drinks_label":"Getränke","sh2_syringes_label":"Spritzen","sh2_combat_diff_label":"Kampf","sh2_puzzle_diff_label":"Rätsel","sh2_weapons_label":"Waffen","sh2_ammo_label":"Lose Munition","sh2_pocket_label":"Tasche","sh2_photos_label":"Polaroids","sh2_memos_label":"Notizen","sh2_maps_label":"Karten","sh2_glimpses_label":"Blicke","sh2_kills_label":"Kills","sh2_distance_label":"Strecke"});
-Object.assign(I18N["es"], {"sh2_vital_fine":"Bien","sh2_vital_caution":"Precaución","sh2_vital_danger":"Peligro","sh2_vital_critical":"Crítico","sh2_vital_unknown":"Desconocido","sh2_condition_label":"Estado","sh2_dossier_label":"Dossier de supervivencia","sh2_vitals_tab":"Estado y combate","sh2_pocket_tab":"Bolsillos y archivo","sh2_diff_unknown":"—","sh2_health_label":"Salud","sh2_drinks_label":"Bebidas","sh2_syringes_label":"Jeringas","sh2_combat_diff_label":"Combate","sh2_puzzle_diff_label":"Puzles","sh2_weapons_label":"Armas","sh2_ammo_label":"Munición suelta","sh2_pocket_label":"Bolsillos","sh2_photos_label":"Polaroids","sh2_memos_label":"Notas","sh2_maps_label":"Mapas","sh2_glimpses_label":"Destellos","sh2_kills_label":"Bajas","sh2_distance_label":"Distancia"});
-Object.assign(I18N["pt-br"], {"sh2_vital_fine":"Bem","sh2_vital_caution":"Cuidado","sh2_vital_danger":"Perigo","sh2_vital_critical":"Crítico","sh2_vital_unknown":"Desconhecido","sh2_condition_label":"Estado","sh2_dossier_label":"Dossiê de sobrevivência","sh2_vitals_tab":"Vitalidade e combate","sh2_pocket_tab":"Bolsos e arquivo","sh2_diff_unknown":"—","sh2_health_label":"Saúde","sh2_drinks_label":"Bebidas","sh2_syringes_label":"Seringas","sh2_combat_diff_label":"Combate","sh2_puzzle_diff_label":"Puzzles","sh2_weapons_label":"Armas","sh2_ammo_label":"Munição solta","sh2_pocket_label":"Bolsos","sh2_photos_label":"Polaroids","sh2_memos_label":"Notas","sh2_maps_label":"Mapas","sh2_glimpses_label":"Vislumbres","sh2_kills_label":"Abates","sh2_distance_label":"Distância"});
-Object.assign(I18N["zh-cn"], {"sh2_vital_fine":"良好","sh2_vital_caution":"注意","sh2_vital_danger":"危险","sh2_vital_critical":"危急","sh2_vital_unknown":"未知","sh2_condition_label":"状态","sh2_dossier_label":"生存档案","sh2_vitals_tab":"生命值与战斗","sh2_pocket_tab":"物品与档案","sh2_diff_unknown":"—","sh2_health_label":"生命","sh2_drinks_label":"饮品","sh2_syringes_label":"注射器","sh2_combat_diff_label":"战斗难度","sh2_puzzle_diff_label":"谜题难度","sh2_weapons_label":"武器","sh2_ammo_label":"散弹药","sh2_pocket_label":"物品栏","sh2_photos_label":"宝丽来","sh2_memos_label":"备忘录","sh2_maps_label":"地图","sh2_glimpses_label":"记忆闪回","sh2_kills_label":"击杀","sh2_distance_label":"路程"});
+Object.assign(I18N["en"], {"sh2_vital_fine":"Fine","sh2_vital_caution":"Caution","sh2_vital_danger":"Danger","sh2_vital_critical":"Critical","sh2_vital_unknown":"Unknown","sh2_condition_label":"Condition","sh2_dossier_label":"Survival Dossier","sh2_vitals_tab":"Vitals & Combat","sh2_pocket_tab":"Pocket & Archive","sh2_drinks_label":"Drinks","sh2_syringes_label":"Syringes","sh2_combat_diff_label":"Combat diff.","sh2_puzzle_diff_label":"Puzzle diff.","sh2_weapons_label":"Weapons","sh2_ammo_label":"Loose ammo","sh2_pocket_label":"Pocket","sh2_photos_label":"Polaroids","sh2_memos_label":"Memos","sh2_maps_label":"Maps","sh2_glimpses_label":"Glimpses","sh2_kills_label":"Kills","sh2_distance_label":"Distance"});
+Object.assign(I18N["ru"], {"sh2_vital_fine":"Норма","sh2_vital_caution":"Осторожно","sh2_vital_danger":"Опасно","sh2_vital_critical":"Критично","sh2_vital_unknown":"Неизвестно","sh2_condition_label":"Состояние","sh2_dossier_label":"Досье выжившего","sh2_vitals_tab":"Состояние и бой","sh2_pocket_tab":"Карманы и архив","sh2_drinks_label":"Напитки","sh2_syringes_label":"Шприцы","sh2_combat_diff_label":"Боевой","sh2_puzzle_diff_label":"Загадки","sh2_weapons_label":"Оружие","sh2_ammo_label":"Патроны","sh2_pocket_label":"Карманы","sh2_photos_label":"Поляроиды","sh2_memos_label":"Записки","sh2_maps_label":"Карты","sh2_glimpses_label":"Отголоски прошлого","sh2_kills_label":"Убийства","sh2_distance_label":"Путь"});
+Object.assign(I18N["uk"], {"sh2_vital_fine":"Норма","sh2_vital_caution":"Обережно","sh2_vital_danger":"Небезпечно","sh2_vital_critical":"Критично","sh2_vital_unknown":"Невідомо","sh2_condition_label":"Стан","sh2_dossier_label":"Досьє вцілілого","sh2_vitals_tab":"Стан та бій","sh2_pocket_tab":"Кишені та архів","sh2_drinks_label":"Напої","sh2_syringes_label":"Шприци","sh2_combat_diff_label":"Бойовий","sh2_puzzle_diff_label":"Головоломки","sh2_weapons_label":"Зброя","sh2_ammo_label":"Набої","sh2_pocket_label":"Кишені","sh2_photos_label":"Поляроїди","sh2_memos_label":"Записки","sh2_maps_label":"Карти","sh2_glimpses_label":"Відлуння минулого","sh2_kills_label":"Вбивства","sh2_distance_label":"Шлях"});
+Object.assign(I18N["de"], {"sh2_vital_fine":"Gut","sh2_vital_caution":"Vorsicht","sh2_vital_danger":"Gefahr","sh2_vital_critical":"Kritisch","sh2_vital_unknown":"Unbekannt","sh2_condition_label":"Zustand","sh2_dossier_label":"Überlebens-Dossier","sh2_vitals_tab":"Zustand & Kampf","sh2_pocket_tab":"Tasche & Archiv","sh2_drinks_label":"Getränke","sh2_syringes_label":"Spritzen","sh2_combat_diff_label":"Kampf","sh2_puzzle_diff_label":"Rätsel","sh2_weapons_label":"Waffen","sh2_ammo_label":"Lose Munition","sh2_pocket_label":"Tasche","sh2_photos_label":"Polaroids","sh2_memos_label":"Notizen","sh2_maps_label":"Karten","sh2_glimpses_label":"Blicke","sh2_kills_label":"Kills","sh2_distance_label":"Strecke"});
+Object.assign(I18N["es"], {"sh2_vital_fine":"Bien","sh2_vital_caution":"Precaución","sh2_vital_danger":"Peligro","sh2_vital_critical":"Crítico","sh2_vital_unknown":"Desconocido","sh2_condition_label":"Estado","sh2_dossier_label":"Dossier de supervivencia","sh2_vitals_tab":"Estado y combate","sh2_pocket_tab":"Bolsillos y archivo","sh2_drinks_label":"Bebidas","sh2_syringes_label":"Jeringas","sh2_combat_diff_label":"Combate","sh2_puzzle_diff_label":"Puzles","sh2_weapons_label":"Armas","sh2_ammo_label":"Munición suelta","sh2_pocket_label":"Bolsillos","sh2_photos_label":"Polaroids","sh2_memos_label":"Notas","sh2_maps_label":"Mapas","sh2_glimpses_label":"Destellos","sh2_kills_label":"Bajas","sh2_distance_label":"Distancia"});
+Object.assign(I18N["pt-br"], {"sh2_vital_fine":"Bem","sh2_vital_caution":"Cuidado","sh2_vital_danger":"Perigo","sh2_vital_critical":"Crítico","sh2_vital_unknown":"Desconhecido","sh2_condition_label":"Estado","sh2_dossier_label":"Dossiê de sobrevivência","sh2_vitals_tab":"Vitalidade e combate","sh2_pocket_tab":"Bolsos e arquivo","sh2_drinks_label":"Bebidas","sh2_syringes_label":"Seringas","sh2_combat_diff_label":"Combate","sh2_puzzle_diff_label":"Puzzles","sh2_weapons_label":"Armas","sh2_ammo_label":"Munição solta","sh2_pocket_label":"Bolsos","sh2_photos_label":"Polaroids","sh2_memos_label":"Notas","sh2_maps_label":"Mapas","sh2_glimpses_label":"Vislumbres","sh2_kills_label":"Abates","sh2_distance_label":"Distância"});
+Object.assign(I18N["zh-cn"], {"sh2_vital_fine":"良好","sh2_vital_caution":"注意","sh2_vital_danger":"危险","sh2_vital_critical":"危急","sh2_vital_unknown":"未知","sh2_condition_label":"状态","sh2_dossier_label":"生存档案","sh2_vitals_tab":"生命值与战斗","sh2_pocket_tab":"物品与档案","sh2_drinks_label":"饮品","sh2_syringes_label":"注射器","sh2_combat_diff_label":"战斗难度","sh2_puzzle_diff_label":"谜题难度","sh2_weapons_label":"武器","sh2_ammo_label":"散弹药","sh2_pocket_label":"物品栏","sh2_photos_label":"宝丽来","sh2_memos_label":"备忘录","sh2_maps_label":"地图","sh2_glimpses_label":"记忆闪回","sh2_kills_label":"击杀","sh2_distance_label":"路程"});
 
 // Initialize in the shared body: the PC bundler drops only the Decky wrapper.
 const languageListeners = new Set();
@@ -1242,18 +1193,18 @@ async function localizedCall(...args) { await languageReady; return call(...args
 let pluginSettings = {};
 Object.assign(I18N["en"], {"group_look": "Interface", "group_backgrounds": "Live backgrounds", "group_help": "Profile and help"});
 Object.assign(I18N["ru"], {"group_look": "Интерфейс", "group_backgrounds": "Живые фоны", "group_help": "Профиль и помощь"});
-Object.assign(I18N["uk"], {"group_look": "Інтерфейс", "group_backgrounds": "Живі фони", "group_help": "Профіль і допомога"});
+Object.assign(I18N["uk"], {"group_look": "Інтерфейс", "group_backgrounds": "Живе тло", "group_help": "Профіль і допомога"});
 Object.assign(I18N["de"], {"group_look": "Oberfläche", "group_backgrounds": "Live-Hintergründe", "group_help": "Profil und Hilfe"});
 Object.assign(I18N["es"], {"group_look": "Interfaz", "group_backgrounds": "Fondos animados", "group_help": "Perfil y ayuda"});
 Object.assign(I18N["pt-br"], {"group_look": "Interface", "group_backgrounds": "Fundos animados", "group_help": "Perfil e ajuda"});
 Object.assign(I18N["zh-cn"], {"group_look": "界面", "group_backgrounds": "动态背景", "group_help": "配置与帮助"});
-Object.assign(I18N["en"], {"card_layout_title": "Customize card fields", "card_layout_reset": "Reset card fields", "card_layout_show": "Show", "card_layout_up": "Move up", "card_layout_down": "Move down", "card_layout_label": "Label", "card_layout_value": "Value", "card_layout_add": "Add custom chip", "card_layout_remove": "Remove", "card_layout_save": "Save", "card_layout_error": "Could not save card fields. Try again.", "card_layout_place": "Where you left off", "card_layout_objective": "Objective", "card_layout_achievements": "Achievements", "card_layout_note": "Resume note & controls", "card_layout_screenshot": "Last screenshot", "hide_duplicate_playtime": "Hide duplicate save playtime", "max_visible_facts": "Max visible facts", "card_layout_all": "All"});
-Object.assign(I18N["ru"], {"card_layout_title": "Поля на карточке", "card_layout_reset": "Сбросить поля карточки", "card_layout_show": "Показывать", "card_layout_up": "Вверх", "card_layout_down": "Вниз", "card_layout_label": "Название", "card_layout_value": "Значение", "card_layout_add": "Добавить своё поле", "card_layout_remove": "Удалить", "card_layout_save": "Сохранить", "card_layout_error": "Не удалось сохранить поля. Повтори попытку.", "card_layout_place": "Где ты остановился", "card_layout_objective": "Цель", "card_layout_achievements": "Достижения", "card_layout_note": "Заметка и управление", "card_layout_screenshot": "Последний скриншот", "hide_duplicate_playtime": "Скрыть повтор времени из сохранения", "max_visible_facts": "Максимум полей", "card_layout_all": "Все"});
-Object.assign(I18N["uk"], {"card_layout_title": "Поля на картці", "card_layout_reset": "Скинути поля картки", "card_layout_show": "Показувати", "card_layout_up": "Вгору", "card_layout_down": "Вниз", "card_layout_label": "Назва", "card_layout_value": "Значення", "card_layout_add": "Додати власне поле", "card_layout_remove": "Видалити", "card_layout_save": "Зберегти", "card_layout_error": "Не вдалося зберегти поля. Спробуй ще раз.", "card_layout_place": "Де ти зупинився", "card_layout_objective": "Мета", "card_layout_achievements": "Досягнення", "card_layout_note": "Нотатка та керування", "card_layout_screenshot": "Останній знімок екрана", "hide_duplicate_playtime": "Приховати повтор часу зі збереження", "max_visible_facts": "Максимум полів", "card_layout_all": "Усі"});
-Object.assign(I18N["de"], {"card_layout_title": "Kartenfelder anpassen", "card_layout_reset": "Kartenfelder zurücksetzen", "card_layout_show": "Anzeigen", "card_layout_up": "Nach oben", "card_layout_down": "Nach unten", "card_layout_label": "Bezeichnung", "card_layout_value": "Wert", "card_layout_add": "Eigenes Feld hinzufügen", "card_layout_remove": "Entfernen", "card_layout_save": "Speichern", "card_layout_error": "Kartenfelder konnten nicht gespeichert werden. Erneut versuchen.", "card_layout_place": "Letzter Spielstand", "card_layout_objective": "Ziel", "card_layout_achievements": "Erfolge", "card_layout_note": "Notiz und Steuerung", "card_layout_screenshot": "Letzter Screenshot", "hide_duplicate_playtime": "Doppelte Spielzeit aus Spielstand ausblenden", "max_visible_facts": "Maximale Feldanzahl", "card_layout_all": "Alle"});
-Object.assign(I18N["es"], {"card_layout_title": "Personalizar campos de tarjeta", "card_layout_reset": "Restablecer campos", "card_layout_show": "Mostrar", "card_layout_up": "Subir", "card_layout_down": "Bajar", "card_layout_label": "Etiqueta", "card_layout_value": "Valor", "card_layout_add": "Añadir campo propio", "card_layout_remove": "Eliminar", "card_layout_save": "Guardar", "card_layout_error": "No se pudieron guardar los campos. Inténtalo de nuevo.", "card_layout_place": "Donde lo dejaste", "card_layout_objective": "Objetivo", "card_layout_achievements": "Logros", "card_layout_note": "Nota y controles", "card_layout_screenshot": "Última captura", "hide_duplicate_playtime": "Ocultar tiempo duplicado del guardado", "max_visible_facts": "Máximo de campos visibles", "card_layout_all": "Todos"});
-Object.assign(I18N["pt-br"], {"card_layout_title": "Personalizar campos do cartão", "card_layout_reset": "Redefinir campos", "card_layout_show": "Mostrar", "card_layout_up": "Mover para cima", "card_layout_down": "Mover para baixo", "card_layout_label": "Rótulo", "card_layout_value": "Valor", "card_layout_add": "Adicionar campo próprio", "card_layout_remove": "Remover", "card_layout_save": "Salvar", "card_layout_error": "Não foi possível salvar os campos. Tente novamente.", "card_layout_place": "Onde você parou", "card_layout_objective": "Objetivo", "card_layout_achievements": "Conquistas", "card_layout_note": "Nota e controles", "card_layout_screenshot": "Última captura", "hide_duplicate_playtime": "Ocultar tempo duplicado do save", "max_visible_facts": "Máximo de campos visíveis", "card_layout_all": "Todos"});
-Object.assign(I18N["zh-cn"], {"card_layout_title": "自定义卡片字段", "card_layout_reset": "重置卡片字段", "card_layout_show": "显示", "card_layout_up": "上移", "card_layout_down": "下移", "card_layout_label": "标签", "card_layout_value": "数值", "card_layout_add": "添加自定义字段", "card_layout_remove": "移除", "card_layout_save": "保存", "card_layout_error": "无法保存字段，请重试。", "card_layout_place": "上次游玩位置", "card_layout_objective": "目标", "card_layout_achievements": "成就", "card_layout_note": "继续游戏备注与操作", "card_layout_screenshot": "最新截图", "hide_duplicate_playtime": "隐藏存档中重复的游玩时间", "max_visible_facts": "最多显示字段数", "card_layout_all": "全部"});
+Object.assign(I18N["en"], {"card_layout_title": "Customize card fields", "card_layout_reset": "Reset card fields", "card_layout_show": "Show", "card_layout_up": "Move up", "card_layout_down": "Move down", "card_layout_label": "Label", "card_layout_value": "Value", "card_layout_add": "Add your own field", "card_layout_remove": "Remove", "card_layout_save": "Save", "card_layout_error": "Could not save card fields. Try again.", "card_layout_place": "Where you left off", "card_layout_objective": "Objective", "card_layout_achievements": "Achievements", "card_layout_note": "Resume note & controls", "card_layout_screenshot": "Last screenshot", "hide_duplicate_playtime": "Don't show play time twice", "max_visible_facts": "How many fields to show", "card_layout_all": "All"});
+Object.assign(I18N["ru"], {"card_layout_title": "Поля на карточке", "card_layout_reset": "Сбросить поля карточки", "card_layout_show": "Показывать", "card_layout_up": "Вверх", "card_layout_down": "Вниз", "card_layout_label": "Название", "card_layout_value": "Значение", "card_layout_add": "Добавить своё поле", "card_layout_remove": "Удалить", "card_layout_save": "Сохранить", "card_layout_error": "Не удалось сохранить поля. Повтори попытку.", "card_layout_place": "Где вы остановились", "card_layout_objective": "Цель", "card_layout_achievements": "Достижения", "card_layout_note": "Заметка и управление", "card_layout_screenshot": "Последний скриншот", "hide_duplicate_playtime": "Не показывать время в игре дважды", "max_visible_facts": "Сколько полей показывать", "card_layout_all": "Все"});
+Object.assign(I18N["uk"], {"card_layout_title": "Поля на картці", "card_layout_reset": "Скинути поля картки", "card_layout_show": "Показувати", "card_layout_up": "Вгору", "card_layout_down": "Вниз", "card_layout_label": "Назва", "card_layout_value": "Значення", "card_layout_add": "Додати власне поле", "card_layout_remove": "Видалити", "card_layout_save": "Зберегти", "card_layout_error": "Не вдалося зберегти поля. Спробуй ще раз.", "card_layout_place": "Де ви зупинилися", "card_layout_objective": "Мета", "card_layout_achievements": "Досягнення", "card_layout_note": "Нотатка та керування", "card_layout_screenshot": "Останній знімок екрана", "hide_duplicate_playtime": "Не показувати час у грі двічі", "max_visible_facts": "Скільки полів показувати", "card_layout_all": "Усі"});
+Object.assign(I18N["de"], {"card_layout_title": "Kartenfelder anpassen", "card_layout_reset": "Kartenfelder zurücksetzen", "card_layout_show": "Anzeigen", "card_layout_up": "Nach oben", "card_layout_down": "Nach unten", "card_layout_label": "Bezeichnung", "card_layout_value": "Wert", "card_layout_add": "Eigenes Feld hinzufügen", "card_layout_remove": "Entfernen", "card_layout_save": "Speichern", "card_layout_error": "Kartenfelder konnten nicht gespeichert werden. Erneut versuchen.", "card_layout_place": "Wo du aufgehört hast", "card_layout_objective": "Ziel", "card_layout_achievements": "Erfolge", "card_layout_note": "Notiz und Steuerung", "card_layout_screenshot": "Letzter Screenshot", "hide_duplicate_playtime": "Spielzeit nicht doppelt anzeigen", "max_visible_facts": "Wie viele Felder anzeigen", "card_layout_all": "Alle"});
+Object.assign(I18N["es"], {"card_layout_title": "Personalizar campos de tarjeta", "card_layout_reset": "Restablecer campos", "card_layout_show": "Mostrar", "card_layout_up": "Subir", "card_layout_down": "Bajar", "card_layout_label": "Etiqueta", "card_layout_value": "Valor", "card_layout_add": "Añadir campo propio", "card_layout_remove": "Eliminar", "card_layout_save": "Guardar", "card_layout_error": "No se pudieron guardar los campos. Inténtalo de nuevo.", "card_layout_place": "Donde lo dejaste", "card_layout_objective": "Objetivo", "card_layout_achievements": "Logros", "card_layout_note": "Nota y controles", "card_layout_screenshot": "Última captura", "hide_duplicate_playtime": "No mostrar el tiempo de juego dos veces", "max_visible_facts": "Cuántos campos mostrar", "card_layout_all": "Todos"});
+Object.assign(I18N["pt-br"], {"card_layout_title": "Personalizar campos do cartão", "card_layout_reset": "Redefinir campos", "card_layout_show": "Mostrar", "card_layout_up": "Mover para cima", "card_layout_down": "Mover para baixo", "card_layout_label": "Rótulo", "card_layout_value": "Valor", "card_layout_add": "Adicionar campo próprio", "card_layout_remove": "Remover", "card_layout_save": "Salvar", "card_layout_error": "Não foi possível salvar os campos. Tente novamente.", "card_layout_place": "Onde você parou", "card_layout_objective": "Objetivo", "card_layout_achievements": "Conquistas", "card_layout_note": "Nota e controles", "card_layout_screenshot": "Última captura", "hide_duplicate_playtime": "Não mostrar o tempo de jogo duas vezes", "max_visible_facts": "Quantos campos mostrar", "card_layout_all": "Todos"});
+Object.assign(I18N["zh-cn"], {"card_layout_title": "自定义卡片字段", "card_layout_reset": "重置卡片字段", "card_layout_show": "显示", "card_layout_up": "上移", "card_layout_down": "下移", "card_layout_label": "标签", "card_layout_value": "数值", "card_layout_add": "添加自定义字段", "card_layout_remove": "移除", "card_layout_save": "保存", "card_layout_error": "无法保存字段，请重试。", "card_layout_place": "上次游玩位置", "card_layout_objective": "目标", "card_layout_achievements": "成就", "card_layout_note": "继续游戏备注与操作", "card_layout_screenshot": "最新截图", "hide_duplicate_playtime": "不重复显示游戏时间", "max_visible_facts": "显示多少个字段", "card_layout_all": "全部"});
 function continueMusicAllowed(settings) {
   const provider = settings?.music_provider || (settings?.standalone ? "auto" : "continue");
   const present = (window.DeckyPluginLoader?.plugins || []).some(p => p?.name === "Game Theme Music" || p?.name === "SDH-GameThemeMusic");
@@ -1697,7 +1648,7 @@ const CSS = (accent, hideSteamLogo) => `
 .gh-factbar:has(.gh-ic-fav){column-gap:24px}
 .gh-factbar:has(.gh-ic-fav) .gh-fact:not(.gh-rowstart)::before{left:calc(var(--gh-cg-half,12px) * -1)!important}
 .gh-ic-zero img,.gh-ic-zero .gh-ic-v{opacity:.45}
-.gh-ic-full .gh-ic-v{color:#e6c98a}
+.gh-ic-full .gh-ic-v,.gh-fv.gh-full{color:#e6c98a}
 .gh-factbar:has(.gh-ic-fav) .gh-fl{font-family:"Motiva Sans",Arial,sans-serif!important;font-weight:700!important}
 
 .gh-fact img.gh-icon-own{width:34px;height:34px;flex:none;object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.8))}
@@ -2611,6 +2562,8 @@ function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
   const validAid = Number.isInteger(aid) && aid > 0;
   const isNonSteam = validAid && aid >= 2147483648;
   const [open, setOpen] = useState(isNonSteam);
+  // A Steam game that Continue? already reads needs neither a description file nor a link to an emulator.
+  const [needed, setNeeded] = useState(isNonSteam);
   const [emu, setEmu] = useState("");
   const [tid, setTid] = useState("");
   const [raId, setRaId] = useState("");
@@ -2625,20 +2578,22 @@ function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
     let cancelled = false;
-    setOpen(isNonSteam);
+    setOpen(isNonSteam); setNeeded(isNonSteam);
     savedLinkRef.current = {};
     setEmu(""); setTid(""); setRaId("");
     setStatus(""); setIsErr(false);
     if (!validAid) return;
     call("get_non_steam_link", aid, String(name || "")).then(r => {
-      if (cancelled || !mounted.current || !r?.ok) return;
+      if (cancelled || !mounted.current) return;
+      setNeeded(isNonSteam || (!r?.built_in && !r?.sfw_suppressed));
+      if (!r?.ok) return;
       const lnk = r.link || {};
       const res = r.resolved || {};
       savedLinkRef.current = { ...lnk };
       setEmu(String(lnk.emulator || res.emulator || ""));
       setTid(String(lnk.title_id || res.title_id || ""));
       setRaId(lnk.ra_game_id ? String(lnk.ra_game_id) : "");
-    }).catch(() => {});
+    }).catch(() => { if (!cancelled && mounted.current) setNeeded(true); });
     return () => { cancelled = true; };
   }, [aid, isNonSteam, name, validAid]);
   useEffect(() => {
@@ -2662,7 +2617,7 @@ function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [open, emu]);
-  if (!validAid) return null;
+  if (!validAid || !needed) return null;
   const emuOpts = NON_STEAM_EMU_OPTIONS.map(o => ({ data: o.data, label: o.label || t(o.labelKey) }));
   const isValidTid = s => !s || (/^[A-Za-z0-9][A-Za-z0-9_-]{2,31}$/.test(s) && s.replace(/[-_]+/g, "").length >= 4);
   const isValidRa = s => !s || /^[1-9][0-9]{0,7}$/.test(s);
@@ -2782,10 +2737,10 @@ function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
     disabled: busy, autoComplete: "off", spellCheck: false,
     onChange: e => setVal(typeof e === "string" ? e : e?.target?.value || ""),
   });
-  return h("div", { className: "gh-nonsteam-controls", style: { padding: pcStyle ? "10px 0" : "4px 0" } },
+  return h(DFL.PanelSectionRow, null, h("div", { className: "gh-nonsteam-controls", style: { padding: pcStyle ? "10px 0" : "4px 0" } },
     author ? h("div", { style: { fontSize: "12px", lineHeight: "1.4", marginBottom: "6px", color: "#b8c2cc" } }, t("community_by", author)) : null,
     h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: importReader }, t("community_import_btn")),
-    h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: () => setOpen(o => !o) }, t("non_steam_link_title")),
+    h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: () => setOpen(o => !o) }, t("non_steam_link_title") + (open ? " \u25b4" : " \u25be")),
     open ? h("div", { style: { marginTop: "6px" } },
       h(DFL.DropdownItem, { label: t("non_steam_emu_label"), rgOptions: emuOpts, selectedOption: emu, disabled: busy,
         onChange: o => setEmu(String(o?.data ?? "")) }),
@@ -2799,7 +2754,7 @@ function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
       field(t("non_steam_ra_label"), raId, setRaId, 12),
       h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: saveLink }, t("non_steam_save_btn")),
       h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: clearLink }, t("non_steam_clear_btn"))) : null,
-    status ? h("div", { role: isErr ? "alert" : "status", style: { fontSize: "12px", marginTop: "6px", color: isErr ? "#f0a890" : "#b8d0e8" } }, status) : null);
+    status ? h("div", { role: isErr ? "alert" : "status", style: { fontSize: "12px", marginTop: "6px", color: isErr ? "#f0a890" : "#b8d0e8" } }, status) : null));
 }
 
 const SH2_ECG_CSS = `@keyframes sh2EcgPulse{from{stroke-dashoffset:120}to{stroke-dashoffset:0}}.sh2-ecg-wrap{display:flex;align-items:center;gap:9px;cursor:pointer;pointer-events:auto;border-radius:6px}.sh2-ecg-focused,.sh2-dos-focused{outline:2px solid rgba(255,255,255,.78);outline-offset:2px;background:rgba(255,255,255,.12)!important}.sh2-ecg-svg path{stroke-dasharray:120;animation:sh2EcgPulse 1.8s linear infinite}.sh2-ecg-critical .sh2-ecg-svg path{animation-duration:.7s;filter:drop-shadow(0 0 3px #dc2c2c)}.sh2-dos-overlay{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:8900;display:flex;align-items:center;justify-content:center;pointer-events:auto}.sh2-dos-box{background:#0d1117;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:18px 22px;min-width:300px;max-width:460px;max-height:76vh;overflow-y:auto;color:#e4e9ef;font-size:13px;position:relative}.sh2-dos-tabs{display:flex;gap:4px;margin-bottom:14px}.sh2-dos-tab{flex:1;padding:6px 10px;border:1px solid rgba(255,255,255,.12);border-radius:4px;background:rgba(255,255,255,.05);color:#9aa5b1;cursor:pointer;text-align:center;font-size:12px;pointer-events:auto}.sh2-dos-tab.sh2-active{background:rgba(255,255,255,.14);color:#e4e9ef;border-color:rgba(255,255,255,.22)}.sh2-dos-row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06)}.sh2-dos-row:last-child{border-bottom:0}.sh2-dos-lbl{color:#8fa0b0}.sh2-dos-val{font-weight:600;text-align:right;max-width:60%}.sh2-dos-sec{margin-top:12px;margin-bottom:4px;font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:#5a6a7a}.sh2-dos-close{position:absolute;top:10px;right:14px;background:none;border:none;color:#8fa0b0;font-size:20px;cursor:pointer;pointer-events:auto;line-height:1;padding:2px 6px;border-radius:4px}.sh2-dos-title{font-size:14px;font-weight:700;margin-bottom:12px;padding-right:28px}`;
@@ -3146,7 +3101,7 @@ function GameHubPanel({ appid }) {
   const facts = [];
   let promotedNextAch = false, promotedRecMarker = false;
   if (card.layout_sections?.achievements !== false) {
-  if (ach?.got > 0) facts.push({ icon: card.ach_icon || "trophy", label: t("achievements"), value: `${ach.got} / ${ach.total} · ${Math.round(ach.got * 100 / ach.total)}%` });
+  if (ach?.got > 0) facts.push({ icon: card.ach_icon || "trophy", label: t("achievements"), value: `${ach.got} / ${ach.total} · ${Math.round(ach.got * 100 / ach.total)}%`, full: ach.got >= ach.total });
   if (!ach && card.universal?.achievements_total > 0 && card.universal?.achievements_unlocked > 0 && card.display?.achievements !== false)
     facts.push({ icon: card.ach_icon || "trophy", label: t("achievements"), value: `${card.universal.achievements_unlocked} / ${card.universal.achievements_total} · ${Math.round(card.universal.achievements_unlocked * 100 / card.universal.achievements_total)}%` });
   if (!ach?.latest && card.universal?.last_achievement_name && card.display?.latest_achievement !== false && isUniversalCard && !facts.some(f => f.label === t("last_achievement")))
@@ -3247,8 +3202,8 @@ function GameHubPanel({ appid }) {
               })))))
         : f.kind === "sh2_ecg" ? h(Sh2EcgPill, { key: i, dossier: f.dossier })
         : f.kind === "trophies" ? h(TrophyPill, { key: i, summary: f.summary, appid: f.appid, name: f.name })
-        : h("div", { key: i, className: "gh-fact" + (f.label === t("last_achievement") ? " gh-wide" : "") }, h(Icon, { name: f.icon }),
-            h("div", null, h("div", { className: "gh-fl" }, f.label), h("div", { className: "gh-fv" }, f.value))))) : null);
+        : h("div", { key: i, className: "gh-fact" + (f.label === t("last_achievement") ? " gh-wide" : "") + (f.clock ? " gh-clock" : "") }, h(Icon, { name: f.icon }),
+            h("div", null, h("div", { className: "gh-fl" }, f.label), h("div", { className: "gh-fv" + (f.full ? " gh-full" : "") }, f.value))))) : null);
 }
 
 // Внешний монитор / док (02.10: CFORCE 1920×1080 → Steam рисует 1500×844 CSS при DPR 1.28). Панель посчитана в CSS-px
@@ -3465,11 +3420,13 @@ function continueLibraryProps(props) {
       }
     };
   };
-  const tabs = [make("Installed", t("library_installed"), false), make(CONTINUE_PC_TAB, t("pc_tab"), true), ...original.filter(tab => tab.id !== "Installed")];
+  const tabs = [make("Installed", t("library_installed"), false),
+    ...(IS_LINUX ? [make(CONTINUE_PC_TAB, t("pc_tab"), true)] : []),   // on the PC itself there is no other PC to show
+    ...original.filter(tab => tab.id !== "Installed")];
   Object.defineProperty(tabs, "__continueOriginalTabs", { value: original });
   const path = window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.m_history?.location?.pathname;
   // Steam's parent clamps unknown ids before creating this element. Its route still identifies our tab.
-  const fromPC = path === "/library/tab/" + CONTINUE_PC_TAB || path === "/library/tab/" + CONTINUE_PC_TAB + "/";
+  const fromPC = IS_LINUX && (path === "/library/tab/" + CONTINUE_PC_TAB || path === "/library/tab/" + CONTINUE_PC_TAB + "/");
   return { ...props, tabs, activeTab: fromPC ? CONTINUE_PC_TAB : props.activeTab };
 }
 
@@ -4060,10 +4017,16 @@ function CollectSaveBundle({ appid: selectedAppId } = {}) {
   const appid = selectedAppId || currentAppId() || v?.appid;
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [asked, setAsked] = useState(false);
   const activeApp = useRef(appid);
   activeApp.current = appid;
-  useEffect(() => { setResult(null); setBusy(false); }, [appid]);
-  if (!appid) return null;
+  useEffect(() => {
+    setResult(null); setBusy(false); setAsked(false);
+    if (!appid) return;
+    // Saves are sent in to get a new game added; a game that is already read has no use for the button.
+    call("get_non_steam_link", appid, "").then(r => { if (activeApp.current === appid) setAsked(!!r?.ok && !r.built_in && !r.sfw_suppressed); }).catch(() => {});
+  }, [appid]);
+  if (!appid || !asked) return null;
   const collect = async () => {
     if (busy) return;
     setBusy(true); setResult(null);
@@ -4645,15 +4608,21 @@ function installBrightnessBar(on) {
   };
 }
 
+// A long text to read with a controller: the focus walks through it in pieces, so every line comes into view.
+function ReviewText({ text }) {
+  const parts = String(text).match(/(?:[^\n]*\n){1,12}|[^\n]+$/g) || [];
+  return parts.map((part, i) => h(DFL.Focusable, { key: i, onActivate: () => {}, className: "gh-review" },
+    h("pre", { style: { margin: 0, fontSize: 11, lineHeight: 1.4, textAlign: "left", whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, part)));
+}
 function ReviewDialog({ title, description, preview, accept, cancel, busy }) {
   return h(DFL.PanelSection, null,
     h("div", { role: "dialog", "aria-modal": true, "aria-label": title,
       style: { maxWidth: "100%", minWidth: 0, overflowWrap: "anywhere" } },
       h("h2", { style: { fontSize: 18, lineHeight: 1.3, margin: "8px 0" } }, title),
       h("p", { style: { fontSize: 13, lineHeight: 1.5, margin: "4px 0 8px" } }, description),
-      preview ? h(DFL.Focusable, { style: { display: "block", width: "100%", maxHeight: "34vh", overflowY: "auto", overflowX: "hidden", marginBottom: 12 },
-        onCancelButton: cancel, onKeyDown: e => { if (["ArrowDown", "ArrowUp"].includes(e.key)) { e.currentTarget.scrollTop += e.key === "ArrowDown" ? 80 : -80; e.preventDefault(); } } },
-        h("pre", { style: { margin: 0, fontSize: 11, lineHeight: 1.4, textAlign: "left", whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, preview)) : null,
+      preview ? h(DFL.Focusable, { "flow-children": "column", onCancelButton: cancel,
+        style: { display: "block", width: "100%", maxHeight: "34vh", overflowY: "auto", overflowX: "hidden", marginBottom: 12 } },
+        h(ReviewText, { text: preview })) : null,
       h(DFL.PanelSectionRow, null, h("div", { style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8 } },
         rowButton(t("dialog_cancel"), cancel, busy),
         rowButton(t(preview ? "report_save" : "dialog_accept"), accept, busy)))));
@@ -4661,124 +4630,156 @@ function ReviewDialog({ title, description, preview, accept, cancel, busy }) {
 
 // Standalone Deck additions. The export inserts this inside the existing bundle.
 const DM_TEXT = {
-  en:{music:'Music',enable:'Enable automatic music',detail:'Set up once. Themes are prepared when you open games. Short audio downloads can run on battery; video preparation waits for charging.',consent:'Download optional media tools (about 174 MiB plus yt-dlp) into Continue?, then find themes on YouTube. No account is needed. Continue? does not change SteamOS.',card:'On the game page',home:'On Home',volume:'Music volume',game:'This game',auto:'Automatic theme',none:'No music',retry:'Try again',update:'Update music downloader',rollback:'Restore previous downloader',setup_required:'Music needs setup',preparing:'Preparing music…',waiting:'The theme will be prepared when you open a game',ready:'Theme ready',disabled:'Music disabled',error:'Could not prepare the theme. Try again or update the downloader.',busy:'Preparation is already running',deferred:'Waiting: close the game or charge the battery above 15%.',failed:'Setup failed. Try again when your connection is available.',version:'Downloader',note:'Global settings. “This game” changes only the open game.'},
-  ru:{music:'Музыка',enable:'Включить автоматическую музыку',detail:'Настрой один раз. Темы готовятся при открытии игр. Короткое аудио загружается и на батарее; видео готовится при зарядке.',consent:'Скачать инструменты медиа (около 174 МиБ плюс yt-dlp) в папку Continue?, затем искать темы на YouTube. Аккаунт не нужен. SteamOS не изменяется.',card:'На странице игры',home:'На главной',volume:'Громкость музыки',game:'Эта игра',auto:'Автоматическая тема',none:'Без музыки',retry:'Попробовать ещё раз',update:'Обновить загрузчик музыки',rollback:'Вернуть прежний загрузчик',setup_required:'Музыку нужно настроить',preparing:'Готовлю музыку…',waiting:'Тема подготовится при открытии игры',ready:'Тема готова',disabled:'Музыка выключена',error:'Не удалось подготовить тему. Повтори попытку или обнови загрузчик.',busy:'Подготовка уже идёт',deferred:'Ожидание: закрой игру или заряди батарею выше 15%.',failed:'Настройка не завершилась. Повтори при доступном интернете.',version:'Загрузчик',note:'Общие настройки. «Эта игра» меняет только открытую игру.'},
-  uk:{music:'Музика',enable:'Увімкнути автоматичну музику',detail:'Налаштуй один раз. Теми готуються під час відкриття ігор. Коротке аудіо завантажується й від батареї; відео готується під час заряджання.',consent:'Завантажити інструменти медіа (близько 174 МіБ плюс yt-dlp) у папку Continue?, потім шукати теми на YouTube. Обліковий запис не потрібен. SteamOS не змінюється.',card:'На сторінці гри',home:'На головній',volume:'Гучність музики',game:'Ця гра',auto:'Автоматична тема',none:'Без музики',retry:'Спробувати ще раз',update:'Оновити завантажувач музики',rollback:'Повернути попередній завантажувач',setup_required:'Музику потрібно налаштувати',preparing:'Готую музику…',waiting:'Тема підготується під час відкриття гри',ready:'Тема готова',disabled:'Музику вимкнено',error:'Не вдалося підготувати тему. Повтори спробу або онови завантажувач.',busy:'Підготовка вже триває',deferred:'Очікування: закрий гру або заряди батарею вище 15%.',failed:'Налаштування не завершено. Повтори за доступного інтернету.',version:'Завантажувач',note:'Загальні налаштування. «Ця гра» змінює лише відкриту гру.'}
+  en: {
+    music:'Music', enable:'Enable automatic music', disable:'Disable automatic music',
+    detail:'The first setup downloads about 180 MB and takes about half a minute; connect the charger at 30% battery or below. After that themes also download on battery, video is prepared only while charging.',
+    consent:'Continue? downloads yt-dlp and audio tools into its own folder and looks for game themes on YouTube. No account is needed, SteamOS is not changed.',
+    card:'On the game page', home:'On Home', volume:'Music volume', game:'This game', auto:'Automatic theme', none:'No music', retry:'Try again',
+    update:'Update music downloader', rollback:'Restore previous downloader', setup_required:'Music needs setup', preparing:'Preparing music…',
+    waiting:'The theme will be prepared when you open a game', ready:'Theme ready', disabled:'Music disabled',
+    error:'Could not prepare the theme. Try again or update the downloader.', busy:'Preparation is already running',
+    deferred:'Waiting: close the game or charge the battery above 15%.', failed:'The setup did not finish. Try again when you are online.',
+    version:'Downloader', note:'These settings are for all games. “This game” changes only the open one.',
+    charging_required:'Music setup needs more than 30% battery or a connected charger. Close the game first.',
+    python3_required:'Music needs the Python 3 that comes with SteamOS. Restore it, then try again.',
+    youtube_blocked:'YouTube refused the request for now. Try again later.', theme_no_candidate:'No theme found. Try again later.',
+    theme_title_filtered:'Nothing found that matches this game. Try again later.', theme_timeout:'Preparing the theme took too long. Try again.',
+    theme_encode_failed:'Could not process the audio. Try again or update the downloader.',
+    theme_format_unavailable:'No suitable audio format. Try again later or update the downloader.',
+    theme_network_error:'Could not connect to the music source. Check the internet and try again.',
+    theme_download_failed:'The theme could not be downloaded. Try again later.',
+    theme_file_busy:'The audio file is in use. Close the other player and try again.',
+    sfw_hidden:'Hidden: this game is for adults. You can change that in the Continue? settings.'
+  },
+  ru: {
+    music:'Музыка', enable:'Включить автоматическую музыку', disable:'Выключить автоматическую музыку',
+    detail:'Первая настройка скачает около 180 МБ и займёт примерно полминуты; если заряда 30% или меньше, подключи зарядку. Потом темы скачиваются и от батареи, видео готовится только на зарядке.',
+    consent:'Continue? скачает yt-dlp и инструменты для звука в свою папку и будет искать темы игр на YouTube. Аккаунт не нужен, SteamOS не меняется.',
+    card:'На странице игры', home:'На главной', volume:'Громкость музыки', game:'Эта игра', auto:'Автоматическая тема', none:'Без музыки',
+    retry:'Попробовать ещё раз', update:'Обновить загрузчик музыки', rollback:'Вернуть прежний загрузчик', setup_required:'Музыку нужно настроить',
+    preparing:'Готовлю музыку…', waiting:'Тема подготовится, когда откроешь игру', ready:'Тема готова', disabled:'Музыка выключена',
+    error:'Не удалось подготовить тему. Попробуй ещё раз или обнови загрузчик.', busy:'Подготовка уже идёт',
+    deferred:'Ожидание: закрой игру или заряди батарею выше 15%.', failed:'Настройка не завершилась. Попробуй снова, когда будет интернет.',
+    version:'Загрузчик', note:'Эти настройки для всех игр. «Эта игра» меняет только открытую.',
+    charging_required:'Для настройки музыки нужен заряд выше 30% или подключённая зарядка. Сначала закрой игру.',
+    python3_required:'Для музыки нужен Python 3 из SteamOS. Восстанови его и попробуй снова.',
+    youtube_blocked:'YouTube пока отклонил запрос. Попробуй позже.', theme_no_candidate:'Тема не нашлась. Попробуй позже.',
+    theme_title_filtered:'Подходящего к этой игре не нашлось. Попробуй позже.',
+    theme_timeout:'Подготовка темы заняла слишком много времени. Попробуй ещё раз.',
+    theme_encode_failed:'Не удалось обработать звук. Попробуй ещё раз или обнови загрузчик.',
+    theme_format_unavailable:'Нет подходящего формата звука. Попробуй позже или обнови загрузчик.',
+    theme_network_error:'Не удалось подключиться к источнику музыки. Проверь интернет и попробуй снова.',
+    theme_download_failed:'Тема не скачалась. Попробуй позже.', theme_file_busy:'Аудиофайл занят. Закрой другой плеер и попробуй снова.',
+    sfw_hidden:'Скрыто: это игра для взрослых. Изменить можно в настройках Continue?.'
+  },
+  uk: {
+    music:'Музика', enable:'Увімкнути автоматичну музику', disable:'Вимкнути автоматичну музику',
+    detail:'Перше налаштування завантажить близько 180 МБ і триватиме приблизно пів хвилини; якщо заряду 30% або менше, підключи зарядку. Далі теми завантажуються й від батареї, відео готується лише під час заряджання.',
+    consent:'Continue? завантажить yt-dlp та інструменти для звуку у свою теку й шукатиме теми ігор на YouTube. Обліковий запис не потрібен, SteamOS не змінюється.',
+    card:'На сторінці гри', home:'На головній', volume:'Гучність музики', game:'Ця гра', auto:'Автоматична тема', none:'Без музики',
+    retry:'Спробувати ще раз', update:'Оновити завантажувач музики', rollback:'Повернути попередній завантажувач',
+    setup_required:'Музику потрібно налаштувати', preparing:'Готую музику…', waiting:'Тема підготується, коли відкриєш гру', ready:'Тема готова',
+    disabled:'Музику вимкнено', error:'Не вдалося підготувати тему. Спробуй ще раз або онови завантажувач.', busy:'Підготовка вже триває',
+    deferred:'Очікування: закрий гру або заряди батарею вище 15%.', failed:'Налаштування не завершилося. Спробуй знову, коли буде інтернет.',
+    version:'Завантажувач', note:'Ці налаштування для всіх ігор. «Ця гра» змінює лише відкриту.',
+    charging_required:'Для налаштування музики потрібен заряд вище 30% або підключена зарядка. Спочатку закрий гру.',
+    python3_required:'Для музики потрібен Python 3 зі SteamOS. Віднови його та спробуй знову.',
+    youtube_blocked:'YouTube поки відхилив запит. Спробуй пізніше.', theme_no_candidate:'Тема не знайшлася. Спробуй пізніше.',
+    theme_title_filtered:'Нічого відповідного до цієї гри не знайшлося. Спробуй пізніше.',
+    theme_timeout:'Підготовка теми тривала надто довго. Спробуй ще раз.',
+    theme_encode_failed:'Не вдалося обробити звук. Спробуй ще раз або онови завантажувач.',
+    theme_format_unavailable:'Немає відповідного формату звуку. Спробуй пізніше або онови завантажувач.',
+    theme_network_error:'Не вдалося підключитися до джерела музики. Перевір інтернет і спробуй знову.',
+    theme_download_failed:'Тема не завантажилася. Спробуй пізніше.', theme_file_busy:'Аудіофайл зайнятий. Закрий інший програвач і спробуй знову.',
+    sfw_hidden:'Приховано: це гра для дорослих. Змінити можна в налаштуваннях Continue?.'
+  },
+  de: {
+    music:'Musik', enable:'Automatische Musik aktivieren', disable:'Automatische Musik deaktivieren',
+    detail:'Die erste Einrichtung lädt etwa 180 MB und dauert ungefähr eine halbe Minute; schließe bei 30% Akku oder weniger das Ladegerät an. Danach wird Titelmusik auch im Akkubetrieb geladen, Videos werden nur beim Laden vorbereitet.',
+    consent:'Continue? lädt yt-dlp und Audio-Werkzeuge in den eigenen Ordner und sucht Titelmusik auf YouTube. Kein Konto nötig, SteamOS bleibt unverändert.',
+    card:'Auf der Spielseite', home:'Auf der Startseite', volume:'Musiklautstärke', game:'Dieses Spiel', auto:'Automatische Titelmusik',
+    none:'Keine Musik', retry:'Erneut versuchen', update:'Musik-Downloader aktualisieren', rollback:'Vorherigen Downloader wiederherstellen',
+    setup_required:'Musik muss eingerichtet werden', preparing:'Musik wird vorbereitet…',
+    waiting:'Die Titelmusik wird vorbereitet, sobald du ein Spiel öffnest', ready:'Titelmusik bereit', disabled:'Musik deaktiviert',
+    error:'Die Titelmusik konnte nicht vorbereitet werden. Versuche es erneut oder aktualisiere den Downloader.',
+    busy:'Die Vorbereitung läuft bereits', deferred:'Warten: Schließe das Spiel oder lade den Akku über 15%.',
+    failed:'Die Einrichtung wurde nicht abgeschlossen. Versuche es erneut, sobald du online bist.', version:'Downloader',
+    note:'Diese Einstellungen gelten für alle Spiele. „Dieses Spiel“ ändert nur das geöffnete.',
+    charging_required:'Für die Musikeinrichtung sind mehr als 30% Akku oder ein angeschlossenes Ladegerät nötig. Schließe zuerst das Spiel.',
+    python3_required:'Für Musik wird das Python 3 von SteamOS benötigt. Stelle es wieder her und versuche es erneut.',
+    youtube_blocked:'YouTube hat die Anfrage vorerst abgelehnt. Versuche es später erneut.',
+    theme_no_candidate:'Keine Titelmusik gefunden. Versuche es später erneut.',
+    theme_title_filtered:'Nichts gefunden, das zu diesem Spiel passt. Versuche es später erneut.',
+    theme_timeout:'Die Vorbereitung der Titelmusik hat zu lange gedauert. Versuche es erneut.',
+    theme_encode_failed:'Der Ton konnte nicht verarbeitet werden. Versuche es erneut oder aktualisiere den Downloader.',
+    theme_format_unavailable:'Kein passendes Audioformat verfügbar. Versuche es später erneut oder aktualisiere den Downloader.',
+    theme_network_error:'Keine Verbindung zur Musikquelle. Prüfe das Internet und versuche es erneut.',
+    theme_download_failed:'Die Titelmusik konnte nicht geladen werden. Versuche es später erneut.',
+    theme_file_busy:'Die Audiodatei wird verwendet. Schließe den anderen Player und versuche es erneut.',
+    sfw_hidden:'Ausgeblendet: Dieses Spiel ist ab 18. Das lässt sich in den Continue?-Einstellungen ändern.'
+  },
+  es: {
+    music:'Música', enable:'Activar música automática', disable:'Desactivar música automática',
+    detail:'La primera configuración descarga unos 180 MB y tarda alrededor de medio minuto; con 30% de batería o menos, conecta el cargador. Después los temas también se descargan con batería y el vídeo se prepara solo al cargar.',
+    consent:'Continue? descarga yt-dlp y herramientas de audio en su propia carpeta y busca los temas de los juegos en YouTube. No hace falta cuenta y SteamOS no cambia.',
+    card:'En la página del juego', home:'En Inicio', volume:'Volumen de música', game:'Este juego', auto:'Tema automático', none:'Sin música',
+    retry:'Reintentar', update:'Actualizar descargador de música', rollback:'Restaurar descargador anterior',
+    setup_required:'La música requiere configuración', preparing:'Preparando música…', waiting:'El tema se preparará cuando abras un juego',
+    ready:'Tema listo', disabled:'Música desactivada', error:'No se pudo preparar el tema. Inténtalo de nuevo o actualiza el descargador.',
+    busy:'La preparación ya está en curso', deferred:'En espera: cierra el juego o carga la batería por encima del 15%.',
+    failed:'La configuración no terminó. Inténtalo de nuevo cuando tengas conexión.', version:'Descargador',
+    note:'Estos ajustes son para todos los juegos. «Este juego» cambia solo el abierto.',
+    charging_required:'La configuración de música necesita más del 30% de batería o un cargador conectado. Cierra primero el juego.',
+    python3_required:'La música necesita el Python 3 de SteamOS. Restáuralo e inténtalo de nuevo.',
+    youtube_blocked:'YouTube rechazó la solicitud por ahora. Inténtalo más tarde.',
+    theme_no_candidate:'No se encontró ningún tema. Inténtalo más tarde.',
+    theme_title_filtered:'No se encontró nada que corresponda a este juego. Inténtalo más tarde.',
+    theme_timeout:'La preparación del tema tardó demasiado. Inténtalo de nuevo.',
+    theme_encode_failed:'No se pudo procesar el audio. Inténtalo de nuevo o actualiza el descargador.',
+    theme_format_unavailable:'No hay un formato de audio adecuado. Inténtalo más tarde o actualiza el descargador.',
+    theme_network_error:'No hay conexión con la fuente de música. Comprueba internet e inténtalo de nuevo.',
+    theme_download_failed:'No se pudo descargar el tema. Inténtalo más tarde.',
+    theme_file_busy:'El archivo de audio está en uso. Cierra el otro reproductor e inténtalo de nuevo.',
+    sfw_hidden:'Oculto: es un juego para adultos. Puedes cambiarlo en los ajustes de Continue?.'
+  },
+  'pt-br': {
+    music:'Música', enable:'Ativar música automática', disable:'Desativar música automática',
+    detail:'A primeira configuração baixa cerca de 180 MB e leva mais ou menos meio minuto; com 30% de bateria ou menos, conecte o carregador. Depois os temas também baixam na bateria, e o vídeo é preparado só carregando.',
+    consent:'O Continue? baixa o yt-dlp e ferramentas de áudio para a própria pasta e procura os temas dos jogos no YouTube. Não precisa de conta e o SteamOS não muda.',
+    card:'Na página do jogo', home:'Na tela inicial', volume:'Volume da música', game:'Este jogo', auto:'Tema automático', none:'Sem música',
+    retry:'Tentar novamente', update:'Atualizar baixador de música', rollback:'Restaurar baixador anterior',
+    setup_required:'A música precisa ser configurada', preparing:'Preparando música…', waiting:'O tema será preparado quando você abrir um jogo',
+    ready:'Tema pronto', disabled:'Música desativada', error:'Não foi possível preparar o tema. Tente novamente ou atualize o baixador.',
+    busy:'A preparação já está em andamento', deferred:'Aguardando: feche o jogo ou carregue a bateria acima de 15%.',
+    failed:'A configuração não terminou. Tente novamente quando houver internet.', version:'Baixador',
+    note:'Estas configurações valem para todos os jogos. “Este jogo” muda só o jogo aberto.',
+    charging_required:'A configuração de música precisa de mais de 30% de bateria ou carregador conectado. Feche o jogo primeiro.',
+    python3_required:'A música precisa do Python 3 do SteamOS. Restaure-o e tente novamente.',
+    youtube_blocked:'O YouTube recusou o pedido por enquanto. Tente mais tarde.', theme_no_candidate:'Nenhum tema encontrado. Tente mais tarde.',
+    theme_title_filtered:'Nada encontrado que combine com este jogo. Tente mais tarde.',
+    theme_timeout:'O preparo do tema demorou demais. Tente novamente.',
+    theme_encode_failed:'Não foi possível processar o áudio. Tente novamente ou atualize o baixador.',
+    theme_format_unavailable:'Não há um formato de áudio adequado. Tente mais tarde ou atualize o baixador.',
+    theme_network_error:'Sem conexão com a fonte de música. Verifique a internet e tente novamente.',
+    theme_download_failed:'Não foi possível baixar o tema. Tente mais tarde.',
+    theme_file_busy:'O arquivo de áudio está em uso. Feche o outro reprodutor e tente novamente.',
+    sfw_hidden:'Oculto: é um jogo adulto. Dá para mudar nas configurações do Continue?.'
+  },
+  'zh-cn': {
+    music:'音乐', enable:'启用自动音乐', disable:'停用自动音乐', detail:'首次设置约下载 180 MB，需要约半分钟；电量不高于 30% 时请连接充电器。之后主题音乐可用电池下载，视频仅在充电时准备。',
+    consent:'Continue? 会把 yt-dlp 和音频工具下载到自己的文件夹，并在 YouTube 上查找游戏主题音乐。无需账号，不会更改 SteamOS。', card:'在游戏页面', home:'在主页', volume:'音乐音量', game:'此游戏',
+    auto:'自动主题', none:'无音乐', retry:'重试', update:'更新音乐下载器', rollback:'恢复上一版下载器', setup_required:'需要设置音乐', preparing:'正在准备音乐…', waiting:'打开游戏时会准备主题音乐',
+    ready:'主题已就绪', disabled:'音乐已停用', error:'无法准备主题音乐。请重试或更新下载器。', busy:'准备任务已在运行中', deferred:'等待中：请关闭游戏或将电量充至 15% 以上。', failed:'设置未完成。请在联网后重试。',
+    version:'下载器', note:'这些设置适用于所有游戏。“此游戏”只更改当前打开的游戏。', charging_required:'音乐设置需要电量高于 30% 或已连接充电器。请先关闭游戏。',
+    python3_required:'音乐功能需要 SteamOS 自带的 Python 3。请恢复后重试。', youtube_blocked:'YouTube 暂时拒绝了请求，请稍后重试。', theme_no_candidate:'未找到主题音乐，请稍后重试。',
+    theme_title_filtered:'没有找到与此游戏匹配的内容，请稍后重试。', theme_timeout:'准备主题音乐用时过长，请重试。', theme_encode_failed:'无法处理音频。请重试或更新下载器。',
+    theme_format_unavailable:'没有合适的音频格式。请稍后重试或更新下载器。', theme_network_error:'无法连接音乐来源。请检查网络后重试。', theme_download_failed:'主题音乐下载失败，请稍后重试。',
+    theme_file_busy:'音频文件正在使用。请关闭其他播放器后重试。', sfw_hidden:'已隐藏：这是成人游戏。可在 Continue? 设置中更改。'
+  }
 };
+// The question before the download first says how large it is.
+for (const text of Object.values(DM_TEXT)) text.consent = text.detail + ' ' + text.consent;
 function dm(key) { return DM_TEXT[LANGUAGE]?.[key] || DM_TEXT.en[key] || key; }
-DM_TEXT.en.disable='Disable automatic music';DM_TEXT.ru.disable='Выключить автоматическую музыку';DM_TEXT.uk.disable='Вимкнути автоматичну музику';
-DM_TEXT.en.detail='First setup: ~180 MB, about half a minute; connect the charger at 30% battery or below. Themes download on battery; video preparation needs charging.';
-DM_TEXT.ru.detail='Первая настройка ~180 МБ, около полуминуты; при заряде 30% и ниже подключи зарядку. Темы загружаются на батарее; видео готовится при зарядке.';
-DM_TEXT.uk.detail='Перше налаштування ~180 МБ, близько пів хвилини; за заряду 30% і нижче підключи зарядку. Теми завантажуються від батареї; відео готується під час заряджання.';
-DM_TEXT.en.consent=DM_TEXT.en.detail+' Download optional media tools into Continue?, then find themes on YouTube. No account is needed. SteamOS stays unchanged.';
-DM_TEXT.ru.consent=DM_TEXT.ru.detail+' Скачать инструменты медиа в папку Continue?, затем искать темы на YouTube. Аккаунт не нужен. SteamOS не изменяется.';
-DM_TEXT.uk.consent=DM_TEXT.uk.detail+' Завантажити інструменти медіа у папку Continue?, потім шукати теми на YouTube. Обліковий запис не потрібен. SteamOS не змінюється.';
-DM_TEXT.en.charging_required='Music setup needs more than 30% battery or a connected charger. Close the game first.';
-DM_TEXT.ru.charging_required='Для настройки музыки нужен заряд выше 30% или подключённая зарядка. Сначала закрой игру.';
-DM_TEXT.uk.charging_required='Для налаштування музики потрібен заряд вище 30% або підключена зарядка. Спочатку закрий гру.';
-DM_TEXT.en.python3_required='Music needs system Python 3. Restore Python 3 in SteamOS, then try again.';
-DM_TEXT.ru.python3_required='Для музыки нужен системный Python 3. Восстанови Python 3 в SteamOS и повтори попытку.';
-DM_TEXT.uk.python3_required='Для музики потрібен системний Python 3. Віднови Python 3 у SteamOS і повтори спробу.';
-
-DM_TEXT.en.youtube_blocked='YouTube temporarily declined the request; try again later.';
-DM_TEXT.ru.youtube_blocked='YouTube временно отклонил запрос; повтори позже.';
-DM_TEXT.uk.youtube_blocked='YouTube тимчасово відхилив запит; спробуй пізніше.';
-Object.assign(DM_TEXT.en,{"youtube_blocked": "YouTube temporarily declined the request; try again later.", "theme_no_candidate": "No theme found. Try again later.", "theme_title_filtered": "Search results did not match this game. Try again later.", "theme_timeout": "Theme preparation timed out. Try again.", "theme_encode_failed": "Could not process the audio. Try again or repair the media tools.", "theme_format_unavailable": "No compatible audio format is available. Try again later or update the downloader.", "theme_network_error": "Could not connect to the music source. Check your connection and try again.", "theme_download_failed": "The music source returned an unknown download error. Try again later."});
-Object.assign(DM_TEXT.ru,{"youtube_blocked": "YouTube временно отклонил запрос; повтори позже.", "theme_no_candidate": "Тема не найдена. Повтори позже.", "theme_title_filtered": "Результаты поиска не совпали с игрой. Повтори позже.", "theme_timeout": "Время подготовки музыки истекло. Повтори попытку.", "theme_encode_failed": "Не удалось обработать аудио. Повтори попытку или восстанови инструменты медиа.", "theme_format_unavailable": "Совместимый формат аудио недоступен. Повтори позже или обнови загрузчик.", "theme_network_error": "Не удалось подключиться к источнику музыки. Проверь интернет и повтори попытку.", "theme_download_failed": "Источник музыки вернул неизвестную ошибку загрузки. Повтори позже."});
-Object.assign(DM_TEXT.uk,{"youtube_blocked": "YouTube тимчасово відхилив запит; спробуй пізніше.", "theme_no_candidate": "Тему не знайдено. Спробуй пізніше.", "theme_title_filtered": "Результати пошуку не відповідають грі. Спробуй пізніше.", "theme_timeout": "Час підготовки музики минув. Спробуй знову.", "theme_encode_failed": "Не вдалося обробити аудіо. Спробуй знову або віднови інструменти медіа.", "theme_format_unavailable": "Сумісний формат аудіо недоступний. Спробуй пізніше або онови завантажувач.", "theme_network_error": "Не вдалося підключитися до джерела музики. Перевір інтернет і спробуй знову.", "theme_download_failed": "Джерело музики повернуло невідому помилку завантаження. Спробуй пізніше."});
-
-DM_TEXT.en.theme_file_busy='The audio file is in use. Close its other player and try again.';
-DM_TEXT.ru.theme_file_busy='Аудиофайл занят. Закрой другой плеер и повтори попытку.';
-DM_TEXT.uk.theme_file_busy='Аудіофайл зайнятий. Закрий інший програвач і спробуй знову.';
-DM_TEXT.de={
-  music:'Musik',enable:'Automatische Musik aktivieren',disable:'Automatische Musik deaktivieren',
-  detail:'Ersteinrichtung: ~180 MB, etwa eine halbe Minute; bei 30% Akku oder weniger das Ladegerät anschließen. Themen werden im Akkubetrieb geladen; Videovorbereitung benötigt Netzbetrieb.',
-  card:'Auf der Spielseite',home:'Auf der Startseite',volume:'Musiklautstärke',game:'Dieses Spiel',auto:'Automatisches Thema',none:'Keine Musik',
-  retry:'Erneut versuchen',update:'Musik-Downloader aktualisieren',rollback:'Vorherigen Downloader wiederherstellen',
-  setup_required:'Musik muss eingerichtet werden',preparing:'Musik wird vorbereitet…',waiting:'Das Thema wird vorbereitet, sobald du ein Spiel öffnest',
-  ready:'Thema bereit',disabled:'Musik deaktiviert',error:'Thema konnte nicht vorbereitet werden. Versuche es erneut oder aktualisiere den Downloader.',
-  busy:'Vorbereitung läuft bereits',deferred:'Warten: Schließe das Spiel oder lade den Akku über 15%.',failed:'Einrichtung fehlgeschlagen. Versuche es erneut, sobald eine Verbindung besteht.',
-  version:'Downloader',note:'Globale Einstellungen. „Dieses Spiel“ ändert nur das geöffnete Spiel.',
-  charging_required:'Für die Musikeinrichtung sind mehr als 30% Akku oder ein angeschlossenes Ladegerät nötig. Schließe zuerst das Spiel.',
-  python3_required:'Für Musik wird das System-Python 3 benötigt. Stelle Python 3 in SteamOS wieder her und versuche es erneut.',
-  youtube_blocked:'YouTube hat die Anfrage vorübergehend abgelehnt; versuche es später erneut.',
-  theme_no_candidate:'Kein Thema gefunden. Versuche es später erneut.',
-  theme_title_filtered:'Die Suchergebnisse passen nicht zu diesem Spiel. Versuche es später erneut.',
-  theme_timeout:'Zeitüberschreitung bei der Themenvorbereitung. Versuche es erneut.',
-  theme_encode_failed:'Audio konnte nicht verarbeitet werden. Versuche es erneut oder repariere die Medien-Tools.',
-  theme_format_unavailable:'Kein kompatibles Audioformat verfügbar. Versuche es später erneut oder aktualisiere den Downloader.',
-  theme_network_error:'Keine Verbindung zur Musikquelle möglich. Prüfe deine Verbindung und versuche es erneut.',
-  theme_download_failed:'Die Musikquelle hat einen unbekannten Downloadfehler gemeldet. Versuche es später erneut.',
-  theme_file_busy:'Die Audiodatei wird verwendet. Schließe den anderen Player und versuche es erneut.'
-};
-DM_TEXT.de.consent=DM_TEXT.de.detail+' Optionale Medien-Tools in Continue? herunterladen und dann Themen auf YouTube suchen. Kein Konto nötig. SteamOS bleibt unverändert.';
-DM_TEXT.es={
-  music:'Música',enable:'Activar música automática',disable:'Desactivar música automática',
-  detail:'Configuración inicial: ~180 MB, alrededor de medio minuto; conecta el cargador con 30% de batería o menos. Los temas se descargan con batería; la preparación de vídeo requiere carga.',
-  card:'En la página del juego',home:'En Inicio',volume:'Volumen de música',game:'Este juego',auto:'Tema automático',none:'Sin música',
-  retry:'Reintentar',update:'Actualizar descargador de música',rollback:'Restaurar descargador anterior',
-  setup_required:'La música requiere configuración',preparing:'Preparando música…',waiting:'El tema se preparará cuando abras un juego',
-  ready:'Tema listo',disabled:'Música desactivada',error:'No se pudo preparar el tema. Inténtalo de nuevo o actualiza el descargador.',
-  busy:'La preparación ya está en curso',deferred:'En espera: cierra el juego o carga la batería por encima del 15%.',failed:'Error de configuración. Inténtalo de nuevo cuando tengas conexión.',
-  version:'Descargador',note:'Ajustes globales. «Este juego» cambia solo el juego abierto.',
-  charging_required:'La configuración de música necesita más del 30% de batería o un cargador conectado. Cierra primero el juego.',
-  python3_required:'La música necesita Python 3 del sistema. Restaura Python 3 en SteamOS e inténtalo de nuevo.',
-  youtube_blocked:'YouTube rechazó temporalmente la solicitud; inténtalo más tarde.',
-  theme_no_candidate:'No se encontró ningún tema. Inténtalo más tarde.',
-  theme_title_filtered:'Los resultados de búsqueda no coinciden con este juego. Inténtalo más tarde.',
-  theme_timeout:'Se agotó el tiempo al preparar el tema. Inténtalo de nuevo.',
-  theme_encode_failed:'No se pudo procesar el audio. Inténtalo de nuevo o repara las herramientas multimedia.',
-  theme_format_unavailable:'No hay ningún formato de audio compatible disponible. Inténtalo más tarde o actualiza el descargador.',
-  theme_network_error:'No se pudo conectar con la fuente de música. Comprueba tu conexión e inténtalo de nuevo.',
-  theme_download_failed:'La fuente de música devolvió un error de descarga desconocido. Inténtalo más tarde.',
-  theme_file_busy:'El archivo de audio está en uso. Cierra el otro reproductor e inténtalo de nuevo.'
-};
-DM_TEXT.es.consent=DM_TEXT.es.detail+' Descarga herramientas multimedia opcionales en Continue? y busca temas en YouTube. No requiere cuenta. SteamOS no se modifica.';
-DM_TEXT['pt-br']={
-  music:'Música',enable:'Ativar música automática',disable:'Desativar música automática',
-  detail:'Configuração inicial: ~180 MB, cerca de meio minuto; conecte o carregador com 30% de bateria ou menos. Temas baixam na bateria; o preparo de vídeo exige carregador.',
-  card:'Na página do jogo',home:'Na tela inicial',volume:'Volume da música',game:'Este jogo',auto:'Tema automático',none:'Sem música',
-  retry:'Tentar novamente',update:'Atualizar baixador de música',rollback:'Restaurar baixador anterior',
-  setup_required:'A música precisa ser configurada',preparing:'Preparando música…',waiting:'O tema será preparado quando você abrir um jogo',
-  ready:'Tema pronto',disabled:'Música desativada',error:'Não foi possível preparar o tema. Tente novamente ou atualize o baixador.',
-  busy:'A preparação já está em andamento',deferred:'Aguardando: feche o jogo ou carregue a bateria acima de 15%.',failed:'Falha na configuração. Tente novamente quando houver conexão.',
-  version:'Baixador',note:'Configurações globais. “Este jogo” altera apenas o jogo aberto.',
-  charging_required:'A configuração de música precisa de mais de 30% de bateria ou carregador conectado. Feche o jogo primeiro.',
-  python3_required:'A música precisa do Python 3 do sistema. Restaure o Python 3 no SteamOS e tente novamente.',
-  youtube_blocked:'O YouTube recusou a solicitação temporariamente; tente novamente mais tarde.',
-  theme_no_candidate:'Nenhum tema encontrado. Tente novamente mais tarde.',
-  theme_title_filtered:'Os resultados da busca não correspondem a este jogo. Tente novamente mais tarde.',
-  theme_timeout:'Tempo esgotado ao preparar o tema. Tente novamente.',
-  theme_encode_failed:'Não foi possível processar o áudio. Tente novamente ou repare as ferramentas de mídia.',
-  theme_format_unavailable:'Nenhum formato de áudio compatível está disponível. Tente novamente mais tarde ou atualize o baixador.',
-  theme_network_error:'Não foi possível conectar à fonte de música. Verifique sua conexão e tente novamente.',
-  theme_download_failed:'A fonte de música retornou um erro de download desconhecido. Tente novamente mais tarde.',
-  theme_file_busy:'O arquivo de áudio está em uso. Feche o outro reprodutor e tente novamente.'
-};
-DM_TEXT['pt-br'].consent=DM_TEXT['pt-br'].detail+' Baixe ferramentas de mídia opcionais no Continue? e busque temas no YouTube. Não precisa de conta. O SteamOS permanece inalterado.';
-DM_TEXT['zh-cn']={
-  music:'音乐',enable:'启用自动音乐',disable:'停用自动音乐',
-  detail:'首次设置约 ~180 MB，耗时约半分钟；电量 30% 及以下时请连接充电器。主题音频可在电池下下载；视频准备需要充电。',
-  card:'在游戏页面',home:'在主页',volume:'音乐音量',game:'此游戏',auto:'自动主题',none:'无音乐',
-  retry:'重试',update:'更新音乐下载器',rollback:'恢复上一版下载器',
-  setup_required:'需要设置音乐',preparing:'正在准备音乐…',waiting:'打开游戏时将自动准备主题音乐',
-  ready:'主题已就绪',disabled:'音乐已停用',error:'无法准备主题音乐。请重试或更新下载器。',
-  busy:'准备任务已在运行中',deferred:'等待中：请关闭游戏或将电量充至 15% 以上。',failed:'设置失败。请在网络可用时重试。',
-  version:'下载器',note:'全局设置。“此游戏”仅更改当前打开的游戏。',
-  charging_required:'音乐设置需要电量高于 30% 或已连接充电器。请先关闭游戏。',
-  python3_required:'音乐功能需要系统 Python 3。请在 SteamOS 中恢复 Python 3 后重试。',
-  youtube_blocked:'YouTube 暂时拒绝了请求；请稍后重试。',
-  theme_no_candidate:'未找到匹配的主题音乐。请稍后重试。',
-  theme_title_filtered:'搜索结果与此游戏不匹配。请稍后重试。',
-  theme_timeout:'主题准备超时。请重试。',
-  theme_encode_failed:'无法处理音频。请重试或修复媒体工具。',
-  theme_format_unavailable:'没有可用的兼容音频格式。请稍后重试或更新下载器。',
-  theme_network_error:'无法连接到音乐源。请检查网络连接后重试。',
-  theme_download_failed:'音乐源返回了未知的下载错误。请稍后重试。',
-  theme_file_busy:'音频文件正在使用中。请关闭其他播放器后重试。'
-};
-DM_TEXT['zh-cn'].consent=DM_TEXT['zh-cn'].detail+' 将可选媒体工具下载到 Continue?，然后在 YouTube 上查找主题音乐。无需账号，不会修改 SteamOS。';
-for (const [_l,_m] of Object.entries({en:'Hidden while Safe / Stream mode is enabled.',ru:'Скрыто, пока включён режим безопасности / стрима.',uk:'Приховано, поки ввімкнено режим безпеки / стриму.',de:'Ausgeblendet, solange der Safe-/Stream-Modus aktiv ist.',es:'Oculto mientras el modo seguro / stream está activado.','pt-br':'Oculto enquanto o modo seguro / stream está ativado.','zh-cn':'安全 / 直播模式开启时已隐藏。'})) { if (DM_TEXT[_l]) DM_TEXT[_l].sfw_hidden=_m; }
 function createDeckMusicPlayer(doc,url,volume,busy,userApi) {
   let closed=false,sleeping=false,pending=false,generation=0,ramp=null,removed=false;
   const audio=doc.createElement('audio');audio.src=url;audio.loop=true;audio.preload='auto';audio.hidden=true;
@@ -4995,9 +4996,10 @@ function CardLayoutEditor({appid, name='', settings={}, update, text=t, heading=
   const [layout,setLayout]=useState(null),[facts,putFacts]=useState([]),[hasNote,setHasNote]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [label,setLabel]=useState(''),[value,setValue]=useState('');
   const mounted=useRef(false),pending=useRef(false);
-  const setCard=c=>{putFacts(c?.available_facts||[]);setHasNote(!!(c?.note||c?.controls));};
+  // Play time already dropped by "don't show play time twice" is not offered here a second time.
+  const setCard=(c,l)=>{putFacts((c?.available_facts||[]).filter(f=>!f.hidden||!l||l.hidden_facts.includes(f.id)));setHasNote(!!(c?.note||c?.controls));};
   useEffect(()=>{mounted.current=true;setLayout(null);setCard(null);setError('');
-    const loadLayout=()=>{if(appid)Promise.all([call('get_card_layout',appid),call('get_card',appid,name)]).then(([l,c])=>{if(mounted.current){if(l&&typeof l==='object'&&!l.error){setLayout(l);setCard(c);}else{setLayout(null);setCard(null);}}}).catch(()=>{if(mounted.current)setError(text('card_layout_error'));});};
+    const loadLayout=()=>{if(appid)Promise.all([call('get_card_layout',appid),call('get_card',appid,name)]).then(([l,c])=>{if(mounted.current){if(l&&typeof l==='object'&&!l.error){setLayout(l);setCard(c,l);}else{setLayout(null);setCard(null);}}}).catch(()=>{if(mounted.current)setError(text('card_layout_error'));});};
     loadLayout();
     const onSource=id=>{if(mounted.current&&id==null)loadLayout();};
     if(typeof sourceListeners!=='undefined')sourceListeners.add(onSource);
@@ -5007,7 +5009,7 @@ function CardLayoutEditor({appid, name='', settings={}, update, text=t, heading=
     try {const stored=reset?await call('reset_card_layout',appid):await call('set_card_layout',appid,next);
       if(!stored||typeof stored!=='object'||stored.error)throw new Error(stored?.error||'write_failed');
       const card=await call('get_card',appid,name);
-      if(mounted.current){setLayout(stored);setCard(card);}
+      if(mounted.current){setLayout(stored);setCard(card,stored);}
       if(typeof sourceListeners!=='undefined')sourceListeners.forEach(f=>f(appid));
       return true;
     }catch{if(mounted.current)setError(text('card_layout_error'));return false;}
@@ -5018,7 +5020,7 @@ function CardLayoutEditor({appid, name='', settings={}, update, text=t, heading=
     try {const stored=await call('apply_card_layout_preset',appid,preset);
       if(!stored||typeof stored!=='object'||stored.error)throw new Error(stored?.error||'write_failed');
       const card=await call('get_card',appid,name);
-      if(mounted.current){setLayout(stored);setCard(card);}
+      if(mounted.current){setLayout(stored);setCard(card,stored);}
       if(typeof sourceListeners!=='undefined')sourceListeners.forEach(f=>f(appid));
       return true;
     }catch{if(mounted.current)setError(text('card_layout_error'));return false;}
@@ -5031,7 +5033,7 @@ function CardLayoutEditor({appid, name='', settings={}, update, text=t, heading=
   };
   const button=(title,fn,disabled=false)=>h(DFL.ButtonItem,{layout:'below',onClick:fn,disabled:busy||disabled},title);
   const small=(title,fn,disabled=false,style=null,label=null)=>rowButton(title,fn,busy||disabled,style,label);
-  // On the Deck the arrows sit beside the switch; the PC window keeps them on their own line.
+  // The arrows sit beside the switch; without Steam's plain button they fall back to their own line.
   const beside=!!DFL.DialogButton, arrow={flex:'0 0 34px',padding:'8px 0'}, preset={fontSize:12,padding:'8px 3px',flex:'1 1 auto'};
   const input=(title,current,onChange,maxLength)=>h(DFL.TextField||'input',{label:title,'aria-label':title,placeholder:title,value:current,maxLength,disabled:busy,onChange:e=>onChange(typeof e==='string'?e:e?.target?.value||'')});
   return h('div',null,heading?h('h3',null,text('card_layout_title')):null,
@@ -5043,7 +5045,7 @@ function CardLayoutEditor({appid, name='', settings={}, update, text=t, heading=
         small(text('card_preset_story'),()=>applyPreset('story'),false,preset),
         small(text('card_preset_completionist'),()=>applyPreset('completionist'),false,preset)),
       ...facts.map((fact,index)=>{
-        const toggle=h(DFL.ToggleField,{label:fact.label+': '+fact.value,checked:!layout.hidden_facts.includes(fact.id),disabled:busy,onChange:v=>change('toggle',fact.id,v)});
+        const toggle=h(DFL.ToggleField,{label:fact.value?fact.label+': '+fact.value:fact.label,checked:!layout.hidden_facts.includes(fact.id),disabled:busy,onChange:v=>change('toggle',fact.id,v)});
         const arrows=[small('\u2191',()=>change('move',fact.id,-1),index===0,arrow,'\u2191 '+text('card_layout_up')),
           small('\u2193',()=>change('move',fact.id,1),index===facts.length-1,arrow,'\u2193 '+text('card_layout_down'))];
         return beside
@@ -5077,9 +5079,8 @@ function TekkenWavuSettings({settings, update, text=t}) {
   const run=async fn=>{setBusy(true);try{await fn();}catch{setStatus(text('tekken_wavu_unavailable'));}finally{setBusy(false);}};
   return h('div',{className:'gh-tekken-wavu',style:{padding:'12px 0'}},
     h('h3',null,text('tekken_wavu_title')),
-    h(DFL.ToggleField,{label:text('tekken_wavu_enabled'),checked:settings.tekken_wavu_enabled===true,
+    h(DFL.ToggleField,{label:text('tekken_wavu_enabled'),description:text('tekken_wavu_privacy'),checked:settings.tekken_wavu_enabled===true,
       disabled:busy,onChange:v=>run(()=>update('tekken_wavu_enabled',v))}),
-    h('p',{style:{fontSize:12}},text('tekken_wavu_privacy')),
     h(DFL.TextField||'input',{label:text('tekken_wavu_id'),'aria-label':text('tekken_wavu_id'),
       placeholder:'XXXX-XXXX-XXXX',value:draft,maxLength:24,autoComplete:'off',spellCheck:false,
       disabled:busy,onChange:e=>{setDraft(typeof e==='string'?e:e.target.value);setStatus('');}}),
@@ -5150,24 +5151,6 @@ function QamContent() {
       const ns = await call("get_settings"); if (!mounted.current) return; pluginSettings = ns || {}; setS(ns); settingsListeners.forEach(f => f(ns)); }
     else await upd("youtube_consent", false);
   };
-  const themeConsent = async v => {
-    if (v) {
-      const r = await call("install_ytdlp", true, true, "theme").catch(() => null);
-      if (!mounted.current) return;
-      const ns = await call("get_settings");
-      if (!mounted.current) return;
-      pluginSettings = ns || {}; setS(ns); settingsListeners.forEach(f => f(ns));
-      if (r?.ok) await upd("home_music", !!ns.theme_music_consent);
-      else setNotice(t(r?.deferred ? "media_deferred" : "media_setup_failed"), "media");
-    }
-    else { await upd("theme_music_consent", false); await upd("home_music", false); }
-    if (!mounted.current) return;
-    if (v && viewing) {
-      const target = viewing, valid = () => mounted.current && viewing?.appid === target.appid;
-      refreshMediaLatest(target.appid, target.name || "", null, valid).then(r => { if (valid() && r?.ok) sourceListeners.forEach(f => f(target.appid)); }).catch(() => {});
-    }
-    homeLiveRefresh();
-  };
   const clearCache = async () => {
     try {
       const result = await call("clear_media_cache");
@@ -5191,12 +5174,8 @@ function QamContent() {
         } catch (e) { setNotice(t("report_failed", String(e)), "help"); } finally { setReportBusy(false); setDialog(null); } } });
     } catch (e) { setNotice(t("report_failed", String(e)), "help"); } finally { setReportBusy(false); }
   };
-  const requestConsent = (kind, value) => {
-    const change = kind === "youtube" ? youtubeConsent : themeConsent;
-    if (!value) return change(false);
-    setDialog({ title: t("consent_title"), description: t(kind === "youtube" ? "consent_youtube" : "consent_theme"),
-      accept: async () => { setDialog(null); await change(true); } });
-  };
+  const askYoutube = value => value ? setDialog({ title: t("consent_title"), description: t("consent_youtube"),
+    accept: async () => { setDialog(null); await youtubeConsent(true); } }) : youtubeConsent(false);
   if (s?.standalone && dialog) return h(ReviewDialog, { ...dialog, busy: reportBusy, cancel: () => setDialog(null) });
   const row = (content, props) => content ? h(DFL.PanelSectionRow, props || null, content) : null;
   const toggle = (key, label, checked, extra) => row(h(DFL.ToggleField, { label: t(label), checked, onChange: v => upd(key, v), ...extra }));
@@ -5208,7 +5187,7 @@ function QamContent() {
     h(DFL.PanelSection, null,
       h(PanelFold, { title: t("card_layout_title") },
         h(CardLayoutEditor, { key: cardGame?.appid || 0, appid: cardGame?.appid, name: cardGame?.name, settings: s || {}, update: upd, heading: false })),
-      cardGame?.appid ? row(h(NonSteamAndCommunityControls, { key: "ns-" + cardGame.appid, appid: cardGame.appid, name: cardGame.name })) : null),
+      cardGame?.appid ? h(NonSteamAndCommunityControls, { key: "ns-" + cardGame.appid, appid: cardGame.appid, name: cardGame.name }) : null),
     s && Number(viewing?.appid) === 1778820 ? h(DFL.PanelSection, { title: t("tekken_wavu_title") }, row(h(TekkenWavuSettings, { settings: s, update: upd }))) : null,
     h(DFL.PanelSection, null,
       h(UpdateRow),
@@ -5238,7 +5217,7 @@ function QamContent() {
       row(h(DFL.DropdownItem, { label: t("preset"), description: t("preset_desc"), rgOptions: presets, selectedOption: s.preset || "light", onChange: o => upd("preset", o.data) })),
       row(h(DFL.DropdownItem, { label: t("bg_source"), rgOptions: sources, selectedOption: s.bg_source || "steam", onChange: o => upd("bg_source", o.data) })),
       row(h(DFL.DropdownItem, { label: t("disk_limit"), rgOptions: limits, selectedOption: Number(s.disk_limit_gb || 2), onChange: o => upd("disk_limit_gb", Number(o.data)) })),
-      row(h(DFL.ToggleField, { label: t("youtube_optin"), description: t("youtube_desc"), checked: !!s.youtube_consent, onChange: v => requestConsent("youtube", v) })),
+      row(h(DFL.ToggleField, { label: t("youtube_optin"), description: t("youtube_desc"), checked: !!s.youtube_consent, onChange: askYoutube })),
       toggle("recording_enabled", "recording_optin", !!s.recording_enabled, { description: t("recording_desc") }),
       row(h(DFL.ButtonItem, { layout: "below", onClick: clearCache }, t("clear_cache"))),
       message("media"))

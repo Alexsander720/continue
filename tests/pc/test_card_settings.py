@@ -1,0 +1,272 @@
+"""The PC settings in a real browser with the real backend: one switch per line, words instead of ids."""
+from __future__ import annotations
+
+import json
+import re
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+import test_pc_bundle_playwright_e2e as shared
+
+ROOT = Path(__file__).resolve().parents[2]
+GAME = 2322010
+LANGUAGES = {"english": "Close", "russian": "Закрыть", "ukrainian": "Закрити", "german": "Schließen", "spanish": "Cerrar",
+             "brazilian": "Fechar", "schinese": "关闭"}
+SECTIONS = ("start", "library", "card", "backgrounds", "music", "appearance", "connections")
+SAVE = {
+    "save": {"place": "Alfheim - The Barrens", "objective": "After Ragnar\u00f6k", "observed_at": 1, "progress": {}},
+    "facts": [
+        {"id": "silver", "icon": "coin", "label": "Silver", "value": "387 502"},
+        {"id": "play_time", "icon": "clock", "label": "Play time", "value": "49 h"},
+        {"id": "gow_favors", "groups": [{"kind": "fav", "label": "Favors of the Nine Realms", "people": [
+            {"key": "midgard", "name": "Midgard", "done": 36, "total": 48, "value": "36/48"}]}]},
+        {"id": "alive_count", "icon": "people", "label": "Alive", "value": "8 / 8"},
+    ],
+}
+
+
+class Settings:
+    """One settings dialog, opened from the page of a game."""
+
+    def __init__(self, page, backend, source, root):
+        self.page, self.backend, self.source, self.root = page, backend, source, root
+
+    def open(self, section="card", language="english"):
+        self.page.goto("https://steamloopback.host/", wait_until="load")
+        self.page.evaluate(shared._mini_react_harness_js())
+        self.page.evaluate(shared._steam_stubs_js())
+        self.page.evaluate("language => { window.SteamClient.Settings = { GetCurrentLanguage: () => Promise.resolve(language) }; }", language)
+        self.page.add_script_tag(content=self.source)
+        self.page.evaluate("""([section, page]) => { window.DFL.showModalRaw = () => {};
+            window.__PW_MOUNT__('appRoot', window.__CARD__.PcSettings, { closeModal: () => {}, initialSection: section, page }); }""", [section, GAME])
+        self.settled()
+        self.page.wait_for_function("word => document.querySelector('.cps-footer .cps-btn').textContent === word", arg=LANGUAGES[language])
+        self.settled()
+
+    def settled(self):
+        self.page.wait_for_function("""() => document.querySelector('.cps-content h2') && !document.querySelector('.cps-status.busy')
+            && !document.querySelector('.cps-content > p[role=status]')""")
+
+    def text(self):
+        return self.page.locator(".cps-content").inner_text()
+
+    def go(self, index):
+        self.page.locator(".cps-nav .cps-btn").nth(index).click()
+        self.settled()
+
+    def rows(self):
+        """{name of the line: what its switch says}, in the order of the page."""
+        return dict(self.page.evaluate("""() => [...document.querySelectorAll('.cps-content .cps-row')].map(row =>
+            [row.querySelector('.cps-label')?.firstChild?.textContent || '', row.querySelector('.cps-btn')?.textContent || ''])"""))
+
+    def press(self, name, button=0):
+        row = self.page.locator(".cps-content .cps-row").filter(has=self.page.locator(".cps-label", has_text=re.compile("^" + re.escape(name))))
+        row.locator(".cps-btn").nth(button).click()
+        self.wait()
+
+    def click(self, name):
+        self.page.locator(".cps-content .cps-btn", has_text=re.compile("^" + re.escape(name) + "$")).first.click()
+        self.wait()
+
+    def wait(self):
+        self.page.wait_for_timeout(120)
+        self.settled()
+        self.page.wait_for_timeout(120)
+
+    def card(self):
+        return self.backend.call("get_card", [GAME, "God of War"])
+
+    def layout(self):
+        return json.loads((self.root / "data" / "card_layout.json").read_text(encoding="utf-8")).get(str(GAME))
+
+
+@pytest.fixture(scope="module")
+def chromium():
+    sync = pytest.importorskip("playwright.sync_api")
+    with sync.sync_playwright() as p:
+        try:
+            browser = p.chromium.launch(headless=True, args=["--disable-features=LocalNetworkAccessChecks"])
+        except Exception as exc:
+            pytest.skip(f"chromium unavailable: {type(exc).__name__}")
+        yield browser
+        browser.close()
+
+
+@pytest.fixture
+def settings(chromium, tmp_path, monkeypatch):
+    mod = shared._load_gamehub()
+    steam, root = tmp_path / "steam", tmp_path / "runtime"
+    (steam / "steamapps").mkdir(parents=True)
+    (steam / "userdata" / "123456").mkdir(parents=True)
+    (root / "data").mkdir(parents=True)
+    (root / "app").mkdir()
+    (root / "app" / "RELEASE.json").write_text(json.dumps({"channel": "public", "version": "0.3.0", "platform": "windows"}), encoding="utf-8")
+    (root / "update.json").write_text(json.dumps({"checked_at": time.time(), "rel": {"version": "0.3.1", "sha256": "a" * 64}}), encoding="utf-8")
+    original = mod.read_json
+    monkeypatch.setattr(mod, "read_json", lambda p, **kw: {"channel": "public", "version": "0.3.0"} if Path(p).name == "RELEASE.json" else original(p, **kw))
+    stop = threading.Event()
+    server = mod.media_server(root / "data", 0, token="card", stop_event=stop, version="0.3.0")
+    config = mod.Config(ROOT, root=root, steam=steam, media_port=server.server_port)
+    backend = mod.Backend(config)
+    if getattr(backend.plugin, "_trophy_watcher", None) is not None:
+        backend.plugin._trophy_watcher.configure(win_overlay_enabled=False, sound_enabled=False)
+    about = {"short_description": "x", "is_adult": False, "content_descriptors": {"ids": []}}
+    backend.plugin._fetch_about = staticmethod(lambda *a, **kw: about)
+    backend.plugin._get_about_raw = lambda *a, **kw: shared._async_val(about)
+
+    async def save(appid, places):
+        return json.loads(json.dumps(SAVE)) if appid == GAME else None
+    backend.plugin._read_card_save = save
+    server.backend = backend
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    source, _ = mod.build_bundle(config)
+    tail = source.rfind("})();")
+    source = source[:tail] + "\n;window.__CARD__ = { PcSettings };\n" + source[tail:]
+    context = chromium.new_context(viewport={"width": 1280, "height": 800})
+    context.route("https://steamloopback.host/", lambda route: route.fulfill(status=200, content_type="text/html; charset=utf-8",
+                  body="<!doctype html><meta charset=utf-8><body style='background:#0e141b'><div id=heroStage></div><div id=appRoot></div>"))
+    page = context.new_page()
+    page.set_default_timeout(8000)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+
+    def bridge(method, args):
+        try:
+            return {"ok": True, "value": backend.call(method, args or [])}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+    page.expose_function("__pyBridge", bridge)
+    try:
+        yield Settings(page, backend, source, root)
+        assert errors == []
+    finally:
+        context.close()
+        server.shutdown()
+        server.server_close()
+        stop.set()
+        backend.close()
+
+
+def test_every_section_speaks_in_words(settings):
+    """A key of a table, an id of a field or a missing text must never reach the player, in any language."""
+    for language in LANGUAGES:
+        settings.open("start", language)
+        for index, section in enumerate(SECTIONS):
+            settings.go(index)
+            shown = settings.text()
+            assert len(shown) > 40, (language, section)
+            for raw in (r"\b[a-z]+(?:_[a-z0-9]+)+\b", r"undefined", r"\bnull\b", r"\[object", r"\bNaN\b", r": :", r":\s*$"):
+                found = re.search(raw, shown, re.MULTILINE)
+                assert not found, (language, section, found[0], shown[max(0, found.start() - 60):found.end() + 20])
+            box = settings.page.evaluate("() => { const c = document.querySelector('.cps-content'); return [c.scrollWidth, c.clientWidth]; }")
+            assert box[0] <= box[1], (language, section, "wider than the dialog", box)
+
+
+def test_one_game_has_one_row_per_line(settings):
+    settings.open()
+    rows = settings.rows()
+    assert list(rows) == ["Where you left off", "Objective", "Achievements", "Latest achievement", "Playtime and completion estimates",
+                          "Game description", "Last screenshot", "Save details", "Silver", "Play time", "Favors of the Nine Realms", "Alive"]
+    assert set(rows.values()) == {"On"}
+
+    settings.press("Silver")
+    assert settings.rows()["Silver"] == "Off" and settings.layout()["hidden_facts"] == ["silver"]
+    assert [f["id"] for f in settings.card()["facts"]] == ["play_time", "gow_favors", "alive_count"]
+    settings.press("Silver")
+    assert settings.rows()["Silver"] == "On" and settings.layout()["hidden_facts"] == []
+
+    settings.press("Favors of the Nine Realms", 1)   # up
+    assert [f["id"] for f in settings.card()["facts"]] == ["silver", "gow_favors", "play_time", "alive_count"]
+    assert list(settings.rows())[8:] == ["Silver", "Favors of the Nine Realms", "Play time", "Alive"]
+    settings.press("Silver", 2)   # down
+    assert [f["id"] for f in settings.card()["facts"]][:2] == ["gow_favors", "silver"]
+
+    settings.press("Save details")
+    assert "Silver" not in settings.rows() and settings.card()["facts"] == []
+    settings.press("Save details")
+    assert settings.rows()["Silver"] == "On" and len(settings.card()["facts"]) == 4
+
+
+def test_presets_and_reset_of_one_game(settings):
+    import card_layout
+    settings.open()
+    sections = {"Where you left off": "place", "Objective": "objective", "Achievements": "achievements", "Last screenshot": "screenshot"}
+    for title, preset in (("Compact", "compact"), ("Story focus", "story"), ("Completionist", "completionist")):
+        settings.click(title)
+        rows, wanted = settings.rows(), card_layout.LAYOUT_PRESETS[preset]
+        assert {key: rows[name] == "On" for name, key in sections.items()} == {key: wanted[key] for key in sections.values()}
+        assert settings.page.locator(".cps-content .cps-btn.selected", has_text=re.compile("^" + title + "$")).count() == 1
+
+    settings.press("Objective")
+    settings.press("Silver")
+    settings.press("Playtime and completion estimates")
+    fields = settings.page.locator(".cps-content input")
+    fields.nth(0).fill("Runs")
+    fields.nth(1).fill("3")
+    settings.click("Save")
+    assert settings.rows()["Runs"] == "On" and fields.nth(0).input_value() == ""
+    settings.click("Use global settings")
+    rows = settings.rows()
+    assert set(rows.values()) == {"On"} and "Runs" in rows, "the field the player wrote must survive a reset"
+    assert settings.backend.call("get_card_preferences", [GAME])["game"] == {}
+
+
+def test_a_line_hidden_for_all_games_can_come_back_for_one(settings):
+    settings.open()
+    settings.click("All games")
+    assert "Silver" not in settings.rows()
+    settings.press("Where you left off")
+    settings.press("Characters and survival")
+    settings.press("Don't show play time twice")
+    settings.page.locator(".cps-scope .cps-btn").nth(1).click()
+    settings.wait()
+    rows = settings.rows()
+    assert (rows["Where you left off"], rows["Objective"], rows["Alive"]) == ("Off", "Off", "Off")
+    assert "Play time" not in rows, "a clock that is not shown twice has no switch of its own"
+    assert not (settings.card().get("block") or {}).get("title")
+
+    settings.press("Where you left off")
+    rows = settings.rows()
+    assert (rows["Where you left off"], rows["Objective"]) == ("On", "Off"), "its neighbour keeps the state it had"
+    assert settings.card()["block"]["title"] == "Alfheim" and not settings.card()["block"].get("objective")
+    settings.press("Alive")
+    assert settings.rows()["Alive"] == "On" and "alive_count" in [f["id"] for f in settings.card()["facts"]]
+    assert settings.backend.call("get_card_preferences", [None])["global"]["story"] is False
+
+
+def test_fields_hidden_by_an_older_version_stay_hidden_until_switched_on(settings):
+    settings.backend.call("set_card_preference", [GAME, "hidden_fact_ids", ["silver", "gow_favors"]])
+    settings.open()
+    rows = settings.rows()
+    assert (rows["Silver"], rows["Favors of the Nine Realms"], rows["Alive"]) == ("Off", "Off", "On")
+    settings.press("Silver")
+    assert settings.rows()["Silver"] == "On"
+    assert [f["id"] for f in settings.card()["facts"]] == ["silver", "play_time", "alive_count"]
+
+
+def test_settings_for_all_games(settings):
+    settings.open()
+    settings.click("All games")
+    assert list(settings.rows()) == ["Where you left off", "Save details", "Characters and survival", "Achievement count", "Latest achievement",
+                                     "Playtime and completion estimates", "Game description", "Don't show play time twice", "How many fields to show"]
+    settings.click("3")
+    assert len(settings.card()["facts"]) == 3
+    settings.press("Achievement count")
+    assert settings.page.locator(".cps-content .cps-row", has_text="Latest achievement").locator(".cps-btn").get_attribute("aria-disabled") == "true"
+    settings.click("Reset this section")
+    assert len(settings.card()["facts"]) == 4 and settings.rows()["Achievement count"] == "On"
+    assert settings.backend.call("get_card_preferences", [None])["global"]["achievements"] is True
+
+
+def test_games_that_are_read_already_offer_no_description_file(settings):
+    settings.open()
+    assert "JSON" not in settings.text() and "Collect save for game request" not in settings.text()
+    settings.backend.plugin._read_card_save = lambda *a, **kw: shared._async_val(None)
+    settings.page.evaluate("""page => window.__PW_MOUNT__('appRoot', window.__CARD__.PcSettings, { closeModal: () => {}, initialSection: 'card', page })""", 105600)
+    settings.wait()
+    settings.page.wait_for_function("""() => ['JSON', 'Collect save for game request'].every(text =>
+        document.querySelector('.cps-content').textContent.includes(text))""")
+    assert "Where you left off" not in settings.rows(), "nothing to switch where no save can be read"

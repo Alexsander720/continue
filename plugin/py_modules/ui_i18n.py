@@ -83,8 +83,9 @@ I18N = {
         "emu_save_slots_label": "Сохранений",
         "emu_save_detail_label": "Детали сейва",
         "session_recap_prefix": "В прошлый раз: {summary}",
-        "session_delta_ach": "+{n} достиж.",
-        "session_delta_ach_one": "+1 достиж.",
+        "session_delta_ach": "+{n} достижений",
+        "session_delta_ach_few": "+{n} достижения",
+        "session_delta_ach_one": "+{n} достижение",
     },
     "en": {
         "months": ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"),
@@ -156,8 +157,9 @@ I18N = {
         "emu_save_slots_label": "Saves",
         "emu_save_detail_label": "Save detail",
         "session_recap_prefix": "Last session: {summary}",
-        "session_delta_ach": "+{n} ach.",
-        "session_delta_ach_one": "+1 ach.",
+        "session_delta_ach": "+{n} achievements",
+        "session_delta_ach_few": "+{n} achievements",
+        "session_delta_ach_one": "+{n} achievement",
     },
     "uk": {
         "months": ("січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"),
@@ -223,14 +225,15 @@ I18N = {
         "resume_note_clear": "Видалити",
         "controls_label": "Керування / підказки",
         "controls_placeholder": "LT/RT — приціл/постріл…",
-        "universal_screenshot_label": "Скриншоти Steam",
+        "universal_screenshot_label": "Знімки екрана Steam",
         "emu_platform_label": "Емулятор",
         "emu_custom_name": "Власний емулятор",
         "emu_save_slots_label": "Збережень",
         "emu_save_detail_label": "Деталі сейву",
         "session_recap_prefix": "Минулого разу: {summary}",
-        "session_delta_ach": "+{n} досягн.",
-        "session_delta_ach_one": "+1 досягн.",
+        "session_delta_ach": "+{n} досягнень",
+        "session_delta_ach_few": "+{n} досягнення",
+        "session_delta_ach_one": "+{n} досягнення",
     },
     "de": {
         "months": ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"),
@@ -303,7 +306,8 @@ I18N = {
         "emu_save_detail_label": "Speicherdetails",
         "session_recap_prefix": "Letzte Sitzung: {summary}",
         "session_delta_ach": "+{n} Erfolge",
-        "session_delta_ach_one": "+1 Erfolg",
+        "session_delta_ach_few": "+{n} Erfolge",
+        "session_delta_ach_one": "+{n} Erfolg",
     },
     "es": {
         "months": ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"),
@@ -376,7 +380,8 @@ I18N = {
         "emu_save_detail_label": "Detalle",
         "session_recap_prefix": "Última sesión: {summary}",
         "session_delta_ach": "+{n} logros",
-        "session_delta_ach_one": "+1 logro",
+        "session_delta_ach_few": "+{n} logros",
+        "session_delta_ach_one": "+{n} logro",
     },
     "pt-br": {
         "months": ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"),
@@ -449,7 +454,8 @@ I18N = {
         "emu_save_detail_label": "Detalhes do save",
         "session_recap_prefix": "Última sessão: {summary}",
         "session_delta_ach": "+{n} conquistas",
-        "session_delta_ach_one": "+1 conquista",
+        "session_delta_ach_few": "+{n} conquistas",
+        "session_delta_ach_one": "+{n} conquista",
     },
     "zh-cn": {
         "months": ("1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"),
@@ -522,7 +528,8 @@ I18N = {
         "emu_save_detail_label": "存档详情",
         "session_recap_prefix": "上次游玩：{summary}",
         "session_delta_ach": "+{n} 成就",
-        "session_delta_ach_one": "+1 成就",
+        "session_delta_ach_few": "+{n} 成就",
+        "session_delta_ach_one": "+{n} 成就",
     },
 }
 
@@ -533,7 +540,7 @@ for _language, _text in {
         "tekken_wavu_title": "TEKKEN 8 (Wavu)",
         "tekken_wavu_enabled": "TEKKEN 8 ranked card (Wavu Wank)",
         "tekken_wavu_id": "Tekken ID",
-        "tekken_wavu_privacy": "Opt-in: queries public wank.wavu.wiki using your Tekken ID (cached 30 min)",
+        "tekken_wavu_privacy": "Your Tekken ID is sent to the public site wank.wavu.wiki, at most every 30 minutes.",
         "tekken_wavu_refresh": "Refresh ranked card",
         "tekken_wavu_source": "Wavu Wank (ranked replays)",
         "tekken_wavu_stale": "Cached data; refresh unavailable",
@@ -543,7 +550,7 @@ for _language, _text in {
         "tekken_wavu_title": "TEKKEN 8 (Wavu)",
         "tekken_wavu_enabled": "Рейтинговая карточка TEKKEN 8 (Wavu Wank)",
         "tekken_wavu_id": "Tekken ID",
-        "tekken_wavu_privacy": "По желанию: запрос к публичному wank.wavu.wiki по вашему Tekken ID (кеш 30 мин)",
+        "tekken_wavu_privacy": "Твой Tekken ID отправляется на открытый сайт wank.wavu.wiki, не чаще раза в 30 минут.",
         "tekken_wavu_refresh": "Обновить рейтинговую карточку",
         "tekken_wavu_source": "Wavu Wank (рейтинговые повторы)",
         "tekken_wavu_stale": "Данные из кеша; обновление недоступно",
@@ -553,7 +560,7 @@ for _language, _text in {
         "tekken_wavu_title": "TEKKEN 8 (Wavu)",
         "tekken_wavu_enabled": "Рейтингова картка TEKKEN 8 (Wavu Wank)",
         "tekken_wavu_id": "Tekken ID",
-        "tekken_wavu_privacy": "За бажанням: запит до публічного wank.wavu.wiki за вашим Tekken ID (кеш 30 хв)",
+        "tekken_wavu_privacy": "Твій Tekken ID надсилається на відкритий сайт wank.wavu.wiki, не частіше ніж раз на 30 хвилин.",
         "tekken_wavu_refresh": "Оновити рейтингову картку",
         "tekken_wavu_source": "Wavu Wank (рейтингові повтори)",
         "tekken_wavu_stale": "Дані з кешу; оновлення недоступне",
@@ -563,7 +570,7 @@ for _language, _text in {
         "tekken_wavu_title": "TEKKEN 8 (Wavu)",
         "tekken_wavu_enabled": "TEKKEN 8 Ranglistenkarte (Wavu Wank)",
         "tekken_wavu_id": "Tekken-ID",
-        "tekken_wavu_privacy": "Optional: fragt öffentliches wank.wavu.wiki mit deiner Tekken-ID ab (30 Min. Cache)",
+        "tekken_wavu_privacy": "Deine Tekken ID wird an die öffentliche Seite wank.wavu.wiki gesendet, höchstens alle 30 Minuten.",
         "tekken_wavu_refresh": "Ranglistenkarte aktualisieren",
         "tekken_wavu_source": "Wavu Wank (Ranglisten-Replays)",
         "tekken_wavu_stale": "Gespeicherte Daten; Aktualisierung nicht verfügbar",
@@ -573,7 +580,7 @@ for _language, _text in {
         "tekken_wavu_title": "TEKKEN 8 (Wavu)",
         "tekken_wavu_enabled": "Tarjeta clasificatoria de TEKKEN 8 (Wavu Wank)",
         "tekken_wavu_id": "ID de Tekken",
-        "tekken_wavu_privacy": "Opcional: consulta el sitio público wank.wavu.wiki con tu ID de Tekken (caché de 30 min)",
+        "tekken_wavu_privacy": "Tu Tekken ID se envía al sitio público wank.wavu.wiki, como máximo cada 30 minutos.",
         "tekken_wavu_refresh": "Actualizar tarjeta clasificatoria",
         "tekken_wavu_source": "Wavu Wank (repeticiones clasificatorias)",
         "tekken_wavu_stale": "Datos en caché; actualización no disponible",
@@ -583,7 +590,7 @@ for _language, _text in {
         "tekken_wavu_title": "TEKKEN 8 (Wavu)",
         "tekken_wavu_enabled": "Cartão ranqueado de TEKKEN 8 (Wavu Wank)",
         "tekken_wavu_id": "ID de Tekken",
-        "tekken_wavu_privacy": "Opcional: consulta o site público wank.wavu.wiki com seu ID de Tekken (cache de 30 min)",
+        "tekken_wavu_privacy": "Seu Tekken ID é enviado ao site público wank.wavu.wiki, no máximo a cada 30 minutos.",
         "tekken_wavu_refresh": "Atualizar cartão ranqueado",
         "tekken_wavu_source": "Wavu Wank (replays ranqueados)",
         "tekken_wavu_stale": "Dados em cache; atualização indisponível",
@@ -593,7 +600,7 @@ for _language, _text in {
         "tekken_wavu_title": "TEKKEN 8 (Wavu)",
         "tekken_wavu_enabled": "TEKKEN 8 排名卡片（Wavu Wank）",
         "tekken_wavu_id": "Tekken ID",
-        "tekken_wavu_privacy": "自愿启用：使用你的 Tekken ID 查询公开的 wank.wavu.wiki（缓存 30 分钟）",
+        "tekken_wavu_privacy": "你的 Tekken ID 会发送到公开网站 wank.wavu.wiki，最多每 30 分钟一次。",
         "tekken_wavu_refresh": "刷新排名卡片",
         "tekken_wavu_source": "Wavu Wank（排名赛回放）",
         "tekken_wavu_stale": "缓存数据；暂时无法刷新",
@@ -617,8 +624,6 @@ for _language, _text in {
         "sh2_diff_normal": "Normal",
         "sh2_diff_hard": "Hard",
         "sh2_diff_survivor": "Survivor",
-        "sh2_diff_unknown": "—",
-        "sh2_health_label": "Health",
         "sh2_drinks_label": "Drinks",
         "sh2_syringes_label": "Syringes",
         "sh2_combat_diff_label": "Combat",
@@ -647,8 +652,6 @@ for _language, _text in {
         "sh2_diff_normal": "Нормальный",
         "sh2_diff_hard": "Тяжёлый",
         "sh2_diff_survivor": "Выживание",
-        "sh2_diff_unknown": "—",
-        "sh2_health_label": "Здоровье",
         "sh2_drinks_label": "Напитки",
         "sh2_syringes_label": "Шприцы",
         "sh2_combat_diff_label": "Боевой",
@@ -677,8 +680,6 @@ for _language, _text in {
         "sh2_diff_normal": "Нормальний",
         "sh2_diff_hard": "Важкий",
         "sh2_diff_survivor": "Виживання",
-        "sh2_diff_unknown": "—",
-        "sh2_health_label": "Здоров'я",
         "sh2_drinks_label": "Напої",
         "sh2_syringes_label": "Шприці",
         "sh2_combat_diff_label": "Бойова",
@@ -707,8 +708,6 @@ for _language, _text in {
         "sh2_diff_normal": "Normal",
         "sh2_diff_hard": "Schwer",
         "sh2_diff_survivor": "Überleben",
-        "sh2_diff_unknown": "—",
-        "sh2_health_label": "Gesundheit",
         "sh2_drinks_label": "Getränke",
         "sh2_syringes_label": "Spritzen",
         "sh2_combat_diff_label": "Kampf",
@@ -737,8 +736,6 @@ for _language, _text in {
         "sh2_diff_normal": "Normal",
         "sh2_diff_hard": "Difícil",
         "sh2_diff_survivor": "Supervivencia",
-        "sh2_diff_unknown": "—",
-        "sh2_health_label": "Salud",
         "sh2_drinks_label": "Bebidas",
         "sh2_syringes_label": "Jeringas",
         "sh2_combat_diff_label": "Combate",
@@ -767,8 +764,6 @@ for _language, _text in {
         "sh2_diff_normal": "Normal",
         "sh2_diff_hard": "Difícil",
         "sh2_diff_survivor": "Sobrevivência",
-        "sh2_diff_unknown": "—",
-        "sh2_health_label": "Saúde",
         "sh2_drinks_label": "Bebidas",
         "sh2_syringes_label": "Seringas",
         "sh2_combat_diff_label": "Combate",
@@ -797,8 +792,6 @@ for _language, _text in {
         "sh2_diff_normal": "普通",
         "sh2_diff_hard": "困难",
         "sh2_diff_survivor": "生存",
-        "sh2_diff_unknown": "—",
-        "sh2_health_label": "生命",
         "sh2_drinks_label": "饮品",
         "sh2_syringes_label": "注射器",
         "sh2_combat_diff_label": "战斗",
@@ -820,6 +813,14 @@ for _language, _text in {
 def t(key: str, **values) -> str:
     table = I18N.get(lang(), I18N["ru"])
     return table[key].format(**values)
+
+
+def plural(n: int) -> str:
+    """The ending of the key for a counted word: "_one", "_few" (Slavic 2-4, 22-24…) or "" for the rest."""
+    if lang() not in ("ru", "uk"):
+        return "_one" if n == 1 else ""
+    m10, m100 = n % 10, n % 100
+    return "_one" if m10 == 1 and m100 != 11 else "_few" if 2 <= m10 <= 4 and not 12 <= m100 <= 14 else ""
 
 
 def date_text(ts) -> str:
@@ -867,10 +868,7 @@ def stamina_value(value) -> str:
         return f"{value} roda{'s' if value != 1 else ''}"
     if code == "zh-cn":
         return f"{value} 圈精力"
-    n = int(value)
-    m10, m100 = n % 10, n % 100
-    word = "коло" if m10 == 1 and m100 != 11 else ("кола" if 2 <= m10 <= 4 and not 12 <= m100 <= 14 else "кіл")
-    return f"{value} {word}"
+    return f"{value} " + {"_one": "коло", "_few": "кола", "": "кіл"}[plural(int(value))]
 
 
 def _translated_date(value: str) -> str:
@@ -922,10 +920,10 @@ def translate_card(card):
     return result
 
 # Card field editor labels (authored UI text).
-I18N['en'].update({'card_layout_title': 'Customize card fields', 'card_layout_reset': 'Reset card fields', 'card_layout_show': 'Show', 'card_layout_up': 'Move up', 'card_layout_down': 'Move down', 'card_layout_label': 'Label', 'card_layout_value': 'Value', 'card_layout_add': 'Add custom chip', 'card_layout_remove': 'Remove', 'card_layout_save': 'Save', 'card_layout_error': 'Could not save card fields. Try again.', 'card_layout_place': 'Where you left off', 'card_layout_objective': 'Objective', 'card_layout_achievements': 'Achievements', 'card_layout_note': 'Resume note & controls', 'card_layout_screenshot': 'Last screenshot', 'hide_duplicate_playtime': 'Hide duplicate save playtime', 'max_visible_facts': 'Max visible facts', 'card_layout_all': 'All'})
-I18N['ru'].update({'card_layout_title': 'Поля на карточке', 'card_layout_reset': 'Сбросить поля карточки', 'card_layout_show': 'Показывать', 'card_layout_up': 'Вверх', 'card_layout_down': 'Вниз', 'card_layout_label': 'Название', 'card_layout_value': 'Значение', 'card_layout_add': 'Добавить своё поле', 'card_layout_remove': 'Удалить', 'card_layout_save': 'Сохранить', 'card_layout_error': 'Не удалось сохранить поля. Повтори попытку.', 'card_layout_place': 'Где ты остановился', 'card_layout_objective': 'Цель', 'card_layout_achievements': 'Достижения', 'card_layout_note': 'Заметка и управление', 'card_layout_screenshot': 'Последний скриншот', 'hide_duplicate_playtime': 'Скрыть повтор времени из сохранения', 'max_visible_facts': 'Максимум полей', 'card_layout_all': 'Все'})
-I18N['uk'].update({'card_layout_title': 'Поля на картці', 'card_layout_reset': 'Скинути поля картки', 'card_layout_show': 'Показувати', 'card_layout_up': 'Вгору', 'card_layout_down': 'Вниз', 'card_layout_label': 'Назва', 'card_layout_value': 'Значення', 'card_layout_add': 'Додати власне поле', 'card_layout_remove': 'Видалити', 'card_layout_save': 'Зберегти', 'card_layout_error': 'Не вдалося зберегти поля. Спробуй ще раз.', 'card_layout_place': 'Де ти зупинився', 'card_layout_objective': 'Мета', 'card_layout_achievements': 'Досягнення', 'card_layout_note': 'Нотатка та керування', 'card_layout_screenshot': 'Останній знімок екрана', 'hide_duplicate_playtime': 'Приховати повтор часу зі збереження', 'max_visible_facts': 'Максимум полів', 'card_layout_all': 'Усі'})
-I18N['de'].update({'card_layout_title': 'Kartenfelder anpassen', 'card_layout_reset': 'Kartenfelder zurücksetzen', 'card_layout_show': 'Anzeigen', 'card_layout_up': 'Nach oben', 'card_layout_down': 'Nach unten', 'card_layout_label': 'Bezeichnung', 'card_layout_value': 'Wert', 'card_layout_add': 'Eigenes Feld hinzufügen', 'card_layout_remove': 'Entfernen', 'card_layout_save': 'Speichern', 'card_layout_error': 'Kartenfelder konnten nicht gespeichert werden. Erneut versuchen.', 'card_layout_place': 'Letzter Spielstand', 'card_layout_objective': 'Ziel', 'card_layout_achievements': 'Erfolge', 'card_layout_note': 'Notiz und Steuerung', 'card_layout_screenshot': 'Letzter Screenshot', 'hide_duplicate_playtime': 'Doppelte Spielzeit aus Spielstand ausblenden', 'max_visible_facts': 'Maximale Feldanzahl', 'card_layout_all': 'Alle'})
-I18N['es'].update({'card_layout_title': 'Personalizar campos de tarjeta', 'card_layout_reset': 'Restablecer campos', 'card_layout_show': 'Mostrar', 'card_layout_up': 'Subir', 'card_layout_down': 'Bajar', 'card_layout_label': 'Etiqueta', 'card_layout_value': 'Valor', 'card_layout_add': 'Añadir campo propio', 'card_layout_remove': 'Eliminar', 'card_layout_save': 'Guardar', 'card_layout_error': 'No se pudieron guardar los campos. Inténtalo de nuevo.', 'card_layout_place': 'Donde lo dejaste', 'card_layout_objective': 'Objetivo', 'card_layout_achievements': 'Logros', 'card_layout_note': 'Nota y controles', 'card_layout_screenshot': 'Última captura', 'hide_duplicate_playtime': 'Ocultar tiempo duplicado del guardado', 'max_visible_facts': 'Máximo de campos visibles', 'card_layout_all': 'Todos'})
-I18N['pt-br'].update({'card_layout_title': 'Personalizar campos do cartão', 'card_layout_reset': 'Redefinir campos', 'card_layout_show': 'Mostrar', 'card_layout_up': 'Mover para cima', 'card_layout_down': 'Mover para baixo', 'card_layout_label': 'Rótulo', 'card_layout_value': 'Valor', 'card_layout_add': 'Adicionar campo próprio', 'card_layout_remove': 'Remover', 'card_layout_save': 'Salvar', 'card_layout_error': 'Não foi possível salvar os campos. Tente novamente.', 'card_layout_place': 'Onde você parou', 'card_layout_objective': 'Objetivo', 'card_layout_achievements': 'Conquistas', 'card_layout_note': 'Nota e controles', 'card_layout_screenshot': 'Última captura', 'hide_duplicate_playtime': 'Ocultar tempo duplicado do save', 'max_visible_facts': 'Máximo de campos visíveis', 'card_layout_all': 'Todos'})
-I18N['zh-cn'].update({'card_layout_title': '自定义卡片字段', 'card_layout_reset': '重置卡片字段', 'card_layout_show': '显示', 'card_layout_up': '上移', 'card_layout_down': '下移', 'card_layout_label': '标签', 'card_layout_value': '数值', 'card_layout_add': '添加自定义字段', 'card_layout_remove': '移除', 'card_layout_save': '保存', 'card_layout_error': '无法保存字段，请重试。', 'card_layout_place': '上次游玩位置', 'card_layout_objective': '目标', 'card_layout_achievements': '成就', 'card_layout_note': '继续游戏备注与操作', 'card_layout_screenshot': '最新截图', 'hide_duplicate_playtime': '隐藏存档中重复的游玩时间', 'max_visible_facts': '最多显示字段数', 'card_layout_all': '全部'})
+I18N['en'].update({'card_layout_title': 'Customize card fields', 'card_layout_reset': 'Reset card fields', 'card_layout_show': 'Show', 'card_layout_up': 'Move up', 'card_layout_down': 'Move down', 'card_layout_label': 'Label', 'card_layout_value': 'Value', 'card_layout_add': 'Add your own field', 'card_layout_remove': 'Remove', 'card_layout_save': 'Save', 'card_layout_error': 'Could not save card fields. Try again.', 'card_layout_place': 'Where you left off', 'card_layout_objective': 'Objective', 'card_layout_achievements': 'Achievements', 'card_layout_note': 'Resume note & controls', 'card_layout_screenshot': 'Last screenshot', 'hide_duplicate_playtime': 'Don\'t show play time twice', 'max_visible_facts': 'How many fields to show', 'card_layout_all': 'All'})
+I18N['ru'].update({'card_layout_title': 'Поля на карточке', 'card_layout_reset': 'Сбросить поля карточки', 'card_layout_show': 'Показывать', 'card_layout_up': 'Вверх', 'card_layout_down': 'Вниз', 'card_layout_label': 'Название', 'card_layout_value': 'Значение', 'card_layout_add': 'Добавить своё поле', 'card_layout_remove': 'Удалить', 'card_layout_save': 'Сохранить', 'card_layout_error': 'Не удалось сохранить поля. Повтори попытку.', 'card_layout_place': 'Где вы остановились', 'card_layout_objective': 'Цель', 'card_layout_achievements': 'Достижения', 'card_layout_note': 'Заметка и управление', 'card_layout_screenshot': 'Последний скриншот', 'hide_duplicate_playtime': 'Не показывать время в игре дважды', 'max_visible_facts': 'Сколько полей показывать', 'card_layout_all': 'Все'})
+I18N['uk'].update({'card_layout_title': 'Поля на картці', 'card_layout_reset': 'Скинути поля картки', 'card_layout_show': 'Показувати', 'card_layout_up': 'Вгору', 'card_layout_down': 'Вниз', 'card_layout_label': 'Назва', 'card_layout_value': 'Значення', 'card_layout_add': 'Додати власне поле', 'card_layout_remove': 'Видалити', 'card_layout_save': 'Зберегти', 'card_layout_error': 'Не вдалося зберегти поля. Спробуй ще раз.', 'card_layout_place': 'Де ви зупинилися', 'card_layout_objective': 'Мета', 'card_layout_achievements': 'Досягнення', 'card_layout_note': 'Нотатка та керування', 'card_layout_screenshot': 'Останній знімок екрана', 'hide_duplicate_playtime': 'Не показувати час у грі двічі', 'max_visible_facts': 'Скільки полів показувати', 'card_layout_all': 'Усі'})
+I18N['de'].update({'card_layout_title': 'Kartenfelder anpassen', 'card_layout_reset': 'Kartenfelder zurücksetzen', 'card_layout_show': 'Anzeigen', 'card_layout_up': 'Nach oben', 'card_layout_down': 'Nach unten', 'card_layout_label': 'Bezeichnung', 'card_layout_value': 'Wert', 'card_layout_add': 'Eigenes Feld hinzufügen', 'card_layout_remove': 'Entfernen', 'card_layout_save': 'Speichern', 'card_layout_error': 'Kartenfelder konnten nicht gespeichert werden. Erneut versuchen.', 'card_layout_place': 'Wo du aufgehört hast', 'card_layout_objective': 'Ziel', 'card_layout_achievements': 'Erfolge', 'card_layout_note': 'Notiz und Steuerung', 'card_layout_screenshot': 'Letzter Screenshot', 'hide_duplicate_playtime': 'Spielzeit nicht doppelt anzeigen', 'max_visible_facts': 'Wie viele Felder anzeigen', 'card_layout_all': 'Alle'})
+I18N['es'].update({'card_layout_title': 'Personalizar campos de tarjeta', 'card_layout_reset': 'Restablecer campos', 'card_layout_show': 'Mostrar', 'card_layout_up': 'Subir', 'card_layout_down': 'Bajar', 'card_layout_label': 'Etiqueta', 'card_layout_value': 'Valor', 'card_layout_add': 'Añadir campo propio', 'card_layout_remove': 'Eliminar', 'card_layout_save': 'Guardar', 'card_layout_error': 'No se pudieron guardar los campos. Inténtalo de nuevo.', 'card_layout_place': 'Donde lo dejaste', 'card_layout_objective': 'Objetivo', 'card_layout_achievements': 'Logros', 'card_layout_note': 'Nota y controles', 'card_layout_screenshot': 'Última captura', 'hide_duplicate_playtime': 'No mostrar el tiempo de juego dos veces', 'max_visible_facts': 'Cuántos campos mostrar', 'card_layout_all': 'Todos'})
+I18N['pt-br'].update({'card_layout_title': 'Personalizar campos do cartão', 'card_layout_reset': 'Redefinir campos', 'card_layout_show': 'Mostrar', 'card_layout_up': 'Mover para cima', 'card_layout_down': 'Mover para baixo', 'card_layout_label': 'Rótulo', 'card_layout_value': 'Valor', 'card_layout_add': 'Adicionar campo próprio', 'card_layout_remove': 'Remover', 'card_layout_save': 'Salvar', 'card_layout_error': 'Não foi possível salvar os campos. Tente novamente.', 'card_layout_place': 'Onde você parou', 'card_layout_objective': 'Objetivo', 'card_layout_achievements': 'Conquistas', 'card_layout_note': 'Nota e controles', 'card_layout_screenshot': 'Última captura', 'hide_duplicate_playtime': 'Não mostrar o tempo de jogo duas vezes', 'max_visible_facts': 'Quantos campos mostrar', 'card_layout_all': 'Todos'})
+I18N['zh-cn'].update({'card_layout_title': '自定义卡片字段', 'card_layout_reset': '重置卡片字段', 'card_layout_show': '显示', 'card_layout_up': '上移', 'card_layout_down': '下移', 'card_layout_label': '标签', 'card_layout_value': '数值', 'card_layout_add': '添加自定义字段', 'card_layout_remove': '移除', 'card_layout_save': '保存', 'card_layout_error': '无法保存字段，请重试。', 'card_layout_place': '上次游玩位置', 'card_layout_objective': '目标', 'card_layout_achievements': '成就', 'card_layout_note': '继续游戏备注与操作', 'card_layout_screenshot': '最新截图', 'hide_duplicate_playtime': '不重复显示游戏时间', 'max_visible_facts': '显示多少个字段', 'card_layout_all': '全部'})

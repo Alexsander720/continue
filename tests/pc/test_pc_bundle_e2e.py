@@ -215,7 +215,7 @@ sandbox.window.webpackChunksteamui.push = ([, , fn]) => fn(reqFn);
 const tailIdx = bundleCode.lastIndexOf('})();');
 if (tailIdx < 0) throw new Error('Expected IIFE closing })();');
 const instrumented = bundleCode.slice(0, tailIdx)
-  + '\n;window.__E2E__ = { I18N, PC_SETTINGS_TEXT, PC_SETTINGS_CSS, DM_TEXT, __pcSettingsStyle, psText, t, NoteEditor, ProfileSyncControls, UpdateRow, CardLayoutEditor, CustomCardFactEditor, TekkenWavuSettings, ArtPicker, MusicPicker, HubAppButtons, fmtCustomizationErr, HERO_RE, patchHomeLive, NonSteamAndCommunityControls, TrophySettingsControls, PcSettings, PcSettingsButton, QamContent, DeckMusicSection, GameBgPicker, setViewing, enablePcMusic, bgListeners, settingsListeners, pdbPrefs, pdbGet, pdbCache, hero4k, pcHeroCache, pcHeroOriginals, pcResetHeroCacheForSfw, sfwSuppressed, sfwRememberMetadata, setPluginSettings: s => { pluginSettings = s; }, getBrightBarOn: () => brightBarOn, dispatchLiveTrophyToast, sourceListeners, LANGUAGE };\n'
+  + '\n;window.__E2E__ = { I18N, PC_SETTINGS_TEXT, PC_SETTINGS_CSS, PcSettingsButton, DM_TEXT, psText, t, NoteEditor, ProfileSyncControls, UpdateRow, CardLayoutEditor, CustomCardFactEditor, TekkenWavuSettings, ArtPicker, MusicPicker, HubAppButtons, fmtCustomizationErr, HERO_RE, patchHomeLive, NonSteamAndCommunityControls, TrophySettingsControls, PcSettings, PcSettingsButton, QamContent, DeckMusicSection, GameBgPicker, setViewing, enablePcMusic, bgListeners, settingsListeners, pdbPrefs, pdbGet, pdbCache, hero4k, pcHeroCache, pcHeroOriginals, pcResetHeroCacheForSfw, sfwSuppressed, sfwRememberMetadata, setPluginSettings: s => { pluginSettings = s; }, getBrightBarOn: () => brightBarOn, dispatchLiveTrophyToast, sourceListeners, LANGUAGE };\n'
   + bundleCode.slice(tailIdx);
 vm.runInNewContext(instrumented, sandbox);
 
@@ -517,11 +517,8 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   if (!E.PC_SETTINGS_CSS.includes('.cps-ta-wrap.gpfocus') || !E.PC_SETTINGS_CSS.includes('.cps-input-wrap.gpfocus')) {
     throw new Error('PC_SETTINGS_CSS missing .gpfocus rules for .cps-ta-wrap / .cps-input-wrap');
   }
-  if (!E.__pcSettingsStyle.includes('.continue-pc-row{flex:1;width:100%')) {
-    throw new Error('__pcSettingsStyle .continue-pc-row must stretch full width (flex:1;width:100%)');
-  }
-  if (!E.__pcSettingsStyle.includes('.continue-pc-control[aria-disabled="true"]')) {
-    throw new Error('__pcSettingsStyle missing disabled control style (R6-Bug 4)');
+  if (!E.PC_SETTINGS_CSS.includes('.cps-btn[aria-disabled=true]')) {
+    throw new Error('PC_SETTINGS_CSS missing disabled control style (R6-Bug 4)');
   }
 
   // 7. R6-Bug 4: disabled DFL.ButtonItem / ToggleField / DropdownItem set aria-disabled=true and block activation
@@ -825,7 +822,6 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   rpcHandler = (method, args) => {
     if (method === 'get_settings') return { sfw_mode: false, home_installed_first: false, library_tabs: false, universal_steam_facts: true };
     if (method === 'get_card_preferences') return { global: {}, effective: {} };
-    if (method === 'get_card_fields') return [];
     if (method === 'get_pc_media_status') return { bytes: 0, capabilities: {}, runtime: {} };
     if (method === 'themes_list') return [];
     if (method === 'sgdb_status') return { configured: false };
@@ -836,7 +832,7 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   renderTree(E.PcSettings, { closeModal: () => {}, initialSection: 'library' });
   await flush();
   let psTree = renderTree(E.PcSettings, { closeModal: () => {}, initialSection: 'library' });
-  const sfwBtn = findAll(psTree, n => n.type === E.PcSettingsButton && String(n.props?.label || '').includes('SFW'))[0];
+  const sfwBtn = findAll(psTree, n => n.type === E.PcSettingsButton && String(n.props?.label || '').includes(E.psText('sfw_mode')))[0];
   if (!sfwBtn) throw new Error('PcSettings SFW toggle button not found');
   await sfwBtn.props.onClick();
   await flush();
@@ -858,7 +854,7 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   renderTree(E.QamContent, {});
   await flush();
   let qTree = renderTree(E.QamContent, {});
-  const qSfwToggle = findAll(qTree, n => n.type === sandbox.window.DFL.ToggleField && String(n.props?.label || '').includes('SFW'))[0];
+  const qSfwToggle = findAll(qTree, n => n.type === sandbox.window.DFL.ToggleField && n.props?.label === E.t('sfw_mode'))[0];
   if (!qSfwToggle) throw new Error('QamContent SFW toggle not found');
   await qSfwToggle.props.onChange(true);
   await flush();
@@ -889,7 +885,6 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   rpcHandler = (method, args) => {
     if (method === 'get_settings') return { live_bg: 'always', home_live: true, media_quality: 1080, disk_limit_gb: 2, game_bg: {} };
     if (method === 'get_card_preferences') return { global: {}, effective: {} };
-    if (method === 'get_card_fields') return [];
     if (method === 'get_pc_media_status') return { bytes: 0, background: { state: 'ready' }, capabilities: {}, runtime: {} };
     if (method === 'themes_list') return [];
     if (method === 'sgdb_status') return { configured: false };
@@ -1096,7 +1091,6 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
     if (method === 'get_settings') return { standalone: true, hide_duplicate_playtime: false, max_visible_facts: 0, sfw_mode: false, live_bg: 'always' };
     if (method === 'set_setting') return { standalone: true, hide_duplicate_playtime: false, max_visible_facts: 0, write_error: 'PermissionError' };
     if (method === 'get_card_preferences') return { global: {}, game: {}, effective: {} };
-    if (method === 'get_card_fields') return [];
     if (method === 'get_pc_media_status') return { music: {}, video: {}, runtime: {} };
     if (method === 'themes_list') return [];
     if (method === 'sgdb_status') return { has_key: false };
@@ -1112,14 +1106,16 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   renderTree(E.PcSettings, { closeModal: () => {}, initialSection: 'card' });
   await flush();
   let psTree17 = renderTree(E.PcSettings, { closeModal: () => {}, initialSection: 'card' });
-  const clNode17 = findAll(psTree17, n => n.type === E.CardLayoutEditor)[0];
-  if (!clNode17 || typeof clNode17.props.update !== 'function') throw new Error('PcSettings CardLayoutEditor update prop missing');
-  const pcUpdateRes = await clNode17.props.update('hide_duplicate_playtime', true);
+  const button17 = label => findAll(psTree17, n => n.type === E.PcSettingsButton && (textOf(n) === label || String(n.props.label || '').startsWith(label)))[0];
+  button17(E.psText('defaults')).props.onClick();
+  psTree17 = renderTree(E.PcSettings, { closeModal: () => {}, initialSection: 'card' });
+  await button17(E.psText('hide_duplicate_playtime')).props.onClick();
   await flush();
+  psTree17 = renderTree(E.PcSettings, { closeModal: () => {}, initialSection: 'card' });
+  if (!textOf(psTree17).includes(E.psText('error'))) throw new Error('PcSettings kept silent about a failed write');
   E.sourceListeners.delete(pcCardSrcSpy);
   sandbox.window.SteamUIStore = savedStore17;
   sandbox.window.appStore = savedAppStore17;
-  if (pcUpdateRes !== false) throw new Error('PcSettings.update did not return false on write_error: ' + String(pcUpdateRes));
   if (pcCardSrcCalls !== 0) throw new Error('PcSettings.update fired sourceListeners on write_error: ' + pcCardSrcCalls);
   unmountHooks();
 

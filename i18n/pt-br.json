@@ -86,7 +86,7 @@
     "tekken_wavu_title": "TEKKEN 8 (Wavu)",
     "tekken_wavu_enabled": "Cartão ranqueado de TEKKEN 8 (Wavu Wank)",
     "tekken_wavu_id": "ID de Tekken",
-    "tekken_wavu_privacy": "Opcional: consulta o site público wank.wavu.wiki com seu ID de Tekken (cache de 30 min)",
+    "tekken_wavu_privacy": "Seu Tekken ID é enviado ao site público wank.wavu.wiki, no máximo a cada 30 minutos.",
     "tekken_wavu_refresh": "Atualizar cartão ranqueado",
     "tekken_wavu_source": "Wavu Wank (replays ranqueados)",
     "tekken_wavu_stale": "Dados em cache; atualização indisponível",
@@ -108,8 +108,8 @@
   "card_layout_achievements": "Conquistas",
   "card_layout_note": "Nota e controles",
   "card_layout_screenshot": "Última captura",
-  "hide_duplicate_playtime": "Ocultar tempo duplicado do save",
-  "max_visible_facts": "Máximo de campos visíveis",
+  "hide_duplicate_playtime": "Não mostrar o tempo de jogo duas vezes",
+  "max_visible_facts": "Quantos campos mostrar",
   "card_layout_all": "Todos",
   "clear_cache_done": "Cache limpo.",
   "clear_cache_busy": "O cache está ocupado. Tente novamente em instantes.",
@@ -117,7 +117,7 @@
   "standalone_status_unknown": "Saves: ainda desconhecidos · Fundos: {1}",
   "standalone_status_partial": "Saves encontrados até agora: {0} · Fundos: {1}",
   "update_result_updated": "Atualizado para {0}.",
-  "update_result_rolled_back": "Atualização revertida. A versão {0} está em execução.",
+  "update_result_rolled_back": "A atualização não funcionou; a versão {0} voltou.",
   "update_result_failed": "Falha na atualização. Versão atual: {0}.",
-  "update_result_hint": "Tente Instalar atualização novamente ou execute pc/diagnose.ps1."
+  "update_result_hint": "Escolha de novo “Instalar atualização”. Se não resolver, execute pc/diagnose.ps1 do ZIP baixado."
 }

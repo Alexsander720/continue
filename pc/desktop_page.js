@@ -75,7 +75,7 @@ function installDesktopPage() {
   function factsFor(c) {
     // get_card already applies layout, per-field visibility, hidden IDs and maximum facts.
     // What the save says comes first. Steam's play bar and achievements block show its count and the latest one on this
-    // same page (owner prototype), so the card has the count only when a reader has nothing of its own to say.
+    // same page (owner prototype), so beside a reader's own facts the count stays off until the player switches it on.
     const facts = [], u = c.universal || {}, display = c.display || {}, sections = c.layout_sections || {};
     const universal = !c.block?.title && !(c.facts || []).length;
     const native=guard(()=>window.appDetailsStore?.GetAchievements?.(appid));
@@ -88,10 +88,10 @@ function installDesktopPage() {
       if (fact.groups) for (const [index,group] of fact.groups.entries()) facts.push({id:(fact.id || 'group') + '.' + index,kind:'group',icon:fact.icon || 'book',label:group.label,people:group.people || []});
       else if (fact.value != null || fact.people?.length) facts.push(fact);
     }
-    if (counted && !facts.length && display.achievements !== false && sections.achievements !== false) {
-      facts.push({id:'achievements',icon:c.ach_icon || 'trophy', label:t('achievements'),
-        value:`${number(got,0)} / ${number(total,0)} · ${number(got*100/total,0)}%`});
-    }
+    const count = counted && display.achievements !== false && sections.achievements !== false
+      ? {id:'achievements',icon:c.ach_icon || 'trophy',label:t('achievements'),quiet:facts.length > 0,full:got >= total,
+        value:`${number(got,0)} / ${number(total,0)} · ${number(got*100/total,0)}%`} : null;
+    if (count && !count.quiet) facts.push(count);
     if (universal && display.achievements !== false && sections.achievements !== false && u.next_achievement_name)
       facts.push({id:'next_goal',icon:'target',label:t('fact_next_goal'),value:u.next_achievement_name + (u.next_achievement_progress ? ` · ${u.next_achievement_progress}` : '')});
     if (universal && u.last_recording_marker) facts.push({id:'recording',icon:'camera',label:t('fact_recording'),value:u.last_recording_marker});
@@ -105,6 +105,7 @@ function installDesktopPage() {
       const hp=c.sh2_dossier.health, meta=sh2VitalMeta(hp);
       if (!same) facts.push({id:'health_status',icon:'heart',label,value:hp != null ? `${number(hp)}% · ${t(meta.key)}` : t(meta.key)});
     }
+    if (count?.quiet) facts.push(count);
     const limits = [c.layout_max_facts, settings?.max_visible_facts].map(Number).filter(n => n > 0);
     return limits.length ? facts.slice(0, Math.min(...limits)) : facts;
   }
@@ -153,6 +154,8 @@ function installDesktopPage() {
   }
   function factNode(fact) {
     const box = element('div','continue-desktop-fact');
+    if (fact.quiet) box.dataset.quiet = '1';
+    if (fact.clock) box.dataset.clock = '1';
     if (fact.kind === 'group' || fact.people?.length) {
       // Groups read as icon + value counters (inventory, condition); names stay in tooltips.
       const group = fact.kind === 'group', text = element('div','continue-desktop-fact-text');
@@ -197,7 +200,8 @@ function installDesktopPage() {
     const icon = iconNode(fact.icon);
     if (icon) box.append(icon);
     const text = element('div','continue-desktop-fact-text');
-    text.append(element('div','continue-desktop-fact-label',fact.label),element('div','continue-desktop-fact-value',fact.value));
+    text.append(element('div','continue-desktop-fact-label',fact.label),
+      element('div','continue-desktop-fact-value' + (fact.full ? ' is-full' : ''),fact.value));
     box.title = fact.title || [fact.label,fact.value].filter(v=>v != null).join(' · ');
     box.append(text);
     return box;
@@ -440,7 +444,7 @@ function installDesktopPage() {
 .continue-desktop-title{font:400 clamp(27px,2.85cqw,42px)/1.08 Georgia,"Times New Roman",serif;letter-spacing:.015em}
 .continue-desktop-subtitle{font-weight:400;color:#dae5ed}
 .continue-desktop-fact-value{font-family:Georgia,serif;font-variant-numeric:lining-nums tabular-nums}
-.continue-desktop-ic.is-full{color:#f4d48b}
+.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:#f4d48b}
 .continue-desktop-ic.is-full img{filter:sepia(1) saturate(2) drop-shadow(0 1px 5px #000)}
 `;
       case 2651280: // Spider-Man 2 — angular mission marker and compact, high-contrast type.
@@ -627,7 +631,7 @@ ${hero} ${H('BoxSizerContainer')},${hero} ${H('TitleSection')}{z-index:4!importa
 .continue-desktop-ic-row{display:flex;white-space:nowrap;align-items:center;gap:17px;margin-top:2px}
 .continue-desktop-ic{display:inline-flex;align-items:center;gap:7px;font-size:clamp(17px,1.45cqw,21px);font-weight:700;color:#f4f8fd;font-variant-numeric:tabular-nums;text-shadow:0 1px 8px rgba(0,0,0,.82)}
 .continue-desktop-ic-img,.continue-desktop-ic-svg{width:clamp(40px,3cqw,52px);height:clamp(40px,3cqw,52px);object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.8))}
-.continue-desktop-ic.is-zero{opacity:.5}.continue-desktop-ic.is-full{color:#b4f5d6}
+.continue-desktop-ic.is-zero{opacity:.5}.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:#b4f5d6}
 .continue-desktop-people{display:flex;white-space:nowrap;align-items:center;gap:8px;margin-top:2px}
 .continue-desktop-person{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e4ecf5}
 .continue-desktop-person .continue-desktop-ic-img,.continue-desktop-person .continue-desktop-ic-svg{width:22px;height:22px;border-radius:50%;object-fit:cover}
@@ -687,15 +691,15 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
   }
   function bannerControls(doc, hero, appid, language, fields, bar, refresh, motion) {
     const win = doc.defaultView;
-    const labels = {
-      en:['Customize banner','Location','Objective','Details','Live background','Reset','Save playtime'],
-      ru:['Настроить баннер','Место','Задача','Подробности','Живой фон','Сбросить','Время прохождения'],
-      uk:['Налаштувати банер','Місце','Завдання','Подробиці','Живе тло','Скинути','Час проходження'],
-      de:['Banner anpassen','Ort','Ziel','Details','Animierter Hintergrund','Zurücksetzen','Zeit im Spielstand'],
-      es:['Personalizar banner','Lugar','Objetivo','Detalles','Fondo animado','Restablecer','Tiempo de partida'],
-      'pt-br':['Personalizar banner','Local','Objetivo','Detalhes','Fundo animado','Redefinir','Tempo da partida'],
-      'zh-cn':['自定义横幅','地点','目标','详情','动态背景','重置','存档时长']
-    }[language] || ['Customize banner','Location','Objective','Details','Live background','Reset','Save playtime'];
+    const [title,live,resetText,allText] = {
+      en:['Customize the banner','Live background','Reset','All settings'],
+      ru:['Настроить шапку','Живой фон','Сбросить','Все настройки'],
+      uk:['Налаштувати шапку','Живе тло','Скинути','Усі налаштування'],
+      de:['Banner anpassen','Animierter Hintergrund','Zurücksetzen','Alle Einstellungen'],
+      es:['Personalizar la cabecera','Fondo animado','Restablecer','Todos los ajustes'],
+      'pt-br':['Personalizar o cabeçalho','Fundo animado','Redefinir','Todas as configurações'],
+      'zh-cn':['自定义横幅','动态背景','重置','全部设置']
+    }[language] || ['Customize the banner','Live background','Reset','All settings'], line = cardLineNames();
     const key = 'continue.desktop.banner.v1.' + appid;
     let prefs = {};
     try {
@@ -707,7 +711,8 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
       if (text) node.textContent = text;
       return node;
     };
-    const host = make('div'), button = make('button'), panel = make('div'), reset = make('button',labels[5]);
+    const host = make('div'), button = make('button'), panel = make('div'), reset = make('button',resetText);
+    const foot = make('div'), everything = make('button',allText);
     host.className = 'continue-banner-tools';
     host.setAttribute('data-gh-dp-ui','1');
     const style = make('style',`
@@ -723,12 +728,14 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
 .continue-banner-tools label{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:3px 8px;border-radius:3px;cursor:pointer;overflow-wrap:anywhere}
 .continue-banner-tools label:hover{background:#314356}
 .continue-banner-tools input{margin:0;flex:none;width:17px;height:17px;accent-color:#75c4fa;cursor:pointer}
-.continue-banner-tools div button{margin:4px 0 0;width:100%;padding:4px}
+.continue-banner-foot{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.continue-banner-foot button{flex:1 1 auto;padding:4px 8px}
 .continue-banner-tools [hidden],[data-cb-hidden]{display:none!important}
 [data-cb-first]::before{display:none!important}`);
-    button.type = reset.type = 'button';
-    button.title = labels[0];
-    button.setAttribute('aria-label',labels[0]);
+    foot.className = 'continue-banner-foot';
+    button.type = reset.type = everything.type = 'button';
+    button.title = title;
+    button.setAttribute('aria-label',title);
     button.setAttribute('aria-expanded','false');
     const svg = doc.createElementNS('http://www.w3.org/2000/svg','svg');
     svg.setAttribute('viewBox','0 0 24 24');
@@ -740,8 +747,8 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     svg.append(path); button.append(svg);
     panel.hidden = true;
     panel.setAttribute('role','group');
-    panel.setAttribute('aria-label',labels[0]);
-    panel.append(make('strong',labels[0]));
+    panel.setAttribute('aria-label',title);
+    panel.append(make('strong',title));
     const rows = [];
     const libKey = 'continue.desktop.libraryMotion.v1';
     const reduced = win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
@@ -771,8 +778,8 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     const focusY = scene?.focus_y ?? ({2322010:13,2651280:25,1874000:15})[appid] ?? 40;
     const choices = motion ? sceneOptions(card?.media) : [];
     if (choices.length) {
-      const row = make('label',labels[4]), select = make('select');
-      select.setAttribute('aria-label',labels[4]);
+      const row = make('label',live), select = make('select');
+      select.setAttribute('aria-label',live);
       select.style.cssText = 'font:inherit;color:inherit;background:#253442;border:1px solid #abc8df40;border-radius:3px;padding:3px;min-width:0;max-width:150px';
       for (const {data, label} of [{data:'auto',label:BG_LABELS.auto.label},...choices]) {
         const option = make('option',label); option.value = data; select.append(option);
@@ -782,7 +789,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
       row.append(select); panel.append(row);
     }
     if (motion) {
-      add('live',motion.light ? light : labels[4],false,[]);
+      add('live',motion.light ? light : live,false,[]);
       if (!motion.light) {
         const name = ({ru:'Кадр по вертикали',uk:'Кадр по вертикалі',de:'Bildausschnitt',es:'Encuadre vertical',
           'pt-br':'Enquadramento','zh-cn':'垂直位置'})[language] || 'Vertical position';
@@ -810,9 +817,9 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     }
     for (const [id, label, ...nodes] of fields) {
       if (!nodes[0]) continue;
-      const time = /^(play_time|save_time|playtime|play_time_seconds|play_time_minutes)$/.test(id)
-        || /^(в этом сейве|время игры|in this save)$/i.test(label || '');
-      add('show.' + id,time ? labels[6] : label || labels[{place:1,objective:2,detail:3}[id] || 3],!time,nodes.filter(Boolean));
+      const time = !!nodes[0].dataset.clock;
+      add('show.' + id,time ? line.time : label || id,
+        !time && !nodes[0].dataset.quiet,nodes.filter(Boolean));
     }
     function update(save) {
       if (save) {
@@ -857,10 +864,11 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     };
     button.onclick = () => open(panel.hidden);
     reset.onclick = () => { prefs = {}; update(true); };
+    everything.onclick = () => { open(false); openPcSettings('start',appid); };
     host.addEventListener('click',e => e.stopPropagation());
     doc.addEventListener('pointerdown',outside,true);
     doc.addEventListener('keydown',escape,true);
-    panel.append(reset); host.append(style,button,panel); hero.append(host);
+    foot.append(reset,everything); panel.append(foot); host.append(style,button,panel); hero.append(host);
     update(false);
     return () => {
       doc.removeEventListener('pointerdown',outside,true);
@@ -875,7 +883,9 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     if (!hero) { clearView(); warn('anchors-unavailable'); return; }
     const display = card.display || {}, block = card.block || {}, state = emptyState(card);
     const resume = display.story !== false && card.layout_sections?.place !== false && !state && !!String(block.title || '').trim();
-    const facts = factsFor(card), message = display.story !== false && state !== 'unsupported' ? emptyMessage(card,LANGUAGE) : '';
+    const app = guard(()=>window.appStore?.GetAppOverviewByAppID?.(appid),null), absent = !!app && !isInstalledGame(app);
+    // "Open the game and save once" makes sense only for an installed game.
+    const facts = factsFor(card), message = display.story !== false && state !== 'unsupported' && !absent ? emptyMessage(card,LANGUAGE) : '';
     const plain = !resume && !facts.length && !message;
     const allowed = settings.desktop_video !== false && settings.live_bg !== 'off' && settings.preset !== 'light'
       && power.ac === true && card.bg_mode !== 'image' && card.bg_mode !== 'steam' && !!target.BrowserWindow.IntersectionObserver;
@@ -883,8 +893,8 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     const videoRel = allowed ? pickVideo(card.media,card.bg_mode,settings.live_bg,power.ac,true,true) : null;
     const nativeLogo = logoHost?.querySelector('img');
     const logoSrc = nativeLogo?.currentSrc || nativeLogo?.src || mediaUrl(card.media?.logo) || '';
-    const appName = guard(()=>window.appStore?.GetAppOverviewByAppID?.(appid)?.display_name,'') || '';
-    const signature = JSON.stringify([appid,card,hltb,facts,LANGUAGE,settings,videoRel,diskInfo(),logoSrc,appName]);
+    const appName = app?.display_name || '';
+    const signature = JSON.stringify([appid,card,hltb,facts,LANGUAGE,settings,videoRel,diskInfo(),logoSrc,appName,absent]);
     if (view?.hero === hero && view.overlay.isConnected && view.style.isConnected && rendered === signature) {
       if (plain) return;
       applyPalette(); // Steam can replace native hero art without changing card data or the hero node.
@@ -961,7 +971,9 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     const find = suffix => stack.querySelector('.continue-desktop-' + suffix);
     const where = find('where');
     if (where) {
-      fields.push(['place',null,find('title'),find('kicker')],['objective',null,find('subtitle')],['detail',null,find('detail')]);
+      const line = cardLineNames();
+      // The ids are older than the names: they hold the player's saved choices.
+      fields.push(['place',line.place,find('title'),find('kicker')],['objective',line.chapter,find('subtitle')],['detail',line.objective,find('detail')]);
     }
     const boxes = stack.querySelectorAll('.continue-desktop-fact');
     boxes.forEach((box,i) => {
@@ -970,7 +982,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
       const id = fact.id || fact.tekken_kind || ('field-' + i);
       fields.push([id,fact.label,box]);
     });
-    if (shot) fields.push(['shot',t('save_frame'),shot]);
+    if (shot) fields.push(['shot',cardLineNames().shot,shot]);
     attachMotion(hero,videoRel,allowed,fields,paging?.rail,() => {
       if (!paging) return;
       const strip = find('facts');

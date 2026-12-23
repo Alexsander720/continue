@@ -87,15 +87,50 @@ class CardLayoutTests(unittest.TestCase):
         facts = [{'id': key, 'value': '1'} for key in sorted(cl.PLAYTIME_FACT_IDS)]
         facts += [{'id': 'fact_' + str(n), 'value': str(n)} for n in range(6)]
         cl.set_game_layout(self.root, 1, {'custom_facts': [{'label': 'Playtime', 'value': '10'}]})
+        total = len(cl.PLAYTIME_FACT_IDS) + 7
         for cap, count in ((0, 7), (3, 3), (5, 5)):
             result = cl.apply_card_layout({'facts': facts}, 1, self.root,
                                           {'hide_duplicate_playtime': True, 'max_visible_facts': cap})
             self.assertEqual(len(result['facts']), count)
-            self.assertEqual(len(result['available_facts']), 12)
+            self.assertEqual(len(result['available_facts']), total)
             self.assertTrue(all(f['id'] not in cl.PLAYTIME_FACT_IDS for f in result['facts']))
         all_facts = cl.apply_card_layout({'facts': facts}, 1, self.root)['facts']
-        self.assertEqual(len(all_facts), 12)
+        self.assertEqual(len(all_facts), total)
         self.assertTrue(all_facts[-1]['custom'])
+        # The desktop page keeps the clock of the save switched off next to Steam's own play time.
+        self.assertEqual({f['id'] for f in all_facts if f.get('clock')}, set(cl.PLAYTIME_FACT_IDS))
+
+    def test_reset_keeps_the_fields_the_player_wrote(self):
+        own = {'id': 'custom_1', 'label': 'Runs', 'value': '3'}
+        cl.set_game_layout(self.root, 1, {'hidden_facts': ['silver', 'custom_1'], 'fact_order': ['custom_1'],
+                                          'sections': {'place': False}, 'custom_facts': [own]})
+        self.assertEqual(cl.reset_game_layout(self.root, 1), {**cl.default_layout(), 'custom_facts': [own]})
+        self.assertEqual(cl.get_game_layout(self.root, 1)['custom_facts'], [own])
+
+    def test_settings_name_every_field_in_words(self):
+        """A panel of counters used to be offered as "gow_favors: "."""
+        groups = [{'kind': 'fav', 'label': 'Condition', 'people': []}, {'kind': 'items', 'label': 'In your pocket \u00b7 2', 'people': []}]
+        facts = [{'id': 'sh2_panel', 'groups': groups}, {'id': 'sf_panel', 'groups': [{'label': 'Left in the episode \u00b7 1'}]},
+                 {'id': 'silver', 'label': 'Silver', 'value': 0}, {'id': 'rank', 'value': 'Gold'},
+                 {'id': 'alive_count', 'label': 'Alive', 'value': '8 / 8'}, {'id': 'cast', 'label': 'Cast', 'people': [{'key': 'sam'}]}]
+        rows = cl.apply_card_layout({'facts': facts}, 1, self.root)['available_facts']
+        self.assertEqual([(r['label'], r['value']) for r in rows],
+                         [('Condition, In your pocket', ''), ('Left in the episode', ''), ('Silver', '0'), ('Gold', ''), ('Alive', '8 / 8'), ('Cast', '')])
+        self.assertEqual([r['id'] for r in rows if r['people']], ['alive_count', 'cast'])
+
+    def test_play_time_of_every_reader_can_be_dropped(self):
+        """Each reader names the clock of the save in its own way; the switches must know all of them."""
+        import ddsaves._common as common
+        names = common.labels()['legacy']
+        found = set()
+        for path in sorted((ROOT / 'plugin/py_modules/ddsaves').glob('*.py')):
+            source = path.read_text(encoding='utf-8')
+            for label, tail in re.findall(r"""fact\(\s*['"]clock['"]\s*,\s*['"]([^'"]+)['"]([^\n]*)""", source):
+                own = re.search(r"""\bid\s*=\s*['"](\w+)['"]""", tail)
+                ident = own[1] if own else names[label]
+                found.add(ident)
+                self.assertIn(ident, cl.PLAYTIME_FACT_IDS, path.name)
+        self.assertGreaterEqual(len(found), 2)
 
     def test_missing_malformed_and_fallback_ids(self):
         for card in (None, [], {}, {'facts': None}, {'facts': ['bad', None]}):
@@ -208,7 +243,7 @@ class CardLayoutTests(unittest.TestCase):
         card = asyncio.run(plugin.get_card(4294967295, 'Synthetic'))
         self.assertEqual(card['facts'][0]['label'], '<b>Runs</b>')
         self.assertEqual(card['available_facts'][0]['value'], '1')
-        self.assertEqual(asyncio.run(plugin.reset_card_layout(4294967295)), cl.default_layout())
+        self.assertEqual(asyncio.run(plugin.reset_card_layout(4294967295)), stored)   # the player's own field stays
         for value in (0, 3, 5):
             self.assertTrue(cls._valid_setting('max_visible_facts', value, True))
         for value in (True, '3', 4):

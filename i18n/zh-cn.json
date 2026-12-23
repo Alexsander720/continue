@@ -86,7 +86,7 @@
     "tekken_wavu_title": "TEKKEN 8 (Wavu)",
     "tekken_wavu_enabled": "TEKKEN 8 排名卡片（Wavu Wank）",
     "tekken_wavu_id": "Tekken ID",
-    "tekken_wavu_privacy": "自愿启用：使用你的 Tekken ID 查询公开的 wank.wavu.wiki（缓存 30 分钟）",
+    "tekken_wavu_privacy": "你的 Tekken ID 会发送到公开网站 wank.wavu.wiki，最多每 30 分钟一次。",
     "tekken_wavu_refresh": "刷新排名卡片",
     "tekken_wavu_source": "Wavu Wank（排名赛回放）",
     "tekken_wavu_stale": "缓存数据；暂时无法刷新",
@@ -108,8 +108,8 @@
   "card_layout_achievements": "成就",
   "card_layout_note": "继续游戏备注与操作",
   "card_layout_screenshot": "最新截图",
-  "hide_duplicate_playtime": "隐藏存档中重复的游玩时间",
-  "max_visible_facts": "最多显示字段数",
+  "hide_duplicate_playtime": "不重复显示游戏时间",
+  "max_visible_facts": "显示多少个字段",
   "card_layout_all": "全部",
   "clear_cache_done": "缓存已清除。",
   "clear_cache_busy": "缓存正忙，请稍后重试。",
@@ -117,7 +117,7 @@
   "standalone_status_unknown": "存档：尚不确定 · 背景：{1}",
   "standalone_status_partial": "目前已找到存档：{0} · 背景：{1}",
   "update_result_updated": "已更新至 {0}。",
-  "update_result_rolled_back": "更新已回滚。当前运行版本为 {0}。",
+  "update_result_rolled_back": "更新未成功，已恢复到版本 {0}。",
   "update_result_failed": "更新失败。当前版本：{0}。",
-  "update_result_hint": "请再次选择“安装更新”，或运行 pc/diagnose.ps1。"
+  "update_result_hint": "请再次选择“安装更新”。如果仍不行，请运行已下载 ZIP 中的 pc/diagnose.ps1。"
 }

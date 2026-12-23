@@ -234,9 +234,9 @@ if (calls.length !== 1 || calls[0] !== 'steam://openurl/https://www.steamgriddb.
         self.assertIn("sourceListeners.forEach(f => { try { f(null); } catch {} });", index_js)
         self.assertIn("sourceListeners.forEach(f => { try { f(targetAppid); } catch {} });", index_js)
 
-        # R3-5: box-sizing:border-box on .continue-pc-control & dark styling on .cps textarea
-        self.assertIn(".continue-pc-control{display:block;width:100%;box-sizing:border-box;", pc_suffix)
-        self.assertIn("outline-offset:-3px", pc_suffix)
+        # R3-5: the dialog keeps its border inside its width & dark styling on .cps textarea
+        self.assertIn(".cps{width:100%;box-sizing:border-box;", pc_settings)
+        self.assertNotIn("continue-pc-control", pc_suffix)   # the shared controls use the look of the settings
         self.assertIn(".cps textarea", pc_settings)
         self.assertIn('.cps input[type="password"]', pc_settings)
 

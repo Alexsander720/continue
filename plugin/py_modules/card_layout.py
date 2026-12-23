@@ -13,7 +13,12 @@ import time
 import unicodedata
 
 SECTION_KEYS = ("place", "objective", "achievements", "note", "screenshot")
-PLAYTIME_FACT_IDS = frozenset({"play_seconds", "save_time", "active_time", "playtime", "play_time"})
+# Every name the readers give to "how long this save has been played".
+PLAYTIME_FACT_IDS = frozenset({
+    "play_seconds", "play_minutes", "play_time", "play_time_seconds", "play_time_minutes", "playtime", "playtime_seconds",
+    "playtime_minutes", "active_time", "active_gameplay_seconds", "save_time", "time_played", "hours_played", "hours",
+})
+CHARACTER_FACT_IDS = frozenset({"alive_count", "alive", "characters", "people", "party", "survivors", "companions"})
 MAX_HIDDEN_FACTS = 64
 MAX_ORDER_FACTS = 64
 MAX_CUSTOM_FACTS = 8
@@ -182,7 +187,23 @@ def set_game_layout(data_dir, appid, layout):
 
 
 def reset_game_layout(data_dir, appid):
-    return _store(data_dir, appid, None)
+    """Order, switches and hidden fields go back to normal. Fields the player wrote stay: each has its own Remove button."""
+    own = get_game_layout(data_dir, appid)["custom_facts"]
+    return _store(data_dir, appid, {"custom_facts": own} if own else None)
+
+
+def fact_label(fact):
+    """What the settings call a field. A panel of several counters has no label of its own: its headings name it."""
+    label = fact.get("label")
+    if isinstance(label, str) and label.strip():
+        return label
+    names = []
+    for group in fact.get("groups") or []:
+        name = group.get("label") if isinstance(group, dict) else None
+        name = re.sub(r"\s*[\u00b7:]\s*\d+\s*$", "", name).strip() if isinstance(name, str) else ""   # "In your pocket \u00b7 2"
+        if name and name not in names:
+            names.append(name)
+    return ", ".join(names)
 
 
 def apply_card_layout(card, appid, data_dir, settings=None):
@@ -219,8 +240,14 @@ def apply_card_layout(card, appid, data_dir, settings=None):
             if custom:
                 fact["custom"] = True
                 fact["icon"] = "tag"
+            elif ident in PLAYTIME_FACT_IDS:
+                fact["clock"] = True   # Steam's own play time stands next to it on the desktop page
             suppressed = ident in hidden or (not custom and ident in PLAYTIME_FACT_IDS and settings.get("hide_duplicate_playtime") is True)
-            available.append({"id": ident, "label": str(fact.get("label") or ident), "value": str(fact.get("value") if fact.get("value") is not None else ""), "hidden": suppressed, "custom": custom})
+            label, value = fact_label(fact), str(fact.get("value") if fact.get("value") is not None else "")
+            if not label:   # a bare value names itself; the internal id is never shown while there is anything else
+                label, value = (value, "") if value else (ident, "")
+            people = ident in CHARACTER_FACT_IDS or fact.get("has_characters") is True or bool(fact.get("characters") or fact.get("people"))
+            available.append({"id": ident, "label": label, "value": value, "hidden": suppressed, "custom": custom, "people": people})
             if not suppressed:
                 facts.append(fact)
     rank = {ident: i for i, ident in enumerate(layout["fact_order"])}

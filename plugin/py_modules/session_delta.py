@@ -24,7 +24,7 @@ from typing import Any, Optional
 from ddsaves._engines import bounded_read_bytes
 from non_steam_resolver import _is_unsafe_path
 from sfw import valid_appid
-from ui_i18n import lang as current_lang, t
+from ui_i18n import lang as current_lang, plural, t
 
 _MAX_FILE_BYTES = 512 * 1024
 _MAX_GAMES = 500
@@ -191,7 +191,7 @@ def format_recap(
         parts.append("+" + _format_minutes_delta(d_min))
     d_ach = _safe_pos_int(entry.get("delta_ach"))
     if show_ach and d_ach is not None and d_ach > 0:
-        parts.append(t("session_delta_ach_one") if d_ach == 1 else t("session_delta_ach", n=d_ach))
+        parts.append(t("session_delta_ach" + plural(d_ach), n=d_ach))
     prev_p = _clean_place(entry.get("prev_place"))
     cur_p = _clean_place(entry.get("place"))
     if show_place and prev_p and cur_p and prev_p != cur_p:

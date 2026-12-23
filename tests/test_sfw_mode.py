@@ -203,7 +203,7 @@ vm.runInNewContext(index.slice(index.indexOf('// BEGIN SFW POLICY'),index.indexO
 for(const lang of ['en','ru','uk','de','es','pt-br','zh-cn']) {
   assert(ctx.labels[lang].sfw_mode);assert(ctx.pcLabels[lang].sfw_mode);assert(ctx.pcLabels[lang].sfw_hide_game);
 }
-assert.equal(ctx.labels.en.sfw_mode,'SFW mode (hide 18+ games)');
+assert.equal(ctx.labels.en.sfw_mode,'No card or video in adult games');
 assert(!ctx.hidden(42,{adult_game:true},{sfw_mode:false}));
 assert(ctx.hidden(42,{adult_game:true},{sfw_mode:true}));
 assert(ctx.hidden(42,{}, {sfw_mode:true,sfw_hidden_appids:['42']}));

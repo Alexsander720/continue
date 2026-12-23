@@ -1728,7 +1728,7 @@ class Plugin:
                 ),
             )
             link = non_steam_resolver.load_user_links(DATA).get(str(aid), {})
-            return {"ok": True, "appid": aid, "resolved": resolved, "link": link}
+            return {"ok": True, "appid": aid, "resolved": resolved, "link": link, "built_in": aid in deck_saves.READERS}
         except (ValueError, TypeError, OSError):
             return {"ok": False, "error": "resolve_failed"}
 

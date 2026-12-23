@@ -307,6 +307,61 @@ def _mini_react_harness_js() -> str:
 """
 
 
+def _steam_stubs_js() -> str:
+    """The few pieces of Steam that the bundle looks for, plus the bridge to the real backend."""
+    return r"""() => {
+    window.__clearArtCalls = [];
+    window.SteamClient = {
+        URL: { ExecuteSteamURL: () => {} },
+        Apps: {
+            ClearCustomArtworkForApp: (aid, asset) => { window.__clearArtCalls.push([aid, asset]); return Promise.resolve(); },
+            SetCustomArtworkForApp: () => Promise.resolve(),
+        },
+    };
+    window.SteamUIStore = {
+        WindowStore: {
+            GamepadUIMainWindowInstance: {
+                BrowserWindow: window,
+                m_history: { location: { pathname: '/library/app/367520' } },
+            },
+        },
+    };
+    window.appStore = {
+        GetAppOverviewByAppID: id => ({ appid: id, display_name: id === 367520 ? 'Hollow Knight' : ('App ' + id) }),
+    };
+    const Focusable = function(p) {
+        const{"flow-children":a,"onActivate":b,"onCancel":c,"focusClassName":d,"focusWithinClassName":e}=p||{};
+        void(a,c,d,e);
+        const { children, onClick, className, style, role, ...rest } = p || {};
+        delete rest['flow-children']; delete rest.onActivate; delete rest.onCancel;
+        delete rest.focusClassName; delete rest.focusWithinClassName;
+        return window.SP_REACT.createElement(
+            'div',
+            { className, style, role, onClick: onClick || b, ...rest },
+            children
+        );
+    };
+    const ModalRoot = function(p) {
+        /* Either closeModal or onCancel */
+        return window.SP_REACT.createElement('div', { className: 'pw-modal-root' }, p && p.children);
+    };
+    const showModalRaw = function(node, win, title, opts, a, b, mgr) {
+        /* bHideMainWindowForPopouts fnOnClose */
+        void(node, win, title, opts, a, b, mgr);
+    };
+    const reqFn = Object.assign(() => ({ Focusable, ModalRoot, showModalRaw }), { m: { f1: () => {} }, c: {} });
+    window.webpackChunksteamui = [];
+    window.webpackChunksteamui.push = ([, , fn]) => fn(reqFn);
+    window.__ghBridge = (raw) => {
+        const msg = JSON.parse(raw);
+        window.__pyBridge(msg.method, msg.args || []).then(res => {
+            if (res && res.ok) window.__ghPC.reply(msg.id, true, res.value, msg.generation);
+            else window.__ghPC.reply(msg.id, false, (res && res.error) || 'bridge_error', msg.generation);
+        }).catch(err => window.__ghPC.reply(msg.id, false, String(err), msg.generation));
+    };
+}"""
+
+
 def test_pc_bundle_live_chromium_e2e(tmp_path, monkeypatch):
     try:
         from playwright.sync_api import sync_playwright
@@ -530,59 +585,7 @@ def test_pc_bundle_live_chromium_e2e(tmp_path, monkeypatch):
 
                 # 2. Inject mini React reconciler + Steam stubs + real build_bundle inside Chromium
                 page.evaluate(_mini_react_harness_js())
-                page.evaluate(
-                    """() => {
-                        window.__clearArtCalls = [];
-                        window.SteamClient = {
-                            URL: { ExecuteSteamURL: () => {} },
-                            Apps: {
-                                ClearCustomArtworkForApp: (aid, asset) => { window.__clearArtCalls.push([aid, asset]); return Promise.resolve(); },
-                                SetCustomArtworkForApp: () => Promise.resolve(),
-                            },
-                        };
-                        window.SteamUIStore = {
-                            WindowStore: {
-                                GamepadUIMainWindowInstance: {
-                                    BrowserWindow: window,
-                                    m_history: { location: { pathname: '/library/app/367520' } },
-                                },
-                            },
-                        };
-                        window.appStore = {
-                            GetAppOverviewByAppID: id => ({ appid: id, display_name: id === 367520 ? 'Hollow Knight' : ('App ' + id) }),
-                        };
-                        const Focusable = function(p) {
-                            const{"flow-children":a,"onActivate":b,"onCancel":c,"focusClassName":d,"focusWithinClassName":e}=p||{};
-                            void(a,c,d,e);
-                            const { children, onClick, className, style, role, ...rest } = p || {};
-                            delete rest['flow-children']; delete rest.onActivate; delete rest.onCancel;
-                            delete rest.focusClassName; delete rest.focusWithinClassName;
-                            return window.SP_REACT.createElement(
-                                'div',
-                                { className, style, role, onClick: onClick || b, ...rest },
-                                children
-                            );
-                        };
-                        const ModalRoot = function(p) {
-                            /* Either closeModal or onCancel */
-                            return window.SP_REACT.createElement('div', { className: 'pw-modal-root' }, p && p.children);
-                        };
-                        const showModalRaw = function(node, win, title, opts, a, b, mgr) {
-                            /* bHideMainWindowForPopouts fnOnClose */
-                            void(node, win, title, opts, a, b, mgr);
-                        };
-                        const reqFn = Object.assign(() => ({ Focusable, ModalRoot, showModalRaw }), { m: { f1: () => {} }, c: {} });
-                        window.webpackChunksteamui = [];
-                        window.webpackChunksteamui.push = ([, , fn]) => fn(reqFn);
-                        window.__ghBridge = (raw) => {
-                            const msg = JSON.parse(raw);
-                            window.__pyBridge(msg.method, msg.args || []).then(res => {
-                                if (res && res.ok) window.__ghPC.reply(msg.id, true, res.value, msg.generation);
-                                else window.__ghPC.reply(msg.id, false, (res && res.error) || 'bridge_error', msg.generation);
-                            }).catch(err => window.__ghPC.reply(msg.id, false, String(err), msg.generation));
-                        };
-                    }"""
-                )
+                page.evaluate(_steam_stubs_js())
                 page.add_script_tag(content=instrumented_bundle)
                 assert page.evaluate("() => Boolean(window.__PW_E2E__ && window.__ghPC)")
                 page.evaluate("() => { window.DFL.showModalRaw = () => {}; }")

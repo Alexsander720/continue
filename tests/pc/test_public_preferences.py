@@ -11,14 +11,14 @@ import threading
 from pathlib import Path
 import sys
 
-SOURCE = Path(__file__).resolve().parents[2] / "pc"
-if str(SOURCE) not in sys.path:
-    sys.path.insert(0, str(SOURCE))
+ROOT = Path(__file__).resolve().parents[2]
+for SOURCE in (ROOT / "pc", ROOT / "plugin" / "py_modules"):
+    if str(SOURCE) not in sys.path:
+        sys.path.insert(0, str(SOURCE))
 
 from public_preferences import (
     PublicPreferences,
     filter_card,
-    card_fields,
     effective_preferences,
     DEFAULTS,
     BOOL_KEYS,
@@ -243,17 +243,11 @@ def test_immutability():
     assert out is not card
 
 
-def test_card_fields_no_fabrication():
-    card = _until_dawn_card()
-    fields = card_fields(card)
-    # only actual source facts, no invented counts; synthetic excluded?
-    # at least totems/clues/alive present, each has id/label/has_characters/visible
-    by_id = {f["id"]: f for f in fields}
-    assert "totems" in by_id and "clues" in by_id
-    for f in fields:
-        assert set(f.keys()) == {"id", "label", "has_characters", "visible"}
-    # no invented counts: len equals source facts minus synthetic? allow <= len(card facts)
-    assert len(fields) <= len(card["facts"])
+@pytest.mark.parametrize("ident", ["save_time", "play_seconds", "play_time_minutes", "playtime_seconds", "active_gameplay_seconds"])
+def test_play_time_switch_covers_the_name_every_reader_uses(ident):
+    card = {"facts": [{"id": ident, "label": "In this save", "value": "2 h"}, {"id": "level", "label": "Level", "value": "9"}]}
+    shown = filter_card(card, {**DEFAULTS, "playtime": False})
+    assert [f["id"] for f in shown["facts"]] == ["level"]
 
 
 def test_preserve_unrelated_and_other_apps(root):
@@ -368,7 +362,7 @@ def test_stdlib_only_and_no_quota_io(root):
     import ast
     src = Path(mod.__file__).read_text(encoding="utf-8")
     tree = ast.parse(src)
-    allowed = {"copy", "json", "os", "re", "tempfile", "threading", "time", "weakref", "pathlib", "typing", "__future__"}
+    allowed = {"copy", "json", "os", "re", "tempfile", "threading", "time", "weakref", "pathlib", "typing", "__future__", "card_layout"}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for a in node.names:

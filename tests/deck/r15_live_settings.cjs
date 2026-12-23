@@ -32,7 +32,7 @@ const context={console,Promise,Map,Set,Math,Number,JSON,Error,Date:{now:()=>now}
  continueMusicAllowed:()=>true,seekResume:noop,notePos:noop,homeLiveRefresh:noop,useLanguage:noop,useViewing:()=>null,sceneOptions:()=>[],ScenePacks:noop,pickScene:()=>null,
  applyLaunchNoticeSetting:noop,applyHomeSetting:noop,applyHomeLiveSetting:noop,
  startupMovieOn:()=>true,currentAppId:()=>42,refreshMediaLatest:async()=>{prepares++;filesReady=true;return {ok:true};},
- resolveCustomizationJob:async x=>x,openMusicPicker:noop,log:noop,t:k=>k,I18N:{en:{}},UpdateRow:noop,
+ resolveCustomizationJob:async x=>x,openMusicPicker:noop,pcDialogHost:()=>null,log:noop,t:k=>k,I18N:{en:{}},UpdateRow:noop,
  window:{appStore:{GetAppOverviewByAppID:()=>({display_name:'Fixture'})},SteamUIStore:{WindowStore:{GamepadUIMainWindowInstance:{BrowserWindow:{document:doc}}}}},
  call:async(method,...args)=>{
    if(method==='get_settings')return clone(store);
@@ -47,7 +47,6 @@ const context={console,Promise,Map,Set,Math,Number,JSON,Error,Date:{now:()=>now}
    if(method==='get_pc_media_status')return {music:{file:'media/42_theme.m4a'}};
    if(method==='themes_list')return [];
    if(method==='sgdb_status')return {};
-   if(method==='get_card_fields')return [];
    throw Error('Unexpected fixture call: '+method);
  },localizedCall:async()=>[]};
 vm.createContext(context);

@@ -24,6 +24,8 @@ CARD = {
 }
 SETTINGS = {"desktop_page": True, "desktop_video": True, "standalone": True,
             "preset": "balanced", "live_bg": "always"}
+# What the player can turn on in "Banner settings" stays on the page hidden, so tests count only what is in sight.
+SHOWN_FACTS = ".continue-desktop-fact:not([data-cb-hidden])"
 
 
 def bundle(baseline=False):
@@ -35,6 +37,7 @@ def bundle(baseline=False):
         source = subprocess.check_output(["git", "show", "9dcf84f:pc/gamehub_bp.py"], cwd=ROOT).decode("utf-8")
         # The shared page now leaves out a count of zero achievements; the row is the same otherwise.
         for was, now in (("'  if (ach) facts.push({", "'  if (ach?.got > 0) facts.push({"),
+                         ("ach.total)}%` });'", "ach.total)}%`, full: ach.got >= ach.total });'"),
                          ("'if (ach)', 'if (ach && ", "'if (ach?.got > 0)', 'if (ach?.got > 0 && ")):
             assert source.count(was) == 1, was
             source = source.replace(was, now)
@@ -59,7 +62,8 @@ window.__dt = {publish: publishPcSettings, text: t, i18n: I18N,
   language(code) { LANGUAGE=code; languageListeners.forEach(f=>f(code)); },
   settings() { window.__PW_MOUNT__('bp', PcSettings, {initialSection:'backgrounds'}); },
   source() { sourceListeners.forEach(f=>f(2124490)); },
-  bp() { window.__PW_MOUNT__('bp', PcPage, {appid:2124490}); }};
+  bp() { window.__PW_MOUNT__('bp', PcPage, {appid:2124490}); },
+  quickMenu() { return bpFieldText(); }};
 """
     return source.rsplit("})();", 1)[0] + instrumentation + "})();", version
 
@@ -80,7 +84,8 @@ def shots(tmp_path):
     return destination
 
 
-def mount(browser, card=None, settings=None, desktop=True, gamepad=False, baseline=False, power=None, real_media=None, route=None, picture=None):
+def mount(browser, card=None, settings=None, desktop=True, gamepad=False, baseline=False, power=None, real_media=None, route=None, picture=None,
+          installed=True):
     page = browser.new_page(viewport={"width": 1440, "height": 900})
     page.set_default_timeout(2500)
     errors = []
@@ -101,7 +106,8 @@ def mount(browser, card=None, settings=None, desktop=True, gamepad=False, baseli
     page.evaluate(_mini_react_harness_js())
     page.evaluate((ROOT / "tests/pc/desktop_page_fixture.cjs").read_text(encoding="utf-8"),
                   {"card": CARD if card is None else card, "settings": settings or SETTINGS,
-                   "desktop": desktop, "gamepad": gamepad, "power": power or {"ac": True}, "realMedia": bool(real_media), "route": route})
+                   "desktop": desktop, "gamepad": gamepad, "power": power or {"ac": True}, "realMedia": bool(real_media), "route": route,
+                   "installed": installed})
     source, _ = bundle(baseline)
     page.add_script_tag(content=source)
     page.wait_for_function("window.__dt && window.__ghPC")
@@ -119,7 +125,7 @@ def test_desktop_page_hero_facts_and_playbar(browser, shots):
     page = mount(browser)
     assert "SOUTH VALE" in hero(page).inner_text()
     assert "WHERE YOU LEFT OFF" in hero(page).inner_text().upper()
-    assert page.locator(".continue-desktop-fact").count() == 2  # Steam's own count stays in its play bar
+    assert page.locator(SHOWN_FACTS).count() == 2  # Steam's own count stays in its play bar
     assert page.locator("#play-label").inner_text() == "Continue"
     stat = lambda key: page.locator(f"#stats [data-desktop-stat='{key}']")
     assert stat("story").locator(".continue-desktop-stat-lbl").text_content() == "Story"
@@ -144,7 +150,8 @@ def test_desktop_page_hero_facts_and_playbar(browser, shots):
 @pytest.mark.parametrize('supported', [True, False], ids=['resume', 'universal'])
 def test_desktop_page_latest_achievement_left_to_steam(browser, supported, shots):
     """BP shows achievements on the card, after what the save says. On the desktop page Steam's play bar and achievements
-    block already show both, so the card keeps the count only when it has nothing of its own (owner prototype)."""
+    block already show both, so the card keeps the count only when it has nothing of its own (owner prototype);
+    beside a reader's facts the player can switch it on."""
     achievement = 'Fixture latest milestone'
     card = {**CARD, 'universal': {**CARD['universal'], 'last_achievement_name': achievement}, 'media': {}}
     if not supported:
@@ -166,7 +173,15 @@ def test_desktop_page_latest_achievement_left_to_steam(browser, supported, shots
         page.wait_for_function('window.__cardReplies > 0')
         hero(page)
         assert achievement not in hero(page).inner_text()
-        assert ('Achievements' in page.locator('.continue-desktop-facts').text_content()) is not supported
+        shown = page.locator(SHOWN_FACTS)
+        assert any('Achievements' in text for text in shown.all_text_contents()) is not supported
+        if supported:
+            page.locator('.continue-banner-tools>button').click()
+            page.locator('input[data-field="show.achievements"]').check()
+            assert 'Achievements' in shown.last.text_content()
+            page.locator('.continue-banner-foot>button').first.click()   # Reset puts the default back
+            assert not any('Achievements' in text for text in shown.all_text_contents())
+            page.keyboard.press('Escape')
         assert page.locator('#play-label').text_content() == ('Continue' if supported else 'Play')
         if supported:
             assert page.locator('.continue-desktop-title').text_content() == card['block']['title']
@@ -184,6 +199,36 @@ def test_desktop_page_empty_state_no_resume(browser, state, shots):
     assert page.locator(".continue-desktop-title").count() == 0
     page.screenshot(path=str(shots / ("desktop_" + state + ".png")))
     page.close()
+
+
+@pytest.mark.parametrize("state", ["no_save", "save_not_found", "reader_error"])
+def test_desktop_page_asks_for_a_save_only_when_the_game_is_installed(browser, state):
+    """"Open the game and save once" is no help for a game that is not on this PC: Steam's own page stays."""
+    card = {"progress_state": state, "facts": [], "media": {}, "block": None}
+    page = mount(browser, card, installed=False)
+    try:
+        page.wait_for_function("window.__cardReplies > 0")
+        page.wait_for_timeout(150)
+        # Only the background video may still be added; Steam's logo, sizes and texts are left alone.
+        assert page.locator(".continue-desktop-empty,.continue-desktop-logo,.continue-desktop-hero").count() == 0
+        assert not page.locator(".continue-desktop-overlay").is_visible()
+        assert page.locator("#play-label").inner_text() == "Play"
+        page.evaluate("""() => {
+            window.__fixture.installed = true;   // the download has finished
+            document.querySelector('#hero').append(document.createElement('i'));
+        }""")
+        page.wait_for_selector(".continue-desktop-empty")
+        assert page._desktop_errors == []
+    finally:
+        page.close()
+
+
+def test_desktop_page_keeps_the_save_of_a_removed_game(browser):
+    page = mount(browser, installed=False)
+    try:
+        assert hero(page).locator(".continue-desktop-title").text_content() == CARD["block"]["title"]
+    finally:
+        page.close()
 
 
 @pytest.mark.parametrize("card", [{"progress_state": "unsupported"}, {**CARD, "sfw_hidden": True},
@@ -487,7 +532,7 @@ def test_desktop_page_dark_native_logo_and_settings_ui(browser):
     page.wait_for_selector('.continue-desktop-logo.is-dark-invert')
     assert page.locator('#hero').evaluate("n => n.classList.contains('continue-desktop-own-logo')")
     page.wait_for_function("document.querySelector('#bp').textContent.includes('Desktop Steam game page')")
-    assert 'Desktop hero video' in page.locator('#bp').inner_text()
+    assert 'Desktop banner video' in page.locator('#bp').inner_text()
     page.evaluate("window.__dt.publish({...window.__fixture.settings,desktop_page:false})")
     assert page.locator('#native-logo').get_attribute('class') in (None, '')
     assert page.locator('.continue-desktop-logo').count() == 0
@@ -676,7 +721,7 @@ def test_harden_runtime_fact_limit_video_reenable_and_same_route_resume(browser)
         assert page.locator('video').count()==0
         page.evaluate('window.__dt.publish(window.__fixture.settings)')
         page.wait_for_function("document.querySelector('video') && !document.querySelector('video').paused")
-        assert page.locator('.continue-desktop-fact').count()==2
+        assert page.locator(SHOWN_FACTS).count()==2
     page.evaluate("window.__fixture.card={...window.__fixture.card,block:null};window.__dt.source()")
     hero(page)
     assert page.locator('#play-label').inner_text()=='Play'
@@ -714,10 +759,26 @@ def test_reader_achievement_count_does_not_repeat_steam(browser):
              {'id': 'achievements', 'icon': 'trophy', 'label': 'Achievements', 'value': '27 / 35'}]
     for universal, expected in ((CARD['universal'], 0), ({}, 1)):
         page = mount(browser, {**CARD, 'universal': universal, 'facts': facts})
-        labels = hero(page).locator('.continue-desktop-fact').all_inner_texts()
+        labels = hero(page).locator(SHOWN_FACTS).all_inner_texts()
         assert sum('achievements' in text.lower() for text in labels) == expected
         assert 'episode' in labels[0].lower()
         page.close()
+
+
+def test_a_finished_counter_stands_out_on_both_pages(browser):
+    facts = [{'id': 'totems', 'icon': 'flag', 'label': 'Totems', 'value': '29 / 36'},
+             {'id': 'butterflies', 'icon': 'leaf', 'label': 'Butterfly effects', 'value': '22 / 22', 'full': True}]
+    card = {**CARD, 'facts': facts, 'media': {}}
+    page = mount(browser, card)
+    values = hero(page).locator('.continue-desktop-fact-value')
+    colours = values.evaluate_all("nodes => nodes.slice(0,2).map(n => getComputedStyle(n).color)")
+    assert colours[0] == 'rgb(255, 255, 255)' and colours[1] != colours[0]
+    page.close()
+    bp = mount(browser, card, desktop=False, gamepad=True)
+    bp.evaluate('window.__dt.bp()')
+    bp.wait_for_selector('.gh-factbar .gh-fv')
+    assert bp.locator('.gh-factbar .gh-fv.gh-full').all_text_contents() == ['22 / 22']
+    bp.close()
 
 
 def test_desktop_page_idle_window_stops_card_polling(browser):
@@ -775,14 +836,17 @@ def test_desktop_facts_fit_narrow_hero_and_reset(browser):
     rail.focus()
     page.keyboard.press("End")
     page.wait_for_function("document.querySelector('.continue-desktop-next').disabled")
-    assert rail.evaluate("s => s.lastElementChild.getBoundingClientRect().right <= s.getBoundingClientRect().right + 1")
+    assert rail.evaluate("""s => {
+      const last = [...s.children].filter(n => !n.hasAttribute('data-cb-hidden')).at(-1).getBoundingClientRect();
+      return last.width > 0 && last.right <= s.getBoundingClientRect().right + 1;
+    }""")
     page.keyboard.press("Home")
     page.wait_for_function("document.querySelector('.continue-desktop-prev').disabled")
     assert page.evaluate("window.__played") == 0
     page.set_viewport_size({"width": 3000, "height": 1000})
     next_btn.wait_for(state="hidden")
     assert rail.evaluate("s => s.scrollLeft === 0 && s.scrollWidth <= s.clientWidth + 1")
-    assert page.locator(".continue-desktop-fact").count() == 8
+    assert page.locator(SHOWN_FACTS).count() == 8
     page.evaluate("window.__continueDesktopPage.dispose()")
     assert page.locator(".continue-desktop-rail").count() == 0
     assert not page._desktop_errors
@@ -798,7 +862,7 @@ def test_desktop_facts_groups_and_long_values(browser):
     rail = page.locator(".continue-desktop-facts")
     assert rail.bounding_box()["height"] < 65
     assert page.locator(".continue-desktop-ic").count() == 12
-    assert page.locator(".continue-desktop-fact").last.get_attribute("title").endswith("Quest" * 100)
+    assert page.locator(SHOWN_FACTS).last.get_attribute("title").endswith("Quest" * 100)
     rail.focus()
     page.keyboard.press("ArrowRight")
     page.wait_for_function("document.querySelector('.continue-desktop-facts').scrollLeft > 0")
@@ -840,7 +904,7 @@ def test_desktop_group_icon_labels_on_focus_and_load_failure(browser):
     assert counters.first.inner_text() == "35/48"
     assert counters.last.inner_text() == "Hel Tears 4/6"
     assert page.locator(".continue-desktop-fact-img").count() == 0
-    assert page.locator(".continue-desktop-fact-label").last.text_content() == "Silver"
+    assert page.locator(SHOWN_FACTS + " .continue-desktop-fact-label").last.text_content() == "Silver"
     tip = page.locator(".continue-desktop-hint")
     counters.first.hover()
     assert tip.inner_text() == "Odin's Ravens · 35/48"
@@ -857,7 +921,7 @@ def test_desktop_group_icon_labels_on_focus_and_load_failure(browser):
 
 def test_desktop_banner_customization(browser):
     card = dict(CARD, facts=CARD["facts"] + [
-        {"id":"play_time", "label":"Time in save", "value":"47 h"},
+        {"id":"play_time", "label":"Time in save", "value":"47 h", "clock":True},
         {"id":"favors", "groups":[{"label":"Favors", "people":[{"name":"Ravens","value":"7"}]}]}
     ])
     page = mount(browser,card=card)
@@ -882,6 +946,73 @@ def test_desktop_banner_customization(browser):
     assert "47 h" not in overlay.inner_text()
     assert overlay.locator(".continue-desktop-ic-row").is_visible()
     assert not page._desktop_errors
+    page.close()
+
+
+@pytest.mark.parametrize('language,names', [
+    ('en', ['Where you left off', 'Chapter or quest', 'Objective', 'Time from the save']),
+    ('ru', ['Где вы остановились', 'Глава или задание', 'Цель', 'Время из сохранения']),
+])
+def test_the_lines_of_the_card_are_called_the_same_in_both_quick_menus(browser, language, names):
+    """The second line is a chapter, a quest or a district, and only the third one is the objective. The time from the
+    save is recognised by the backend's mark, whatever the game calls it, and stays off until the player wants it."""
+    card = {**CARD, 'media': {}, 'block': {'kicker': 'Where', 'title': 'Alfheim', 'sub': 'After Ragnarok', 'detail': 'Return to Sindri'},
+            'facts': [{'id': 'night', 'icon': 'clock', 'label': 'Hours at the campfire', 'value': '47 h', 'clock': True},
+                      {'id': 'totems', 'icon': 'flag', 'label': 'Totems', 'value': '29 / 36'}]}
+    page = mount(browser, card)
+    page.evaluate('code => window.__dt.language(code)', language)
+    hero(page)
+    page.locator('.continue-banner-tools>button').click()
+    rows = page.locator('.continue-banner-tools label:has([data-field^="show."])')
+    assert rows.evaluate_all("nodes => nodes.map(n => [n.textContent, n.querySelector('input').checked])")[:5] == [
+        [names[0], True], [names[1], True], [names[2], True], [names[3], False], ['Totems', True]]
+    assert '47 h' not in hero(page).inner_text() and not page._desktop_errors
+    page.close()
+    bp = mount(browser, card, {**SETTINGS, 'live_bg': 'off'}, desktop=False, gamepad=True)
+    bp.evaluate('code => window.__dt.language(code)', language)
+    text = bp.evaluate('window.__dt.quickMenu()')
+    assert [text[1], text[2], text[3], text[6]] == names and len(text) == 13 and all(text)
+    bp.evaluate('window.__dt.bp()')
+    bp.wait_for_selector('.gh-factbar .gh-fv')
+    assert bp.locator('.gh-factbar .gh-fact.gh-clock .gh-fv').all_text_contents() == ['47 h']   # the menu finds it by this mark
+    bp.close()
+
+
+def test_banner_menu_opens_all_settings_in_the_ordinary_window(browser):
+    page = mount(browser)
+    hero(page)
+    page.evaluate("""() => {
+        DFL.ModalRoot = p => SP_REACT.createElement('div', {className:'DialogContent'}, p.children);
+        DFL.showModalRaw = (node, ...rest) => { window.__modal = {node, rest}; window.__PW_MOUNT__('bp', node.type, node.props); };
+    }""")
+    page.locator(".continue-banner-tools > button").click()
+    page.get_by_text("All settings", exact=True).click()
+    assert not page.locator(".continue-banner-tools > div").is_visible()
+    # Inside the window it was opened from, for the game on screen: no Big Picture dialog manager involved.
+    assert page.evaluate("() => [__modal.rest.length, __modal.rest[0] === window, __modal.node.props.page]") == [1, True, 2124490]
+    nav, content = page.locator(".cps-nav .cps-btn"), page.locator(".cps-content")
+    assert nav.all_inner_texts() == ["Start here", "Library", "Game card", "Backgrounds", "Connections"]
+    content.get_by_text("are set in Big Picture itself").wait_for()
+    nav.filter(has_text="Backgrounds").focus()
+    page.keyboard.press("Enter")   # the ordinary window has no gamepad navigation to press "OK" for the player
+    content.get_by_text("Tidy game page").wait_for()
+    shown = content.inner_text()
+    assert "To bring it back, open Continue? in the main menu of Big Picture." in shown
+    assert "Live background on Home" not in shown and "Smooth start of a game" not in shown
+    nav.filter(has_text="Library").click()
+    content.get_by_text("No card or video in adult games").wait_for()
+    assert "library tabs" not in content.inner_text() and "Treat this game as adult" in content.inner_text()
+    assert not page._desktop_errors
+    page.close()
+
+
+def test_big_picture_settings_keep_every_section(browser):
+    page = mount(browser, desktop=False, gamepad=True)
+    page.evaluate("window.__dt.settings()")
+    assert page.locator(".cps-nav .cps-btn").all_inner_texts() == [
+        "Start here", "Library", "Game card", "Backgrounds", "Music", "Appearance", "Connections"]
+    shown = page.locator(".cps-content").inner_text()
+    assert "Smooth start of a game" in shown and "To bring it back" not in shown
     page.close()
 
 
@@ -1027,7 +1158,7 @@ def test_save_picture_can_be_switched_off(browser):
 def test_save_picture_that_does_not_load_leaves_no_trace(browser):
     page = pictured(browser, picture=None)
     page.wait_for_function("!document.querySelector('.continue-desktop-shot')")
-    assert page.locator(".continue-desktop-fact").count() == 2
+    assert page.locator(SHOWN_FACTS).count() == 2
     plain = pictured(browser, CARD, picture=None)
     where = "getComputedStyle(document.querySelector('.continue-desktop-where')).maxWidth"
     assert page.evaluate(where) == plain.evaluate(where)
@@ -1038,7 +1169,7 @@ def test_save_picture_that_does_not_load_leaves_no_trace(browser):
 
 def test_save_picture_on_a_narrow_banner_and_without_facts(browser):
     page = pictured(browser, width=940)
-    assert not page.locator(".continue-desktop-shot").is_visible() and page.locator(".continue-desktop-fact").count() == 2
+    assert not page.locator(".continue-desktop-shot").is_visible() and page.locator(SHOWN_FACTS).count() == 2
     page.set_viewport_size({"width": 1440, "height": 900})
     page.locator(".continue-desktop-shot").wait_for(state="visible")
     page.close()

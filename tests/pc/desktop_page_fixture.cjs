@@ -37,7 +37,8 @@ config => {
   };
   window.SteamUIStore={WindowStore:{SteamUIWindows:[win],...(config.gamepad?{GamepadUIMainWindowInstance:win}:{})}};
   window.uiStore={currentGameListSelection:{nAppId:2124490}};
-  window.appStore={GetAppOverviewByAppID:id=>({appid:id,display_name:'Fixture game',minutes_playtime_forever:0})};
+  window.appStore={GetAppOverviewByAppID:id=>({appid:id,app_type:1,display_name:'Fixture game',minutes_playtime_forever:0,
+    local_per_client_data:{installed:config.installed!==false}})};
   window.appDetailsStore={GetAppData:()=>({details:{strInstallFolder:'E:\\Library\\steamapps\\common\\Fixture'}})};
   window.installFolderStore={AllInstallFolders:[{strDriveName:'E:',vecApps:[{nAppID:2124490,nUsedSize:34e9}]}]};
   window.SteamClient={Settings:{GetCurrentLanguage:()=>Promise.resolve('english')}};
@@ -60,6 +61,7 @@ config => {
     if(method==='get_hltb')value=config.hltb || {main:16,extra:24,complete:32};
     if(method==='get_about'){value=config.about || {};if(value.is_adult===false)config.verified=true;}
     if(method==='get_trophies')value={};
+    if(method==='themes_list')value=[];
     Promise.resolve().then(()=>{
       window.__ghPC.reply(id,true,value,generation);
       if(method==='get_card')window.__cardReplies++;

@@ -1,4 +1,4 @@
-"""Standalone public card display customization backend (stdlib only).
+"""Standalone public card display customization backend (stdlib and card_layout only).
 
 Architecture / Interface:
     PublicPreferences(root, settings_lock=None)
@@ -24,9 +24,6 @@ Schema (sparse, inherit-via-absence):
 
 Pure helpers (no I/O, no settings lock):
     filter_card(card, preferences) -> filtered deepcopy (input unmodified).
-    card_fields(card, preferences=None) -> [{id,label,has_characters,visible}]
-        of actual SOURCE facts only (synthetic achievement/playtime/latest
-        excluded; no invented counts).
     effective_preferences(global_prefs, game_override) -> merged effective.
     DEFAULTS / BOOL_KEYS / ALL_KEYS / FACT_ID_RE exposed for tests/UI.
 
@@ -72,6 +69,8 @@ import time
 import weakref
 from pathlib import Path
 from typing import Any
+
+from card_layout import CHARACTER_FACT_IDS, PLAYTIME_FACT_IDS
 
 _PATH_LOCKS: "weakref.WeakValueDictionary[str, threading.RLock]" = weakref.WeakValueDictionary()
 _PATH_LOCKS_GUARD = threading.Lock()
@@ -132,14 +131,6 @@ ACHIEVEMENT_FACT_IDS = frozenset({
 LATEST_FACT_IDS = frozenset({
     "latest_achievement", "last_achievement", "last_ach", "recent_achievement",
 })
-PLAYTIME_FACT_IDS = frozenset({
-    "playtime", "play_time", "time_played", "hours_played", "hours",
-})
-CHARACTER_FACT_IDS = frozenset({
-    "alive_count", "alive", "characters", "people", "party",
-    "survivors", "companions",
-})
-SYNTHETIC_FACT_IDS = ACHIEVEMENT_FACT_IDS | LATEST_FACT_IDS | PLAYTIME_FACT_IDS
 
 # Legacy label fallback (English only, lowercased) for cards without IDs.
 _ACH_LABELS = {"achievements", "achievement", "achievements progress"}
@@ -525,7 +516,7 @@ def filter_card(card: Any, preferences: Any = None) -> Any:
                         if " → " in s:
                             if show_story:
                                 kept_segs.append(s)
-                        elif re.fullmatch(r"\+\d+\s*(?:ach\.?|достиж\.?|досягн\.?|Erfolge?|logros?|conquistas?|成就)", s, re.IGNORECASE):
+                        elif re.fullmatch(r"\+\d+\s*(?:achievements?|достижени[еяй]|досягнен(?:ня|ь)|Erfolge?|logros?|conquistas?|成就)", s, re.IGNORECASE):
                             if show_ach:
                                 kept_segs.append(s)
                         elif re.match(r"^\+\d+\s*(?:h|min|ч|мин|год|хв|Std\.?|Min\.?|小时|分钟)(?:\s|$)", s, re.IGNORECASE):
@@ -538,49 +529,6 @@ def filter_card(card: Any, preferences: Any = None) -> Any:
                         out["session_recap"] = prefix + " · ".join(kept_segs)
                     else:
                         out.pop("session_recap", None)
-    return out
-
-
-def card_fields(card: Any, preferences: Any = None) -> list:
-    """Return [{id,label,has_characters,visible}] of SOURCE facts only.
-
-    Synthetic achievement/playtime/latest rows excluded (they are frontend
-    synthetic, not save facts). No counts invented. `visible` computed
-    against `preferences` when supplied, else True for all source facts.
-    """
-    if not isinstance(card, dict):
-        raise TypeError("card must be a dict")
-    eff = _normalize_prefs(preferences) if preferences is not None else None
-    hidden = set((eff or {}).get("hidden_fact_ids") or [])
-    out = []
-    for f in card.get("facts") or []:
-        if not isinstance(f, dict):
-            continue
-        fid = _fact_stable_id(f)
-        # exclude synthetic rows from source listing
-        if _matches_any(f, ACHIEVEMENT_FACT_IDS, _ACH_LABELS):
-            continue
-        if _matches_any(f, LATEST_FACT_IDS, _LATEST_LABELS):
-            continue
-        if _matches_any(f, PLAYTIME_FACT_IDS, _PLAYTIME_LABELS):
-            continue
-        label = f.get("label")
-        label_s = str(label) if label is not None else ""
-        has_ch = bool(_is_character_fact(f))
-        visible = True
-        if eff is not None:
-            if eff.get("facts") is False:
-                visible = False
-            elif fid is not None and fid in hidden:
-                visible = False
-            elif eff.get("characters") is False and has_ch:
-                visible = False
-        out.append({
-            "id": fid if fid is not None else "",
-            "label": label_s,
-            "has_characters": has_ch,
-            "visible": visible,
-        })
     return out
 
 

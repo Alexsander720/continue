@@ -20,6 +20,14 @@ for(const name of ['openArtPicker','openMusicPicker','openThemes']) {
   vm.runInContext(name+'(42)',context);
   assert.equal(modal[6],manager,'Control must use the native Big Picture modal manager');
 }
+// The ordinary Steam window: the dialog opens inside it, never in the overlay window of a running game.
+const store=context.window.SteamUIStore.WindowStore,desktop={IsMainDesktopWindow:()=>true,BrowserWindow:{document:{}}};
+store.GamepadUIMainWindowInstance=undefined;
+store.SteamUIWindows=[{IsMainDesktopWindow:()=>false,BrowserWindow:{overlay:true}},desktop];
+modal=null;vm.runInContext('openArtPicker(42)',context);
+assert.equal(modal.length,2);assert.equal(modal[1],desktop.BrowserWindow);
+store.SteamUIWindows=[];modal=null;vm.runInContext('openArtPicker(42)',context);assert.equal(modal,null,'No window, no dialog and no error');
+store.GamepadUIMainWindowInstance=win;
 const walk=x=>Array.isArray(x)?x.flatMap(walk):x?.props?[x,...walk(x.props.children)]:[];
 const buttons=walk(vm.runInContext('HubAppButtons()',context)).filter(x=>x.props.role==='button');
 assert.equal(buttons.length,2);assert.ok(buttons.every(x=>typeof x.props.onActivate==='function'&&x.props.onActivate===x.props.onClick));

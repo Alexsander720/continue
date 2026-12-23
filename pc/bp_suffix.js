@@ -1,20 +1,20 @@
 // Public PC adapter: the shared production panel and Home; native controller glyphs.
 const PC = { deckH: 534, footer: 0, playBar: 80, barGap: 12 };
-Object.assign(I18N.en, { pc_continue: 'Continue', preset: 'Appearance mode', preset_desc: 'Light: no Home video. Balanced: backgrounds up to 720p. Maximum: up to 1080p.' });
-Object.assign(I18N.ru, { pc_continue: 'Продолжить', preset: 'Режим оформления', preset_desc: 'Лёгкий: без видео на главной. Сбалансированный: фоны до 720p. Максимум: до 1080p.' });
-Object.assign(I18N.uk, { pc_continue: 'Продовжити', preset: 'Режим оформлення', preset_desc: 'Легкий: без відео на головній. Збалансований: тло до 720p. Максимум: до 1080p.' });
+Object.assign(I18N.en, { pc_continue: 'Continue' });
+Object.assign(I18N.ru, { pc_continue: 'Продолжить' });
+Object.assign(I18N.uk, { pc_continue: 'Продовжити' });
 for (const _l of ['de', 'es', 'pt-br', 'zh-cn']) I18N[_l] = I18N[_l] || {};
-Object.assign(I18N.de, { pc_continue: 'Fortsetzen', preset: 'Darstellungsmodus', preset_desc: 'Leicht: kein Startseiten-Video. Ausgewogen: Hintergründe bis 720p. Maximum: bis 1080p.' });
-Object.assign(I18N.es, { pc_continue: 'Continuar', preset: 'Modo visual', preset_desc: 'Ligero: sin vídeo en Inicio. Equilibrado: fondos hasta 720p. Máximo: hasta 1080p.' });
-Object.assign(I18N['pt-br'], { pc_continue: 'Continuar', preset: 'Modo visual', preset_desc: 'Leve: sem vídeo no Início. Equilibrado: fundos até 720p. Máximo: até 1080p.' });
-Object.assign(I18N['zh-cn'], { pc_continue: '继续', preset: '外观模式', preset_desc: '轻量：主页无视频。均衡：背景最高 720p。最高：最高 1080p。' });
-Object.assign(I18N["en"], {"update_result_updated": "Updated to {0}.", "update_result_rolled_back": "Update rolled back. Version {0} is running.", "update_result_failed": "Update failed. Running version: {0}.", "update_result_hint": "Try Install update again, or run pc/diagnose.ps1."});
-Object.assign(I18N["ru"], {"update_result_updated": "Установлена версия {0}.", "update_result_rolled_back": "Обновление отменено с откатом. Работает версия {0}.", "update_result_failed": "Ошибка обновления. Текущая версия: {0}.", "update_result_hint": "Нажми «Установить обновление» ещё раз или запусти pc/diagnose.ps1."});
-Object.assign(I18N["uk"], {"update_result_updated": "Встановлено версію {0}.", "update_result_rolled_back": "Оновлення відкотилося. Працює версія {0}.", "update_result_failed": "Помилка оновлення. Поточна версія: {0}.", "update_result_hint": "Натисни «Встановити оновлення» ще раз або запусти pc/diagnose.ps1."});
-Object.assign(I18N["de"], {"update_result_updated": "Auf {0} aktualisiert.", "update_result_rolled_back": "Update zurückgesetzt. Version {0} läuft.", "update_result_failed": "Update fehlgeschlagen. Aktuelle Version: {0}.", "update_result_hint": "Erneut Update installieren wählen oder pc/diagnose.ps1 ausführen."});
-Object.assign(I18N["es"], {"update_result_updated": "Actualizado a {0}.", "update_result_rolled_back": "Actualización revertida. Se ejecuta la versión {0}.", "update_result_failed": "Error de actualización. Versión actual: {0}.", "update_result_hint": "Pulsa Instalar actualización de nuevo o ejecuta pc/diagnose.ps1."});
-Object.assign(I18N["pt-br"], {"update_result_updated": "Atualizado para {0}.", "update_result_rolled_back": "Atualização revertida. A versão {0} está em execução.", "update_result_failed": "Falha na atualização. Versão atual: {0}.", "update_result_hint": "Tente Instalar atualização novamente ou execute pc/diagnose.ps1."});
-Object.assign(I18N["zh-cn"], {"update_result_updated": "已更新至 {0}。", "update_result_rolled_back": "更新已回滚。当前运行版本为 {0}。", "update_result_failed": "更新失败。当前版本：{0}。", "update_result_hint": "请再次选择“安装更新”，或运行 pc/diagnose.ps1。"});
+Object.assign(I18N.de, { pc_continue: 'Fortsetzen' });
+Object.assign(I18N.es, { pc_continue: 'Continuar' });
+Object.assign(I18N['pt-br'], { pc_continue: 'Continuar' });
+Object.assign(I18N['zh-cn'], { pc_continue: '继续' });
+Object.assign(I18N["en"], {"update_result_updated": "Updated to {0}.", "update_result_rolled_back": "The update did not work, version {0} is back.", "update_result_failed": "Update failed. Running version: {0}.", "update_result_hint": "Press Install update again. If that does not help, run pc/diagnose.ps1 from the downloaded ZIP."});
+Object.assign(I18N["ru"], {"update_result_updated": "Установлена версия {0}.", "update_result_rolled_back": "Обновление не удалось, вернулась версия {0}.", "update_result_failed": "Ошибка обновления. Текущая версия: {0}.", "update_result_hint": "Нажми «Установить обновление» ещё раз. Если не поможет, запусти pc/diagnose.ps1 из скачанного ZIP."});
+Object.assign(I18N["uk"], {"update_result_updated": "Встановлено версію {0}.", "update_result_rolled_back": "Оновлення не вдалося, повернулася версія {0}.", "update_result_failed": "Помилка оновлення. Поточна версія: {0}.", "update_result_hint": "Натисни «Встановити оновлення» ще раз. Якщо не допоможе, запусти pc/diagnose.ps1 із завантаженого ZIP."});
+Object.assign(I18N["de"], {"update_result_updated": "Auf {0} aktualisiert.", "update_result_rolled_back": "Das Update hat nicht geklappt, Version {0} ist wieder da.", "update_result_failed": "Update fehlgeschlagen. Aktuelle Version: {0}.", "update_result_hint": "Wähle noch einmal „Update installieren“. Wenn das nicht hilft, starte pc/diagnose.ps1 aus der heruntergeladenen ZIP-Datei."});
+Object.assign(I18N["es"], {"update_result_updated": "Actualizado a {0}.", "update_result_rolled_back": "La actualización no funcionó; ha vuelto la versión {0}.", "update_result_failed": "Error de actualización. Versión actual: {0}.", "update_result_hint": "Pulsa otra vez «Instalar actualización». Si no ayuda, ejecuta pc/diagnose.ps1 del ZIP descargado."});
+Object.assign(I18N["pt-br"], {"update_result_updated": "Atualizado para {0}.", "update_result_rolled_back": "A atualização não funcionou; a versão {0} voltou.", "update_result_failed": "Falha na atualização. Versão atual: {0}.", "update_result_hint": "Escolha de novo “Instalar atualização”. Se não resolver, execute pc/diagnose.ps1 do ZIP baixado."});
+Object.assign(I18N["zh-cn"], {"update_result_updated": "已更新至 {0}。", "update_result_rolled_back": "更新未成功，已恢复到版本 {0}。", "update_result_failed": "更新失败。当前版本：{0}。", "update_result_hint": "请再次选择“安装更新”。如果仍不行，请运行已下载 ZIP 中的 pc/diagnose.ps1。"});
 function pcGeometry(win) {
   const s = win.innerHeight / PC.deckH;
   return { s, rootH: win.innerHeight / s, barBottom: (PC.playBar + PC.barGap) / s, barRight: win.innerWidth / s - 28 };
@@ -162,22 +162,20 @@ usePlaybackGate = function (videoRef, enabled) {
 // UpdateRow from plugin/dist/index.js handles PC 1-click self-update (apply_pc_update + pc_update_status).
 StartupMovieToggle = () => null;
 
-const __pcSettingsStyle = `
-.DialogContent:has(.continue-pc-settings){width:min(700px,90vw)!important;max-height:90vh!important}
-.continue-pc-settings{width:100%;max-height:78vh;overflow:auto;color:#e8edf3;padding:12px;font-family:Arial,sans-serif}
-.continue-pc-row{flex:1;width:100%;box-sizing:border-box;margin:8px 0;padding:8px;border-bottom:1px solid #34414d;overflow-wrap:anywhere}
-.continue-pc-control{display:block;width:100%;box-sizing:border-box;padding:10px;background:#354454;border-radius:5px;cursor:pointer;color:#fff}
-.continue-pc-control[aria-disabled="true"]{opacity:.5;cursor:default}
-.continue-pc-control.gpfocus,.continue-pc-control:focus{outline:3px solid #fff;outline-offset:-3px;background:#526e85}
-.continue-pc-description{font-size:12px;line-height:1.5;color:#bac7d4;margin-top:5px}
-`;
 const F = DFL.Focusable;
-const control = (props, text, activate) => h(F, { className: 'continue-pc-control', role: 'button', tabIndex: 0,
-  'aria-disabled': !!props.disabled, 'aria-label': props.label, onActivate: activate, onClick: activate, onCancelButton: props.onCancelButton }, text);
+// The controls the Deck panel is made of, drawn like the rest of the PC settings: one toggle, one button, one row of choices.
+const pcNote = p => p.description ? h('small', null, p.description) : null;
 DFL.PanelSection = p => h('section', null, p.title ? h('h3', null, p.title) : null, p.children);
-DFL.PanelSectionRow = p => h('div', { className: 'continue-pc-row' }, p.children);
-DFL.ButtonItem = p => h('div', null, control(p, p.children, p.disabled ? undefined : p.onClick), p.description ? h('div', { className: 'continue-pc-description' }, p.description) : null);
-DFL.ToggleField = p => h('div', null, control(p, p.label + ': ' + (p.checked ? '✓' : '○'), p.disabled ? undefined : () => p.onChange?.(!p.checked)), p.description ? h('div', { className: 'continue-pc-description' }, p.description) : null);
+DFL.PanelSectionRow = p => h('div', { className: 'cps-part' }, p.children);
+DFL.ButtonItem = p => {
+  const button = h(PcSettingsButton, { onClick: p.onClick, disabled: !!p.disabled, label: p['aria-label'] || p.label }, p.children);
+  return p.description ? h('div', { className: 'cps-row' }, h('div', { className: 'cps-label' }, pcNote(p)), button) : h('div', { className: 'cps-item' }, button);
+};
+DFL.ToggleField = p => {
+  const state = psText(p.checked ? 'on' : 'off');
+  return h('div', { className: 'cps-row' }, h('div', { className: 'cps-label' }, p.label, pcNote(p)),
+    h(PcSettingsButton, { onClick: () => p.onChange?.(!p.checked), selected: !!p.checked, disabled: !!p.disabled, label: p.label + ': ' + state }, state));
+};
 DFL.TextField = function PcTextField(p) {
   const ref = useRef(null);
   const focus = () => { if (!p.disabled && ref.current) ref.current.focus(); };
@@ -197,17 +195,14 @@ DFL.TextField = function PcTextField(p) {
         style: p.style,
         onChange: p.onChange,
       })),
-    p.description ? h('div', { className: 'continue-pc-description' }, p.description) : null);
+    pcNote(p));
 };
-DFL.DropdownItem = p => {
-  const index = Math.max(0, p.rgOptions.findIndex(o => o.data === p.selectedOption));
-  return h('div', null, control(p, p.label + ': ' + p.rgOptions[index]?.label + ' ›', p.disabled ? undefined : () => p.onChange?.(p.rgOptions[(index + 1) % p.rgOptions.length])), p.description ? h('div', { className: 'continue-pc-description' }, p.description) : null);
-};
-function openPcSettings(section='start') {
-  const win = window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance;
-  if (!DFL.showModalRaw || !DFL.ModalRoot || !win) return;
+DFL.DropdownItem = p => h('div', { className: 'cps-row choices' }, h('div', { className: 'cps-label' }, p.label, pcNote(p)),
+  h(F, { className: 'cps-choices', 'flow-children': 'row' }, ...p.rgOptions.map(o =>
+    h(PcSettingsButton, { key: String(o.data), selected: o.data === p.selectedOption, disabled: !!p.disabled, onClick: () => p.onChange?.(o) }, o.label))));
+function openPcSettings(section='start', page=0) {
   const initialSection=['start','library','card','backgrounds','music','appearance','connections'].includes(section)?section:'start';
-  DFL.showModalRaw(h(PcSettings,{initialSection}), win.BrowserWindow, 'Continue?', { strTitle: 'Continue?' }, undefined, { bHideActions: false }, win.m_ModalManager);
+  showPcDialog(h(PcSettings,{initialSection,page}), 'Continue?');
 }
 // Per-game Big Picture visibility. Filter before fitBar measures the layout.
 // The shared reader, global preferences and the desktop banner stay untouched.
@@ -216,17 +211,17 @@ function bpBroadcast(id) {
   for (const fn of bpFieldListeners) fn(String(id));
 }
 function bpFieldText() {
-  const lang = typeof LANGUAGE === 'string' ? LANGUAGE : 'ru';
-  const translations = {
-    en:['Card fields','Location','Objective','Details','Save frame','Achievements','Playtime in save','Reset','Field','Session','Controls','Trophies','Could not save'],
-    ru:['Данные на карточке','Место','Задача','Подробности','Кадр сохранения','Достижения','Время прохождения','Сбросить','Показатель','Последняя сессия','Управление','Трофеи','Не удалось сохранить'],
-    uk:['Дані на картці','Місце','Завдання','Подробиці','Кадр збереження','Досягнення','Час проходження','Скинути','Показник','Останній сеанс','Керування','Трофеї','Не вдалося зберегти'],
-    de:['Kartenfelder','Ort','Ziel','Details','Spielstandbild','Erfolge','Zeit im Spielstand','Zurücksetzen','Feld','Sitzung','Steuerung','Trophäen','Speichern fehlgeschlagen'],
-    es:['Datos de la tarjeta','Lugar','Objetivo','Detalles','Captura','Logros','Tiempo de partida','Restablecer','Dato','Sesión','Controles','Trofeos','Error al guardar'],
-    'pt-br':['Dados do cartão','Local','Objetivo','Detalhes','Captura','Conquistas','Tempo da partida','Redefinir','Dado','Sessão','Controles','Troféus','Erro ao salvar'],
-    'zh-cn':['卡片内容','地点','目标','详情','存档截图','成就','存档时长','重置','数据','上次游玩','操作','奖杯','保存失败']
+  const own = {
+    en:['Reset','Field','What happened last time','Controls','Trophies','Could not save'],
+    ru:['Сбросить','Показатель','Что было в прошлый раз','Управление','Трофеи','Не удалось сохранить'],
+    uk:['Скинути','Показник','Що було минулого разу','Керування','Трофеї','Не вдалося зберегти'],
+    de:['Zurücksetzen','Feld','Was letztes Mal passiert ist','Steuerung','Trophäen','Speichern fehlgeschlagen'],
+    es:['Restablecer','Dato','Qué pasó la última vez','Controles','Trofeos','No se pudo guardar'],
+    'pt-br':['Redefinir','Dado','O que aconteceu da última vez','Controles','Troféus','Não foi possível salvar'],
+    'zh-cn':['重置','数据','上次的变化','操作','奖杯','保存失败']
   };
-  return translations[lang] || translations.en;
+  const [reset,field,session,controls,trophies,failed] = own[LANGUAGE] || own.en, line = cardLineNames();
+  return [t('card_layout_title'),line.place,line.chapter,line.objective,line.shot,line.achievements,line.time,reset,field,session,controls,trophies,failed];
 }
 const bpStorageKey = id => 'continue.bigpicture.fields.v1.' + id;
 const bpGamepadWindow = () => window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance;
@@ -280,7 +275,7 @@ function bpChooseFields(tree, prefs, fields, text) {
       const custom = String(cell?.props?.className || '').match(/\b(?:sm2|sh2)-[\w-]+-cell\b/)?.[0];
       const trophy = typeof TrophyPill === 'function' && cell.type === TrophyPill;
       const label = (trophy ? text[11] : labelOf(cell)) || (has(cell,'gh-ach-fact') ? text[5] : text[8]+' '+(index+1));
-      const time = /^(в этом сейве|время игры|время в сохранении|in this save|save time|playtime in save)$/i.test(label);
+      const time = has(cell,'gh-clock');   // set by the backend for the time counted inside the save
       // Keep values and translated labels out of persistent storage.
       let hash = 5381;
       for (const ch of label.replace(/\d+/g,'#')) hash = (hash * 33 ^ ch.charCodeAt(0)) >>> 0;

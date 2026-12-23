@@ -740,7 +740,7 @@ def build_bundle(config):
     body, count = re.subn(r'^const DATA = .*;$', 'const DATA = %s;' % json.dumps(config.media_url), body, flags=re.M)
     if count != 1:
         raise ValueError('Expected single DATA declaration')
-    achievement_row = '  if (ach?.got > 0) facts.push({ icon: card.ach_icon || "trophy", label: t("achievements"), value: `${ach.got} / ${ach.total} · ${Math.round(ach.got * 100 / ach.total)}%` });'
+    achievement_row = '  if (ach?.got > 0) facts.push({ icon: card.ach_icon || "trophy", label: t("achievements"), value: `${ach.got} / ${ach.total} · ${Math.round(ach.got * 100 / ach.total)}%`, full: ach.got >= ach.total });'
     if body.count(achievement_row) != 1:
         raise ValueError('Expected single native achievement fact row')
     body = body.replace(
@@ -794,7 +794,7 @@ class Backend:
               'get_aliases', 'get_music_map', 'get_music_files', 'get_status', 'set_lang', 'get_media_status',
               'set_game_source', 'refresh_media', 'set_media_context', 'clear_media_cache', 'install_ytdlp',
               'check_update', 'apply_pc_update', 'pc_update_status', 'preview_tester_report', 'save_tester_report', 'ensure_blank_movie', 'get_protondb', 'get_theme',
-              'get_card_fields', 'get_pc_media_status', 'media_job_status', 'update_music_loader',
+              'get_pc_media_status', 'media_job_status', 'update_music_loader',
               'get_resume_note', 'get_resume_entry', 'set_resume_note', 'get_universal_facts', 'get_universal_screenshot', 'collect_save_request_bundle',
               'export_profile', 'import_profile', 'export_profile_file', 'import_latest_profile',
               'lan_share_start', 'lan_share_status', 'lan_share_stop', 'lan_share_discover', 'lan_receive_profile',
@@ -820,7 +820,7 @@ class Backend:
         stub.DECKY_PLUGIN_RUNTIME_DIR, stub.logger = str(config.data), log
         sys.modules['decky'] = stub
         sys.path[:0] = [str(config.app / 'pc'), str(config.plugin / 'py_modules'), str(config.plugin)]
-        from public_preferences import PublicPreferences, filter_card, card_fields
+        from public_preferences import PublicPreferences, filter_card
         from public_game_assets import seed_game_icons
         self.preferences = PublicPreferences(
             config.root,
@@ -836,8 +836,6 @@ class Backend:
         # Public ddsaves uses native Windows profile discovery. No Deck->emulator rewrite.
         from ddsaves import _common
         self.libraries = _common.steam_libraries()
-        self.deck_saves.HOME = str(Path.home())
-        self.deck_saves.STEAM = str(config.steam)
 
         class PCPlugin(main.Plugin):
             def _settings_path(self):
@@ -908,17 +906,6 @@ class Backend:
                     card['display'] = preferences
                     card['continue_available'] = can_continue
                 return card
-
-            async def get_card_fields(self, appid, name=''):
-                card = await super().get_card(appid, name)
-                _be = getattr(self, '_pc_backend', None)
-                if _be is not None and hasattr(_be, 'preferences'):
-                    preferences = (await asyncio.get_running_loop().run_in_executor(
-                        None, _be.preferences.get_card_preferences, appid
-                    ))['effective']
-                else:
-                    preferences = getattr(self, '_pc_display_snapshot', None)
-                return card_fields(card, preferences)
 
             async def ensure_blank_movie(self):
                 # Created only by the explicit startup-movie control, never at install.
@@ -1314,7 +1301,7 @@ class Backend:
             'check_update', 'refresh_media', 'set_media_context',
             'get_pc_media_status', 'media_job_status', 'get_resume_note',
             'get_resume_entry', 'set_resume_note', 'get_universal_facts',
-            'get_universal_screenshot', 'get_card', 'get_card_fields',
+            'get_universal_screenshot', 'get_card',
             'get_trophies', 'get_card_layout', 'set_card_layout',
             'reset_card_layout', 'apply_card_layout_preset',
             'get_non_steam_link', 'set_non_steam_link',
@@ -1323,7 +1310,7 @@ class Backend:
             'collect_save_request_bundle', 'get_settings',
             'poll_trophy_toasts', 'get_music_files', 'get_theme',
         }
-        if method in ('get_card', 'get_card_fields') and not args:
+        if method == 'get_card' and not args:
             raise ValueError('AppID is required')
         from contextlib import nullcontext
         with nullcontext() if method in independent else self.gate:
@@ -1590,8 +1577,9 @@ class ViteModules:
         stamp = steam_vite.read_clstamp(self.ui)
         if self.classes is None or self.classes.get('clstamp') != stamp:
             self.classes = steam_vite.extract(self.ui, self.cache)
-            if not self.classes.get('ok'):
-                log.warning('Steam build %s: some class names were not found', stamp or 'unknown')
+            lost = steam_vite.missing(self.classes)
+            if lost:
+                log.warning('Steam build %s: class names not found: %s', stamp or 'unknown', ', '.join(lost)[:900])
         if session.evaluate(steam_vite.boot_js(self.classes), timeout=60) is not True:
             log.warning('Steam build %s: UI modules were not recognised', stamp or 'unknown')
             return False

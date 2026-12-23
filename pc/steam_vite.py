@@ -323,6 +323,23 @@ def extract(ui_dir: Path, cache_file: Path | None = None) -> dict:
     return result
 
 
+_EXPECTED = {
+    "appDetailsHeaderClasses": "TopCapsule",
+    "appDetailsClasses": "ScrollContainer InnerContainer",
+    "playSectionClasses": "GameStat GameStatRight PlayBarLabel PlayBarDetailLabel MenuButton GameStatsSection AppButtonsContainer",
+    "appActionButtonClasses": "ButtonText ButtonChild PlayButton PlayButtonContainer",
+    "basicAppDetailsSectionStylerClasses": "PlaySection AppButtons",
+}
+
+
+def missing(classes: dict) -> list[str]:
+    """Names this Steam build did not give. They go to the log, so a player's report says what an update moved."""
+    lost = [key for group, keys in _EXPECTED.items() for key in keys.split() if not (classes.get(group) or {}).get(key)]
+    found = {**(classes.get("desktop") or {}), "play": classes.get("playSectionClasses") or {}}   # extract() moves "play"
+    return lost + [f"{group}.{key}" for group, *_, keys in _DESKTOP for key in keys.split()
+                   if not (found.get(group) or {}).get(key)]
+
+
 def boot_js(classes: dict) -> str:
     """Async JS executed once per SharedJSContext when webpackChunksteamui is absent."""
     cls_json = json.dumps(classes, ensure_ascii=False)

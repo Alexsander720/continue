@@ -4,6 +4,7 @@ import getpass
 import json
 import os
 from pathlib import Path
+import platform
 import re
 import time
 import uuid
@@ -14,12 +15,16 @@ MAX_LOG_BYTES = 32768
 SETTING_KEYS = ('preset', 'bg_source', 'disk_limit_gb', 'youtube_consent', 'recording_enabled',
                 'theme_music_consent', 'home_live', 'home_music', 'hub_music', 'live_bg',
                 'home_installed_first', 'brightness_bar', 'pdb_button', 'pdb_tiles', 'game_source', 'game_bg',
-                'hide_launch_notice', 'music_provider')
+                'hide_launch_notice', 'music_provider', 'library_tabs', 'community_catalog', 'universal_steam_facts',
+                'universal_screenshot', 'max_visible_facts', 'hide_duplicate_playtime', 'trophy_toast_enabled',
+                'ra_enabled', 'tekken_wavu_enabled', 'media_quality', 'media_fallback', 'launch_curtain', 'pc_glyphs',
+                'pc_pads', 'desktop_page', 'desktop_video', 'desktop_drive_filter', 'desktop_tidy', 'desktop_activity',
+                'desktop_show_news', 'desktop_show_dlc', 'desktop_show_review', 'desktop_show_community')
 CACHE_KEYS = ('cached_backgrounds', 'cached_games', 'files', 'bytes', 'disk_limit_gb', 'limit_bytes',
               'ffmpeg', 'yt_dlp', 'yt_dlp_verified', 'youtube_experimental', 'error', 'busy')
 
 SCHEMA_KEYS = frozenset(SETTING_KEYS + CACHE_KEYS + (
-    'schema', 'versions', 'plugin', 'decky', 'steamos', 'steam', 'VERSION_ID', 'BUILD_ID',
+    'schema', 'versions', 'plugin', 'decky', 'steamos', 'steam', 'windows', 'python', 'VERSION_ID', 'BUILD_ID',
     'language', 'settings', 'log_tail', 'games', 'background_cache', 'privacy', 'unavailable_versions',
     'appid', 'name', 'status', 'error', 'card', 'place', 'facts', 'id', 'label', 'value', 'parse_ms',
 ))
@@ -181,7 +186,9 @@ def game_results(libraries, readers, read, data_dir, skip_appid=None):
 
 
 def versions(plugin_dir, decky, steam_root):
-    result = {'plugin': None, 'decky': None, 'steamos': None, 'steam': None}
+    result = {'plugin': None, 'decky': None, 'steamos': None, 'steam': None, 'python': platform.python_version()}
+    if os.name == 'nt':
+        result['windows'] = platform.version()[:100]
     try:
         result['plugin'] = json.loads((Path(plugin_dir) / 'RELEASE.json').read_text(encoding='utf-8')).get('version')
     except (OSError, ValueError, AttributeError):

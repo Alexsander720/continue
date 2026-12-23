@@ -19,6 +19,12 @@ assert.equal(names(still).indexOf('gh-panel'), names(live).indexOf('gh-panel'));
 const panel = prefs => names(bpChooseFields(card(null), prefs, [], text).props.children.find(x => x?.props?.className === 'gh-panel'));
 assert.deepEqual(panel({}), ['gh-logo', null, 'gh-title', 'gh-detail']);
 assert.deepEqual(panel({'part.1': false}), ['gh-logo', null, null, 'gh-detail']);   // hiding a field keeps the rest in place
+const bar = h('div', {className: 'gh-root'}, h('div', {className: 'gh-factbar'},
+  h('div', {className: 'gh-fact gh-clock'}, h('div', {className: 'gh-fl'}, 'Hours at the campfire')), h('div', {className: 'gh-fact'}, h('div', {className: 'gh-fl'}, 'Level'))));
+const fields = [], shown = prefs => bpChooseFields(bar, prefs, fields, text).props.children[0].props.children.map(x => x.props.children[0].props.children[0]);
+assert.deepEqual(shown({}), ['Level']);   // the time from the save is found by its mark, not by its words, and is off by default
+assert.deepEqual(fields.map(f => [f.label, f.initial]), [['label 6', false], ['Level', true]]);
+assert.deepEqual(shown({'time.0': true}), ['Hours at the campfire', 'Level']);
 """
 
 

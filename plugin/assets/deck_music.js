@@ -1,123 +1,155 @@
 // Standalone Deck additions. The export inserts this inside the existing bundle.
 const DM_TEXT = {
-  en:{music:'Music',enable:'Enable automatic music',detail:'Set up once. Themes are prepared when you open games. Short audio downloads can run on battery; video preparation waits for charging.',consent:'Download optional media tools (about 174 MiB plus yt-dlp) into Continue?, then find themes on YouTube. No account is needed. Continue? does not change SteamOS.',card:'On the game page',home:'On Home',volume:'Music volume',game:'This game',auto:'Automatic theme',none:'No music',retry:'Try again',update:'Update music downloader',rollback:'Restore previous downloader',setup_required:'Music needs setup',preparing:'Preparing music…',waiting:'The theme will be prepared when you open a game',ready:'Theme ready',disabled:'Music disabled',error:'Could not prepare the theme. Try again or update the downloader.',busy:'Preparation is already running',deferred:'Waiting: close the game or charge the battery above 15%.',failed:'Setup failed. Try again when your connection is available.',version:'Downloader',note:'Global settings. “This game” changes only the open game.'},
-  ru:{music:'Музыка',enable:'Включить автоматическую музыку',detail:'Настрой один раз. Темы готовятся при открытии игр. Короткое аудио загружается и на батарее; видео готовится при зарядке.',consent:'Скачать инструменты медиа (около 174 МиБ плюс yt-dlp) в папку Continue?, затем искать темы на YouTube. Аккаунт не нужен. SteamOS не изменяется.',card:'На странице игры',home:'На главной',volume:'Громкость музыки',game:'Эта игра',auto:'Автоматическая тема',none:'Без музыки',retry:'Попробовать ещё раз',update:'Обновить загрузчик музыки',rollback:'Вернуть прежний загрузчик',setup_required:'Музыку нужно настроить',preparing:'Готовлю музыку…',waiting:'Тема подготовится при открытии игры',ready:'Тема готова',disabled:'Музыка выключена',error:'Не удалось подготовить тему. Повтори попытку или обнови загрузчик.',busy:'Подготовка уже идёт',deferred:'Ожидание: закрой игру или заряди батарею выше 15%.',failed:'Настройка не завершилась. Повтори при доступном интернете.',version:'Загрузчик',note:'Общие настройки. «Эта игра» меняет только открытую игру.'},
-  uk:{music:'Музика',enable:'Увімкнути автоматичну музику',detail:'Налаштуй один раз. Теми готуються під час відкриття ігор. Коротке аудіо завантажується й від батареї; відео готується під час заряджання.',consent:'Завантажити інструменти медіа (близько 174 МіБ плюс yt-dlp) у папку Continue?, потім шукати теми на YouTube. Обліковий запис не потрібен. SteamOS не змінюється.',card:'На сторінці гри',home:'На головній',volume:'Гучність музики',game:'Ця гра',auto:'Автоматична тема',none:'Без музики',retry:'Спробувати ще раз',update:'Оновити завантажувач музики',rollback:'Повернути попередній завантажувач',setup_required:'Музику потрібно налаштувати',preparing:'Готую музику…',waiting:'Тема підготується під час відкриття гри',ready:'Тема готова',disabled:'Музику вимкнено',error:'Не вдалося підготувати тему. Повтори спробу або онови завантажувач.',busy:'Підготовка вже триває',deferred:'Очікування: закрий гру або заряди батарею вище 15%.',failed:'Налаштування не завершено. Повтори за доступного інтернету.',version:'Завантажувач',note:'Загальні налаштування. «Ця гра» змінює лише відкриту гру.'}
+  en: {
+    music:'Music', enable:'Enable automatic music', disable:'Disable automatic music',
+    detail:'The first setup downloads about 180 MB and takes about half a minute; connect the charger at 30% battery or below. After that themes also download on battery, video is prepared only while charging.',
+    consent:'Continue? downloads yt-dlp and audio tools into its own folder and looks for game themes on YouTube. No account is needed, SteamOS is not changed.',
+    card:'On the game page', home:'On Home', volume:'Music volume', game:'This game', auto:'Automatic theme', none:'No music', retry:'Try again',
+    update:'Update music downloader', rollback:'Restore previous downloader', setup_required:'Music needs setup', preparing:'Preparing music…',
+    waiting:'The theme will be prepared when you open a game', ready:'Theme ready', disabled:'Music disabled',
+    error:'Could not prepare the theme. Try again or update the downloader.', busy:'Preparation is already running',
+    deferred:'Waiting: close the game or charge the battery above 15%.', failed:'The setup did not finish. Try again when you are online.',
+    version:'Downloader', note:'These settings are for all games. “This game” changes only the open one.',
+    charging_required:'Music setup needs more than 30% battery or a connected charger. Close the game first.',
+    python3_required:'Music needs the Python 3 that comes with SteamOS. Restore it, then try again.',
+    youtube_blocked:'YouTube refused the request for now. Try again later.', theme_no_candidate:'No theme found. Try again later.',
+    theme_title_filtered:'Nothing found that matches this game. Try again later.', theme_timeout:'Preparing the theme took too long. Try again.',
+    theme_encode_failed:'Could not process the audio. Try again or update the downloader.',
+    theme_format_unavailable:'No suitable audio format. Try again later or update the downloader.',
+    theme_network_error:'Could not connect to the music source. Check the internet and try again.',
+    theme_download_failed:'The theme could not be downloaded. Try again later.',
+    theme_file_busy:'The audio file is in use. Close the other player and try again.',
+    sfw_hidden:'Hidden: this game is for adults. You can change that in the Continue? settings.'
+  },
+  ru: {
+    music:'Музыка', enable:'Включить автоматическую музыку', disable:'Выключить автоматическую музыку',
+    detail:'Первая настройка скачает около 180 МБ и займёт примерно полминуты; если заряда 30% или меньше, подключи зарядку. Потом темы скачиваются и от батареи, видео готовится только на зарядке.',
+    consent:'Continue? скачает yt-dlp и инструменты для звука в свою папку и будет искать темы игр на YouTube. Аккаунт не нужен, SteamOS не меняется.',
+    card:'На странице игры', home:'На главной', volume:'Громкость музыки', game:'Эта игра', auto:'Автоматическая тема', none:'Без музыки',
+    retry:'Попробовать ещё раз', update:'Обновить загрузчик музыки', rollback:'Вернуть прежний загрузчик', setup_required:'Музыку нужно настроить',
+    preparing:'Готовлю музыку…', waiting:'Тема подготовится, когда откроешь игру', ready:'Тема готова', disabled:'Музыка выключена',
+    error:'Не удалось подготовить тему. Попробуй ещё раз или обнови загрузчик.', busy:'Подготовка уже идёт',
+    deferred:'Ожидание: закрой игру или заряди батарею выше 15%.', failed:'Настройка не завершилась. Попробуй снова, когда будет интернет.',
+    version:'Загрузчик', note:'Эти настройки для всех игр. «Эта игра» меняет только открытую.',
+    charging_required:'Для настройки музыки нужен заряд выше 30% или подключённая зарядка. Сначала закрой игру.',
+    python3_required:'Для музыки нужен Python 3 из SteamOS. Восстанови его и попробуй снова.',
+    youtube_blocked:'YouTube пока отклонил запрос. Попробуй позже.', theme_no_candidate:'Тема не нашлась. Попробуй позже.',
+    theme_title_filtered:'Подходящего к этой игре не нашлось. Попробуй позже.',
+    theme_timeout:'Подготовка темы заняла слишком много времени. Попробуй ещё раз.',
+    theme_encode_failed:'Не удалось обработать звук. Попробуй ещё раз или обнови загрузчик.',
+    theme_format_unavailable:'Нет подходящего формата звука. Попробуй позже или обнови загрузчик.',
+    theme_network_error:'Не удалось подключиться к источнику музыки. Проверь интернет и попробуй снова.',
+    theme_download_failed:'Тема не скачалась. Попробуй позже.', theme_file_busy:'Аудиофайл занят. Закрой другой плеер и попробуй снова.',
+    sfw_hidden:'Скрыто: это игра для взрослых. Изменить можно в настройках Continue?.'
+  },
+  uk: {
+    music:'Музика', enable:'Увімкнути автоматичну музику', disable:'Вимкнути автоматичну музику',
+    detail:'Перше налаштування завантажить близько 180 МБ і триватиме приблизно пів хвилини; якщо заряду 30% або менше, підключи зарядку. Далі теми завантажуються й від батареї, відео готується лише під час заряджання.',
+    consent:'Continue? завантажить yt-dlp та інструменти для звуку у свою теку й шукатиме теми ігор на YouTube. Обліковий запис не потрібен, SteamOS не змінюється.',
+    card:'На сторінці гри', home:'На головній', volume:'Гучність музики', game:'Ця гра', auto:'Автоматична тема', none:'Без музики',
+    retry:'Спробувати ще раз', update:'Оновити завантажувач музики', rollback:'Повернути попередній завантажувач',
+    setup_required:'Музику потрібно налаштувати', preparing:'Готую музику…', waiting:'Тема підготується, коли відкриєш гру', ready:'Тема готова',
+    disabled:'Музику вимкнено', error:'Не вдалося підготувати тему. Спробуй ще раз або онови завантажувач.', busy:'Підготовка вже триває',
+    deferred:'Очікування: закрий гру або заряди батарею вище 15%.', failed:'Налаштування не завершилося. Спробуй знову, коли буде інтернет.',
+    version:'Завантажувач', note:'Ці налаштування для всіх ігор. «Ця гра» змінює лише відкриту.',
+    charging_required:'Для налаштування музики потрібен заряд вище 30% або підключена зарядка. Спочатку закрий гру.',
+    python3_required:'Для музики потрібен Python 3 зі SteamOS. Віднови його та спробуй знову.',
+    youtube_blocked:'YouTube поки відхилив запит. Спробуй пізніше.', theme_no_candidate:'Тема не знайшлася. Спробуй пізніше.',
+    theme_title_filtered:'Нічого відповідного до цієї гри не знайшлося. Спробуй пізніше.',
+    theme_timeout:'Підготовка теми тривала надто довго. Спробуй ще раз.',
+    theme_encode_failed:'Не вдалося обробити звук. Спробуй ще раз або онови завантажувач.',
+    theme_format_unavailable:'Немає відповідного формату звуку. Спробуй пізніше або онови завантажувач.',
+    theme_network_error:'Не вдалося підключитися до джерела музики. Перевір інтернет і спробуй знову.',
+    theme_download_failed:'Тема не завантажилася. Спробуй пізніше.', theme_file_busy:'Аудіофайл зайнятий. Закрий інший програвач і спробуй знову.',
+    sfw_hidden:'Приховано: це гра для дорослих. Змінити можна в налаштуваннях Continue?.'
+  },
+  de: {
+    music:'Musik', enable:'Automatische Musik aktivieren', disable:'Automatische Musik deaktivieren',
+    detail:'Die erste Einrichtung lädt etwa 180 MB und dauert ungefähr eine halbe Minute; schließe bei 30% Akku oder weniger das Ladegerät an. Danach wird Titelmusik auch im Akkubetrieb geladen, Videos werden nur beim Laden vorbereitet.',
+    consent:'Continue? lädt yt-dlp und Audio-Werkzeuge in den eigenen Ordner und sucht Titelmusik auf YouTube. Kein Konto nötig, SteamOS bleibt unverändert.',
+    card:'Auf der Spielseite', home:'Auf der Startseite', volume:'Musiklautstärke', game:'Dieses Spiel', auto:'Automatische Titelmusik',
+    none:'Keine Musik', retry:'Erneut versuchen', update:'Musik-Downloader aktualisieren', rollback:'Vorherigen Downloader wiederherstellen',
+    setup_required:'Musik muss eingerichtet werden', preparing:'Musik wird vorbereitet…',
+    waiting:'Die Titelmusik wird vorbereitet, sobald du ein Spiel öffnest', ready:'Titelmusik bereit', disabled:'Musik deaktiviert',
+    error:'Die Titelmusik konnte nicht vorbereitet werden. Versuche es erneut oder aktualisiere den Downloader.',
+    busy:'Die Vorbereitung läuft bereits', deferred:'Warten: Schließe das Spiel oder lade den Akku über 15%.',
+    failed:'Die Einrichtung wurde nicht abgeschlossen. Versuche es erneut, sobald du online bist.', version:'Downloader',
+    note:'Diese Einstellungen gelten für alle Spiele. „Dieses Spiel“ ändert nur das geöffnete.',
+    charging_required:'Für die Musikeinrichtung sind mehr als 30% Akku oder ein angeschlossenes Ladegerät nötig. Schließe zuerst das Spiel.',
+    python3_required:'Für Musik wird das Python 3 von SteamOS benötigt. Stelle es wieder her und versuche es erneut.',
+    youtube_blocked:'YouTube hat die Anfrage vorerst abgelehnt. Versuche es später erneut.',
+    theme_no_candidate:'Keine Titelmusik gefunden. Versuche es später erneut.',
+    theme_title_filtered:'Nichts gefunden, das zu diesem Spiel passt. Versuche es später erneut.',
+    theme_timeout:'Die Vorbereitung der Titelmusik hat zu lange gedauert. Versuche es erneut.',
+    theme_encode_failed:'Der Ton konnte nicht verarbeitet werden. Versuche es erneut oder aktualisiere den Downloader.',
+    theme_format_unavailable:'Kein passendes Audioformat verfügbar. Versuche es später erneut oder aktualisiere den Downloader.',
+    theme_network_error:'Keine Verbindung zur Musikquelle. Prüfe das Internet und versuche es erneut.',
+    theme_download_failed:'Die Titelmusik konnte nicht geladen werden. Versuche es später erneut.',
+    theme_file_busy:'Die Audiodatei wird verwendet. Schließe den anderen Player und versuche es erneut.',
+    sfw_hidden:'Ausgeblendet: Dieses Spiel ist ab 18. Das lässt sich in den Continue?-Einstellungen ändern.'
+  },
+  es: {
+    music:'Música', enable:'Activar música automática', disable:'Desactivar música automática',
+    detail:'La primera configuración descarga unos 180 MB y tarda alrededor de medio minuto; con 30% de batería o menos, conecta el cargador. Después los temas también se descargan con batería y el vídeo se prepara solo al cargar.',
+    consent:'Continue? descarga yt-dlp y herramientas de audio en su propia carpeta y busca los temas de los juegos en YouTube. No hace falta cuenta y SteamOS no cambia.',
+    card:'En la página del juego', home:'En Inicio', volume:'Volumen de música', game:'Este juego', auto:'Tema automático', none:'Sin música',
+    retry:'Reintentar', update:'Actualizar descargador de música', rollback:'Restaurar descargador anterior',
+    setup_required:'La música requiere configuración', preparing:'Preparando música…', waiting:'El tema se preparará cuando abras un juego',
+    ready:'Tema listo', disabled:'Música desactivada', error:'No se pudo preparar el tema. Inténtalo de nuevo o actualiza el descargador.',
+    busy:'La preparación ya está en curso', deferred:'En espera: cierra el juego o carga la batería por encima del 15%.',
+    failed:'La configuración no terminó. Inténtalo de nuevo cuando tengas conexión.', version:'Descargador',
+    note:'Estos ajustes son para todos los juegos. «Este juego» cambia solo el abierto.',
+    charging_required:'La configuración de música necesita más del 30% de batería o un cargador conectado. Cierra primero el juego.',
+    python3_required:'La música necesita el Python 3 de SteamOS. Restáuralo e inténtalo de nuevo.',
+    youtube_blocked:'YouTube rechazó la solicitud por ahora. Inténtalo más tarde.',
+    theme_no_candidate:'No se encontró ningún tema. Inténtalo más tarde.',
+    theme_title_filtered:'No se encontró nada que corresponda a este juego. Inténtalo más tarde.',
+    theme_timeout:'La preparación del tema tardó demasiado. Inténtalo de nuevo.',
+    theme_encode_failed:'No se pudo procesar el audio. Inténtalo de nuevo o actualiza el descargador.',
+    theme_format_unavailable:'No hay un formato de audio adecuado. Inténtalo más tarde o actualiza el descargador.',
+    theme_network_error:'No hay conexión con la fuente de música. Comprueba internet e inténtalo de nuevo.',
+    theme_download_failed:'No se pudo descargar el tema. Inténtalo más tarde.',
+    theme_file_busy:'El archivo de audio está en uso. Cierra el otro reproductor e inténtalo de nuevo.',
+    sfw_hidden:'Oculto: es un juego para adultos. Puedes cambiarlo en los ajustes de Continue?.'
+  },
+  'pt-br': {
+    music:'Música', enable:'Ativar música automática', disable:'Desativar música automática',
+    detail:'A primeira configuração baixa cerca de 180 MB e leva mais ou menos meio minuto; com 30% de bateria ou menos, conecte o carregador. Depois os temas também baixam na bateria, e o vídeo é preparado só carregando.',
+    consent:'O Continue? baixa o yt-dlp e ferramentas de áudio para a própria pasta e procura os temas dos jogos no YouTube. Não precisa de conta e o SteamOS não muda.',
+    card:'Na página do jogo', home:'Na tela inicial', volume:'Volume da música', game:'Este jogo', auto:'Tema automático', none:'Sem música',
+    retry:'Tentar novamente', update:'Atualizar baixador de música', rollback:'Restaurar baixador anterior',
+    setup_required:'A música precisa ser configurada', preparing:'Preparando música…', waiting:'O tema será preparado quando você abrir um jogo',
+    ready:'Tema pronto', disabled:'Música desativada', error:'Não foi possível preparar o tema. Tente novamente ou atualize o baixador.',
+    busy:'A preparação já está em andamento', deferred:'Aguardando: feche o jogo ou carregue a bateria acima de 15%.',
+    failed:'A configuração não terminou. Tente novamente quando houver internet.', version:'Baixador',
+    note:'Estas configurações valem para todos os jogos. “Este jogo” muda só o jogo aberto.',
+    charging_required:'A configuração de música precisa de mais de 30% de bateria ou carregador conectado. Feche o jogo primeiro.',
+    python3_required:'A música precisa do Python 3 do SteamOS. Restaure-o e tente novamente.',
+    youtube_blocked:'O YouTube recusou o pedido por enquanto. Tente mais tarde.', theme_no_candidate:'Nenhum tema encontrado. Tente mais tarde.',
+    theme_title_filtered:'Nada encontrado que combine com este jogo. Tente mais tarde.',
+    theme_timeout:'O preparo do tema demorou demais. Tente novamente.',
+    theme_encode_failed:'Não foi possível processar o áudio. Tente novamente ou atualize o baixador.',
+    theme_format_unavailable:'Não há um formato de áudio adequado. Tente mais tarde ou atualize o baixador.',
+    theme_network_error:'Sem conexão com a fonte de música. Verifique a internet e tente novamente.',
+    theme_download_failed:'Não foi possível baixar o tema. Tente mais tarde.',
+    theme_file_busy:'O arquivo de áudio está em uso. Feche o outro reprodutor e tente novamente.',
+    sfw_hidden:'Oculto: é um jogo adulto. Dá para mudar nas configurações do Continue?.'
+  },
+  'zh-cn': {
+    music:'音乐', enable:'启用自动音乐', disable:'停用自动音乐', detail:'首次设置约下载 180 MB，需要约半分钟；电量不高于 30% 时请连接充电器。之后主题音乐可用电池下载，视频仅在充电时准备。',
+    consent:'Continue? 会把 yt-dlp 和音频工具下载到自己的文件夹，并在 YouTube 上查找游戏主题音乐。无需账号，不会更改 SteamOS。', card:'在游戏页面', home:'在主页', volume:'音乐音量', game:'此游戏',
+    auto:'自动主题', none:'无音乐', retry:'重试', update:'更新音乐下载器', rollback:'恢复上一版下载器', setup_required:'需要设置音乐', preparing:'正在准备音乐…', waiting:'打开游戏时会准备主题音乐',
+    ready:'主题已就绪', disabled:'音乐已停用', error:'无法准备主题音乐。请重试或更新下载器。', busy:'准备任务已在运行中', deferred:'等待中：请关闭游戏或将电量充至 15% 以上。', failed:'设置未完成。请在联网后重试。',
+    version:'下载器', note:'这些设置适用于所有游戏。“此游戏”只更改当前打开的游戏。', charging_required:'音乐设置需要电量高于 30% 或已连接充电器。请先关闭游戏。',
+    python3_required:'音乐功能需要 SteamOS 自带的 Python 3。请恢复后重试。', youtube_blocked:'YouTube 暂时拒绝了请求，请稍后重试。', theme_no_candidate:'未找到主题音乐，请稍后重试。',
+    theme_title_filtered:'没有找到与此游戏匹配的内容，请稍后重试。', theme_timeout:'准备主题音乐用时过长，请重试。', theme_encode_failed:'无法处理音频。请重试或更新下载器。',
+    theme_format_unavailable:'没有合适的音频格式。请稍后重试或更新下载器。', theme_network_error:'无法连接音乐来源。请检查网络后重试。', theme_download_failed:'主题音乐下载失败，请稍后重试。',
+    theme_file_busy:'音频文件正在使用。请关闭其他播放器后重试。', sfw_hidden:'已隐藏：这是成人游戏。可在 Continue? 设置中更改。'
+  }
 };
+// The question before the download first says how large it is.
+for (const text of Object.values(DM_TEXT)) text.consent = text.detail + ' ' + text.consent;
 function dm(key) { return DM_TEXT[LANGUAGE]?.[key] || DM_TEXT.en[key] || key; }
-DM_TEXT.en.disable='Disable automatic music';DM_TEXT.ru.disable='Выключить автоматическую музыку';DM_TEXT.uk.disable='Вимкнути автоматичну музику';
-DM_TEXT.en.detail='First setup: ~180 MB, about half a minute; connect the charger at 30% battery or below. Themes download on battery; video preparation needs charging.';
-DM_TEXT.ru.detail='Первая настройка ~180 МБ, около полуминуты; при заряде 30% и ниже подключи зарядку. Темы загружаются на батарее; видео готовится при зарядке.';
-DM_TEXT.uk.detail='Перше налаштування ~180 МБ, близько пів хвилини; за заряду 30% і нижче підключи зарядку. Теми завантажуються від батареї; відео готується під час заряджання.';
-DM_TEXT.en.consent=DM_TEXT.en.detail+' Download optional media tools into Continue?, then find themes on YouTube. No account is needed. SteamOS stays unchanged.';
-DM_TEXT.ru.consent=DM_TEXT.ru.detail+' Скачать инструменты медиа в папку Continue?, затем искать темы на YouTube. Аккаунт не нужен. SteamOS не изменяется.';
-DM_TEXT.uk.consent=DM_TEXT.uk.detail+' Завантажити інструменти медіа у папку Continue?, потім шукати теми на YouTube. Обліковий запис не потрібен. SteamOS не змінюється.';
-DM_TEXT.en.charging_required='Music setup needs more than 30% battery or a connected charger. Close the game first.';
-DM_TEXT.ru.charging_required='Для настройки музыки нужен заряд выше 30% или подключённая зарядка. Сначала закрой игру.';
-DM_TEXT.uk.charging_required='Для налаштування музики потрібен заряд вище 30% або підключена зарядка. Спочатку закрий гру.';
-DM_TEXT.en.python3_required='Music needs system Python 3. Restore Python 3 in SteamOS, then try again.';
-DM_TEXT.ru.python3_required='Для музыки нужен системный Python 3. Восстанови Python 3 в SteamOS и повтори попытку.';
-DM_TEXT.uk.python3_required='Для музики потрібен системний Python 3. Віднови Python 3 у SteamOS і повтори спробу.';
-
-DM_TEXT.en.youtube_blocked='YouTube temporarily declined the request; try again later.';
-DM_TEXT.ru.youtube_blocked='YouTube временно отклонил запрос; повтори позже.';
-DM_TEXT.uk.youtube_blocked='YouTube тимчасово відхилив запит; спробуй пізніше.';
-Object.assign(DM_TEXT.en,{"youtube_blocked": "YouTube temporarily declined the request; try again later.", "theme_no_candidate": "No theme found. Try again later.", "theme_title_filtered": "Search results did not match this game. Try again later.", "theme_timeout": "Theme preparation timed out. Try again.", "theme_encode_failed": "Could not process the audio. Try again or repair the media tools.", "theme_format_unavailable": "No compatible audio format is available. Try again later or update the downloader.", "theme_network_error": "Could not connect to the music source. Check your connection and try again.", "theme_download_failed": "The music source returned an unknown download error. Try again later."});
-Object.assign(DM_TEXT.ru,{"youtube_blocked": "YouTube временно отклонил запрос; повтори позже.", "theme_no_candidate": "Тема не найдена. Повтори позже.", "theme_title_filtered": "Результаты поиска не совпали с игрой. Повтори позже.", "theme_timeout": "Время подготовки музыки истекло. Повтори попытку.", "theme_encode_failed": "Не удалось обработать аудио. Повтори попытку или восстанови инструменты медиа.", "theme_format_unavailable": "Совместимый формат аудио недоступен. Повтори позже или обнови загрузчик.", "theme_network_error": "Не удалось подключиться к источнику музыки. Проверь интернет и повтори попытку.", "theme_download_failed": "Источник музыки вернул неизвестную ошибку загрузки. Повтори позже."});
-Object.assign(DM_TEXT.uk,{"youtube_blocked": "YouTube тимчасово відхилив запит; спробуй пізніше.", "theme_no_candidate": "Тему не знайдено. Спробуй пізніше.", "theme_title_filtered": "Результати пошуку не відповідають грі. Спробуй пізніше.", "theme_timeout": "Час підготовки музики минув. Спробуй знову.", "theme_encode_failed": "Не вдалося обробити аудіо. Спробуй знову або віднови інструменти медіа.", "theme_format_unavailable": "Сумісний формат аудіо недоступний. Спробуй пізніше або онови завантажувач.", "theme_network_error": "Не вдалося підключитися до джерела музики. Перевір інтернет і спробуй знову.", "theme_download_failed": "Джерело музики повернуло невідому помилку завантаження. Спробуй пізніше."});
-
-DM_TEXT.en.theme_file_busy='The audio file is in use. Close its other player and try again.';
-DM_TEXT.ru.theme_file_busy='Аудиофайл занят. Закрой другой плеер и повтори попытку.';
-DM_TEXT.uk.theme_file_busy='Аудіофайл зайнятий. Закрий інший програвач і спробуй знову.';
-DM_TEXT.de={
-  music:'Musik',enable:'Automatische Musik aktivieren',disable:'Automatische Musik deaktivieren',
-  detail:'Ersteinrichtung: ~180 MB, etwa eine halbe Minute; bei 30% Akku oder weniger das Ladegerät anschließen. Themen werden im Akkubetrieb geladen; Videovorbereitung benötigt Netzbetrieb.',
-  card:'Auf der Spielseite',home:'Auf der Startseite',volume:'Musiklautstärke',game:'Dieses Spiel',auto:'Automatisches Thema',none:'Keine Musik',
-  retry:'Erneut versuchen',update:'Musik-Downloader aktualisieren',rollback:'Vorherigen Downloader wiederherstellen',
-  setup_required:'Musik muss eingerichtet werden',preparing:'Musik wird vorbereitet…',waiting:'Das Thema wird vorbereitet, sobald du ein Spiel öffnest',
-  ready:'Thema bereit',disabled:'Musik deaktiviert',error:'Thema konnte nicht vorbereitet werden. Versuche es erneut oder aktualisiere den Downloader.',
-  busy:'Vorbereitung läuft bereits',deferred:'Warten: Schließe das Spiel oder lade den Akku über 15%.',failed:'Einrichtung fehlgeschlagen. Versuche es erneut, sobald eine Verbindung besteht.',
-  version:'Downloader',note:'Globale Einstellungen. „Dieses Spiel“ ändert nur das geöffnete Spiel.',
-  charging_required:'Für die Musikeinrichtung sind mehr als 30% Akku oder ein angeschlossenes Ladegerät nötig. Schließe zuerst das Spiel.',
-  python3_required:'Für Musik wird das System-Python 3 benötigt. Stelle Python 3 in SteamOS wieder her und versuche es erneut.',
-  youtube_blocked:'YouTube hat die Anfrage vorübergehend abgelehnt; versuche es später erneut.',
-  theme_no_candidate:'Kein Thema gefunden. Versuche es später erneut.',
-  theme_title_filtered:'Die Suchergebnisse passen nicht zu diesem Spiel. Versuche es später erneut.',
-  theme_timeout:'Zeitüberschreitung bei der Themenvorbereitung. Versuche es erneut.',
-  theme_encode_failed:'Audio konnte nicht verarbeitet werden. Versuche es erneut oder repariere die Medien-Tools.',
-  theme_format_unavailable:'Kein kompatibles Audioformat verfügbar. Versuche es später erneut oder aktualisiere den Downloader.',
-  theme_network_error:'Keine Verbindung zur Musikquelle möglich. Prüfe deine Verbindung und versuche es erneut.',
-  theme_download_failed:'Die Musikquelle hat einen unbekannten Downloadfehler gemeldet. Versuche es später erneut.',
-  theme_file_busy:'Die Audiodatei wird verwendet. Schließe den anderen Player und versuche es erneut.'
-};
-DM_TEXT.de.consent=DM_TEXT.de.detail+' Optionale Medien-Tools in Continue? herunterladen und dann Themen auf YouTube suchen. Kein Konto nötig. SteamOS bleibt unverändert.';
-DM_TEXT.es={
-  music:'Música',enable:'Activar música automática',disable:'Desactivar música automática',
-  detail:'Configuración inicial: ~180 MB, alrededor de medio minuto; conecta el cargador con 30% de batería o menos. Los temas se descargan con batería; la preparación de vídeo requiere carga.',
-  card:'En la página del juego',home:'En Inicio',volume:'Volumen de música',game:'Este juego',auto:'Tema automático',none:'Sin música',
-  retry:'Reintentar',update:'Actualizar descargador de música',rollback:'Restaurar descargador anterior',
-  setup_required:'La música requiere configuración',preparing:'Preparando música…',waiting:'El tema se preparará cuando abras un juego',
-  ready:'Tema listo',disabled:'Música desactivada',error:'No se pudo preparar el tema. Inténtalo de nuevo o actualiza el descargador.',
-  busy:'La preparación ya está en curso',deferred:'En espera: cierra el juego o carga la batería por encima del 15%.',failed:'Error de configuración. Inténtalo de nuevo cuando tengas conexión.',
-  version:'Descargador',note:'Ajustes globales. «Este juego» cambia solo el juego abierto.',
-  charging_required:'La configuración de música necesita más del 30% de batería o un cargador conectado. Cierra primero el juego.',
-  python3_required:'La música necesita Python 3 del sistema. Restaura Python 3 en SteamOS e inténtalo de nuevo.',
-  youtube_blocked:'YouTube rechazó temporalmente la solicitud; inténtalo más tarde.',
-  theme_no_candidate:'No se encontró ningún tema. Inténtalo más tarde.',
-  theme_title_filtered:'Los resultados de búsqueda no coinciden con este juego. Inténtalo más tarde.',
-  theme_timeout:'Se agotó el tiempo al preparar el tema. Inténtalo de nuevo.',
-  theme_encode_failed:'No se pudo procesar el audio. Inténtalo de nuevo o repara las herramientas multimedia.',
-  theme_format_unavailable:'No hay ningún formato de audio compatible disponible. Inténtalo más tarde o actualiza el descargador.',
-  theme_network_error:'No se pudo conectar con la fuente de música. Comprueba tu conexión e inténtalo de nuevo.',
-  theme_download_failed:'La fuente de música devolvió un error de descarga desconocido. Inténtalo más tarde.',
-  theme_file_busy:'El archivo de audio está en uso. Cierra el otro reproductor e inténtalo de nuevo.'
-};
-DM_TEXT.es.consent=DM_TEXT.es.detail+' Descarga herramientas multimedia opcionales en Continue? y busca temas en YouTube. No requiere cuenta. SteamOS no se modifica.';
-DM_TEXT['pt-br']={
-  music:'Música',enable:'Ativar música automática',disable:'Desativar música automática',
-  detail:'Configuração inicial: ~180 MB, cerca de meio minuto; conecte o carregador com 30% de bateria ou menos. Temas baixam na bateria; o preparo de vídeo exige carregador.',
-  card:'Na página do jogo',home:'Na tela inicial',volume:'Volume da música',game:'Este jogo',auto:'Tema automático',none:'Sem música',
-  retry:'Tentar novamente',update:'Atualizar baixador de música',rollback:'Restaurar baixador anterior',
-  setup_required:'A música precisa ser configurada',preparing:'Preparando música…',waiting:'O tema será preparado quando você abrir um jogo',
-  ready:'Tema pronto',disabled:'Música desativada',error:'Não foi possível preparar o tema. Tente novamente ou atualize o baixador.',
-  busy:'A preparação já está em andamento',deferred:'Aguardando: feche o jogo ou carregue a bateria acima de 15%.',failed:'Falha na configuração. Tente novamente quando houver conexão.',
-  version:'Baixador',note:'Configurações globais. “Este jogo” altera apenas o jogo aberto.',
-  charging_required:'A configuração de música precisa de mais de 30% de bateria ou carregador conectado. Feche o jogo primeiro.',
-  python3_required:'A música precisa do Python 3 do sistema. Restaure o Python 3 no SteamOS e tente novamente.',
-  youtube_blocked:'O YouTube recusou a solicitação temporariamente; tente novamente mais tarde.',
-  theme_no_candidate:'Nenhum tema encontrado. Tente novamente mais tarde.',
-  theme_title_filtered:'Os resultados da busca não correspondem a este jogo. Tente novamente mais tarde.',
-  theme_timeout:'Tempo esgotado ao preparar o tema. Tente novamente.',
-  theme_encode_failed:'Não foi possível processar o áudio. Tente novamente ou repare as ferramentas de mídia.',
-  theme_format_unavailable:'Nenhum formato de áudio compatível está disponível. Tente novamente mais tarde ou atualize o baixador.',
-  theme_network_error:'Não foi possível conectar à fonte de música. Verifique sua conexão e tente novamente.',
-  theme_download_failed:'A fonte de música retornou um erro de download desconhecido. Tente novamente mais tarde.',
-  theme_file_busy:'O arquivo de áudio está em uso. Feche o outro reprodutor e tente novamente.'
-};
-DM_TEXT['pt-br'].consent=DM_TEXT['pt-br'].detail+' Baixe ferramentas de mídia opcionais no Continue? e busque temas no YouTube. Não precisa de conta. O SteamOS permanece inalterado.';
-DM_TEXT['zh-cn']={
-  music:'音乐',enable:'启用自动音乐',disable:'停用自动音乐',
-  detail:'首次设置约 ~180 MB，耗时约半分钟；电量 30% 及以下时请连接充电器。主题音频可在电池下下载；视频准备需要充电。',
-  card:'在游戏页面',home:'在主页',volume:'音乐音量',game:'此游戏',auto:'自动主题',none:'无音乐',
-  retry:'重试',update:'更新音乐下载器',rollback:'恢复上一版下载器',
-  setup_required:'需要设置音乐',preparing:'正在准备音乐…',waiting:'打开游戏时将自动准备主题音乐',
-  ready:'主题已就绪',disabled:'音乐已停用',error:'无法准备主题音乐。请重试或更新下载器。',
-  busy:'准备任务已在运行中',deferred:'等待中：请关闭游戏或将电量充至 15% 以上。',failed:'设置失败。请在网络可用时重试。',
-  version:'下载器',note:'全局设置。“此游戏”仅更改当前打开的游戏。',
-  charging_required:'音乐设置需要电量高于 30% 或已连接充电器。请先关闭游戏。',
-  python3_required:'音乐功能需要系统 Python 3。请在 SteamOS 中恢复 Python 3 后重试。',
-  youtube_blocked:'YouTube 暂时拒绝了请求；请稍后重试。',
-  theme_no_candidate:'未找到匹配的主题音乐。请稍后重试。',
-  theme_title_filtered:'搜索结果与此游戏不匹配。请稍后重试。',
-  theme_timeout:'主题准备超时。请重试。',
-  theme_encode_failed:'无法处理音频。请重试或修复媒体工具。',
-  theme_format_unavailable:'没有可用的兼容音频格式。请稍后重试或更新下载器。',
-  theme_network_error:'无法连接到音乐源。请检查网络连接后重试。',
-  theme_download_failed:'音乐源返回了未知的下载错误。请稍后重试。',
-  theme_file_busy:'音频文件正在使用中。请关闭其他播放器后重试。'
-};
-DM_TEXT['zh-cn'].consent=DM_TEXT['zh-cn'].detail+' 将可选媒体工具下载到 Continue?，然后在 YouTube 上查找主题音乐。无需账号，不会修改 SteamOS。';
-for (const [_l,_m] of Object.entries({en:'Hidden while Safe / Stream mode is enabled.',ru:'Скрыто, пока включён режим безопасности / стрима.',uk:'Приховано, поки ввімкнено режим безпеки / стриму.',de:'Ausgeblendet, solange der Safe-/Stream-Modus aktiv ist.',es:'Oculto mientras el modo seguro / stream está activado.','pt-br':'Oculto enquanto o modo seguro / stream está ativado.','zh-cn':'安全 / 直播模式开启时已隐藏。'})) { if (DM_TEXT[_l]) DM_TEXT[_l].sfw_hidden=_m; }
 function createDeckMusicPlayer(doc,url,volume,busy,userApi) {
   let closed=false,sleeping=false,pending=false,generation=0,ramp=null,removed=false;
   const audio=doc.createElement('audio');audio.src=url;audio.loop=true;audio.preload='auto';audio.hidden=true;

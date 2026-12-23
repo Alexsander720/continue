@@ -28,7 +28,6 @@ SH2_KEYS = (
     "sh2_dossier_label",
     "sh2_vitals_tab",
     "sh2_pocket_tab",
-    "sh2_health_label",
     "sh2_drinks_label",
     "sh2_syringes_label",
     "sh2_weapons_label",

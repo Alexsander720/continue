@@ -160,7 +160,7 @@ class VerifyR2FixesTests(unittest.TestCase):
 
         for label in ("Play", "Играть", "Грати", "Spielen", "Jugar", "Jogar", "开始游戏"):
             self.assertIn(f"'{label}'", sfx, f"Missing Steam Play button label {label!r}")
-        self.assertIn("__pcSettingsStyle", pcs)
+        self.assertIn("PC_SETTINGS_CSS", pcs)
         self.assertIn(".cps input", pcs)
         self.assertNotIn('"не поставилось: "', ctl)
         self.assertNotIn('"не получилось: "', ctl)

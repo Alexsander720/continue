@@ -69,7 +69,7 @@ class SmartReturnMemoryTests(unittest.TestCase):
                 )
                 self.assertIn("Last session:", r3)
                 self.assertIn("+1 h 25 min", r3)
-                self.assertIn("+2 ach.", r3)
+                self.assertIn("+2 achievements", r3)
                 self.assertIn("Greenpath → City of Tears", r3)
 
                 # Subsequent view reuses same recap in all 7 languages
@@ -223,6 +223,28 @@ class SmartReturnMemoryTests(unittest.TestCase):
             self.assertIsNone(filtered["universal"]["next_achievement_name"])
             self.assertIsNone(filtered["universal"]["auto_controls"])
 
+    def test_counted_achievements_read_right_and_can_be_hidden_in_every_language(self):
+        import session_delta as sd
+        pc_dir = str(ROOT / "pc")
+        if pc_dir not in sys.path:
+            sys.path.insert(0, pc_dir)
+        import public_preferences as pp
+
+        words = {"ru": ("достижение", "достижения", "достижений"), "uk": ("досягнення", "досягнення", "досягнень"),
+                 "en": ("achievement", "achievements", "achievements"), "de": ("Erfolg", "Erfolge", "Erfolge"),
+                 "es": ("logro", "logros", "logros"), "pt-br": ("conquista", "conquistas", "conquistas"),
+                 "zh-cn": ("成就", "成就", "成就")}
+        slavic = {1: 0, 2: 1, 4: 1, 5: 2, 11: 2, 12: 2, 21: 0, 22: 1, 25: 2, 111: 2}
+        for code, forms in words.items():
+            with mock.patch.dict(os.environ, {"CONTINUE_LANG": code}):
+                for n, form in slavic.items():
+                    word = forms[form if code in ("ru", "uk") else int(n != 1)]
+                    recap = sd.format_recap({"delta_ach": n, "place": "B", "prev_place": "A"})
+                    self.assertIn(f"+{n} {word} · A → B", recap)
+                    hidden = pp.filter_card({"session_recap": recap}, {"achievements": False})["session_recap"]
+                    self.assertNotIn(word, hidden)
+                    self.assertTrue(hidden.endswith("A → B"))
+
     def test_visibility_filters_for_session_recap_trophies_and_pc_prefs(self):
         """Regression (VERIFY #5): hidden layout sections and PC PublicPreferences strip recap, trophies, and next_ach."""
         import session_delta as sd
@@ -241,7 +263,7 @@ class SmartReturnMemoryTests(unittest.TestCase):
             sd.observe_and_recap(data, 367520, place="Greenpath", playtime_min=100, ach_unlocked=5, now=1_733_000_000.0)
             full_recap = sd.observe_and_recap(data, 367520, place="City of Tears", playtime_min=180, ach_unlocked=8, now=1_733_003_600.0)
             self.assertIn("Greenpath → City of Tears", full_recap)
-            self.assertIn("+3 достиж.", full_recap)
+            self.assertIn("+3 достижения", full_recap)
 
             # Subsequent view with place & achievements hidden must NEVER leak cached place or ach delta
             only_pt = sd.observe_and_recap(
@@ -282,7 +304,7 @@ class SmartReturnMemoryTests(unittest.TestCase):
 
             story_off = pp.filter_card(sample_card, {"story": False})
             self.assertNotIn("Greenpath", story_off["session_recap"])
-            self.assertIn("+3 достиж.", story_off["session_recap"])
+            self.assertIn("+3 достижения", story_off["session_recap"])
             self.assertIn("1 ч 20 мин", story_off["session_recap"])
 
             ach_off = pp.filter_card(sample_card, {"achievements": False})
