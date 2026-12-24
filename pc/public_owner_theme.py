@@ -15,11 +15,15 @@ import os
 from pathlib import Path
 import re
 import secrets
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from public_game_assets import ALLOWED_APPIDS, _RU_TO_ID, _canonical_key, _inside_regular, _safe_rel
+SHARED = Path(__file__).resolve().parent.parent / 'plugin/py_modules'
+if str(SHARED) not in sys.path:
+    sys.path.insert(0, str(SHARED))
+from public_game_assets import packed_pictures, without_links  # noqa: E402
 
 log = logging.getLogger('continue_pc')
 # Exact UI labels from the accepted per-game catalogs' labels sections.
@@ -48,7 +52,7 @@ def _json(path):
 
 
 def _png(path, root):
-    if not _inside_regular(path, root):
+    if not without_links(path, root):
         return None
     raw = path.read_bytes()
     if len(raw) > 2 * 1024 * 1024 or not raw.startswith(b'\x89PNG\r\n\x1a\n'):
@@ -58,8 +62,7 @@ def _png(path, root):
 
 @lru_cache(maxsize=1)
 def _shared_visuals():
-    path = Path(__file__).resolve().parent.parent / 'plugin/py_modules/game_visuals.py'
-    spec = importlib.util.spec_from_file_location('continue_owner_game_visuals', path)
+    spec = importlib.util.spec_from_file_location('continue_owner_game_visuals', SHARED / 'game_visuals.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -71,8 +74,11 @@ def payload(app_root, app):
         return None
     assets = Path(app_root) / 'plugin/assets'
     style = _json(assets / 'game_styles.json').get(app, {})
-    # Decorative metadata is independent of save readers and the fact-icon gate.
-    if int(app) not in ALLOWED_APPIDS and (not isinstance(style, dict) or not style):
+    try:
+        pictures = packed_pictures(assets / 'game_icons').get(app, {})
+    except (OSError, ValueError):
+        pictures = {}
+    if not pictures and (not isinstance(style, dict) or not style):
         return None
     visual = _shared_visuals().game_visual(assets, app)
     rail = None
@@ -81,24 +87,17 @@ def payload(app_root, app):
         rail = _png(assets / rel, assets)
     elif rel == f'rails/{app}.svg':
         rail = _shared_visuals().game_visual(assets, app).get('rail')
-    manifest = _json(assets / 'game_icons/manifest.json').get(app, {}) if int(app) in ALLOWED_APPIDS else {}
-    icons = {}
-    if isinstance(manifest, dict):
-        for label, relative in list(manifest.items())[:400]:
-            relative = _safe_rel(relative, int(app))
-            if relative and relative.endswith('.png'):
-                image = _png(assets / 'game_icons' / relative, assets)
-                if image:
-                    icons[label] = image
-                    icons[_canonical_key(label)] = image
-        for label, key in _RU_TO_ID.items():
-            if key in icons:
-                icons.setdefault(label, icons[key])
-        if app in ('1850570', '3280350'):
-            for key, labels in DS_VISUAL_LABELS.items():
-                if key in icons:
-                    for label in labels:
-                        icons[label] = icons[key]
+    icons = {key: image for key, path in pictures.items()
+             if path.endswith('.png') and (image := _png(assets / 'game_icons' / path, assets))}
+    # The card of the owner knows its facts by their labels, not by their ids.
+    known = _json(assets.parent / 'py_modules/ddsaves/data/_labels.json')
+    named = [(label, key) for key, labels in known.get('labels', {}).items() for label in labels.values()]
+    named += list(known.get('legacy', {}).items())
+    if app in ('1850570', '3280350'):
+        named += [(label, key) for key, labels in DS_VISUAL_LABELS.items() for label in labels]
+    for label, key in named:
+        if key in icons:
+            icons.setdefault(label, icons[key])
     return {'app': app, 'rail': rail, 'icons': icons, 'accent': visual.get('accent')}
 
 

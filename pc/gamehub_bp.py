@@ -820,7 +820,6 @@ class Backend:
         sys.modules['decky'] = stub
         sys.path[:0] = [str(config.app / 'pc'), str(config.plugin / 'py_modules'), str(config.plugin)]
         from public_preferences import PublicPreferences, filter_card
-        from public_game_assets import seed_game_icons
         self.preferences = PublicPreferences(
             config.root,
             settings_lock=self.gate,
@@ -1176,7 +1175,6 @@ class Backend:
         target.mkdir(exist_ok=True)
         for file in (config.plugin / 'assets/icons').glob('*.svg'):
             shutil.copyfile(file, target / file.name)
-        seed_game_icons(config.plugin / 'assets/game_icons', config.data)
 
     def is_sfw_hidden(self, appid):
         """Thread-safe, lock-hierarchy-safe fail-closed SFW check for visuals, media HTTP and notes."""

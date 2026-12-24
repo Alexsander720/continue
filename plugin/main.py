@@ -130,7 +130,10 @@ class Plugin:
         os.makedirs(DATA, exist_ok=True)
         if self._is_standalone():
             from public_game_assets import seed_game_icons
-            seed_game_icons(os.path.join(self._plugin_dir(), "assets", "game_icons"), DATA)
+            try:
+                seed_game_icons(os.path.join(self._plugin_dir(), "assets", "game_icons"), DATA)
+            except (OSError, ValueError) as exc:      # a card without pictures is better than no card
+                decky.logger.warning("Continue?: the pictures were not copied: %s", exc)
         self.hltb = HLTB(DATA)
         self._standalone_media = None
         self._standalone_lock = asyncio.Semaphore(1)
@@ -853,7 +856,7 @@ class Plugin:
     _icons, _icons_mt = {}, 0.0
 
     def _icon_map(self):
-        """icons/manifest.json (deck_sync из steamdeck/icons/out): {appid: {подпись факта: "<appid>/<id>.png"}}."""
+        """icons/manifest.json: {appid: {id of a fact: "<appid>/<file>"}}."""
         p = os.path.join(DATA, "icons", "manifest.json")
         try:
             mt = os.path.getmtime(p)
@@ -869,75 +872,41 @@ class Plugin:
         return Plugin._icons
 
     def _apply_icons(self, card, ids):
-        """Свой значок игры на факт: icon = "img:icons/…" (так же рисует Big Picture ПК). Нет файла — прежний SVG.
-        Подпись «Луны: Песчаное царство» ищется и целиком, и по части до двоеточия."""
-        man = self._icon_map()
-        maps = [man.get(str(i)) for i in ids if man.get(str(i))]
+        """The pictures of this game for its facts: icon = "img:icons/...". Without one the drawn glyph stays."""
+        manifest = self._icon_map()
+        maps = [manifest[str(i)] for i in ids if manifest.get(str(i))]
         if not maps:
             return
 
-        from ddsaves._common import labels
-        legacy = labels()["legacy"]
-
-        def pick(label, fact_id=None, picture=None):
+        def pick(fact_id, picture=None):
             # A fact may name the picture of its value: a Blue Deck has a card back of its own.
-            candidates = [picture, fact_id, label, str(label).split(":")[0].strip()]
-            # Older manifests key the authored RU noun rather than the reader field ID.
-            label_id = next((key for key, translations in labels()["labels"].items()
-                             if label in [translations] if isinstance(translations, str)), None)
-            if label_id is None:
-                label_id = next((key for key, translations in labels()["labels"].items()
-                                 if isinstance(translations, dict) and label in translations.values()), None)
-            candidates.extend(k for k, v in legacy.items() if fact_id and v == fact_id)
-            candidates.extend(k for k, v in legacy.items() if label_id and v == label_id)
-            for m in maps:
-                rel = next((m.get(k) for k in candidates if k and m.get(k)), None)
+            root = os.path.realpath(os.path.join(DATA, "icons"))
+            for rows in maps:
+                rel = rows.get(picture) or rows.get(fact_id)
                 if not isinstance(rel, str) or ".." in rel.replace("\\", "/").split("/"):
                     continue
-                root = os.path.realpath(os.path.join(DATA, "icons"))
-                fp = os.path.realpath(os.path.join(root, rel))
+                path = os.path.realpath(os.path.join(root, rel))
                 try:
-                    inside = os.path.commonpath((root, fp)) == root
+                    inside = os.path.commonpath((root, path)) == root
                 except ValueError:
                     inside = False
-                if inside and os.path.isfile(fp):
-                    return "img:icons/%s?v=%d" % (rel.replace("\\", "/"), os.path.getmtime(fp))
+                if inside and os.path.isfile(path):
+                    return "img:icons/%s?v=%d" % (rel.replace("\\", "/"), os.path.getmtime(path))
             return None
+
         def resolve_rel(rel):
-            if not isinstance(rel, str):
+            """A picture that lies beside the table of its reader: "ddsaves/data/<folder>/<file>"."""
+            from pathlib import Path
+            from public_game_assets import renew_once
+            parts = rel.split("/") if isinstance(rel, str) else []
+            if (parts[:2] != ["ddsaves", "data"] or len(parts) < 3 or any(part in ("", ".", "..") for part in parts)
+                    or "\\" in rel or not rel.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".svg")) or not hasattr(self, "_plugin_dir")):
                 return None
-            norm = rel.replace("\\", "/").lstrip("/")
-            if not norm.startswith("ddsaves/data/") or ".." in norm.split("/"):
-                return None
-            sub = norm[len("ddsaves/data/"):]
-            if not sub or os.path.splitext(sub)[1].lower() not in (".png", ".jpg", ".jpeg", ".webp", ".svg"):
-                return None
-            pdir_fn = getattr(self, "_plugin_dir", None)
-            if not callable(pdir_fn):
-                return None
-            src_root = os.path.realpath(os.path.join(pdir_fn(), "py_modules", "ddsaves", "data"))
-            src_fp = os.path.realpath(os.path.join(src_root, sub))
+            source = Path(self._plugin_dir(), "py_modules", *parts)
+            copy = Path(DATA, "icons", "_ddsaves", *parts[2:])
             try:
-                inside = os.path.commonpath((src_root, src_fp)) == src_root
-            except ValueError:
-                inside = False
-            if not inside or not os.path.isfile(src_fp):
-                return None
-            dst_root = os.path.realpath(os.path.join(DATA, "icons", "_ddsaves"))
-            dst_fp = os.path.realpath(os.path.join(dst_root, sub))
-            try:
-                dst_inside = os.path.commonpath((dst_root, dst_fp)) == dst_root
-            except ValueError:
-                dst_inside = False
-            if not dst_inside:
-                return None
-            try:
-                st = os.stat(src_fp)
-                if not os.path.isfile(dst_fp) or os.path.getsize(dst_fp) != st.st_size:
-                    import shutil
-                    os.makedirs(os.path.dirname(dst_fp), exist_ok=True)
-                    shutil.copyfile(src_fp, dst_fp)
-                return "img:icons/_ddsaves/%s?v=%d" % (sub, int(os.path.getmtime(dst_fp)))
+                renew_once(source, copy, DATA)
+                return "img:icons/_ddsaves/%s?v=%d" % ("/".join(parts[2:]), copy.stat().st_mtime)
             except OSError:
                 return None
 
@@ -945,9 +914,9 @@ class Plugin:
             p = dict(p)
             rel = p.pop("icon_rel", None)
             if prefix_person:
-                icon = pick("Персонаж: " + str(p.get("key")), "person:" + str(p.get("key")))
+                icon = pick("person:" + str(p.get("key")))
             else:
-                icon = pick(p.get("key"), p.get("key")) if p.get("key") else None
+                icon = pick(p.get("key"))
             if not icon and rel:
                 icon = resolve_rel(rel)
             if icon:
@@ -956,16 +925,16 @@ class Plugin:
 
         facts = []
         for f in card.get("facts") or []:
-            img = pick(f.get("label"), f.get("id"), f.get("picture"))
+            img = pick(f.get("id"), f.get("picture"))
             f = dict(f, icon=img) if img else f
-            if f.get("people"):   # портреты персонажей («Персонаж: <ключ>»)
+            if f.get("people"):   # portraits
                 f = dict(f, people=[resolve_person(p, prefix_person=True) for p in f["people"]])
-            if f.get("groups"):   # ряды значков (просьбы GoW, состояние/арсенал SH2, предметы/достижения Sally Face)
+            if f.get("groups"):   # rows of counters, things and achievements
                 f = dict(f, groups=[dict(g, people=[resolve_person(p) for p in g.get("people") or []])
                                     for g in f["groups"]])
             facts.append(f)
         card["facts"] = facts
-        ach = pick("Достижения", "achievements")
+        ach = pick("achievements")
         if ach:
             card["ach_icon"] = ach
 

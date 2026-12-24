@@ -38,10 +38,7 @@ def write(tmp_path, data, name="meta_0.mp"):
 
 def test_runtime_export_registration_and_stdlib_isolation():
     import deck_saves
-    from public_game_assets import ALLOWED_APPIDS
     assert 1313140 in deck_saves.READERS
-    assert 1313140 in ALLOWED_APPIDS
-    assert (ROOT / "pc/public_game_assets.py").read_bytes() == (MODULES / "public_game_assets.py").read_bytes()
     script = "import sys;sys.path.insert(0,sys.argv[1]);from ddsaves.cult_of_the_lamb import decode;assert decode(b'\\x91\\x01',9)==[1]"
     result = subprocess.run([sys.executable, "-I", "-S", "-c", script, str(MODULES)], capture_output=True, text=True, stdin=subprocess.DEVNULL)
     assert result.returncode == 0, result.stderr

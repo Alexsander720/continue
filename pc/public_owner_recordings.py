@@ -8,7 +8,11 @@ import sys
 import threading
 import time
 
-from public_game_assets import _inside_regular
+# This mode has no Backend that would add the shared modules, and they must not come from a personal installation.
+SHARED = str(Path(__file__).resolve().parent.parent / 'plugin/py_modules')
+if SHARED not in sys.path:
+    sys.path.insert(0, SHARED)
+from public_game_assets import without_links  # noqa: E402
 
 log = logging.getLogger('continue_pc')
 # Bump when the selection/encoding changes so every cached background is rebuilt.
@@ -37,11 +41,6 @@ def _read_settings_locked(settings_path: Path):
 
 class OwnerRecordings:
     def __init__(self, config, *, manager_factory=None):
-        # Owner-theme bypasses Backend, which normally adds the packaged shared
-        # directory. Never resolve these modules from the personal installation.
-        shared = str((config.plugin / 'py_modules').resolve())
-        if shared not in sys.path:
-            sys.path.insert(0, shared)
         from public_media_policy import PCMediaManager
         from public_media_runtime import MediaRuntime
         self.config = config
@@ -139,7 +138,7 @@ def serve_recording(handler, *, body=True):
         return
     root = adapter.media
     path = root / f'{match[1]}_recording.mp4'
-    if not _inside_regular(path, root):
+    if not without_links(path, root):
         handler.send_error(404)
         return
     try:

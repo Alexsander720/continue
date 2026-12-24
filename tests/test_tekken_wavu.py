@@ -276,15 +276,10 @@ class WavuTests(unittest.TestCase):
             self.assertIn(0, alphas)
             self.assertIn(255, alphas)
             self.assertTrue(any(0 < a < 255 for a in alphas))
-        for f in ('pc/public_game_assets.py', 'plugin/py_modules/public_game_assets.py'):
-            spec = importlib.util.spec_from_file_location('wavu_icons', ROOT/f)
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
-            self.assertIn(1778820, module.ALLOWED_APPIDS)
-            output = self.directory/Path(f).parent.name
-            module.seed_game_icons(ROOT/'plugin/assets/game_icons', output)
-            seeded = json.loads((output/'icons/manifest.json').read_text(encoding='utf-8'))
-            self.assertEqual(seeded['1778820'], manifest['1778820'])
+        from public_game_assets import seed_game_icons
+        seed_game_icons(ROOT/'plugin/assets/game_icons', self.directory)
+        seeded = json.loads((self.directory/'icons/manifest.json').read_text(encoding='utf-8'))
+        self.assertEqual(seeded['1778820'], manifest['1778820'])
 
     def test_localization_keys_have_parity_in_all_surfaces(self):
         keys = {k for k in ui_i18n.I18N['en'] if k.startswith('tekken_wavu_')}

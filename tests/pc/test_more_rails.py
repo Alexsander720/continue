@@ -49,14 +49,12 @@ def test_decorative_games_deliver_identical_static_vectors_on_pc_deck_and_owner(
         else:
             assert result['icons'] == {}
 
-def test_owner_visual_metadata_does_not_enable_unpublished_icons_or_readers(tmp_path):
+def test_a_game_with_a_colour_and_no_pictures(tmp_path):
     sys.path.insert(0, str(ROOT / 'pc'))
     owner = load('more_owner_isolation', 'pc/public_owner_theme.py')
     assets = tmp_path / 'plugin/assets'
-    (assets / 'game_icons/1030300').mkdir(parents=True)
+    assets.mkdir(parents=True)
     (assets / 'game_styles.json').write_text(json.dumps({'1030300': {'accent':'#abcdef'}}))
-    (assets / 'game_icons/manifest.json').write_text(json.dumps({'1030300':{'invented':'1030300/x.png'}}))
-    (assets / 'game_icons/1030300/x.png').write_bytes(b'\x89PNG\r\n\x1a\nmalformed')
     result = owner.payload(tmp_path, '1030300')
     assert result and result['accent'] == '#abcdef' and result['icons'] == {}
     assert owner.payload(tmp_path, '9999999') is None

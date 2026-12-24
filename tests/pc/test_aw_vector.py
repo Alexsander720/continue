@@ -20,20 +20,18 @@ def test_aw_packaged_style_and_both_payloads_use_only_static_vector():
     shared = load('plugin/py_modules/game_visuals.py', 'aw_visuals')
     sys.path.insert(0, str(ROOT / 'pc'))
     owner = load('pc/public_owner_theme.py', 'aw_owner')
-    for platform in ['pc', 'plugin']:
-        assets = ROOT / platform / 'assets'
-        style = json.loads((assets / 'game_styles.json').read_text('utf-8'))['108710']
-        assert style['rail'] == 'rails/108710.svg', 'Alan Wake still uses the raster rail'
-        visual = shared.game_visual(assets, 108710)
-        assert visual['rail'].startswith('data:image/svg+xml;base64,')
-        data = base64.b64decode(visual['rail'].split(',', 1)[1])
-        svg = ET.fromstring(data)
-        assert svg.attrib['viewBox'] == '0 0 48 768'
-        assert svg.attrib['preserveAspectRatio'] == 'xMidYMid meet'
-        assert not any(x in data.lower() for x in [b'<image', b'<script', b'<filter', b'<animate', b'<style'])
-        assert visual['rail_width'] == 48
-        if platform == 'pc':
-            assert owner.payload(ROOT, '108710')['rail'] == visual['rail']
+    assets = ROOT / 'plugin/assets'
+    style = json.loads((assets / 'game_styles.json').read_text('utf-8'))['108710']
+    assert style['rail'] == 'rails/108710.svg', 'Alan Wake still uses the raster rail'
+    visual = shared.game_visual(assets, 108710)
+    assert visual['rail'].startswith('data:image/svg+xml;base64,')
+    data = base64.b64decode(visual['rail'].split(',', 1)[1])
+    svg = ET.fromstring(data)
+    assert svg.attrib['viewBox'] == '0 0 48 768'
+    assert svg.attrib['preserveAspectRatio'] == 'xMidYMid meet'
+    assert not any(x in data.lower() for x in [b'<image', b'<script', b'<filter', b'<animate', b'<style'])
+    assert visual['rail_width'] == 48
+    assert owner.payload(ROOT, '108710')['rail'] == visual['rail']
 
 
 def test_vector_loader_rejects_active_external_raster_and_invalid_geometry(tmp_path):

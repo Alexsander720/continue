@@ -44,15 +44,10 @@ def _write_slot(directory: Path, stem: str, info: dict, dat_bytes: bytes | None 
     return info_path
 
 
-def test_gk2_registered_and_public_assets_in_sync():
+def test_gk2_registered():
     import deck_saves
-    import public_game_assets as plugin_assets
 
     assert 4358690 in deck_saves.READERS
-    assert 4358690 in plugin_assets.ALLOWED_APPIDS
-    assert (ROOT / "pc/public_game_assets.py").read_bytes() == (
-        MODULES / "public_game_assets.py"
-    ).read_bytes()
 
 
 @pytest.mark.parametrize(

@@ -7,14 +7,7 @@
     "difficulty": "108710/difficulty.png",
     "radio_shows": "108710/radio.png",
     "signs": "108710/sign.png",
-    "tv_shows": "108710/tv.png",
-    "Вывески и знаки": "108710/sign.png",
-    "Пирамиды из банок": "108710/cans.png",
-    "Радиопередачи": "108710/radio.png",
-    "Страницы рукописи": "108710/manuscript.png",
-    "Сундуки с припасами": "108710/chest.png",
-    "Телевизоры": "108710/tv.png",
-    "Термосы с кофе": "108710/thermos.png"
+    "tv_shows": "108710/tv.png"
   },
   "1091500": {
     "level": "1091500/level.png",
@@ -28,14 +21,8 @@
     "lives": "1092790/lives.png",
     "most_damage_dealt": "1092790/maxdamage.png",
     "starter_decks": "1092790/starter_decks.png",
-    "story": "1092790/story.png",
     "teeth": "1092790/teeth.png",
-    "wins": "1092790/wins.png",
-    "Одолено боссов": "1092790/bosses.png",
-    "Оплошностей": "1092790/misplays.png",
-    "Основной сюжет": "1092790/story.png",
-    "Поражений": "1092790/losses.png",
-    "Режим": "1092790/mode.png"
+    "wins": "1092790/wins.png"
   },
   "1145350": {
     "runs": "1145350/runs.png",
@@ -103,9 +90,7 @@
   },
   "1689620": {
     "achievements": "1689620/achievements.png",
-    "chapter": "1689620/chapter.png",
-    "Духовные очки": "1689620/spirit.png",
-    "Предметы магазина": "1689620/shop.png"
+    "chapter": "1689620/chapter.png"
   },
   "1778820": {
     "tekken_rank": "1778820/tekken_rank.png",
@@ -143,9 +128,7 @@
   "1874000": {
     "achievements": "1874000/achievements.png",
     "episode": "1874000/episode.png",
-    "photos_taken": "1874000/photos.png",
-    "Линия времени": "1874000/timeline.png",
-    "Сцены": "1874000/scenes.png"
+    "photos_taken": "1874000/photos.png"
   },
   "1903340": {
     "achievements": "1903340/achievements.png",
@@ -201,8 +184,7 @@
     "person:Mike": "2172010/p_mike.png",
     "person:Sam": "2172010/p_sam.png",
     "save_time": "2172010/time.png",
-    "totems": "2172010/totems.png",
-    "Погибли": "2172010/dead.png"
+    "totems": "2172010/totems.png"
   },
   "2215430": {
     "katana_level": "2215430/katana_level.png",
@@ -224,13 +206,7 @@
     "nornir:horns": "2322010/horn.png",
     "play_time": "2322010/clock.svg",
     "raven": "2322010/odin-raven.png",
-    "silver": "2322010/silver.png",
-    "skills": "2322010/skills.png",
-    "weapon:axe": "2322010/w_axe.png",
-    "weapon:blades": "2322010/w_blades.png",
-    "weapon:spear": "2322010/w_spear.png",
-    "Прогресс": "2322010/progress.png",
-    "Снаряжение": "2322010/gear.png"
+    "silver": "2322010/silver.png"
   },
   "2379780": {
     "achievements": "2379780/achievements.png",
@@ -276,8 +252,7 @@
     "achievements": "2420110/achievements.png",
     "aloy_level": "2420110/level.png",
     "level": "2420110/level.png",
-    "play_time_seconds": "2420110/clock.svg",
-    "story": "2420110/story.png"
+    "play_time_seconds": "2420110/clock.svg"
   },
   "245280": {
     "achievements": "245280/achievements.png",
@@ -289,9 +264,7 @@
     "active_time": "2531310/time.png",
     "collected": "2531310/finds.png",
     "play_time_seconds": "2531310/time.png",
-    "save_time": "2531310/time.png",
-    "Актов пройдено": "2531310/acts.png",
-    "Вехи": "2531310/milestones.png"
+    "save_time": "2531310/time.png"
   },
   "2592160": {
     "shifts": "2592160/shifts.png",
@@ -306,7 +279,6 @@
     "photos_done": "2651280/photo.png",
     "prowler_done": "2651280/prowler.png",
     "spiderbots_done": "2651280/spiderbots.png",
-    "story": "2651280/story.png",
     "story_done": "2651280/story.png"
   },
   "2947440": {
@@ -319,8 +291,7 @@
   "2950340": {
     "achievements": "2950340/achievements.png",
     "completed": "2950340/completion.png",
-    "part": "2950340/part.png",
-    "Зачистка": "2950340/completion.png"
+    "part": "2950340/part.png"
   },
   "3280350": {
     "current_task": "3280350/task.png",
@@ -416,11 +387,8 @@
   "524220": {
     "achievements": "524220/achievements.png",
     "active_character": "524220/character.png",
-    "character": "524220/character.png",
     "endings_unlocked": "524220/endings.png",
     "gold": "524220/money.png",
-    "level": "524220/level.png",
-    "money_g": "524220/money.png",
     "player_level": "524220/level.png",
     "quests_completed": "524220/quests.png",
     "story_route": "524220/route.png",

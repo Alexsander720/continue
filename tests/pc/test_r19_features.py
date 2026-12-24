@@ -13,12 +13,7 @@ import pytest
 import standalone_media as sm
 
 ROOT = Path(__file__).resolve().parents[2]
-# Deck and PC ship different modules with this name. A combined collection can
-# prepend Deck's directory before importing this test, so select the PC file.
-_policy_spec = importlib.util.spec_from_file_location('r19_shipped_pc_policy', ROOT/'pc/public_media_policy.py')
-_policy = importlib.util.module_from_spec(_policy_spec)
-_policy_spec.loader.exec_module(_policy)
-PCMediaManager = _policy.PCMediaManager
+from public_media_policy import PCMediaManager  # noqa: E402
 
 
 def settings_plugin(tmp_path):

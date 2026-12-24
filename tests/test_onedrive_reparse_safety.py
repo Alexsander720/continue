@@ -109,7 +109,7 @@ def test_v020_readers_allow_onedrive_cloud_and_reject_junctions(module_name, fn_
         "card_layout",
         "community_readers",
         "loader_transaction",
-        "public_game_assets",
+        "ddsaves._common",
         "save_request_bundle",
         "steam_local_facts",
     ],

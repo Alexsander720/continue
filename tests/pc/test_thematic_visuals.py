@@ -23,8 +23,8 @@ def test_palette_accepts_only_fixed_names(tmp_path):
         assert result.get('palette')==(value if isinstance(value,str) and value.startswith('courier-') else None)
 
 def test_ds_icons_seed_without_registering_readers(tmp_path):
-    mod=load(ROOT/'pc/public_game_assets.py')
-    result=mod.seed_game_icons(ROOT/'plugin/assets/game_icons',tmp_path)
+    from public_game_assets import seed_game_icons
+    seed_game_icons(ROOT/'plugin/assets/game_icons',tmp_path)
     manifest=json.loads((tmp_path/'icons/manifest.json').read_text('utf-8'))
     for app in ('1850570','3280350'):
         assert {'order_id','order_name','order_status','playtime_seconds','current_task','episode_number','main_goal'} <= set(manifest[app])
