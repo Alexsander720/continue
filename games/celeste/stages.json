@@ -1,5 +1,8 @@
 {
   "appid": 504230,
+  "proven_by_code": {
+    "chapter_berries": "OuiChapterPanel shows the Strawberries of the A-side; the second stage stands on a C-side, which has none"
+  },
   "stages": [
     {
       "path": "stages/stage_01_a1d73c4",
@@ -20,21 +23,21 @@
       "sha256": {
         "0.celeste": "ef32f34978e48be08e0bc2a332b20f5776fdc526266ff5bd3c273eefc726be81"
       },
-      "note": "Separate playthrough; excluded from sequential primary proof"
+      "note": "another player, not part of the order"
     },
     {
       "path": "stages/crosscheck_keysmash/stage_02_7de0dcb",
       "sha256": {
         "0.celeste": "532befca5f3ef336bd1d6e90a976db31b3352953005846f96a8590cd607da813"
       },
-      "note": "Separate playthrough; excluded from sequential primary proof"
+      "note": "another player, not part of the order"
     },
     {
       "path": "stages/crosscheck_keysmash/stage_03_b1603fc",
       "sha256": {
         "0.celeste": "9fd07edcb62875dcdc59337d865796c690054460710b4bbeac12714acc2aa5aa"
       },
-      "note": "Separate playthrough; excluded from sequential primary proof"
+      "note": "another player, not part of the order"
     }
   ]
 }

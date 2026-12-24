@@ -8,7 +8,7 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 |---|--:|---|--:|
 | Alan Wake | 108710 | Episode and level; coffee thermoses, chests, can pyramids, TV and radio shows, signs | 12 |
 | Balatro | 2379780 | Ante, blind and the score to beat; deck, stake, money, jokers, hands, wins, collection, challenges, joker stickers, deck stake wins | 25 |
-| Celeste | 504230 | Chapter and side; strawberries, deaths | 5 |
+| Celeste | 504230 | Chapter, side and last checkpoint; strawberries of the chapter, deaths; strawberries, golden berries, cassettes and crystal hearts of every side out of all there are | 5 |
 | Clair Obscur: Expedition 33 | 1903340 | Place, act and objective; story stage, party levels, time in this save | 89 |
 | Crash Bandicoot N. Sane Trilogy | 731490 | Completion, crystals, gems, relics, lives | 5 |
 | Cult of the Lamb | 1313140 | Day and the open quest; completion, Woolhaven, followers, play time, bishops, tarot cards, relics, follower forms, fleeces, doctrines, robes, lore | 6 |

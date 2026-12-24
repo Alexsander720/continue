@@ -1,10 +1,5 @@
 {
   "facts": {
-    "celeste": {
-      "strawberries": "Morangos",
-      "deaths": "Mortes",
-      "play_seconds": "Tempo de jogo"
-    },
     "cyberpunk2077": {
       "level": "Nível",
       "street_cred": "Credibilidade",

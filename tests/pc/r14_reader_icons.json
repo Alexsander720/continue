@@ -1147,17 +1147,52 @@
   },
   "504230": {
     "slug": "celeste",
-    "reader_sha256": "09e99a774b88997d63eb6fa856a71c70bb4c01fce389d39a97a412dba8f0c707",
+    "reader_sha256": "74fbd49d681f0024b293c0a1699207d98084363bacc62a7ce399c7ce9633c5b9",
     "facts": [
       {
-        "id": "strawberries",
-        "label": "Strawberries",
-        "icon": "strawberries"
+        "id": "chapter_berries",
+        "label": "Chapter Strawberries",
+        "icon": "leaf"
       },
       {
         "id": "deaths",
         "label": "Deaths",
-        "icon": "deaths"
+        "icon": "skull"
+      },
+      {
+        "id": "totals",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Totals",
+            "people": [
+              {
+                "key": "strawberries",
+                "name": "Strawberries"
+              },
+              {
+                "key": "golden_berries",
+                "name": "Golden Berries"
+              },
+              {
+                "key": "cassettes",
+                "name": "Cassettes"
+              },
+              {
+                "key": "hearts",
+                "name": "Crystal Hearts"
+              },
+              {
+                "key": "hearts_b",
+                "name": "Crystal Hearts - B-Side"
+              },
+              {
+                "key": "hearts_c",
+                "name": "Crystal Hearts - C-Side"
+              }
+            ]
+          }
+        ]
       }
     ],
     "stages": 5,

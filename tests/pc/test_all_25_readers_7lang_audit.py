@@ -121,16 +121,18 @@ class LabelsParity(unittest.TestCase):
     def test_celeste_table_seven_language_parity_and_fallback(self):
         data = json.loads((MODULES / 'ddsaves/data/celeste.json').read_text(encoding='utf-8'))
         self.assertEqual(data['_source']['fallbacks'], {'uk': 'en'})
-        self.assertEqual(set(data['areas']), {str(i) for i in range(11)})
-        self.assertEqual(set(data['modes']), {'BSide', 'CSide'})
-        for section in ('areas', 'modes', 'labels'):
-            for key, values in data[section].items():
+        self.assertEqual(set(data['area']), {str(i) for i in range(11)})
+        self.assertEqual(set(data['mode']), {'BSide', 'CSide'})
+        rooms = {f'{area} {side} {room}': name for area, sides in data['checkpoints'].items()
+                 for side, order in sides.items() for room, name in order}
+        for section, group in (('area', data['area']), ('mode', data['mode']), ('word', data['word']), ('room', rooms)):
+            for key, values in group.items():
                 self.assertEqual(set(values), set(LANGUAGES), (section, key))
                 for code in LANGUAGES:
                     self.assertTrue(values[code].strip())
                 for code in NON_CYRILLIC:
                     self.assertIsNone(CYRILLIC.search(values[code]), (section, key, code))
-                if key != 'play_seconds':
+                if section in ('area', 'room'):   # names of things stay English, common words are ours
                     self.assertEqual(values['uk'], values['en'])
 
     def test_new_readers_produce_localized_non_cyrillic_labels(self):
@@ -165,9 +167,10 @@ class LabelsParity(unittest.TestCase):
                         card = module.read(path)
                     self.assertEqual(len(card['facts']), count)
                     for fact in card['facts']:
-                        self.assertTrue(fact['label'].strip())
+                        label = fact['groups'][0]['label'] if 'groups' in fact else fact['label']
+                        self.assertTrue(label.strip())
                         if code in NON_CYRILLIC:
-                            self.assertIsNone(CYRILLIC.search(fact['label']))
+                            self.assertIsNone(CYRILLIC.search(label))
 
 
 class ReadersImport(unittest.TestCase):

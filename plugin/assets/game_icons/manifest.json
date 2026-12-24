@@ -351,8 +351,15 @@
     "happiness": "4358690/happiness.png"
   },
   "504230": {
-    "strawberries": "504230/strawberries.png",
-    "deaths": "504230/deaths.png"
+    "achievements": "504230/achievements.png",
+    "cassettes": "504230/cassettes.png",
+    "chapter_berries": "504230/strawberries.png",
+    "deaths": "504230/deaths.png",
+    "golden_berries": "504230/golden_berries.png",
+    "hearts": "504230/hearts.png",
+    "hearts_b": "504230/hearts_b.png",
+    "hearts_c": "504230/hearts_c.png",
+    "strawberries": "504230/strawberries.png"
   },
   "524220": {
     "achievements": "524220/achievements.png",

@@ -151,8 +151,7 @@ class Places(unittest.TestCase):
         for app, runner in (("Salt", "legendary"), ("77", "gog")):
             places = self.shortcut('"heroic"', f'"heroic://launch?appName={app}&runner={runner}"', name="Celeste")
             self.assertEqual(places, {"users": [], "folders": [str(folder)]})
-            facts = {f["id"]: f["value"] for f in deck_saves.read(CELESTE, self.data, places)["facts"]}
-            self.assertEqual(facts["strawberries"], "17")
+            self.assertEqual(deck_saves.read(CELESTE, self.data, places)["save"]["progress"]["strawberries"], 17)
 
     def test_lutris_through_its_database_and_game_file(self):
         prefix = self.top / "Games/stardew"

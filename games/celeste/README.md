@@ -1,25 +1,25 @@
-# Celeste (504230) - public reader 26
+# Celeste (`504230`)
 
-The live card shows the official localized LastArea name (plus B/C-side when
-applicable), total strawberries, total deaths, and play time as H:MM:SS.
-Four fields are proven on two sequential public stages; a separate three-stage
-playthrough cross-checks the schema. See proof.md and stages.json for goldens,
-source URLs and exact SHA-256 identities. No saves or full game tables ship.
+## Where the saves are
+- Windows and Proton: `Saves/<slot>.celeste` in the folder of the game.
+- The native Linux version: `~/.local/share/Celeste/Saves/`
 
-Windows/Proton: `Saves/[0-9]*.celeste` under the Celeste install discovered
-across Steam libraries. Native Linux/Deck: `~/.local/share/Celeste/Saves/`.
-An explicit save file, Saves directory, or install root is also accepted.
-The newest numbered slot wins; backups and settings are not searched.
+The card shows the slot that was saved last. Backups and settings are not read.
 
-Regenerate the selected runtime table with:
-`python games/celeste/tables.py GAME_INSTALL --output plugin/py_modules/ddsaves/data/celeste.json`.
-Only 11 area names and four official terms are selected in six source languages;
-Ukrainian explicitly falls back to English. The play-time label is Continue?'s.
-Other decoded research candidates, player names, flags, assists and guessed
-totals are excluded. Chapter/objective remain null.
+## What the card shows
+**Where you stopped:** the chapter, its side and the last checkpoint of the climb: "Mirror Temple", "Chapter 5 - Depths".
+Between climbs it is the chapter the map opens with.
 
-`python games/celeste/generate_icons.py plugin/assets/game_icons/504230` produces
-original white 256x256 RGBA silhouettes using only stdlib geometry and PNG encoding.
+**Facts:** the red strawberries of this chapter (and how many there are, once the chapter is finished, as in the game) and
+all deaths.
 
-Verify with `python tools/run_game_tests.py celeste` and
-`python tools/gate/check_cards.py celeste` (real stages remain ignored locally).
+**Totals:** strawberries out of 175, golden berries out of 26, cassettes out of 8, crystal hearts out of 8 for every side.
+Golden berries, cassettes and hearts appear with the first one found; the hearts of the B- and C-sides when these sides open.
+
+The names of the player and of Theo's sister are never shown.
+
+## Files
+- `tables.py` takes the names in six languages out of the texts of the game, the berries, cassettes and checkpoints out of its
+  maps and the order of the checkpoints out of `Celeste.exe`. Nothing is run. The game has no Ukrainian: names stay English
+  there, common words are ours.
+- `proof.md` says which stages back every field, `SOURCE.md` where they come from.

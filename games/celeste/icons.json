@@ -1,14 +1,34 @@
 {
   "strawberries": {
-    "subject": "a strawberry with a pointed body, leafy crown and seed cutouts",
-    "reference": "original geometric silhouette representing the strawberries save counter; no game artwork copied"
+    "subject": "a plump red strawberry with a green crown",
+    "reference": "the berry of the game's journal"
+  },
+  "golden_berries": {
+    "subject": "a golden berry with a crown and a red jewel",
+    "reference": "the golden berry of the journal"
+  },
+  "cassettes": {
+    "subject": "an audio cassette with a blue and mint stripe",
+    "reference": "the cassette of the journal"
+  },
+  "hearts": {
+    "subject": "a blue crystal heart",
+    "reference": "the heart of the A-sides"
+  },
+  "hearts_b": {
+    "subject": "the same heart in red",
+    "reference": "the heart of the B-sides"
+  },
+  "hearts_c": {
+    "subject": "the same heart in gold",
+    "reference": "the heart of the C-sides"
   },
   "deaths": {
-    "subject": "one skull with eye sockets, nose and teeth",
-    "reference": "original geometric silhouette representing the deaths save counter; no game artwork copied"
+    "subject": "a pale blue skull",
+    "reference": "the skull beside the deaths of a chapter"
   },
-  "play_seconds": {
-    "subject": "a round clock with two hands",
-    "reference": "original geometric silhouette representing the play_seconds save counter; no game artwork copied"
+  "achievements": {
+    "subject": "a medal with a snowy peak and a small flag",
+    "reference": "general"
   }
 }
