@@ -1,0 +1,62 @@
+{
+  "yi_level": {
+    "subject": "a taiji disc in a golden ring",
+    "reference": "general"
+  },
+  "free_points": {
+    "subject": "a blue flower",
+    "reference": "the flower of a root node on the map"
+  },
+  "jin": {
+    "subject": "golden ingots with thin circuit lines",
+    "reference": "the Jin of the inventory"
+  },
+  "deaths": {
+    "subject": "a cracked cat mask over two crossed strokes",
+    "reference": "the mark of the last death on the map"
+  },
+  "play_time": {
+    "subject": "a table clock in a golden frame",
+    "reference": "general"
+  },
+  "seals": {
+    "subject": "a burning sun disc",
+    "reference": "a Sol Seal of the inventory"
+  },
+  "mini_bosses": {
+    "subject": "the mask of a tiger warrior",
+    "reference": "a tiger spearman, one of the minibosses"
+  },
+  "resources": {
+    "subject": "an orange chest",
+    "reference": "the mark of a chest on the map"
+  },
+  "information": {
+    "subject": "a bamboo scroll",
+    "reference": "the mark of information on the map"
+  },
+  "database": {
+    "subject": "a teal data tablet",
+    "reference": "the chip with the data of a map"
+  },
+  "skills": {
+    "subject": "an open palm with a talisman",
+    "reference": "a skill of the skill tree"
+  },
+  "jades": {
+    "subject": "a teal crystal in golden claws",
+    "reference": "a jade of the inventory"
+  },
+  "arrows": {
+    "subject": "a steel arrowhead with two teal rings",
+    "reference": "the Cloud Piercer X"
+  },
+  "poisons": {
+    "subject": "a purple scorpion",
+    "reference": "one of the poisons for Shennong"
+  },
+  "achievements": {
+    "subject": "a red paper lantern",
+    "reference": "general"
+  }
+}

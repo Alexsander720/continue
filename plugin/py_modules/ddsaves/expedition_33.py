@@ -15,7 +15,7 @@ _HERE = Path(__file__).resolve().parent
 if __package__ != "ddsaves":
     sys.path.insert(0, str(_HERE.parent))
 from ddsaves import gvas
-from ddsaves._common import localize, ui, dur, empty, fact, finish, newest, proton_user, read_bytes
+from ddsaves._common import localize, ui, dur, empty, fact, finish, listing, newest, proton_user, read_bytes
 
 APPID = 1903340
 _TABLE_PATH = _HERE / "data/expedition_33.json"
@@ -150,7 +150,7 @@ def read(path_or_dir=None):
         proven.append("chapter")
     if character_levels:
         proven.append("character_levels")
-        facts.append(fact("level", "Уровни", ", ".join(f'{entry["name"]} {entry["level"]}' for entry in roster)))
+        facts.append(fact("level", "Уровни", listing(f'{entry["name"]} {entry["level"]}' for entry in roster)))
     if isinstance(play, (int, float)) and play >= 60:
         proven.append("active_gameplay_seconds")
         facts.append(fact("clock", "В этом сейве", dur(play)))

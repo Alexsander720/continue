@@ -13,7 +13,7 @@ PY_MODULES = ROOT / "plugin" / "py_modules"
 if str(PY_MODULES) not in sys.path:
     sys.path.insert(0, str(PY_MODULES))
 
-from ddsaves import _common, _nrbf, nine_sols
+from ddsaves import _common, _nrbf
 
 
 class CommonPerfHelpersTests(unittest.TestCase):
@@ -78,30 +78,10 @@ class CommonPerfHelpersTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             _common.msgpack_unpack(b"\xc1")
 
-    def test_nine_sols_count_exact_hex32_match(self):
-        good_a = "0123456789abcdef0123456789abcdefJadeData"
-        good_b = "fedcba9876543210fedcba9876543210JadeData"
-        bad_upper = "0123456789ABCDEF0123456789abcdefJadeData"
-        bad_short = "0123456789abcdefJadeData"
-        bad_suffix = "0123456789abcdef0123456789abcdefJadeDataExtra"
-        flags = {
-            good_a: {"acquired": True},
-            good_b: {"acquired": False},
-            bad_upper: {"acquired": True},
-            bad_short: {"acquired": True},
-            bad_suffix: {"acquired": True},
-        }
-        self.assertEqual(nine_sols.count(flags, "JadeData", "acquired"), (1, 2))
-        counts, jades_eq, map_log, seal_col = nine_sols._scan_flags({
-            **flags,
-            good_a: {"acquired": True, "equipped": True},
-            "abcGameLevelMapLog": {"v": 1},
-            "xyzItemDataCollection": {"s": 2},
-        })
-        self.assertEqual(tuple(counts["jades"]), (1, 2))
-        self.assertEqual(jades_eq, 1)
-        self.assertEqual(map_log, {"abcGameLevelMapLog": {"v": 1}})
-        self.assertEqual(seal_col, {"xyzItemDataCollection": {"s": 2}})
+    def test_a_list_of_words(self):
+        for code, text in (("en", "Jades 3, Skills 5"), ("ru", "Jades 3, Skills 5"), ("zh-cn", "Jades 3、Skills 5")):
+            with self.subTest(language=code), mock.patch.dict(os.environ, CONTINUE_LANG=code):
+                self.assertEqual(_common.listing(("Jades 3", "Skills 5")), text)
 
     def test_nrbf_truncated_rejected_and_bulk_primitive_array(self):
         with self.assertRaises(ValueError):

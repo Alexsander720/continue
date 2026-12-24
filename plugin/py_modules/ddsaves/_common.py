@@ -286,6 +286,11 @@ def percent(v, language: Optional[str] = None) -> str:
     return num(v if v >= 100 else min(round(float(v), 1), 99.9), language) + "%"
 
 
+def listing(parts: Iterable[str]) -> str:
+    """Chinese has a comma of its own for the parts of a list."""
+    return ("、" if lang() == "zh-cn" else ", ").join(parts)
+
+
 def calm(name: str) -> str:
     """"The TEMPLE of STYX" -> "The Temple of Styx": some games write names in capitals, a card does not shout.
 

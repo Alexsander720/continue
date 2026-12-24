@@ -513,47 +513,22 @@
   },
   "1809540": {
     "slug": "nine_sols",
-    "reader_sha256": "fdfa72290208dac2e472fd1d6f804c5f26541405ac171979d88868a54e3ebcbe",
+    "reader_sha256": "e7af208d8f76d8de432502a554f73bafc0b18aa7b966ac67ac146e2eca14a26c",
     "facts": [
       {
-        "id": "seals",
-        "label": "Sol seals",
-        "icon": "sun"
-      },
-      {
-        "id": "obtained_seals",
-        "label": "Obtained seals",
-        "icon": "sun"
-      },
-      {
-        "id": "level",
+        "id": "yi_level",
         "label": "Level",
         "icon": "level"
       },
       {
-        "id": "save_time",
-        "label": "In this save",
-        "icon": "clock"
+        "id": "free_points",
+        "label": "Skill Points",
+        "icon": "star"
       },
       {
-        "id": "jades",
-        "label": "Jades",
-        "icon": "gem"
-      },
-      {
-        "id": "skills",
-        "label": "Skills",
-        "icon": "bolt"
-      },
-      {
-        "id": "encyclopedia",
-        "label": "Encyclopedia",
-        "icon": "book"
-      },
-      {
-        "id": "equipped_jades",
-        "label": "Equipped jades",
-        "icon": "gem"
+        "id": "jin",
+        "label": "Jin",
+        "icon": "coins"
       },
       {
         "id": "deaths",
@@ -561,9 +536,67 @@
         "icon": "skull"
       },
       {
-        "id": "last_node",
-        "label": "Last node",
-        "icon": "map-pin"
+        "id": "play_time",
+        "label": "Play time",
+        "icon": "clock"
+      },
+      {
+        "id": "new_kunlun",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "New Kunlun",
+            "people": [
+              {
+                "key": "seals",
+                "name": "Sol Seals"
+              },
+              {
+                "key": "mini_bosses",
+                "name": "Minibosses"
+              },
+              {
+                "key": "resources",
+                "name": "Resources"
+              },
+              {
+                "key": "information",
+                "name": "Information"
+              },
+              {
+                "key": "database",
+                "name": "Database"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "status",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Status",
+            "people": [
+              {
+                "key": "skills",
+                "name": "Skills"
+              },
+              {
+                "key": "jades",
+                "name": "Jades"
+              },
+              {
+                "key": "arrows",
+                "name": "Arrows"
+              },
+              {
+                "key": "poisons",
+                "name": "Poisons"
+              }
+            ]
+          }
+        ]
       }
     ],
     "stages": 16,
@@ -589,7 +622,7 @@
   },
   "1903340": {
     "slug": "expedition_33",
-    "reader_sha256": "d5f268f66d984e110bafb96a2907f728a5dcdc7682cc766c9e83633dda62a49d",
+    "reader_sha256": "90c42a81703e4f7ce6a6c853c609e5efc26c15c4326c9e6866fe5d47a747cdbc",
     "facts": [
       {
         "id": "story",
@@ -612,7 +645,7 @@
   },
   "2124490": {
     "slug": "silent_hill_2",
-    "reader_sha256": "d573780e4aafb046660dde728e2da540b320b934fe8ef314ba38725624900303",
+    "reader_sha256": "c183332cffd1079bf3d218114079424dfb4365226bbadf9c0cf1d102be6fbb45",
     "facts": [
       {
         "id": "sh2_panel",
@@ -1733,7 +1766,7 @@
   },
   "362680": {
     "slug": "fran_bow",
-    "reader_sha256": "dc65aec3ec5a9da80a05f5f995b3cfc6103e70ed851e5f484e21fa4e01b048e7",
+    "reader_sha256": "1e73a96fecec90fe3ce8568afa5011f56c6219bc5bc06d461c870c8a36392fa6",
     "facts": [
       {
         "id": "purse",

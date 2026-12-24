@@ -15,7 +15,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from _card import Facts, empty, finish  # noqa: E402
-from ddsaves._common import lang as _lang, localize, own_saves, proton_user, read_bytes, ui  # noqa: E402
+from ddsaves._common import lang as _lang, listing, localize, own_saves, proton_user, read_bytes, ui  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("silent_hill_2_save", HERE / "_silent_hill_2_reader.py")
 reader = importlib.util.module_from_spec(_spec)
@@ -156,7 +156,7 @@ def read(path_or_dir=None) -> dict:
                 "icon_rel": _icon_rel(arow),
             })
 
-    weapons_str = ", ".join(w["name"] for w in weapons_detail) or None
+    weapons_str = listing(w["name"] for w in weapons_detail) or None
 
     # Memos
     memos = s.get("memo_ids")

@@ -33,7 +33,7 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 | Little Nightmares II | 860510 | Chapter; time in this save | 13 |
 | Marvel's Spider-Man 2 | 2651280 | Mission, its objective and the district; completion, story, level, Spider-Bots, photo ops, Prowler stashes | 28 |
 | NieR:Automata | 524220 | Chapter and place; character, route, level, endings, quests, weapons, money | 22 |
-| Nine Sols | 1809540 | Place; Sol seals, level, skills, jades, encyclopedia, deaths, last root node, time in this save | 16 |
+| Nine Sols | 1809540 | Zone, where your things lie after the last death or what is left in this zone, the finished story, Battle Memories; level, skill points, Jin, deaths, time in this save; Sol Seals, minibosses, resources, information, database, skills, jades, arrows and poisons "x of y" | 16 |
 | REANIMAL | 2129530 | Chapter; finds, masks, posters, time in this save | 19 |
 | Sally Face | 541570 | Episode and objective; things in the pocket, achievements left in this episode | 6 |
 | SILENT HILL 2 | 2124490 | Place; health, healing items, weapons and ammo, things in the pocket, photos, memos, maps, enemies killed | 19 |

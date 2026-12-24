@@ -88,17 +88,20 @@
   },
   "1809540": {
     "achievements": "1809540/achievements.png",
-    "active_time": "1809540/time.png",
+    "arrows": "1809540/arrows.png",
+    "database": "1809540/database.png",
     "deaths": "1809540/deaths.png",
-    "encyclopedia": "1809540/encyclopedia.png",
-    "equipped_jades": "1809540/jades.png",
+    "free_points": "1809540/free_points.png",
+    "information": "1809540/information.png",
     "jades": "1809540/jades.png",
-    "last_node": "1809540/node.png",
-    "level": "1809540/level.png",
-    "obtained_seals": "1809540/seals.png",
-    "save_time": "1809540/time.png",
+    "jin": "1809540/jin.png",
+    "mini_bosses": "1809540/mini_bosses.png",
+    "play_time": "1809540/play_time.png",
+    "poisons": "1809540/poisons.png",
+    "resources": "1809540/resources.png",
     "seals": "1809540/seals.png",
-    "skills": "1809540/skills.png"
+    "skills": "1809540/skills.png",
+    "yi_level": "1809540/yi_level.png"
   },
   "1850570": {
     "current_task": "1850570/task.png",

@@ -343,112 +343,6 @@ def spider_man_2(root, write):
         table.finish(write)
 
 
-
-
-def _i2_rstr(blob, pos):
-    n = struct.unpack_from("<i", blob, pos)[0]
-    if not 0 <= n <= 1024 * 1024 or pos + 4 + n > len(blob):
-        raise ValueError("Invalid I2 string")
-    return blob[pos + 4 : pos + 4 + n].decode("utf-8"), (pos + 4 + n + 3) & ~3
-
-
-def _i2_terms(raw):
-    langs_at = raw.rfind(b"\x07\x00\x00\x00English\x00")
-    if langs_at < 4:
-        raise ValueError("I2 English language header not found")
-    n_lang = struct.unpack_from("<i", raw, langs_at - 4)[0]
-    pos = langs_at
-    names = []
-    for _ in range(n_lang):
-        name, pos = _i2_rstr(raw, pos)
-        code, pos = _i2_rstr(raw, pos)
-        pos += 4
-        names.append((name, code))
-    terms = {}
-    scan = 0
-    needle = struct.pack("<i", n_lang)
-    while True:
-        scan = raw.find(needle, scan + 1)
-        if scan < 0 or scan > langs_at:
-            break
-        try:
-            q = scan - 4
-            term = None
-            for back in range(8, 400, 4):
-                length = struct.unpack_from("<i", raw, q - back)[0]
-                if 0 < length <= back - 4 and back - 4 - length < 4:
-                    term = raw[q - back + 4 : q - back + 4 + length].decode("utf-8")
-                    break
-            if term is None:
-                continue
-            vals = []
-            cur = scan + 4
-            for _ in range(n_lang):
-                val, cur = _i2_rstr(raw, cur)
-                vals.append(val)
-        except (ValueError, UnicodeDecodeError, struct.error):
-            continue
-        if term.isprintable() and "/" in term:
-            terms[term] = vals
-    return names, terms
-
-
-def nine_sols(root, write):
-    table = Table("nine_sols")
-    extracted_bin = root / "lang_LanguageSourceAsset_74063.bin"
-    if extracted_bin.is_file():
-        raw = extracted_bin.read_bytes()
-        pid = 74063
-        data_sha = table.source["resources"]["cf81b094a275624e"]["sha256"]
-    else:
-        import UnityPy
-        unity_path = root / "NineSols_Data/data.unity3d"
-        if not unity_path.is_file():
-            unity_path = root / "data.unity3d"
-        data_sha = file_sha256(unity_path)
-        env = UnityPy.load(str(unity_path))
-        raw = None
-        pid = None
-        for obj in env.objects:
-            if obj.type.name != "MonoBehaviour":
-                continue
-            try:
-                d = obj.read(check_read=False)
-                cls = d.m_Script.read().m_ClassName if d.m_Script else ""
-            except Exception:
-                continue
-            if cls == "LanguageSourceAsset":
-                raw = obj.get_raw_data()
-                pid = obj.path_id
-                break
-        if raw is None:
-            raise ValueError("LanguageSourceAsset not found")
-    names, terms = _i2_terms(raw)
-    lang_idx = {code: idx for idx, (_, code) in enumerate(names) if code}
-    resource = table.resource(
-        file="data.unity3d",
-        sha256=data_sha,
-        path_id=pid,
-        mono_behaviour="LanguageSourceAsset",
-        resource_sha256=sha256(raw),
-    )
-    anchors = [(dest.rsplit("/", 1)[0], src["key"]) for dest, src in list(table.source["i18n"].items()) if dest.endswith("/en")]
-    for dest, key in anchors:
-        m = re.search(r"/term:(.+)/language:en-US$", key)
-        if not m:
-            continue
-        term = m.group(1)
-        if term not in terms:
-            continue
-        row = terms[term]
-        leaf = pointer(table.doc, dest)
-        for code, src_code in (("de", "de-DE"), ("es", "es-ES"), ("pt-br", "pt-BR"), ("zh-cn", "zh-CN")):
-            idx = lang_idx.get(src_code)
-            if idx is not None and row[idx]:
-                table.add(dest, leaf, code, row[idx], resource, f"LanguageSourceAsset/path_id:{pid}/term:{term}/language:{src_code}")
-    table.finish(write)
-
-
 def life_is_strange_double_exposure(root, write):
     table = Table("life_is_strange_double_exposure")
     rows_file = root / "global_localization_rows.json"
@@ -703,7 +597,7 @@ def god_of_war_ragnarok(root, write):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("game", choices=("inscryption", "sally_face", "silent_hill_2", "spider_man_2", "nine_sols", "life_is_strange_double_exposure", "life_is_strange_2", "alan_wake", "god_of_war_ragnarok"))
+    parser.add_argument("game", choices=("inscryption", "sally_face", "silent_hill_2", "spider_man_2", "life_is_strange_double_exposure", "life_is_strange_2", "alan_wake", "god_of_war_ragnarok"))
     parser.add_argument("--game-root", type=Path, required=True)
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()

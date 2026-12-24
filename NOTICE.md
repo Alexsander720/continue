@@ -206,6 +206,17 @@ card are our own. The generator is `games/hollow_knight/tables.py`; the SHA-256 
 its source files is recorded in `_source`. No dialog, real save or game artwork is
 redistributed; the icons are drawings of our own. No affiliation is implied.
 
+## Nine Sols names
+
+`plugin/py_modules/ddsaves/data/nine_sols.json` contains the titles of the zones
+and root nodes of Nine Sols and nine words of its interface in seven languages,
+together with the internal ids of the things its map and its collections count,
+taken from the locally installed game. Nine Sols and its text belong to Red Candle
+Games. The SHA-256 of the source file is recorded in `_source`; the generator is
+`games/nine_sols/tables.py`. No dialog, real save or game artwork is redistributed;
+the icons are drawings of our own in the colours of the game. No affiliation is
+implied.
+
 ## Hades and Hades II selected UI terms
 
 `plugin/py_modules/ddsaves/data/hades.json` contains nine location names and

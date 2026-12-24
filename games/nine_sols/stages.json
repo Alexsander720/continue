@@ -1,0 +1,59 @@
+{
+  "appid": 1809540,
+  "proven_by_code": {
+    "chapter": "StartMenuLogic takes a game for finished when its slot has one of four flags; only the last stage has one",
+    "objective": "PlayerDeadRecord keeps the zone and the Jin of the last death, MapDescriptionPanel counts what is left in a zone whose chip the player has; only the fifth stage has such a line"
+  },
+  "stages": [
+    {
+      "path": "stages/stage_01_goumang",
+      "sha256": {
+        "flags.txt": "c33b7f21e98ec4596ebb9fb0f14c43b0b466dc77e90756b2354530bd85be3639",
+        "meta.txt": "3c84765d7d06bd2abc4fa1e05685fe9e870c0163eaf0c3319953483657a45ac7"
+      }
+    },
+    {
+      "path": "stages/stage_02_yanlao",
+      "sha256": {
+        "flags.txt": "c1df350fb3405161d0d61f59b70259f21ce1c3f75a93ee22b1e7a085ff323fd2",
+        "meta.txt": "17a8846c3fe286748a33a4ffc6ff2b8fa1682833156e4991a71739cd0631ad03"
+      }
+    },
+    {
+      "path": "stages/stage_03_afterladyethereal",
+      "sha256": {
+        "flags.txt": "9ed809a3735b83a49333a18eacf2a5d79e3af5d3707d1f777ff427fb2f48ba9d",
+        "meta.txt": "b31960d7da6c70657db83356af4ffbda05051d746442e071c61773969810e32c"
+      }
+    },
+    {
+      "path": "stages/stage_04_afterji",
+      "sha256": {
+        "flags.txt": "0b8c22ccc6c89bb00b9771a89487fd9130c1d017bed0ebfbaf28f591f148f9f4",
+        "meta.txt": "98473b507c0eb691744c2bf30c3d6d20d557f7c80531e0f3e9dbab99fc7951c9"
+      }
+    },
+    {
+      "path": "stages/stage_05_afterfuxi",
+      "sha256": {
+        "flags.txt": "ae21d9284232e63b0902e4235891ad5110e78a065bee66b47bceea87f7ac9a22",
+        "meta.txt": "03f4cc2129d7790e455717d0f7d45287fb78e987e76ac7d0c950820b83e7c9d0"
+      }
+    },
+    {
+      "path": "stages/stage_06_before_the_end",
+      "sha256": {
+        "flags.txt": "8f8d97672bdc9782ce4b6a7c7e97d34a6509ee720f7812df96b72817fc3e8787",
+        "meta.txt": "f0fd12b4409e7781b8707e5d027f8c7a5e4573aa54b0bc4bab9ecd60a9b20130"
+      }
+    }
+  ],
+  "cross_checks": [
+    {
+      "path": "stages/crosscheck_new_format",
+      "sha256": {
+        "flags.sav": "3c4ee3536c4605203494c4bb179b26eff7b9c38da640acc9b801ac6010a04a4c"
+      }
+    }
+  ]
+}

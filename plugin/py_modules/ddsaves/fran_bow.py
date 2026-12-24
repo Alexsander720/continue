@@ -14,7 +14,7 @@ import struct
 from pathlib import Path
 
 from ddsaves import _sally_face_reader as ac
-from ddsaves._common import (deck_home, empty, fact, finish, is_unsafe_path, labels, newest, proton_user, select,
+from ddsaves._common import (deck_home, empty, fact, finish, is_unsafe_path, labels, listing, newest, proton_user, select,
                              table)
 
 APPID = 362680
@@ -68,10 +68,10 @@ def _purse(inventory, names):
                                 if name))
     shown = unique[:1]
     for name in unique[1:MAX_NAMES]:
-        if len(", ".join([*shown, name])) > MAX_WIDTH:
+        if len(listing([*shown, name])) > MAX_WIDTH:
             break
         shown.append(name)
-    text = ", ".join(shown)
+    text = listing(shown)
     rest = len(unique) - len(shown)
     return text[:1].upper() + text[1:] + (f" +{rest}" if rest else "")
 

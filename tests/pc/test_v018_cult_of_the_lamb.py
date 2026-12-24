@@ -187,7 +187,7 @@ def test_real_windows_junction_ancestor(cotl, tmp_path):
     write(real, pack(metadata()))
     link = tmp_path / "junction"
     result = subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", str(link), str(real)],
-                            stdin=subprocess.DEVNULL, capture_output=True, text=True)
+                            stdin=subprocess.DEVNULL, capture_output=True)
     if result.returncode:
         pytest.skip("host does not permit creating directory junctions")
     try:
