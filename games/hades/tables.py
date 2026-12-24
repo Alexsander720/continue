@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-from supergiant_tables import Game  # noqa: E402
+from supergiant_tables import Game, sentence, words  # noqa: E402
 
 OUT = ROOT / "plugin/py_modules/ddsaves/data/hades.json"
 SCRIPTS = ("RoomData.lua", "RoomDataTartarus.lua", "RoomDataAsphodel.lua", "RoomDataElysium.lua", "RoomDataStyx.lua",
@@ -52,10 +52,6 @@ WORDS = {"attempt": "RunHistoryScreen_Num", "escaped": "RunHistoryScreen_Cleared
 EXPECTED = {"prophecies": 55, "keepsakes": 25, "companions": 6, "aspects": 18, "mirror": 24, "arms": 6, "codex": 121, "fish": 18}
 
 
-def words(en, ru, uk, de, es, pt, zh):
-    return {"en": en, "ru": ru, "uk": uk, "de": de, "es": es, "pt-br": pt, "zh-cn": zh}
-
-
 OWN = {
     "run_result": words(*["{attempt} {n}: {result}"] * 6, "{attempt} {n}：{result}"),
     "run_chamber": words(*["{attempt} {n}, {chamber}"] * 6, "{attempt} {n}，{chamber}"),
@@ -82,11 +78,6 @@ OWN = {
 UKRAINIAN = {"attempt": "Спроба втечі", "escaped": "втеча вдалася", "weapon": "Зброя", "best_time": "Найкращий час",
              "heat": "Жар", "chamber": "зала {n}", "keepsakes": "Пам’ятки", "obols": "Оболи Харона"}
 FAILED = "поразка, {place}"
-
-
-def sentence(text):
-    """In the middle of a line: "Slain by..." -> "slain by..."."""
-    return {language: said[:1].lower() + said[1:] for language, said in text.items()}
 
 
 def conditions(game, prophecy):

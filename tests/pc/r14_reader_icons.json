@@ -1283,7 +1283,7 @@
   },
   "1091500": {
     "slug": "cyberpunk2077",
-    "reader_sha256": "60a44dd749f758c928e80707be18baff6cc67fef3d24c2819fec97d3f8371eb7",
+    "reader_sha256": "ec3bf6abc4cbb9f6d733e6d62ac843d323c84ca4ef1f890c0a7be5529f4bcc9f",
     "facts": [
       {
         "id": "level",
@@ -1293,12 +1293,122 @@
       {
         "id": "street_cred",
         "label": "Street Cred",
-        "icon": "street_cred"
+        "icon": "star"
       },
       {
-        "id": "finished_quests",
-        "label": "Finished quests",
-        "icon": "finished_quests"
+        "id": "main_job",
+        "label": "Main Job",
+        "icon": "flag"
+      },
+      {
+        "id": "life_path",
+        "label": "V's Lifepath",
+        "icon": "signpost"
+      },
+      {
+        "id": "kinds",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Completed Jobs",
+            "people": [
+              {
+                "key": "gigs",
+                "name": "Gigs"
+              },
+              {
+                "key": "assaults",
+                "name": "Assault in Progress"
+              },
+              {
+                "key": "crimes",
+                "name": "Reported Crime"
+              },
+              {
+                "key": "organized",
+                "name": "Suspected Organized Crime Activity"
+              },
+              {
+                "key": "psychos",
+                "name": "Cyberpsycho Sighting"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "districts",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Districts",
+            "people": [
+              {
+                "key": "watson",
+                "name": "Watson"
+              },
+              {
+                "key": "westbrook",
+                "name": "Westbrook"
+              },
+              {
+                "key": "heywood",
+                "name": "Heywood"
+              },
+              {
+                "key": "santo_domingo",
+                "name": "Santo Domingo"
+              },
+              {
+                "key": "badlands",
+                "name": "Badlands"
+              },
+              {
+                "key": "pacifica",
+                "name": "Pacifica"
+              },
+              {
+                "key": "city_center",
+                "name": "City Center"
+              },
+              {
+                "key": "dogtown",
+                "name": "Dogtown"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "attributes",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Attributes",
+            "people": [
+              {
+                "key": "strength",
+                "name": "Body"
+              },
+              {
+                "key": "reflexes",
+                "name": "Reflexes"
+              },
+              {
+                "key": "technicalAbility",
+                "name": "Technical Ability"
+              },
+              {
+                "key": "intelligence",
+                "name": "Intelligence"
+              },
+              {
+                "key": "cool",
+                "name": "Cool"
+              }
+            ]
+          }
+        ]
       }
     ],
     "stages": 9,
@@ -1306,7 +1416,7 @@
   },
   "1145360": {
     "slug": "hades",
-    "reader_sha256": "d5afcd78a50635d6e0116f9a6a2b1596c02d3a21460bee6b93138f94bc2dc5b5",
+    "reader_sha256": "a414c241fa1fc43b9ba6c02e8b83f8b1fd6ffde2ee5f1c5e39f6da17bfc560d9",
     "facts": [
       {
         "id": "run_weapon",
@@ -1596,32 +1706,173 @@
   },
   "1145350": {
     "slug": "hades2",
-    "reader_sha256": "3fadd076f5638328343a536b78e6089347c9247c2c1e72da8e0b83f16d6610dd",
+    "reader_sha256": "0f5006ddfd7147e8ba46bd1feebffdd50548d2848075d14b1943f2737fab00a1",
     "facts": [
       {
-        "id": "runs",
-        "label": "Runs",
-        "icon": "runs"
-      },
-      {
-        "id": "weapon",
+        "id": "run_weapon",
         "label": "Weapon",
-        "icon": "weapon"
+        "icon": "sword"
       },
       {
-        "id": "arcana",
-        "label": "Arcana",
-        "icon": "arcana"
+        "id": "collected",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Collected at the Crossroads",
+            "people": [
+              {
+                "key": "prophecies",
+                "name": "The Fated List"
+              },
+              {
+                "key": "incantations",
+                "name": "Incantations"
+              },
+              {
+                "key": "arcana",
+                "name": "Arcana"
+              },
+              {
+                "key": "grasp",
+                "name": "Grasp of the Arcana"
+              },
+              {
+                "key": "arms",
+                "name": "Nocturnal Arms"
+              },
+              {
+                "key": "keepsakes",
+                "name": "Keepsakes"
+              },
+              {
+                "key": "codex",
+                "name": "Book of Shadows"
+              },
+              {
+                "key": "fish",
+                "name": "Fished Findings"
+              },
+              {
+                "key": "aspects",
+                "name": "Alternate Aspects"
+              },
+              {
+                "key": "familiars",
+                "name": "Familiars"
+              },
+              {
+                "key": "trials",
+                "name": "Chaos Trials"
+              },
+              {
+                "key": "bonds",
+                "name": "Bonds forged"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "resources",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Resources",
+            "people": [
+              {
+                "key": "bones",
+                "name": "Bones"
+              },
+              {
+                "key": "ashes",
+                "name": "Ashes"
+              },
+              {
+                "key": "psyche",
+                "name": "Psyche"
+              },
+              {
+                "key": "nectar",
+                "name": "Nectar"
+              },
+              {
+                "key": "moon_dust",
+                "name": "Moon Dust"
+              },
+              {
+                "key": "nightmare",
+                "name": "Nightmare"
+              },
+              {
+                "key": "ambrosia",
+                "name": "Ambrosia"
+              },
+              {
+                "key": "kudos",
+                "name": "Kudos"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "hit_points",
+        "label": "Health",
+        "icon": "heart"
+      },
+      {
+        "id": "magick",
+        "label": "Magick",
+        "icon": "potion"
+      },
+      {
+        "id": "crowns",
+        "label": "Gold Crowns",
+        "icon": "coins"
+      },
+      {
+        "id": "last_stands",
+        "label": "Death Defiance",
+        "icon": "shield"
+      },
+      {
+        "id": "petted",
+        "label": "Frinos petted",
+        "icon": "beast"
+      },
+      {
+        "id": "best_underworld",
+        "label": "Best Time: Underworld",
+        "icon": "clock"
+      },
+      {
+        "id": "victories",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Nights Prevailed",
+            "people": [
+              {
+                "key": "underworld",
+                "name": "Underworld"
+              },
+              {
+                "key": "surface",
+                "name": "Surface"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "best_surface",
+        "label": "Best Time: Surface",
+        "icon": "clock"
       },
       {
         "id": "fear",
         "label": "Fear",
-        "icon": "fear"
-      },
-      {
-        "id": "kudos",
-        "label": "Kudos",
-        "icon": "kudos"
+        "icon": "zap"
       }
     ],
     "stages": 7,
@@ -1798,36 +2049,164 @@
   },
   "731490": {
     "slug": "crash_bandicoot",
-    "reader_sha256": "00abc28761cc4c53f0fc51d1269a6005f6dc75753f95a42e0cf51899cb6c2a05",
+    "reader_sha256": "2cce455b7eb0324c172acdd190f89c945ada7b10d01abcbb1eebc03f05cb1671",
     "facts": [
       {
         "id": "completion",
         "label": "Completion",
-        "icon": "completion"
+        "icon": "percent"
       },
       {
-        "id": "crystals",
-        "label": "Crystals",
-        "icon": "crystals"
-      },
-      {
-        "id": "gems",
-        "label": "Gems",
-        "icon": "gems"
-      },
-      {
-        "id": "relics",
-        "label": "Relics",
-        "icon": "relics"
+        "id": "boss_ahead",
+        "label": "Next boss",
+        "icon": "skull"
       },
       {
         "id": "lives",
         "label": "Lives",
-        "icon": "lives"
+        "icon": "heart"
+      },
+      {
+        "id": "on_level",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "On this level",
+            "people": [
+              {
+                "key": "crystal",
+                "name": "Power Crystal"
+              },
+              {
+                "key": "gem_clear",
+                "name": "Clear Gem"
+              },
+              {
+                "key": "relic",
+                "name": "Relic"
+              },
+              {
+                "key": "relic_gold",
+                "name": "Gold Relic"
+              },
+              {
+                "key": "gem_clear_2",
+                "name": "Second Clear Gem"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "collected",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Collectibles",
+            "people": [
+              {
+                "key": "stages",
+                "name": "Levels"
+              },
+              {
+                "key": "crystals",
+                "name": "Crystals"
+              },
+              {
+                "key": "gems",
+                "name": "Gems"
+              },
+              {
+                "key": "bosses",
+                "name": "Bosses"
+              },
+              {
+                "key": "relics",
+                "name": "Relics"
+              },
+              {
+                "key": "relics_gold",
+                "name": "Gold Relics"
+              },
+              {
+                "key": "relics_platinum",
+                "name": "Platinum Relics"
+              },
+              {
+                "key": "keys",
+                "name": "Keys"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "best_time",
+        "label": "Best time",
+        "icon": "clock"
+      },
+      {
+        "id": "relic_time",
+        "label": "Platinum Relic",
+        "icon": "trophy"
+      },
+      {
+        "id": "colored_gems",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Colored Gems",
+            "people": [
+              {
+                "key": "gem_blue",
+                "name": "Blue Gem"
+              },
+              {
+                "key": "gem_green",
+                "name": "Green Gem"
+              },
+              {
+                "key": "gem_purple",
+                "name": "Purple Gem"
+              },
+              {
+                "key": "gem_red",
+                "name": "Red Gem"
+              },
+              {
+                "key": "gem_yellow",
+                "name": "Yellow Gem"
+              },
+              {
+                "key": "gem_orange",
+                "name": "Orange Gem"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "trilogy",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "The rest of the trilogy",
+            "people": [
+              {
+                "key": "part_1",
+                "name": "Crash Bandicoot"
+              },
+              {
+                "key": "part_2",
+                "name": "Crash Bandicoot 2: Cortex Strikes Back"
+              }
+            ]
+          }
+        ]
       }
     ],
-    "stages": 5,
-    "positive": 5
+    "stages": 10,
+    "positive": 10
   },
   "1850570": {
     "slug": "death_stranding_dc",

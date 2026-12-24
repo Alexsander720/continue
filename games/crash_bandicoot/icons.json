@@ -1,22 +1,86 @@
 {
-  "completion": {
-    "subject": "a carved wooden Aku Aku tribal tiki mask with feathered crest",
-    "reference": "overall save slot completion percentage in Crash Bandicoot N. Sane Trilogy"
+  "gem_clear": {
+    "subject": "a clear brilliant cut gem",
+    "reference": "the Clear Gem of the level menu"
+  },
+  "gem_blue": {
+    "subject": "a blue almond shaped gem",
+    "reference": "the Blue Gem of the level menu"
+  },
+  "gem_green": {
+    "subject": "a green emerald cut gem",
+    "reference": "the Green Gem of the level menu"
+  },
+  "gem_purple": {
+    "subject": "a slanted violet gem",
+    "reference": "the Purple Gem of the level menu"
+  },
+  "gem_red": {
+    "subject": "a red gem with a pointed bottom",
+    "reference": "the Red Gem of the level menu"
+  },
+  "gem_yellow": {
+    "subject": "a yellow gem with a pointed bottom",
+    "reference": "the Yellow Gem of the level menu"
+  },
+  "gem_orange": {
+    "subject": "an orange six-sided gem",
+    "reference": "the Orange Gem of the level menu"
   },
   "crystals": {
-    "subject": "an elongated faceted power crystal shard tapering at both ends",
-    "reference": "Power Crystals earned by clearing Warp Room levels"
+    "subject": "a tall magenta crystal",
+    "reference": "the Power Crystal of the level menu"
   },
-  "gems": {
-    "subject": "an octagonal cut clear box gem",
-    "reference": "Clear and Colored Gems awarded for smashing every crate in a level"
+  "relic_platinum": {
+    "subject": "a silver ankh with a red stone",
+    "reference": "the Platinum Relic of the time trials"
+  },
+  "relic_gold": {
+    "subject": "a golden ankh with a red stone",
+    "reference": "the Gold Relic of the time trials"
+  },
+  "relic_sapphire": {
+    "subject": "a blue ankh with a red stone",
+    "reference": "the Sapphire Relic of the time trials"
   },
   "relics": {
-    "subject": "an ornate winged ankh-like Time Trial Relic cross",
-    "reference": "Sapphire, Gold and Platinum Time Trial Relics"
+    "subject": "three ankhs fanned out: blue, gold and silver",
+    "reference": "all relics of the time trials"
+  },
+  "keys": {
+    "subject": "a big golden key",
+    "reference": "the key of a secret level"
+  },
+  "best_time": {
+    "subject": "a pale blue stopwatch",
+    "reference": "the clock of the time trials"
+  },
+  "completion": {
+    "subject": "a cheerful wooden mask with coloured feathers",
+    "reference": "the mask that protects Crash"
+  },
+  "bosses": {
+    "subject": "a horned evil mask with fangs",
+    "reference": "the mask that commands the bosses"
   },
   "lives": {
-    "subject": "a striped Wumpa fruit with stem and leaf",
-    "reference": "extra Crash/Coco lives earned from collecting 100 Wumpa fruit"
+    "subject": "the grinning head of Crash",
+    "reference": "the extra life"
+  },
+  "stages": {
+    "subject": "a stone ring around a blue and violet vortex",
+    "reference": "the portal of a level"
+  },
+  "part_1": {
+    "subject": "the numeral 1 made of planks and palm leaves",
+    "reference": "the first game of the trilogy"
+  },
+  "part_2": {
+    "subject": "the numeral 2 carved of ice",
+    "reference": "the second game of the trilogy"
+  },
+  "part_3": {
+    "subject": "the numeral 3 made of brass with a cogwheel",
+    "reference": "the third game of the trilogy"
   }
 }

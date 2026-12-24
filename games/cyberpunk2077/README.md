@@ -1,25 +1,24 @@
-# Cyberpunk 2077 (1091500) - public reader 27
+# Cyberpunk 2077 (`1091500`)
 
-The live card shows level, street cred, finished-quest token count and play time
-as H:MM:SS. All four are proven across five sequential metadata snapshots of
-one public playthrough; a separate four-stage Patch 2.x Phantom Liberty series
-checks level 60 and the Corporate lifepath schema. See proof.md and stages.json.
+## Where the saves are
+`%USERPROFILE%/Saved Games/CD Projekt Red/Cyberpunk 2077/<slot>/`, the same folder inside Proton. Next to the save itself (`sav.dat`, never
+opened) every slot has `metadata.9.json`, the small description the game reads for its own list of saves. The card shows the slot that was
+written last. The picture of the spot (`screenshot.png`) lies there too, and Continue? can put it behind the card.
 
-Windows: `%USERPROFILE%/Saved Games/CD Projekt Red/Cyberpunk 2077/<slot>/metadata.9.json`.
-Steam Deck/Proton: `steamapps/compatdata/1091500/pfx/drive_c/users/steamuser/`
-followed by the same Saved Games suffix, discovered across Steam libraries.
-Accepts an explicit metadata file, slot directory or parent containing slots;
-the newest metadata file wins. Never reads `sav.dat` or modifies any save.
-The game's own `screenshot.png` in the same slot is named as the save's picture;
-`plugin/py_modules/save_picture.py` checks and copies it.
+## What the card shows
+**Where you stopped:** the district or the place inside it ("Viktor's Clinic"), the job you track and its objective, in the words of the
+game: "Little China", "Gig: Bloodsport", "Go to the Tyger Claws' dojo."
 
-Place/chapter/objective remain null because LocKey text lives in RDAR archives.
-Recognized life_path and difficulty field IDs are recorded as unproven, never
-displayed. No player/debug strings, quest names or invented totals are returned.
-Numeric labels come from Continue?'s own seven-language `_labels.json`.
-`tables.py` documents this boundary; no RDAR extraction is attempted.
+**Facts:** level, Street Cred, the main job when you track another one, V's lifepath.
 
-`python games/cyberpunk2077/generate_icons.py plugin/assets/game_icons/1091500`
-produces original white 256x256 RGBA silhouettes using Python stdlib only.
-Verify with `python tools/run_game_tests.py cyberpunk2077` and
-`python tools/gate/check_cards.py cyberpunk2077` (real stages remain ignored).
+**Completed jobs:** gigs out of 72 (81 with Phantom Liberty), assaults in progress out of 114, reported crimes out of 26, suspected
+organized crime out of 17, cyberpsychos out of 17.
+**Districts:** what the achievements "Complete all gigs and NCPD Scanner Hustles in ..." count: Watson out of 59, Westbrook 30, City Center
+17, Heywood 31, Santo Domingo 40, Pacifica 13, Badlands 36, and the gigs of Dogtown out of 8.
+**Attributes:** Body, Reflexes, Technical Ability, Intelligence, Cool.
+
+## Files
+- `tables.py` takes the names and the lines of all objectives out of the installed game, in seven languages, and follows its quest graphs
+  to learn which district a job counts for. It stops when a district has another number of jobs than its achievement asks for.
+  `tools/red_engine.py` reads the archives; it needs the module `ooz` (`pip install pyooz`), the plugin does not.
+- `proof.md` says which stages back every field, `SOURCE.md` where they come from.

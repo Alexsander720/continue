@@ -1,4 +1,11 @@
-# External Save Stages Provenance — Crash Bandicoot N. Sane Trilogy (`731490`)
+# Where the stages come from
 
-- **Author:** `Blubster` (5 sequential stages of one continuous Crash 3 playthrough from `nsane-save-editor` research corpus)
-- **Stages:** `stage_01` (`0%`, Warp Room 1) -> `stage_02` (`1%`, Toad Village, 1 crystal) -> `stage_03` (`4%`, Under Pressure, 2 crystals, 2 gems) -> `stage_04` (`10%`, Tiny Tiger defeated, 5 crystals, 4 gems) -> `stage_05` (`19%`, Dingodile defeated, 10 crystals, 6 gems, 1 gold relic)
+The saves stay on the maintainer's machine (`stages/` is ignored by git); `stages.json` keeps their hashes.
+
+- `stage_01` to `stage_05`: slot 8 of one playthrough of the third game, from the public repository
+  `https://github.com/Blubster/nsane-save-editor`.
+- `crosscheck_832007*/`: another player, `https://www.playground.ru/crash_bandicoot_n_sane_trilogy/cheat/`, file 832007 of August 2018:
+  the first game with 102 %, the second with 100 %, the third with 108 %, and two slots that were only begun.
+- `crosscheck_831716*/`: a third player, the same place, file 831716 of July 2018: the third game with 75 % and with 10 %.
+
+A fourth file from there, 1717348, has 138 % and relics that do not fit its own times. Somebody edited it, so it is not used.

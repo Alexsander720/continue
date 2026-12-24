@@ -140,6 +140,32 @@ class Fates(unittest.TestCase):
     def test_of_equals_the_first_in_the_list_is_named(self):
         self.assertEqual(self.fates({"A": "Unlocked", "B": "Unlocked"}, Traits={"x": 1}, Kills={"rat": 1})[1][1], "a")
 
+    def test_what_to_do_is_said_until_something_is_done(self):
+        rows = [{**self.ROWS[0], "what": "do it"}]
+        for state, following in (({}, ("open", "do it")), ({"Traits": {"x": 1}}, ("closest", "a", 1, 3))):
+            state = {"GameState": {"QuestStatus": {"A": "Unlocked"}, **state}}
+            self.assertEqual(_supergiant.prophecies(state, rows), (0, following))
+
+    def test_the_line_of_the_card(self):
+        word = {kind: {"en": kind + ": {name}"} for kind in ("open", "reward", "closest")} | {"steps": {"en": "{line}, {done} of {all}"}}
+        name = {"en": "The Three"}
+        for following, line in ((None, None), (("open", name), "open: The Three"), (("reward", name), "reward: The Three"),
+                                (("closest", name, 1200, 3000), "closest: The Three, 1,200 of 3,000"), (("closest", name, 1, 1), "closest: The Three")):
+            with self.subTest(line=line), patch.dict(os.environ, CONTINUE_LANG="en"):
+                self.assertEqual(_supergiant.prophecy(word, following), line)
+
+
+class Values(unittest.TestCase):
+    def test_a_part_that_is_not_there(self):
+        state = {"GameState": {"Resources": {"Money": 3, "Broken": "x"}}}
+        self.assertEqual(_supergiant.part(state, "GameState.Resources"), {"Money": 3, "Broken": "x"})
+        for path in ("GameState.Resources.Money", "GameState.Other.Deep", "CurrentRun"):
+            self.assertEqual(_supergiant.part(state, path), {})
+        self.assertEqual([_supergiant.number(_supergiant.reach(state, "GameState.Resources." + key)) for key in ("Money", "Broken", "None")], [3, 0, 0])
+
+    def test_the_time_of_a_run(self):
+        self.assertEqual([_supergiant.minutes(seconds) for seconds in (0, 9.9, 1104.6, 4205)], ["0:00", "0:09", "18:24", "70:05"])
+
 
 if __name__ == "__main__":
     unittest.main()

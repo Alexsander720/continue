@@ -1,18 +1,102 @@
 {
   "level": {
     "subject": "three upward rank chevrons",
-    "reference": "original geometric silhouette representing the level save counter; no game artwork copied"
+    "reference": "a plain sign for a character level"
   },
   "street_cred": {
-    "subject": "one five-point reputation star",
-    "reference": "original geometric silhouette representing the street_cred save counter; no game artwork copied"
+    "subject": "one five-point star",
+    "reference": "a plain sign for a reputation"
   },
-  "finished_quests": {
-    "subject": "a clipboard with three checked rows",
-    "reference": "original geometric silhouette representing the finished_quests save counter; no game artwork copied"
+  "main_job": {
+    "subject": "the marker of the main job: a solid round disc with a bold exclamation mark cut out of it",
+    "reference": "own drawing after the map marker of a main job"
   },
-  "play_seconds": {
-    "subject": "a round clock with two hands",
-    "reference": "original geometric silhouette representing the play_seconds save counter; no game artwork copied"
+  "Nomad": {
+    "subject": "the emblem of the nomads: one angular mark like a slanted N painted with a rough dry brush",
+    "reference": "own drawing after the emblem of the lifepath on the character screen"
+  },
+  "StreetKid": {
+    "subject": "the emblem of the street kids: one sharp graffiti mark shaped like an S made of angular strokes",
+    "reference": "own drawing after the emblem of the lifepath on the character screen"
+  },
+  "Corporate": {
+    "subject": "the emblem of the corporations: a heavy open ring like a C that holds a globe with meridians",
+    "reference": "own drawing after the emblem of the lifepath on the character screen"
+  },
+  "strength": {
+    "subject": "a raised clenched fist, seen from the side of the fingers",
+    "reference": "own drawing after the sign of the attribute on the character screen"
+  },
+  "reflexes": {
+    "subject": "the shutter of a camera eye: six curved blades that leave a hexagonal opening",
+    "reference": "own drawing after the sign of the attribute on the character screen"
+  },
+  "technicalAbility": {
+    "subject": "the head of a wrench inside a thick hexagon outline",
+    "reference": "own drawing after the sign of the attribute on the character screen"
+  },
+  "intelligence": {
+    "subject": "a symmetric neural lattice: vertical and side lines that end in round nodes",
+    "reference": "own drawing after the sign of the attribute on the character screen"
+  },
+  "cool": {
+    "subject": "a yin and yang disc",
+    "reference": "own drawing after the sign of the attribute on the character screen"
+  },
+  "gigs": {
+    "subject": "a contract: a sheet of paper with a cut corner and a bold exclamation mark",
+    "reference": "own drawing after the map marker of a gig"
+  },
+  "assaults": {
+    "subject": "a baseball bat broken by a blow, splinters flying off",
+    "reference": "own drawing after the map marker of an assault in progress"
+  },
+  "crimes": {
+    "subject": "a hidden stash: a thick hexagonal box outline with a bold question mark",
+    "reference": "own drawing after the map marker of a reported crime"
+  },
+  "organized": {
+    "subject": "three skulls: two above and one in front below",
+    "reference": "own drawing after the map marker of organized crime activity"
+  },
+  "psychos": {
+    "subject": "a skull whose left half is bone and whose right half is made of gears and machine parts",
+    "reference": "own drawing after the map marker of a cyberpsycho sighting"
+  },
+  "watson": {
+    "subject": "a road sign of an industrial district: factory halls with thick pipes and two tall chimneys",
+    "reference": "own drawing after the road sign of the district on the map of the game"
+  },
+  "westbrook": {
+    "subject": "a road sign of a rich district: three palm trees above a curved motorway interchange",
+    "reference": "own drawing after the road sign of the district on the map of the game"
+  },
+  "city_center": {
+    "subject": "a road sign of a city center: a tight group of tall skyscrapers",
+    "reference": "own drawing after the road sign of the district on the map of the game"
+  },
+  "heywood": {
+    "subject": "a road sign of a residential district: two high towers of different height over a wide round deck",
+    "reference": "own drawing after the road sign of the district on the map of the game"
+  },
+  "santo_domingo": {
+    "subject": "a road sign of a suburb: one apartment tower with balconies, a palm tree beside it and the arc of the sun behind",
+    "reference": "own drawing after the road sign of the district on the map of the game"
+  },
+  "pacifica": {
+    "subject": "a road sign of an abandoned seaside: an unfinished hotel tower with a crane and a pier over waves",
+    "reference": "own drawing after the road sign of the district on the map of the game"
+  },
+  "badlands": {
+    "subject": "a road sign of a desert: three wind turbines above two camper vans",
+    "reference": "own drawing after the road sign of the district on the map of the game"
+  },
+  "dogtown": {
+    "subject": "a road sign of a walled district: a huge ruined stadium on thick pillars",
+    "reference": "own drawing after the road sign of the district on the map of the game"
+  },
+  "life_path": {
+    "subject": "the picture of the lifepath of this V: Nomad, StreetKid or Corporate",
+    "reference": "see those three"
   }
 }

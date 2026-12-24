@@ -1,5 +1,12 @@
 {
   "appid": 1145350,
+  "proven_by_code": {
+    "chamber": "CurrentRun.RunDepthCache, the Location of the page Past Deeds; only during a night: 15, 27, 5, 9 in stages 2, 3, 6, 7",
+    "hit_points": "CurrentRun.Hero.Health, the red bar (HUDLogic.lua, UpdateHealthUI); only during a night: 105, 100, 25, 34",
+    "magick": "CurrentRun.Hero.Mana, the blue bar (HUDLogic.lua, UpdateManaMeterUIReal); only during a night: 70, 90, 50, 54",
+    "crowns": "GameState.Resources.Money, which a new night starts anew; shown only during a night: 497, 162, 258, 385",
+    "last_stands": "CurrentRun.Hero.LastStands, one entry for every defiance left; only during a night: 1, 2, 4, 3"
+  },
   "stages": [
     {
       "path": "stages/stage_01_runs4",

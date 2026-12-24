@@ -40,6 +40,7 @@ from ddsaves import (
     silent_hill_f,
     stardew_valley,
 )
+import crash_saves
 from supergiant_saves import save as supergiant_save
 
 
@@ -78,28 +79,6 @@ def _got_fuzz_seed() -> bytes:
         body.extend(struct.pack("<I", len(nb)) + nb + struct.pack("<5I", 1, qty, 0, 0, 0xFFFFFFFF))
     return struct.pack("<II", 334, 8 + len(body)) + bytes(body)
 
-
-
-def _crash_fuzz_seed() -> bytes:
-    entries = [
-        (0, "save_version", struct.pack("<i", 75)),
-        (0, "previous_level_progression_index", struct.pack("<i", 3)),
-        (0, "farthest_progression_index", struct.pack("<i", 4)),
-        (2, "previous_level_name", b"crash3/l301_toadvillage/l301_toadvillage\x00"),
-        (1, "percent_complete", struct.pack("<f", 19.0)),
-        (0, "life_count", struct.pack("<i", 6)),
-        (0, "gem_count", struct.pack("<i", 6)),
-        (0, "gold_count", struct.pack("<i", 1)),
-        (0, "crystal_count", struct.pack("<i", 10)),
-    ]
-    tb, kb, vb = bytearray(), bytearray(), bytearray()
-    for vt, kn, vv in entries:
-        tb.extend(struct.pack("<III", vt, len(kb), len(vb)))
-        kb.extend(kn.encode("ascii") + b"\x00")
-        vb.extend(vv)
-    hdr = bytearray(0x30)
-    struct.pack_into("<I", hdr, 0x2C, 0xB400000C)
-    return bytes(hdr) + struct.pack("<II", 3, len(tb)) + bytes(tb) + struct.pack("<I", len(kb)) + bytes(kb) + struct.pack("<I", len(vb)) + bytes(vb)
 
 
 def _shf_fuzz_seed() -> bytes:
@@ -169,8 +148,10 @@ VALID_SEEDS = {
     ),
     "crash_bandicoot": (
         crash_bandicoot,
-        "SAVE_0.sav",
-        _crash_fuzz_seed(),
+        "SAVE_8.sav",
+        crash_saves.save(19, "crash3/l301_toadvillage/l301_toadvillage",
+                         {"crash3/l301_toadvillage/l301_toadvillage": crash_saves.session(2, ["crystal"], [5544], 2)},
+                         lives=6, gems=6, crystals=10, relics=(0, 1, 0)),
     ),
     "celeste": (
         celeste,
@@ -180,7 +161,9 @@ VALID_SEEDS = {
     "cyberpunk2077": (
         cyberpunk2077,
         "metadata.9.json",
-        b'{"Data":{"metadata":{"level":34,"streetCred":50,"finishedQuests":"q001 q003","playTime":91234.5,"trackedQuestEntry":"quests/main_quest/act_02"}}}',
+        b'{"Data":{"metadata":{"level":34,"streetCred":50,"finishedQuests":"q001 sts_wat_kab_02 ma_wat_kab_01","playTime":91234.5,'
+        b'"locationName":"LocKey#10959","trackedQuest":"LocKey#9860","cool":4,"additionalContentIds":["EP1"],'
+        b'"trackedQuestEntry":"quests/main_quest/act_02/q113_corpo_house"}}}',
     ),
     "hades": (
         hades,
@@ -192,12 +175,10 @@ VALID_SEEDS = {
     "hades2": (
         hades2,
         "Profile1.sav",
-        b"SGB1"
-        + struct.pack("<IIQI", 0, 18, 1775000000, len(b"Location_Home"))
-        + b"Location_Home"
-        + struct.pack("<IIIIIBBI", 44, 0, 5, 30, 1833, 0, 0, 1)
-        + struct.pack("<I", len(b"WeaponAxe"))
-        + b"WeaponAxe",
+        supergiant_save(18, "Location_Home", (44, 0, 5, 30, 1833), {
+            "GameState": {"ClearedUnderworldRunsCache": 9, "Resources": {"MetaCurrency": 613}, "FishCaught": {"FishFCommon": 3},
+                          "StoreItemPins": [{"Name": "WorldUpgradeSurfacePenaltyCure"}], "QuestStatus": {"QuestWakeHypnos": "Unlocked"}},
+            "CurrentRun": {"Hero": {"IsDead": True}, "RunResult": 2, "EndingRoomName": "F_Boss01", "WeaponsCache": {"WeaponAxe": 5}}}),
     ),
     "stardew_valley": (
         stardew_valley,

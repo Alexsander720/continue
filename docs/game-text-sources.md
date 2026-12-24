@@ -15,12 +15,14 @@ An empty cell means the game has no official text in that language or it could n
 |---|---|---|---|---|---|---|---|---|
 | Alan Wake | ✓ | ✓ | | ✓ | ✓ | | | `string_table.bin` in the `ep999` archives |
 | Celeste | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `Content/Dialog` |
+| Crash Bandicoot N. Sane Trilogy | ✓ | | | ✓ | ✓ | | | `permanent_pc.pak`, `L100_Hub.pak`, `L200_Hub.pak`, `L300_Hub.pak` |
 | Cult of the Lamb | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `resources.assets` |
+| Cyberpunk 2077 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `onscreens.json` of every language, `cooked_journal.journal`, `tweakdb_ep1.bin` |
 | Expedition 33 | ✓ | ✓ | ✓ | | | | | `Game.locres`, quest and level tables |
 | Fran Bow | ✓ | ✓ | | ✓ | ✓ | ✓ | | `globalgamemanagers`, `resources.assets` |
 | God of War Ragnarök, names of the counters | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `r_lang_*.wad` |
 | Hades | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `HelpText.*.sjson`, `Content/Scripts` |
-| Hades II | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `HelpText.*.sjson` |
+| Hades II | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `HelpText.*.sjson` and three more, `Content/Scripts` |
 | Hogwarts Legacy | ✓ | ✓ | | | | | | `MAIN-*.bin` |
 | Hollow Knight | ✓ | ✓ | | | | | | `resources.assets` |
 | Inscryption | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `resources.assets` |

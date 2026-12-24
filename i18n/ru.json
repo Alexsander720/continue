@@ -1,11 +1,5 @@
 {
   "facts": {
-    "cyberpunk2077": {
-      "level": "Уровень",
-      "street_cred": "Репутация",
-      "finished_quests": "Завершённые задания",
-      "play_seconds": "Время игры"
-    },
     "tekken_8": {
       "tekken_rank": "Ранг",
       "tekken_power": "Сила Tekken",
@@ -17,13 +11,6 @@
       "graveyard_quality": "Кладбище",
       "church_quality": "Церковь",
       "happiness": "Счастье"
-    },
-    "hades2": {
-      "runs": "Забеги",
-      "weapon": "Оружие",
-      "arcana": "Арканы",
-      "fear": "Страх",
-      "kudos": "Почёт"
     },
     "balatro": {
       "wins": "Победы",
@@ -50,13 +37,6 @@
       "journal": "Дневник",
       "omamori": "Омамори",
       "endings": "Концовки"
-    },
-    "crash_bandicoot": {
-      "completion": "Прогресс",
-      "crystals": "Кристаллы",
-      "gems": "Самоцветы",
-      "relics": "Реликвии",
-      "lives": "Жизни"
     },
     "fran_bow": {
       "purse": "В сумочке"

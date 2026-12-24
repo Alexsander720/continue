@@ -6,24 +6,11 @@
       "church_quality": "Church",
       "happiness": "Happiness"
     },
-    "cyberpunk2077": {
-      "level": "Level",
-      "street_cred": "Street Cred",
-      "finished_quests": "Finished quests",
-      "play_seconds": "Play Time"
-    },
     "tekken_8": {
       "tekken_rank": "Rank",
       "tekken_power": "Tekken Power",
       "tekken_rating": "Wavu Glicko-2 rating",
       "tekken_matches": "Recent ranked winrate"
-    },
-    "hades2": {
-      "runs": "Runs",
-      "weapon": "Weapon",
-      "arcana": "Arcana",
-      "fear": "Fear",
-      "kudos": "Kudos"
     },
     "balatro": {
       "wins": "Wins",
@@ -50,13 +37,6 @@
       "journal": "Journal",
       "omamori": "Omamori",
       "endings": "Endings"
-    },
-    "crash_bandicoot": {
-      "completion": "Completion",
-      "crystals": "Crystals",
-      "gems": "Gems",
-      "relics": "Relics",
-      "lives": "Lives"
     },
     "fran_bow": {
       "purse": "In the purse"

@@ -165,9 +165,11 @@ function installDesktopPage() {
         if (!person) continue;
         const hasValue = person.value != null && person.value !== '';
         const item = element('span',group ? 'continue-desktop-ic' : 'continue-desktop-person');
-        if (group && hasValue) {
-          if (Number(person.total) > 0 && Number(person.done) >= Number(person.total)) item.classList.add('is-full');
-          else if (!Number(person.done)) item.classList.add('is-zero');
+        // A counter without a number is a picture of a thing that is found (bright) or still missing (dim).
+        const total = group ? Number(person.total) || 0 : 0;
+        if (group && (hasValue || total)) {
+          if (!Number(person.done)) item.classList.add('is-zero');
+          else if (hasValue && total && Number(person.done) >= total) item.classList.add('is-full');
         }
         if (person.alive === false) item.classList.add('is-dead');
         const img = imageNode('continue-desktop-ic-img',person.icon);
@@ -177,7 +179,8 @@ function installDesktopPage() {
         const counter = element('span','continue-desktop-ic-text',group && img ? (hasValue ? person.value : '') : full);
         if (counter.textContent) item.append(counter);
         if (person.name) {
-          const label = hasValue ? `${person.name} · ${person.value}` : person.name;
+          const count = hasValue ? person.value : total ? `${Number(person.done) || 0}/${total}` : '';
+          const label = count ? `${person.name} · ${count}` : person.name;
           if (group && img) {
             item.setAttribute('role','group');
             item.setAttribute('aria-label',label);

@@ -3199,8 +3199,10 @@ function GameHubPanel({ appid }) {
                   : (pp.ach_key && ach?.icons?.[pp.ach_key] ? ach.icons[pp.ach_key] : null);
                 const steamGray = !pp.icon && !!(pp.ach_key && ach?.icons?.[pp.ach_key]);
                 return h("div", { key: pp.key || pp.name,
-                    className: "gh-ic" + (pp.value ? (pp.total && pp.done >= pp.total ? " gh-ic-full" : !pp.done ? " gh-ic-zero" : "") : ""),
-                    title: pp.value ? pp.name + " " + pp.value : pp.name },
+                    // A counter without a number is a picture of a thing that is found (bright) or still missing (dim).
+                    className: "gh-ic" + (!pp.value && !pp.total ? "" : !pp.done ? " gh-ic-zero"
+                      : pp.value && pp.total && pp.done >= pp.total ? " gh-ic-full" : ""),
+                    title: [pp.name, pp.value || (pp.total ? (pp.done || 0) + "/" + pp.total : "")].filter(Boolean).join(" ") },
                   src ? h("img", { src, alt: pp.name, className: steamGray ? "gh-ic-steam-gray" : undefined }) : h("div", { className: "gh-ic-ph" }),
                   pp.value ? h("span", { className: "gh-ic-v" }, pp.value) : null);
               })))))

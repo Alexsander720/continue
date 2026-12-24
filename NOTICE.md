@@ -217,6 +217,29 @@ Games. The SHA-256 of the source file is recorded in `_source`; the generator is
 the icons are drawings of our own in the colours of the game. No affiliation is
 implied.
 
+## Crash Bandicoot N. Sane Trilogy names
+
+`plugin/py_modules/ddsaves/data/crash_bandicoot.json` contains the names of the levels
+and bosses of the three games and 38 hints of the loading screen in English, German
+and Spanish, together with what lies in each level and the times of the relics, taken
+from an installed copy. The generator is `games/crash_bandicoot/tables.py`, and
+`_source` names the files with their SHA-256. Crash Bandicoot and these texts belong to
+Activision Publishing, Inc. The other words of the card are our own. No dialog, real
+save or game artwork is redistributed; the icons are drawings of our own in the
+colours of the game. No affiliation is implied.
+
+## Cyberpunk 2077 names and objectives
+
+`plugin/py_modules/ddsaves/data/cyberpunk2077.json` contains texts of Cyberpunk 2077
+and Phantom Liberty in the seven languages of Continue?: the names of 128 places,
+the titles of 377 jobs, the short lines of their objectives and 27 words of the
+interface, together with the identifiers of the gigs and scanner hustles and the
+district each of them counts for. They come from an installed copy; the generator is
+`games/cyberpunk2077/tables.py`, and `_source` names the files with their SHA-256.
+Cyberpunk 2077 and its text belong to CD PROJEKT S.A. No dialog, real save or game
+artwork is redistributed; the icons are drawings of our own. No affiliation or
+endorsement by CD PROJEKT RED is implied.
+
 ## Hades and Hades II selected UI terms
 
 `plugin/py_modules/ddsaves/data/hades.json` contains names from Hades in its six
@@ -226,21 +249,20 @@ and 15 words of the interface, together with the identifiers and numbers a
 prophecy or a collection asks for. They come from the HelpText SJSON files and
 the Lua scripts that lie next to the game as plain text.
 
-`plugin/py_modules/ddsaves/data/hades2.json` contains 23 short region names,
-six Nocturnal Arm names, and four counter labels from Hades II HelpText SJSON
-files across all seven official Continue? languages (`en`, `ru`, `uk`, `de`,
-`es`, `pt-BR`, `zh-CN`), reproduced by `games/hades2/tables.py` with SHA-256
-source provenance and zero language fallbacks. Hades, Hades II, and these
-third-party strings belong to Supergiant Games and their respective rights
-holders; `games/hades/tables.py` and `games/hades2/tables.py` reproduce these
-minimal subsets from local installations.
+`plugin/py_modules/ddsaves/data/hades2.json` contains names from Hades II in the
+seven languages of Continue?: regions, weapons and their aspects, Arcana
+cards, incantations, trials and the things they cost, the 89 prophecies of the
+Fated List, for 22 of them what to do, the 21 lines of the page Past Deeds that
+say how a night ended, and 25 words of the interface, together with the
+identifiers, prices and numbers a prophecy, a Forget-Me-Not or a collection asks
+for. They come from the HelpText, ScreenText, ShellText and TraitText SJSON files
+and the Lua scripts that lie next to the game as plain text.
 
-All tables record exact relative source paths and SHA-256 identities under
-`_source.files`, and document any Ukrainian UI fallback to English under
-`_source.fallbacks` when a game lacks Ukrainian text.
-Selected fact labels also appear in `_labels.json` and `i18n/`. Runs, day and
-play-time labels are Continue? interface text. No game artwork or real save
-is redistributed. Icons are original geometric white silhouettes generated
-specifically for Continue?.
-These short strings identify save fields and places; no affiliation or
-endorsement by the game creators is implied.
+Hades, Hades II and these strings belong to Supergiant Games and their
+respective rights holders. `games/hades/tables.py` and `games/hades2/tables.py`
+make the two tables from an installed copy; both tables name their source files
+with SHA-256 under `_source.files`. Hades has no Ukrainian, so its names stay
+English there (`_source.fallbacks`). A few connecting words are our own. No game
+artwork or real save is redistributed; the icons are drawings of our own in the
+colours of the games. No affiliation or endorsement by the game creators is
+implied.

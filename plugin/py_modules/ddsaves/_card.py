@@ -27,17 +27,19 @@ class Facts:
         self.items.append(item)
         self.sources[field] = source or field
 
-    def counters(self, id, label, cells):
+    def counters(self, id, label, cells, *, source=None, numbers=True):
         """One row of small pictures with a number under each, the way the favors of God of War are shown.
 
         A cell is (key, name, done) or (key, name, done, total): the key finds the picture in
-        assets/game_icons/manifest.json, the name is what the tooltip and a screen reader say.
+        assets/game_icons/manifest.json, the name is what the tooltip and a screen reader say. A text in place of
+        `done` is shown as it is. With numbers=False there are only pictures: bright for a thing that is found
+        (1 of 1), dim for one that is still missing (0 of 1). `source` names one proven field for the whole row.
         """
         people = []
         for key, name, done, *rest in cells:
-            total = rest[0] if rest else None
-            people.append({"key": key, "name": name, "done": done, "total": total,
-                           "value": f"{num(done)}/{num(total)}" if total else num(done)})
-            self.sources[key] = key
+            total, text = rest[0] if rest else None, isinstance(done, str)
+            people.append({"key": key, "name": name, "done": 1 if text else done, "total": total,
+                           "value": "" if not numbers else done if text else f"{num(done)}/{num(total)}" if total else num(done)})
+            self.sources[key] = source or key
         if people:
             self.items.append({"id": id, "groups": [{"kind": "fav", "label": label, "people": people}]})

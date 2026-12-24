@@ -10,9 +10,9 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 | Balatro | 2379780 | Ante, blind and the score to beat; deck, stake, money, jokers, hands, wins, collection, challenges, joker stickers, deck stake wins | 25 |
 | Celeste | 504230 | Chapter, side and last checkpoint; strawberries of the chapter, deaths; strawberries, golden berries, cassettes and crystal hearts of every side out of all there are | 5 |
 | Clair Obscur: Expedition 33 | 1903340 | Place, act and objective; story stage, party levels, time in this save | 89 |
-| Crash Bandicoot N. Sane Trilogy | 731490 | Completion, crystals, gems, relics, lives | 5 |
+| Crash Bandicoot N. Sane Trilogy | 731490 | Last level or boss, which game of the trilogy, the game's hint while its gem or crystal is missing; completion, next boss, lives, best time and the time for the next relic; what is found on the last level; levels, crystals, gems, relics, keys and bosses "x of y", colored gems; how far the other two games are | 10 |
 | Cult of the Lamb | 1313140 | Day and the open quest; completion, Woolhaven, followers, play time, bishops, tarot cards, relics, follower forms, fleeces, doctrines, robes, lore | 6 |
-| Cyberpunk 2077 | 1091500 | Level, street cred, finished quests; the picture of the save | 9 |
+| Cyberpunk 2077 | 1091500 | Place, tracked job and its objective; level, Street Cred, main job, lifepath, attributes; gigs, assaults, reported crimes, organized crime and cyberpsychos "x of y"; gigs and scanner hustles of every district "x of y"; the picture of the save | 9 |
 | Dead Cells | 588650 | Biome of the run and the boss cells switched on; runs, wins, time and gold of the run, enemies killed, cells; runes, boss cells, biomes, weapons, skills, mutations and outfits "x of y" | 7 |
 | DEATH STRANDING DIRECTOR'S CUT | 1850570 | Place, delivery and task; order number and status, play time | 6 |
 | Dispatch | 2592160 | Episode, shifts, branch rating, dispatches, hacks | 5 |
@@ -21,7 +21,7 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 | God of War Ragnarök | 2322010 | Place and quest; Odin's ravens, favours by realm, Nornir chests, hacksilver, play time | 25 |
 | Graveyard Keeper 2 | 4358690 | Day, graveyard and church quality, happiness of the town. By [@Guacam-Ole](https://github.com/Guacam-Ole) | 8 |
 | Hades | 1145360 | How the last escape attempt ended, or the region and chamber of the one that lasts; the closest prophecy with its count or the reward that waits; weapon and aspect, escapes, best time, Heat, Cerberus petted; prophecies, codex, keepsakes, companions, weapons, aspects, Mirror of Night and river denizens "x of y"; seven resources | 7 |
-| Hades II | 1145350 | Region; runs, weapon, Arcana, Fear, Kudos | 7 |
+| Hades II | 1145350 | How the last night or trial ended, or the region and location of the one that lasts; your newest Forget-Me-Not with what is still missing for it, else a prophecy; weapon and aspect, victories and best times on both routes, Fear, Frinos petted; prophecies, incantations, Arcana, Grasp, weapons, aspects, keepsakes, familiars, bonds, Book of Shadows, fish and Chaos Trials "x of y"; eight resources | 7 |
 | Hogwarts Legacy (PC only) | 990080 | Place and tracked quest; level, house, Merlin Trials, collections, gold, Wiggenweld potions | 11 |
 | Hollow Knight | 367520 | Zone, the Steel Soul mode, where your Shade waits and with how much Geo; completion, masks, soul vessels, nail, Geo; Dreamers, bosses, warrior dreams, charms, grubs, journal, Colosseum, Pantheons, abilities, spells, nail arts and Essence "x of y" | 20 |
 | Horizon Forbidden West | 2420110 | Quest; Aloy's level, time in this save | 14 |

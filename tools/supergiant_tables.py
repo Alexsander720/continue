@@ -20,12 +20,30 @@ LANGUAGES = {"en": "en", "ru": "ru", "uk": "uk", "de": "de", "es": "es", "pt-br"
 ENTRY = re.compile(r'\{\s*Id\s*=\s*"([^"]*)"(.*?)\n\s*\}', re.S)
 FIELD = re.compile(r'^\s*(DisplayName|InheritFrom)\s*=\s*"((?:[^"\\]|\\.)*)"', re.M)
 WORD = re.compile(r"[^\W\d_]{2,}")
+ROMAN = re.compile(r"[IVX]+")
 SMALL = {"DE", "LA", "DEL", "DA", "DO", "OF"}
 
 
+def words(en, ru, uk, de, es, pt, zh) -> dict:
+    """Words of our own, where the game has none."""
+    return {"en": en, "ru": ru, "uk": uk, "de": de, "es": es, "pt-br": pt, "zh-cn": zh}
+
+
+def sentence(text: dict, noun: bool = False) -> dict:
+    """In the middle of a line: "Slain by..." -> "slain by..."; the "!" of a victory goes too. German nouns stay capital."""
+    said = {language: line.strip("!¡！") for language, line in text.items()}
+    return {language: line if noun and language == "de" else line[:1].lower() + line[1:] for language, line in said.items()}
+
+
 def calm(text: str) -> str:
-    """"Slain by the CHAMPIONS of ELYSIUM" is written "Slain by the Champions of Elysium"."""
-    return WORD.sub(lambda m: m[0].lower() if m[0] in SMALL else m[0].capitalize() if m[0].isupper() else m[0], text)
+    """"Slain by the CHAMPIONS of ELYSIUM" is written "Slain by the Champions of Elysium"; "Rank II" stays."""
+    def word(match):
+        said = match[0]
+        if said in SMALL:
+            return said.lower()
+        return said.capitalize() if said.isupper() and not ROMAN.fullmatch(said) else said
+
+    return WORD.sub(word, text)
 
 
 class Game:
@@ -73,6 +91,14 @@ class Game:
                 return found
         return None
 
+    def field(self, path: str):
+        """`RoomSetData.C.C_Boss01.SaveProfileLocationText` for a row that may have the field from its parents."""
+        value = lua_data.named(self.scripts, path)
+        if value is None:
+            table, key, field = path.rsplit(".", 2)
+            value = key if field == "Name" else self.inherited(self.table(table), key, field)
+        return value
+
     def raw(self, ident: str, language: str) -> str:
         """The text as it is written; a text that a language does not repeat is the English one."""
         for known in (self.texts[language], self.texts["en"]):
@@ -87,8 +113,7 @@ class Game:
         """Without the markup. `[Erebus]{$Path}` says how the name behind the path is written in this sentence."""
         def linked(match):
             ident = match[1].removeprefix("Keywords.")
-            value = lua_data.named(self.scripts, ident) if "." in ident else ident
-            return self.plain(self.raw(value, language), language)
+            return self.plain(self.raw(self.field(ident) if "." in ident else ident, language), language)
 
         text = re.sub(r"\[([^\]]*)\]\{\$[^}]*\}", r"\1", text)
         text = re.sub(r"\{\$([\w.]+)\}", linked, text)

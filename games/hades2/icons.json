@@ -1,22 +1,149 @@
 {
-  "runs": {
-    "subject": "a crescent moon framed by laurel leaves",
-    "reference": "night attempt emblem, geometric white silhouette"
+  "WeaponStaffSwing": {
+    "subject": "a silver staff that ends in a crescent moon with a violet orb",
+    "reference": "the Witch's Staff of the hammer menu"
   },
-  "weapon": {
-    "subject": "a nocturnal witch staff topped with a crescent blade",
-    "reference": "original geometric nocturnal arm silhouette; no copied artwork"
+  "WeaponDagger": {
+    "subject": "a straight dagger and a sickle side by side",
+    "reference": "the Sister Blades of the hammer menu"
   },
-  "arcana": {
-    "subject": "an ornate upright tarot card with a central star",
-    "reference": "original geometric arcana card silhouette"
+  "WeaponTorch": {
+    "subject": "two torches with jade flames",
+    "reference": "the Umbral Flames of the hammer menu"
+  },
+  "WeaponAxe": {
+    "subject": "a double axe with blades like crescent moons",
+    "reference": "the Moonstone Axe of the hammer menu"
+  },
+  "WeaponLob": {
+    "subject": "a silver skull with green eyes",
+    "reference": "the Argent Skull of the hammer menu"
+  },
+  "WeaponSuit": {
+    "subject": "a black chest plate with claws and an amber core",
+    "reference": "the Black Coat of the hammer menu"
+  },
+  "run_weapon": {
+    "subject": "the double axe, for a weapon without a picture of its own",
+    "reference": "the Moonstone Axe of the hammer menu"
+  },
+  "hit_points": {
+    "subject": "a red heart",
+    "reference": "the health symbol of the game"
+  },
+  "magick": {
+    "subject": "a dark blue medallion with a cyan star",
+    "reference": "the Magick symbol of the game"
+  },
+  "crowns": {
+    "subject": "three gold coins",
+    "reference": "the Gold Crowns of the game"
+  },
+  "last_stands": {
+    "subject": "a black medallion with a golden infinity sign",
+    "reference": "the symbol of a returning Death Defiance"
   },
   "fear": {
-    "subject": "a horned skull wreathed in sharp flames",
-    "reference": "original geometric oath of the unseen flame-skull silhouette"
+    "subject": "a violet skull with a crescent on its forehead",
+    "reference": "the Fear symbol of the Oath of the Unseen"
+  },
+  "petted": {
+    "subject": "a happy green frog",
+    "reference": "Frinos in the menu of the familiars"
+  },
+  "underworld": {
+    "subject": "a dark temple front with jade drops",
+    "reference": "the Underworld symbol of the page Past Deeds"
+  },
+  "surface": {
+    "subject": "a snow peak in front of a golden sun",
+    "reference": "the Surface symbol of the page Past Deeds"
+  },
+  "best_underworld": {
+    "subject": "an hourglass with jade sand"
+  },
+  "best_surface": {
+    "subject": "an hourglass with amber sand"
+  },
+  "night": {
+    "subject": "a silver crescent moon with two stars"
+  },
+  "prophecies": {
+    "subject": "a scroll with a red seal",
+    "reference": "the log of the inventory"
+  },
+  "incantations": {
+    "subject": "a cauldron with a jade brew",
+    "reference": "the cauldron symbol of the game"
+  },
+  "arcana": {
+    "subject": "a tarot card with a moon",
+    "reference": "the Altar of Ashes in the menu of decorations"
+  },
+  "grasp": {
+    "subject": "an open jade hand in a dark medallion",
+    "reference": "the Grasp symbol of the Arcana"
+  },
+  "arms": {
+    "subject": "an axe and a dagger crossed"
+  },
+  "aspects": {
+    "subject": "an anvil with a pale blue moon",
+    "reference": "the symbol of a new aspect in the cauldron menu"
+  },
+  "keepsakes": {
+    "subject": "a violet gift box with a jade ribbon",
+    "reference": "the gifts of the inventory"
+  },
+  "familiars": {
+    "subject": "the head of a cat with green eyes",
+    "reference": "Toula in the menu of the familiars"
+  },
+  "bonds": {
+    "subject": "a red heart with a silver infinity sign",
+    "reference": "the forged bond of the Book of Shadows"
+  },
+  "codex": {
+    "subject": "a violet book with a silver moon"
+  },
+  "fish": {
+    "subject": "a leaping orange fish",
+    "reference": "the fish of the inventory"
+  },
+  "trials": {
+    "subject": "a pink crystal in a ring of golden stones",
+    "reference": "the Pitch-Black Stone in the menu of decorations"
+  },
+  "bones": {
+    "subject": "violet bones knotted together",
+    "reference": "the Bones of the game"
+  },
+  "ashes": {
+    "subject": "a curl of pale ash",
+    "reference": "the Ashes of the game"
+  },
+  "psyche": {
+    "subject": "a drop of jade fire",
+    "reference": "the Psyche of the game"
+  },
+  "moon_dust": {
+    "subject": "a small bottle of pale blue dust",
+    "reference": "the Moon Dust of the game"
+  },
+  "nightmare": {
+    "subject": "a violet crystal with a skull in it",
+    "reference": "the Nightmare of the game"
+  },
+  "nectar": {
+    "subject": "a round bottle of amber nectar",
+    "reference": "the Nectar of the game"
+  },
+  "ambrosia": {
+    "subject": "a crystal decanter of golden ambrosia",
+    "reference": "the Ambrosia of the game"
   },
   "kudos": {
-    "subject": "a faceted emblem badge crowned by a small star",
-    "reference": "original geometric prestige emblem silhouette"
+    "subject": "a silver ribbon with a jade band",
+    "reference": "the Kudos of the game"
   }
 }

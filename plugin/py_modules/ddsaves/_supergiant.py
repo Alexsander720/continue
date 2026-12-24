@@ -17,7 +17,7 @@ import re
 import struct
 
 from ddsaves import _lz4
-from ddsaves._common import is_unsafe_path, proton_user
+from ddsaves._common import is_unsafe_path, num, proton_user, select
 from ddsaves._engines import SaveFormatError, _open_regular, bounded_read_bytes
 
 MAX_FILE = 32 * 1024 * 1024
@@ -170,8 +170,19 @@ def reach(state, path: str):
     return state
 
 
+def part(state, path: str) -> dict:
+    """A table of the state; an empty one when the save has none there."""
+    found = reach(state, path)
+    return found if isinstance(found, dict) else {}
+
+
 def number(value):
     return value if isinstance(value, (int, float)) and not isinstance(value, bool) else 0
+
+
+def minutes(seconds) -> str:
+    """The time of a run as the games write it: 18:24."""
+    return f"{int(seconds) // 60}:{int(seconds) % 60:02d}"
 
 
 def _steps(state, need):
@@ -207,7 +218,8 @@ def prophecies(state, known):
     """The list of the Fates: how many came true, and what to look at next.
 
     Next is ("reward", name) when a prophecy came true and its reward was not taken, else ("closest", name, done, all)
-    of the one with the largest part done, or ("open", name) when nothing is done for any of them.
+    of the one with the largest part done, or ("open", name) when nothing is done for any of them. Instead of the name,
+    "what" says what to do for a prophecy of one step, where the game has words for it.
     """
     said = reach(state, "GameState.QuestStatus")
     said = said if isinstance(said, dict) else {}
@@ -220,10 +232,21 @@ def prophecies(state, known):
                 reward = ("reward", row["name"])
         elif "Unlocked" in status:
             done, whole = fulfilment(state, row["needs"])
-            first = first or ("open", row["name"])
+            first = first or ("open", row.get("what") or row["name"])
             if done and (closest is None or done / whole > closest[2] / closest[3]):
                 closest = ("closest", row["name"], done, whole)
     return fulfilled, reward or closest or first
+
+
+def prophecy(word, following):
+    """The line of the card for that: "Closest prophecy: The Queen's Bouquet, 3 / 5"."""
+    if not following:
+        return None
+    kind, name, *steps = following
+    line = select(word[kind]).format(name=select(name))
+    if not steps or steps[1] == 1:
+        return line
+    return select(word["steps"]).format(line=line, done=num(steps[0]), all=num(steps[1]))
 
 
 def load(path, version: int, counters: int, wanted) -> dict:

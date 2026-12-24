@@ -27,7 +27,9 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 MODULES = ROOT / "plugin" / "py_modules"
-sys.path[:0] = [str(MODULES)]
+sys.path[:0] = [str(MODULES), str(ROOT / "tests")]
+
+import supergiant_saves  # noqa: E402
 
 LANGUAGES = ("en", "ru", "uk", "de", "es", "pt-br", "zh-cn")
 NON_CYRILLIC = ("en", "de", "es", "pt-br", "zh-cn")
@@ -138,10 +140,14 @@ class LabelsParity(unittest.TestCase):
         fixtures = [
             (dead_cells, 'user_0.dat', base64.b64decode('3q3OEQHwUpvBenT0iyAdVtULGsyTISl5NTU1NTU1NTU1NTU1NTU1NTU1NTU1MjAyNi0wNi0xNkUBAAB4nO1S3UocMRQ+mclknHG0YPGq0EcoiE/QXbVKXRDHgvQuOzmswfwsSXaLd7nU2vbZfBnvS6JWoeITbC4C5zvnfF/Ol/OxAKCH5z2pvnl0kM9msFZ9+sI17vHAgSRsO2NHAfUEA59ww2fooEiprX+pE2dnDr2HMuFtYuwDDx5ojkfSakwAVCnuJtb48FACLCvHfQIQr98DELo1td6fLgx+HoJc8oCikY/y7eKJmRL26svYs3i8yXSt5tIc4xJVO+Maz6TGnmlr8IrSgsSfqajckC+meDdHp7lBExK5Lxv2/6QNjbe5s06dR6JZGGWHSxQlLeOvlGGVWxi/ma6x1XOFAUU3oFJ+nzuDop4mV3yjH8zwjBDSsGevGvbSp/g7q5VSrDnkw0USIvHPE1hfSqUyRkhRlO1IIYqxk4GU7TEXAt1XvGpHj8bu0I7EewJQVN2Jk96aPnAXuoLV362eSoyuBthdbchqQ4q3NqRe7/EHuv7CugB3t3vx4APkD02f/BcEJjyM'), 7),
             (celeste, '0.celeste', b'<SaveData><TotalStrawberries>7</TotalStrawberries><TotalDeaths>407</TotalDeaths><Time>70622590000</Time><LastArea ID="3" Mode="Normal"/></SaveData>', 2),
-            (cyberpunk2077, 'metadata.9.json', b'{"Data":{"metadata":{"level":20,"streetCred":35,"finishedQuests":"a b c","playTime":73030}}}', 3),
+            (cyberpunk2077, 'metadata.9.json', b'{"Data":{"metadata":{"level":20,"streetCred":35,"finishedQuests":"q001 sts_wat_kab_02","playTime":73030,'
+                                               b'"lifePath":"Nomad","mainQuest":"LocKey#9860","cool":4}}}', 7),
             (balatro, 'profile.jkr', b'return {career_stats={c_wins=5,c_rounds=120},high_scores={furthest_ante={amt=10}}}', 3),
             (ghost_of_tsushima, 'auto.sav', _got_sample, 4),
-            (hades2, 'Profile1.sav', b'SGB1\x00\x00\x00\x00\x12\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\r\x00\x00\x00Location_Home\x0f\x00\x00\x00\x00\x00\x00\x00\x02\x00\x00\x00\x1a\x00\x00\x00)\x07\x00\x00\x00\x00\x01\x00\x00\x00\t\x00\x00\x00WeaponAxe', 5),
+            (hades2, 'Profile1.sav', supergiant_saves.save(18, 'Location_Home', (15, 0, 2, 26, 1833), {
+                'GameState': {'ClearedUnderworldRunsCache': 9, 'FastestUnderworldClearTimeCache': 1018.6, 'FrogPetRunCount': 3,
+                              'Resources': {'MetaCurrency': 613}, 'FishCaught': {'FishFCommon': 3}},
+                'CurrentRun': {'Hero': {'IsDead': True}, 'WeaponsCache': {'WeaponAxe': 5}}}), 7),
             (death_stranding_dc, 'checkpoint.dat', b'209\x00\x00\x00\x00\x0024\x00\x00\x00\x00\x00\x0016\x00\x00\x00\x00\x00\x00[Slot]\nTitle=Order%20in%20Progress%3A%20No.%205%20%22Rare%20Metals%22%20-%2010%3A29%3A56\nSubTitle=DEATH%20STRANDING%20DIRECTOR%27S%20CUT%20-%20Checkpoint\nDetail=Head%20West!\nModificationTime=63790724771000000\n\x89PNG\r\n\x1a\n' + b'\x00' * 32, 3),
         ]
         with tempfile.TemporaryDirectory() as temporary:

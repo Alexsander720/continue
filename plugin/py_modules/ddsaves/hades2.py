@@ -1,191 +1,158 @@
-"""Hades II: bounded SGB1 v18 header only; never decompress the Lua payload.
+"""Hades II: where Melinoë is, how the last night went, what is pinned, and what the Crossroads have collected.
 
-Public sequential evidence across seven stages of one playthrough: games/hades2/proof.md.
+ddsaves/_supergiant.py reads the save, which is the state of the game itself. The names and the rules come from the
+scripts and texts of the game through games/hades2/tables.py. Evidence: games/hades2/proof.md.
 """
-import os
-from pathlib import Path
-import re
-import struct
+from math import ceil
 
-from ddsaves._common import LANGUAGES, empty, finish, is_unsafe_path, labels, lang, num, proton_user, table
-from ddsaves._engines import _open_regular
+from ddsaves import _supergiant
+from ddsaves._card import Facts, num
+from ddsaves._common import empty, finish, select, table, ui
+from ddsaves._engines import SaveFormatError
+from ddsaves._supergiant import minutes, number, part, reach
 
 APPID = 1145350
-MAX_HEADER = 16384
-_PROFILE = re.compile(r"Profile[0-9]+(?:_Temp)?\.sav\Z")
-_NUMERIC_FIELDS = ("runs", "arcana", "fear", "kudos")
-_WEAPON_PREFIXES = (
-    ("WeaponStaff", "Staff"),
-    ("WeaponDagger", "Dagger"),
-    ("WeaponTorch", "Torch"),
-    ("WeaponAxe", "Axe"),
-    ("WeaponLob", "Lob"),
-    ("WeaponSuit", "Suit"),
-)
+VERSION = 18
+WANTED = ("GameState", "CurrentRun")
+TRIAL_WON, TRIAL_LOST, DREAMS = 5, 6, (9, 10)      # RunResultData of the game
+VICTORIES = (1, 3, 7, 8, 9)
+NO_RECORD = 999999
+COLLECTED = ("prophecies", "incantations", "arcana", "grasp", "arms", "aspects", "keepsakes", "familiars", "bonds", "codex",
+             "fish", "trials")
+ROUTES = {"underworld": ("GameState.ClearedUnderworldRunsCache", "GameState.FastestUnderworldClearTimeCache"),
+          "surface": ("GameState.ClearedSurfaceRunsCache", "GameState.FastestSurfaceClearTimeCache")}
+_NONMONOTONIC = {
+    **dict.fromkeys(("best_underworld", "best_surface"), "a record: a better one is shorter"),
+    "fear": "the Oath of the Unseen is set anew for every night",
+    **dict.fromkeys(("bones", "ashes", "psyche", "moon_dust", "nightmare", "nectar", "ambrosia", "kudos"),
+                    "is spent at the Crossroads"),
+    **dict.fromkeys(("hit_points", "magick", "crowns", "last_stands", "chamber"), "belongs to one night"),
+}
 
 
-def _unsafe(path):
-    return is_unsafe_path(path)
-
-
-def _folders():
-    homes = [Path(os.environ["USERPROFILE"])] if os.environ.get("USERPROFILE") else []
-    homes.extend(proton_user(APPID))
-    for home in homes:
-        base = home / "Saved Games/Hades II"
-        yield base
-        yield base / "Saves"
-
-
-def _header_timestamp(path: Path) -> int:
-    try:
-        with _open_regular(path) as descriptor:
-            prefix = os.read(descriptor, 24)
-        if len(prefix) == 24 and prefix[:4] == b"SGB1" and struct.unpack_from("<I", prefix, 8)[0] == 18:
-            return struct.unpack_from("<Q", prefix, 12)[0]
-    except OSError:
-        return -1
-    return 0
-
-
-def find(path_or_dir=None):
-    if path_or_dir is not None:
-        p = Path(path_or_dir)
-        if _unsafe(p):
-            return None
-        if p.is_file():
-            return p if p.suffix == ".sav" else None
-        folders = (p, p / "Saves")
+def _night(names, run, nights, home):
+    """"Night 87: failed in Elysium", the way the page of past deeds says it; on the way "Night 88, location 9"."""
+    word, result = names["word"], run.get("RunResult")
+    night = select(word["night"]).format(n=num(nights + 1))
+    if run.get("ActiveBounty") in names["names"]:
+        night = select(word["of_trial"]).format(night=night, trial=select(names["names"][run["ActiveBounty"]]))
+    if result is None:
+        chamber = select(word["chamber"]).format(n=num(number(run.get("RunDepthCache"))))
+        return night if home else select(word["run_place"]).format(night=night, chamber=chamber)
+    if result in (TRIAL_WON, TRIAL_LOST):
+        said = word["trial_cleared" if result == TRIAL_WON else "trial_failed"]
+    elif result in VICTORIES:
+        said = word["cleared"]
     else:
-        folders = _folders()
-    candidates = []
-    for folder in folders:
-        if _unsafe(folder) or not folder.is_dir():
-            continue
-        for count, p in enumerate(folder.iterdir()):
-            if count >= 4096:
-                raise ValueError("directory entry bound")
-            if _PROFILE.fullmatch(p.name) and not _unsafe(p) and p.is_file():
-                try:
-                    st = p.stat()
-                except OSError:
-                    continue
-                if st.st_size <= 64 * 1024 * 1024:
-                    candidates.append((p, _header_timestamp(p), st.st_mtime))
-    if not candidates:
-        return None
-    candidates.sort(key=lambda item: (item[1], item[2], item[0].name.endswith("_Temp.sav")))
-    return candidates[-1][0]
+        ident = next((ident for ident, rooms in names["rooms"].items() if run.get("EndingRoomName") in rooms), None)
+        dream = names["results"].get(f"{ident}_Dream") if result in DREAMS else None
+        said = dream or names["results"].get(ident) or word["trial_failed"]
+    return select(word["run_result"]).format(night=night, result=select(said))
 
 
-def _weapon_from_keys(keys):
-    for key in keys:
-        if key in ("WeaponBlink", "WeaponSprint", "WeaponCast"):
-            continue
-        for prefix, weapon_id in _WEAPON_PREFIXES:
-            if key == prefix or key.startswith(prefix):
-                return weapon_id
+def _pin(names, state):
+    """The newest Forget-Me-Not, the first on the page of the game, and what is still missing for it."""
+    word, pins, have = names["word"], part(state, "GameState.StoreItemPins"), part(state, "GameState.Resources")
+    for place in sorted(pins, key=number, reverse=True):
+        pin = names["pins"].get(reach(pins[place], "Name"))      # boons can be pinned too, but have no price
+        if pin:
+            ident, rank, cost = pin
+            name = select(names["names"][ident])
+            if rank:
+                name = select(word["ranked"]).format(name=name, rank=select(names["ranks"][str(rank)]))
+            missing = [(thing, count) for thing, count in cost.items() if number(have.get(thing)) < count]
+            line = select(word["pin" if missing else "pin_ready"]).format(name=name)
+            for thing, count in missing:
+                line = select(word["needs"]).format(line=line, name=select(names["names"][thing]),
+                                                    done=num(int(number(have.get(thing)))), all=num(count))
+            return line
     return None
 
 
-def _header(raw):
-    if len(raw) < 24 or raw[:4] != b"SGB1" or struct.unpack_from("<I", raw, 8)[0] != 18:
-        raise ValueError("unsupported SGB1 v18 header")
-    loc_size = struct.unpack_from("<I", raw, 20)[0]
-    end = 24 + loc_size
-    if not 0 < loc_size <= 256 or len(raw) < end + 26:
-        raise ValueError("truncated or oversized header")
-    location = raw[24:end].decode("utf-8")
-    runs, _unused_meta, fear, arcana, kudos, god, hell = struct.unpack_from("<IIIIIBB", raw, end)
-    if god not in (0, 1) or hell not in (0, 1):
-        raise ValueError("invalid mode flags")
-    key_count = struct.unpack_from("<I", raw, end + 22)[0]
-    if key_count > 512:
-        raise ValueError("excessive header keys")
-    pos = end + 26
-    keys = []
-    for _ in range(key_count):
-        if pos + 4 > len(raw):
-            raise ValueError("truncated key length")
-        key_len = struct.unpack_from("<I", raw, pos)[0]
-        pos += 4
-        if key_len > 256 or pos + key_len > len(raw):
-            raise ValueError("truncated or oversized key")
-        keys.append(raw[pos:pos + key_len].decode("utf-8"))
-        pos += key_len
-    progress = {
-        "runs": runs,
-        "arcana": arcana,
-        "fear": fear,
-        "kudos": kudos,
-    }
-    weapon_id = _weapon_from_keys(keys)
-    if weapon_id is not None:
-        progress["weapon_id"] = weapon_id
-    return location, weapon_id, progress
+def _most(hero, kind):
+    """The right number of a bar: without what a boon holds in reserve, the way the game shows it."""
+    return max(ceil(number(hero.get("Max" + kind)) - sum(map(number, part(hero, f"Reserve{kind}Sources").values()))), 0)
 
 
-def _empty(reason):
-    out = empty(reason)
-    out.update(proven=[], fact_sources={}, field_sources={})
-    return out
+def _weapon(names, run, over):
+    """(the weapon of the night, its aspect or None). The game writes the caches down when a night ends."""
+    used = part(run, "WeaponsCache" if over else "Hero.Weapons")
+    traits = part(run, "TraitCache") if over else {
+        trait.get("Name") for trait in part(run, "Hero.Traits").values() if isinstance(trait, dict)}
+    weapon = next((weapon for weapon in names["free_aspects"] if used.get(weapon)), None)
+    return weapon, next((aspect for aspect in names["collections"]["aspects"][1] if aspect in traits), None)
 
 
-def read(path_or_dir=None, *, language=None):
+def _collected(names, state):
+    """How many things of each list the save has, asked the way the game asks."""
+    counted = {}
+    for kind, (where, things, *field) in names["collections"].items():
+        there = part(state, where)
+        counted[kind] = sum(bool(reach(there.get(thing), field[0]) if field else there.get(thing)) for thing in things)
+    return {**counted, "codex": number(reach(state, "GameState.CodexEntriesUnlockedCache")),
+            "grasp": number(reach(state, "GameState.MaxMetaUpgradeCostCache"))}
+
+
+def _card(save, path):
+    names, state = table("hades2"), save["state"]
+    word, run, facts = names["word"], part(state, "CurrentRun"), Facts()
+    nights, _, fear, *_ = save["counters"]
+    place = names["places"].get(save["location"])
+    progress = {"night": nights + 1, "fear": fear}
+    chapter = objective = None
+    if run:
+        hero = part(run, "Hero")
+        home = bool(hero.get("IsDead"))
+        fulfilled, following = _supergiant.prophecies(state, names["prophecies"])
+        chapter, objective = _night(names, run, nights, home), _pin(names, state) or _supergiant.prophecy(word, following)
+        progress.update(prophecies=fulfilled, **_collected(names, state), petted=number(reach(state, "GameState.FrogPetRunCount")),
+                        **{key: int(number(reach(state, f"GameState.Resources.{kind}"))) for key, kind in names["resources"].items()})
+        for route, (won, record) in ROUTES.items():
+            seconds = number(reach(state, record))
+            progress.update({route: number(reach(state, won)), f"best_{route}": round(seconds, 1) if seconds < NO_RECORD else 0})
+        if not home:
+            progress.update(chamber=number(run.get("RunDepthCache")), hit_points=ceil(number(hero.get("Health"))),
+                            magick=int(number(hero.get("Mana"))), crowns=int(number(reach(state, "GameState.Resources.Money"))),
+                            last_stands=len(part(hero, "LastStands")))
+            facts.sfact("hit_points", "heart", ui("health"), f"{num(progress['hit_points'])} / {num(_most(hero, 'Health'))}")
+            facts.sfact("magick", "potion", select(word["magick"]), f"{num(progress['magick'])} / {num(_most(hero, 'Mana'))}")
+            for field, icon in (("crowns", "coins"), ("last_stands", "shield")):
+                if progress[field]:
+                    facts.sfact(field, icon, select(word[field]), num(progress[field]))
+        weapon, aspect = _weapon(names, run, home)
+        if weapon:
+            progress["run_weapon"] = aspect or weapon
+            facts.sfact("run_weapon", "sword", select(names["names"][weapon] if aspect else word["weapon"]),
+                        select(names["names"][aspect or weapon]), picture=weapon)
+        for route in ROUTES:
+            if progress[f"best_{route}"]:
+                facts.sfact(f"best_{route}", "clock", select(word["of_route"]).format(word=select(word["record"]), route=select(word[route])),
+                            minutes(progress[f"best_{route}"]))
+    else:
+        facts.sfact("night", "moon", select(word["night"]).format(n="").strip(), num(nights + 1))
+    for field, icon in (("fear", "zap"), ("petted", "beast")):
+        if progress.get(field):
+            facts.sfact(field, icon, select(word[field]), num(progress[field]))
+    if run:
+        for group, cells in (("victories", ROUTES), ("collected", COLLECTED), ("resources", names["resources"])):
+            facts.counters(group, select(word[group]),
+                           [(key, select(names["names"][cells[key]] if group == "resources" else word[key]), progress[key],
+                             names["total"].get(key)) for key in cells if progress[key]])
+    proven = [key for key, value in (("place", place), ("chapter", chapter), ("objective", objective)) if value] + list(progress)
+    if run:
+        progress.update({f"{kind}_total": names["total"][kind] for kind in COLLECTED})
+    if objective:
+        progress["objective_desc"] = objective
+    return finish({"place": select(place) if place else None, "chapter": chapter, "objective": objective, "progress": progress,
+                   "facts": facts.items, "fact_sources": facts.sources, "proven": proven, "unproven": [],
+                   "nonmonotonic": {key: reason for key, reason in _NONMONOTONIC.items() if key in proven}}, path)
+
+
+def read(path_or_dir=None):
     try:
-        path = find(path_or_dir)
+        path = _supergiant.find(path_or_dir, APPID, "Hades II", VERSION)
         if path is None:
-            return _empty("hades2: save not found")
-        with _open_regular(path) as descriptor:
-            raw = os.read(descriptor, MAX_HEADER)
-        location, weapon_id, progress = _header(raw)
-        source = table("hades2")
-        code = lang() if language is None else (language if language in LANGUAGES else "en")
-        place = source["locations"].get(location, {}).get(code)
-        weapon_name = source["weapons"].get(weapon_id, {}).get(code) if weapon_id else None
-        names = {**labels()["labels"], **source["labels"]}
-        facts = [{"id": "runs", "icon": "runs", "label": names["runs"][code], "value": str(progress["runs"])}]
-        fact_sources = {"runs": "runs"}
-        proven = []
-        unproven = ["god_mode", "hell_mode"]
-        if place is not None:
-            proven.append("place")
-        else:
-            unproven.append("place")
-        proven.append("runs")
-        if weapon_name is not None:
-            facts.append({"id": "weapon", "icon": "weapon", "label": names["weapon"][code], "value": weapon_name})
-            fact_sources["weapon"] = "weapon_id"
-            proven.append("weapon_id")
-        else:
-            unproven.append("weapon_id")
-        for key in ("arcana", "fear", "kudos"):
-            val_str = num(progress[key], code) if key == "kudos" else str(progress[key])
-            facts.append({"id": key, "icon": key, "label": names[key][code], "value": val_str})
-            fact_sources[key] = key
-            proven.append(key)
-        field_sources = {
-            "place": "/".join(("SGB1", "v18", "location")),
-            "runs": "/".join(("SGB1", "v18", "runs")),
-            "weapon_id": "/".join(("SGB1", "v18", "equipped_weapon_key")),
-            "arcana": "/".join(("SGB1", "v18", "active_grasp")),
-            "fear": "/".join(("SGB1", "v18", "active_shrine_points")),
-            "kudos": "/".join(("SGB1", "v18", "lifetime_cosmetics_points")),
-        }
-        out = _empty("")
-        out.update(
-            place=place,
-            progress=progress,
-            facts=facts,
-            proven=proven,
-            unproven=unproven,
-            fact_sources=fact_sources,
-            field_sources=field_sources,
-            nonmonotonic={
-                "fear": "active Oath of the Unseen vows; changes per night",
-                "arcana": "active Altar of Ashes grasp allocation; may decrease when cards are unequipped",
-            },
-        )
-        return finish(out, path)
-    except (OSError, ValueError, TypeError, KeyError, OverflowError, RecursionError, struct.error):
-        return _empty("hades2: unreadable header")
+            return empty("hades2: save not found")
+        return _card(_supergiant.load(path, VERSION, 5, WANTED), path)
+    except (OSError, ValueError, TypeError, KeyError, SaveFormatError):
+        return empty("hades2: unreadable save")

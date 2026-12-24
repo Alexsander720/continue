@@ -768,6 +768,26 @@ def test_reader_achievement_count_does_not_repeat_steam(browser):
         page.close()
 
 
+def test_found_and_missing_things_need_no_numbers(browser):
+    gems = [{"key": "gem_blue", "name": "Blue Gem", "value": "", "done": 1, "total": 1, "icon": "gem"},
+            {"key": "gem_red", "name": "Red Gem", "value": "", "done": 0, "total": 1, "icon": "gem"}]
+    counts = [{"key": "gems", "name": "Gems", "value": "42/42", "done": 42, "total": 42, "icon": "gem"},
+              {"key": "relics", "name": "Relics", "value": "3/27", "done": 3, "total": 27, "icon": "gem"}]
+    card = {**CARD, "media": {}, "facts": [{"id": "colored", "groups": [{"kind": "fav", "label": "Colored Gems", "people": gems}]},
+                                           {"id": "collected", "groups": [{"kind": "fav", "label": "Found", "people": counts}]}]}
+    page = mount(browser, card)
+    page.wait_for_selector(".continue-desktop-ic")
+    assert page.locator(".continue-desktop-ic").evaluate_all(
+        "all => all.map(e => ['is-zero', 'is-full'].filter(c => e.classList.contains(c)).join())") == ["", "is-zero", "is-full", ""]
+    page.close()
+    bp = mount(browser, card, desktop=False, gamepad=True)
+    bp.evaluate("window.__dt.bp()")
+    bp.wait_for_selector(".gh-ic")
+    assert bp.locator(".gh-ic").evaluate_all("all => all.map(e => [e.className, e.title])") == [
+        ["gh-ic", "Blue Gem 1/1"], ["gh-ic gh-ic-zero", "Red Gem 0/1"], ["gh-ic gh-ic-full", "Gems 42/42"], ["gh-ic", "Relics 3/27"]]
+    bp.close()
+
+
 def test_a_finished_counter_stands_out_on_both_pages(browser):
     facts = [{'id': 'totems', 'icon': 'flag', 'label': 'Totems', 'value': '29 / 36'},
              {'id': 'butterflies', 'icon': 'leaf', 'label': 'Butterfly effects', 'value': '22 / 22', 'full': True}]

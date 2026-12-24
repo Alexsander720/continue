@@ -31,5 +31,54 @@
         "ALCHEMYXSAVE_8.sav": "804376c9cdf9869578a17dc64d55ac9dc9bc1a7e67e6f7c020d1d18bb0b4ea69"
       }
     }
+  ],
+  "proven_by_code": {
+    "chapter": "the name of the game a slot belongs to: slots 0-3, 4-7 and 8-11 are the three games, and the path of the last level names its game",
+    "part": "the number of that game",
+    "place": "the level named by previous_level_name of the load screen; a new slot has none",
+    "colored_gems": "the bits of EZoneCollectibleType in the masks of the levels; the five stages end before the first colored gem, both other players have all of them",
+    "relics_sapphire": "sapphire_count of the load screen, equal to the levels whose session holds relic 1",
+    "relics_platinum": "platinum_count of the load screen, equal to the levels whose session holds relic 3: 1, 17 and 2 in the cross checks"
+  },
+  "cross_checks": [
+    {
+      "path": "stages/crosscheck_832007",
+      "sha256": {
+        "ALCHEMYXSAVE_0.sav": "7013c538a703e11d96f34c0ad66b49fd26c91728ebd42075d72cf36877a0a50f",
+        "ALCHEMYXSAVE_1.sav": "155a1a17ed5d47008040d3a733dd5e1ed7a71120e3f06555db22039ce268f224",
+        "ALCHEMYXSAVE_5.sav": "1248f3754a09d926a16781e268e39cd0142db05c27eb9c5e4c05498ca20cb6bb",
+        "ALCHEMYXSAVE_8.sav": "c84b4c8cf80de68501be1df9bf540c0862d226b87f90294bf6c0be4a02a63ea7",
+        "ALCHEMYXSAVE_9.sav": "3a37aee47135b3aa8683613a65ea56b3c2d132e6b893c0f194c0ffa6a12c5dc2"
+      },
+      "note": "another player with slots of all three games; the newest one is Warped at 108%"
+    },
+    {
+      "path": "stages/crosscheck_832007_crash1",
+      "sha256": {
+        "ALCHEMYXSAVE_1.sav": "155a1a17ed5d47008040d3a733dd5e1ed7a71120e3f06555db22039ce268f224"
+      },
+      "note": "the same player, only the first game at 102%"
+    },
+    {
+      "path": "stages/crosscheck_832007_crash2",
+      "sha256": {
+        "ALCHEMYXSAVE_5.sav": "1248f3754a09d926a16781e268e39cd0142db05c27eb9c5e4c05498ca20cb6bb"
+      },
+      "note": "the same player, only the second game at 100%"
+    },
+    {
+      "path": "stages/crosscheck_831716_crash3",
+      "sha256": {
+        "ALCHEMYXSAVE_11.sav": "bc107ad36e6e3913578da4d5a8d5605f73dc37451f7a2542837e3e421ea3b722"
+      },
+      "note": "a third player, Warped at 75%: one gem and most relics are missing"
+    },
+    {
+      "path": "stages/crosscheck_831716_start",
+      "sha256": {
+        "ALCHEMYXSAVE_10.sav": "42dc8892e93b484ecce18a92dbdd4e63e2710ffb5c3efe03db7bbc3ae59c6f76"
+      },
+      "note": "the same player, a new game of Warped at 10%"
+    }
   ]
 }

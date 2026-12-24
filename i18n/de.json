@@ -1,11 +1,5 @@
 {
   "facts": {
-    "cyberpunk2077": {
-      "level": "Stufe",
-      "street_cred": "Street Cred",
-      "finished_quests": "Abgeschlossene Quests",
-      "play_seconds": "Spielzeit"
-    },
     "tekken_8": {
       "tekken_rank": "Rang",
       "tekken_power": "Tekken-Stärke",
@@ -17,13 +11,6 @@
       "graveyard_quality": "Friedhof",
       "church_quality": "Kirche",
       "happiness": "Zufriedenheit"
-    },
-    "hades2": {
-      "runs": "Versuche",
-      "weapon": "Waffe",
-      "arcana": "Arkana",
-      "fear": "Furcht",
-      "kudos": "Kudos"
     },
     "balatro": {
       "wins": "Siege",
@@ -50,13 +37,6 @@
       "journal": "Tagebuch",
       "omamori": "Omamori",
       "endings": "Enden"
-    },
-    "crash_bandicoot": {
-      "completion": "Fortschritt",
-      "crystals": "Kristalle",
-      "gems": "Edelsteine",
-      "relics": "Relikte",
-      "lives": "Leben"
     },
     "fran_bow": {
       "purse": "Im Geldbeutel"

@@ -44,7 +44,7 @@ def test_decorative_games_deliver_identical_static_vectors_on_pc_deck_and_owner(
             # SILENT HILL f graduated in v0.2.0 with 5 authored icons
             assert {'story_chapter', 'documents', 'journal', 'omamori', 'endings'} <= set(result['icons'])
         elif app == '731490':
-            # Crash Bandicoot N. Sane Trilogy graduated in v0.2.0 with 5 authored icons
+            # Crash Bandicoot N. Sane Trilogy: these five were there first, the coloured pack of v0.3.0 has more
             assert {'completion', 'crystals', 'gems', 'relics', 'lives'} <= set(result['icons'])
         else:
             assert result['icons'] == {}

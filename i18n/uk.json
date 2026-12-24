@@ -1,11 +1,5 @@
 {
   "facts": {
-    "cyberpunk2077": {
-      "level": "Рівень",
-      "street_cred": "Репутація",
-      "finished_quests": "Завершені завдання",
-      "play_seconds": "Час гри"
-    },
     "tekken_8": {
       "tekken_rank": "Ранг",
       "tekken_power": "Сила Tekken",
@@ -17,13 +11,6 @@
       "graveyard_quality": "Кладовище",
       "church_quality": "Церква",
       "happiness": "Щастя"
-    },
-    "hades2": {
-      "runs": "Забіги",
-      "weapon": "Зброя",
-      "arcana": "Аркани",
-      "fear": "Страх",
-      "kudos": "Престиж"
     },
     "balatro": {
       "wins": "Перемоги",
@@ -50,13 +37,6 @@
       "journal": "Щоденник",
       "omamori": "Омаморі",
       "endings": "Кінцівки"
-    },
-    "crash_bandicoot": {
-      "completion": "Прогрес",
-      "crystals": "Кристали",
-      "gems": "Самоцвіти",
-      "relics": "Реліквії",
-      "lives": "Життя"
     },
     "fran_bow": {
       "purse": "У сумочці"

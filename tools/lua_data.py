@@ -3,10 +3,11 @@
     tables = load(["QuestData.lua", "GiftData.lua"])      # {"QuestData": {...}, "GiftOrdering": {1: ..., 2: ...}}
 
 For the scripts that build the name tables of a game (games/<slug>/tables.py). Only the top level of a file is read:
-`Name = value`, `Name.Part = value` and `OverwriteTableKeys(Name, value)`, with which the games of Supergiant add to a
-table. A value is a table, a text, a number, true, false or nil, and arithmetic between numbers. Everything else, such as
-a call of a function or another variable, becomes a `Code` with its source, so a table never silently loses a part.
-Functions are skipped.
+`Name = value`, `Name.Part = value` and the two calls with which the games of Supergiant add to a table:
+`OverwriteTableKeys(Name, value)` and `AddTableKeysCheckDupes(Name, value)`, which refuses a key that is already there.
+A value is a table, a text, a number, true, false or nil, and arithmetic between numbers. Everything else, such as a call
+of a function or another variable, becomes a `Code` with its source, so a table never silently loses a part. Functions are
+skipped.
 """
 from __future__ import annotations
 
@@ -30,6 +31,7 @@ ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "\n": "\n", "a": "\a", "b": "\b", "f
 OPERATORS = {"+", "-", "*", "/", "%", "^", "..", "==", "~=", "<", ">", "<=", ">=", "and", "or"}
 OPENING = {"function", "if", "do", "repeat"}
 CLOSING = {"end", "until"}
+MERGES = {"OverwriteTableKeys", "AddTableKeysCheckDupes"}
 
 
 def _plain(text):
@@ -182,9 +184,9 @@ class _Script:
                 else:
                     self.at = value
                     tables[path] = self.value()
-            elif path == "OverwriteTableKeys" and self.peek("("):
+            elif path in MERGES and self.peek("("):
                 self.take()
-                path = self.path()
+                call, path = path, self.path()
                 self.take(",")
                 added = self.value()
                 self.take(")")
@@ -193,7 +195,10 @@ class _Script:
                 if not isinstance(added, dict):
                     raise ValueError(f"{path}: what is added to it has not been read yet")
                 known = named(tables, path)
-                tables[path] = {**(known if isinstance(known, dict) else {}), **added}
+                known = known if isinstance(known, dict) else {}
+                if call == "AddTableKeysCheckDupes" and known.keys() & added.keys():
+                    raise ValueError(f"{path}: added twice: {sorted(map(str, known.keys() & added.keys()))[:5]}")
+                tables[path] = {**known, **added}
             else:
                 self.at = start + 1
 

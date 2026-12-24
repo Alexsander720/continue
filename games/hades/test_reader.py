@@ -85,13 +85,13 @@ class InAnAttempt(Case):
     def test_the_lines_and_the_numbers(self):
         card = self.card(underway(traits=("BoonTrait", "SwordCriticalParryTrait")), runs=31, heat=4, location="Location_Elysium")
         self.assertEqual((card["place"], card["chapter"]), ("Elysium", "Escape attempt 32, chamber 24"))
-        self.assertEqual(self.shown(card), {"hit_points": "61 / 150", "obols": "1,240", "last_stands": "2", "run_weapon": "Aspect of Nemesis", "heat": "4"})
+        self.assertEqual(self.shown(card), {"hit_points": "62 / 150", "obols": "1,240", "last_stands": "2", "run_weapon": "Aspect of Nemesis", "heat": "4"})
         self.assertLessEqual({"hit_points", "obols", "last_stands", "chamber"}, set(card["nonmonotonic"]))
 
     def test_nothing_left(self):
         run = underway()
         run["Hero"]["LastStands"], run["Money"] = [], 0
-        self.assertEqual(self.shown(self.card(run)), {"hit_points": "61 / 150", "run_weapon": "Stygian Blade"})
+        self.assertEqual(self.shown(self.card(run)), {"hit_points": "62 / 150", "run_weapon": "Stygian Blade"})
 
     def test_a_region_of_a_later_version(self):
         card = self.card(underway(), location="Location_Olympus")

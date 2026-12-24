@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import lua_data  # noqa: E402
-from supergiant_tables import Game  # noqa: E402
+from supergiant_tables import Game, calm, sentence, words  # noqa: E402
 
 
 class Lua(unittest.TestCase):
@@ -52,6 +52,12 @@ class Lua(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.read("OverwriteTableKeys( All, Unknown )")
 
+    def test_a_table_that_refuses_the_same_key_twice(self):
+        table = self.read("Set = {} Set.F = { a = 1 } All = {} AddTableKeysCheckDupes( All, Set.F ) AddTableKeysCheckDupes( All, { b = 2 } )")
+        self.assertEqual(table["All"], {"a": 1, "b": 2})
+        with self.assertRaises(ValueError):
+            self.read("All = { a = 1 } AddTableKeysCheckDupes( All, { a = 2 } )")
+
     def test_a_broken_script_is_not_read_in_part(self):
         for source in ("A = { 1, ", "A = {} }{ @", "function f() ", "A = )"):
             with self.subTest(source=source), self.assertRaises(ValueError):
@@ -66,7 +72,8 @@ class Texts(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.game = Path(folder.name)
-        self.write("Scripts/Rooms.lua", '''Rooms = { Base = { Text = "Region" }, A = { InheritFrom = { "Base" } }, B = { InheritFrom = { "A" }, Text = "Own" } }
+        self.write("Scripts/Rooms.lua", '''Rooms = { Base = { Text = "Region" }, A = { InheritFrom = { "Base" } }, B = { InheritFrom = { "A" }, Text = "Own" },
+            E = { InheritFrom = { "B" } } }
             Rooms.C = { Name = "Region" }''')
         self.text("en", 'Region" DisplayName = "{!Icons.X} {#Bold}THE OLD TOWER{#Prev}', 'Lost" DisplayName = "Lost in [towers]{$Rooms.C.Name}, by the KNIGHTS of X',
                   'Linked" DisplayName = "near {$Keywords.Region}\\nand {$Rooms.C.Name}', 'Number" DisplayName = "room {$Run.Depth}',
@@ -97,6 +104,20 @@ class Texts(unittest.TestCase):
         for ident in ("Broken", "Nothing", "Number"):
             with self.subTest(ident=ident), self.assertRaises((KeyError, ValueError)):
                 game.name(ident)
+
+    def test_a_name_inside_of_a_line(self):
+        said = words("Slain!", "Убит!", "Поразка", "Sieg!", "¡Victoria!", "Vitória!", "胜利！")
+        self.assertEqual(list(sentence(said).values()), ["slain", "убит", "поразка", "sieg", "victoria", "vitória", "胜利"])
+        self.assertEqual(sentence(said, noun=True)["de"], "Sieg")
+
+    def test_capitals(self):
+        self.assertEqual([calm(text) for text in ("RANK III", "Aspect of ZAGREUS", "DIE WIEGE DES LEBENS", "A B")],
+                         ["Rank III", "Aspect of Zagreus", "Die Wiege Des Lebens", "A B"])
+
+    def test_a_field_that_a_room_has_from_its_parents(self):
+        game = Game(self.game, ["Rooms.lua"], ["HelpText"])
+        self.assertEqual([game.field("Rooms." + path) for path in ("C.Name", "E.Text", "A.Text", "A.Name", "A.Other")],
+                         ["Region", "Own", "Region", "A", None])
 
     def test_inheritance_and_sources(self):
         game = Game(self.game, ["Rooms.lua"], ["HelpText"])

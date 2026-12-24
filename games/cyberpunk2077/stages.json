@@ -1,5 +1,10 @@
 {
   "appid": 1091500,
+  "proven_by_code": {
+    "main_job": "mainQuest, the number of a title in the texts of the game; shown only when another job is tracked: Down on the Street in stage 1, Nocturne Op55N1 in 4 and 5",
+    "life_path": "lifePath, chosen on the first page of the game and kept for the whole playthrough: StreetKid here, Corporate in the other playthrough",
+    "cool": "cool, one of the five attributes of the character screen: 4 here because this player never raised it, 16 in the other playthrough"
+  },
   "stages": [
     {
       "path": "stages/stage_01",
@@ -38,28 +43,28 @@
       "sha256": {
         "metadata.9.json": "f56788989893acb47d5f40948bf9ba446c9851759c6997466ab0c88cdae35e73"
       },
-      "note": "Separate playthrough; excluded from sequential primary proof"
+      "note": "another player, patch 2.13 with Phantom Liberty"
     },
     {
       "path": "stages/crosscheck_riggs249/stage_02",
       "sha256": {
         "metadata.9.json": "13af967a032310b90c22540d5b24ca62475fb23447a564c3c953d8e44575c0c3"
       },
-      "note": "Separate playthrough; excluded from sequential primary proof"
+      "note": "another player, patch 2.13 with Phantom Liberty"
     },
     {
       "path": "stages/crosscheck_riggs249/stage_03",
       "sha256": {
         "metadata.9.json": "8184841ccaefa4a2e28d3da6257c50a19e9551ff6cff50b6485b94087272df1a"
       },
-      "note": "Separate playthrough; excluded from sequential primary proof"
+      "note": "another player, patch 2.13 with Phantom Liberty"
     },
     {
       "path": "stages/crosscheck_riggs249/stage_04",
       "sha256": {
         "metadata.9.json": "eee13d363cb1feda6449fce0bb49b84cd98573855b33126963e6e9ee0d126ab1"
       },
-      "note": "Separate playthrough; excluded from sequential primary proof"
+      "note": "another player, patch 2.13 with Phantom Liberty"
     }
   ]
 }

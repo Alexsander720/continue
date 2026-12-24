@@ -1,25 +1,24 @@
-"""Cyberpunk 2077: metadata-only, bounded, read-only proven numeric facts.
+"""Cyberpunk 2077: where V is, the job that is tracked and what is done in every district of Night City.
 
-Never opens sav.dat or returns player/debug strings or unresolved LocKey values.
-Sequential evidence: games/cyberpunk2077/proof.md.
+A slot holds the save (sav.dat, never opened here) and a small JSON description of it, which the game reads for its own
+list of saves. It names the place, the jobs and the objective by numbers and paths; the words behind them, the list of
+gigs and scanner hustles and the district each of them counts for: games/cyberpunk2077/tables.py.
 """
-from __future__ import annotations
-
 import math
 import os
 from pathlib import Path
 
-from ddsaves._common import LANGUAGES, empty, finish, is_unsafe_path, lang, newest, proton_user, table
+from ddsaves._card import Facts
+from ddsaves._common import empty, finish, is_unsafe_path, newest, num, proton_user, select, table
 from ddsaves._engines import bounded_read_bytes, parse_json_safe, SaveFormatError
 
 APPID = 1091500
 MAX_BYTES = 64 * 1024
+MAX_SLOTS = 4096
 SUB = Path("Saved Games/CD Projekt Red/Cyberpunk 2077")
-_FIELDS = {"level": "level", "street_cred": "streetCred", "finished_quests": "finishedQuests", "play_seconds": "playTime"}
-
-
-def _unsafe(path):
-    return is_unsafe_path(path)
+NAME = "metadata.9.json"
+TEXT = "LocKey#"
+NUMBERS = {"level": "level", "street_cred": "streetCred", "play_seconds": "playTime"}
 
 
 def _folders():
@@ -29,95 +28,110 @@ def _folders():
 
 
 def find(path_or_dir=None):
+    """The description of the newest slot; a file, a slot or the folder of all slots may be given."""
+    folders = _folders()
     if path_or_dir is not None:
-        original = Path(path_or_dir)
-        if ".." in original.parts:
+        if ".." in Path(path_or_dir).parts:
             return None
-        path = Path(os.path.abspath(original))
-        if _unsafe(path):
+        path = Path(os.path.abspath(path_or_dir))
+        if is_unsafe_path(path):
             return None
         if path.is_file():
-            return path if path.name == "metadata.9.json" else None
+            return path if path.name == NAME else None
         folders = (path,)
-    else:
-        folders = _folders()
-    candidates = []
+    found = []
     for folder in folders:
-        if _unsafe(folder) or not folder.is_dir():
+        if is_unsafe_path(folder) or not folder.is_dir():
             continue
-        direct = folder / "metadata.9.json"
-        if not _unsafe(direct) and direct.is_file():
-            candidates.append(direct)
-        for count, slot in enumerate(folder.iterdir()):
-            if count >= 4096:
-                raise SaveFormatError("directory entry bound")
-            if _unsafe(slot) or not slot.is_dir():
-                continue
-            candidate = slot / "metadata.9.json"
-            if not _unsafe(candidate) and candidate.is_file():
-                candidates.append(candidate)
-    return newest(candidates)
+        for count, slot in enumerate((folder, *folder.iterdir())):
+            if count > MAX_SLOTS:
+                raise SaveFormatError("too many slots")
+            candidate = slot / NAME
+            if not is_unsafe_path(slot) and slot.is_dir() and not is_unsafe_path(candidate) and candidate.is_file():
+                found.append(candidate)
+    return newest(found)
 
 
-def _number(value):
-    if type(value) not in (int, float) or not math.isfinite(value) or not 0 <= value <= 2**63 - 1:
-        raise SaveFormatError("invalid numeric metadata")
+def _whole(value):
+    if type(value) not in (int, float) or not math.isfinite(value) or not 0 <= value < 2**53:
+        raise SaveFormatError("not a number of the game")
     return int(value)
 
 
-def _empty(reason):
-    out = empty(reason)
-    out.update(proven=[], fact_sources={}, field_sources={})
-    return out
+def _name(names, value):
+    """The words behind "LocKey#9860"."""
+    return select(names.get(value[len(TEXT):])) if isinstance(value, str) and value.startswith(TEXT) else None
 
 
-def read(path_or_dir=None, *, language=None):
+def _objective(names, tracked):
+    """The save keeps the path of the objective: folder/of/the/job/part/objective."""
+    steps = tracked.removeprefix("ep1/").split("/") if isinstance(tracked, str) else ()
+    for size in range(1, len(steps)):
+        lines = names["journal"].get("/".join(steps[:size]))
+        if lines and "/".join(steps[size:]) in lines:
+            return select(names["lines"][lines["/".join(steps[size:])]])
+    return None
+
+
+def _done(names, md):
+    """{kind or district: [done, all there are]}. Dogtown is there for those who have Phantom Liberty."""
+    expansion = "EP1" in (md.get("additionalContentIds") or ())
+    finished, rows = set(md.get("finishedQuests", "").split()), {}
+    for activity, (kind, district) in names["activities"].items():
+        if expansion or not activity.startswith("sts_ep1_"):
+            for key in filter(None, (kind, district)):
+                row = rows.setdefault(key, [0, 0])
+                row[0] += activity in finished
+                row[1] += 1
+    return rows
+
+
+def _card(md, path):
+    """A field that some version of the game does not write only leaves its own line out."""
+    names, F = table("cyberpunk2077"), Facts()
+    word, done = names["word"], _done(names, md)
+    place, chapter = _name(names["places"], md.get("locationName")), _name(names["jobs"], md.get("trackedQuest"))
+    objective, main = _objective(names, md.get("trackedQuestEntry")), _name(names["jobs"], md.get("mainQuest"))
+    path_of_life = names["life_paths"].get(md.get("lifePath"))
+    attributes = {key: _whole(md[key]) for key in names["attributes"] if key in md}
+    progress = {key: _whole(md[field]) for key, field in NUMBERS.items() if field in md}
+    if not progress:
+        raise SaveFormatError("not a description of a save")
+    if "level" in progress:
+        F.sfact("level", "level", None, num(progress["level"]))
+    if "street_cred" in progress:
+        F.sfact("street_cred", "star", select(word["street_cred"]), num(progress["street_cred"]))
+    if main and main != chapter:
+        progress["main_job"] = main
+        F.sfact("main_job", "flag", select(word["main_job"]), main)
+    if path_of_life:
+        progress["life_path"] = select(path_of_life)
+        F.sfact("life_path", "signpost", select(word["life_path"]), progress["life_path"], picture=md["lifePath"])
+    for row in ("kinds", "districts"):
+        F.counters(row, select(word["completed" if row == "kinds" else row]),
+                   [(key, select(name), *done[key]) for key, name in names[row].items() if done.get(key, (0,))[0]])
+    F.counters("attributes", select(word["attributes"]),
+               [(key, select(names["attributes"][key]), value) for key, value in attributes.items()])
+    progress.update(attributes, **{key: count for key, (count, _) in done.items()})
+    proven = [*progress, *(key for key, value in (("place", place), ("chapter", chapter), ("objective", objective)) if value)]
+    progress.update({key + "_total": total for key, (_, total) in done.items()})
+    if objective:
+        progress["objective_desc"] = objective
+    out = {"place": place, "chapter": chapter, "objective": objective, "progress": progress, "facts": F.items,
+           "proven": proven, "unproven": [], "fact_sources": F.sources, "play_seconds": progress.get("play_seconds")}
+    # The game puts a picture of the spot into every slot; the reader only names it, it is not opened here.
+    picture = path.with_name("screenshot.png")
+    if picture.is_file():
+        out["save_picture"] = str(picture)
+    return finish(out, path)
+
+
+def read(path_or_dir=None) -> dict:
     try:
         path = find(path_or_dir)
         if path is None:
-            return _empty("cyberpunk2077: metadata not found")
-        root = parse_json_safe(bounded_read_bytes(path, max_bytes=MAX_BYTES), max_bytes=MAX_BYTES)
-        if not isinstance(root, dict) or not isinstance(root.get("Data"), dict):
-            raise SaveFormatError("unexpected metadata root")
-        md = root["Data"].get("metadata")
-        if not isinstance(md, dict):
-            raise SaveFormatError("unexpected metadata schema")
-        progress = {}
-        for key, name in _FIELDS.items():
-            if name not in md:
-                continue
-            if key == "finished_quests":
-                if not isinstance(md[name], str):
-                    raise SaveFormatError("invalid quest tokens")
-                progress[key] = len(md[name].split())
-            else:
-                progress[key] = _number(md[name])
-        source = table("_labels")["labels"]
-        code = lang() if language is None else (language if language in LANGUAGES else "en")
-        facts = []
-        fact_sources = {}
-        for key, number in progress.items():
-            if key == "play_seconds":
-                continue
-            facts.append({"id": key, "icon": key, "label": source[key][code], "value": str(number)})
-            fact_sources[key] = key
-        hidden = []
-        if md.get("lifePath") in ("Nomad", "StreetKid", "Corporate", "Corpo"):
-            hidden.append("life_path")
-        if md.get("difficulty") in ("Story", "Easy", "Normal", "Hard", "VeryHard"):
-            hidden.append("difficulty")
-        out = _empty("")
-        out.update(progress=progress, facts=facts, proven=list(progress), unproven=hidden,
-                   fact_sources=fact_sources,
-                   field_sources={key: "Data/metadata/" + _FIELDS[key] for key in progress})
-        if not progress:
-            return _empty("cyberpunk2077: no supported metadata")
-        if "play_seconds" in progress:
-            out["play_seconds"] = progress["play_seconds"]
-        # The game writes a picture of the spot into every slot; the reader only names it, it is not opened here.
-        picture = path.with_name("screenshot.png")
-        if picture.is_file():
-            out["save_picture"] = str(picture)
-        return finish(out, path)
-    except (OSError, ValueError, TypeError, KeyError, OverflowError, RecursionError):
-        return _empty("cyberpunk2077: unreadable metadata")
+            return empty("cyberpunk2077: save not found")
+        description = parse_json_safe(bounded_read_bytes(path, max_bytes=MAX_BYTES), max_bytes=MAX_BYTES)
+        return _card(description["Data"]["metadata"], path)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError, SaveFormatError):
+        return empty("cyberpunk2077: the description of the save could not be read")
