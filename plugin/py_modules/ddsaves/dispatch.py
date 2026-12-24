@@ -13,7 +13,7 @@ import stat
 import struct
 
 from ddsaves import gvas
-from ddsaves._common import LANGUAGES, empty, finish, is_unsafe_path, lang, proton_user, table
+from ddsaves._common import LANGUAGES, empty, finish, is_unsafe_path, labels, lang, num, proton_user
 from ddsaves._engines import SaveFormatError, bounded_read_bytes
 
 APPID = 2592160
@@ -356,11 +356,6 @@ def _empty(reason: str) -> dict:
     return out
 
 
-def _fmt_rating(val: float) -> str:
-    txt = f"{val:.2f}".rstrip("0").rstrip(".")
-    return f"{txt} / 5"
-
-
 def read(path_or_dir=None, *, language=None) -> dict:
     try:
         path = find(path_or_dir)
@@ -384,14 +379,8 @@ def read(path_or_dir=None, *, language=None) -> dict:
             "comics_count": parsed["comics_count"],
         }
         code = lang() if language is None else (language if language in LANGUAGES else "en")
-        names = table("_labels")["labels"]
+        names, own = labels()["labels"], labels()["ui"]
         facts = [
-            {
-                "id": "episodes",
-                "icon": "episodes",
-                "label": names["episodes"][code],
-                "value": f"{parsed['episodes_reached']} / {TOTAL_EPISODES}",
-            },
             {
                 "id": "shifts",
                 "icon": "shifts",
@@ -402,7 +391,7 @@ def read(path_or_dir=None, *, language=None) -> dict:
                 "id": "branch_rating",
                 "icon": "branch_rating",
                 "label": names["branch_rating"][code],
-                "value": _fmt_rating(parsed["branch_rating"]),
+                "value": num(parsed["branch_rating"], code, 2) + " / 5",
             },
             {
                 "id": "dispatches",
@@ -417,21 +406,22 @@ def read(path_or_dir=None, *, language=None) -> dict:
                 "value": str(parsed["hacks_completed"]),
             },
         ]
-        proven = list(progress.keys())
+        # The names of the episodes sit in the encrypted part of the game, so the card counts them in our own words.
+        chapter = own["episode_of"][code].format(n=parsed["episodes_reached"], total=TOTAL_EPISODES) if parsed["episodes_reached"] else None
+        proven = [*progress, "chapter"] if chapter else list(progress)
         card = finish(
             {
                 "place": None,
-                "chapter": None,
+                "chapter": chapter,
                 "objective": None,
                 "progress": progress,
                 "facts": facts,
-                "unproven": ["place", "chapter", "objective"],
+                "unproven": ["place", "objective"] if chapter else ["place", "chapter", "objective"],
             },
             path,
         )
         card["proven"] = proven
         card["fact_sources"] = {
-            "episodes": "episodes_reached",
             "shifts": "shifts_completed",
             "branch_rating": "branch_rating",
             "dispatches": "scenarios_passed",

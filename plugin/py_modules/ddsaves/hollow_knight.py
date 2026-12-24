@@ -13,7 +13,8 @@ HERE = Path(__file__).resolve().parent
 if not __package__:
     sys.path.insert(0, str(HERE.parent))
 from ddsaves._common import (
-    localize, aes_ecb_decrypt, dotnet_b64_string, dur, empty, fact, finish, newest, num, proton_user, read_bytes,
+    localize, aes_ecb_decrypt, dotnet_b64_string, dur, empty, fact, finish, newest, num, percent, proton_user,
+    read_bytes,
 )
 
 APPID = 367520
@@ -89,7 +90,7 @@ def read(path_or_dir=None):
     progress = {"active_gameplay_seconds": play, "geo": geo, "max_health": masks, "nail_damage": int(pd.get("nailDamage") or 0), "nail_name": T["nails"][nail_lvl] if 0 <= nail_lvl < len(T["nails"]) else None, "completion_percent": pct, "grubs": grubs, "charms_count": len(owned), "charms_total": T["charms_total"], "charms_equipped_names": [name for c in equipped if (name := charm_name(c, pd))], "dreamers_count": len(dreamers), "dreamers": dreamers, "dreamer_flags": dreamer_flags, "abilities": abilities, "ability_flags": ability_flags, "spells": spells, "spell_levels": spell_levels, "bosses_count": len(bosses), "bosses": bosses, "last_boss": None, "last_journal_item": pd.get("lastJournalItem"), "pale_ore": int(pd.get("ore") or 0), "charm_slots": int(pd.get("charmSlots") or 0), "simple_keys": int(pd.get("simpleKeys") or 0)}
     facts = []
     if pct > 0:
-        facts.append(fact("pie", "Пройдено", f"{pct:g}%"))
+        facts.append(fact("pie", "Пройдено", percent(pct)))
     facts.append(fact("mask", "Маски", masks))
     if progress["nail_name"]:
         facts.append(fact("sword", "Гвоздь", f"{progress['nail_name']} ({progress['nail_damage']})"))

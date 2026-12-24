@@ -15,7 +15,7 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 | Cyberpunk 2077 | 1091500 | Level, street cred, finished quests; the picture of the save | 5 |
 | Dead Cells | 588650 | Runs, cells and gold earned | 7 |
 | DEATH STRANDING DIRECTOR'S CUT | 1850570 | Place, delivery and task; order number and status, play time | 6 |
-| Dispatch | 2592160 | Episodes, shifts, branch rating, dispatches, hacks | 4 |
+| Dispatch | 2592160 | Episode, shifts, branch rating, dispatches, hacks | 4 |
 | Fran Bow | 362680 | Chapter and its title; what Fran put into her purse last; the picture of the save | 9 |
 | Ghost of Tsushima DIRECTOR'S CUT | 2215430 | Katana level, charm slots, supplies, flowers | 7 |
 | God of War Ragnarök | 2322010 | Place and quest; Odin's ravens, favours by realm, Nornir chests, hacksilver, play time | 22 |

@@ -148,17 +148,18 @@ def _build_minimal_dispatch_gvas(
 
 
 class DispatchReaderTests(unittest.TestCase):
-    def test_synthetic_slot_decodes_all_five_facts(self):
+    def test_synthetic_slot_gives_the_episode_and_four_facts(self):
         with tempfile.TemporaryDirectory() as tmp:
             slot = Path(tmp) / "SaveSlot0.sav"
             slot.write_bytes(_build_minimal_dispatch_gvas())
             card = read(tmp, language="en")
             self.assertIsNone(card["place"])
-            self.assertIsNone(card["chapter"])
+            self.assertEqual(card["chapter"], "Episode 3 of 8")
+            self.assertEqual(read(tmp, language="ru")["chapter"], "Эпизод 3 из 8")
+            self.assertEqual(read(tmp, language="ru")["facts"][1]["value"], "3,5 / 5")
             self.assertEqual(
                 [(f["id"], f["value"]) for f in card["facts"]],
                 [
-                    ("episodes", "3 / 8"),
                     ("shifts", "3 / 13"),
                     ("branch_rating", "3.5 / 5"),
                     ("dispatches", "17 / 20"),

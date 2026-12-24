@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 import struct
 
-from ddsaves._common import LANGUAGES, empty, finish, is_unsafe_path, lang, proton_user, steam_userdata, table
+from ddsaves._common import LANGUAGES, empty, finish, is_unsafe_path, lang, percent, proton_user, steam_userdata, table
 from ddsaves._engines import bounded_read_bytes
 
 APPID = 731490
@@ -255,10 +255,6 @@ def _select_best(path_or_dir: str | Path | None) -> dict | None:
     return candidates[0][1]
 
 
-def _fmt_pct(pct: float) -> str:
-    return f"{int(pct)}%" if pct.is_integer() else f"{pct:.1f}%"
-
-
 def read(path_or_dir: str | Path | None = None, *, language: str | None = None) -> dict:
     req = (language or "").strip().lower()
     lg = req if req in LANGUAGES else lang()
@@ -270,7 +266,7 @@ def read(path_or_dir: str | Path | None = None, *, language: str | None = None) 
     lbl = lambda key: labels[key].get(lg) or labels[key]["en"]
 
     facts: list[dict] = [
-        {"id": "completion", "icon": "completion", "label": lbl("completion"), "value": _fmt_pct(selected["percent_complete"])},
+        {"id": "completion", "icon": "completion", "label": lbl("completion"), "value": percent(selected["percent_complete"], lg)},
         {"id": "crystals", "icon": "crystals", "label": lbl("crystals"), "value": str(selected["crystals"])},
         {"id": "gems", "icon": "gems", "label": lbl("gems"), "value": str(selected["gems"])},
         {"id": "relics", "icon": "relics", "label": lbl("relics"), "value": str(selected["relics_total"])},

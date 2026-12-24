@@ -275,11 +275,16 @@ def read_bytes(path) -> bytes:
 _NUMBER_MARKS = {"ru": ("\u00a0", ","), "uk": ("\u00a0", ","), "de": (".", ","), "es": (".", ","), "pt-br": (".", ",")}
 
 
-def num(v, language: Optional[str] = None) -> str:
-    """12345 as people write it in the language of the card: 12 345, 12.345 or 12,345."""
+def num(v, language: Optional[str] = None, digits: int = 1) -> str:
+    """12345 as people write it in the language of the card: 12 345, 12.345 or 12,345. A fraction keeps `digits` places at most."""
     thousands, point = _NUMBER_MARKS.get(language or lang(), (",", "."))
-    text = f"{v:,.1f}" if isinstance(v, float) and not v.is_integer() else f"{int(v):,}"
+    text = f"{v:,.{digits}f}".rstrip("0").rstrip(".") if isinstance(v, float) else f"{v:,}"
     return text.translate({ord(","): thousands, ord("."): point})
+
+
+def percent(v, language: Optional[str] = None) -> str:
+    """60.5 -> "60.5%" or "60,5%". Never says 100% before everything is done."""
+    return num(v if v >= 100 else min(round(float(v), 1), 99.9), language) + "%"
 
 
 def calm(name: str) -> str:

@@ -27,7 +27,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from _card import Facts, empty, finish  # noqa: E402
 from _sm2_dat1 import crc32, save_systems  # noqa: E402
-from ddsaves._common import localize, select, ui, documents_dirs, newest, proton_user, read_bytes  # noqa: E402
+from ddsaves._common import documents_dirs, localize, newest, percent, proton_user, read_bytes, select, ui  # noqa: E402
 
 APPID = 2651280
 DUMPS = HERE / "data" / "spider_man_2"
@@ -178,7 +178,7 @@ def read(path_or_dir=None):
                        "proven": [], "fact_sources": {}}, path)
 
     F = Facts()
-    F.sfact("game_percent", "pie", "Прохождение", f"{progress['game_percent']:g}%")
+    F.sfact("game_percent", "pie", "Прохождение", percent(progress['game_percent']))
     F.sfact("story_done", "sword", "Сюжет", f"{story_done}/{len(story)}")
     if progress["level"] is not None:
         F.sfact("level", "shield", "Уровень", progress["level"])

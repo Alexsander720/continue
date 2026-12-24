@@ -1,5 +1,7 @@
 # Dispatch
 
+The card says which episode the player has reached (`Episode 4 of 8`) and shows shifts, the rating of the branch, passed calls and hacks.
+
 - **AppID:** `2592160` (AdHoc Studio, Unreal Engine 4.27)
 - **Windows:** `%LOCALAPPDATA%/Dispatch/Saved/SaveGames/{Index.sav, SaveSlot0..3.sav}`
 - **Steam Deck (Proton):** `steamapps/compatdata/2592160/pfx/drive_c/users/steamuser/AppData/Local/Dispatch/Saved/SaveGames/`

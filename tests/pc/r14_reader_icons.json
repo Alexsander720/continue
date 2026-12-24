@@ -44,7 +44,7 @@
   },
   "367520": {
     "slug": "hollow_knight",
-    "reader_sha256": "d32718c20502b281406caba92613a50f841f6cb2916d668cdc93bbe22b9f60d2",
+    "reader_sha256": "64c9a8ddb730a65f31935cc661acfabddd0436c31d46d7d4a841ae670883abad",
     "facts": [
       {
         "id": "completed",
@@ -969,7 +969,7 @@
   },
   "2651280": {
     "slug": "spider_man_2",
-    "reader_sha256": "da99760c27d68c709016ffa4b6a9c24b2c11464151347bba56fea49fd33cdc58",
+    "reader_sha256": "e0e914768027ea8cabbda71369a473822baea5192aa923f2d9f1256015f5ae87",
     "facts": [
       {
         "id": "game_percent",
@@ -1247,13 +1247,8 @@
   },
   "2592160": {
     "slug": "dispatch",
-    "reader_sha256": "7df28226269813c439b24218cc76e828d07b4eecd10c468923c8f3013cbb97a0",
+    "reader_sha256": "24067b70d9c51c928a176abab196e36e6519badda4be65f84ea358510cd5e70c",
     "facts": [
-      {
-        "id": "episodes",
-        "label": "Episodes",
-        "icon": "episodes"
-      },
       {
         "id": "shifts",
         "label": "Shifts",
@@ -1313,7 +1308,7 @@
   },
   "731490": {
     "slug": "crash_bandicoot",
-    "reader_sha256": "337bc40d28d9462f3891d2574d856178bc48f7bee3048bd93c3a02488001870b",
+    "reader_sha256": "00abc28761cc4c53f0fc51d1269a6005f6dc75753f95a42e0cf51899cb6c2a05",
     "facts": [
       {
         "id": "completion",
