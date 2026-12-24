@@ -225,6 +225,25 @@ def read(path):
                 self.assertEqual(result.returncode, 0 if phrase.startswith("human") else 1, result.stdout + result.stderr)
                 self.assertIn(phrase, result.stdout)
 
+    def test_gate_reads_cross_checks_but_compares_only_the_stages(self):
+        older = {"count": 1}   # an older save of somebody else is not a step back
+        for check, phrase in ((older, "2 stage runs, 1 cross checks"), ({**older, "name": "Nowhere"}, "absent from generated tables: Nowhere"),
+                              (None, "cross check 0"), ("none", "cross_checks must be a list")):
+            with self.subTest(phrase=phrase), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                folder = self.make_game(root, counts=(2, 3))
+                source = folder / "reader.py"
+                source.write_text(source.read_text().replace('"place": tables["place"]', '"place": save.get("name") or tables["place"]'))
+                if isinstance(check, dict):
+                    (folder / "stages/other.json").write_text(json.dumps(check))
+                config = folder / "stages.json"
+                checks = check if check == "none" else [{"path": "stages/other.json", "name": "another player"}]
+                config.write_text(json.dumps({**json.loads(config.read_text()), "cross_checks": checks}))
+                result = self.run_gate(root)
+                self.assertEqual(result.returncode, 0 if check == older else 1, result.stdout + result.stderr)
+                self.assertIn(phrase, result.stdout)
+                self.assertNotIn("decreases", result.stdout)
+
     def test_gate_rejects_english_display_literal(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

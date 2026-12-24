@@ -240,8 +240,14 @@ def check_game(root: Path, slug: str, timeout: float, *, allow_missing_stages: b
                     errors.append(f"{slug}: invalid tables.py: {type(error).__name__}")
             notes.append(f"{slug}: 0 local stage runs (gitignored stages absent); static and schema checks completed")
             return errors, notes
-    cards = []
-    for index, stage in enumerate(stages):
+    cards, others = [], []
+    checks = config.get("cross_checks", [])
+    if not isinstance(checks, list):
+        return errors + [f"{slug}: cross_checks must be a list"], []
+    # A cross check is another player, another version of the game or a moment without a run. Its card obeys the same
+    # rules; only the comparison of one moment with the next is left to the stages.
+    for index, stage in [*((f"stage {i}", stage) for i, stage in enumerate(stages)),
+                         *((f"cross check {i}", check) for i, check in enumerate(checks))]:
         try:
             source = (folder / stage["path"]).resolve()
             source.relative_to(folder.resolve())
@@ -273,10 +279,10 @@ def check_game(root: Path, slug: str, timeout: float, *, allow_missing_stages: b
             displayed = [card.get(key) for key in ("place", "chapter", "objective")]
             for key in ("place", "chapter", "objective"):
                 if card.get(key) and key in card["unproven"]:
-                    errors.append(f"{slug}: stage {index} gives {key} and calls it unproven, so the card would hide it")
+                    errors.append(f"{slug}: {index} gives {key} and calls it unproven, so the card would hide it")
             for fact in card["facts"]:
                 if not isinstance(fact, dict) or not isinstance(fact.get("id"), str):
-                    errors.append(f"{slug}: stage {index} fact needs stable id")
+                    errors.append(f"{slug}: {index} fact needs stable id")
                     continue
                 for key, texts in shown(fact):
                     if card["fact_sources"].get(key) not in card["proven"]:
@@ -288,16 +294,20 @@ def check_game(root: Path, slug: str, timeout: float, *, allow_missing_stages: b
                         cf = word.casefold()
                         if cf not in words and cf not in stage_words:
                             errors.append(f"{slug}: displayed word absent from generated tables: {word}")
-            cards.append(card)
+            (cards if index.startswith("stage") else others).append(card)
         except subprocess.TimeoutExpired:
-            errors.append(f"{slug}: stage {index} timeout after {timeout:g}s")
+            errors.append(f"{slug}: {index} timeout after {timeout:g}s")
         except (OSError, ValueError, TypeError, KeyError) as error:
-            errors.append(f"{slug}: stage {index} {type(error).__name__}: {error}")
+            errors.append(f"{slug}: {index} {type(error).__name__}: {error}")
     fields = {field for card in cards for field in card["proven"] if isinstance(field, str)}
     if not fields:
         errors.append(f"{slug}: no proven fields; empty skeleton is not a contribution")
-    for field in sorted(by_code.keys() - fields):
+    elsewhere = {field for card in others for field in card["proven"] if isinstance(field, str)} - fields
+    for field in sorted(by_code.keys() - fields - elsewhere):
         errors.append(f"{slug}: proven_by_code names {field}, which no card gives")
+    for field in sorted(elsewhere):
+        why = f"is proven by the code of the game ({by_code[field]})" if field in by_code else "is given by a cross check only"
+        notes.append(f"{slug}: {field} {why}; human review needed")
     for field in sorted(fields):
         values = [card[field] if field in card else card["progress"].get(field) for card in cards]
         if field in by_code:
@@ -314,7 +324,7 @@ def check_game(root: Path, slug: str, timeout: float, *, allow_missing_stages: b
                 notes.append(f"{slug}: {field} decreases; declared nonmonotonic, human review needed")
             else:
                 errors.append(f"{slug}: proven field {field} decreases")
-    notes.append(f"{slug}: {len(cards)} stage runs, proven {sorted(fields)}")
+    notes.append(f"{slug}: {len(cards)} stage runs, {len(others)} cross checks, proven {sorted(fields | elsewhere)}")
     return errors, notes
 
 

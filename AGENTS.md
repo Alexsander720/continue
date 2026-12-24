@@ -78,6 +78,7 @@ def read(path_or_dir=None) -> dict:
 
 1. **A field is a fact only if it changes between saves in the right direction.** Take at least two saves of one playthrough, better three to five. What should only grow must never go down. A value that is the same everywhere is unproven, however plausible it looks.
    When none of your saves can show the change, the code of the game can prove a field, if it can be read. Name the place in `stages.json`: `"proven_by_code": {"bishops": "SaveInfoCard draws a cross for every Dungeon1…4Completed"}`. A person checks such a field before it is merged.
+   Saves of other players, of an older version of the game or without a run in progress go to `"cross_checks"` in the same file: the gate reads their cards too, but compares only the stages with each other.
 2. **Names only from the files of the game:** its language files, data tables and enums. Not from memory and not from a wiki. If the game has no such text, the card shows nothing.
 3. **No invented totals.** The 48 in "36 / 48" has to be in the data of the game.
 4. **Encrypted or only compressed?** Look at the first 200 KB. Below about 6 bits of entropy per byte the format is open; above about 7.8 it is compressed or encrypted. Try zlib, zstd, LZ4 and Oodle first. If it is encrypted, stop and report the game as `blocked`.
