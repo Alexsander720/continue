@@ -18,21 +18,19 @@ def test_decorative_games_deliver_identical_static_vectors_on_pc_deck_and_owner(
     sys.path.insert(0, str(ROOT / 'pc'))
     owner = load('more_owner', 'pc/public_owner_theme.py')
     shared = load('more_visuals', 'plugin/py_modules/game_visuals.py')
-    pc = json.loads((ROOT / 'pc/assets/game_styles.json').read_text('utf-8'))
-    deck = json.loads((ROOT / 'plugin/assets/game_styles.json').read_text('utf-8'))
+    styles = json.loads((ROOT / 'plugin/assets/game_styles.json').read_text('utf-8'))
     for app in APPS:
-        assert app in pc and app in deck, f'Missing decorative style {app}'
-        assert pc[app] == deck[app]
-        assert pc[app]['rail'] == f'rails/{app}.svg'
-        images = [shared.game_visual(ROOT / platform / 'assets', app) for platform in ['pc','plugin']]
-        assert images[0] == images[1] and images[0]['rail_width'] == 48
-        assert images[0]['rail'].startswith('data:image/svg+xml;base64,')
-        raw = base64.b64decode(images[0]['rail'].split(',', 1)[1])
+        assert app in styles, f'Missing decorative style {app}'
+        assert styles[app]['rail'] == f'rails/{app}.svg'
+        image = shared.game_visual(ROOT / 'plugin/assets', app)
+        assert image['rail_width'] == 48
+        assert image['rail'].startswith('data:image/svg+xml;base64,')
+        raw = base64.b64decode(image['rail'].split(',', 1)[1])
         assert shared._static_svg(raw)
         assert b'<text' not in raw and b'<image' not in raw
         result = owner.payload(ROOT, app)
-        assert result and result['rail'] == images[0]['rail']
-        assert result['accent'] == pc[app]['accent']
+        assert result and result['rail'] == image['rail']
+        assert result['accent'] == styles[app]['accent']
         if app == '1778820':
             # TEKKEN 8 graduated in v0.2.0 with 4 authored opt-in Wavu card icons
             assert {'tekken_rank', 'tekken_power', 'tekken_rating', 'tekken_matches'} <= set(result['icons'])
@@ -54,7 +52,7 @@ def test_decorative_games_deliver_identical_static_vectors_on_pc_deck_and_owner(
 def test_owner_visual_metadata_does_not_enable_unpublished_icons_or_readers(tmp_path):
     sys.path.insert(0, str(ROOT / 'pc'))
     owner = load('more_owner_isolation', 'pc/public_owner_theme.py')
-    assets = tmp_path / 'pc/assets'
+    assets = tmp_path / 'plugin/assets'
     (assets / 'game_icons/1030300').mkdir(parents=True)
     (assets / 'game_styles.json').write_text(json.dumps({'1030300': {'accent':'#abcdef'}}))
     (assets / 'game_icons/manifest.json').write_text(json.dumps({'1030300':{'invented':'1030300/x.png'}}))

@@ -24,7 +24,7 @@ def test_palette_accepts_only_fixed_names(tmp_path):
 
 def test_ds_icons_seed_without_registering_readers(tmp_path):
     mod=load(ROOT/'pc/public_game_assets.py')
-    result=mod.seed_game_icons(ROOT/'pc/assets/game_icons',tmp_path)
+    result=mod.seed_game_icons(ROOT/'plugin/assets/game_icons',tmp_path)
     manifest=json.loads((tmp_path/'icons/manifest.json').read_text('utf-8'))
     for app in ('1850570','3280350'):
         assert {'order_id','order_name','order_status','playtime_seconds','current_task','episode_number','main_goal'} <= set(manifest[app])
@@ -45,7 +45,7 @@ def test_ds_icons_seed_without_registering_readers(tmp_path):
 
 def test_design_backups_excluded_from_actual_builders(tmp_path):
     load(ROOT/'tests/test_pc_build.py').create_fixture(tmp_path)
-    assets=tmp_path/'pc/assets';assets.mkdir()
+    assets=tmp_path/'plugin/assets';assets.mkdir(parents=True,exist_ok=True)
     (assets/'game_styles.json').write_text('{}','utf-8')
     (assets/'game_styles.json.bak-design').write_text('old visual data','utf-8')
     (tmp_path/'plugin/main.py.bak-design').write_text('old runtime data','utf-8')

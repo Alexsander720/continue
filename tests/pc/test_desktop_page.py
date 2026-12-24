@@ -895,7 +895,7 @@ def test_desktop_group_icon_labels_on_focus_and_load_failure(browser):
     page = mount(browser, card)
     page.route("**/icons/raven.png", lambda r: r.fulfill(
         content_type="image/png", headers={"Access-Control-Allow-Origin": "*"},
-        body=(ROOT / "pc/assets/game_icons/2322010/odin-raven.png").read_bytes()))
+        body=(ROOT / "plugin/assets/game_icons/2322010/odin-raven.png").read_bytes()))
     # Force a new view after the local fixture route is registered.
     page.evaluate("window.__navigate('/library/app/999')")
     page.wait_for_function("document.querySelector('.continue-desktop-overlay')?.dataset.appid === '999'")

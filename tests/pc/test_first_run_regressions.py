@@ -30,7 +30,7 @@ def test_youtube_permission_does_not_override_disabled_fallback(tmp_path,monkeyp
 
 
 def test_seed_maps_all_eight_portraits_and_owner_raven(tmp_path):
-    seed_game_icons(SOURCE/'assets/game_icons',tmp_path)
+    seed_game_icons(SOURCE.parent/'plugin/assets/game_icons',tmp_path)
     manifest=json.loads((tmp_path/'icons/manifest.json').read_text(encoding='utf-8'))
     roster=['Sam','Mike','Jessica','Emily','Matt','Ashley','Chris','Josh']
     for name in roster:

@@ -28,7 +28,7 @@ The project's 53 original SVG glyphs in `assets/icons/` are covered by GPL-3.0-o
 The project owner confirmed on 2026-10-13 that these glyphs were created specifically for Continue?.
 
 Public standalone packages also include the project's existing per-game icons and character silhouettes
-in `assets/game_icons/` (PC: `pc/assets/game_icons/`). They are copied from the project's authored asset
+in `assets/game_icons/` (PC: `plugin/assets/game_icons/`). They are copied from the project's authored asset
 set, with no personal save files. Game-derived character likenesses and symbols retain the respective
 game owners' rights; the program license does not grant rights in the underlying game artwork.
 
@@ -46,7 +46,7 @@ game owners' rights; the program license does not grant rights in the underlying
   `tools/refresh_reader_i18n.py` and `games/<game>/tables.py` make the tables again.
   Personal saves and complete text archives are not distributed.
 - Steam, Steam Deck and Big Picture are trademarks of Valve Corporation. Continue? is not affiliated with Valve.
-- Per-game icons and character portraits in `assets/game_icons/` (PC: `pc/assets/game_icons/`) and item icon sets
+- Per-game icons and character portraits in `assets/game_icons/` (PC: `plugin/assets/game_icons/`) and item icon sets
   in `ddsaves/data/*_icons/` identify the games and in-save items and are shown for informational, non-commercial
   purposes. The underlying likenesses and symbols remain the property of the respective rights holders; removal
   requests can be submitted through the project issue tracker.

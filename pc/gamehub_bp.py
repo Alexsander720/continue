@@ -763,8 +763,8 @@ def build_bundle(config):
     prelude = (here / 'bp_prelude.js').read_text(encoding='utf-8')
     controls = (here / 'bp_public_controls.js').read_text(encoding='utf-8')
     settings_ui = (here / 'bp_public_settings.js').read_text(encoding='utf-8')
-    for token, name in [('__PC_GLYPHS__', 'glyphs.json'), ('__PC_GAME_STYLES__', 'game_styles.json')]:
-        controls = controls.replace(token, json.dumps(read_json(here / 'assets' / name), ensure_ascii=False))
+    for token, file in [('__PC_GLYPHS__', here / 'assets/glyphs.json'), ('__PC_GAME_STYLES__', config.plugin / 'assets/game_styles.json')]:
+        controls = controls.replace(token, json.dumps(read_json(file), ensure_ascii=False))
     # Author-licensed vectors are embedded once; glyph selection never requests a network asset.
     pack = here / 'assets/controller_glyphs'
     controller_glyphs = {}
@@ -1176,7 +1176,7 @@ class Backend:
         target.mkdir(exist_ok=True)
         for file in (config.plugin / 'assets/icons').glob('*.svg'):
             shutil.copyfile(file, target / file.name)
-        seed_game_icons(config.app / 'pc/assets/game_icons', config.data)
+        seed_game_icons(config.plugin / 'assets/game_icons', config.data)
 
     def is_sfw_hidden(self, appid):
         """Thread-safe, lock-hierarchy-safe fail-closed SFW check for visuals, media HTTP and notes."""

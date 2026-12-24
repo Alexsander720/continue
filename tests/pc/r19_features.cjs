@@ -59,16 +59,27 @@ context.pluginSettings.pc_glyphs='native';vm.runInContext('pcRefreshControllerGl
 // Render the shipped settings component with deterministic hooks, using source
 // fields even when a preference has hidden the row from the final game card.
 const walk=x=>Array.isArray(x)?x.flatMap(walk):x?.props?[x,...walk(x.props.children)]:[];
-let section='card',fields=[],settings={disk_limit_gb:64,pc_glyphs:'playstation'},index=0;
+let section='card',settings={disk_limit_gb:64,pc_glyphs:'playstation'},index=0;
 context.useLanguage=()=>{};context.useViewing=()=>null;context.viewing=null;context.sceneOptions=()=>[];context.ScenePacks=()=>null;context.useEffect=()=>{};context.useRef=()=>({current:true});
-context.useState=()=>{const values=[section,'global',settings,{global:{},effective:{}},fields,null,[],null,'',false,null,false];return [values[index++],()=>{}];};
+context.useState=()=>{const values=[section,'global',settings,{global:{},effective:{}},null,[],null,'',false,null,false,null,''];return [values[index++],()=>{}];};
 context.startupMovieOn=()=>false;context.t=k=>k;context.psSection=()=>section;
 function render(){index=0;return walk(vm.runInContext('PcSettings({closeModal(){}})',context));}
 function hasText(nodes,text){return nodes.some(n=>n.props.children.includes(text));}
-assert.equal(hasText(render(),'Characters and survival'),false);
-fields=[{id:'people',label:'Alive',has_characters:true,visible:false}];
-assert.equal(hasText(render(),'Characters and survival'),true);
-section='backgrounds';fields=[];
+{ // A detail of the save keeps its row in the card section while it is switched off, for this game or for all games.
+  const settingsState=context.useState,button=(label,fn,options={})=>({type:'button',props:{children:[label],fn,...options}});
+  Object.assign(context,{NoteEditor(){},NonSteamAndCommunityControls(){},CollectSaveBundle(){},CustomCardFactEditor(){},sourceListeners:new Set(),button,
+    toggle:(label,on)=>({type:'toggle',props:{children:[label],on}})});
+  const row=(hidden_facts,effective)=>{
+    const state=[{sections:{},hidden_facts,custom_facts:[]},{available_facts:[{id:'people',label:'Alive',people:[{}]}]},false,'','',''];let i=0;
+    context.useState=()=>[state[i++],()=>{}];context.prefs={effective};
+    return walk(vm.runInContext('PcGameCard({appid:42,name:"Fixture",prefs,run(){},toggle,button})',context)).find(n=>n.type==='button'&&n.props.label?.startsWith('Alive: O'));
+  };
+  assert.equal(row([],{}).props.label,'Alive: On');
+  assert.equal(row(['people'],{}).props.label,'Alive: Off');
+  assert.equal(row([],{characters:false}).props.label,'Alive: Off');
+  context.useState=settingsState;
+}
+section='backgrounds';
 assert.ok(hasText(render(),'64 GB'));
 section='appearance';context.setStartupMovie=()=>{};context.openThemes=()=>{};
 const nodes=render();for(const name of ['Xbox (color)','PlayStation DualSense (white)','PlayStation DualShock (color)','Steam Deck','Steam Controller','Continue? style','Steam default'])assert.ok(hasText(nodes,name),name);

@@ -32,7 +32,7 @@ process.stdout.write(JSON.stringify({css:vm.runInContext('CSS("#fff",false)',c),
 def measure_all():
     code = renderer()
     rows = []
-    styles = json.loads((ROOT / 'pc/assets/game_styles.json').read_text('utf-8'))
+    styles = json.loads((ROOT / 'plugin/assets/game_styles.json').read_text('utf-8'))
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True, channel=os.environ.get("CONTINUE_TEST_BROWSER_CHANNEL"))
         try:
@@ -49,7 +49,7 @@ def measure_all():
                 page.evaluate('hub=>{useHubLook(hub);FIT.barBottom=92/(innerHeight/534)}', hub)
                 for app in APPS:
                     mime = 'svg+xml' if styles[app]['rail'].endswith('.svg') else 'png'
-                    image = 'data:image/' + mime + ';base64,' + base64.b64encode((ROOT / 'pc/assets' / styles[app]['rail']).read_bytes()).decode()
+                    image = 'data:image/' + mime + ';base64,' + base64.b64encode((ROOT / 'plugin/assets' / styles[app]['rail']).read_bytes()).decode()
                     for words, logo_height in [(0, 30), (80, 85), (900, 500)]:
                         value = page.evaluate('''async args=>{
 const [src,words,logoHeight]=args,p=document.querySelector('.gh-panel'),im=p.querySelector('.gh-rail'),logo=p.querySelector('.gh-logo');

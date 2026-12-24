@@ -41,7 +41,7 @@ for(const lang of ['en','ru','uk']){
 const walk=x=>Array.isArray(x)?x.flatMap(walk):x?.props?[x,...walk(x.props.children)]:[];
 let selected='xbox',index=0;c.LANGUAGE='en';c.useLanguage=()=>{};c.useViewing=()=>{};c.sceneOptions=()=>[];c.useEffect=()=>{};c.useRef=()=>({current:true});
 c.currentAppId=()=>42;c.window={appStore:{GetAppOverviewByAppID:()=>({display_name:'Fixture'})}};c.startupMovieOn=()=>false;c.setStartupMovie=()=>{};c.openThemes=()=>{};c.t=k=>k;c.psSection=()=> 'appearance';
-c.useState=()=>{const values=['appearance','global',{pc_glyphs:selected},{global:{},effective:{}},[],null,[],null,'',false,null,false];return [values[index++],()=>{}];};
+c.useState=()=>{const values=['appearance','global',{pc_glyphs:selected},{global:{},effective:{}},null,[],null,'',false,null,false,null,''];return [values[index++],()=>{}];};
 for(const family of Object.keys(glyphs)){
   selected=family;index=0;const nodes=walk(run('PcSettings({closeModal(){}})'));
   const preview=nodes.filter(x=>x.type==='img'&&/^(A|B|X|Y|BACK|START|LB|RB|LT|RT)$/.test(x.props.alt));

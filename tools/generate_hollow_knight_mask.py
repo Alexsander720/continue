@@ -11,7 +11,6 @@ from generate_tekken_icons import png, polygon
 
 ROOT = Path(__file__).resolve().parents[1]
 COPIES = ('plugin/assets/game_icons/367520/masks.png',
-          'pc/assets/game_icons/367520/masks.png',
           'site/media/367520/masks.png')
 TOP, BROW, CHIN = 22, 112, 236
 HALF_WIDTH = 91

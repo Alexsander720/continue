@@ -1,13 +1,14 @@
+"""One pack of pictures serves the Steam Deck and the PC; a second copy would fall behind the first."""
 import hashlib,json
 from pathlib import Path
 from public_game_assets import validate_manifest,seed_game_icons
 ROOT=Path(__file__).resolve().parents[2]
-PACK=ROOT/'pc/assets/game_icons'
+PACK=ROOT/'plugin/assets/game_icons'
 def test_public_portraits_and_exact_owner_raven(tmp_path):
     m=validate_manifest(PACK)
-    deck_m=validate_manifest(ROOT/'plugin/assets/game_icons')
     assert len(m)==43
-    assert m==deck_m
+    for copy in ('game_icons','rails','game_styles.json'):
+        assert not (ROOT/'pc/assets'/copy).exists(),f'pc/assets/{copy} repeats plugin/assets/{copy}'
     for name in ['Sam','Mike','Jessica','Emily','Matt','Ashley','Chris','Josh']:
         assert (PACK/m['2172010']['person:'+name]).is_file()
     raven=PACK/m['2322010']['raven']

@@ -132,8 +132,8 @@ def test_candidate_archives_exclude_backups_and_preserve_semver(tmp_path):
     spec.loader.exec_module(fixture_module)
     fixture_module.create_fixture(tmp_path)
     (tmp_path / 'plugin/main.py.bak-rails').write_text('# backup must stay local', 'utf-8')
-    assets = tmp_path / 'pc/assets'
-    assets.mkdir()
+    assets = tmp_path / 'plugin/assets'
+    assets.mkdir(parents=True, exist_ok=True)
     (assets / 'game_styles.json.bak-rails').write_text('{}', 'utf-8')
     (assets / 'game_styles.json').write_text('{}', 'utf-8')
     import zipfile

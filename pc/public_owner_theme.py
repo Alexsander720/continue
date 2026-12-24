@@ -69,7 +69,7 @@ def _shared_visuals():
 def payload(app_root, app):
     if not isinstance(app, str) or not re.fullmatch(r'[1-9][0-9]{0,9}', app):
         return None
-    assets = Path(app_root) / 'pc/assets'
+    assets = Path(app_root) / 'plugin/assets'
     style = _json(assets / 'game_styles.json').get(app, {})
     # Decorative metadata is independent of save readers and the fact-icon gate.
     if int(app) not in ALLOWED_APPIDS and (not isinstance(style, dict) or not style):

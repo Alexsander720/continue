@@ -4,7 +4,7 @@ const root = path.resolve(__dirname, '../..');
 const controls = fs.readFileSync(path.join(root, 'pc/bp_public_controls.js'), 'utf8');
 const deck = fs.readFileSync(path.join(root, 'plugin/dist/index.js'), 'utf8');
 const suffix = fs.readFileSync(path.join(root, 'pc/bp_suffix.js'), 'utf8');
-const styles = JSON.parse(fs.readFileSync(path.join(root, 'pc/assets/game_styles.json'), 'utf8'));
+const styles = JSON.parse(fs.readFileSync(path.join(root, 'plugin/assets/game_styles.json'), 'utf8'));
 
 // 1. Every style entry, including accent/rail-only ones without hub CSS, yields CSS or nothing, never an exception.
 const effects = [];

@@ -43,7 +43,7 @@ def test_only_packaged_game_assets_and_exact_label_associations(tmp_path):
     assert mod.payload(ROOT, '../108710') is None
     assert mod.payload(ROOT, '1') is None
     # A malicious manifest may not read outside the packaged assets.
-    assets = tmp_path / 'pc/assets'
+    assets = tmp_path / 'plugin/assets'
     (assets / 'game_icons').mkdir(parents=True)
     (assets / 'game_styles.json').write_text(json.dumps({'108710': {'rail': '../secret.png'}}))
     (assets / 'game_icons/manifest.json').write_text(json.dumps({'108710': {'achievements': '../secret.png'}}))
@@ -210,11 +210,12 @@ def test_mode_survives_retained_profile_and_interrupted_removal_repair(layout, i
 
 def test_reinjection_revision_covers_package_and_asset_bytes(tmp_path):
     mod = module()
-    (tmp_path / 'pc/assets/rails').mkdir(parents=True)
+    (tmp_path / 'plugin/assets/rails').mkdir(parents=True)
+    (tmp_path / 'pc').mkdir()
     (tmp_path / 'pc/bp_owner_theme.js').write_text('// same renderer')
-    (tmp_path / 'pc/assets/game_styles.json').write_text('{"108710":{"rail":"rails/108710.png"}}')
-    png = tmp_path / 'pc/assets/rails/108710.png'
-    png.write_bytes((ROOT / 'pc/assets/rails/108710.png').read_bytes())
+    (tmp_path / 'plugin/assets/game_styles.json').write_text('{"108710":{"rail":"rails/108710.png"}}')
+    png = tmp_path / 'plugin/assets/rails/108710.png'
+    png.write_bytes((ROOT / 'plugin/assets/rails/108710.png').read_bytes())
     first = mod.revision(tmp_path, '108710', '0.1.5')
     assert first != mod.revision(tmp_path, '108710', '0.1.6')
     png.write_bytes(png.read_bytes() + b'changed asset')
