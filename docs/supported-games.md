@@ -11,7 +11,7 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 | Celeste | 504230 | Chapter and side; strawberries, deaths | 5 |
 | Clair Obscur: Expedition 33 | 1903340 | Place, act and objective; story stage, party levels, time in this save | 89 |
 | Crash Bandicoot N. Sane Trilogy | 731490 | Completion, crystals, gems, relics, lives | 5 |
-| Cult of the Lamb | 1313140 | Day, followers, play time | 5 |
+| Cult of the Lamb | 1313140 | Day and the open quest; completion, Woolhaven, followers, play time, bishops, tarot cards, relics, follower forms, fleeces, doctrines, robes, lore | 6 |
 | Cyberpunk 2077 | 1091500 | Level, street cred, finished quests; the picture of the save | 9 |
 | Dead Cells | 588650 | Runs, cells and gold earned | 7 |
 | DEATH STRANDING DIRECTOR'S CUT | 1850570 | Place, delivery and task; order number and status, play time | 6 |

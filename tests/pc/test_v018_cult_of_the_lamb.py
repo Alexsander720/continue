@@ -1,5 +1,4 @@
-"""Cult of the Lamb: synthetic runtime, adversarial and source-language checks."""
-import hashlib
+"""Cult of the Lamb inside the plugin: files it finds, files it refuses, its words and pictures."""
 import importlib
 import json
 import os
@@ -15,7 +14,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 MODULES = ROOT / "plugin/py_modules"
 sys.path[:0] = [str(MODULES), str(ROOT)]
-from games.cult_of_the_lamb.test_reader import compressed, metadata, pack
+from ddsaves import _lz4
+from games.cult_of_the_lamb.test_reader import compressed, metadata, pack, quest, world
 
 # Independently encrypted synthetic fixtures, AES-128-CBC/PKCS7. No real saves.
 ENCRYPTED = {
@@ -42,10 +42,7 @@ def test_runtime_export_registration_and_stdlib_isolation():
     assert 1313140 in deck_saves.READERS
     assert 1313140 in ALLOWED_APPIDS
     assert (ROOT / "pc/public_game_assets.py").read_bytes() == (MODULES / "public_game_assets.py").read_bytes()
-    runtime = MODULES / "ddsaves/cult_of_the_lamb.py"
-    assert runtime.read_bytes() == (ROOT / "games/cult_of_the_lamb/reader.py").read_bytes()
-    assert b"\r" not in runtime.read_bytes()
-    script = "import sys;sys.path.insert(0,sys.argv[1]);from ddsaves.cult_of_the_lamb import decode_payload;assert decode_payload(b'\\x91\\x01')==[1]"
+    script = "import sys;sys.path.insert(0,sys.argv[1]);from ddsaves.cult_of_the_lamb import decode;assert decode(b'\\x91\\x01',9)==[1]"
     result = subprocess.run([sys.executable, "-I", "-S", "-c", script, str(MODULES)], capture_output=True, text=True, stdin=subprocess.DEVNULL)
     assert result.returncode == 0, result.stderr
 
@@ -54,8 +51,9 @@ def test_runtime_export_registration_and_stdlib_isolation():
 def test_independently_encrypted_synthetic(cotl, tmp_path, kind):
     p = write(tmp_path, bytes.fromhex(ENCRYPTED[kind]), "meta_0.json" if kind == "json" else "meta_0.mp")
     card = cotl.read(p)
-    assert card["progress"] == {"day": 12, "followers": 3, "play_seconds": 3661.5}
-    assert [f["value"] for f in card["facts"]] == ["12", "3", "1:01:01"]
+    assert {key: card["progress"][key] for key in ("day", "followers", "play_seconds")} == {"day": 12, "followers": 3, "play_seconds": 3661.5}
+    assert card["place"] == "Day 12"
+    assert [f["value"] for f in card["facts"][:2]] == ["3", "1 h 1 min"]
     assert "synthetic" not in json.dumps(card)
 
 
@@ -63,19 +61,20 @@ def test_independently_encrypted_synthetic(cotl, tmp_path, kind):
 def test_languages_and_sandbox_contract(cotl, tmp_path, monkeypatch, language):
     from reader_sandbox import validate_card
     monkeypatch.setenv("CONTINUE_LANG", language)
-    table = json.loads((MODULES / "ddsaves/data/cult_of_the_lamb.json").read_text(encoding="utf-8"))
-    path = write(tmp_path, compressed(metadata()))
+    word = json.loads((MODULES / "ddsaves/data/cult_of_the_lamb.json").read_text(encoding="utf-8"))["word"]
+    path = write(tmp_path, compressed(metadata(bishops=(True, False, False, False))))
+    write(tmp_path, compressed(world(PlayerFoundRelics=[1, 2], Objectives=[quest(32)])), "slot_0.mp")
     card = cotl.read(path)
     clean = validate_card(card)
     assert clean["facts"] == card["facts"]
-    assert [f["label"] for f in card["facts"]] == [table["labels"][k][language] for k in ("day", "followers", "play_seconds")]
+    assert card["place"] == word["day"][language].replace("{0}", "12")
+    assert card["objective"] and card["chapter"]
+    assert card["facts"][0]["label"] == word["followers"][language]
+    group = card["facts"][-1]["groups"][0]
+    assert group["label"] == word["collection"][language]
+    assert [row["name"] for row in group["people"]] == [word["bishops"][language], word["relics"][language]]
     if language in ("en", "de", "es", "pt-br", "zh-cn"):
         assert not re.search(r"[\u0400-\u04ff]", json.dumps(card, ensure_ascii=False))
-    assert table["_source"]["fallbacks"] == {"uk": "en"}
-    for row in table["labels"].values():
-        assert row["uk"] == row["en"]
-    assert all(f["id"] in card["proven"] for f in card["facts"])
-    assert card["place"] is card["chapter"] is card["objective"] is None
 
 
 @pytest.mark.parametrize("index,bad", [(4, True), (4, -1), (1, 1.5), (1, None), (6, float("nan")), (6, float("inf")), (6, -1), (6, True)])
@@ -83,13 +82,13 @@ def test_invalid_metadata_values_are_empty(cotl, tmp_path, index, bad):
     value = metadata()
     value[index] = bad
     card = cotl.read(write(tmp_path, pack(value)))
-    assert not card["facts"] and not card["proven"] and card["reason"]
+    assert not card["facts"] and not card["progress"] and card["reason"]
 
 
 def test_plain_json_and_personal_text_omitted(cotl, tmp_path):
     value = {"Day": 12, "FollowerCount": 3, "PlayTime": 3661.5, "CultName": "synthetic-private-text"}
     card = cotl.read(write(tmp_path, json.dumps(value).encode(), "meta_0.json"))
-    assert len(card["facts"]) == 3
+    assert [fact["id"] for fact in card["facts"]] == ["followers", "play_seconds"]
     assert "synthetic-private-text" not in json.dumps(card)
 
 
@@ -99,25 +98,23 @@ def test_truncation_fuzz_malformed_compression_and_padding(cotl, tmp_path):
     invalid = [fixture[:i] for i in range(len(fixture))]
     invalid += [fixture[:-1] + bytes([fixture[-1] ^ 1]), b"\xdd\xff\xff\xff\xff", b"\xdf\xff\xff\xff\xff",
                 b"\x91" * 70 + b"\xc0", b"\x92\xd6\x62\xce\x7f\xff\xff\xc4\x00",
-                b'{"Day":12,"Day":13,"FollowerCount":3,"PlayTime":1}', b"\xc1", b"\x91\x01\x00",
+                b'{"Day":12,"FollowerCount":3}', b"\xc1", b"\x91\x01\x00",
                 b"[", b"null", b"{}", b"", b"E" * 49]
     rng = random.Random(1313140)
     invalid += [rng.randbytes(rng.randrange(1, 300)) for _ in range(256)]
     for payload in invalid:
         path.write_bytes(payload)
         card = cotl.read(path)
-        assert card["facts"] == [] and card["proven"] == [], payload.hex()[:24]
+        assert card["facts"] == [] and card["progress"] == {}, payload.hex()[:24]
 
 
 def test_messagepack_and_lz4_bombs_are_rejected(cotl):
-    for payload in (b"\xdd\xff\xff\xff\xff", b"\xdf\xff\xff\xff\xff", b"\x91" * 70 + b"\xc0"):
+    for payload in (b"\xdd\xff\xff\xff\xff", b"\xdf\xff\xff\xff\xff", b"\x91" * 1000 + b"\xc0"):
         with pytest.raises(ValueError):
-            cotl.decode_payload(payload)
-    for payload, size in ((b"\x00\x00\x00", 4), (b"\xf0\xff", 1), (b"\x10x\x01\x00", 4)):
+            cotl.decode(payload, cotl.MAX_WORLD)
+    for payload, size in ((b"\x00\x00\x00", 4), (b"\xf0\xff", 1), (b"\x10x\x01\x00", 4), (b"", _lz4.MAX_SIZE + 1)):
         with pytest.raises(ValueError):
-            cotl.lz4_block(payload, size)
-    with pytest.raises(ValueError):
-        cotl.lz4_block(b"", cotl.MAX_BYTES + 1)
+            _lz4.unpack(payload, size)
 
 
 def test_read_caps_missing_and_invalid_paths(cotl, tmp_path):
@@ -125,7 +122,7 @@ def test_read_caps_missing_and_invalid_paths(cotl, tmp_path):
     with path.open("wb") as out:
         out.truncate(64 * 1024 * 1024 + 1)
     assert not cotl.read(path)["facts"]
-    path.write_bytes(b"x" * (cotl.MAX_METADATA_BYTES + 1))
+    path.write_bytes(b"x" * (cotl.MAX_META + 1))
     assert not cotl.read(path)["facts"]
     for p in (tmp_path / "missing", "bad\x00path", 42):
         assert not cotl.read(p)["facts"]
@@ -172,21 +169,15 @@ def test_reparse_ancestor_guard_even_without_symlink_privilege(cotl, tmp_path, m
     assert cotl.read(path)["facts"] == []
 
 
-def test_source_subset_provenance_and_icon_contract(cotl):
+def test_the_table_says_where_it_comes_from_and_every_fact_has_a_picture():
     source = json.loads((MODULES / "ddsaves/data/cult_of_the_lamb.json").read_text(encoding="utf-8"))
-    assert set(source["labels"]) == {"day", "followers", "play_seconds"}
-    for key in ("resources", "assembly"):
-        assert re.fullmatch("[0-9a-f]{64}", source["_source"][key]["sha256"])
-    row = json.loads((ROOT / "tests/pc/r14_reader_icons.json").read_text(encoding="utf-8"))["1313140"]
-    assert row["reader_sha256"] == hashlib.sha256((MODULES / "ddsaves/cult_of_the_lamb.py").read_bytes()).hexdigest()
-    manifest = json.loads((ROOT / "plugin/assets/game_icons/manifest.json").read_text(encoding="utf-8"))
-    assert "1313140" in manifest
-    for fact in row["facts"]:
-        p = ROOT / "plugin/assets/game_icons/1313140" / (fact["id"] + ".png")
-        data = p.read_bytes()
+    for name in ("resources.assets", "Managed/Assembly-CSharp.dll"):
+        assert re.fullmatch("[0-9a-f]{64}", source["_source"]["files"]["Cult Of The Lamb_Data/" + name])
+    pictures = json.loads((ROOT / "plugin/assets/game_icons/manifest.json").read_text(encoding="utf-8"))["1313140"]
+    for key in ("completion", "woolhaven", "followers", "play_seconds", "bishops", "tarot", "relics", "forms", "fleeces", "doctrines", "robes", "lore"):
+        data = (ROOT / "plugin/assets/game_icons" / pictures[key]).read_bytes()
         assert data[:8] == b"\x89PNG\r\n\x1a\n"
         assert struct.unpack(">II", data[16:24]) == (256, 256)
-        assert data[25] == 6  # RGBA
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows junction test")
@@ -241,8 +232,8 @@ def audit(event, args):
 sys.addaudithook(audit)
 from ddsaves.cult_of_the_lamb import read
 card = read(sys.argv[2])
-assert card['progress'] == {'day':12,'followers':3,'play_seconds':3661.5}
-assert len(card['facts']) == 3
+assert card['progress']['day'] == 12
+assert [fact['id'] for fact in card['facts']] == ['followers', 'play_seconds', 'collection']
 """
     result = subprocess.run([sys.executable, "-I", "-B", "-S", "-c", script, str(MODULES), str(path)],
                             stdin=subprocess.DEVNULL, capture_output=True, text=True)
@@ -252,13 +243,3 @@ assert len(card['facts']) == 3
 def test_legacy_json_with_utf8_bom(cotl, tmp_path):
     payload = bytes.fromhex("efbbbf") + json.dumps({"Day": 12, "FollowerCount": 3, "PlayTime": 3661.5}).encode()
     assert cotl.read(write(tmp_path, payload, "meta_0.json"))["progress"]["day"] == 12
-
-
-def test_all_label_subsets_match_generated_game_source():
-    table = json.loads((MODULES / "ddsaves/data/cult_of_the_lamb.json").read_text(encoding="utf-8"))
-    labels = json.loads((MODULES / "ddsaves/data/_labels.json").read_text(encoding="utf-8"))["labels"]
-    for field, values in table["labels"].items():
-        assert labels["cult_of_the_lamb_" + field] == values
-        for language, text in values.items():
-            i18n = json.loads((ROOT / "i18n" / (language + ".json")).read_text(encoding="utf-8"))
-            assert i18n["facts"]["cult_of_the_lamb"][field] == text

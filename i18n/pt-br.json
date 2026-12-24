@@ -1,10 +1,5 @@
 {
   "facts": {
-    "cult_of_the_lamb": {
-      "day": "Dia",
-      "followers": "Seguidores",
-      "play_seconds": "Tempo de jogo"
-    },
     "celeste": {
       "strawberries": "Morangos",
       "deaths": "Mortes",

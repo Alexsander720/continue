@@ -28,7 +28,7 @@ import resume_notes
 import save_request_bundle as bundle
 import self_update
 import steam_local_facts as steam
-from ddsaves import cult_of_the_lamb as cotl
+from ddsaves import _lz4, cult_of_the_lamb as cotl
 
 
 # Explicit filenames exercise each reader's selection rules, not just missing files.
@@ -222,13 +222,7 @@ def test_cotl_adversarial_layers_return_empty_card(tmp_path, payload):
 @pytest.mark.parametrize("size", [-1, 0, 0xffffffff])
 def test_cotl_lz4_size_and_backreference_bounds(size):
     with pytest.raises(ValueError):
-        cotl.lz4_block(b"\x00\x00\x00", size)
-
-
-@pytest.mark.parametrize("length", [0, 1, 15, 17, 31])
-def test_cotl_aes_rejects_incomplete_blocks(length):
-    with pytest.raises(ValueError):
-        cotl.aes_cbc_decrypt(bytes(16), bytes(16), bytes(length))
+        _lz4.unpack(b"\x00\x00\x00", size)
 
 
 def test_cotl_valid_schema_positive_control(tmp_path):
@@ -236,7 +230,7 @@ def test_cotl_valid_schema_positive_control(tmp_path):
     path.write_bytes(b'{"Day":12,"FollowerCount":3,"PlayTime":3661.5}')
     card = cotl.read(path)
     assert card["progress"] == {"day": 12, "followers": 3, "play_seconds": 3661.5}
-    assert len(card["facts"]) == 3
+    assert [fact["id"] for fact in card["facts"]] == ["followers", "play_seconds"]
 
 
 def test_hogwarts_missing_optional_decoder_returns_empty(tmp_path, monkeypatch):

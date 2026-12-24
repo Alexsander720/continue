@@ -1,346 +1,324 @@
-"""Cult of the Lamb (1313140): bounded, read-only metadata reader.
+"""Cult of the Lamb (1313140): the day, the open quest and the collections of the pause menu.
 
-Format and field evidence: games/cult_of_the_lamb/proof.md. Only metadata is
-needed at runtime; world decoding exists for independent local proof checks.
-No personal strings, constant difficulty, dungeon flags or guessed totals escape.
+A save is two files. `meta_N` is what the list of save slots shows: the day, the followers, the percentage. `slot_N` is
+the world itself: the quests and everything the player has found. Both are lists without names; the numbers of the fields
+and the totals come from the code of the game (games/cult_of_the_lamb: tables.py, proof.md).
+
+The player types the names of the cult, of followers and of animals. They never leave this file, and a quest that cannot
+be told without such a name is skipped.
 """
 from __future__ import annotations
 
-from collections import namedtuple
 import json
 import math
 import os
 from pathlib import Path
 import re
-import struct
 
+from ddsaves import _aes, _lz4
+from ddsaves._card import Facts
 from ddsaves._common import (
-    empty, finish, is_unsafe_path, lang, newest, proton_user, read_bytes, table,
+    dur, empty, finish, is_unsafe_path, msgpack_unpack, newest, num, percent, proton_user, read_bytes, select, table,
 )
 
 APPID = 1313140
 SUB = Path("AppData/LocalLow/Massive Monster/Cult Of The Lamb/saves")
-MAX_BYTES = 64 * 1024 * 1024
-MAX_METADATA_BYTES = 64 * 1024
-MAX_ITEMS = 1_000_000
-MAX_DEPTH = 64
+MAX_META = 64 * 1024
+MAX_SLOT = 16 * 1024 * 1024
+MAX_WORLD = 64 * 1024 * 1024
 _META = re.compile(r"meta_([0-9]{1,3})\.(mp|json)\Z")
-_Ext = namedtuple("_Ext", "code data")
-_FIELDS = {"day": (4, "Day"), "followers": (1, "FollowerCount"), "play_seconds": (6, "PlayTime")}
-_HIDDEN = ["difficulty", "dungeon_completion", "game_beaten", "structure_count", "death_count",
-           "winter_count", "percentage_completed", "dlc_percentage_completed", "coins", "devotion"]
+_BROKEN = (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError, RecursionError)
+# The place of a value in the list and its name in the JSON files of 2024.
+_FIELDS = {
+    "followers": (1, "FollowerCount"), "day": (4, "Day"), "play_seconds": (6, "PlayTime"),
+    "bishop_1": (7, "Dungeon1Completed"), "bishop_2": (9, "Dungeon2Completed"),
+    "bishop_3": (11, "Dungeon3Completed"), "bishop_4": (13, "Dungeon4Completed"),
+    "completion": (24, "PercentageCompleted"), "woolhaven": (25, "DLCPercentageCompleted"),
+    "woolhaven_on": (30, "ActivatedMajorDLC"),
+}
 
 
-def _mul(a, b):
-    out = 0
-    while b:
-        if b & 1:
-            out ^= a
-        a = ((a << 1) ^ (0x11b if a & 128 else 0)) & 255
-        b >>= 1
-    return out
-
-
-def _aes_tables():
-    sbox = []
-    for x in range(256):
-        inv = 0 if x == 0 else 1
-        if x:
-            for _ in range(254):
-                inv = _mul(inv, x)
-        y = inv
-        for shift in (1, 2, 3, 4):
-            y ^= ((inv << shift) | (inv >> (8 - shift))) & 255
-        sbox.append(y ^ 0x63)
-    inverse = [0] * 256
-    for x, y in enumerate(sbox):
-        inverse[y] = x
-    return tuple(sbox), tuple(inverse), tuple(tuple(_mul(x, n) for x in range(256)) for n in (9, 11, 13, 14))
-
-
-_SBOX, _INV, (_M9, _M11, _M13, _M14) = _aes_tables()
-
-
-def aes_cbc_decrypt(key, iv, data):
-    """AES-128-CBC, without padding removal. Independently tested with NIST vectors."""
-    if len(key) != 16 or len(iv) != 16 or not data or len(data) % 16 or len(data) > MAX_BYTES:
-        raise ValueError("invalid AES frame")
-    expanded = list(key)
-    rcon = 1
-    while len(expanded) < 176:
-        t = expanded[-4:]
-        if len(expanded) % 16 == 0:
-            t = [_SBOX[t[1]] ^ rcon, _SBOX[t[2]], _SBOX[t[3]], _SBOX[t[0]]]
-            rcon = _mul(rcon, 2)
-        for v in t:
-            expanded.append(expanded[-16] ^ v)
-    keys = [expanded[i:i + 16] for i in range(0, 176, 16)]
-    previous = iv
-    out = bytearray()
-    for pos in range(0, len(data), 16):
-        block = data[pos:pos + 16]
-        s = [a ^ b for a, b in zip(block, keys[10])]
-        for round_index in range(9, -1, -1):
-            s = [_INV[s[(4 * ((c - r) % 4)) + r]] ^ keys[round_index][4 * c + r]
-                 for c in range(4) for r in range(4)]
-            if round_index:
-                for c in range(0, 16, 4):
-                    a, b, d, e = s[c:c + 4]
-                    s[c:c + 4] = (
-                        _M14[a] ^ _M11[b] ^ _M13[d] ^ _M9[e],
-                        _M9[a] ^ _M14[b] ^ _M11[d] ^ _M13[e],
-                        _M13[a] ^ _M9[b] ^ _M14[d] ^ _M11[e],
-                        _M11[a] ^ _M13[b] ^ _M9[d] ^ _M14[e],
-                    )
-        out.extend(a ^ b for a, b in zip(s, previous))
-        previous = block
-    return bytes(out)
-
-
-class _MessagePack:
-    """Data-only MessagePack; length, item, depth and complete-consumption bounds."""
-    def __init__(self, data):
-        self.data = data
-        self.pos = 0
-        self.items = 0
-
-    def take(self, n):
-        if n < 0 or n > len(self.data) - self.pos:
-            raise ValueError("truncated MessagePack")
-        start = self.pos
-        self.pos += n
-        return self.data[start:self.pos]
-
-    def number(self, fmt):
-        return struct.unpack(fmt, self.take(struct.calcsize(fmt)))[0]
-
-    def read(self, depth=0):
-        self.items += 1
-        if depth > MAX_DEPTH or self.items > MAX_ITEMS:
-            raise ValueError("MessagePack complexity bound")
-        tag = self.number(">B")
-        if tag <= 0x7f:
-            return tag
-        if tag >= 0xe0:
-            return tag - 256
-        if tag == 0xc0:
-            return None
-        if tag in (0xc2, 0xc3):
-            return tag == 0xc3
-        nums = {0xca: ">f", 0xcb: ">d", 0xcc: ">B", 0xcd: ">H", 0xce: ">I", 0xcf: ">Q",
-                0xd0: ">b", 0xd1: ">h", 0xd2: ">i", 0xd3: ">q"}
-        if tag in nums:
-            value = self.number(nums[tag])
-            return value
-        if 0xa0 <= tag <= 0xbf:
-            return self.take(tag & 31).decode("utf-8")
-        if tag in (0xc4, 0xc5, 0xc6, 0xd9, 0xda, 0xdb):
-            formats = {0xc4: ">B", 0xc5: ">H", 0xc6: ">I", 0xd9: ">B", 0xda: ">H", 0xdb: ">I"}
-            value = self.take(self.number(formats[tag]))
-            return value.decode("utf-8") if tag >= 0xd9 else value
-        if tag in (0xc7, 0xc8, 0xc9, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8):
-            n = 1 << (tag - 0xd4) if tag >= 0xd4 else self.number({0xc7: ">B", 0xc8: ">H", 0xc9: ">I"}[tag])
-            code = self.number(">b")
-            return _Ext(code, self.take(n))
-        is_map = 0x80 <= tag <= 0x8f or tag in (0xde, 0xdf)
-        if 0x90 <= tag <= 0x9f or 0x80 <= tag <= 0x8f:
-            count = tag & 15
-        elif tag in (0xdc, 0xdd, 0xde, 0xdf):
-            count = self.number(">H" if tag in (0xdc, 0xde) else ">I")
-        else:
-            raise ValueError("unsupported MessagePack tag")
-        needed = count * (2 if is_map else 1)
-        if needed > MAX_ITEMS - self.items or needed > len(self.data) - self.pos:
-            raise ValueError("MessagePack container bound")
-        if not is_map:
-            return [self.read(depth + 1) for _ in range(count)]
-        result = {}
-        for _ in range(count):
-            key = self.read(depth + 1)
-            if type(key) not in (str, int, bytes) or key in result:
-                raise ValueError("invalid or duplicate MessagePack key")
-            result[key] = self.read(depth + 1)
-        return result
-
-
-def _unpack(data):
-    parser = _MessagePack(data)
-    value = parser.read()
-    if parser.pos != len(data):
-        raise ValueError("trailing MessagePack bytes")
+# ---- the two files ---------------------------------------------------------------------------------------------
+def decode(raw: bytes, limit: int):
+    """E, the key, the first block, AES; inside it MessagePack, mostly packed with LZ4. Versions of 2024 wrote JSON."""
+    if raw[:1] == b"E":
+        raw = _aes.unpad(_aes.cbc_decrypt(raw[1:17], raw[17:33], raw[33:]))
+    if raw.startswith(b"\xef\xbb\xbf"):
+        raw = raw[3:]
+    if raw[:1] in (b"{", b"["):
+        return json.loads(raw)
+    value = msgpack_unpack(raw)
+    if isinstance(value, list) and value and isinstance(value[0], bytes):
+        # The first item is a row of numbers, the unpacked size of every block after it. The head of the row is missing.
+        blocks = value[1:]
+        sizes = msgpack_unpack(b"\xdc" + len(blocks).to_bytes(2, "big") + value[0])
+        if any(type(size) is not int or size < 0 for size in sizes) or sum(sizes) > limit:
+            raise ValueError("the blocks unpack to more than a save can be")
+        value = msgpack_unpack(b"".join(_lz4.unpack(block, size) for block, size in zip(blocks, sizes)))
     return value
-
-
-def lz4_block(data, expected):
-    """Decode one raw LZ4 block, including overlapping matches, with an exact cap."""
-    if type(expected) is not int or not 0 <= expected <= MAX_BYTES:
-        raise ValueError("invalid LZ4 output size")
-    pos = 0
-    out = bytearray()
-
-    def length(value):
-        nonlocal pos
-        if value == 15:
-            while True:
-                if pos >= len(data):
-                    raise ValueError("truncated LZ4 length")
-                n = data[pos]
-                pos += 1
-                value += n
-                if value > expected:
-                    raise ValueError("LZ4 expansion bound")
-                if n != 255:
-                    break
-        return value
-
-    while pos < len(data):
-        token = data[pos]
-        pos += 1
-        n = length(token >> 4)
-        if n > len(data) - pos or n > expected - len(out):
-            raise ValueError("LZ4 literal bound")
-        out.extend(data[pos:pos + n])
-        pos += n
-        if pos == len(data):
-            break
-        if pos + 2 > len(data):
-            raise ValueError("truncated LZ4 offset")
-        offset = data[pos] | data[pos + 1] << 8
-        pos += 2
-        n = length(token & 15) + 4
-        if offset == 0 or offset > len(out) or n > expected - len(out):
-            raise ValueError("LZ4 match bound")
-        # Doubling chunks avoids a Python iteration for every expanded byte.
-        while n:
-            chunk = out[-offset:][:n]
-            out.extend(chunk)
-            n -= len(chunk)
-    if len(out) != expected:
-        raise ValueError("LZ4 size mismatch")
-    return bytes(out)
-
-
-def _json_object(pairs):
-    out = {}
-    for key, value in pairs:
-        if key in out:
-            raise ValueError("duplicate JSON key")
-        out[key] = value
-    return out
-
-
-def _invalid_constant(value):
-    raise ValueError("nonfinite JSON number")
-
-
-def decode_payload(data, *, limit=MAX_BYTES):
-    """Unwrap E + key + IV + CBC/PKCS7, then JSON or MessagePack/Lz4BlockArray."""
-    if not data or len(data) > limit or limit > MAX_BYTES:
-        raise ValueError("payload size bound")
-    if data[0] == 69:
-        if len(data) < 49 or (len(data) - 33) % 16:
-            raise ValueError("truncated encrypted header")
-        data = aes_cbc_decrypt(data[1:17], data[17:33], data[33:])
-        n = data[-1]
-        if not 1 <= n <= 16 or data[-n:] != bytes([n]) * n:
-            raise ValueError("invalid PKCS7 padding")
-        data = data[:-n]
-    if data.startswith(b"\xef\xbb\xbf"):
-        data = data[3:]
-    if data.lstrip().startswith((b"{", b"[")):
-        return json.loads(data.decode("utf-8-sig"), object_pairs_hook=_json_object, parse_constant=_invalid_constant)
-    value = _unpack(data)
-    if isinstance(value, list) and value and isinstance(value[0], _Ext) and value[0].code == 98:
-        sizes = _MessagePack(value[0].data)
-        lengths = [sizes.read() for _ in value[1:]]
-        if sizes.pos != len(sizes.data) or any(type(n) is not int or n < 0 for n in lengths) or sum(lengths) > limit:
-            raise ValueError("LZ4 block-array size bound")
-        if any(not isinstance(block, bytes) for block in value[1:]):
-            raise ValueError("invalid LZ4 block")
-        clear = b"".join(lz4_block(block, size) for block, size in zip(value[1:], lengths))
-        return _unpack(clear)
-    return value
-
-
-def _unsafe_path(path):
-    """Reject symlinks and NTFS junction ancestors while allowing OneDrive cloud placeholders."""
-    return is_unsafe_path(path)
-
-
-def _candidate_dirs():
-    if os.environ.get("USERPROFILE"):
-        yield Path(os.environ["USERPROFILE"]) / SUB
-    yield from (user / SUB for user in proton_user(APPID))
 
 
 def find(path_or_dir=None):
     if path_or_dir is not None:
-        p = Path(os.path.abspath(path_or_dir))
-        if _unsafe_path(p):
+        path = Path(os.path.abspath(path_or_dir))
+        if is_unsafe_path(path):
             return None
-        if p.is_file():
-            if p.name.startswith("slot_"):
-                p = p.with_name("meta_" + p.name[5:])
-            return p if _META.fullmatch(p.name) else None
-        folders = (p, p / "saves")
+        if path.is_file():
+            if path.name.startswith("slot_"):
+                path = path.with_name("meta_" + path.name[5:])
+            return path if _META.fullmatch(path.name) else None
+        folders = [path, path / "saves"]
     else:
-        folders = _candidate_dirs()
-    candidates = []
+        home = os.environ.get("USERPROFILE")
+        folders = [Path(home) / SUB] if home else []
+        folders += [user / SUB for user in proton_user(APPID)]
+    found = []
     for folder in folders:
-        if _unsafe_path(folder) or not folder.is_dir():
+        if is_unsafe_path(folder) or not folder.is_dir():
             continue
-        for count, p in enumerate(folder.iterdir()):
-            if count >= 4096:
-                raise ValueError("directory entry bound")
-            match = _META.fullmatch(p.name)
-            if match and not _unsafe_path(p) and p.is_file() and p.stat().st_size <= MAX_METADATA_BYTES:
-                candidates.append(p)
-            if len(candidates) > 1024:
-                raise ValueError("too many metadata files")
-    # The game reads .mp first, even when a legacy .json has a newer mtime.
-    primary = {(p.parent, p.stem) for p in candidates if p.suffix == ".mp"}
-    candidates = [p for p in candidates if p.suffix == ".mp" or (p.parent, p.stem) not in primary]
-    # Slots >=10 are also used by SaveAndLoad's base-game backup system.
-    active = [p for p in candidates if int(_META.fullmatch(p.name)[1]) < 10]
-    return newest(active or (candidates if path_or_dir is not None else []))
+        for number, path in enumerate(folder.iterdir()):
+            if number >= 4096:
+                raise ValueError("too many files beside the saves")
+            if _META.fullmatch(path.name) and not is_unsafe_path(path) and path.is_file() and path.stat().st_size <= MAX_META:
+                found.append(path)
+    # The game opens .mp first, even beside a newer .json of an old version.
+    packed = {(path.parent, path.stem) for path in found if path.suffix == ".mp"}
+    found = [path for path in found if path.suffix == ".mp" or (path.parent, path.stem) not in packed]
+    # Slots from 10 on are the copies the game makes before it adds an expansion to a save.
+    slots = [path for path in found if int(_META.fullmatch(path.name)[1]) < 10]
+    return newest(slots or (found if path_or_dir is not None else []))
 
 
-def _empty(reason):
-    out = empty(reason)
-    out.update(proven=[], fact_sources={})
-    return out
+def _head(path: Path) -> dict:
+    """What the list of save slots knows."""
+    value = decode(read_bytes(path), MAX_META)
+    if isinstance(value, dict):
+        head = {key: value.get(name) for key, (_, name) in _FIELDS.items()}
+    elif isinstance(value, list) and 7 <= len(value) <= 128:
+        head = {key: value[at] if at < len(value) else None for key, (at, _) in _FIELDS.items()}
+    else:
+        raise ValueError("not the metadata of this game")
+    if any(type(head[key]) is not int or not 0 <= head[key] <= 1_000_000 for key in ("day", "followers")):
+        raise ValueError("the day or the followers are not a number")
+    seconds = head["play_seconds"]
+    if type(seconds) not in (int, float) or not math.isfinite(seconds) or not 0 <= seconds <= 1_000_000_000:
+        raise ValueError("the play time is not a number")
+    return head
 
 
-def read(path_or_dir=None):
+def _world(meta: Path, keys: dict) -> dict:
+    """The parts of the world the card needs, by name. {} when the file beside the metadata cannot be read."""
+    path = meta.with_name("slot_" + meta.name[5:])
+    try:
+        if is_unsafe_path(path) or not path.is_file() or path.stat().st_size > MAX_SLOT:
+            return {}
+        value = decode(read_bytes(path), MAX_WORLD)
+        if isinstance(value, dict):
+            return {name: value.get(name) for name in keys}
+        return {name: value[at] for name, at in keys.items() if at < len(value)}
+    except _BROKEN:
+        return {}
+
+
+# ---- what has been collected -----------------------------------------------------------------------------------
+def _collected(world: dict, names: dict) -> dict:
+    """{key: (done, total)}, counted the way the menus of the game count them."""
+    lists, dlc = names["lists"], world.get("MAJOR_DLC") is True
+
+    def have(field):
+        value = world.get(field)
+        return {item for item in value if type(item) in (int, str)} if isinstance(value, list) else None
+
+    def known(key):
+        return lists[key] + (lists[key + "_dlc"] if dlc else [])
+
+    counters = {}
+    for key, field in (("tarot", "PlayerFoundTrinkets"), ("relics", "PlayerFoundRelics"),
+                       ("doctrines", "DoctrineUnlockedUpgrades"), ("robes", "UnlockedClothing")):
+        found = have(field)
+        if found is None:
+            continue
+        every = set(lists[key] if key == "relics" else known(key))      # the relics of the DLC count from the start
+        if lists.get(key + "_coop_sign") in found:                      # what two players can find, once they have begun
+            every.update(lists[key + "_coop"])
+        counters[key] = (len(found & every), len(every))
+    found = have("FollowerSkinsUnlocked")
+    if found is not None:                                               # a hidden form is not counted until it is found
+        every = [skin for skin, hidden in known("forms") if skin in found or not hidden]
+        counters["forms"] = (sum(skin in found for skin in every), len(every))
+    found = have("UnlockedFleeces")
+    if found is not None:                                               # some fleeces come in two kinds, one is enough
+        every = known("fleeces")
+        counters["fleeces"] = (sum(not found.isdisjoint(kinds) for kinds in every), len(every))
+    found = have("LoreUnlocked")
+    if found is not None:
+        total = lists["lore"][world.get("SeasonsActive") is True]
+        counters["lore"] = (min(len(found), total), total)
+    return counters
+
+
+# ---- the quest -------------------------------------------------------------------------------------------------
+class _Quest:
+    """One row of the quest list: [kind, fields]. A field is found by the number the class of this kind gives it."""
+
+    def __init__(self, kind, fields, world, names):
+        self.kind, self.fields, self.world, self.names = kind, fields, world, names
+
+    def __getitem__(self, at):
+        return self.fields[at] if at < len(self.fields) else None
+
+    def name(self, kind, at):
+        return select(self.names[kind].get(str(self[at])))
+
+    def say(self, key, **parts):
+        return self._fill(self.names["quest"][key], parts)
+
+    def one_of(self, family, at, **parts):
+        return self._fill(self.names["quest"][family].get(str(self[at])), parts)
+
+    @staticmethod
+    def _fill(text, parts):
+        text = select(text)
+        for key, value in parts.items() if text else ():
+            mark = "{%s}" % key
+            if mark in text:
+                if value is None:
+                    return None
+                text = text.replace(mark, value if isinstance(value, str) else num(value))
+        return text
+
+    def sentence(self):
+        kind, at = self.kind, self
+        if kind == 0:
+            return self.say("find_relic", place=self.name("place", 16), relic=self.name("relic", 17))
+        if kind == 4:
+            return self.say("build_many" if at[17] > 1 else "build", structure=self.name("structure", 16),
+                            done=at[18], goal=at[17])
+        if kind == 5:
+            if at[21]:                                                  # a sentence of its own, known only to the code
+                return None
+            done = at[20] - (0 if at[22] or at[19] == -1 else at[19])
+            place = self.name("place", 17)
+            return self.say("collect_from" if place else "collect", item=self.name("item", 16), place=place,
+                            done=max(0, min(done, at[18])), goal=at[18])
+        if kind == 6:
+            return self.say("cook", meal=self.name("meal", 16))
+        if kind == 7:
+            return self.say("robe", robe=self.name("robe", 16))
+        if kind == 8:
+            renamed = at[16] == self.names["keeper_quest"] and self.world.get("MysticKeeperName")
+            return self.one_of("custom", 16) if at[17] == -1 and not renamed else None
+        if kind == 9:
+            return self.say("knucklebones", npc=self.name("npc", 16))
+        if kind == 13:
+            return self.one_of("children", 16)
+        if kind == 15:
+            return self.say("race", goal=at[16])
+        if kind == 16:
+            return self.say("flower_pots", done=at[16], goal=at[17])
+        if kind == 17:
+            return self.one_of("animal", 16, level=_roman(at[17]))
+        if kind == 18:
+            place = self.name("place", 20)
+            return self.say("give_in" if place else "give", npc=self.name("npc", 16), item=self.name("item", 19),
+                            place=place, done=at[17], goal=at[18])
+        if kind == 20:                                                  # its real name is a secret until it is repaired
+            weapon = self.names["legendary"][str(at[16])][at[16] in self.world["WeaponPool"]]
+            return self.say("legendary", weapon=select(weapon))
+        if kind == 22:
+            return self.one_of("ritual", 16) if at[17] == at[18] == -1 else None
+        if kind == 23:
+            return self.say(self.names["decoration"].get(str(at[17])) or "decorations", done=at[18], goal=at[19])
+        if kind == 24:
+            text = self.one_of("cursed", 16) if at[20] == -1 else None
+            return text and f"{text} ({num(at[18])}/{num(at[17])})"
+        if kind == 25:
+            if at[16] == 1:
+                return self.say("recruit")
+            return self.say("recruit_many", done=len(self.world["Followers"]), goal=at[16])
+        if kind == 26:
+            return self.say("clean", structure=self.name("structure", 16), done=at[18], goal=at[17])
+        if kind == 27:
+            return self.say("shoot", goal=5)
+        if kind == 28:
+            return self.say("fleece", fleece=self.name("fleece", 16))
+        if kind == 31:
+            return self.one_of("unlock", 16)
+        if kind == 32:
+            return self.say("use_relic")
+        if kind == 33:
+            return self.say("wool_bet", npc=self.name("npc", 16), done=at[18], goal=at[17])
+        if kind == 39:
+            return self.say("winter_decorations", done=at[17], goal=at[16])
+        return None
+
+
+def _roman(number: int) -> str:
+    text = ""
+    for value, letters in ((10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")) if 0 < number < 40 else ():
+        text += letters * (number // value)
+        number %= value
+    return text or str(number)
+
+
+def _quest(world: dict, names: dict) -> tuple:
+    """(heading, sentence) of the first open quest. The ones pinned to the corner of the screen go first."""
+    pinned = world.get("TrackedObjectiveGroupIDs")
+    pinned = pinned if isinstance(pinned, list) else []
+    rows = world.get("Objectives")
+    rows = [row for row in rows if isinstance(row, list) and len(row) == 2 and isinstance(row[1], list) and len(row[1]) > 12
+            ] if isinstance(rows, list) else []
+    rows.sort(key=lambda row: pinned.index(row[1][12]) if row[1][12] in pinned else len(pinned))
+    for kind, fields in rows:
+        if fields[2] or fields[3]:                                      # done or failed
+            continue
+        try:
+            text = _Quest(kind, fields, world, names).sentence()
+            title = select(names["group"].get(fields[1]))
+        except _BROKEN:
+            continue
+        if text:
+            return title, text
+    return None, None
+
+
+# ---- the card --------------------------------------------------------------------------------------------------
+def read(path_or_dir=None) -> dict:
     try:
         path = find(path_or_dir)
-        if path is None or _unsafe_path(path) or not path.is_file():
-            return _empty("cult_of_the_lamb: metadata not found")
-        if path.stat().st_size > MAX_METADATA_BYTES:
-            return _empty("cult_of_the_lamb: metadata size bound")
-        value = decode_payload(read_bytes(path), limit=MAX_METADATA_BYTES)
-        if isinstance(value, list) and 7 <= len(value) <= 128:
-            progress = {field: value[index] for field, (index, _) in _FIELDS.items()}
-        elif isinstance(value, dict):
-            progress = {field: value.get(name) for field, (_, name) in _FIELDS.items()}
-        else:
-            return _empty("cult_of_the_lamb: unexpected metadata schema")
-        if any(type(progress[k]) is not int or not 0 <= progress[k] <= 1_000_000 for k in ("day", "followers")):
-            return _empty("cult_of_the_lamb: invalid counters")
-        seconds = progress["play_seconds"]
-        if type(seconds) not in (int, float) or not math.isfinite(seconds) or not 0 <= seconds <= 1_000_000_000:
-            return _empty("cult_of_the_lamb: invalid playtime")
-        source = table("cult_of_the_lamb")["labels"]
-        language = lang()
-        h, rest = divmod(int(seconds), 3600)
-        m, s = divmod(rest, 60)
-        values = (str(progress["day"]), str(progress["followers"]), f"{h}:{m:02}:{s:02}")
-        facts = [{"id": key, "icon": key, "label": source[key][language], "value": val}
-                 for key, val in zip(_FIELDS, values)]
-        out = _empty("")
-        out.update(progress=progress, facts=facts, proven=list(_FIELDS), unproven=list(_HIDDEN),
-                   fact_sources={key: key for key in _FIELDS}, play_seconds=seconds,
-                   nonmonotonic={"followers": "current living follower population; recruitment, death and departure change it"})
-        return finish(out, path)
-    except (OSError, ValueError, TypeError, KeyError, IndexError, OverflowError, RecursionError, struct.error):
-        return _empty("cult_of_the_lamb: unreadable metadata")
+        if path is None or is_unsafe_path(path) or not path.is_file() or path.stat().st_size > MAX_META:
+            return empty("cult_of_the_lamb: metadata not found")
+        head, names = _head(path), table("cult_of_the_lamb")
+        world = _world(path, names["keys"])
+        word = {key: select(text) for key, text in names["word"].items()}
+        progress = {key: head[key] for key in ("day", "followers", "play_seconds")}
+        place = word["day"].replace("{0}", num(progress["day"]))
+        chapter, objective = _quest(world, names)
+
+        F = Facts()
+        for key, shown in (("completion", True), ("woolhaven", head["woolhaven_on"])):
+            if shown and type(head[key]) is int and 0 < head[key] <= 100:
+                progress[key] = head[key]
+                F.sfact(key, key, word.get(key), percent(head[key]))
+        F.sfact("followers", "followers", word["followers"], num(progress["followers"]))
+        if dur(progress["play_seconds"]):
+            F.sfact("play_seconds", "play_seconds", None, dur(progress["play_seconds"]))
+        bishops = [head[f"bishop_{number}"] for number in (1, 2, 3, 4)]
+        counters = {"bishops": (sum(bishops), 4)} if all(type(done) is bool for done in bishops) else {}
+        counters.update(_collected(world, names))
+        for key, (done, total) in counters.items():
+            progress[key], progress[key + "_total"] = done, total
+        F.counters("collection", word["collection"], [
+            (key, word[key], *counters[key])
+            for key in ("bishops", "tarot", "relics", "forms", "fleeces", "doctrines", "robes", "lore") if key in counters])
+        return finish({
+            "place": place, "chapter": chapter, "objective": objective,
+            "progress": {**progress, **({"objective_desc": objective} if objective else {})},
+            "facts": F.items, "fact_sources": F.sources, "play_seconds": progress["play_seconds"],
+            "proven": [key for key in progress if not key.endswith("_total")] + [
+                key for key, value in (("place", place), ("chapter", chapter), ("objective", objective)) if value],
+            "unproven": [],
+            "nonmonotonic": {"followers": "how many live in the cult now: they come, die and leave"},
+        }, path)
+    except _BROKEN:
+        return empty("cult_of_the_lamb: unreadable save")

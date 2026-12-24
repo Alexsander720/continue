@@ -3,7 +3,7 @@
 Verifies:
   1. _labels.json has 100% 7-language key parity; en/de/es/pt-br/zh-cn are
      Cyrillic-free; every value is non-empty.
-  2. cult_of_the_lamb.json labels table has the same guarantees.
+  2. The words of cult_of_the_lamb.json have the same guarantees.
   3. All 33 public reader modules (.py files in ddsaves/ not starting with _)
      can be imported.
   4. Each reader's read() returns a dict with the standard keys when called
@@ -107,27 +107,15 @@ class LabelsParity(unittest.TestCase):
                         f"_labels.json {section}.{key}.{lang} contains Cyrillic: {text!r}"
                     )
 
-    def test_cult_of_the_lamb_table_labels_all_seven_languages(self):
+    def test_words_of_cult_of_the_lamb_in_all_seven_languages(self):
         data = json.loads(COTL_TABLE_PATH.read_text(encoding="utf-8"))
-        labels = data["labels"]
-        for key, mapping in labels.items():
-            self.assertEqual(
-                set(mapping.keys()), set(LANGUAGES),
-                f"cult_of_the_lamb.json labels.{key} missing: "
-                f"{set(LANGUAGES) - set(mapping.keys())}"
-            )
-            for lang in LANGUAGES:
-                text = mapping.get(lang, "")
-                self.assertTrue(
-                    isinstance(text, str) and text.strip(),
-                    f"cult_of_the_lamb.json labels.{key}.{lang} is empty"
-                )
-            for lang in NON_CYRILLIC:
-                text = mapping.get(lang, "")
-                self.assertIsNone(
-                    CYRILLIC.search(text),
-                    f"cult_of_the_lamb.json labels.{key}.{lang} Cyrillic: {text!r}"
-                )
+        self.assertEqual(data["_source"]["fallbacks"], {"uk": "en"})
+        for key, mapping in data["word"].items():
+            with self.subTest(key):
+                # Woolhaven is a name, and the game has no Ukrainian: the reader falls back to English.
+                self.assertEqual(set(LANGUAGES) - set(mapping), {"uk"} if key == "woolhaven" else set())
+                self.assertTrue(all(text.strip() for text in mapping.values()))
+                self.assertFalse([lang for lang in NON_CYRILLIC if CYRILLIC.search(mapping[lang])])
 
 
     def test_celeste_table_seven_language_parity_and_fallback(self):
@@ -260,16 +248,6 @@ class CultOfTheLambLabels(unittest.TestCase):
                                 CYRILLIC.search(label),
                                 f"Cyrillic in cult_of_the_lamb label for {lang}: {label!r}"
                             )
-
-    def test_cult_of_the_lamb_uk_labels_follow_documented_en_fallback(self):
-        data = json.loads(COTL_TABLE_PATH.read_text(encoding="utf-8"))
-        self.assertEqual(data["_source"]["fallbacks"], {"uk": "en"})
-        for key, mapping in data["labels"].items():
-            self.assertEqual(
-                mapping.get("uk"),
-                mapping.get("en"),
-                f"cult_of_the_lamb.json labels.{key}.uk must match documented en fallback",
-            )
 
 
 class GodOfWarRagnarokFallback(unittest.TestCase):

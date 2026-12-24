@@ -77,6 +77,7 @@ def read(path_or_dir=None) -> dict:
 ## Proof
 
 1. **A field is a fact only if it changes between saves in the right direction.** Take at least two saves of one playthrough, better three to five. What should only grow must never go down. A value that is the same everywhere is unproven, however plausible it looks.
+   When none of your saves can show the change, the code of the game can prove a field, if it can be read. Name the place in `stages.json`: `"proven_by_code": {"bishops": "SaveInfoCard draws a cross for every Dungeon1…4Completed"}`. A person checks such a field before it is merged.
 2. **Names only from the files of the game:** its language files, data tables and enums. Not from memory and not from a wiki. If the game has no such text, the card shows nothing.
 3. **No invented totals.** The 48 in "36 / 48" has to be in the data of the game.
 4. **Encrypted or only compressed?** Look at the first 200 KB. Below about 6 bits of entropy per byte the format is open; above about 7.8 it is compressed or encrypted. Try zlib, zstd, LZ4 and Oodle first. If it is encrypted, stop and report the game as `blocked`.
@@ -111,7 +112,7 @@ A pull request without passing tests and a passing check is not reviewed.
 
 An icon is a flat white shape on a transparent background, one subject, no text, readable at the size of a line. Its subject comes from the game: a raven for the ravens, the purse from the corner of the screen for the money.
 
-A pixel-art game keeps its colours: Undertale and Balatro have small coloured pixel drawings with the few colours of the game. When a value looks different every time, the fact can name its own picture (`sfact(..., picture="b_blue")`): a Blue Deck then has a blue card back.
+A game with a bright look of its own keeps its colours. Undertale and Balatro have small pixel drawings, Cult of the Lamb has cartoon ones: always drawings of our own, in the few colours of the game. When a value looks different every time, the fact can name its own picture (`sfact(..., picture="b_blue")`): a Blue Deck then has a blue card back.
 
 You do not have to draw anything. Describe every icon in `icons.json`:
 

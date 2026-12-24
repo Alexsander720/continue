@@ -1,14 +1,50 @@
 {
-  "day": {
-    "subject": "a sun with eight short rays",
-    "reference": "day counter in the save-slot display; original geometric silhouette"
+  "completion": {
+    "subject": "the black crown with two points and one red eye",
+    "reference": "the crown of the Lamb"
+  },
+  "woolhaven": {
+    "subject": "a gate of two crossed ram horns with a bell",
+    "reference": "the gate in the achievement for Woolhaven"
   },
   "followers": {
-    "subject": "one hooded lamb follower with two ears",
-    "reference": "living follower population in the save-slot display; original geometric silhouette"
+    "subject": "a follower in a red hood with both arms raised",
+    "reference": "the follower on the map of a crusade"
   },
   "play_seconds": {
-    "subject": "a round clock with two hands",
-    "reference": "save-slot play time; original geometric silhouette"
+    "subject": "an hourglass",
+    "reference": "general"
+  },
+  "bishops": {
+    "subject": "four black crowns, each with an eye of its own colour",
+    "reference": "the crowns that mark the bishops on the map of a crusade"
+  },
+  "tarot": {
+    "subject": "the back of a tarot card",
+    "reference": "the back of the cards in the game"
+  },
+  "relics": {
+    "subject": "a golden eye in a ring of red feathers",
+    "reference": "the relic with the eye of the crow"
+  },
+  "forms": {
+    "subject": "the heads of a deer and a cat",
+    "reference": "the achievement for all follower forms"
+  },
+  "fleeces": {
+    "subject": "a red cape with a bell",
+    "reference": "the first fleece of the Lamb"
+  },
+  "doctrines": {
+    "subject": "a commandment stone with a red eye",
+    "reference": "the crystal commandment stone"
+  },
+  "robes": {
+    "subject": "a red robe with a hood",
+    "reference": "the achievement for all outfits"
+  },
+  "lore": {
+    "subject": "a tablet with the face of a lamb",
+    "reference": "the lore tablets"
   }
 }

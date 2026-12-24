@@ -1,10 +1,5 @@
 {
   "facts": {
-    "cult_of_the_lamb": {
-      "day": "天数",
-      "followers": "教徒",
-      "play_seconds": "游戏时间"
-    },
     "celeste": {
       "strawberries": "草莓数",
       "deaths": "死亡次数",

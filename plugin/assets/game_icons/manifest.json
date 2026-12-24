@@ -50,9 +50,18 @@
     "heat": "1145360/heat.png"
   },
   "1313140": {
-    "day": "1313140/day.png",
+    "bishops": "1313140/bishops.png",
+    "completion": "1313140/completion.png",
+    "doctrines": "1313140/doctrines.png",
+    "fleeces": "1313140/fleeces.png",
     "followers": "1313140/followers.png",
-    "play_seconds": "1313140/play_seconds.png"
+    "forms": "1313140/forms.png",
+    "lore": "1313140/lore.png",
+    "play_seconds": "1313140/play_seconds.png",
+    "relics": "1313140/relics.png",
+    "robes": "1313140/robes.png",
+    "tarot": "1313140/tarot.png",
+    "woolhaven": "1313140/woolhaven.png"
   },
   "1426210": {
     "achievements": "1426210/achievements.png",

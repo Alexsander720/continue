@@ -1,6 +1,19 @@
 {
   "appid": 1313140,
+  "proven_by_code": {
+    "bishops": "SaveInfoCard draws a cross for each of Dungeon1Completed to Dungeon4Completed; all four are down in every save at hand",
+    "woolhaven": "SaveInfoCard shows DLCPercentageCompleted when ActivatedMajorDLC is set; 80 becomes 82 in the saves that have it",
+    "chapter": "ObjectiveManager puts the title of GroupId above the quest; the first save has no open quest",
+    "objective": "the Text of every Objectives_* class builds the sentence from the fields the save keeps; the first save has no open quest"
+  },
   "stages": [
+    {
+      "path": "stages/stage_00_slot10",
+      "sha256": {
+        "meta_10.mp": "bd212e590b0f0b42dc5479052e27296041f822095e0a5c8c3c6d5c15ebe8523f",
+        "slot_10.mp": "8583de9c0d103f0b14717fb17e786642fddda6cc45fd6cbcf7fdd8dd39b04031"
+      }
+    },
     {
       "path": "stages/stage_01_bak_274",
       "sha256": {
@@ -28,22 +41,15 @@
         "meta_0.mp": "255f56661d0954775cd85ffa8fc81b625b01a3664887fcf07cd107bfae003ced",
         "slot_0.mp": "9c49cc4fdbc46964cf8bb621388e1418f65a22e9fc42231b83ae9e7ac1169cf6"
       }
-    },
-    {
-      "path": "stages/stage_99_current_slot0",
-      "sha256": {
-        "meta_0.mp": "255f56661d0954775cd85ffa8fc81b625b01a3664887fcf07cd107bfae003ced",
-        "slot_0.mp": "9c49cc4fdbc46964cf8bb621388e1418f65a22e9fc42231b83ae9e7ac1169cf6"
-      }
     }
   ],
   "cross_checks": [
     {
-      "path": "stages/alt_slot10",
-      "note": "separate slot; excluded from sequential proof",
+      "path": "stages/json_2024",
+      "note": "the same playthrough on day 374, written as JSON by version 1.4: names instead of numbers, no DLC yet",
       "sha256": {
-        "meta_10.mp": "bd212e590b0f0b42dc5479052e27296041f822095e0a5c8c3c6d5c15ebe8523f",
-        "slot_10.mp": "8583de9c0d103f0b14717fb17e786642fddda6cc45fd6cbcf7fdd8dd39b04031"
+        "meta_0.json": "ba54c398575b11b94937e64a54da654b3a140621d47e00700f542953dc31661b",
+        "slot_0.json": "492c0bf61841a42ccbe4f065d202ed06f1a82601e256b00119e7059d6224f723"
       }
     }
   ]

@@ -44,7 +44,7 @@
   },
   "367520": {
     "slug": "hollow_knight",
-    "reader_sha256": "64c9a8ddb730a65f31935cc661acfabddd0436c31d46d7d4a841ae670883abad",
+    "reader_sha256": "e96ef32212000d7406b64bc58d3cdab8bb8611218407787fa66e94d507671f5a",
     "facts": [
       {
         "id": "completed",
@@ -422,7 +422,7 @@
   },
   "1809540": {
     "slug": "nine_sols",
-    "reader_sha256": "6f7a6050878ad5ae1778ef84d4741c9f76bf4e5c37b4fecd1568a4918b20094d",
+    "reader_sha256": "fdfa72290208dac2e472fd1d6f804c5f26541405ac171979d88868a54e3ebcbe",
     "facts": [
       {
         "id": "seals",
@@ -1035,12 +1035,12 @@
   },
   "1313140": {
     "slug": "cult_of_the_lamb",
-    "reader_sha256": "e2e17af5591f8cf462459945e7235db717919c86c3deba76fbdcabe2ebd7ce28",
+    "reader_sha256": "59158fe17528a355de3c53466c9ccdbe07f6ad753826853d41ad888b1eb39dfe",
     "facts": [
       {
-        "id": "day",
-        "label": "Day",
-        "icon": "day"
+        "id": "completion",
+        "label": "Completion",
+        "icon": "completion"
       },
       {
         "id": "followers",
@@ -1051,10 +1051,58 @@
         "id": "play_seconds",
         "label": "Play Time",
         "icon": "play_seconds"
+      },
+      {
+        "id": "collection",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Collection",
+            "people": [
+              {
+                "key": "bishops",
+                "name": "Bishops of the Old Faith"
+              },
+              {
+                "key": "tarot",
+                "name": "Tarot Cards"
+              },
+              {
+                "key": "relics",
+                "name": "Relics"
+              },
+              {
+                "key": "forms",
+                "name": "Follower Forms"
+              },
+              {
+                "key": "fleeces",
+                "name": "Fleeces"
+              },
+              {
+                "key": "doctrines",
+                "name": "Doctrines"
+              },
+              {
+                "key": "robes",
+                "name": "Robes"
+              },
+              {
+                "key": "lore",
+                "name": "Lore"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "woolhaven",
+        "label": "Woolhaven",
+        "icon": "woolhaven"
       }
     ],
-    "stages": 5,
-    "positive": 5
+    "stages": 6,
+    "positive": 6
   },
   "504230": {
     "slug": "celeste",

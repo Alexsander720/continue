@@ -68,14 +68,16 @@ Error cards can retain the requested source path and timestamp without reading
 the payload. Path checks are not a general defense against a local process
 concurrently replacing ancestors between checking and opening a file.
 
-[`cult_of_the_lamb.py`](../plugin/py_modules/ddsaves/cult_of_the_lamb.py) adds
-explicit `lstat` reparse-point checks for every ancestor, including on Python
-versions without `is_junction()`. Runtime metadata has a tighter **64 KiB** cap.
-Its data decoders validate frame/block lengths, AES block alignment and padding,
-LZ4 expansion sizes and back-references, and MessagePack item/depth bounds
-(1,000,000 items, depth 64). Non-schema values return an empty card. Decoded
-content is never executed or unpickled. The security tests use synthetic bytes;
-they do not acquire game data or bypass game protection.
+Some games pack or encrypt their saves with a key that lies in the save or in the
+game's own files. The decoders are plain Python without packages or other
+programs: [`_aes.py`](../plugin/py_modules/ddsaves/_aes.py) checks block sizes and
+padding, [`_lz4.py`](../plugin/py_modules/ddsaves/_lz4.py) checks the unpacked size
+and every back-reference, and the MessagePack reader stops at 1,000,000 items and
+100 levels. [`cult_of_the_lamb.py`](../plugin/py_modules/ddsaves/cult_of_the_lamb.py)
+also has tighter caps: 64 KiB for the metadata, 16 MiB for a world and 64 MiB
+unpacked. A value of the wrong kind gives an empty card. Decoded content is never
+executed or unpickled. The security tests use synthetic bytes; they do not acquire
+game data or bypass game protection.
 
 ## Offline Steam facts
 

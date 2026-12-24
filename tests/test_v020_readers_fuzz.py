@@ -211,7 +211,7 @@ VALID_SEEDS = {
     "cult_of_the_lamb": (
         cult_of_the_lamb,
         "meta_0.mp",
-        b"\x83\xa9DayNumber\x0c\xa9Followers\x08\xa8PlayTime\xcb@\xac \x00\x00\x00\x00\x00",
+        b"\x97\xa0\x08\x00\x00\x0c\x00\xcb@\xac \x00\x00\x00\x00\x00",    # day 12, 8 followers, an hour
     ),
 }
 
@@ -235,8 +235,7 @@ class V020ReadersFuzzSuite(unittest.TestCase):
                 p.write_bytes(seed)
                 card = mod.read(p)
                 self._assert_safe_card(card, slug)
-                if slug != "cult_of_the_lamb":
-                    self.assertGreater(len(card["facts"]), 0, f"{slug} seed must yield facts")
+                self.assertGreater(len(card["facts"]), 0, f"{slug} seed must yield facts")
 
     def test_deterministic_bitflips_truncations_and_hostile_inputs(self):
         rng = random.Random(20261204)
