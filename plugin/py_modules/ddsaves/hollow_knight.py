@@ -12,9 +12,9 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 if not __package__:
     sys.path.insert(0, str(HERE.parent))
+from ddsaves import _aes
 from ddsaves._common import (
-    localize, aes_ecb_decrypt, dotnet_b64_string, dur, empty, fact, finish, newest, num, percent, proton_user,
-    read_bytes,
+    localize, dotnet_b64_string, dur, empty, fact, finish, newest, num, percent, proton_user, read_bytes,
 )
 
 APPID = 367520
@@ -44,8 +44,7 @@ def find(path_or_dir=None):
 
 
 def decrypt(raw):
-    dec = aes_ecb_decrypt(KEY, dotnet_b64_string(raw))
-    return json.loads(dec.decode("utf8")) if dec else None
+    return json.loads(_aes.unpad(_aes.ecb_decrypt(KEY, dotnet_b64_string(raw))))
 
 
 def charm_name(cid, pd):

@@ -211,6 +211,20 @@ def read(path):
                 self.assertEqual(result.returncode, 1)
                 self.assertIn(phrase, result.stdout)
 
+    def test_gate_accepts_the_code_of_the_game_as_proof_and_says_so(self):
+        for by_code, counts, phrase in (({"count": "SaveMenu.Refresh shows it as the level"}, (2, 2), "human review needed"),
+                                        ({"count": "SaveMenu.Refresh shows it as the level"}, (2, 1), "decreases"),
+                                        ({"count": "trust me"}, (2, 2), "needs a reason"),
+                                        ({"count": "SaveMenu.Refresh shows it as the level", "boss": "read from Boss.Defeated"}, (1, 2),
+                                         "names boss, which no card gives")):
+            with self.subTest(phrase=phrase), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                config = self.make_game(root, counts=counts) / "stages.json"
+                config.write_text(json.dumps({**json.loads(config.read_text()), "proven_by_code": by_code}))
+                result = self.run_gate(root)
+                self.assertEqual(result.returncode, 0 if phrase.startswith("human") else 1, result.stdout + result.stderr)
+                self.assertIn(phrase, result.stdout)
+
     def test_gate_rejects_english_display_literal(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

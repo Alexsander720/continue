@@ -12,8 +12,9 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 if not __package__:
     sys.path.insert(0, str(HERE.parent))
+from ddsaves import _aes
 from ddsaves._common import (
-    localize, aes_ecb_decrypt, dur, empty, fact, finish, msgpack_unpack, newest, proton_user, read_bytes,
+    localize, dur, empty, fact, finish, msgpack_unpack, newest, proton_user, read_bytes,
 )
 
 T = json.loads((HERE / "data/nine_sols.json").read_text(encoding="utf8"))
@@ -54,20 +55,8 @@ def find(path_or_dir=None):
 def _legacy_json(path):
     T = localize(globals()["T"])
     cipher = base64.b64decode(read_bytes(Path(path)), validate=True)
-    if not cipher or len(cipher) % 16:
-        raise ValueError("Legacy AES ciphertext has invalid block length")
-    key = bytes.fromhex(T["crypto"]["myKey"])
-    iv = bytes.fromhex(T["crypto"]["myIV"])
-    # The accepted ECB helper strips at most 16 bytes. An appended real block
-    # protects every original decrypted block; only the original prefix is used.
-    ecb = aes_ecb_decrypt(key, cipher + cipher[:16])
-    if ecb is None or len(ecb) < len(cipher):
-        raise ValueError("Legacy AES decryption unavailable")
-    plain = bytes(a ^ b for a, b in zip(ecb[:len(cipher)], iv + cipher[:-16]))
-    pad = plain[-1]
-    if not 1 <= pad <= 16 or plain[-pad:] != bytes([pad]) * pad:
-        raise ValueError("Invalid legacy AES padding")
-    obj = json.loads(plain[:-pad])
+    key, first = (bytes.fromhex(T["crypto"][name]) for name in ("myKey", "myIV"))
+    obj = json.loads(_aes.unpad(_aes.cbc_decrypt(key, first, cipher)))
     if not isinstance(obj, dict):
         raise ValueError("Expected legacy JSON object")
     return obj

@@ -12,7 +12,6 @@ import os
 import re
 import stat
 import struct
-import subprocess
 import threading
 import time
 from contextlib import contextmanager
@@ -306,33 +305,6 @@ def dur(sec) -> str:
     if m == 60:
         h, m = h + 1, 0
     return ui("hours_minutes", h=h, m=m) if h else ui("minutes", m=m)
-
-
-def aes_ecb_decrypt(key: bytes, data: bytes) -> Optional[bytes]:
-    """AES-ECB: `cryptography` where it exists (PC), else the openssl of the system (Deck). PKCS7 padding comes off here."""
-    if not data or len(data) % 16 != 0:
-        return None
-    out: Optional[bytes] = None
-    try:
-        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
-        d = Cipher(algorithms.AES(key), modes.ECB()).decryptor()
-        out = d.update(data) + d.finalize()
-    except Exception:
-        out = None
-    if out is None:
-        bits = len(key) * 8
-        env = {**os.environ, "LD_LIBRARY_PATH": "/usr/lib:/usr/lib64:/lib:/lib64"}  # Decky puts its own libraries in front
-        options = {'creationflags': subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}
-        try:
-            r = subprocess.run(["openssl", "enc", "-d", f"-aes-{bits}-ecb", "-K", key.hex(), "-nosalt", "-nopad"],
-                               input=data, capture_output=True, timeout=20, env=env, **options)
-        except (OSError, subprocess.SubprocessError):
-            return None
-        if r.returncode != 0:
-            return None
-        out = r.stdout
-    pad = out[-1] if out else 0
-    return out[:-pad] if 0 < pad <= 16 else out
 
 
 def msgpack_unpack(b: bytes) -> Any:

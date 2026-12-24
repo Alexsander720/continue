@@ -3,7 +3,7 @@
 Readers are plain Python modules; in-process they can do whatever the backend user can.
 Here each read() runs in a short-lived child that sees only:
 
-- /usr (read-only) for the system Python and openssl,
+- /usr (read-only) for the system Python,
 - plugin/py_modules (read-only) for the reader code and its tables,
 - the save locations this reader may legitimately use (read-only): Proton prefixes, Steam
   userdata and the game's install folder for its appid(s), or the own prefix and folder of

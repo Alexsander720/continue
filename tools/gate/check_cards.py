@@ -187,6 +187,10 @@ def check_game(root: Path, slug: str, timeout: float, *, allow_missing_stages: b
             return errors + [f"{slug}: unsupported verbatim_save_text mode: {verbatim_mode}"], []
         if not isinstance(stages, list) or len(stages) < 2:
             return errors + [f"{slug}: at least two ordered save stages are required"], []
+        # {field: where the game's own code says what the number means}, for what no save at hand can show changing.
+        by_code = config.get("proven_by_code", {})
+        if not isinstance(by_code, dict) or any(not isinstance(why, str) or len(why.split()) < 3 for why in by_code.values()):
+            return errors + [f"{slug}: proven_by_code needs a reason for every field"], []
         # Words may come from the game's own tables (generated here, or shipped with the plugin) and from the labels the
         # cards of all games share: "Play time", "2 h 58 min".
         shipped = root / "plugin/py_modules/ddsaves/data"
@@ -292,12 +296,17 @@ def check_game(root: Path, slug: str, timeout: float, *, allow_missing_stages: b
     fields = {field for card in cards for field in card["proven"] if isinstance(field, str)}
     if not fields:
         errors.append(f"{slug}: no proven fields; empty skeleton is not a contribution")
+    for field in sorted(by_code.keys() - fields):
+        errors.append(f"{slug}: proven_by_code names {field}, which no card gives")
     for field in sorted(fields):
         values = [card[field] if field in card else card["progress"].get(field) for card in cards]
-        if any(value is None for value in values):
-            errors.append(f"{slug}: proven field {field} absent in a stage")
-        if len({json.dumps(value, sort_keys=True, ensure_ascii=False) for value in values if value is not None}) < 2:
-            errors.append(f"{slug}: proven field {field} never changes")
+        if field in by_code:
+            notes.append(f"{slug}: {field} is proven by the code of the game ({by_code[field]}); human review needed")
+        else:
+            if any(value is None for value in values):
+                errors.append(f"{slug}: proven field {field} absent in a stage")
+            if len({json.dumps(value, sort_keys=True, ensure_ascii=False) for value in values if value is not None}) < 2:
+                errors.append(f"{slug}: proven field {field} never changes")
         numeric = [value for value in values if isinstance(value, (int, float)) and not isinstance(value, bool)]
         if any(later < earlier for earlier, later in zip(numeric, numeric[1:])):
             reasons = [card.get("nonmonotonic", {}).get(field) for card in cards]
