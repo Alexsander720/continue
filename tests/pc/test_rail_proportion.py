@@ -20,7 +20,7 @@ const fs=require('fs'),vm=require('vm');
 const s=fs.readFileSync('plugin/dist/index.js','utf8');
 const c=vm.createContext({DFL:{appDetailsHeaderClasses:{},basicAppDetailsSectionStylerClasses:{}}});
 vm.runInContext(s.slice(s.indexOf('// Shared game visuals start'),s.indexOf('// Shared game visuals end')),c);
-vm.runInContext(s.slice(s.indexOf('const CSS = (accent'),s.indexOf('// Полоса «Играть /')),c);
+vm.runInContext(s.slice(s.indexOf('const CSS = (accent'),s.indexOf('// The row with Play and')),c);
 vm.runInContext('function playBarCss(){return ""}',c);
 const fit=s.slice(s.indexOf('const FIT = {'),s.indexOf('const PB_LABELS ='));
 vm.runInContext(fit,c);

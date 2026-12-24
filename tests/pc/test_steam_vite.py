@@ -57,6 +57,22 @@ def test_desktop_rule_that_no_longer_fits_leaves_the_name_out():
     assert steam_vite._desktop(SHELF, {}) == {}
 
 
+# The page below the hero in Big Picture and its row with Play; an update may move them, their readable props stay.
+BIG_PICTURE = ('var P1=`pagehash0001-`,R1=`rowhash00001-`,B1=`btnshash0001-`;function N(e){return(0,Y.jsxs)(B,{className:P1,children:['
+               '(0,Y.jsx)(V,{...e,onNav:f,ref:a}),(0,Y.jsx)(I,{...e,onFocus:f})]})}'
+               'var M=q.forwardRef(function(e,t){return(0,Y.jsxs)(B,{children:[(0,Y.jsx)(n,{overview:e.overview,details:e.details,onSeek:void 0,statusPanelType:1}),'
+               '(0,Y.jsxs)(B,{className:B1,children:[(0,Y.jsx)(k,{overview:e.overview,details:e.details}),(0,Y.jsx)(E,{...e})]})]})});'
+               'V=q.forwardRef(function(e,t){let{onNav:n,...r}=e;return(0,Y.jsxs)(B,{className:R1,onFocusWithin:e=>e&&n(),children:[]})});')
+
+
+def test_big_picture_layers_are_found_by_their_props(tmp_path):
+    found = steam_vite.extract(steamui(tmp_path, chunk=HEADER + BIG_PICTURE))
+    assert found['basicAppDetailsSectionStylerClasses'] == {'AppDetailsRoot': 'pagehash0001-', 'PlaySection': 'rowhash00001-', 'AppButtons': 'btnshash0001-'}
+    lost = steam_vite.extract(steamui(tmp_path, '2', HEADER + BIG_PICTURE.replace('onNav', 'onGo')))
+    assert not {'AppDetailsRoot', 'PlaySection'} & set(lost['basicAppDetailsSectionStylerClasses'])
+    assert {'AppDetailsRoot', 'PlaySection'} <= set(steam_vite.missing(lost))   # and the log says so
+
+
 @pytest.mark.skipif(not os.environ.get('CONTINUE_LIVE_STEAM'), reason='set CONTINUE_LIVE_STEAM to the steamui folder of a Vite client')
 def test_installed_client_gives_up_every_name():
     result = steam_vite.extract(Path(os.environ['CONTINUE_LIVE_STEAM']))

@@ -281,11 +281,11 @@ def test_desktop_page_bp_dom_identical_to_baseline(browser):
         page = mount(browser, desktop=False, gamepad=True, baseline=baseline)
         page.evaluate("window.__dt.bp()")
         page.wait_for_selector(".gh-title")
-        # Compare the entire fixture document, excluding only injected JavaScript text.
+        # Compare the entire fixture document, excluding only injected JavaScript text and the comments of the styles.
         doms.append(page.evaluate("""() => {
             const documentCopy=document.documentElement.cloneNode(true);
             documentCopy.querySelectorAll('script').forEach(node=>node.remove());
-            return documentCopy.outerHTML;
+            return documentCopy.outerHTML.replace(/\\/\\*[^]*?\\*\\//g, '');
         }"""))
         page.close()
     assert doms[0] == doms[1]

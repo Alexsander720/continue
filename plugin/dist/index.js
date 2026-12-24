@@ -1665,14 +1665,18 @@ ${playBarCss()}
 ${GAME_RAIL_CSS}
 `;
 
-// Полоса «Играть / Запуск / кнопки» прозрачная (просьба владельца 02.10, Дека и ПК): под ней два слоя —
-// сама полоса (тема Clean Gameview на Деке, .33) и подложка нижней части страницы Steam AppDetailsRoot (.25).
-// Тему не трогаем — перекрываем на странице игры; тексту полосы — тень, чтобы читался на светлом кадре.
+// The row with Play and the round buttons has no box of its own, so the picture runs down to the edge of the window.
+// Steam puts two layers under it: the row (dark in themes like Clean Gameview) and the whole page below the hero (.25).
+// A Steam whose class names cannot be read hides them, and an update may add neighbours, so a missing name is replaced by
+// the layer's place under the card, never by its number among the neighbours. The text gets a shadow for bright pictures;
+// buttons have a background of their own.
 function playBarCss() {
   const bs = DFL.basicAppDetailsSectionStylerClasses || {};
-  if (!bs.PlaySection || !bs.AppDetailsRoot) return "";
-  return `.${bs.PlaySection},.${bs.AppDetailsRoot}{background:transparent!important;box-shadow:none!important}
-.${bs.PlaySection} *{text-shadow:0 1px 6px rgba(0,0,0,.9),0 0 18px rgba(0,0,0,.6)}`;
+  const page = bs.AppDetailsRoot ? "." + bs.AppDetailsRoot : ".gh-root ~ .Panel > div > .Panel";
+  const row = bs.PlaySection ? "." + bs.PlaySection : page + " > .Panel:first-child";
+  return `${page},${row}{background:transparent!important;box-shadow:none!important}
+${row} *{text-shadow:0 1px 6px rgba(0,0,0,.9),0 0 18px rgba(0,0,0,.6)}
+${row} :where(button,button *,[role=button],[role=button] *){text-shadow:none}`;
 }
 
 // Подбор размеров. Полоса фактов — сетка (значок под значком), прижата книзу над кнопкой «Играть»:

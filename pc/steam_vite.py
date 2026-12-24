@@ -13,7 +13,7 @@ import json
 import re
 from pathlib import Path
 
-SCHEMA = 4
+SCHEMA = 5
 MAX_CHUNK = 64 * 1024 * 1024
 
 # True only on a Vite client whose stores and first window exist and whose modules were not collected yet.
@@ -277,11 +277,16 @@ def extract(ui_dir: Path, cache_file: Path | None = None) -> dict:
         det["ScrollContainer"] = v(m.group(1))
         det["InnerContainer"] = v(m.group(2))
 
-    # 5. basicAppDetailsSectionStylerClasses
+    # 5. basicAppDetailsSectionStylerClasses: the page below the hero in Big Picture and its first row, the one with Play.
+    # Both components pass on the readable prop `onNav`. The desktop page has a row of its own, play.Container.
     styler: dict[str, str] = {}
-    m = re.search(r"className:\w+\(\w+,([A-Za-z_$][\w$]*),\w+&&`[A-Za-z0-9_-]+-`,\w+&&`[A-Za-z0-9_-]+-`,\w+\.display_status==13", big_js)
-    if m:
-        styler["PlaySection"] = v(m.group(1))
+    for key, pattern in (
+        ("AppDetailsRoot", r"\{className:([\w$]+),children:\[\(0,[\w$]+\.jsx\)\([\w$]+,\{\.\.\.[\w$]+,onNav:[\w$]+,ref:[\w$]+\}\)"),
+        ("PlaySection", r"\{onNav:[\w$]+,\.\.\.[\w$]+\}=[\w$]+;return\(0,[\w$]+\.jsxs\)\([\w$]+,\{className:([\w$]+),onFocusWithin:"),
+    ):
+        m = re.search(pattern, big_js)
+        if m:
+            styler[key] = v(m.group(1))
     # Big Picture now renders a separate Focusable row (controller + manage).
     # Keep the desktop div in play.AppButtonsContainer for desktop consumers.
     m = re.search(
@@ -328,7 +333,7 @@ _EXPECTED = {
     "appDetailsClasses": "ScrollContainer InnerContainer",
     "playSectionClasses": "GameStat GameStatRight PlayBarLabel PlayBarDetailLabel MenuButton GameStatsSection AppButtonsContainer",
     "appActionButtonClasses": "ButtonText ButtonChild PlayButton PlayButtonContainer",
-    "basicAppDetailsSectionStylerClasses": "PlaySection AppButtons",
+    "basicAppDetailsSectionStylerClasses": "AppDetailsRoot PlaySection AppButtons",
 }
 
 

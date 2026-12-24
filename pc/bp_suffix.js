@@ -33,7 +33,7 @@ ${c("TitleSection")}{padding:0}
 ${c("SVGTitle")}{background:rgba(14,20,27,.5);padding:10px 0 16px 24px;margin-bottom:-6px;width:100%}
 @keyframes gh-godown{from{height:calc(100vh - ${play} - ${foot})}to{height:58vw}}
 ${c("TitleSection")}{background:rgba(14,20,27,.33)}
-/* полоса «Играть» прозрачная — playBarCss() в index.js (общая с Декой) */
+/* the row with Play is transparent: playBarCss() in index.js, shared with the Deck */
 ${c("BoxSizer")}{--logo-max-height:120px;top:calc(100vh - var(--logo-max-height) * 1.3 - ${play} - ${foot})!important;max-height:var(--logo-max-height)}
 .${DFL.playSectionClasses?.MenuButton || "gh-none"}{border-radius:10px}
 ${HUB_LOOK_CSS}
@@ -55,14 +55,9 @@ ${HUB_LOOK_CSS}
 }
 
 
-// Vite clients draw the footer over the last 42px of the play row and wrap the row in an opaque box.
+// Vite clients draw the footer over the last 42px of the play row.
 function PC_HOME_CSS() {
-  if (!window.__continueVite?.ready) return "";
-  const c = (map, key) => "." + (map?.[key] || "gh-none");
-  return `
-.BasicUI:has(.gh-root) #Footer{display:none!important}
-.BasicUI .gh-root ~ div > div > div:first-child:has(${c(DFL.basicAppDetailsSectionStylerClasses, "AppButtons")}){background:transparent!important}
-`;
+  return window.__continueVite?.ready ? "\n.BasicUI:has(.gh-root) #Footer{display:none!important}\n" : "";
 }
 // The home carousel no longer has a named CSS module, so the "Switch Like Home" theme is completed structurally:
 // the panel that holds both the full-screen hero and the virtualised cover row.
