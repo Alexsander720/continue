@@ -185,6 +185,17 @@ of every source file is recorded in `_source`; the generator is
 redistributed; the icons are drawings of our own in the colours of the game. No
 affiliation is implied.
 
+## Dead Cells names
+
+`plugin/py_modules/ddsaves/data/dead_cells.json` contains the names of the 85
+levels and passages of Dead Cells and nine short texts of its interface in six
+languages, together with the internal ids of the things that can be unlocked,
+taken from the locally installed game. Dead Cells and its text belong to Motion
+Twin and Evil Empire. The SHA-256 of every source file is recorded in `_source`;
+the generator is `games/dead_cells/tables.py`. No dialog, real save or game
+artwork is redistributed; the icons are drawings of our own in the colours of the
+game. No affiliation is implied.
+
 ## Hades and Hades II selected UI terms
 
 `plugin/py_modules/ddsaves/data/hades.json` contains nine location names and

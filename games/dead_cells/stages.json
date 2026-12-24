@@ -44,5 +44,11 @@
       }
     }
   ],
-  "cross_checks": []
+  "cross_checks": [],
+  "proven_by_code": {
+    "place": "tool.GameData.mainLevel is the level the game loads; every stage was saved right after a new run began, so all of them stand at its entrance",
+    "wins": "UserStats.runsCompleted is the line Total number of games finished of the progress panel; this player had not won yet",
+    "boss_cells": "User.br_numGot counts the permanent things with the tag BossRune; this player had none yet",
+    "outfits": "User.countUnlockedSkin, the rule of the Tailor; outfits came after these saves, so only those that cost nothing are there"
+  }
 }

@@ -1348,22 +1348,76 @@
   },
   "588650": {
     "slug": "dead_cells",
-    "reader_sha256": "00935e25c9ac45a442e2e50cbd771aeb71f2d8362c49542927696014eba00d81",
+    "reader_sha256": "26d45c9556ddc96d02fcf850645c05e0130fc0009237db0a766224c9236a1192",
     "facts": [
       {
         "id": "runs",
         "label": "Runs",
-        "icon": "runs"
+        "icon": "signpost"
+      },
+      {
+        "id": "wins",
+        "label": "Wins",
+        "icon": "trophy"
+      },
+      {
+        "id": "gold",
+        "label": "Gold",
+        "icon": "coin"
+      },
+      {
+        "id": "kills_total",
+        "label": "Enemies killed",
+        "icon": "skull"
       },
       {
         "id": "cells_earned",
         "label": "Cells earned",
-        "icon": "cells_earned"
+        "icon": "orb"
       },
       {
-        "id": "gold_earned",
-        "label": "Gold earned",
-        "icon": "gold_earned"
+        "id": "collections",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Progress",
+            "people": [
+              {
+                "key": "runes",
+                "name": "Runes"
+              },
+              {
+                "key": "boss_cells",
+                "name": "Boss Stem Cells"
+              },
+              {
+                "key": "biomes",
+                "name": "Biomes"
+              },
+              {
+                "key": "weapons",
+                "name": "Weapons"
+              },
+              {
+                "key": "skills",
+                "name": "Skills"
+              },
+              {
+                "key": "mutations",
+                "name": "Mutations"
+              },
+              {
+                "key": "outfits",
+                "name": "Outfits"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "run_time",
+        "label": "Run duration",
+        "icon": "clock"
       }
     ],
     "stages": 7,

@@ -13,7 +13,7 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 | Crash Bandicoot N. Sane Trilogy | 731490 | Completion, crystals, gems, relics, lives | 5 |
 | Cult of the Lamb | 1313140 | Day and the open quest; completion, Woolhaven, followers, play time, bishops, tarot cards, relics, follower forms, fleeces, doctrines, robes, lore | 6 |
 | Cyberpunk 2077 | 1091500 | Level, street cred, finished quests; the picture of the save | 9 |
-| Dead Cells | 588650 | Runs, cells and gold earned | 7 |
+| Dead Cells | 588650 | Biome of the run and the boss cells switched on; runs, wins, time and gold of the run, enemies killed, cells; runes, boss cells, biomes, weapons, skills, mutations and outfits "x of y" | 7 |
 | DEATH STRANDING DIRECTOR'S CUT | 1850570 | Place, delivery and task; order number and status, play time | 6 |
 | Dispatch | 2592160 | Episode, shifts, branch rating, dispatches, hacks | 5 |
 | Fran Bow | 362680 | Chapter and its title; what Fran put into her purse last; the picture of the save | 9 |
@@ -47,7 +47,7 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 
 ## Good to know
 
-- **The card shows what the game writes down.** Balatro and Dead Cells store only totals, so there is no place to show. Hades always stores the same room, so the card leaves it out.
+- **The card shows what the game writes down.** Hades always stores the same room, so the card leaves it out. Dead Cells keeps health and scrolls only as they were at the entrance to the biome, so they are not shown.
 - **Names come from the game's own files.** If a game has no text in your language, the card uses the English one.
 - **How a field gets into the table.** Several saves of one playthrough are compared, and the value has to change the way it did in the game. A total such as "12 / 40" needs the game's own number for the 40. The records for the newer readers are in [`games/`](../games).
 - **The Last of Us Part II** was checked on one save. The game writes the chapter, finds and time twice, and the card shows them only when both copies agree.

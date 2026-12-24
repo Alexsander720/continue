@@ -404,9 +404,20 @@
     "achievements": "541570/achievements.png"
   },
   "588650": {
-    "runs": "588650/runs.png",
+    "achievements": "588650/achievements.png",
+    "biomes": "588650/biomes.png",
+    "boss_cells": "588650/boss_cells.png",
     "cells_earned": "588650/cells_earned.png",
-    "gold_earned": "588650/gold_earned.png"
+    "gold": "588650/gold.png",
+    "kills_total": "588650/kills_total.png",
+    "mutations": "588650/mutations.png",
+    "outfits": "588650/outfits.png",
+    "run_time": "588650/run_time.png",
+    "runes": "588650/runes.png",
+    "runs": "588650/runs.png",
+    "skills": "588650/skills.png",
+    "weapons": "588650/weapons.png",
+    "wins": "588650/wins.png"
   },
   "646570": {
     "achievements": "646570/achievements.png",

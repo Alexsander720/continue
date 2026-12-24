@@ -1,256 +1,157 @@
-"""Bounded data-only Dead Cells legacy HXS reader; see games/dead_cells/proof.md."""
+"""Dead Cells (588650): the biome of the run, the boss cells switched on, and everything unlocked out of all there is.
+
+save/user_<slot>.dat is a header, then several packed parts; two of them are read: the player, whose counters and unlocked things
+stay between runs, and the run in progress. What each field means and where the totals come from: games/dead_cells/proof.md.
+"""
 from __future__ import annotations
+
+import hashlib
 from pathlib import Path
 import re
 import struct
 import zlib
-from ddsaves._common import LANGUAGES, empty, finish, game_dirs, is_unsafe_path, labels, lang, newest, num, steam_userdata
-from ddsaves._engines import bounded_read_bytes
+
+from ddsaves._card import Facts
+from ddsaves._common import dur, empty, finish, game_dirs, is_unsafe_path as _unsafe, newest, num, select, steam_userdata, table
+from ddsaves._engines import SaveFormatError, bounded_read_bytes
+from ddsaves._hxbit import Reader
 
 APPID = 588650
-MAX_COMPRESSED = 8 * 1024 * 1024
-MAX_DECOMPRESSED = 16 * 1024 * 1024
-MAX_ITEMS = 100_000
-MAX_DEPTH = 48
-_SLOT = re.compile(r"user_[0-9]+\.dat\Z")
-_FIELDS = {"runs": "runs", "cells_earned": "cellsEarned", "gold_earned": "goldEarned"}
-
-
-class HXS:
-    """Restricted hxbit interpreter. References are dictionaries, never classes.
-
-    Type tags are one-based PropTypeDesc constructor IDs. Cursor movements,
-    nesting, strings, schema fields, references and total work have hard caps.
-    Unknown constructs fail closed; no class resolution or game code execution.
-    """
-    def __init__(self, data):
-        self.data, self.pos = data, 0
-        self.schemas, self.refs = {}, {}
-        self.budget = 250_000
-
-    def take(self, size):
-        if size < 0 or size > len(self.data) - self.pos:
-            raise ValueError("truncated HXS")
-        start = self.pos
-        self.pos += size
-        return self.data[start:self.pos]
-
-    def byte(self):
-        return self.take(1)[0]
-
-    def integer(self):
-        value = self.byte()
-        return struct.unpack("<i", self.take(4))[0] if value == 128 else value
-
-    def count(self, maximum=MAX_ITEMS):
-        size = self.integer()
-        if not 0 <= size <= maximum:
-            raise ValueError("HXS collection bound")
-        return size
-
-    def string(self):
-        size = self.count(65537)
-        return None if size == 0 else self.take(size - 1).decode("utf-8")
-
-    def guard(self, depth):
-        self.budget -= 1
-        if depth > MAX_DEPTH or self.budget < 0:
-            raise ValueError("HXS complexity bound")
-
-    def boolean(self):
-        value = self.byte()
-        if value not in (0, 1):
-            raise ValueError("invalid boolean")
-        return bool(value)
-
-    def descriptor(self, depth=0):
-        self.guard(depth)
-        tag = self.byte()
-        if tag in (1, 2, 3, 4, 5, 16):
-            return (tag,)
-        if tag in (6, 7):
-            name = self.string()
-            if not name:
-                raise ValueError("missing type name")
-            return tag, name
-        if tag == 8:
-            return tag, self.descriptor(depth + 1), self.descriptor(depth + 1)
-        if tag in (9, 11, 12, 13, 17, 21):
-            return tag, self.descriptor(depth + 1)
-        raise ValueError("unsupported schema descriptor")
-
-    def ref(self, name, depth):
-        self.guard(depth)
-        uid = self.integer()
-        if not uid:
-            return None
-        if uid in self.refs:
-            old_name, value = self.refs[uid]
-            if old_name != name:
-                raise ValueError("reference type mismatch")
-            return value
-        if len(self.refs) >= MAX_ITEMS:
-            raise ValueError("object bound")
-        final, fields = self.schemas[name]
-        if not final:
-            raise ValueError("polymorphic reference unsupported")
-        value = {}
-        self.refs[uid] = name, value
-        for field, descriptor in fields:
-            value[field] = self.value(descriptor, depth + 1)
-        return value
-
-    def value(self, descriptor, depth=0):
-        self.guard(depth)
-        tag = descriptor[0]
-        if tag in (1, 17):
-            return self.integer()
-        if tag == 2:
-            return struct.unpack("<f", self.take(4))[0]
-        if tag == 3:
-            return self.boolean()
-        if tag in (4, 5):
-            return self.string()
-        if tag == 7 and descriptor[1] == "NpcId":
-            return self.byte()  # observed parameterless enum constructor
-        if tag == 6:
-            return self.ref(descriptor[1], depth + 1)
-        if tag in (9, 12):
-            return [self.value(descriptor[1], depth + 1) for _ in range(max(0, self.count() - 1))]
-        if tag == 8:
-            # Pairs support all key types without hashing attacker objects.
-            return [(self.value(descriptor[1], depth + 1), self.value(descriptor[2], depth + 1))
-                    for _ in range(max(0, self.count() - 1))]
-        if tag in (11, 21):
-            return self.value(descriptor[1], depth + 1)
-        if tag == 13:
-            return self.value(descriptor[1], depth + 1) if self.boolean() else None
-        if tag == 16:
-            return struct.unpack("<q", self.take(8))[0]
-        raise ValueError("unsupported HXS value")
-
-    def user(self):
-        if self.string() != "HXS" or self.byte() != 1:
-            raise ValueError("unknown HXS version")
-        classes, checksums = [], {}
-        while True:
-            name = self.string()
-            if name is None:
-                break
-            if not name or name in classes or len(classes) >= 128:
-                raise ValueError("class bound or duplicate")
-            classes.append(name)
-            self.take(2)  # BE class index, not a class to import
-            checksums[name] = struct.unpack("<I", self.take(4))[0]
-        size = self.count(1024 * 1024)
-        end = self.pos + size
-        if end > len(self.data):
-            raise ValueError("schema exceeds input")
-        for name in classes:
-            if not self.integer():
-                raise ValueError("null schema")
-            schema_start = self.pos
-            final = self.boolean()
-            names = [self.string() for _ in range(max(0, self.count(257) - 1))]
-            types = [self.descriptor() for _ in range(max(0, self.count(257) - 1))]
-            if len(names) != len(types) or any(not n for n in names) or len(set(names)) != len(names):
-                raise ValueError("invalid schema fields")
-            if zlib.crc32(b"\0" + self.data[schema_start:self.pos]) != checksums[name]:
-                raise ValueError("schema checksum mismatch")
-            self.schemas[name] = final, list(zip(names, types))
-        if self.pos != end or "User" not in self.schemas:
-            raise ValueError("invalid schema boundary")
-        root = self.ref("User", 0)
-        if self.pos != len(self.data) or root is None:
-            raise ValueError("invalid User boundary")
-        return root
-
-
-def _decode(raw):
-    if len(raw) < 61 or raw[:5] != b"\xde\xad\xce\x11\x01":
-        raise ValueError("unknown save header")
-    # Observed envelope: 40 opaque digest bytes, build date, LE build number.
-    # Never scan arbitrary input for a lucky zlib stream.
-    if not re.fullmatch(rb"[0-9]{4}-[0-9]{2}-[0-9]{2}", raw[45:55]):
-        raise ValueError("unknown build header")
-    compressed = raw[59:]
-    if len(compressed) > MAX_COMPRESSED:
-        raise ValueError("compressed bound")
-    decoder = zlib.decompressobj()
-    data = decoder.decompress(compressed, MAX_DECOMPRESSED + 1)
-    if len(data) > MAX_DECOMPRESSED or not decoder.eof or decoder.unused_data or decoder.unconsumed_tail:
-        raise ValueError("invalid bounded zlib stream")
-    if len(data) < 8:
-        raise ValueError("missing User segment")
-    size = struct.unpack_from("<I", data)[0]
-    if size < 8 or size > len(data) - 4:
-        raise ValueError("invalid User segment size")
-    # Validate the four length-prefixed envelope sections; only User is decoded.
-    position = 0
-    for _ in range(4):
-        if position + 4 > len(data):
-            raise ValueError("truncated section header")
-        length = struct.unpack_from("<I", data, position)[0]
-        position += 4 + length
-        if position > len(data):
-            raise ValueError("truncated section")
-    if position != len(data):
-        raise ValueError("unexpected envelope sections")
-    return HXS(data[4:4 + size]).user()
-
-
-def _unsafe(path):
-    return is_unsafe_path(path)
+MAX_BYTES = 16 * 1024 * 1024
+MAX_UNPACKED = 48 * 1024 * 1024
+SLOT = re.compile(r"user_[0-9]+\.dat")
+SIGN = b"\xde\xad\xce\x11\x01"
+# tool.SaveContent: bit N of the mask in the header says that part N is there. The three without a name are only marks.
+PARTS = ("player", "game", "run", "date", "", "", "", "version", "addons")
+ADDONS = ("RiseOfTheGiant", "TheBadSeed", "FatalFalls", "TheQueenAndTheSea", "Purple")      # tool.DLCId, bit by bit
+KINDS = ("runes", "boss_cells", "biomes", "weapons", "skills", "mutations", "outfits")
+_BROKEN = (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError, RecursionError, struct.error,
+           zlib.error)
 
 
 def find(path_or_dir=None):
-    if path_or_dir is not None:
+    if path_or_dir is None:
+        folders = [root / "save" for root in game_dirs("Dead Cells")] + steam_userdata(APPID, "remote")
+    else:
         path = Path(path_or_dir)
         if _unsafe(path):
             return None
         if path.is_file():
-            return path if _SLOT.fullmatch(path.name) else None
+            return path if SLOT.fullmatch(path.name) else None
         folders = [path, path / "save"]
-    else:
-        folders = [root / "save" for root in game_dirs("Dead Cells")]
-        folders.extend(steam_userdata(APPID, "remote"))
     candidates = []
     for folder in folders:
         if _unsafe(folder) or not folder.is_dir():
             continue
         for count, path in enumerate(folder.iterdir()):
             if count >= 4096:
-                raise ValueError("directory entry bound")
-            if _SLOT.fullmatch(path.name) and not _unsafe(path) and path.is_file():
+                raise SaveFormatError("directory entry bound")
+            if SLOT.fullmatch(path.name) and not _unsafe(path) and path.is_file():
                 candidates.append(path)
     return newest(candidates)
 
 
-def _empty(reason):
-    out = empty(reason)
-    out.update(proven=[], fact_sources={}, field_sources={})
-    return out
+def _parts(raw):
+    """{name of the part: its bytes}. The game refuses a file whose checksum is wrong, so does the card."""
+    if raw[:5] != SIGN or hashlib.sha1(raw[:5] + bytes(20) + raw[25:]).digest() != raw[5:25]:
+        raise SaveFormatError("not a save of Dead Cells")
+    mask = struct.unpack_from("<I", raw, 55)[0]
+    unpacker = zlib.decompressobj()
+    data = unpacker.decompress(raw[59:], MAX_UNPACKED)
+    if not unpacker.eof:
+        raise SaveFormatError("a part of the save is missing")
+    parts, at = {}, 0
+    for bit, name in enumerate(PARTS):
+        if name and mask >> bit & 1:
+            size = struct.unpack_from("<I", data, at)[0]
+            parts[name] = data[at + 4:at + 4 + size]
+            at += 4 + size
+    if at > len(data) or at < len(data) and not mask >> len(PARTS):     # a newer game may add parts behind the known ones
+        raise SaveFormatError("the parts do not fit the mask")
+    return parts
 
 
-def read(path_or_dir=None, *, language=None):
+def _player(part):
+    reader = Reader(part)
+    user = reader.object("User")
+    reader.end()
+    return user
+
+
+def _run(parts):
+    """The run in progress: as it was when the game was closed, else as it was at the entrance to the level."""
+    fields = ("mainLevel", "gameTimeS", "money", "cgData")
+    if "game" in parts:
+        return Reader(parts["game"]).part("pr.Game", "tool.GameData", *fields)
+    if "run" in parts:
+        reader = Reader(parts["run"])
+        reader.object("User")
+        return reader.part("tool.GameData", "tool.GameData", *fields)
+    return None
+
+
+def _addons(parts):
+    """The add-ons the game had when it saved, or None: the saves of 2018 do not say it."""
+    if "addons" not in parts:
+        return None
+    mask = struct.unpack("<I", parts["addons"])[0]
+    return {name for bit, name in enumerate(ADDONS) if mask >> bit & 1}
+
+
+def _collections(user, addons, names):
+    """{kind: (found, all there is)}. Things of an add-on count for those who have it."""
+    lists, items = names["lists"], user["itemMeta"]
+    found = set(items["permanentItems"]) | {item["itemId"] for item in items["itemProgress"] if item["unlocked"]}
+    found |= {names["twins"].get(biome["id"], biome["id"]) for biome in user["userStats"]["biomes"] if biome["reached"] > 0}
+    if addons is None:      # then those of which something is found
+        addons = {addon for parts in lists.values() for addon, ids in parts.items() if found & set(ids)}
+    found |= set(names["free"])
+    totals = {kind: {id for addon, ids in lists[kind].items() if not addon or addon in addons for id in ids} for kind in KINDS}
+    return {kind: (len(found & all), len(all)) for kind, all in totals.items()}
+
+
+def read(path_or_dir=None) -> dict:
     try:
         path = find(path_or_dir)
         if path is None:
-            return _empty("dead_cells: save not found")
-        user = _decode(bounded_read_bytes(path, max_bytes=MAX_COMPRESSED + 59))
-        stats = user["userStats"]
-        progress = {key: stats[field] for key, field in _FIELDS.items()}
-        if any(type(value) is not int or not 0 <= value <= 2**31 - 1 for value in progress.values()):
-            raise ValueError("invalid counters")
-        code = lang() if language is None else (language if language in LANGUAGES else "en")
-        names = labels()["labels"]
-        facts = [{"id": key, "icon": key, "label": names[key][code], "value": num(value, code)}
-                 for key, value in progress.items()]
-        out = _empty("")
-        out.update(progress=progress, facts=facts, proven=list(_FIELDS),
-                   unproven=["boss_cells", "runs_completed", "biomes", "place"],
-                   fact_sources={key: key for key in _FIELDS},
-                   field_sources={key: "User.userStats." + field for key, field in _FIELDS.items()})
-        return finish(out, path)
-    except (OSError, ValueError, TypeError, KeyError, OverflowError, RecursionError, struct.error, zlib.error):
-        return _empty("dead_cells: unreadable save")
+            return empty("dead_cells: save not found")
+        parts = _parts(bounded_read_bytes(path, max_bytes=MAX_BYTES))
+        user, names, F = _player(parts["player"]), table("dead_cells"), Facts()
+        word, stats = names["word"], user["userStats"]
+        try:
+            run = _run(parts)
+        except _BROKEN:     # a run of another version of the game: what the player has is still true
+            run = None
+        collections = _collections(user, _addons(parts), names)
+        place = chapter = None
+        progress = {"runs": stats["runs"], "wins": stats["runsCompleted"], "cells_earned": stats["cellsEarned"],
+                    "kills_total": sum(monster["killed"] for monster in stats["monsters"])}
+        F.sfact("runs", "signpost", None, num(progress["runs"]))
+        F.sfact("wins", "trophy", None, num(progress["wins"]))
+        if run:
+            place = select(names["levels"].get(run["mainLevel"]))
+            # User.br_numActivated: the custom mode has a number of its own
+            custom = (run.get("cgData") or {}).get("numBossCells", -1)
+            active = custom if custom >= 0 else user["bossRuneActivated"]
+            if active:
+                chapter = select(word["active_one" if active == 1 else "active"]).format(num(active))
+            progress.update(run_time=int(run["gameTimeS"]), gold=run["money"])
+            if dur(progress["run_time"]):
+                F.sfact("run_time", "clock", select(word["run_time"]), dur(progress["run_time"]))
+            F.sfact("gold", "coin", None, num(progress["gold"]))
+        F.sfact("kills_total", "skull", None, num(progress["kills_total"]))
+        F.sfact("cells_earned", "orb", None, num(progress["cells_earned"]))
+        if min(progress.values()) < 0:
+            raise SaveFormatError("a counter below zero")
+        F.counters("collections", select(word["progress"]),
+                   [(kind, select(word[kind]), done, total) for kind, (done, total) in collections.items()])
+        progress.update({kind: done for kind, (done, _) in collections.items()})
+        proven = [*progress, *(key for key, value in (("place", place), ("chapter", chapter)) if value)]
+        progress.update({kind + "_total": total for kind, (_, total) in collections.items()})
+        return finish({
+            "place": place, "chapter": chapter, "objective": None, "progress": progress, "facts": F.items,
+            "proven": proven, "unproven": [], "fact_sources": F.sources,
+            "nonmonotonic": {"gold": "money of the run: it is found and spent", "run_time": "every run begins from zero"},
+        }, path)
+    except _BROKEN:
+        return empty("dead_cells: the save could not be read")

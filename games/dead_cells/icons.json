@@ -1,14 +1,58 @@
 {
   "runs": {
-    "subject": "an original running boot with two trailing cuts",
-    "reference": "geometric symbol of repeated attempts; no copied artwork"
+    "subject": "a prison gate of grey stone standing ajar, warm light behind it",
+    "reference": "the door of the Prisoners' Quarters every run begins with"
+  },
+  "wins": {
+    "subject": "a golden crown with three red jewels",
+    "reference": "the crown of the King, whose guards end a run"
+  },
+  "run_time": {
+    "subject": "an hourglass with pale blue sand",
+    "reference": "an own drawing in the colours of the game"
+  },
+  "gold": {
+    "subject": "a tied leather sack with a gold coin in front",
+    "reference": "the bag of gold of the item list"
+  },
+  "kills_total": {
+    "subject": "a mossy skull with a short sword through it",
+    "reference": "an own drawing in the colours of the game"
   },
   "cells_earned": {
-    "subject": "one round cell enclosing a small nucleus",
-    "reference": "original geometric cell symbol; no copied artwork"
+    "subject": "a round blue cell with a glowing core",
+    "reference": "the cells enemies drop"
   },
-  "gold_earned": {
-    "subject": "a single round coin with an inset diamond",
-    "reference": "original geometric currency symbol; no copied artwork"
+  "runes": {
+    "subject": "a standing stone with a white rune and a green glow",
+    "reference": "the Vine Rune of the item list"
+  },
+  "boss_cells": {
+    "subject": "a red cell with a golden ring around a dark core",
+    "reference": "the Boss Stem Cell of the item list"
+  },
+  "biomes": {
+    "subject": "a castle with three teal roofs on a strip of grass",
+    "reference": "an own drawing: the castle and the island the run crosses"
+  },
+  "weapons": {
+    "subject": "a broad teal sword with cyan swirls",
+    "reference": "the Broadsword of the item list"
+  },
+  "skills": {
+    "subject": "a blue frozen bomb with a burning fuse",
+    "reference": "the Ice Grenade of the item list"
+  },
+  "mutations": {
+    "subject": "a red heart with blue vessels",
+    "reference": "the YOLO mutation of the item list"
+  },
+  "outfits": {
+    "subject": "a slate tunic with a red scarf on a hanger",
+    "reference": "the Prisoner's Outfit of the item list"
+  },
+  "achievements": {
+    "subject": "a golden cup with a blue flame",
+    "reference": "an own drawing: the flame is the head of the hero"
   }
 }

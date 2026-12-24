@@ -149,7 +149,7 @@ class LabelsParity(unittest.TestCase):
         )
         _got_sample = struct.pack('<II', 334, 8 + len(_got_body)) + _got_body
         fixtures = [
-            (dead_cells, 'user_0.dat', base64.b64decode('3q3OEQEwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMjAxOC0wOC0wNk8AAAB4nFvCwMDA4hERzMgaWpxaxMDQ+PXaFi4QM7gksaSYgTEseWoZQ17DC2YGBkYW9tLi1CLPFKGk/OLioNK8VMfkksyyxJLUFC6QBFgHCyMjG0J/w0uQPlbWotK8Yp7k1JycYtfEorzUFO70/JwUCJMPJOecn1uQk1qSmsLKCAIN7deEGBiY2Bv2MzAwNBheYUAADiQ2AOtWNJE='), 3),
+            (dead_cells, 'user_0.dat', base64.b64decode('3q3OEQHwUpvBenT0iyAdVtULGsyTISl5NTU1NTU1NTU1NTU1NTU1NTU1NTU1MjAyNi0wNi0xNkUBAAB4nO1S3UocMRQ+mclknHG0YPGq0EcoiE/QXbVKXRDHgvQuOzmswfwsSXaLd7nU2vbZfBnvS6JWoeITbC4C5zvnfF/Ol/OxAKCH5z2pvnl0kM9msFZ9+sI17vHAgSRsO2NHAfUEA59ww2fooEiprX+pE2dnDr2HMuFtYuwDDx5ojkfSakwAVCnuJtb48FACLCvHfQIQr98DELo1td6fLgx+HoJc8oCikY/y7eKJmRL26svYs3i8yXSt5tIc4xJVO+Maz6TGnmlr8IrSgsSfqajckC+meDdHp7lBExK5Lxv2/6QNjbe5s06dR6JZGGWHSxQlLeOvlGGVWxi/ma6x1XOFAUU3oFJ+nzuDop4mV3yjH8zwjBDSsGevGvbSp/g7q5VSrDnkw0USIvHPE1hfSqUyRkhRlO1IIYqxk4GU7TEXAt1XvGpHj8bu0I7EewJQVN2Jk96aPnAXuoLV362eSoyuBthdbchqQ4q3NqRe7/EHuv7CugB3t3vx4APkD02f/BcEJjyM'), 7),
             (celeste, '0.celeste', b'<SaveData><TotalStrawberries>7</TotalStrawberries><TotalDeaths>407</TotalDeaths><Time>70622590000</Time><LastArea ID="3" Mode="Normal"/></SaveData>', 2),
             (cyberpunk2077, 'metadata.9.json', b'{"Data":{"metadata":{"level":20,"streetCred":35,"finishedQuests":"a b c","playTime":73030}}}', 3),
             (balatro, 'profile.jkr', b'return {career_stats={c_wins=5,c_rounds=120},high_scores={furthest_ante={amt=10}}}', 3),
