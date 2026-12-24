@@ -22,12 +22,13 @@ MODULES = PLUGIN / 'py_modules'
 sys.path[:0] = [str(MODULES), str(PC)]
 INVENTORY = json.loads(Path(__file__).with_name('r14_reader_icons.json').read_text(encoding='utf-8'))
 
-# No authored game set exists for these facts. These six common SVGs are explicit
-# semantic fallbacks, shipped as files too; no generic checkmark is permitted.
+# These facts use a plain common picture on purpose, shipped as a file of the game
+# too; no generic checkmark is permitted.
 COMMON_FALLBACKS = {
     ('1659420', 'completion_percent'): 'pie.svg',
     ('1659420', 'treasures_collected'): 'gem.svg',
     ('1659420', 'play_time_minutes'): 'clock.svg',
+    ('367520', 'play_time'): 'clock.svg',
     ('2322010', 'silver'): 'coins.svg',
     ('2322010', 'play_time'): 'clock.svg',
     ('2420110', 'play_time_seconds'): 'clock.svg',

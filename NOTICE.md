@@ -196,6 +196,16 @@ the generator is `games/dead_cells/tables.py`. No dialog, real save or game
 artwork is redistributed; the icons are drawings of our own in the colours of the
 game. No affiliation is implied.
 
+## Hollow Knight names
+
+`plugin/py_modules/ddsaves/data/hollow_knight.json` contains the names of the 50
+zones and five nails of Hollow Knight in English and Russian, the name of its
+Steel Soul mode in six languages and the internal names of the marks its save
+holds. Hollow Knight and its text belong to Team Cherry. The other words of the
+card are our own. The generator is `games/hollow_knight/tables.py`; the SHA-256 of
+its source files is recorded in `_source`. No dialog, real save or game artwork is
+redistributed; the icons are drawings of our own. No affiliation is implied.
+
 ## Hades and Hades II selected UI terms
 
 `plugin/py_modules/ddsaves/data/hades.json` contains nine location names and

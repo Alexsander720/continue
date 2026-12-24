@@ -308,17 +308,23 @@
   "367520": {
     "abilities": "367520/abilities.png",
     "achievements": "367520/achievements.png",
-    "active_time": "367520/time.png",
+    "bosses": "367520/bosses.png",
     "charms": "367520/charms.png",
-    "completed": "367520/completion.png",
+    "completion": "367520/completion.png",
     "dreamers": "367520/dreamers.png",
+    "essence": "367520/essence.png",
     "geo": "367520/geo.png",
     "grubs": "367520/grubs.png",
+    "journal": "367520/journal.png",
     "masks": "367520/masks.png",
     "nail": "367520/nail.png",
-    "save_time": "367520/time.png",
+    "nail_arts": "367520/nail_arts.png",
+    "pantheons": "367520/pantheons.png",
+    "play_time": "367520/clock.svg",
+    "soul_vessels": "367520/soul_vessels.png",
     "spells": "367520/spells.png",
-    "Урон гвоздя": "367520/nail.png"
+    "trials": "367520/trials.png",
+    "warrior_dreams": "367520/warrior_dreams.png"
   },
   "391540": {
     "achievements": "391540/achievements.png",

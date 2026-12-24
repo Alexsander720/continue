@@ -1,0 +1,67 @@
+{
+  "appid": 367520,
+  "proven_by_code": {
+    "chapter": "PlayerData.permadeathMode is 1 for the whole of this run in the Steel Soul mode; the save of another player has 0",
+    "journal": "the pages of the Hunter's Journal count only when hasJournal is set; this player never took it, the other one has 148 of 154",
+    "pantheons": "bossDoorStateTier1 to 5 are the doors of Godhome; this player never opened one, the other one finished two"
+  },
+  "stages": [
+    {
+      "path": "stages/stage_01_ebe01fb",
+      "sha256": {
+        "user1.dat": "597ad5f225ff19a63ca142acedf0f133914827acc5aa632ba4b18a08ec9a7159"
+      }
+    },
+    {
+      "path": "stages/stage_02_7ff1658",
+      "sha256": {
+        "user1.dat": "aa0b0b64a21242b9bf357689d02b741fb8f60777841e1deaad6cf33871aec2cb"
+      }
+    },
+    {
+      "path": "stages/stage_03_92ee161",
+      "sha256": {
+        "user1.dat": "f3639f94a440d04562e3bbeddfbff6811e8281eeba730e4c856d670023a2d2a5"
+      }
+    },
+    {
+      "path": "stages/stage_04_0390442",
+      "sha256": {
+        "user1.dat": "cef017d5619c1e7dcde4723e07c4781ca54d9bc710e9dffc7e4ffd4f0012ce5f"
+      }
+    },
+    {
+      "path": "stages/stage_05_c8f05fa",
+      "sha256": {
+        "user1.dat": "5b0cc5b4489055afbb53061542393cfc0ab12d9dd6a3740c43a348096e34bec3"
+      }
+    },
+    {
+      "path": "stages/stage_06_183a05e",
+      "sha256": {
+        "user1.dat": "419cabe6f7baf73800a53b0b764a8a55188cadbc7cfe1e2c22e3cac6d27c9ff9"
+      }
+    },
+    {
+      "path": "stages/stage_07_fa9556c",
+      "sha256": {
+        "user1.dat": "60d2bcf51059feeb9967bb4087899ad3b060f9cb6080056e464b6be61895849b"
+      }
+    },
+    {
+      "path": "stages/stage_08_92112ac",
+      "sha256": {
+        "user1.dat": "03022f85454dbe8c7835ef4ce320af921ab31afb4fdc69fa45b27942723fec54"
+      }
+    }
+  ],
+  "cross_checks": [
+    {
+      "path": "stages/crosscheck_teddy171_c13aa27",
+      "sha256": {
+        "user1.dat": "17879077e4b0ee2a5f77c3debe8e110511a1bddf68ae3c4ff31ca05e74d17dcc"
+      },
+      "note": "another player, not part of the order"
+    }
+  ]
+}

@@ -23,7 +23,7 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 | Hades | 1145360 | Runs, Darkness, Heat | 7 |
 | Hades II | 1145350 | Region; runs, weapon, Arcana, Fear, Kudos | 7 |
 | Hogwarts Legacy (PC only) | 990080 | Place and tracked quest; level, house, Merlin Trials, collections, gold, Wiggenweld potions | 11 |
-| Hollow Knight | 367520 | Place; completion, masks, nail, Geo, charms, abilities, spells, Dreamers, grubs, time in this save | 20 |
+| Hollow Knight | 367520 | Zone, the Steel Soul mode, where your Shade waits and with how much Geo; completion, masks, soul vessels, nail, Geo; Dreamers, bosses, warrior dreams, charms, grubs, journal, Colosseum, Pantheons, abilities, spells, nail arts and Essence "x of y" | 20 |
 | Horizon Forbidden West | 2420110 | Quest; Aloy's level, time in this save | 14 |
 | Inscryption | 1092790 | Region of a Kaycee's Mod run or the mode itself, challenge level; conquered challenges and starter decks, wins, highest damage in one turn, during a run also deck, teeth and lives | 22 |
 | It Takes Two | 1426210 | Place and chapter; minigames found | 8 |

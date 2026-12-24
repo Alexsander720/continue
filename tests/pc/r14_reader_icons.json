@@ -44,11 +44,11 @@
   },
   "367520": {
     "slug": "hollow_knight",
-    "reader_sha256": "e96ef32212000d7406b64bc58d3cdab8bb8611218407787fa66e94d507671f5a",
+    "reader_sha256": "f332c62b865f1f7b1b5e552d9c6bd151f12b70a4b4802fdd038925635981d1e2",
     "facts": [
       {
-        "id": "completed",
-        "label": "Completed",
+        "id": "completion",
+        "label": "Completion",
         "icon": "pie"
       },
       {
@@ -67,34 +67,84 @@
         "icon": "gem"
       },
       {
-        "id": "charms",
-        "label": "Charms",
-        "icon": "shield"
-      },
-      {
-        "id": "abilities",
-        "label": "Abilities",
-        "icon": "sword"
-      },
-      {
-        "id": "spells",
-        "label": "Spells",
-        "icon": "eye"
-      },
-      {
-        "id": "dreamers",
-        "label": "Dreamers",
-        "icon": "eye"
-      },
-      {
-        "id": "grubs",
-        "label": "Grubs",
-        "icon": "smile"
-      },
-      {
-        "id": "save_time",
-        "label": "In this save",
+        "id": "play_time",
+        "label": "Play time",
         "icon": "clock"
+      },
+      {
+        "id": "hallownest",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Hallownest",
+            "people": [
+              {
+                "key": "dreamers",
+                "name": "Dreamers"
+              },
+              {
+                "key": "bosses",
+                "name": "Bosses"
+              },
+              {
+                "key": "charms",
+                "name": "Charms"
+              },
+              {
+                "key": "grubs",
+                "name": "Grubs"
+              },
+              {
+                "key": "warrior_dreams",
+                "name": "Warrior dreams"
+              },
+              {
+                "key": "trials",
+                "name": "Colosseum of Fools"
+              },
+              {
+                "key": "journal",
+                "name": "Hunter's Journal"
+              },
+              {
+                "key": "pantheons",
+                "name": "Pantheons"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "powers",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Powers",
+            "people": [
+              {
+                "key": "abilities",
+                "name": "Abilities"
+              },
+              {
+                "key": "spells",
+                "name": "Spells"
+              },
+              {
+                "key": "essence",
+                "name": "Essence"
+              },
+              {
+                "key": "nail_arts",
+                "name": "Nail arts"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "soul_vessels",
+        "label": "Soul Vessels",
+        "icon": "orb"
       }
     ],
     "stages": 20,

@@ -1,0 +1,74 @@
+{
+  "completion": {
+    "subject": "a pale crest with wings and a crown",
+    "reference": "the picture of the 100 % achievement"
+  },
+  "masks": {
+    "subject": "a carved mask with two slanted eyes",
+    "reference": "the mask of the health line in the inventory"
+  },
+  "soul_vessels": {
+    "subject": "a round vessel with two eyes and an open mouth",
+    "reference": "the full soul vessel of the inventory"
+  },
+  "nail": {
+    "subject": "the slender nail of the Knight",
+    "reference": "the nail of the inventory"
+  },
+  "geo": {
+    "subject": "a round coin made of shell plates",
+    "reference": "the Geo coin of the inventory"
+  },
+  "abilities": {
+    "subject": "a cloak of long swept strands",
+    "reference": "the Mothwing Cloak of the inventory"
+  },
+  "spells": {
+    "subject": "a flying spirit with a tail of flame",
+    "reference": "the Vengeful Spirit of the inventory"
+  },
+  "nail_arts": {
+    "subject": "a tight whirl",
+    "reference": "the Cyclone Slash of the inventory"
+  },
+  "essence": {
+    "subject": "a glowing orb with thin rays",
+    "reference": "the orb that is collected with the Dream Nail"
+  },
+  "dreamers": {
+    "subject": "an egg-shaped mask with a single eye",
+    "reference": "the mask of Lurien the Watcher"
+  },
+  "bosses": {
+    "subject": "a bulky armoured knight with a mace",
+    "reference": "the False Knight of the achievements"
+  },
+  "warrior_dreams": {
+    "subject": "the horned head of a ghost",
+    "reference": "a ghost warrior of the journal"
+  },
+  "charms": {
+    "subject": "a round charm with four spirals",
+    "reference": "the charm of the inventory"
+  },
+  "grubs": {
+    "subject": "the smiling face of a grub",
+    "reference": "the grub of the achievements"
+  },
+  "journal": {
+    "subject": "a horned ring with six eyes",
+    "reference": "the Hunter's Mark"
+  },
+  "trials": {
+    "subject": "a gladiator helmet in a laurel wreath",
+    "reference": "the achievement of the Colosseum of Fools"
+  },
+  "pantheons": {
+    "subject": "a round seal made of plates",
+    "reference": "the seal of a finished Pantheon"
+  },
+  "achievements": {
+    "subject": "the horned head of the Knight",
+    "reference": "general"
+  }
+}
