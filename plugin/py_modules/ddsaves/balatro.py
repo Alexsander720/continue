@@ -1,7 +1,8 @@
-"""Bounded non-executing Balatro (.jkr raw-DEFLATE Lua table) reader.
+"""Balatro: the run in progress (ante, blind, the score to beat) and what the profile has collected.
 
-Sequential playthrough evidence and provenance: games/balatro/proof.md.
-Never executes Lua, never returns profile names, and fails closed on invalid data.
+save.jkr, profile.jkr and meta.jkr are Lua tables packed with raw DEFLATE. They are parsed as data, never executed.
+save.jkr exists only while a run is on; without it the card shows the deck and stake picked for the next one.
+Evidence: games/balatro/proof.md. The name of the profile is never returned.
 """
 from __future__ import annotations
 
@@ -11,7 +12,8 @@ from pathlib import Path
 import re
 import zlib
 
-from ddsaves._common import LANGUAGES, empty, finish, is_unsafe_path, lang, newest, num, proton_user, table
+from ddsaves._card import Facts
+from ddsaves._common import empty, finish, is_unsafe_path, newest, num, proton_user, select, table, ui
 from ddsaves._engines import SaveFormatError, bounded_read_bytes
 
 APPID = 2379780
@@ -23,13 +25,6 @@ MAX_DEPTH = 64
 _NUMBER = re.compile(r"-?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
 _LONG = re.compile(r"\[(=*)\[")
-
-_FACT_ORDER = (
-    ("wins", "wins"),
-    ("ante", "furthest_ante"),
-    ("rounds", "rounds"),
-    ("discovered", "discovered"),
-)
 
 
 def _char_at(text: str, index: int) -> str:
@@ -281,89 +276,142 @@ def find(path_or_dir=None) -> Path | None:
     return newest(candidates)
 
 
-def _int_counter(val) -> int:
-    if type(val) is not int or not 0 <= val <= 2**53 - 1:
-        raise SaveFormatError("invalid integer counter")
-    return val
+def _count(value) -> int:
+    """A counter of the game. Lua keeps some whole numbers as floats: 12.0."""
+    if type(value) not in (int, float) or not math.isfinite(value) or value != int(value) or not 0 <= value <= 2**53 - 1:
+        raise SaveFormatError("invalid counter")
+    return int(value)
 
 
-def _score_int(val) -> int:
-    if type(val) not in (int, float) or type(val) is bool or not math.isfinite(val) or not 0 <= val <= 2**53 - 1:
-        raise SaveFormatError("invalid score counter")
-    if isinstance(val, float) and not val.is_integer():
-        raise SaveFormatError("fractional ante")
-    return int(val)
+def _score(value) -> str:
+    """The game writes scores from a hundred billion on as 1.234e12."""
+    if value >= 1e11:
+        power = math.floor(math.log10(float(f"{value:.4g}")))
+        return f"{value / 10**power:.3f}e{power}"
+    return num(int(value))
 
 
-def _empty(reason: str) -> dict:
-    out = empty(reason)
-    out.update(proven=[], fact_sources={}, field_sources={})
+# Score of the small blind for antes 1-8 and the three speeds of growth (get_blind_amount in functions/misc_functions.lua).
+_AMOUNTS = {1: (300, 800, 2000, 5000, 11000, 20000, 35000, 50000),
+            2: (300, 900, 2600, 8000, 20000, 36000, 60000, 100000),
+            3: (300, 1000, 3200, 9000, 25000, 60000, 110000, 200000)}
+_BLINDS = ("Small", "Big", "Boss")
+# Numbers of one run go down again: the reasons are read by the proof gate.
+_PER_RUN = {"run_ante": "a new run starts at ante 1", "run_round": "a new run starts at round 0",
+            "stake": "chosen for every run", "goal": "every blind has a score of its own", "money": "spent in the shop",
+            "jokers": "jokers are sold and destroyed; a new run starts without them", "hands": "given back every round"}
+
+
+def _amount(ante: int, scaling: int) -> int:
+    """What the small blind of an ante asks for; from ante 9 on (endless mode) the game grows it by this formula."""
+    if ante < 1:
+        return 100
+    amounts = _AMOUNTS[scaling]
+    if ante <= len(amounts):
+        return amounts[ante - 1]
+    over = ante - 8
+    amount = math.floor(amounts[-1] * (1.6 + (0.75 * over) ** (1 + 0.2 * over)) ** over)
+    return amount - amount % 10 ** math.floor(math.log10(amount) - 1)
+
+
+def _run(save: dict, names: dict) -> dict:
+    """What the saved run says; the numbers of the round only while a round is being played."""
+    game, resets = save["GAME"], save["GAME"]["round_resets"]
+    ante, last = _count(resets["ante"]), _count(game["win_ante"])
+    out = {"run_ante": ante, "run_ante_total": last, "run_round": _count(game["round"]), "money": int(game["dollars"]),
+           "jokers": len(save["cardAreas"]["jokers"].get("cards") or {}),
+           "jokers_total": _count(save["cardAreas"]["jokers"]["config"]["card_limit"]),
+           "deck": save["BACK"]["key"], "stake": _count(game["stake"]), "challenge": game.get("challenge")}
+    if game.get("facing_blind"):
+        out.update(blind=save["BLIND"]["config_blind"], goal=save["BLIND"]["chips"], hands=_count(game["current_round"]["hands_left"]))
+        return out
+    # After a round, in the shop or choosing: the first blind that still stands. A beaten boss opens the next ante.
+    states, choices = resets["blind_states"], resets["blind_choices"]
+    blind = next((choices.get(b) for b in _BLINDS if states.get(b) not in ("Defeated", "Skipped", "Hide")), None)
+    level = int(resets.get("blind_ante") or ante) if blind else ante
+    out["blind"] = blind = blind or choices.get("Small")
+    try:
+        out["goal"] = (_amount(level, (game.get("modifiers") or {}).get("scaling") or 1) * names["blind_mult"][blind]
+                       * ((game.get("starting_params") or {}).get("ante_scaling") or 1))
+    except (KeyError, OverflowError):
+        pass   # an ante beyond the numbers of the game itself, or a blind of another version
     return out
 
 
-def read(path_or_dir=None, *, language=None) -> dict:
+def _load(path: Path) -> dict | None:
+    if _unsafe(path) or not path.is_file():
+        return None
+    return decode_jkr(bounded_read_bytes(path, max_bytes=MAX_COMPRESSED))
+
+
+def read(path_or_dir=None) -> dict:
     try:
         path = find(path_or_dir)
-        if path is None:
-            return _empty("balatro: profile.jkr not found")
-        prof = decode_jkr(bounded_read_bytes(path, max_bytes=MAX_COMPRESSED))
-        career = prof.get("career_stats")
-        scores = prof.get("high_scores")
-        if not isinstance(career, dict):
-            raise SaveFormatError("missing career_stats")
-        if scores is not None and not isinstance(scores, dict):
-            raise SaveFormatError("invalid high_scores")
+        profile = path and _load(path)
+        if not profile:
+            return empty("balatro: profile.jkr not found")
+        names = table("balatro")
+        career, scores = profile["career_stats"], profile.get("high_scores") or {}
+        progress = {"wins": _count(career.get("c_wins", 0)), "rounds": _count(career.get("c_rounds", 0)),
+                    "furthest_ante": _count((scores.get("furthest_ante") or {}).get("amt", 0))}
+        # The box "Progress" of the game's profile page: tallies and totals as the game counts them.
+        done = profile.get("progress") or {}
+        for key, source in (("collection", "discovered"), ("challenges", "challenges"),
+                            ("joker_stickers", "joker_stickers"), ("deck_stake_wins", "deck_stakes")):
+            pair = done.get(source)
+            if isinstance(pair, dict) and pair.get("of"):
+                progress[key], progress[key + "_total"] = _count(pair["tally"]), _count(pair["of"])
 
-        progress: dict[str, int] = {}
-        field_sources: dict[str, str] = {}
-
-        if "c_wins" in career:
-            progress["wins"] = _int_counter(career["c_wins"])
-            field_sources["wins"] = "profile.jkr:career_stats.c_wins"
-        if isinstance(scores, dict) and isinstance(scores.get("furthest_ante"), dict) and "amt" in scores["furthest_ante"]:
-            progress["furthest_ante"] = _score_int(scores["furthest_ante"]["amt"])
-            field_sources["furthest_ante"] = "profile.jkr:high_scores.furthest_ante.amt"
-        if "c_rounds" in career:
-            progress["rounds"] = _int_counter(career["c_rounds"])
-            field_sources["rounds"] = "profile.jkr:career_stats.c_rounds"
-
-        meta_path = path.with_name("meta.jkr")
-        if not _unsafe(meta_path) and meta_path.is_file():
-            meta = decode_jkr(bounded_read_bytes(meta_path, max_bytes=MAX_COMPRESSED))
-            disc = meta.get("discovered")
-            if disc is not None:
-                if not isinstance(disc, dict) or any(type(v) is not bool for v in disc.values()):
-                    raise SaveFormatError("invalid meta.discovered flags")
-                progress["discovered"] = sum(v is True for v in disc.values())
-                field_sources["discovered"] = "meta.jkr:discovered"
-
-        if not progress:
-            return _empty("balatro: no proven counters in profile")
-
-        code = lang() if language is None else (language if language in LANGUAGES else "en")
-        names = table("_labels")["labels"]
-        facts = []
-        fact_sources = {}
-        for fid, pkey in _FACT_ORDER:
-            if pkey in progress:
-                facts.append({
-                    "id": fid,
-                    "icon": fid,
-                    "label": names[fid][code],
-                    "value": num(progress[pkey], code),
-                })
-                fact_sources[fid] = pkey
-
-        unproven = ["losses", "hands_played", "dollars_earned", "unlocked", "place"]
-        out = _empty("")
-        out.update(
-            progress=progress,
-            facts=facts,
-            proven=list(progress),
-            unproven=unproven,
-            fact_sources=fact_sources,
-            field_sources=field_sources,
-        )
-        return finish(out, path)
-    except (OSError, ValueError, TypeError, KeyError, OverflowError, RecursionError, zlib.error):
-        return _empty("balatro: unreadable save")
+        run, place, chapter, objective = {}, None, None, None
+        run_path = path.with_name("save.jkr")
+        try:
+            saved = _load(run_path)
+            if saved:
+                run = _run(saved, names)
+        except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+            run = {}   # a run of another version: the profile still has its counters
+        F = Facts()
+        if run:
+            ante, last = run["run_ante"], run["run_ante_total"]
+            place = f"{select(names['word']['ante'])} {ante}" + (f"/{last}" if ante <= last else "")
+            chapter = select(names["blind"].get(run.get("blind")))
+            if run.get("goal"):
+                objective = ui("score_at_least", n=_score(run["goal"]))
+            challenge = select(names["challenge"].get(run["challenge"]))
+            deck, stake = select(names["deck"].get(run["deck"])), run["stake"]
+            stake = select(names["stake"][stake - 1]) if 1 <= stake <= len(names["stake"]) else None
+            if challenge:
+                F.sfact("challenge", "challenge", select(names["word"]["challenge"]), challenge)
+            elif deck and stake:
+                F.sfact("deck", "deck", None, deck)
+                F.sfact("stake", "stake", select(names["word"]["stake"]), stake)
+            F.sfact("money", "money", select(names["word"]["money"]), ("-" if run["money"] < 0 else "") + "$" + num(abs(run["money"])))
+            F.sfact("jokers", "jokers", select(names["word"]["jokers"]), f"{run['jokers']} / {run['jokers_total']}")
+            if "hands" in run:
+                F.sfact("hands", "hands", select(names["word"]["hands"]), run["hands"])
+            path = newest([path, run_path]) or path
+            progress.update({k: v for k, v in run.items() if v is not None})
+        elif progress["rounds"]:
+            # The page "New Run" opens with this deck and stake; the game keeps the English name of the deck.
+            memory = profile.get("MEMORY") or {}
+            deck = next((d for d in names["deck"].values() if d["en"] == memory.get("deck")), None)
+            stake = memory.get("stake")
+            if deck:
+                place, progress["next_deck"] = select(deck), memory["deck"]
+                if type(stake) is int and 1 <= stake <= len(names["stake"]):
+                    chapter, progress["next_stake"] = select(names["stake"][stake - 1]), stake
+        F.sfact("wins", "wins", None, num(progress["wins"]))
+        if not run:
+            F.sfact("ante", "ante", None, num(progress["furthest_ante"]), source="furthest_ante")
+            F.sfact("rounds", "rounds", None, num(progress["rounds"]))
+        F.counters("progress", select(names["word"]["progress"]),
+                   [(key, select(names["word"][key]), progress[key], progress[key + "_total"])
+                    for key in ("collection", "challenges", "joker_stickers", "deck_stake_wins") if key in progress])
+        proven = [k for k in progress if not k.endswith("_total")] + [
+            k for k, v in (("place", place), ("chapter", chapter), ("objective", objective)) if v]
+        return finish({"place": place, "chapter": chapter, "objective": objective,
+                       "progress": {**progress, **({"objective_desc": objective} if objective else {})}, "facts": F.items,
+                       "fact_sources": F.sources, "proven": proven, "unproven": [],
+                       "nonmonotonic": {k: v for k, v in _PER_RUN.items() if k in progress}}, path)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError):
+        return empty("balatro: unreadable save")

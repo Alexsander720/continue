@@ -173,7 +173,8 @@ class LabelsParity(unittest.TestCase):
                 path = Path(temporary) / filename
                 path.write_bytes(payload)
                 for code in LANGUAGES:
-                    card = module.read(path, language=code)
+                    with patch.dict(os.environ, CONTINUE_LANG=code):
+                        card = module.read(path)
                     self.assertEqual(len(card['facts']), count)
                     for fact in card['facts']:
                         self.assertTrue(fact['label'].strip())

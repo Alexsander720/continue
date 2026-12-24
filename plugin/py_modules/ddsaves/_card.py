@@ -15,10 +15,11 @@ class Facts:
     def __init__(self):
         self.items, self.sources = [], {}
 
-    def sfact(self, field, icon, label, value):
+    def sfact(self, field, icon, label, value, source=None):
+        """`source` names the proven field when the fact has an id of its own."""
         item = fact(icon, label, value, id=field)
         self.items.append(item)
-        self.sources[item["label"]] = field
+        self.sources[field] = source or field
 
     def counters(self, id, label, cells):
         """One row of small pictures with a number under each, the way the favors of God of War are shown.

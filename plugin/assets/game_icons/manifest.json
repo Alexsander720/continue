@@ -16,6 +16,11 @@
     "Телевизоры": "108710/tv.png",
     "Термосы с кофе": "108710/thermos.png"
   },
+  "1091500": {
+    "level": "1091500/level.png",
+    "street_cred": "1091500/street_cred.png",
+    "finished_quests": "1091500/finished_quests.png"
+  },
   "1092790": {
     "achievements": "1092790/achievements.png",
     "challenges": "1092790/challenges.png",
@@ -32,6 +37,23 @@
     "Поражений": "1092790/losses.png",
     "Режим": "1092790/mode.png"
   },
+  "1145350": {
+    "runs": "1145350/runs.png",
+    "weapon": "1145350/weapon.png",
+    "arcana": "1145350/arcana.png",
+    "fear": "1145350/fear.png",
+    "kudos": "1145350/kudos.png"
+  },
+  "1145360": {
+    "runs": "1145360/runs.png",
+    "darkness": "1145360/darkness.png",
+    "heat": "1145360/heat.png"
+  },
+  "1313140": {
+    "day": "1313140/day.png",
+    "followers": "1313140/followers.png",
+    "play_seconds": "1313140/play_seconds.png"
+  },
   "1426210": {
     "achievements": "1426210/achievements.png",
     "chapter": "1426210/chapter.png",
@@ -47,6 +69,12 @@
     "chapter": "1689620/chapter.png",
     "Духовные очки": "1689620/spirit.png",
     "Предметы магазина": "1689620/shop.png"
+  },
+  "1778820": {
+    "tekken_rank": "1778820/tekken_rank.png",
+    "tekken_power": "1778820/tekken_power.png",
+    "tekken_rating": "1778820/tekken_rating.png",
+    "tekken_matches": "1778820/tekken_matches.png"
   },
   "1809540": {
     "achievements": "1809540/achievements.png",
@@ -136,6 +164,12 @@
     "totems": "2172010/totems.png",
     "Погибли": "2172010/dead.png"
   },
+  "2215430": {
+    "katana_level": "2215430/katana_level.png",
+    "charm_slots": "2215430/charm_slots.png",
+    "supplies": "2215430/supplies.png",
+    "flowers": "2215430/flowers.png"
+  },
   "2322010": {
     "achievements": "2322010/achievements.png",
     "fav:berserkers": "2322010/fav_berserker.png",
@@ -158,6 +192,21 @@
     "Прогресс": "2322010/progress.png",
     "Снаряжение": "2322010/gear.png"
   },
+  "2379780": {
+    "ante": "2379780/ante.png",
+    "challenge": "2379780/challenges.png",
+    "challenges": "2379780/challenges.png",
+    "collection": "2379780/collection.png",
+    "deck": "2379780/deck.png",
+    "deck_stake_wins": "2379780/deck_stake_wins.png",
+    "hands": "2379780/hands.png",
+    "joker_stickers": "2379780/joker_stickers.png",
+    "jokers": "2379780/jokers.png",
+    "money": "2379780/money.png",
+    "rounds": "2379780/rounds.png",
+    "stake": "2379780/stake.png",
+    "wins": "2379780/wins.png"
+  },
   "2420110": {
     "achievements": "2420110/achievements.png",
     "aloy_level": "2420110/level.png",
@@ -179,6 +228,12 @@
     "Актов пройдено": "2531310/acts.png",
     "Вехи": "2531310/milestones.png"
   },
+  "2592160": {
+    "shifts": "2592160/shifts.png",
+    "branch_rating": "2592160/branch_rating.png",
+    "dispatches": "2592160/dispatches.png",
+    "hacks": "2592160/hacks.png"
+  },
   "2651280": {
     "achievements": "2651280/achievements.png",
     "game_percent": "2651280/progress.png",
@@ -188,6 +243,13 @@
     "spiderbots_done": "2651280/spiderbots.png",
     "story": "2651280/story.png",
     "story_done": "2651280/story.png"
+  },
+  "2947440": {
+    "story_chapter": "2947440/story_chapter.png",
+    "documents": "2947440/documents.png",
+    "journal": "2947440/journal.png",
+    "omamori": "2947440/omamori.png",
+    "endings": "2947440/endings.png"
   },
   "2950340": {
     "achievements": "2950340/achievements.png",
@@ -204,6 +266,9 @@
     "order_status": "3280350/status.png",
     "playtime_seconds": "3280350/time.png",
     "save_slot_type": "3280350/episode.png"
+  },
+  "362680": {
+    "purse": "362680/purse.png"
   },
   "367520": {
     "abilities": "367520/abilities.png",
@@ -231,6 +296,10 @@
     "save_time": "391540/time.png",
     "weapons": "391540/weapon.png"
   },
+  "413150": {
+    "day": "413150/day.png",
+    "gold": "413150/gold.png"
+  },
   "424840": {
     "achievements": "424840/achievements.png",
     "active_time": "424840/time.png",
@@ -245,6 +314,10 @@
     "day": "4358690/day.png",
     "graveyard_quality": "4358690/graveyard_quality.png",
     "happiness": "4358690/happiness.png"
+  },
+  "504230": {
+    "strawberries": "504230/strawberries.png",
+    "deaths": "504230/deaths.png"
   },
   "524220": {
     "achievements": "524220/achievements.png",
@@ -272,6 +345,11 @@
   "541570": {
     "achievements": "541570/achievements.png"
   },
+  "588650": {
+    "runs": "588650/runs.png",
+    "cells_earned": "588650/cells_earned.png",
+    "gold_earned": "588650/gold_earned.png"
+  },
   "646570": {
     "achievements": "646570/achievements.png",
     "act_floor": "646570/act.png",
@@ -281,6 +359,13 @@
     "hp": "646570/hp.png",
     "unlocked_ascension": "646570/ascension.png",
     "wins": "646570/wins.png"
+  },
+  "731490": {
+    "completion": "731490/completion.png",
+    "crystals": "731490/crystals.png",
+    "gems": "731490/gems.png",
+    "relics": "731490/relics.png",
+    "lives": "731490/lives.png"
   },
   "860510": {
     "achievements": "860510/achievements.png",
@@ -296,81 +381,5 @@
     "house": "990080/house.png",
     "level": "990080/level.png",
     "merlin_trials": "990080/merlin.png"
-  },
-  "1313140": {
-    "day": "1313140/day.png",
-    "followers": "1313140/followers.png",
-    "play_seconds": "1313140/play_seconds.png"
-  },
-  "504230": {
-    "strawberries": "504230/strawberries.png",
-    "deaths": "504230/deaths.png"
-  },
-  "1091500": {
-    "level": "1091500/level.png",
-    "street_cred": "1091500/street_cred.png",
-    "finished_quests": "1091500/finished_quests.png"
-  },
-  "1778820": {
-    "tekken_rank": "1778820/tekken_rank.png",
-    "tekken_power": "1778820/tekken_power.png",
-    "tekken_rating": "1778820/tekken_rating.png",
-    "tekken_matches": "1778820/tekken_matches.png"
-  },
-  "1145360": {
-    "runs": "1145360/runs.png",
-    "darkness": "1145360/darkness.png",
-    "heat": "1145360/heat.png"
-  },
-  "413150": {
-    "day": "413150/day.png",
-    "gold": "413150/gold.png"
-  },
-  "588650": {
-    "runs": "588650/runs.png",
-    "cells_earned": "588650/cells_earned.png",
-    "gold_earned": "588650/gold_earned.png"
-  },
-  "1145350": {
-    "runs": "1145350/runs.png",
-    "weapon": "1145350/weapon.png",
-    "arcana": "1145350/arcana.png",
-    "fear": "1145350/fear.png",
-    "kudos": "1145350/kudos.png"
-  },
-  "2379780": {
-    "wins": "2379780/wins.png",
-    "ante": "2379780/ante.png",
-    "rounds": "2379780/rounds.png",
-    "discovered": "2379780/discovered.png"
-  },
-  "2215430": {
-    "katana_level": "2215430/katana_level.png",
-    "charm_slots": "2215430/charm_slots.png",
-    "supplies": "2215430/supplies.png",
-    "flowers": "2215430/flowers.png"
-  },
-  "2592160": {
-    "shifts": "2592160/shifts.png",
-    "branch_rating": "2592160/branch_rating.png",
-    "dispatches": "2592160/dispatches.png",
-    "hacks": "2592160/hacks.png"
-  },
-  "2947440": {
-    "story_chapter": "2947440/story_chapter.png",
-    "documents": "2947440/documents.png",
-    "journal": "2947440/journal.png",
-    "omamori": "2947440/omamori.png",
-    "endings": "2947440/endings.png"
-  },
-  "731490": {
-    "completion": "731490/completion.png",
-    "crystals": "731490/crystals.png",
-    "gems": "731490/gems.png",
-    "relics": "731490/relics.png",
-    "lives": "731490/lives.png"
-  },
-  "362680": {
-    "purse": "362680/purse.png"
   }
 }

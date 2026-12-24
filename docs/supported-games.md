@@ -7,18 +7,18 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 | Game | Steam AppID | What the card shows | Saves checked |
 |---|--:|---|--:|
 | Alan Wake | 108710 | Episode and level; coffee thermoses, chests, can pyramids, TV and radio shows, signs | 12 |
-| Balatro | 2379780 | Wins, best ante, rounds, items discovered | 3 |
-| Celeste | 504230 | Chapter and side; strawberries, deaths | 2 |
+| Balatro | 2379780 | Ante, blind and the score to beat; deck, stake, money, jokers, hands, wins, collection, challenges, joker stickers, deck stake wins | 25 |
+| Celeste | 504230 | Chapter and side; strawberries, deaths | 5 |
 | Clair Obscur: Expedition 33 | 1903340 | Place, act and objective; story stage, party levels, time in this save | 89 |
 | Crash Bandicoot N. Sane Trilogy | 731490 | Completion, crystals, gems, relics, lives | 5 |
 | Cult of the Lamb | 1313140 | Day, followers, play time | 5 |
-| Cyberpunk 2077 | 1091500 | Level, street cred, finished quests; the picture of the save | 5 |
+| Cyberpunk 2077 | 1091500 | Level, street cred, finished quests; the picture of the save | 9 |
 | Dead Cells | 588650 | Runs, cells and gold earned | 7 |
 | DEATH STRANDING DIRECTOR'S CUT | 1850570 | Place, delivery and task; order number and status, play time | 6 |
-| Dispatch | 2592160 | Episode, shifts, branch rating, dispatches, hacks | 4 |
+| Dispatch | 2592160 | Episode, shifts, branch rating, dispatches, hacks | 5 |
 | Fran Bow | 362680 | Chapter and its title; what Fran put into her purse last; the picture of the save | 9 |
 | Ghost of Tsushima DIRECTOR'S CUT | 2215430 | Katana level, charm slots, supplies, flowers | 7 |
-| God of War Ragnarök | 2322010 | Place and quest; Odin's ravens, favours by realm, Nornir chests, hacksilver, play time | 22 |
+| God of War Ragnarök | 2322010 | Place and quest; Odin's ravens, favours by realm, Nornir chests, hacksilver, play time | 25 |
 | Graveyard Keeper 2 | 4358690 | Day, graveyard and church quality, happiness of the town. By [@Guacam-Ole](https://github.com/Guacam-Ole) | 8 |
 | Hades | 1145360 | Runs, Darkness, Heat | 7 |
 | Hades II | 1145350 | Region; runs, weapon, Arcana, Fear, Kudos | 7 |
@@ -35,11 +35,11 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 | NieR:Automata | 524220 | Chapter and place; character, route, level, endings, quests, weapons, money | 22 |
 | Nine Sols | 1809540 | Place; Sol seals, level, skills, jades, encyclopedia, deaths, last root node, time in this save | 16 |
 | REANIMAL | 2129530 | Chapter; finds, masks, posters, time in this save | 19 |
-| Sally Face | 541570 | Episode and objective; things in the pocket, achievements left in this episode | 2 |
+| Sally Face | 541570 | Episode and objective; things in the pocket, achievements left in this episode | 6 |
 | SILENT HILL 2 | 2124490 | Place; health, healing items, weapons and ammo, things in the pocket, photos, memos, maps, enemies killed | 19 |
 | SILENT HILL f | 2947440 | Place and objective; chapter, documents, journal, omamori, endings | 5 |
 | Slay the Spire | 646570 | Act and floor, character, HP, gold, ascension, wins | 16 |
-| Stardew Valley | 413150 | Season and day, gold | 2 |
+| Stardew Valley | 413150 | Season and day, gold | 4 |
 | The Last of Us Part II Remastered | 2531310 | Chapter; finds, time in this save | 1 |
 | UNCHARTED: Legacy of Thieves Collection | 1659420 | Chapter; completion, treasures, time in this save | 11 |
 | UNDERTALE | 391540 | Place; LV, HP, G, weapons, armour, kills, time in this save | 21 |

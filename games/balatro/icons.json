@@ -1,18 +1,14 @@
 {
-  "wins": {
-    "subject": "a champion trophy cup with a spade cutout",
-    "reference": "career statistics wins"
-  },
-  "ante": {
-    "subject": "a three-pointed crown with a diamond cutout",
-    "reference": "high scores furthest ante"
-  },
-  "rounds": {
-    "subject": "a grooved casino poker chip with a club cutout",
-    "reference": "career statistics rounds"
-  },
-  "discovered": {
-    "subject": "two fanned playing cards with a jester star cutout",
-    "reference": "collection discovered items"
-  }
+  "ante": {"subject": "a three-pointed crown with a diamond cutout", "reference": "the best ante of the profile"},
+  "challenges": {"subject": "a playing card with a maze", "reference": "the card back of the Challenge Deck"},
+  "collection": {"subject": "two fanned playing cards with a jester star cutout", "reference": "the Collection page"},
+  "deck": {"subject": "a stack of cards seen from the back", "reference": "the back of the Red Deck"},
+  "deck_stake_wins": {"subject": "a stack of cards with a poker chip", "reference": "a deck with a stake sticker"},
+  "hands": {"subject": "a fan of five cards, a spade in front", "reference": "the hand of cards in a round"},
+  "joker_stickers": {"subject": "a jester's cap with a poker chip", "reference": "a joker with a stake sticker"},
+  "jokers": {"subject": "a grinning jester with a three-pointed cap", "reference": "the card Joker"},
+  "money": {"subject": "a pixel dollar sign", "reference": "the money counter of a run"},
+  "rounds": {"subject": "a poker chip with a club cutout", "reference": "career statistics, rounds"},
+  "stake": {"subject": "a plain poker chip", "reference": "the White Stake chip"},
+  "wins": {"subject": "a trophy cup with a spade cutout", "reference": "career statistics, wins"}
 }

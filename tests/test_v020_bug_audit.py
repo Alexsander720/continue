@@ -400,8 +400,7 @@ def test_table_of_games_matches_the_readers(lang):
     enhanced = 2149010   # Little Nightmares Enhanced Edition shares the row and the reader of the first game
     assert set(rows) == {str(a) for a in deck_saves.READERS if a != enhanced}
     checked = json.loads((ROOT / 'tests/pc/r14_reader_icons.json').read_text(encoding='utf-8'))
-    more = {'2322010': 22, '541570': 2}   # saves these two were compared on outside the shared set
-    assert {a: n for a, (_, n) in rows.items()} == {a: more[a] if a in more else checked[a]['stages'] for a in rows}
+    assert {a: n for a, (_, n) in rows.items()} == {a: checked[a]['stages'] for a in rows}
     readme = (ROOT / f'README{lang}.md').read_text(encoding='utf-8')
     for title, _ in rows.values():
         short = re.sub(r" \(.+\)$| DIRECTOR'S CUT$| Remastered$| Collection$", '', title)

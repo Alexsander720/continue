@@ -1071,8 +1071,8 @@
         "icon": "deaths"
       }
     ],
-    "stages": 2,
-    "positive": 2
+    "stages": 5,
+    "positive": 5
   },
   "1091500": {
     "slug": "cyberpunk2077",
@@ -1094,8 +1094,8 @@
         "icon": "finished_quests"
       }
     ],
-    "stages": 5,
-    "positive": 5
+    "stages": 9,
+    "positive": 9
   },
   "1145360": {
     "slug": "hades",
@@ -1130,8 +1130,8 @@
         "icon": "gold"
       }
     ],
-    "stages": 2,
-    "positive": 2
+    "stages": 4,
+    "positive": 3
   },
   "588650": {
     "slug": "dead_cells",
@@ -1191,12 +1191,64 @@
   },
   "2379780": {
     "slug": "balatro",
-    "reader_sha256": "d7df9956bf3be2c4c96361de3f77c94d4551ed3b82f0abe3388a9ba740535a72",
+    "reader_sha256": "f6b0a76478315a00346317c10b2a3a97b19e7dcb58d9829405fa3b12c5cee754",
     "facts": [
+      {
+        "id": "deck",
+        "label": "Deck",
+        "icon": "deck"
+      },
+      {
+        "id": "stake",
+        "label": "Stake",
+        "icon": "stake"
+      },
+      {
+        "id": "money",
+        "label": "Money",
+        "icon": "money"
+      },
+      {
+        "id": "jokers",
+        "label": "Jokers",
+        "icon": "jokers"
+      },
+      {
+        "id": "hands",
+        "label": "Hands",
+        "icon": "hands"
+      },
       {
         "id": "wins",
         "label": "Wins",
         "icon": "wins"
+      },
+      {
+        "id": "progress",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Progress",
+            "people": [
+              {
+                "key": "collection",
+                "name": "Collection"
+              },
+              {
+                "key": "challenges",
+                "name": "Challenges"
+              },
+              {
+                "key": "joker_stickers",
+                "name": "Joker Stickers"
+              },
+              {
+                "key": "deck_stake_wins",
+                "name": "Deck Stake Wins"
+              }
+            ]
+          }
+        ]
       },
       {
         "id": "ante",
@@ -1209,13 +1261,13 @@
         "icon": "rounds"
       },
       {
-        "id": "discovered",
-        "label": "Discovered",
-        "icon": "discovered"
+        "id": "challenge",
+        "label": "Challenge",
+        "icon": "challenge"
       }
     ],
-    "stages": 3,
-    "positive": 3
+    "stages": 25,
+    "positive": 25
   },
   "2215430": {
     "slug": "ghost_of_tsushima",
@@ -1270,8 +1322,8 @@
         "icon": "hacks"
       }
     ],
-    "stages": 4,
-    "positive": 4
+    "stages": 5,
+    "positive": 5
   },
   "2947440": {
     "slug": "silent_hill_f",

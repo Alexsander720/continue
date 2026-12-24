@@ -141,9 +141,9 @@ for _appid in [a for a, fn in READERS.items()
     del READERS[_appid]
 
 
-# Health, lives, the current chapter or episode are written "3 / 5" too, but a full one there is not a finished collection.
+# Health, lives, the current chapter, the jokers in hand are written "3 / 5" too, but a full one there is not a finished collection.
 _NOT_COLLECTED = frozenset({"hp", "health", "lives", "episode", "chapter", "chapter_num", "story_chapter",
-                            "act_floor", "alive_count", "dispatches"})
+                            "act_floor", "alive_count", "dispatches", "jokers"})
 _COUNTER = re.compile(r"\s*(\d{1,9})\s*/\s*(\d{1,9})\s*")
 
 
