@@ -383,8 +383,8 @@ def read(path_or_dir=None) -> dict:
             if challenge:
                 F.sfact("challenge", "challenge", select(names["word"]["challenge"]), challenge)
             elif deck and stake:
-                F.sfact("deck", "deck", None, deck)
-                F.sfact("stake", "stake", select(names["word"]["stake"]), stake)
+                F.sfact("deck", "deck", None, deck, picture=run["deck"])
+                F.sfact("stake", "stake", select(names["word"]["stake"]), stake, picture=f"stake_{run['stake']}")
             F.sfact("money", "money", select(names["word"]["money"]), ("-" if run["money"] < 0 else "") + "$" + num(abs(run["money"])))
             F.sfact("jokers", "jokers", select(names["word"]["jokers"]), f"{run['jokers']} / {run['jokers_total']}")
             if "hands" in run:

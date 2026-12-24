@@ -20,4 +20,6 @@ The name of the profile is never shown.
 ## Files
 - `tables.py` takes the names of decks, stakes, blinds and challenges out of `Balatro.exe` in six languages. The game has
   no Ukrainian, so names stay English there and only general words ("Ante", "Money") are translated.
+- `draw_icons.py` draws the card backs, chips and signs: pixel art of our own in the colours of the game. A deck and a
+  stake each have their picture, found by the key the save keeps (`b_blue`, `stake_8`).
 - `proof.md` says which stages back every field, `SOURCE.md` where they come from.

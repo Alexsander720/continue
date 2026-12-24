@@ -38,7 +38,10 @@ def bundle(baseline=False):
         # The shared page now leaves out a count of zero achievements; the row is the same otherwise.
         for was, now in (("'  if (ach) facts.push({", "'  if (ach?.got > 0) facts.push({"),
                          ("ach.total)}%` });'", "ach.total)}%`, full: ach.got >= ach.total });'"),
-                         ("'if (ach)', 'if (ach && ", "'if (ach?.got > 0)', 'if (ach?.got > 0 && ")):
+                         ("'if (ach)', 'if (ach && ", "'if (ach?.got > 0)', 'if (ach?.got > 0 && "),
+                         # The game styles have moved next to the other pictures of the plugin.
+                         ("read_json(here / 'assets' / name)",
+                          "read_json((config.plugin if name == 'game_styles.json' else here) / 'assets' / name)")):
             assert source.count(was) == 1, was
             source = source.replace(was, now)
         node = next(n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef) and n.name == "build_bundle")

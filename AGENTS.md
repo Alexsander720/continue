@@ -111,6 +111,8 @@ A pull request without passing tests and a passing check is not reviewed.
 
 An icon is a flat white shape on a transparent background, one subject, no text, readable at the size of a line. Its subject comes from the game: a raven for the ravens, the purse from the corner of the screen for the money.
 
+A pixel-art game keeps its colours: Undertale and Balatro have small coloured pixel drawings with the few colours of the game. When a value looks different every time, the fact can name its own picture (`sfact(..., picture="b_blue")`): a Blue Deck then has a blue card back.
+
 You do not have to draw anything. Describe every icon in `icons.json`:
 
 ```json

@@ -296,6 +296,9 @@ def _clean_fact(row):
     icon = _clean_icon(row.get("icon"))
     if icon is not None:
         fact["icon"] = icon
+    picture = row.get("picture")
+    if isinstance(picture, str) and len(picture) <= 64 and ICON_NAME.fullmatch(picture):
+        fact["picture"] = picture
     if _number(row.get("value")):
         fact["value"] = str(row["value"])
     _clean_rows(row, "people", MAX_PEOPLE, _clean_person, fact)

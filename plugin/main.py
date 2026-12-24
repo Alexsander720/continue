@@ -879,8 +879,9 @@ class Plugin:
         from ddsaves._common import labels
         legacy = labels()["legacy"]
 
-        def pick(label, fact_id=None):
-            candidates = [fact_id, label, str(label).split(":")[0].strip()]
+        def pick(label, fact_id=None, picture=None):
+            # A fact may name the picture of its value: a Blue Deck has a card back of its own.
+            candidates = [picture, fact_id, label, str(label).split(":")[0].strip()]
             # Older manifests key the authored RU noun rather than the reader field ID.
             label_id = next((key for key, translations in labels()["labels"].items()
                              if label in [translations] if isinstance(translations, str)), None)
@@ -955,7 +956,7 @@ class Plugin:
 
         facts = []
         for f in card.get("facts") or []:
-            img = pick(f.get("label"), f.get("id"))
+            img = pick(f.get("label"), f.get("id"), f.get("picture"))
             f = dict(f, icon=img) if img else f
             if f.get("people"):   # портреты персонажей («Персонаж: <ключ>»)
                 f = dict(f, people=[resolve_person(p, prefix_person=True) for p in f["people"]])

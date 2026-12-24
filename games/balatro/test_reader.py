@@ -1,6 +1,7 @@
 """Balatro: the card of a run, of the pause between runs, and what a damaged save may not do."""
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import sys
@@ -79,6 +80,14 @@ class Card(unittest.TestCase):
             self.assertTrue(all(lines), language)
             if language not in ("ru", "uk"):
                 self.assertNotRegex(" ".join(lines), "[а-яА-Я]")
+
+    def test_a_deck_and_a_stake_have_pictures_of_their_own(self):
+        card = self.card({**run(stake=8), "BACK": {"key": "b_blue"}})
+        self.assertEqual({f["id"]: f["picture"] for f in card["facts"] if "picture" in f}, {"deck": "b_blue", "stake": "stake_8"})
+        table = json.loads((ROOT / "plugin/py_modules/ddsaves/data/balatro.json").read_text(encoding="utf-8"))
+        pictures = json.loads((ROOT / "plugin/assets/game_icons/manifest.json").read_text(encoding="utf-8"))["2379780"]
+        for key in [*table["deck"], *(f"stake_{n + 1}" for n in range(len(table["stake"])))]:
+            self.assertTrue((ROOT / "plugin/assets/game_icons" / pictures[key]).is_file(), key)
 
     def test_the_counters_are_those_of_the_profile_page(self):
         group = self.card()["facts"][-1]["groups"][0]

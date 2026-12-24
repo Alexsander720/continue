@@ -15,9 +15,15 @@ class Facts:
     def __init__(self):
         self.items, self.sources = [], {}
 
-    def sfact(self, field, icon, label, value, source=None):
-        """`source` names the proven field when the fact has an id of its own."""
+    def sfact(self, field, icon, label, value, source=None, picture=None):
+        """`source` names the proven field when the fact has an id of its own.
+
+        `picture` is a key of assets/game_icons/manifest.json for a value that looks different every time:
+        a Blue Deck has a blue card back. Without it the picture of the field is used.
+        """
         item = fact(icon, label, value, id=field)
+        if picture:
+            item["picture"] = picture
         self.items.append(item)
         self.sources[field] = source or field
 
