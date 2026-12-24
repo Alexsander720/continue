@@ -1,10 +1,74 @@
 {
   "gold": {
-    "subject": "a round coin with an inset rim",
-    "reference": "original geometric coin"
+    "subject": "a yellow coin with a diagonal shine",
+    "reference": "the coin of the game's money box"
   },
-  "play_seconds": {
-    "subject": "a clock face with two hands",
-    "reference": "original geometric clock"
+  "mines": {
+    "subject": "a wooden ladder going down into a dark hole",
+    "reference": "general"
+  },
+  "skull_cavern": {
+    "subject": "a sand-coloured skull",
+    "reference": "general"
+  },
+  "community_center": {
+    "subject": "a small green forest spirit with a leaf",
+    "reference": "the Junimo of the Community Center"
+  },
+  "farming": {
+    "subject": "a red beet with leaves",
+    "reference": "the farming skill in the menu"
+  },
+  "mining": {
+    "subject": "an iron pickaxe",
+    "reference": "the mining skill in the menu"
+  },
+  "foraging": {
+    "subject": "a small fir tree",
+    "reference": "the foraging skill in the menu"
+  },
+  "fishing": {
+    "subject": "a red and white float above a fish",
+    "reference": "the fishing skill in the menu"
+  },
+  "combat": {
+    "subject": "a short sword",
+    "reference": "the combat skill in the menu"
+  },
+  "shipped": {
+    "subject": "a wooden crate full of vegetables",
+    "reference": "general"
+  },
+  "fish": {
+    "subject": "a blue fish",
+    "reference": "the fish tab of the collections"
+  },
+  "artifacts": {
+    "subject": "a clay amphora",
+    "reference": "the artifacts tab of the collections"
+  },
+  "minerals": {
+    "subject": "a cluster of amethysts",
+    "reference": "the amethyst"
+  },
+  "cooking": {
+    "subject": "a fried egg on a plate",
+    "reference": "the fried egg"
+  },
+  "crafting": {
+    "subject": "a hammer on a plank",
+    "reference": "general"
+  },
+  "friends": {
+    "subject": "a red heart",
+    "reference": "the hearts of the social page"
+  },
+  "stardrops": {
+    "subject": "a purple star-shaped fruit",
+    "reference": "the stardrop"
+  },
+  "achievements": {
+    "subject": "a golden cup with a violet star",
+    "reference": "general"
   }
 }

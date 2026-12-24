@@ -332,8 +332,24 @@
     "weapons": "391540/weapon.png"
   },
   "413150": {
-    "day": "413150/day.png",
-    "gold": "413150/gold.png"
+    "achievements": "413150/achievements.png",
+    "artifacts": "413150/artifacts.png",
+    "combat": "413150/combat.png",
+    "community_center": "413150/community_center.png",
+    "cooking": "413150/cooking.png",
+    "crafting": "413150/crafting.png",
+    "farming": "413150/farming.png",
+    "fish": "413150/fish.png",
+    "fishing": "413150/fishing.png",
+    "foraging": "413150/foraging.png",
+    "friends": "413150/friends.png",
+    "gold": "413150/gold.png",
+    "minerals": "413150/minerals.png",
+    "mines": "413150/mines.png",
+    "mining": "413150/mining.png",
+    "shipped": "413150/shipped.png",
+    "skull_cavern": "413150/skull_cavern.png",
+    "stardrops": "413150/stardrops.png"
   },
   "424840": {
     "achievements": "424840/achievements.png",

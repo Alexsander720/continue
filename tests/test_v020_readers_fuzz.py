@@ -199,7 +199,7 @@ VALID_SEEDS = {
     "stardew_valley": (
         stardew_valley,
         "SaveGameInfo",
-        b'<Farmer><dayOfMonthForSaveGame>14</dayOfMonthForSaveGame><seasonForSaveGame>2</seasonForSaveGame><yearForSaveGame>1</yearForSaveGame><money>12450</money><millisecondsPlayed>3600000</millisecondsPlayed></Farmer>',
+        b'<Farmer><dayOfMonthForSaveGame>14</dayOfMonthForSaveGame><seasonForSaveGame>2</seasonForSaveGame><yearForSaveGame>1</yearForSaveGame><money>12450</money><millisecondsPlayed>3600000</millisecondsPlayed><farmingLevel>4</farmingLevel><miningLevel>3</miningLevel><foragingLevel>2</foragingLevel><fishingLevel>1</fishingLevel><combatLevel>5</combatLevel></Farmer>',
     ),
     "dead_cells": (
         dead_cells,

@@ -12,18 +12,28 @@
       "sha256": {
         "SaveGameInfo": "1c9ec99fe782d160cfc1c3ee009fb30ccd03db7fcb7cd9f953813b54fd402ff3"
       }
+    },
+    {
+      "path": "stages/stage_03_lab_fall_1",
+      "sha256": {
+        "SaveGameInfo": "4749918096f8af3c2a3644697e662e6f2367fe8d5f55aeb4afbae1341edd1630"
+      }
     }
   ],
   "cross_checks": [
     {
-      "path": "stages/crosscheck_cylon/Cylon_154554063_SaveGameInfo/SaveGameInfo",
-      "sha256": "44940cbaf6e4850988a84caeb4bb6dc8b5a0c570e4b8734a9dcf75a5ba6d3f34",
-      "note": "separate Cylon playthrough; not sequential with Bob farm"
+      "path": "stages/crosscheck_cylon/Cylon_154554063_SaveGameInfo_old",
+      "sha256": {
+        "SaveGameInfo": "3389c417461e8de366a258062d5b899d1d420e27a5dcf0a3dd309e1d2eec29bd"
+      },
+      "note": "another farm in its second year, not part of the order"
     },
     {
-      "path": "stages/crosscheck_cylon/Cylon_154554063_SaveGameInfo_old/SaveGameInfo",
-      "sha256": "3389c417461e8de366a258062d5b899d1d420e27a5dcf0a3dd309e1d2eec29bd",
-      "note": "separate Cylon playthrough; not sequential with Bob farm"
+      "path": "stages/crosscheck_cylon/Cylon_154554063_SaveGameInfo",
+      "sha256": {
+        "SaveGameInfo": "44940cbaf6e4850988a84caeb4bb6dc8b5a0c570e4b8734a9dcf75a5ba6d3f34"
+      },
+      "note": "another farm in its second year, not part of the order"
     }
   ]
 }

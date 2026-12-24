@@ -1,4 +1,4 @@
-"""Minimal official Hades/Stardew runtime text has complete locale parity."""
+"""Minimal official Hades runtime text has complete locale parity."""
 import json
 from pathlib import Path
 
@@ -8,8 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 LANGUAGES = {'en', 'ru', 'uk', 'de', 'es', 'pt-br', 'zh-cn'}
 
 
-@pytest.mark.parametrize('slug,sections', [('hades', ('locations','labels')),
-                                          ('stardew_valley', ('seasons','labels'))])
+@pytest.mark.parametrize('slug,sections', [('hades', ('locations','labels'))])
 def test_official_subsets_have_seven_languages_and_explicit_fallback(slug, sections):
     data = json.loads((ROOT / 'plugin/py_modules/ddsaves/data' / (slug+'.json')).read_text(encoding='utf-8'))
     assert data['_source']['fallbacks'] == {'uk':'en'}

@@ -1,11 +1,19 @@
-"""Bounded XNB string dictionaries and an independent LZX16 decoder.
+"""Reads the .xnb files of the game: the container, its LZX compression (window of 64 KB) and the values inside.
 
-Format checked against the installed MonoGame loader. This is an algorithm
-implementation, not copied/decompiled source. Intel E8 transforms, LZ4 XNBs,
-custom readers, shared resources and non-string assets are unsupported.
+    content = xnb.load(raw, CLASSES)
+
+Works for text, numbers, lists, dictionaries and the plain data classes of the game, whose fields are given by the caller in
+the order they are written. Textures, fonts, LZ4 and shared resources are not supported. Written from the description of the
+format, not from the code of the game.
 """
+import re
 import struct
-from safe_data import LIMIT, SaveFormatError
+
+LIMIT = 32 * 1024 * 1024
+
+
+class SaveFormatError(ValueError):
+    pass
 
 
 class Cursor:
@@ -234,35 +242,84 @@ def xnb_body(raw):
     return bytes(output)
 
 
-def string_dictionary(raw):
-    cursor = Cursor(xnb_body(raw))
-    count = cursor.varint()
-    if not 1 <= count <= 16:
-        raise SaveFormatError('XNB reader count')
-    readers = []
-    for _ in range(count):
-        readers.append(cursor.string())
-        cursor.integer()
-    if cursor.varint() != 0:
-        raise SaveFormatError('XNB shared resources unsupported')
-    root = cursor.varint()
-    if not 1 <= root <= count or 'DictionaryReader' not in readers[root-1] or 'System.String' not in readers[root-1]:
-        raise SaveFormatError('XNB root is not a string dictionary')
-    string_readers = {i+1 for i, name in enumerate(readers) if name.split(',')[0] == 'Microsoft.Xna.Framework.Content.StringReader'}
-    entries = cursor.integer()
-    if entries > 100_000:
-        raise SaveFormatError('XNB entry limit')
-    result = {}
-    for _ in range(entries):
-        if cursor.varint() not in string_readers:
-            raise SaveFormatError('XNB non-string key')
-        key = cursor.string()
-        if cursor.varint() not in string_readers:
-            raise SaveFormatError('XNB non-string value')
-        value = cursor.string()
-        if key in result:
-            raise SaveFormatError('duplicate XNB string key')
-        result[key] = value
-    if cursor.pos != len(cursor.raw):
-        raise SaveFormatError('trailing XNB dictionary bytes')
+class Values(Cursor):
+    """The content part: a table of readers, then the root object. A reference is written as the number of its reader (0 = none),
+    a value type is written without any mark."""
+
+    NUMBERS = {"int": "i", "bool": "?", "float": "f", "double": "d", "Point": "2i", "Rectangle": "4i"}
+
+    def __init__(self, raw, classes):
+        super().__init__(xnb_body(raw))
+        self.classes = classes
+        count = self.varint()
+        if not 1 <= count <= 64:
+            raise SaveFormatError('XNB reader count')
+        self.readers = []
+        for _ in range(count):
+            self.readers.append(self.string())
+            self.integer()
+        if self.varint() != 0:
+            raise SaveFormatError('XNB shared resources unsupported')
+
+    def number(self, kind):
+        form = self.NUMBERS.get(kind, "i")   # everything else that is stored by value is an enumeration
+        found = struct.unpack("<" + form, self.take(struct.calcsize("<" + form)))
+        return found[0] if len(found) == 1 else list(found)
+
+    def field(self, kind):
+        """A field of a class: the type decides whether it is a value or a reference."""
+        if kind.endswith("?"):
+            return self.number(kind[:-1]) if self.number("bool") else None
+        return self.reference() if kind == "object" else self.number(kind)
+
+    def item(self, reader):
+        """An element of a list or of a dictionary; `reader` is the name of its type."""
+        kinds = {"Int32": "int", "Boolean": "bool", "Single": "float"}
+        name = reader.split(",")[0].split(".")[-1]
+        return self.number(kinds[name]) if name in kinds else self.reference()
+
+    def many(self):
+        size = self.integer()
+        if size > 100_000:
+            raise SaveFormatError('XNB entry limit')
+        return range(size)
+
+    def reference(self):
+        index = self.varint()
+        if index == 0:
+            return None
+        if index > len(self.readers):
+            raise SaveFormatError('unknown XNB reader')
+        reader = self.readers[index - 1]
+        name = re.match(r"[\w.]+", reader).group().split(".")[-1]
+        inner = re.findall(r"\[([^\[\]]+)\]", reader.replace("[]", "()"))
+        if name == "StringReader":
+            return self.string()
+        if name in ("ListReader", "ArrayReader"):
+            return [self.item(inner[0]) for _ in self.many()]
+        if name == "DictionaryReader":
+            result = {}
+            for _ in self.many():
+                key = self.item(inner[0])
+                if key in result:
+                    raise SaveFormatError('duplicate XNB key')
+                result[key] = self.item(inner[1])
+            return result
+        if name == "ReflectiveReader":
+            return self.structure(inner[0].split(",")[0].split(".")[-1])
+        raise SaveFormatError('unsupported XNB reader: ' + reader[:80])
+
+    def structure(self, name):
+        parent, fields = self.classes[name]
+        result = self.structure(parent) if parent else {}
+        for field, kind in fields:
+            result[field] = self.field(kind)
+        return result
+
+
+def load(raw, classes=()):
+    values = Values(raw, classes or {})
+    result = values.reference()
+    if values.pos != len(values.raw):
+        raise SaveFormatError('trailing XNB content bytes')
     return result

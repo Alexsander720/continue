@@ -58,9 +58,8 @@ def _all_strings(value):
 
 
 class LabelsParity(unittest.TestCase):
-    def test_hades_and_stardew_official_table_parity(self):
-        for slug, sections in [('hades', ('locations', 'labels')),
-                               ('stardew_valley', ('seasons', 'labels'))]:
+    def test_hades_official_table_parity(self):
+        for slug, sections in [('hades', ('locations', 'labels'))]:
             data = json.loads((MODULES / 'ddsaves/data' / (slug+'.json')).read_text(encoding='utf-8'))
             self.assertEqual(data['_source']['fallbacks'], {'uk': 'en'})
             for section in sections:

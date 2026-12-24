@@ -1,20 +1,27 @@
-# stardew_valley
+# Stardew Valley (`413150`)
 
-Officially localized season and day, day-of-month, current gold, and played time in H:MM:SS.
+## Where the saves are
+- Windows: `%APPDATA%/StardewValley/Saves/<farm>_<number>/SaveGameInfo`; under Proton the same inside its Windows folder.
+- The native Linux version: `~/.config/StardewValley/Saves/`
 
-Runtime: `ddsaves.stardew_valley.read(path_or_dir=None, *, language=None)`. Contribution reader delegates directly.
+The card shows the farm that was saved last. Only `SaveGameInfo` is read, the small file the list of saves in the game is made of.
+What lies only in the big save (gifts to the museum, golden walnuts, special orders) is not shown.
 
-%APPDATA%/StardewValley/Saves/*/SaveGameInfo. Proton: proton_user(413150) / AppData/Roaming/StardewValley/Saves/*/SaveGameInfo. Native Linux/Deck: deck_home() / .config/StardewValley/Saves/*/SaveGameInfo. Explicit save file, farm directory or saves root is accepted.
+## What the card shows
+**Where you stopped:** the date as the list of saves writes it, "Day 18 of Spring, Year 1", and the newest quest of the journal
+with its objective: "Smelting", "Use your furnace to smelt a Copper Bar."
 
-Unproven: year and deepestMineLevel (constant across the Bob pair). No names, farm names, favoriteThing, relationships, completion totals or personal text are returned.
+**Facts:** gold; the lowest floor of the mines out of 120 and the floor of the Skull Cavern once you have been there; the rooms of
+the Community Center out of 6 (not for members of Joja).
 
-Six official languages plus explicit Ukrainian-to-English fallback. No inferred names or totals. See [proof.md](proof.md) for stages, source hashes, limits and five acceptance gates. Saves and full tables are local gitignored input. Only minimal runtime terms are shipped; see NOTICE.md.
+**Skills:** the five of them out of 10.
 
-```console
-python games/stardew_valley/tables.py "<local Stardew installation>" --runtime-output plugin/py_modules/ddsaves/data/stardew_valley.json
-# Reproduce from staged local extractions:
-python games/stardew_valley/tables.py --from-extracted games/stardew_valley/data --runtime-output plugin/py_modules/ddsaves/data/stardew_valley.json
-python tools/run_game_tests.py stardew_valley
-python tools/gate/check_cards.py stardew_valley
-python games/stardew_valley/generate_icons.py plugin/assets/game_icons/413150
-```
+**Collections:** things shipped, fish, artifacts, minerals, dishes cooked and things crafted, great friends and stardrops, each out
+of all the game has.
+
+The names of the player, the farm and the animals are never shown.
+
+## Files
+- `tables.py` takes the words in six languages, the quests and the lists of every collection out of the files of the game; `xnb.py`
+  reads their format. Nothing is run. The game has no Ukrainian: names stay English there, common words are ours.
+- `proof.md` says which stages back every field, `SOURCE.md` where they come from.

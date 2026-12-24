@@ -173,7 +173,19 @@ file is recorded in `_source`; the generator is `games/celeste/tables.py`. No
 dialog, map, real save or game artwork is redistributed; the icons are drawings
 of our own in the colours of the game. No affiliation is implied.
 
-## Hades, Hades II, and Stardew Valley selected UI terms
+## Stardew Valley names
+
+`plugin/py_modules/ddsaves/data/stardew_valley.json` contains the titles and
+objectives of the 64 quests of the journal, the names of the seasons and about
+twenty words of the interface of Stardew Valley in six languages, together with
+the lists of things that belong to each collection, taken from the locally
+installed game. Stardew Valley and its text belong to ConcernedApe. The SHA-256
+of every source file is recorded in `_source`; the generator is
+`games/stardew_valley/tables.py`. No dialog, map, real save or game artwork is
+redistributed; the icons are drawings of our own in the colours of the game. No
+affiliation is implied.
+
+## Hades and Hades II selected UI terms
 
 `plugin/py_modules/ddsaves/data/hades.json` contains nine location names and
 two short counter labels from Hades HelpText SJSON files in six official
@@ -187,12 +199,6 @@ source provenance and zero language fallbacks. Hades, Hades II, and these
 third-party strings belong to Supergiant Games and their respective rights
 holders; `games/hades/tables.py` and `games/hades2/tables.py` reproduce these
 minimal subsets from local installations.
-
-`plugin/py_modules/ddsaves/data/stardew_valley.json` contains four season names
-and the Gold label from Stardew Valley's StringsFromCSFiles XNB dictionaries
-in six official languages. Stardew Valley and this third-party text belong to
-ConcernedApe and their respective rights holders. The extractor is
-`games/stardew_valley/tables.py`; no full dictionary is redistributed.
 
 All tables record exact relative source paths and SHA-256 identities under
 `_source.files`, and document any Ukrainian UI fallback to English under

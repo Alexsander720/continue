@@ -1147,7 +1147,7 @@
   },
   "504230": {
     "slug": "celeste",
-    "reader_sha256": "74fbd49d681f0024b293c0a1699207d98084363bacc62a7ce399c7ce9633c5b9",
+    "reader_sha256": "001be470f48eff772f08b662a2b0860b7df5b9eaaec59b7b70a7c597c0022e0d",
     "facts": [
       {
         "id": "chapter_berries",
@@ -1246,16 +1246,105 @@
   },
   "413150": {
     "slug": "stardew_valley",
-    "reader_sha256": "7ce0ebf8dabc5136823bd012f98e4d50f293e57d2c35e6dce5a444d38588201d",
+    "reader_sha256": "1a65dd5ead343d56d0b40b3600c564d3d5a46bbe8b8dea5041b0cdab0abfac1f",
     "facts": [
       {
         "id": "gold",
         "label": "Gold",
-        "icon": "gold"
+        "icon": "coin"
+      },
+      {
+        "id": "mines",
+        "label": "Mines",
+        "icon": "level"
+      },
+      {
+        "id": "skills",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Skills",
+            "people": [
+              {
+                "key": "farming",
+                "name": "Farming"
+              },
+              {
+                "key": "mining",
+                "name": "Mining"
+              },
+              {
+                "key": "foraging",
+                "name": "Foraging"
+              },
+              {
+                "key": "fishing",
+                "name": "Fishing"
+              },
+              {
+                "key": "combat",
+                "name": "Combat"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "collections",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Collections",
+            "people": [
+              {
+                "key": "shipped",
+                "name": "Items Shipped"
+              },
+              {
+                "key": "fish",
+                "name": "Fish"
+              },
+              {
+                "key": "artifacts",
+                "name": "Artifacts"
+              },
+              {
+                "key": "minerals",
+                "name": "Minerals"
+              },
+              {
+                "key": "cooking",
+                "name": "Cooking"
+              },
+              {
+                "key": "crafting",
+                "name": "Crafting"
+              },
+              {
+                "key": "friends",
+                "name": "Great Friends"
+              },
+              {
+                "key": "stardrops",
+                "name": "Stardrop"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "skull_cavern",
+        "label": "Skull Cavern",
+        "icon": "skull"
+      },
+      {
+        "id": "community_center",
+        "label": "Community Center",
+        "icon": "leaf"
       }
     ],
-    "stages": 4,
-    "positive": 3
+    "stages": 5,
+    "positive": 5
   },
   "588650": {
     "slug": "dead_cells",

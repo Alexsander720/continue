@@ -1,70 +1,50 @@
-# stardew_valley evidence record
+# Stardew Valley: what proves each field
 
-Status: live public runtime reader; task owner explicitly authorized the shared runtime export and minimal official text subset. Real public saves and full extracted tables remain local and ignored. No game was launched, Steam restarted or processes killed. No commits or pushes.
+- **AppID:** `413150`
+- **Format:** plain XML, the class `Farmer` of the game.
+- **Stages:** two mornings of one farm (version 1.5.6), the same farm played on in the lab (1.6.15), two cross checks (before 1.3).
 
-## Five acceptance gates
+| Card | Field | Stages 1, 2, 3 | Cross checks |
+|---|---|---|---|
+| Date | `dayOfMonthForSaveGame`, `seasonForSaveGame`, `yearForSaveGame` | Spring 17, Spring 18, Fall 1 of year 1 | Fall 1, Fall 2 of year 2 |
+| Quest and objective | `questLog` | Deeper In The Mine; Smelting; Blackberry Basket | A Soldier's Star |
+| Gold | `money` | 1,477; 3,549; 15,549 | 208,525; 164,870 |
+| Mines, Skull Cavern | `deepestMineLevel` | 11; 11; 120 and 13 | 120 and 31 |
+| Community Center | `mailReceived`: `ccPantry` and five more | 0; 0; 2 | 3 |
+| Skills | `farmingLevel` and four more | 2 1 1 4 1; the same; 6 5 5 7 7 | 10 9 8 9 8 |
+| Shipped | `basicShipped` | 13; 13; 59 | 68; 69 |
+| Fish | `fishCaught` | 16; 16; 45 | 34 |
+| Artifacts, minerals | `archaeologyFound`, `mineralsFound` | 2, 3; 2, 3; 15, 20 | 21, 42 |
+| Cooking | `cookingRecipes`, `recipesCooked` | 0; 0; 17 | 1 |
+| Crafting | `craftingRecipes` | 5; 6; 42 | 17 |
+| Great friends | `friendshipData`, before version 1.3 `friendships` | 0; 0; 3 | 0 |
+| Stardrops | seven letters | 0; 0; 4 | 3 |
+| Play time | `millisecondsPlayed` | 3 h 28 min; 3 h 40 min; 33 h 40 min | 37 h 18 min; 37 h 32 min |
 
-1. **Format:** Plain XML Farmer SaveGameInfo, maximum 2 MiB. Direct-child scalar paths yearForSaveGame, seasonForSaveGame, dayOfMonthForSaveGame, money, millisecondsPlayed. Explicit full SaveGame also supports year/currentSeason/dayOfMonth/player fields under the same cap. Automatic discovery only opens fast SaveGameInfo metadata, never full farm files.
-2. **Semantics:** Year >= 1, season 0..3 and day 1..28 are required. Gold and millisecondsPlayed must be nonnegative integers. Played seconds are millisecondsPlayed // 1000. The official StringsFromCSFiles.Utility.cs.5680..5683 season names and Debris.cs.624 gold label supply display text. The place combines official season text with the validated day; its change is day progression, not evidence of a season change.
-3. **Progression:** Two consecutive days of ONE Bob farm: day 17 -> 18, gold 1477 -> 3549, millisecondsPlayed 12514352 -> 13239072. Day, gold, play_seconds and formatted place change. Year and mine depth do not qualify as proven. Gold is explicitly nonmonotonic (wallet balance); day-of-month resets at a season boundary.
-4. **Source text:** minimal verbatim subset from six official local game-language files. Ukrainian is absent: `_source.fallbacks` is `{"uk":"en"}`; no game translation is invented. Seven UI locales have complete parity. Source identities are listed below and in runtime JSON. Continue? supplies its own interface labels for runs/day/play time.
-5. **Runtime safety:** stdlib only, read-only snapshots; bounded file and directory reads; symlink and Windows reparse ancestor rejection via existing safe-open helpers. Malformed, duplicate, nested, truncated and out-of-range data fail closed. XML rejects DTD/entities and bounds nesting/elements. Golden expectations are independently supplied public-stage values, not copied from reader output. Portable symlink tests can skip if Windows privileges are unavailable; reparse paths also have synthetic regression coverage. See verification.txt for actual runs and limits.
+## The game says the same
+A small program (not part of this repository) loads `Stardew Valley.dll` of version 1.6.15 without starting the game: no window, no
+Steam, no folder of saves. The game's own `SaveSerializer` reads each record, its own `SaveMigrator_1_6` brings the old ones up to date, and
+then its own code is asked: `Utility.getDateStringFor`, the title and the objective of every quest in six languages,
+`getFarmerItemsShippedPercent`, `getFishCaughtPercent`, `getCookedRecipesPercent`, `getCraftedRecipesPercent`, `getMaxedFriendshipPercent`,
+`numStardropsFound`. The answers are written down in `test_reader.py`; the card gives the same for every record.
 
-## Golden values
+The third stage is made there too: on the record of stage 2 the program calls what the game calls while one plays: `gainExperience`,
+`shippedBasic`, `caughtFish`, `foundArtifact`, `foundMineral`, `cookedRecipe`, `completeQuest`, `addQuest`. The floor, the money, the date, the
+friendship points and the letters are set by hand. The game writes the record itself, so it also shows the form of version 1.6, in which the things
+of a collection are texts instead of numbers.
 
-| stage | year | season | day | gold | millisecondsPlayed | play_seconds |
-|---|---:|---:|---:|---:|---:|---:|
-| stage_01_8185606_SaveGameInfo_old | 1 | 0 | 17 | 1477 | 12514352 | 12514 |
-| stage_02_8185606_SaveGameInfo | 1 | 0 | 18 | 3549 | 13239072 | 13239 |
+## Proven by the code
+- **The date:** the record is written before the season changes, so the last evening of summer is "day 29". `Utility.getDateStringFor`
+  makes the first day of fall out of it, and so does the card.
+- **The journal** (`QuestLog`) shows the last quest of the list first. Jobs from the board have no number and texts made on the spot; the card
+  leaves them out, as well as finished quests that wait for their reward. "27/28 people greeted" is `total` without those who are still in
+  `whoToGreet`; the slimes and the lost things have their own lines too (`SlayMonsterQuest`, `LostItemQuest`).
+- **The mines** end at `MineShaft.bottomOfMineLevel`, 120. Deeper floors are the Skull Cavern, counted from there.
+- **The Community Center** is `Game1.hasCompletedCommunityCenter`: six letters. A member of Joja gets the same letters for money, so the
+  card shows no rooms then.
+- **What belongs to a collection:** the pages of `CollectionsPage` and the functions above. Great friends are ten hearts, or the eight that a
+  villager you may marry gives before the wedding.
 
-## Unproven and limits
-
-year and deepestMineLevel (constant across the Bob pair). No names, farm names, favoriteThing, relationships, completion totals or personal text are returned.
-
-Metadata entropy: 4.9294 and 4.9591 bits/byte, measured over the first min(200 KiB, file size). Open XML; no compression or encryption bypass.
-
-## Public save source
-
-https://github.com/Bob4372/Stardew-saves
-
-Already-staged public GitHub backups supplied with this task; no network downloads or executable content used. No live in-game HUD comparison was performed in this task. Hashes bind the proof to exactly these supplied bytes. `SOURCE.md` repeats the source and scope. SHA-256 is content identity, not a license or authenticity signature.
-
-## Stage SHA-256
-
-- `stages/stage_01_8185606_SaveGameInfo_old/SaveGameInfo`: `720c58b7afd933798817ed99ac90d48d1681061f01709ac1c7f49f2955f08f52`
-- `stages/stage_02_8185606_SaveGameInfo/SaveGameInfo`: `1c9ec99fe782d160cfc1c3ee009fb30ccd03db7fcb7cd9f953813b54fd402ff3`
-
-## Official source SHA-256
-
-- `en` `Content/Strings/StringsFromCSFiles.xnb`: `94086e31dffa2b1f4c8e9a2045a5eeae6a7d810730d6ed44c1d30bd09e1df1b0`
-- `ru` `Content/Strings/StringsFromCSFiles.ru-RU.xnb`: `37aecdad722ea8f2e98630c686bda3535c787b0350691e9c1da663c74a321ee4`
-- `de` `Content/Strings/StringsFromCSFiles.de-DE.xnb`: `ae0f9f05a3d78087d4deb79cc8389ea43e124f3a72bde7dbad9366cd309941ad`
-- `es` `Content/Strings/StringsFromCSFiles.es-ES.xnb`: `ef58980684b77822417711688cd0c275838b5a6f6e9be48f5f058ed33fc17a2e`
-- `pt-br` `Content/Strings/StringsFromCSFiles.pt-BR.xnb`: `88cd126ca1087a21d041dc88456e61634ae403ceab67645bd5de74980a9b3b25`
-- `zh-cn` `Content/Strings/StringsFromCSFiles.zh-CN.xnb`: `3c156bd8103baf641c35e7e147841eaf275d5baa293203bafbd91a8107f5d612`
-
-## Discovery and reproduction
-
-%APPDATA%/StardewValley/Saves/*/SaveGameInfo. Proton: proton_user(413150) / AppData/Roaming/StardewValley/Saves/*/SaveGameInfo. Native Linux/Deck: deck_home() / .config/StardewValley/Saves/*/SaveGameInfo. Explicit save file, farm directory or saves root is accepted.
-
-```console
-python games/stardew_valley/tables.py "<local Stardew installation>" --runtime-output plugin/py_modules/ddsaves/data/stardew_valley.json
-# Reproduce from staged local extractions:
-python games/stardew_valley/tables.py --from-extracted games/stardew_valley/data --runtime-output plugin/py_modules/ddsaves/data/stardew_valley.json
-python tools/run_game_tests.py stardew_valley
-python tools/gate/check_cards.py stardew_valley
-```
-
-## Cylon cross-check (separate farm; excluded from Bob chronology)
-
-Source: https://github.com/sethuster/game-stardewvalley_saves .
-Old: Year 2 / season 1 / day 29 / gold 208525 / ms 134221552.
-Current: Year 2 / season 2 / day 2 / gold 164870 / ms 135153680.
-The old snapshot contains day 29, outside the requested 1..28 domain, so the
-runtime intentionally returns an empty card for it. This is documented rather
-than silently normalizing or loosening validation. The current snapshot is valid.
-The raw pair corroborates that gold can decrease, but is not extra proof for
-Bob's playthrough and does not prove support for out-of-range dates.
-Hashes of both files are in stages.json cross_checks:
-- `stages/crosscheck_cylon/Cylon_154554063_SaveGameInfo/SaveGameInfo`: `44940cbaf6e4850988a84caeb4bb6dc8b5a0c570e4b8734a9dcf75a5ba6d3f34`
-- `stages/crosscheck_cylon/Cylon_154554063_SaveGameInfo_old/SaveGameInfo`: `3389c417461e8de366a258062d5b899d1d420e27a5dcf0a3dd309e1d2eec29bd`
+## Totals
+`tables.py` applies the same rules to `Data/Objects`, `Data/CookingRecipes`, `Data/CraftingRecipes` and `Data/Characters`: 154 things to ship, 72
+fish, 42 artifacts, 53 minerals, 81 dishes, 149 things to craft (the wedding ring does not count), 34 friends. Things of mods are not counted.

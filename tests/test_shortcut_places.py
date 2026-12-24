@@ -31,7 +31,8 @@ STARDEW, CELESTE = 413150, 504230
 SHORTCUT = 2900000001
 FARM = ("<Farmer><yearForSaveGame>1</yearForSaveGame><seasonForSaveGame>0</seasonForSaveGame>"
         "<dayOfMonthForSaveGame>{day}</dayOfMonthForSaveGame><money>500</money>"
-        "<millisecondsPlayed>60000</millisecondsPlayed></Farmer>")
+        "<millisecondsPlayed>60000</millisecondsPlayed><farmingLevel>0</farmingLevel><miningLevel>0</miningLevel>"
+        "<foragingLevel>0</foragingLevel><fishingLevel>0</fishingLevel><combatLevel>0</combatLevel></Farmer>")
 CELESTE_SAVE = ("<SaveData><TotalStrawberries>{n}</TotalStrawberries><TotalDeaths>3</TotalDeaths><Time>10000000</Time>"
                 "</SaveData>")
 
@@ -82,7 +83,7 @@ class Places(unittest.TestCase):
 
     def day(self, places):
         result = deck_saves.read(STARDEW, self.data, places)
-        return result and result["save"]["progress"]["day"]
+        return result and int(result["save"]["place"].split()[1])      # Day 5 of Spring, Year 1
 
     # ── finding ──────────────────────────────────────────────────────────
 
@@ -292,7 +293,7 @@ class Places(unittest.TestCase):
             return [await plugin.get_card(*page) for page in ((SHORTCUT, "Stardew Valley"), (STARDEW, "Stardew Valley"))]
 
         copy, steam = asyncio.run(pages())
-        self.assertEqual([copy["block"]["title"], steam["block"]["title"]], ["Spring 5", "Spring 20"])
+        self.assertEqual([copy["block"]["title"], steam["block"]["title"]], ["Day 5 of Spring, Year 1", "Day 20 of Spring, Year 1"])
         self.assertNotIn(str(self.top), json.dumps(copy))   # paths never leave the backend
         self.assertEqual(len(plugin._known_card_saves), 2)
 
@@ -331,7 +332,7 @@ class LinkedFolders(unittest.TestCase):
             self.assertEqual(community_readers._libraries()[:2], [steam, card])
             import non_steam_resolver
             self.assertEqual([e["appname"] for e in non_steam_resolver.list_shortcuts()], ["Celeste"])
-            self.assertEqual(deck_saves.read(STARDEW, self.top)["save"]["progress"]["day"], 11)
+            self.assertEqual(deck_saves.read(STARDEW, self.top)["save"]["place"], "Day 11 of Spring, Year 1")
 
     def test_an_unplugged_library_does_not_hide_the_next_one(self):
         steam, second = self.top / "Steam", self.top / "Second"

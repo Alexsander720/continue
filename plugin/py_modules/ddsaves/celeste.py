@@ -12,6 +12,7 @@ import re
 from ddsaves._card import Facts
 from ddsaves._common import deck_home, empty, finish, game_dirs, is_unsafe_path as _unsafe, newest, num, select, table
 from ddsaves._engines import SaveFormatError, bounded_read_bytes
+from ddsaves._xml import Node, parse
 
 APPID = 504230
 MAX_BYTES = 64 * 1024 * 1024
@@ -49,72 +50,6 @@ def find(path_or_dir=None):
     return newest(candidates)
 
 
-class _Node:
-    def __init__(self, tag, attributes):
-        self.tag, self.attributes, self.children, self.text = tag, attributes, [], ""
-
-    def all(self, name):
-        return [child for child in self.children if child.tag == name]
-
-    def child(self, *names):
-        """The only child of that name, or an empty one, so that a missing part reads as "nothing yet"."""
-        node = self
-        for name in names:
-            found = node.all(name)
-            if len(found) > 1:
-                raise SaveFormatError("duplicate field")
-            node = found[0] if found else _Node(name, {})
-        return node
-
-    def number(self, name, needed=False):
-        node = self.child(name)
-        text = node.text.strip()
-        if not text and not needed and not node.children:
-            return 0
-        if node.children or not (text.isascii() and text.isdigit() and len(text) <= 19 and int(text) < 2 ** 63):
-            raise SaveFormatError("not a number")
-        return int(text)
-
-    def yes(self, name):
-        return self.attributes.get(name) == "true"
-
-
-def _xml(raw):
-    """Expat with a limit on depth and size; declarations and entities are refused."""
-    import pyexpat
-    parser = pyexpat.ParserCreate()
-    top = _Node("", {})
-    stack, count = [top], 0
-
-    def refuse(*_):
-        raise SaveFormatError("XML declaration forbidden")
-
-    def start(tag, attributes):
-        nonlocal count
-        count += 1
-        if count > 100_000 or len(stack) > 64 or len(attributes) > 128:
-            raise SaveFormatError("XML complexity bound")
-        node = _Node(tag, attributes)
-        stack[-1].children.append(node)
-        stack.append(node)
-
-    def text(value):
-        stack[-1].text += value
-
-    parser.buffer_text = True
-    parser.StartElementHandler = start
-    parser.EndElementHandler = lambda tag: stack.pop()
-    parser.CharacterDataHandler = text
-    parser.StartDoctypeDeclHandler = parser.EntityDeclHandler = parser.ExternalEntityRefHandler = refuse
-    try:
-        parser.Parse(raw, True)
-    except pyexpat.ExpatError as exc:
-        raise SaveFormatError("invalid XML") from exc
-    if [node.tag for node in top.children] != ["SaveData"]:
-        raise SaveFormatError("unexpected XML root")
-    return top.children[0]
-
-
 def _strings(node):
     return {child.text for child in node.all("string")}
 
@@ -141,15 +76,15 @@ def read(path_or_dir=None) -> dict:
         path = find(path_or_dir)
         if path is None:
             return empty("celeste: save not found")
-        save = _xml(bounded_read_bytes(path, max_bytes=MAX_BYTES))
+        save = parse(bounded_read_bytes(path, max_bytes=MAX_BYTES), "SaveData")
         names, F = table("celeste"), Facts()
         word, total = names["word"], names["total"]
         areas = {}   # {area: the statistics of its three sides}
         for area in save.child("Areas").all("AreaStats"):
             sides = area.child("Modes").all("AreaModeStats")
-            areas[area.attributes.get("ID")] = sides + [_Node("AreaModeStats", {})] * (3 - len(sides))
+            areas[area.attributes.get("ID")] = sides + [Node("AreaModeStats")] * (3 - len(sides))
         if areas:
-            areas.setdefault("0", [_Node("AreaModeStats", {})] * 3)
+            areas.setdefault("0", [Node("AreaModeStats")] * 3)
 
         def berries(area):
             return {berry.attributes.get("Key") for berry in areas[area][0].child("Strawberries").all("EntityID")}
