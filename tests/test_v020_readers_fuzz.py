@@ -19,7 +19,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = ROOT / "plugin" / "py_modules"
 if str(MODULES) not in sys.path:
-    sys.path.insert(0, str(MODULES))
+    sys.path[:0] = [str(MODULES), str(ROOT / "tests")]
 
 import card_layout
 import community_readers
@@ -40,6 +40,7 @@ from ddsaves import (
     silent_hill_f,
     stardew_valley,
 )
+from supergiant_saves import save as supergiant_save
 
 
 def _dispatch_fuzz_seed() -> bytes:
@@ -184,7 +185,9 @@ VALID_SEEDS = {
     "hades": (
         hades,
         "Profile1.sav",
-        b"SGB1" + struct.pack("<IIQI", 0, 16, 1700000000, len(b"Location_Home")) + b"Location_Home" + struct.pack("<IIIBB", 22, 4100, 3, 0, 0),
+        supergiant_save(16, "Location_Home", (22, 4100, 3), {
+            "GameState": {"TimesCleared": 4, "Resources": {"Gems": 31}, "QuestStatus": {"CosmeticsSmall": "Unlocked"}, "Gift": {"NPC_Achilles_01": {"Value": 7}}},
+            "CurrentRun": {"Hero": {"IsDead": True}, "EndingRoomName": "C_Boss01", "WeaponsCache": {"SwordWeapon": 5}}}),
     ),
     "hades2": (
         hades2,

@@ -20,7 +20,7 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 | Ghost of Tsushima DIRECTOR'S CUT | 2215430 | Katana level, charm slots, supplies, flowers | 7 |
 | God of War Ragnarök | 2322010 | Place and quest; Odin's ravens, favours by realm, Nornir chests, hacksilver, play time | 25 |
 | Graveyard Keeper 2 | 4358690 | Day, graveyard and church quality, happiness of the town. By [@Guacam-Ole](https://github.com/Guacam-Ole) | 8 |
-| Hades | 1145360 | Runs, Darkness, Heat | 7 |
+| Hades | 1145360 | How the last escape attempt ended, or the region and chamber of the one that lasts; the closest prophecy with its count or the reward that waits; weapon and aspect, escapes, best time, Heat, Cerberus petted; prophecies, codex, keepsakes, companions, weapons, aspects, Mirror of Night and river denizens "x of y"; seven resources | 7 |
 | Hades II | 1145350 | Region; runs, weapon, Arcana, Fear, Kudos | 7 |
 | Hogwarts Legacy (PC only) | 990080 | Place and tracked quest; level, house, Merlin Trials, collections, gold, Wiggenweld potions | 11 |
 | Hollow Knight | 367520 | Zone, the Steel Soul mode, where your Shade waits and with how much Geo; completion, masks, soul vessels, nail, Geo; Dreamers, bosses, warrior dreams, charms, grubs, journal, Colosseum, Pantheons, abilities, spells, nail arts and Essence "x of y" | 20 |
@@ -47,7 +47,7 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 
 ## Good to know
 
-- **The card shows what the game writes down.** Hades always stores the same room, so the card leaves it out. Dead Cells keeps health and scrolls only as they were at the entrance to the biome, so they are not shown.
+- **The card shows what the game writes down.** Dead Cells keeps health and scrolls only as they were at the entrance to the biome, so they are not shown.
 - **Names come from the game's own files.** If a game has no text in your language, the card uses the English one.
 - **How a field gets into the table.** Several saves of one playthrough are compared, and the value has to change the way it did in the game. A total such as "12 / 40" needs the game's own number for the 40. The records for the newer readers are in [`games/`](../games).
 - **The Last of Us Part II** was checked on one save. The game writes the chapter, finds and time twice, and the card shows them only when both copies agree.

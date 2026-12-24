@@ -3,21 +3,30 @@
     header   "SGB1", checksum, version, time, the region, the counters of the profile menu, equipped things, the room
     state    one LZ4 block; inside it a table in the luabins format (a count of values, then typed values)
 
+    Profile1.sav         written at home, between two runs
+    Profile1_Temp.sav    written at every door of a run; the newer of the two is where the player is
+
 Nothing here is encrypted. The size of the file, the size of the unpacked state, the nesting and the number of values
 are bounded, and only the asked parts of the table are kept in memory.
 """
 from __future__ import annotations
 
+import os
+from pathlib import Path
+import re
 import struct
 
 from ddsaves import _lz4
-from ddsaves._engines import SaveFormatError, bounded_read_bytes
+from ddsaves._common import is_unsafe_path, proton_user
+from ddsaves._engines import SaveFormatError, _open_regular, bounded_read_bytes
 
 MAX_FILE = 32 * 1024 * 1024
 MAX_STATE = 64 * 1024 * 1024
 MAX_VALUES = 3_000_000
 MAX_DEPTH = 64
 MAX_KEYS = 512
+MAX_ENTRIES = 4096
+PROFILE = re.compile(r"Profile[0-9]+(_Temp)?\.sav\Z")
 
 
 class _Lua:
@@ -114,6 +123,107 @@ def header(raw: bytes, version: int, counters: int) -> dict:
     except (struct.error, UnicodeError) as error:
         raise SaveFormatError("SGB1: truncated header") from error
     return {"location": location, "counters": numbers, "equipped": equipped, "room": room, "state": (at, size)}
+
+
+def _written(path, version: int):
+    """When the game wrote this save, by its header, or None for another file."""
+    with _open_regular(path) as descriptor:
+        head = os.read(descriptor, 20)
+    if len(head) < 20 or head[:4] != b"SGB1" or struct.unpack_from("<I", head, 8)[0] != version:
+        return None
+    return struct.unpack_from("<Q", head, 12)[0]
+
+
+def find(path_or_dir, appid: int, folder: str, version: int):
+    """The save written last, of every profile and of both kinds."""
+    if path_or_dir is not None:
+        path = Path(path_or_dir)
+        if is_unsafe_path(path):
+            return None
+        if path.is_file():
+            return path if path.suffix == ".sav" else None
+        folders = [path, path / "Saves"]
+    else:
+        homes = [Path(os.environ["USERPROFILE"])] if os.environ.get("USERPROFILE") else []
+        folders = [home / "Saved Games" / folder / part for home in (*homes, *proton_user(appid)) for part in ("", "Saves")]
+    found = []
+    for base in folders:
+        if is_unsafe_path(base) or not base.is_dir():
+            continue
+        for count, path in enumerate(base.iterdir()):
+            if count >= MAX_ENTRIES:
+                raise SaveFormatError("SGB1: too many files in the folder")
+            if PROFILE.fullmatch(path.name) and not is_unsafe_path(path) and path.is_file():
+                try:
+                    written, changed = _written(path, version), path.stat().st_mtime
+                except OSError:
+                    continue
+                if written is not None:
+                    found.append((written, changed, path.stem.endswith("_Temp"), path))
+    return max(found)[-1] if found else None
+
+
+def reach(state, path: str):
+    """`GameState.Resources.Gems` of the state, or None."""
+    for key in path.split("."):
+        state = state.get(key) if isinstance(state, dict) else None
+    return state
+
+
+def number(value):
+    return value if isinstance(value, (int, float)) and not isinstance(value, bool) else 0
+
+
+def _steps(state, need):
+    """(done, all) of one condition of a prophecy: [where, names or {name: least} or number, a detail?]."""
+    where, what, *detail = need
+    there = reach(state, where)
+    if isinstance(what, (int, float)):
+        start = detail[0] if detail else 0
+        have = len(there) if isinstance(there, dict) else number(there)
+        return min(max(have - start, 0), what - start), what - start
+    there = there if isinstance(there, dict) else {}
+    if isinstance(what, dict):
+        return sum(number(there.get(key)) >= least for key, least in what.items()), len(what)
+    enough = detail[0] if detail else len(what)
+    return min(sum(bool(there.get(key)) for key in what), enough), enough
+
+
+def fulfilment(state, ways):
+    """How far a prophecy is, counted the way the list of the game ticks it off; of several ways the furthest one."""
+    best = (0, 1)
+    for needs in ways:
+        rows = [(need, *_steps(state, need)) for need in needs]
+        if len(rows) > 1:     # among other conditions "30 of something" is one line of the list
+            rows = [(need, int(done >= all), 1) if isinstance(need[1], (int, float)) else (need, done, all)
+                    for need, done, all in rows]
+        done, whole = sum(row[1] for row in rows), sum(row[2] for row in rows)
+        if whole and done / whole >= best[0] / best[1]:
+            best = done, whole
+    return best
+
+
+def prophecies(state, known):
+    """The list of the Fates: how many came true, and what to look at next.
+
+    Next is ("reward", name) when a prophecy came true and its reward was not taken, else ("closest", name, done, all)
+    of the one with the largest part done, or ("open", name) when nothing is done for any of them.
+    """
+    said = reach(state, "GameState.QuestStatus")
+    said = said if isinstance(said, dict) else {}
+    fulfilled, reward, closest, first = 0, None, None, None
+    for row in known:
+        status = {said.get(ident) for ident in row["ids"]}
+        if status & {"Complete", "CashedOut"}:
+            fulfilled += 1
+            if "Complete" in status and reward is None:
+                reward = ("reward", row["name"])
+        elif "Unlocked" in status:
+            done, whole = fulfilment(state, row["needs"])
+            first = first or ("open", row["name"])
+            if done and (closest is None or done / whole > closest[2] / closest[3]):
+                closest = ("closest", row["name"], done, whole)
+    return fulfilled, reward or closest or first
 
 
 def load(path, version: int, counters: int, wanted) -> dict:

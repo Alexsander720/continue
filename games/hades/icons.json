@@ -1,14 +1,114 @@
 {
-  "runs": {
-    "subject": "an original spear surrounded by laurel leaves",
-    "reference": "escape attempt emblem, geometric and original"
+  "SwordWeapon": {
+    "subject": "a broad red and steel sword with a skull guard",
+    "reference": "the Stygian Blade of the weapon menu"
   },
-  "darkness": {
-    "subject": "a faceted crystal droplet",
-    "reference": "original geometric crystal; no copied artwork"
+  "SpearWeapon": {
+    "subject": "the golden head of a spear with a violet gem",
+    "reference": "the Eternal Spear of the weapon menu"
+  },
+  "ShieldWeapon": {
+    "subject": "a round shield with a horned skull",
+    "reference": "the Shield of Chaos of the weapon menu"
+  },
+  "BowWeapon": {
+    "subject": "a violet bow with an arrow",
+    "reference": "the Heart-Seeking Bow of the weapon menu"
+  },
+  "FistWeapon": {
+    "subject": "a stone gauntlet with an eye",
+    "reference": "the Twin Fists of the weapon menu"
+  },
+  "GunWeapon": {
+    "subject": "a rail gun shaped like an eagle",
+    "reference": "the Adamant Rail of the weapon menu"
+  },
+  "escapes": {
+    "subject": "the sun over a mountain inside a laurel wreath",
+    "reference": "general"
+  },
+  "best_time": {
+    "subject": "a golden pocket watch",
+    "reference": "general"
   },
   "heat": {
-    "subject": "a flame with an open center",
-    "reference": "original geometric flame"
+    "subject": "a burning skull",
+    "reference": "the Heat of the Pact of Punishment"
+  },
+  "petted": {
+    "subject": "three happy dog heads with one spiked collar",
+    "reference": "Cerberus in the House"
+  },
+  "hit_points": {
+    "subject": "a red heart",
+    "reference": "general"
+  },
+  "obols": {
+    "subject": "a golden coin with a trident",
+    "reference": "Charon's Obol"
+  },
+  "last_stands": {
+    "subject": "a laughing face with burning hair in a golden ring",
+    "reference": "the mark of Death Defiance under the health bar"
+  },
+  "prophecies": {
+    "subject": "an open scroll with violet ends",
+    "reference": "the Fated List of Minor Prophecies"
+  },
+  "codex": {
+    "subject": "a dark book with a golden skull",
+    "reference": "the Codex of the Underworld"
+  },
+  "keepsakes": {
+    "subject": "a red rose",
+    "reference": "one of the keepsakes"
+  },
+  "companions": {
+    "subject": "a plush mouse in a violet hood",
+    "reference": "one of the companions"
+  },
+  "arms": {
+    "subject": "a sword and a spear crossed over a red shield",
+    "reference": "the Infernal Arms"
+  },
+  "aspects": {
+    "subject": "a sword on a two-coloured diamond",
+    "reference": "the aspects of the weapon menu"
+  },
+  "mirror": {
+    "subject": "a mirror in a violet frame with a small bat",
+    "reference": "the Mirror of Night"
+  },
+  "fish": {
+    "subject": "a white and orange fish",
+    "reference": "one of the river denizens"
+  },
+  "darkness": {
+    "subject": "a violet crystal drop",
+    "reference": "Darkness"
+  },
+  "gemstones": {
+    "subject": "three cut stones, green, red and yellow",
+    "reference": "Gemstones"
+  },
+  "chthonic_keys": {
+    "subject": "a bone key with an eye",
+    "reference": "a Chthonic Key"
+  },
+  "nectar": {
+    "subject": "a round bottle with a violet ribbon",
+    "reference": "Nectar"
+  },
+  "ambrosia": {
+    "subject": "a square bottle with a glass stopper",
+    "reference": "Ambrosia"
+  },
+  "titan_blood": {
+    "subject": "a red drop in a ring of thorns",
+    "reference": "Titan Blood"
+  },
+  "diamonds": {
+    "subject": "a large cut diamond",
+    "reference": "a Diamond"
   }
 }

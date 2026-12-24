@@ -1306,22 +1306,110 @@
   },
   "1145360": {
     "slug": "hades",
-    "reader_sha256": "7a285682fc6a7620cb22a47b7472c8e86ac0a6d38ec5247895763713fc1e7850",
+    "reader_sha256": "d5afcd78a50635d6e0116f9a6a2b1596c02d3a21460bee6b93138f94bc2dc5b5",
     "facts": [
       {
-        "id": "runs",
-        "label": "Runs",
-        "icon": "runs"
+        "id": "run_weapon",
+        "label": "Weapon",
+        "icon": "sword"
       },
       {
-        "id": "darkness",
-        "label": "Darkness",
-        "icon": "darkness"
+        "id": "petted",
+        "label": "Cerberus petted",
+        "icon": "beast"
+      },
+      {
+        "id": "house",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Collected in the House",
+            "people": [
+              {
+                "key": "prophecies",
+                "name": "The Fated List"
+              },
+              {
+                "key": "codex",
+                "name": "Codex of the Underworld"
+              },
+              {
+                "key": "keepsakes",
+                "name": "Keepsakes"
+              },
+              {
+                "key": "arms",
+                "name": "Infernal Arms"
+              },
+              {
+                "key": "mirror",
+                "name": "Mirror of Night"
+              },
+              {
+                "key": "aspects",
+                "name": "Alternate Aspects"
+              },
+              {
+                "key": "fish",
+                "name": "River Denizens"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "resources",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Resources",
+            "people": [
+              {
+                "key": "darkness",
+                "name": "Darkness"
+              },
+              {
+                "key": "gemstones",
+                "name": "Gemstones"
+              },
+              {
+                "key": "chthonic_keys",
+                "name": "Chthonic Key"
+              },
+              {
+                "key": "titan_blood",
+                "name": "Titan Blood"
+              },
+              {
+                "key": "ambrosia",
+                "name": "Ambrosia"
+              },
+              {
+                "key": "nectar",
+                "name": "Nectar"
+              },
+              {
+                "key": "diamonds",
+                "name": "Diamonds"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "escapes",
+        "label": "Escapes",
+        "icon": "trophy"
+      },
+      {
+        "id": "best_time",
+        "label": "Best Time",
+        "icon": "clock"
       },
       {
         "id": "heat",
         "label": "Heat",
-        "icon": "heat"
+        "icon": "zap"
       }
     ],
     "stages": 7,

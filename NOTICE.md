@@ -219,9 +219,12 @@ implied.
 
 ## Hades and Hades II selected UI terms
 
-`plugin/py_modules/ddsaves/data/hades.json` contains nine location names and
-two short counter labels from Hades HelpText SJSON files in six official
-languages. The home name uses the verbatim `DeathArea` entry.
+`plugin/py_modules/ddsaves/data/hades.json` contains names from Hades in its six
+languages: regions, weapons and their aspects, resources, the 55 prophecies of
+the Fated List, the 21 lines of the Security Log that say how an attempt ended,
+and 15 words of the interface, together with the identifiers and numbers a
+prophecy or a collection asks for. They come from the HelpText SJSON files and
+the Lua scripts that lie next to the game as plain text.
 
 `plugin/py_modules/ddsaves/data/hades2.json` contains 23 short region names,
 six Nocturnal Arm names, and four counter labels from Hades II HelpText SJSON

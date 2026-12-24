@@ -36,7 +36,7 @@ ALLOWED_APPIDS = frozenset({
 })
 
 ALLOWED_EXTS = frozenset({".png", ".svg", ".jpg", ".jpeg", ".webp"})
-MAX_ENTRIES = 400
+MAX_ENTRIES = 10_000
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_TOTAL_BYTES = 150 * 1024 * 1024
 MAX_LABEL_LEN = 200

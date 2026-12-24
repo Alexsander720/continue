@@ -1,20 +1,28 @@
-# hades
+# Hades (`1145360`)
 
-Runs, Darkness (active allocated meta points), and Heat (active pact setting), plus the officially localized home location.
+## Where the saves are
+`%USERPROFILE%/Saved Games/Hades/Profile1.sav` to `Profile4.sav`, the same folder inside Proton. While an escape attempt lasts the game
+writes `Profile1_Temp.sav` next to it. The card shows the file that was written last.
 
-Runtime: `ddsaves.hades.read(path_or_dir=None, *, language=None)`. Contribution reader delegates directly.
+## What the card shows
+**Where you stopped:** the House of Hades with the way the last attempt ended, in the words of the Security Log ("Escape attempt 31:
+slain by the Champions of Elysium"), or the region and the chamber of the attempt that is not over yet.
 
-%USERPROFILE%/Saved Games/Hades/Profile[0-9]*.sav and its Saves/ subdirectory. Proton: proton_user(1145360) / Saved Games/Hades (and Saves/). Backups .bak* are excluded. Explicit .sav file or directory is accepted.
+**What waits for you:** a prophecy of the Fated List whose reward you have not taken, else the one you are closest to, counted as the
+list counts it ("Closest prophecy: God of the Sea, 11 / 13"). A prophecy the list does not show yet is never named.
 
-Unproven: place (constant), god_mode and hell_mode. No clear count, bosses, completion percent, invented totals or arbitrary save text are displayed.
+**Facts:** the weapon and its aspect, successful escapes, best time, Heat, how often Cerberus was petted; inside an attempt also health,
+Charon's Obol and Death Defiance.
 
-Six official languages plus explicit Ukrainian-to-English fallback. No inferred names or totals. See [proof.md](proof.md) for stages, source hashes, limits and five acceptance gates. Saves and full tables are local gitignored input. Only minimal runtime terms are shipped; see NOTICE.md.
+**Collected in the House:** prophecies out of 55, codex entries out of 121, keepsakes out of 25, companions out of 6, Infernal Arms out
+of 6, alternate aspects out of 18, talents of the Mirror of Night out of 24, river denizens out of 18.
+**Resources:** Darkness, Gemstones, Chthonic Keys, Nectar, Ambrosia, Titan Blood, Diamonds.
 
-```console
-python games/hades/tables.py "<local Hades installation>"
-# Reproduce from the staged local extraction:
-python games/hades/tables.py --extract games/hades/data/hades_extract.json
-python tools/run_game_tests.py hades
-python tools/gate/check_cards.py hades
-python games/hades/generate_icons.py plugin/assets/game_icons/1145360
-```
+When a new version of the game writes its state in a way the reader does not know, the card still has the region, the number of the
+attempt and the Heat.
+
+## Files
+- `tables.py` takes the names, the rules of the prophecies and the collections out of the scripts and texts of the installed game, in
+  six languages, and stops when the totals are no longer the ones the proof speaks about. The game has no Ukrainian: names stay
+  English there, ordinary words are ours.
+- `proof.md` says which stages back every field, `SOURCE.md` where they come from.

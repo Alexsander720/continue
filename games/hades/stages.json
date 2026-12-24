@@ -1,5 +1,9 @@
 {
   "appid": 1145360,
+  "proven_by_code": {
+    "place": "RoomManager.lua and DeathLoop.lua write the region of the next room or of the House into the header; all seven stages were made in the House",
+    "companions": "GiftData.lua gives a companion at level 7 of six people, the reader counts them the way it counts the keepsakes; no stage has one yet"
+  },
   "stages": [
     {
       "path": "stages/stage_01_runs11",

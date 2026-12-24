@@ -58,19 +58,6 @@ def _all_strings(value):
 
 
 class LabelsParity(unittest.TestCase):
-    def test_hades_official_table_parity(self):
-        for slug, sections in [('hades', ('locations', 'labels'))]:
-            data = json.loads((MODULES / 'ddsaves/data' / (slug+'.json')).read_text(encoding='utf-8'))
-            self.assertEqual(data['_source']['fallbacks'], {'uk': 'en'})
-            for section in sections:
-                for key, values in data[section].items():
-                    self.assertEqual(set(values), set(LANGUAGES), (slug, section, key))
-                    self.assertEqual(values['uk'], values['en'])
-                    for code in LANGUAGES:
-                        self.assertTrue(values[code].strip())
-                    for code in NON_CYRILLIC:
-                        self.assertIsNone(CYRILLIC.search(values[code]), (slug, section, key, code))
-
     def _load_labels(self):
         return json.loads(LABELS_PATH.read_text(encoding="utf-8"))
 

@@ -18,11 +18,6 @@
       "tekken_rating": "Wavu Glicko-2 rating",
       "tekken_matches": "Recent ranked winrate"
     },
-    "hades": {
-      "runs": "Runs",
-      "darkness": "Darkness",
-      "heat": "Heat"
-    },
     "hades2": {
       "runs": "Runs",
       "weapon": "Weapon",

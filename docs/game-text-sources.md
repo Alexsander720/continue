@@ -19,7 +19,7 @@ An empty cell means the game has no official text in that language or it could n
 | Expedition 33 | ✓ | ✓ | ✓ | | | | | `Game.locres`, quest and level tables |
 | Fran Bow | ✓ | ✓ | | ✓ | ✓ | ✓ | | `globalgamemanagers`, `resources.assets` |
 | God of War Ragnarök, names of the counters | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `r_lang_*.wad` |
-| Hades | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `HelpText.*.sjson` |
+| Hades | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `HelpText.*.sjson`, `Content/Scripts` |
 | Hades II | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `HelpText.*.sjson` |
 | Hogwarts Legacy | ✓ | ✓ | | | | | | `MAIN-*.bin` |
 | Hollow Knight | ✓ | ✓ | | | | | | `resources.assets` |
