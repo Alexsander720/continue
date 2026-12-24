@@ -258,7 +258,7 @@ class CounterTests(unittest.TestCase):
     def test_only_something_collected_can_be_finished(self) -> None:
         self.assertEqual(self._counters(("spiderbots_done", "42/42"), ("butterflies", "22 / 22")),
                          [("42 / 42", True), ("22 / 22", True)])
-        for fact in ("hp", "lives", "episode", "chapter_num", "act_floor", "alive_count"):
+        for fact in ("hp", "hit_points", "lives", "episode", "chapter_num", "alive_count"):
             self.assertEqual(self._counters((fact, "5 / 5")), [("5 / 5", False)], fact)
         self.assertEqual(self._counters(("dlc_items", "1 / 1")), [("1 / 1", False)])
 

@@ -1,4 +1,8 @@
 {
+  "achievements": {
+    "subject": "a gold medal with the black crown on a red ribbon",
+    "reference": "general"
+  },
   "completion": {
     "subject": "the black crown with two points and one red eye",
     "reference": "the crown of the Lamb"

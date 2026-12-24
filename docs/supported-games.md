@@ -38,7 +38,7 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 | Sally Face | 541570 | Episode and objective; things in the pocket, achievements left in this episode | 6 |
 | SILENT HILL 2 | 2124490 | Place; health, healing items, weapons and ammo, things in the pocket, photos, memos, maps, enemies killed | 19 |
 | SILENT HILL f | 2947440 | Place and objective; chapter, documents, journal, omamori, endings | 5 |
-| Slay the Spire | 646570 | Act and floor, character, HP, gold, ascension, wins | 16 |
+| Slay the Spire | 646570 | Act, hero, floor and boss; room, HP, gold, ascension, keys, or how the last run ended; wins, unlocked ascension of every hero, cards and relics seen | 16 |
 | Stardew Valley | 413150 | Season and day, gold | 4 |
 | The Last of Us Part II Remastered | 2531310 | Chapter; finds, time in this save | 1 |
 | UNCHARTED: Legacy of Thieves Collection | 1659420 | Chapter; completion, treasures, time in this save | 11 |

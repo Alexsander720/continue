@@ -1,0 +1,110 @@
+{
+  "appid": 646570,
+  "proven_by_code": {
+    "defect": "the same field ASCENSION_LEVEL as for the other heroes; 4 becomes 5 in the profile of 2025",
+    "cards": "UnlockTracker.markCardAsSeen writes 1 into STSSeenCards; CardLibrary.initialize lists every card of the total",
+    "relics": "UnlockTracker.markRelicAsSeen writes 1 into STSSeenRelics; RelicLibrary.initialize lists every relic of the total",
+    "last_hero": "RunHistoryScreen reads runs/<slot_>HERO/<time>.run and shows the hero of the folder",
+    "last_floor": "RunHistoryScreen puts floor_reached into the line about the end of the run"
+  },
+  "stages": [
+    {
+      "path": "stages/stage_01_watcher_act1",
+      "sha256": {
+        "preferences/STSDataDefect": "881bdbd71771f3da73543fdf69f19faa6003657ea7d28b07406ff55352d99716",
+        "preferences/STSDataTheSilent": "b7bb0fbe0d8feeb1c17ad69ad6edbe027a6e502f5e1bb93cd24248596e3084df",
+        "preferences/STSDataVagabond": "4de44a1624eddb6520c39253177f8359fe24f35913e26bc4abfefe3ab6c0dc52",
+        "preferences/STSDataWatcher": "94b91ec4972fb24be86cdfff3d8dc4d0128191c3684015b7ad91bcedf0dcb9b7",
+        "saves/WATCHER.autosave": "4905a15dde0b901d01e33bdd21330ec2a864a888c0f24a8fc5d6c68f6f45e5a4"
+      }
+    },
+    {
+      "path": "stages/stage_02_watcher_act3",
+      "sha256": {
+        "preferences/STSDataDefect": "881bdbd71771f3da73543fdf69f19faa6003657ea7d28b07406ff55352d99716",
+        "preferences/STSDataTheSilent": "39a6b62ca00c680cd129d21fb6dec32c4bf513805731658f0c6bde089f59e3e4",
+        "preferences/STSDataVagabond": "4de44a1624eddb6520c39253177f8359fe24f35913e26bc4abfefe3ab6c0dc52",
+        "preferences/STSDataWatcher": "4b8dfa11c7e70e063f38f8b477e50c09872c55e439ce9809afa6c6b338224e0c",
+        "saves/WATCHER.autosave": "29e957286e1941b8e4a3333cfb190ea5a735caa7982c0e33a23ba7c99efeeeca"
+      }
+    },
+    {
+      "path": "stages/stage_03_watcher_next_run",
+      "sha256": {
+        "preferences/STSDataDefect": "881bdbd71771f3da73543fdf69f19faa6003657ea7d28b07406ff55352d99716",
+        "preferences/STSDataTheSilent": "39a6b62ca00c680cd129d21fb6dec32c4bf513805731658f0c6bde089f59e3e4",
+        "preferences/STSDataVagabond": "4de44a1624eddb6520c39253177f8359fe24f35913e26bc4abfefe3ab6c0dc52",
+        "preferences/STSDataWatcher": "37f6b54c8cf10b90e0401296f84805e9cd5907970f5f3236ada5548aec053871",
+        "saves/WATCHER.autosave": "dc4a2d719f113e7c81b1135675b31b212bbb06b20ba96de4f1b7776b6321aa41"
+      }
+    },
+    {
+      "path": "stages/stage_04_watcher_act2",
+      "sha256": {
+        "preferences/STSDataDefect": "881bdbd71771f3da73543fdf69f19faa6003657ea7d28b07406ff55352d99716",
+        "preferences/STSDataTheSilent": "39a6b62ca00c680cd129d21fb6dec32c4bf513805731658f0c6bde089f59e3e4",
+        "preferences/STSDataVagabond": "4de44a1624eddb6520c39253177f8359fe24f35913e26bc4abfefe3ab6c0dc52",
+        "preferences/STSDataWatcher": "d45f29122cb3e8c59cbcedfd4436d7d130d38c8b2e306431feb6277054d290f1",
+        "saves/WATCHER.autosave": "14d6ea8f0701af8088bf3aef35010818d5c5a3e62afaa00dcd49ecda5c3b60c8"
+      }
+    },
+    {
+      "path": "stages/stage_05_silent_act3",
+      "sha256": {
+        "preferences/STSDataDefect": "881bdbd71771f3da73543fdf69f19faa6003657ea7d28b07406ff55352d99716",
+        "preferences/STSDataTheSilent": "536015c2573e22785dbd55737da5072cdd1fdfe2f9d4ae373e0d98bf70991d53",
+        "preferences/STSDataVagabond": "0805fe982b351a151dcba2e3a03b279c12d2e3b9667314bd54977d1755ea694b",
+        "preferences/STSDataWatcher": "920451963102f5b978d101dd48d80aea40f2f2f8f484273978e22c600895e5fe",
+        "saves/THE_SILENT.autosave": "52a7bc13ad6f0b2a7c1e1ceddad2aed119232fa96f7ce96d47948e911ea8f7d0"
+      }
+    }
+  ],
+  "cross_checks": [
+    {
+      "path": "stages/cross_profile_2025",
+      "note": "the same player nine months later, no run on",
+      "sha256": {
+        "preferences/STSDataDefect": "7b36c82558033c348214d198027770fd2cedf056c724f84308c18a0dac2b92ad",
+        "preferences/STSDataTheSilent": "c1a79ec95cd5ed12e599e9eaa5864a3b0a4e0906951798b85df1fc9331a515f6",
+        "preferences/STSDataVagabond": "f0dc7dc38c792c3d1885d057edc4fd84c1c949d660f60b2eec1b14cfdbf6a20b",
+        "preferences/STSDataWatcher": "2e542c4f05232ebf982e1797f940a830bc1377a0231a1baab6bfc1f61dd73a3e"
+      }
+    },
+    {
+      "path": "stages/cross_owner",
+      "note": "another player at the very beginning: the first run, nothing won, no keys yet",
+      "sha256": {
+        "preferences/STSAchievements": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "preferences/STSBetaCardPreference": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "preferences/STSDaily": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "preferences/STSDataDefect": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "preferences/STSDataTheSilent": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "preferences/STSDataVagabond": "d324632f20e823195ee747a7102675e3ea5246aa0c7c5256eb0b682e18aee9f9",
+        "preferences/STSDataWatcher": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "preferences/STSSaveSlots": "c34fa79f4c2a27dda72b2d2f1ed130af0963770ca8207cbd10ced37180bb22c9",
+        "preferences/STSSeenBosses": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "preferences/STSSeenCards": "89f22292461c302ea2a1bd9bd6705f0bd73ee1ee174ec6d88b06c87cfa6226bf",
+        "preferences/STSSeenRelics": "f2418bdfb4e0df66116ab0ae5fc90c50ffd4063220e5c33608f91dc9a8b60ae2",
+        "preferences/STSUnlockProgress": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "preferences/STSUnlocks": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "saves/IRONCLAD.autosave": "64d7684ae0905f40afca94fa08945ff26858e11a64500dd1647249253d9d1f77"
+      }
+    },
+    {
+      "path": "stages/cross_lost_run",
+      "note": "a finished run and a profile that has seen everything, two public data sets put where the game keeps them",
+      "sha256": {
+        "preferences/STSSeenCards": "f4e72516a4d438faabfdd03e5b6f796669975ce52327161a4a507c4b2c39b3b6",
+        "preferences/STSSeenRelics": "94c28f0c0f7af376be35418c9e64074de2f9a5928bc37945f44262644e099883",
+        "runs/IRONCLAD/1672618634.run": "6578985f73105e0667359cc27f58917453b4da740d241bf7df8e81ecf097418c"
+      }
+    },
+    {
+      "path": "stages/cross_won_run",
+      "note": "a won run of a public data set",
+      "sha256": {
+        "runs/WATCHER/1708495498.run": "d2ad7ef6311f2d6a2e616fd585111fa533f15d792794dbf1705de3b382530436"
+      }
+    }
+  ]
+}

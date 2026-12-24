@@ -204,6 +204,13 @@ CUP = (
     "..........aadd..........", "........haaaaadd........", "......haaaaaaaaadd......", "......aaaaaaaaaddd......")
 
 
+RIBBON = ("aaaaaab......aaaaaab", "aaaaaab......aaaaaab", "aaaaaab......aaaaaab", "aaaaaab......aaaaaab", ".aaaaaab....aaaaaab.",
+          ".aaaaaab....aaaaaab.", ".aaaaaab....aaaaaab.", "aaaaaab......aaaaaab", "aaaaaab......aaaaaab", "aaaaaab......aaaaaab",
+          "aaa.aab......aaa.aab", "aa...ab......aa...ab", "a.....b......a.....b")
+STAR = (".....##.....", ".....##.....", "....####....", "....####....", "############", ".##########.", "..########..", "...######...",
+        "...######...", "..####.###..", "..###...##..", ".##......##.")
+
+
 def money():
     image = canvas()
     stamp(image, DOLLAR, {"a": GOLD, "b": GOLD_D}, (9, 4))
@@ -229,12 +236,26 @@ def rounds():
     return image
 
 
+def achievements():
+    """A gold medal with a star on a red ribbon."""
+    image = canvas()
+    stamp(image, RIBBON, {"a": RED, "b": RED_D}, (6, 17))
+    for y in range(GRID):
+        for x in range(GRID):
+            r = math.hypot(x - 15.5, y - 11.5)
+            if r <= 11.4:
+                colour = INK if r > 10.2 else GOLD_L if r > 8.9 and x + y < 24 else GOLD_D if r > 8.9 and x + y > 30 else GOLD
+                image.putpixel((x, y), rgba(colour))
+    stamp(image, STAR, {"#": WHITE}, (10, 6))
+    return outlined(image)
+
+
 def with_chip(image, kind):
     return chip(kind, 16, image, (16, 16))
 
 
 def pictures():
-    result = {"challenges": deck(maze), "money": money(), "rounds": rounds(), "wins": wins(),
+    result = {"achievements": achievements(), "challenges": deck(maze), "money": money(), "rounds": rounds(), "wins": wins(),
               "deck_stake_wins": with_chip(deck(BACKS["b_red"]), "gold")}
     result.update((f"deck_{key[2:]}", deck(paint)) for key, paint in BACKS.items())
     result.update((f"stake_{key}", chip(key)) for key in CHIPS)

@@ -1,0 +1,82 @@
+{
+  "achievements": {
+    "subject": "a gold medal with a star on a red ribbon",
+    "reference": "general"
+  },
+  "ironclad": {
+    "subject": "a dark red helmet shaped like a bird of prey, in profile",
+    "reference": "the sign of The Ironclad on the page where a hero is chosen"
+  },
+  "the_silent": {
+    "subject": "the horned skull of an animal under a green hood, in profile",
+    "reference": "the sign of The Silent"
+  },
+  "defect": {
+    "subject": "the round head of a blue automaton with one glowing eye",
+    "reference": "the sign of The Defect"
+  },
+  "watcher": {
+    "subject": "a head with a violet blindfold and a hair bun, in profile",
+    "reference": "the sign of The Watcher"
+  },
+  "hit_points": {
+    "subject": "a red heart",
+    "reference": "the heart of the top panel"
+  },
+  "gold": {
+    "subject": "two gold coins",
+    "reference": "the coins of a reward"
+  },
+  "ascension": {
+    "subject": "a flame",
+    "reference": "the flame of the top panel"
+  },
+  "keys": {
+    "subject": "a ruby, an emerald and a sapphire",
+    "reference": "the three keys of the top panel"
+  },
+  "wins": {
+    "subject": "a golden cup",
+    "reference": "general"
+  },
+  "completion": {
+    "subject": "a crooked tower",
+    "reference": "the Spire"
+  },
+  "cards": {
+    "subject": "a pile of cards",
+    "reference": "the deck of the top panel"
+  },
+  "relics": {
+    "subject": "a flask of burning blood",
+    "reference": "the first relic of The Ironclad"
+  },
+  "enemy": {
+    "subject": "the mask of a small demon",
+    "reference": "the sign of an enemy on the map"
+  },
+  "elite": {
+    "subject": "the mask of a demon with ram horns in flames",
+    "reference": "the sign of an elite on the map"
+  },
+  "event": {
+    "subject": "a question mark",
+    "reference": "the sign of an unknown room on the map"
+  },
+  "boss": {
+    "subject": "a crowned skull",
+    "reference": "general"
+  },
+  "treasure": {
+    "subject": "a chest",
+    "reference": "the sign of a treasure on the map"
+  },
+  "rest": {
+    "subject": "a campfire",
+    "reference": "the sign of a rest site on the map"
+  },
+  "merchant": {
+    "subject": "a money bag",
+    "reference": "the sign of the merchant on the map"
+  }
+}

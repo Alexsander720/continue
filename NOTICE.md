@@ -150,6 +150,18 @@ dialogue, localization archive or game artwork are redistributed; the icons are
 drawings of our own in the colours of the game. The strings name what a save
 holds; no affiliation is implied.
 
+## Slay the Spire names
+
+`plugin/py_modules/ddsaves/data/slay_the_spire.json` contains the names of the
+four heroes, four acts, rooms, bosses and other fights of Slay the Spire, a few
+words of its interface and the internal ids of its cards and relics, in all
+seven languages of Continue?, taken from the locally installed game. Slay the
+Spire and these third-party strings belong to Mega Crit. The SHA-256 of the
+source file is recorded in `_source`; the generator is
+`games/slay_the_spire/tables.py`. No descriptions, localization archive or game
+artwork are redistributed; the icons are drawings of our own in the colours of
+the game. No affiliation is implied.
+
 ## Celeste selected dialog terms
 
 `plugin/py_modules/ddsaves/data/celeste.json` contains only 11 short area names

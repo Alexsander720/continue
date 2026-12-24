@@ -50,6 +50,7 @@
     "heat": "1145360/heat.png"
   },
   "1313140": {
+    "achievements": "1313140/achievements.png",
     "bishops": "1313140/bishops.png",
     "completion": "1313140/completion.png",
     "doctrines": "1313140/doctrines.png",
@@ -202,6 +203,7 @@
     "Снаряжение": "2322010/gear.png"
   },
   "2379780": {
+    "achievements": "2379780/achievements.png",
     "ante": "2379780/ante.png",
     "b_abandoned": "2379780/deck_abandoned.png",
     "b_anaglyph": "2379780/deck_anaglyph.png",
@@ -385,12 +387,25 @@
   },
   "646570": {
     "achievements": "646570/achievements.png",
-    "act_floor": "646570/act.png",
     "ascension": "646570/ascension.png",
-    "character": "646570/character.png",
+    "boss": "646570/boss.png",
+    "cards": "646570/cards.png",
+    "completion": "646570/completion.png",
+    "defect": "646570/defect.png",
+    "elite": "646570/elite.png",
+    "enemy": "646570/enemy.png",
+    "event": "646570/event.png",
     "gold": "646570/gold.png",
-    "hp": "646570/hp.png",
-    "unlocked_ascension": "646570/ascension.png",
+    "hit_points": "646570/hit_points.png",
+    "ironclad": "646570/ironclad.png",
+    "keys": "646570/keys.png",
+    "merchant": "646570/merchant.png",
+    "relics": "646570/relics.png",
+    "rest": "646570/rest.png",
+    "room": "646570/event.png",
+    "the_silent": "646570/the_silent.png",
+    "treasure": "646570/treasure.png",
+    "watcher": "646570/watcher.png",
     "wins": "646570/wins.png"
   },
   "731490": {

@@ -244,32 +244,22 @@
   },
   "646570": {
     "slug": "slay_the_spire",
-    "reader_sha256": "519ca06e39cb4bac2a305d190a22f40d880ddeda3f6c8afa461d9c4498788557",
+    "reader_sha256": "bc23cace110d7fb9cee594575313c8e447d35fb282dbffcfb0da0e1c8de2c06d",
     "facts": [
       {
-        "id": "character",
-        "label": "Character",
-        "icon": "sword"
+        "id": "room",
+        "label": "Room",
+        "icon": "map"
       },
       {
-        "id": "act_floor",
-        "label": "Act / floor",
-        "icon": "flag"
-      },
-      {
-        "id": "hp",
+        "id": "hit_points",
         "label": "HP",
         "icon": "heart"
       },
       {
         "id": "gold",
         "label": "Gold",
-        "icon": "gem"
-      },
-      {
-        "id": "ascension",
-        "label": "Ascension",
-        "icon": "star"
+        "icon": "coins"
       },
       {
         "id": "wins",
@@ -278,8 +268,59 @@
       },
       {
         "id": "unlocked_ascension",
-        "label": "Unlocked ascension",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Unlocked Ascension",
+            "people": [
+              {
+                "key": "ironclad",
+                "name": "The Ironclad"
+              },
+              {
+                "key": "the_silent",
+                "name": "The Silent"
+              },
+              {
+                "key": "defect",
+                "name": "The Defect"
+              },
+              {
+                "key": "watcher",
+                "name": "The Watcher"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ascension",
+        "label": "Ascension",
         "icon": "star"
+      },
+      {
+        "id": "keys",
+        "label": "Keys",
+        "icon": "key"
+      },
+      {
+        "id": "compendium",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Compendium",
+            "people": [
+              {
+                "key": "cards",
+                "name": "Cards"
+              },
+              {
+                "key": "relics",
+                "name": "Relics"
+              }
+            ]
+          }
+        ]
       }
     ],
     "stages": 16,
