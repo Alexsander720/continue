@@ -12,7 +12,7 @@ const context=vm.createContext({URL,Map,Set,Date,console,
   __PC_ICON_NAMES__:fs.readdirSync(path.resolve(__dirname,'../../plugin/assets/icons')).filter(n=>n.endsWith('.svg')).map(n=>n.slice(0,-4)),
   currentAppId:()=>42,DFL:{Focusable:'NativeFocus',ModalRoot:'NativeModal',showModalRaw(...args){modal=args;}},
   window:{SteamUIStore:{WindowStore:{GamepadUIMainWindowInstance:win}},appStore:{GetAppOverviewByAppID:()=>({display_name:'Fixture'})}},
-  __PC_GLYPHS__:JSON.parse(fs.readFileSync(path.join(pc,'assets/glyphs.json'),'utf8')),__PC_GAME_STYLES__:{},
+  __PC_GAME_STYLES__:{},
   setTimeout(fn){fn();},clearTimeout(){},log(){},DATA:'http://127.0.0.1/',
 });
 vm.runInContext(fs.readFileSync(path.join(pc,'bp_public_controls.js'),'utf8'),context);

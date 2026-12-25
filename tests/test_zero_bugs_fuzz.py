@@ -520,10 +520,6 @@ class ZeroBugsFuzzTests(unittest.TestCase):
             with mock.patch.object(Path, "open", side_effect=PermissionError("AV lock")), \
                  mock.patch.object(public_customization.time, "sleep", return_value=None):
                 with self.assertRaises(PermissionError):
-                    cust._write_settings_key("music_volume", 0.5)
-                with self.assertRaises(PermissionError):
-                    cust._save_settings({"music_volume": 0.5})
-                with self.assertRaises(PermissionError):
                     cust.music_choose(367520, "none")
                 with self.assertRaises(PermissionError):
                     cust.music_choose(367520, "auto")

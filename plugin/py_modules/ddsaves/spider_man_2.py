@@ -35,8 +35,6 @@ DONE = "kCompleteFinished"
 OPEN_STATES = ("kAvailable", "kActive")
 # collectible groups whose save NumCompleted never exceeded the config total on any stage
 COUNTED_GROUPS = ("SpiderBots", "Photos", "ProwlerTech")
-# mission groups shown as "N/M" over all districts
-MISSION_GROUPS = ("SymbioteBases", "HunterBases", "HunterBlinds", "TalonChases", "Mysterio", "EmilyMay", "FNSM")
 
 _TABLES = None
 

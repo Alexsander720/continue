@@ -5,7 +5,6 @@ of the eight friends, a list of clues and totems with "Locked" for those not fou
 already happened. Totals, the line of a clue and the kind of a totem come from the game's own tables:
 games/until_dawn/tables.py. A friend is alive in this save only: a later chapter may still change it.
 """
-import os
 from pathlib import Path
 
 from ddsaves import gvas

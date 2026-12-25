@@ -158,7 +158,8 @@ console.log('native broken logo PASS');
 
 
 def test_deck_closed_settings_still_notify_real_audio_hook():
-    source = (MODULES.parent / 'assets/deck_music.js').read_text(encoding='utf-8').split('function DeckMusicSection', 1)[0]
+    from music_source import music_js
+    source = music_js().split('function DeckMusicSection', 1)[0]
     code = """
 const assert=require('assert');let LANGUAGE='en',IS_LINUX=true,useStandaloneMusic;
 let ready=false,mounted=true,plays=0;const cleanups=[],sourceListeners=new Set(),settingsListeners=new Set(),DATA='http://fixture/';

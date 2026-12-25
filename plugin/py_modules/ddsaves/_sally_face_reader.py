@@ -1,6 +1,5 @@
 """Data-only Sally Face AC.SaveData/AC.OptionsData reader (standard library)."""
 from __future__ import annotations
-import sys
 import struct
 from pathlib import Path
 

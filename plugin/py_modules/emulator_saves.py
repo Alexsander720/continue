@@ -736,10 +736,6 @@ def _match_rank(folder_name: str, sfo_title: str, title_id: Optional[str], displ
     )
 
 
-def _matches_game(folder_name: str, sfo_title: str, title_id: Optional[str], display_name: str) -> bool:
-    return _match_rank(folder_name, sfo_title, title_id, display_name) > 0
-
-
 def _read_sfo_emulator(
     emulator: str,
     roots: list[Path],

@@ -24,7 +24,7 @@ import json
 from pathlib import Path
 import re
 import struct
-from ddsaves._common import localize, read_bytes, select, ui
+from ddsaves._common import localize, read_bytes
 
 DUMPS_DIR = Path(__file__).resolve().parent / "data" / "nier_automata"
 

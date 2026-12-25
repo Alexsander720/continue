@@ -82,10 +82,9 @@ def test_visible_recording_fallback_accepts_menu_but_rejects_blank_frames():
     # Dark games and recorded menus are valid owner footage, without claiming
     # that a pixel heuristic proves gameplay semantics.
     menu = bytes([0] * 6000 + [70, 150, 230] * 720)
-    assert MediaManager._frames_visible([menu] * 5)
-    assert not MediaManager._frames_visible([bytes(8160)] * 5)
-    assert not MediaManager._frames_visible([bytes([255]) * 8160] * 5)
-    assert not MediaManager._frames_visible([bytes(8160)] * 4 + [menu])
+    score = MediaManager._visible_score
+    assert score([menu] * 5) > 0
+    assert score([bytes(8160)] * 5) == score([bytes([255]) * 8160] * 5) == score([bytes(8160)] * 4 + [menu]) == 0
 
 
 def test_activity_accepts_dark_play_but_rejects_pause_and_slow_menu():

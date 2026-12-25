@@ -37,7 +37,6 @@ RETRY_SECONDS = 7 * 86400
 TRANSIENT_RETRY_SECONDS = 60
 MAX_TRANSIENT_RETRY_SECONDS = 15 * 60
 CACHE_SIZE_SECONDS = 1.0
-YTDLP_UPDATE_SECONDS = 7 * 86400
 YTDLP_ERROR_RETRY_SECONDS = 15 * 60
 MAX_STDIO_BYTES = 16 * 1024 * 1024
 LOOP_SECONDS = 20
@@ -1487,11 +1486,6 @@ class MediaManager:
         return flagged < 3 and still < 2
 
     @staticmethod
-    def _frames_visible(frames):
-        """A useful recorded scene, including menus; never a gameplay claim."""
-        return MediaManager._visible_score(frames) > 0
-
-    @staticmethod
     def _visible_score(frames):
         if len(frames) != 5 or any(len(f) != 120 * 68 for f in frames):
             return 0
@@ -1517,9 +1511,6 @@ class MediaManager:
                 return []
             frames.append(result.stdout)
         return frames
-
-    def _vet_recording(self, source, start):
-        return self._frames_gameplay(self._recording_frames(source, start))
 
     @staticmethod
     def _activity(frames):

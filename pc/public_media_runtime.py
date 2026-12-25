@@ -165,7 +165,7 @@ class MediaRuntime:
             self._meta = json.loads(raw.decode('utf-8'))
             if not isinstance(self._meta,dict) or set(self._meta.get('packages',{})) != {'node','ffmpeg'}:
                 raise ValueError('Invalid runtime packages')
-            for key,pkg in self._meta['packages'].items():
+            for pkg in self._meta['packages'].values():
                 if not isinstance(pkg,dict) or not re.fullmatch(r'[a-f0-9]{64}',str(pkg.get('sha256',''))):
                     raise ValueError('Invalid runtime checksum')
                 for name in [pkg.get('filename'),pkg.get('target_license'),*pkg.get('tools',{}).values()]:
@@ -441,7 +441,7 @@ class MediaRuntime:
                         return False, {}, f"Decompressed size exceeds safety cap ({max_decompressed_bytes} B)"
 
                 # 2. Extract only targeted tools
-                for tool_key, dest_name in tool_specs.items():
+                for dest_name in tool_specs.values():
                     target_entry: Optional[zipfile.ZipInfo] = None
                     for zinfo in infolist:
                         norm = zinfo.filename.replace("\\", "/")

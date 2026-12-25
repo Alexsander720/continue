@@ -550,23 +550,6 @@ def authored_label(value: str) -> str:
     return select(data["labels"].get(label_key)) or value if label_key else value
 
 
-def stamina_value(value) -> str:
-    code = lang()
-    if code == "ru":
-        return f"{value} круг{'а' if value != 1 else ''}"
-    if code == "en":
-        return f"{value} wheel{'s' if value != 1 else ''}"
-    if code == "de":
-        return f"{value} {'Rad' if value == 1 else 'Räder'}"
-    if code == "es":
-        return f"{value} rueda{'s' if value != 1 else ''}"
-    if code == "pt-br":
-        return f"{value} roda{'s' if value != 1 else ''}"
-    if code == "zh-cn":
-        return f"{value} 圈精力"
-    return f"{value} " + {"_one": "коло", "_few": "кола", "": "кіл"}[plural(int(value))]
-
-
 def _translated_date(value: str) -> str:
     months = I18N["ru"]["months"]
     match = re.fullmatch(r"(\d{1,2}) (" + "|".join(months) + r")( \d{4})?", value)

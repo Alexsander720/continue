@@ -597,23 +597,6 @@ class PublicCustomization:
             val = _read_json(self._settings_path())
             return dict(val) if isinstance(val, dict) else {}
 
-    def _save_settings(self, data: dict) -> None:
-        with self._settings_lock:
-            # Re-read strictly to preserve unrelated keys; refuse overwrite on read error.
-            current = _read_json_for_write(self._settings_path())
-            merged = dict(current)
-            for k, v in data.items():
-                merged[k] = v
-            _write_json(self._settings_path(), merged)
-
-    def _write_settings_key(self, key: str, value: Any) -> dict:
-        """Update a single top-level settings key, preserving others."""
-        with self._settings_lock:
-            current = _read_json_for_write(self._settings_path())
-            current[key] = value
-            _write_json(self._settings_path(), current)
-            return current
-
     def _get_key(self) -> str:
         key_file = self._key_path()
         try:
@@ -1060,7 +1043,7 @@ class PublicCustomization:
                 content = _read_bounded(resp, MAX_IMAGE_BYTES)
         except ValueError:
             raise
-        except Exception as err:
+        except Exception:
             raise RuntimeError("Failed to fetch authorized image") from None
 
         if content.startswith(PNG_SIGNATURE):

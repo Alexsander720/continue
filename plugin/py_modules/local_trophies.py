@@ -462,10 +462,6 @@ def _trophy_match_rank(folder_name: str, xml_title: str, title_id: Optional[str]
     return title_match_rank(xml_title, display_name)
 
 
-def _match_trophy_folder(folder_name: str, xml_title: str, title_id: Optional[str], display_name: str) -> bool:
-    return _trophy_match_rank(folder_name, xml_title, title_id, display_name) > 0
-
-
 def rpcs3_sfo_title_for_serial(
     serial: Optional[str],
     *,

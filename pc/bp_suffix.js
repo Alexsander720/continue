@@ -20,7 +20,7 @@ function pcGeometry(win) {
   return { s, rootH: win.innerHeight / s, barBottom: (PC.playBar + PC.barGap) / s, barRight: win.innerWidth / s - 28 };
 }
 function pcCss(g) {
-  const hd = DFL.appDetailsHeaderClasses || {}, bs = DFL.basicAppDetailsSectionStylerClasses || {};
+  const hd = DFL.appDetailsHeaderClasses || {};
   const c = k => "." + (hd[k] || "gh-none");
   const play = `${PC.playBar}px`, foot = `${PC.footer}px`;
   // Clean Gameview (SuchMeme, as on the Deck: a transparent row, the logo stays in place): the header of the game fills the screen

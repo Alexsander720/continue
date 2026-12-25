@@ -1,10 +1,11 @@
 """Run the production audio controller against a DOM/audio boundary fixture."""
-from pathlib import Path
 import subprocess
+
+from music_source import music_js
 
 
 def test_audio_obeys_volume_visibility_game_suspend_and_cleans_up(tmp_path):
-    source=(Path(__file__).resolve().parents[2]/'plugin/assets/deck_music.js').read_text(encoding='utf-8')
+    source=music_js()
     start=source.index('function createDeckMusicPlayer(')
     end=source.index('\nfunction useDeckMusic(',start)
     script=source[start:end]+r'''
@@ -29,7 +30,7 @@ p.close();assert.equal(removed,1);assert.equal(regs,0);assert.equal(events.visib
 
 
 def test_volume_does_not_restart_track_and_late_play_cannot_escape_cleanup(tmp_path):
-    text=(Path(__file__).resolve().parents[2]/'plugin/assets/deck_music.js').read_text(encoding='utf-8')
+    text=music_js()
     source=text[text.index('function createDeckMusicPlayer('):text.index('if(IS_LINUX)useStandaloneMusic=useDeckMusic;')]
     script=source+r'''
 const assert=require('node:assert/strict');let now=0,ri=0,ei=0;const refs=[],effects=[],audios=[],pending=[],timers=new Map();let tid=0;

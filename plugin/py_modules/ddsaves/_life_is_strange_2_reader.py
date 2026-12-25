@@ -26,7 +26,7 @@ from pathlib import Path
 import struct
 from typing import Any, Dict, Optional, Union
 import zlib
-from ddsaves._common import localize, read_bytes, select, ui
+from ddsaves._common import localize, read_bytes
 
 DUMPS_DIR = Path(__file__).resolve().parent / "data" / "life_is_strange_2"
 

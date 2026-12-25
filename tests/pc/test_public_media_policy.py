@@ -11,7 +11,7 @@ if str(SOURCE) not in sys.path:
 
 import public_media_policy as pmp
 from public_media_policy import (
-    PCMediaManager, PC_PRESETS, PC_DEFAULT_DISK_BUDGET_GB, is_music_enabled, enable_music_setup,
+    PCMediaManager, PC_PRESETS, PC_DEFAULT_DISK_BUDGET_GB, is_music_enabled,
     get_media_capabilities, get_game_media_status,
 )
 import standalone_media as sm
@@ -211,17 +211,6 @@ def test_music_enabled_requires_both_consent_and_toggles():
     assert is_music_enabled({"theme_music_consent": True, "home_music": True}, context="home") is True
 
 
-def test_enable_music_setup():
-    """One-time setup enables both consent and playback toggles."""
-    initial = {"theme_music_consent": False, "hub_music": False, "home_music": False}
-    updated = enable_music_setup(initial)
-    assert updated["theme_music_consent"] is True
-    assert updated["hub_music"] is True
-    assert updated["home_music"] is True
-    assert is_music_enabled(updated, context="hub") is True
-    assert is_music_enabled(updated, context="home") is True
-
-
 # ─────────────────────────────────────────────────────────────
 # 5. Automatic Themes per Visited Game & Per-Game Suppression
 # ─────────────────────────────────────────────────────────────
@@ -385,7 +374,7 @@ def test_structured_game_media_status_reporting(tmp_path):
     assert len(status["budget"]["reason"]) > 0
 
     # Test with setup completed and music enabled
-    setup_settings = enable_music_setup(settings)
+    setup_settings = {**settings, "theme_music_consent": True, "hub_music": True, "home_music": True}
     status2 = get_game_media_status(mgr, 2172010, "Until Dawn", setup_settings)
     assert status2["setup"]["required"] is False
     assert status2["music"]["status"] in ("waiting", "ready")

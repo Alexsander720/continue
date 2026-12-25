@@ -68,15 +68,6 @@ def is_music_enabled(settings: dict, context: str = "hub") -> bool:
     return bool(settings.get(toggle_key, False))
 
 
-def enable_music_setup(settings: dict) -> dict:
-    """One-time simple setup: enable consent and active music toggles."""
-    updated = dict(settings or {})
-    updated["theme_music_consent"] = True
-    updated["hub_music"] = True
-    updated["home_music"] = True
-    return updated
-
-
 def get_media_capabilities(settings: dict | None = None, *, tool_lookup=None) -> dict:
     """Report quality ceilings and tools, leaving source resolution unconfirmed.
 
@@ -166,7 +157,6 @@ def get_game_media_status(
     music_files_map = media_manager.music_files(settings=None)  # raw disk check
     has_theme_file = appid_str in music_files_map
 
-    music_allowed = is_music_enabled(settings, context="hub")
     if choice == "none":
         music_status = "no_music"
         music_reason = "Music explicitly disabled for this game"

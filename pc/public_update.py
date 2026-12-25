@@ -576,22 +576,6 @@ class PublicUpdater:
                 if stage.exists() and not self.journal.exists():
                     self._remove(stage)
 
-    def spawn_helper(self, zip_path, sha256, *, wait_pid):
-        self._safe(self.app)
-        _marker(self.app)
-        # Check before asking the live release service to exit.
-        self._inspect(Path(zip_path), sha256)
-        helper = self.root / "update-helper.py"
-        if _is_link(helper):
-            raise UpdateError("Unsafe updater helper path")
-        shutil.copyfile(Path(__file__), helper)
-        options = {"cwd": str(self.root), "stdin": subprocess.DEVNULL,
-            "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
-        if os.name == "nt":
-            options["creationflags"] = subprocess.CREATE_NO_WINDOW
-        return subprocess.Popen([self._pythonw(), str(helper), "--apply", str(Path(zip_path).resolve()),
-            "--sha256", sha256, "--root", str(self.root), "--wait-pid", str(wait_pid)], **options)
-
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Continue? PC release updater")

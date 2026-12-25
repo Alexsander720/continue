@@ -6,7 +6,7 @@ const cut=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i);assert(i>=0&&j
 // 1. Steam widens an inline button to 160 px: every ButtonItem of the Deck panel sits below its label.
 const deckOnly=[cut('function ScenePacks(','function GameBgPicker('),cut('function CollectSaveBundle(','// END SAVE REQUEST UX'),
   cut('function DeckMusicSection(','// Shared Deck / PC controls.'),cut('function CardLayoutEditor(','function CustomCardFactEditor('),
-  cut('function TekkenWavuSettings(','function QamContent()'),cut('function QamContent()','function HubIcon()'),cut('function ReviewDialog(','// Standalone Deck additions.')];
+  cut('function TekkenWavuSettings(','function QamContent()'),cut('function QamContent()','function HubIcon()'),cut('function ReviewDialog(','// Music: setup of the downloader')];
 for(const part of deckOnly)for(const m of part.matchAll(/h\(DFL\.ButtonItem,\s*\{([^}]*)/g))assert(/layout:\s*['"]below['"]/.test(m[1]),'inline button: '+m[0]);
 
 // 2. Render the panel.

@@ -108,7 +108,6 @@ def _read(path_or_dir=None) -> dict:
 
     place = parsed.get("location_name")
     chapter = parsed.get("story_chapter")
-    objective = parsed.get("target_objective")
 
     active_character = parsed.get("active_character")
     story_route = parsed.get("story_route")

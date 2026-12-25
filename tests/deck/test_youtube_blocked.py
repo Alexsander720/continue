@@ -70,8 +70,8 @@ def test_deck_refusal_text_in_three_languages():
     import shutil
     node = shutil.which('node')
     if not node: pytest.skip('Node is required for the shipped UI text')
-    source = (MODULES.parent / 'assets/deck_music.js').read_text(encoding='utf-8')
-    prefix = source.split('function createDeckMusicPlayer', 1)[0]
+    from music_source import music_js
+    prefix = music_js().split('function createDeckMusicPlayer', 1)[0]
     result = subprocess.run([node, '-e', "let LANGUAGE='en';\n" + prefix + "\nconsole.log(JSON.stringify(['en','ru','uk'].map(lang=>{LANGUAGE=lang;return dm('youtube_blocked')})));"], capture_output=True, text=True, encoding='utf-8', check=True)
     values = json.loads(result.stdout)
     assert all('YouTube' in text and text != 'youtube_blocked' for text in values)

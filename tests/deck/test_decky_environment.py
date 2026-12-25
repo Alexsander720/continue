@@ -351,12 +351,8 @@ def test_python_missing_reason_survives_theme_status(tmp_path):
 def test_setup_copy_and_missing_python_are_localized_in_all_languages():
     import json
     import re
-    import standalone_media as sm
-    path = Path(sm.__file__).parents[1] / 'assets/deck_music.js'
-    raw_asset = path.read_text(encoding='utf-8')
-    index_js = (Path(sm.__file__).parents[1] / 'dist/index.js').read_text(encoding='utf-8')
-    assert raw_asset.strip() in index_js, 'plugin/assets/deck_music.js drifted from plugin/dist/index.js'
-    script = raw_asset.split('function createDeckMusicPlayer', 1)[0]
+    from music_source import music_js
+    script = music_js().split('function createDeckMusicPlayer', 1)[0]
     result = subprocess.run(['node', '-e', script + '\nconsole.log(JSON.stringify(DM_TEXT));'],
                             capture_output=True, text=True, encoding='utf-8', check=True)
     text = json.loads(result.stdout)

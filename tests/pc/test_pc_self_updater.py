@@ -169,7 +169,7 @@ def test_backend_public_and_no_automatic_install():
     assert callable(getattr(gamehub_bp.Backend, 'apply_pc_update', None))
     source = (ROOT / 'pc/gamehub_bp.py').read_text(encoding='utf-8')
     tick = source.split('def update_tick():', 1)[1].split('url_seen =', 1)[0]
-    assert 'update_once(config, backend, stop_event)' not in tick
+    assert 'spawn' not in tick and 'download' not in tick
 
 
 def test_verified_download_fetches_both_assets_and_verifies(tmp_path, monkeypatch):

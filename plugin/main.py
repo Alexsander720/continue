@@ -956,11 +956,6 @@ class Plugin:
         os.environ["CONTINUE_LANG"] = code
         return code
 
-    async def get_sandbox_status(self):
-        """Whether save readers run inside bubblewrap, and how often the sandbox fell back in-process."""
-        import reader_sandbox
-        return reader_sandbox.status()
-
     async def _read_card_save(self, save_id, places=None):
         # At most two outstanding executor jobs. A UI deadline never queues an
         # unbounded series of threads; a late result is consumed on the next poll.

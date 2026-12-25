@@ -18,20 +18,14 @@ _LAST_REASONS_LOCK = threading.Lock()
 _LOG = logging.getLogger("continue.deck_saves")
 
 
-def last_reason(slug):
-    """Return the most recent empty-save diagnostic reason recorded for ``slug`` (or None)."""
-    with _LAST_REASONS_LOCK:
-        return _LAST_REASONS.get(slug)
-
-
 def _record_empty_reason(slug, appid, reason):
+    """Writes to the log why a game has no card: once, and again only when the reason changes."""
     text = str(reason).strip() if reason else ""
     with _LAST_REASONS_LOCK:
+        known = _LAST_REASONS.pop(slug, "")
         if text:
             _LAST_REASONS[slug] = text
-        else:
-            _LAST_REASONS.pop(slug, None)
-    if text:
+    if text and text != known:
         _LOG.info("Continue?: %s (%s) empty save: %s", slug, appid, text)
         try:
             import decky  # type: ignore

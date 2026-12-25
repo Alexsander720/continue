@@ -1,6 +1,8 @@
 from pathlib import Path
 import subprocess
 
+from music_source import music_js
+
 BASE=Path(__file__).resolve().parents[2]
 
 def run_js(tmp_path, source, test):
@@ -10,7 +12,7 @@ def run_js(tmp_path, source, test):
     assert result.returncode==0,result.stdout+result.stderr
 
 def test_busy_retries_only_while_current(tmp_path):
-    source=(BASE/'plugin/assets/deck_music.js').read_text(encoding='utf-8')
+    source=music_js()
     source=source[source.index('async function resolveDeckMusicJob('):source.index('function DeckMusicSection(')]
     run_js(tmp_path,source,r'''
 const assert=require('node:assert/strict');let calls=0,current=true,notified=0;
@@ -40,7 +42,7 @@ h.setCurrent('1');h.playMusic('1');await [...timers.values()].pop()();
 
 def test_pc_late_play_cleanup_and_busy(tmp_path):
     text=(BASE/'pc/bp_public_controls.js').read_text(encoding='utf-8');source=text[text.index('useStandaloneMusic = function('):]
-    shared=(BASE/'plugin/assets/deck_music.js').read_text(encoding='utf-8')
+    shared=music_js()
     source=shared[shared.index('function createDeckMusicPlayer('):shared.index('if(IS_LINUX)useStandaloneMusic=useDeckMusic;')]+source
     run_js(tmp_path,source,r'''
 const assert=require('node:assert/strict');let cleanup,busy=false;const pending=[],audios=[],timers=new Map();let seq=0,now=0;

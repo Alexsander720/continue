@@ -368,25 +368,6 @@ def test_service_lock_rejects_second_instance_and_can_be_reacquired(tmp_path):
     second.close()
 
 
-def test_update_launches_helper_with_own_pid_and_then_stops(tmp_path, monkeypatch):
-    import types
-    mod = module()
-    launched = []
-    class Updater:
-        def __init__(self, root):
-            pass
-        def check(self):
-            return {'available': True, 'sha256': 'f' * 64}
-        def download(self, info):
-            return tmp_path / 'fixture.zip'
-        def spawn_helper(self, archive, checksum, *, wait_pid):
-            launched.append(wait_pid)
-    monkeypatch.setitem(sys.modules, 'public_update', types.SimpleNamespace(PublicUpdater=Updater))
-    stop = threading.Event()
-    mod.update_once(types.SimpleNamespace(root=tmp_path), types.SimpleNamespace(plugin=types.SimpleNamespace()), stop)
-    assert stop.is_set() and launched == [__import__('os').getpid()]
-
-
 def test_r18_media_cors_pna_queue_size_patch_home_live_and_bridge_pool_isolation(tmp_path):
     """Regression (VERIFY-R17 #5, #8 + bridge starvation): CORS/PNA for steamloopback.host, backlog 64, patchHomeLive hero regex, and fast/slow bridge pools."""
     import concurrent.futures

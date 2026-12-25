@@ -75,8 +75,6 @@ class I18nParityTests(unittest.TestCase):
                 os.environ["CONTINUE_LANG"] = code
                 self.assertTrue(ui_i18n.t("where_left_off"))
                 self.assertTrue(ui_i18n.date_text(1700000000))
-                self.assertTrue(ui_i18n.stamina_value(1))
-                self.assertTrue(ui_i18n.stamina_value(3))
         finally:
             if old is None:
                 os.environ.pop("CONTINUE_LANG", None)
@@ -196,7 +194,6 @@ for (const l of langs) {
 const afterEnd = idx.slice(idx.indexOf('// I18N_END')).split('\n').filter(l => /^\s*Object\.assign\(I18N/.test(l)).join('\n');
 const sfx = fs.readFileSync(path.join(root, 'pc/bp_suffix.js'), 'utf8');
 const ctl = fs.readFileSync(path.join(root, 'pc/bp_public_controls.js'), 'utf8');
-const dmus = fs.readFileSync(path.join(root, 'plugin/assets/deck_music.js'), 'utf8');
 const dpage = fs.readFileSync(path.join(root, 'pc/desktop_page.js'), 'utf8');
 const ddrv = fs.readFileSync(path.join(root, 'pc/desktop_drives.js'), 'utf8');
 const dtidy = fs.readFileSync(path.join(root, 'pc/desktop_tidy.js'), 'utf8');
@@ -217,7 +214,6 @@ const allFiles = [
   ['pc/bp_suffix.js', sfx],
   ['pc/bp_public_controls.js', ctl],
   ['pc/bp_public_settings.js', pcs],
-  ['plugin/assets/deck_music.js', dmus],
   ['pc/desktop_page.js', dpage],
   ['pc/desktop_drives.js', ddrv],
   ['pc/desktop_tidy.js', dtidy],

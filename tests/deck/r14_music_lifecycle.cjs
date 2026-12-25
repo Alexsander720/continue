@@ -4,8 +4,8 @@ const [pc,plugin]=process.argv.slice(2);
 const settingsSource=fs.readFileSync(pc+'/bp_public_settings.js','utf8');
 const controls=fs.readFileSync(pc+'/bp_public_controls.js','utf8');
 const bundle=fs.readFileSync(plugin+'/dist/index.js','utf8');
-const music=fs.readFileSync(plugin+'/assets/deck_music.js','utf8');
 function section(s,a,b){assert(s.includes(a),a);return s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)+a.length));}
+const music=section(bundle,'// Music: setup of the downloader','// Shared Deck / PC controls.');
 let ready=false,mounted=true,plays=0,cardUpdates=0,cleanups=[];
 let useStandaloneMusic,refreshMediaLatest,LANGUAGE='en',IS_LINUX=false;
 const settingsListeners=new Set(),useRef=v=>({current:v});

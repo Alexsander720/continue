@@ -20,7 +20,6 @@ from i18n_assets import Dsar, Pak, dat1_sections, file_sha256, locres, sha256
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "plugin/py_modules/ddsaves/data"
-TARGETS = ("en", "ru", "uk", "de", "es", "pt-br", "zh-cn")
 
 
 def pointer(doc, path):

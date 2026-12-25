@@ -3179,7 +3179,6 @@ function GameHubPanel({ appid }) {
   if (!card) return h("div", { ref: rootRef, className: "gh-root", "data-appid": String(appid), "data-progress-state": card?.progress_state || "loading" });
 
   const accent = (card.visual?.adaptive && liveAccent) || card.visual?.accent || card.accent || "#c8a96a";
-  const mins = playedMins;
   // "Where you left off" only when it is known. A save without a readable place and games without data have no big line: the room goes to the
   // description.
   let block = card.block;
@@ -3187,7 +3186,6 @@ function GameHubPanel({ appid }) {
   if (!block) block = { kicker: "", title: "", sub: "", detail: "" };
   const norm = t => String(t || "").toLowerCase().replace(/[«»"().,:·—-]/g, " ").replace(/\s+/g, " ").trim();
   if (block.sub && block.title && norm(block.title).includes(norm(block.sub))) block = { ...block, sub: "" };  // "Hogwarts (Year 1…)" + "Year 1…"
-  const saveDate = SAVE_DATE.test(block.detail || "") ? block.detail : (SAVE_DATE.test(card.block?.detail || "") ? card.block.detail : "");
   const originalMark = about?.original_language ? ` · ${t("original_description")}` : "";
   const lead = block.title ? (SAVE_DATE.test(block.detail || "") ? "" : block.detail) : ((about?.short || "") + originalMark);
   const detail = block.title ? (lead || "") : lead;
@@ -4725,7 +4723,7 @@ function ReviewDialog({ title, description, preview, accept, cancel, busy }) {
         rowButton(t(preview ? "report_save" : "dialog_accept"), accept, busy)))));
 }
 
-// Standalone Deck additions. The export inserts this inside the existing bundle.
+// Music: setup of the downloader, the theme of a game, the player and its settings.
 const DM_TEXT = {
   en: {
     music:'Music', enable:'Enable automatic music', disable:'Disable automatic music',

@@ -763,8 +763,7 @@ def build_bundle(config):
     prelude = (here / 'bp_prelude.js').read_text(encoding='utf-8')
     controls = (here / 'bp_public_controls.js').read_text(encoding='utf-8')
     settings_ui = (here / 'bp_public_settings.js').read_text(encoding='utf-8')
-    for token, file in [('__PC_GLYPHS__', here / 'assets/glyphs.json'), ('__PC_GAME_STYLES__', config.plugin / 'assets/game_styles.json')]:
-        controls = controls.replace(token, json.dumps(read_json(file), ensure_ascii=False))
+    controls = controls.replace('__PC_GAME_STYLES__', json.dumps(read_json(config.plugin / 'assets/game_styles.json'), ensure_ascii=False))
     # Author-licensed vectors are embedded once; glyph selection never requests a network asset.
     pack = here / 'assets/controller_glyphs'
     controller_glyphs = {}
@@ -1640,25 +1639,6 @@ def shared_ctx_ws(config):
     except Exception:
         pass
     return None
-
-
-def update_once(config, backend, stop_event):
-    """Prepare one verified release update and let a detached helper apply it.
-
-    The helper receives this service's exact PID and starts only after this
-    process has exited, so it never swaps files underneath a live interpreter.
-    """
-    from public_update import PublicUpdater
-    updater = PublicUpdater(config.root)
-    info = updater.check()
-    if not info.get('available') or getattr(backend.plugin, '_media_game_running', False):
-        return False
-    archive = updater.download(info)
-    if stop_event.is_set() or getattr(backend.plugin, '_media_game_running', False):
-        return False
-    updater.spawn_helper(archive, info['sha256'], wait_pid=os.getpid())
-    stop_event.set()
-    return True
 
 
 def serve(config, stop_event=None):

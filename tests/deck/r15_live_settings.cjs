@@ -51,7 +51,7 @@ const context={console,Promise,Map,Set,Math,Number,JSON,Error,Date:{now:()=>now}
  },localizedCall:async()=>[]};
 vm.createContext(context);
 vm.runInContext(slice(bundle,'// BEGIN SFW POLICY','// END SFW POLICY'),context);
-vm.runInContext(slice(bundle,'// Standalone Deck additions.','\nfunction QamContent()'),context);
+vm.runInContext(slice(bundle,'// Music: setup of the downloader','\nfunction QamContent()'),context);
 if(platform==='pc'){
  vm.runInContext(slice(controls,'useStandaloneMusic = function','\nfunction '),context);
  vm.runInContext(slice(settingsSource,'const PC_SETTINGS_TEXT','\nfunction usePcPlaytimeVisibility'),context);

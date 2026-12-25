@@ -68,8 +68,8 @@ The optional media tools have separate upstream licenses:
 
 ## Third-party code
 
-The Windows PC adapter also includes filled glyph paths from Google Material Icons, including
-project adaptations. These are separate from the 53 original Continue? SVG files above.
+A few control glyphs of the Windows PC adapter (the palette among them) are adapted from Google
+Material Icons. These are separate from the 53 original Continue? SVG files above.
 Their Apache-2.0 license is in `pc/assets/licenses/Material-Icons-Apache-2.0.txt` in the PC package.
 Source: https://github.com/google/material-design-icons.
 

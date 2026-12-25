@@ -27,7 +27,6 @@ MAX_ORDER_FACTS = 64
 MAX_CUSTOM_FACTS = 8
 MAX_LABEL_LEN = 40
 MAX_VALUE_LEN = 60
-MAX_FACT_ID_LEN = 64
 MAX_BYTES = 512 * 1024
 _LOCK = threading.RLock()
 _ID = re.compile(r"[a-z0-9_:\-]{1,64}\Z")

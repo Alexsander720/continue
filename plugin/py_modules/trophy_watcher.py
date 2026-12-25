@@ -324,9 +324,6 @@ class TrophyWatcher:
             pass
         return out
 
-    def _matched_appids_for_title_id(self, title_id: str) -> list[int]:
-        return self._matched_appids_for_emulator(title_id)
-
     def _is_event_sfw_hidden(self, event: dict[str, Any]) -> bool:
         """Suppress live toasts/sound/overlay for SFW-hidden or adult games (fail-closed on unreadable settings)."""
         if not isinstance(event, dict) or event.get("source") == "test":

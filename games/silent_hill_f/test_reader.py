@@ -23,10 +23,6 @@ def _fs(text: str) -> bytes:
     return struct.pack("<i", len(raw)) + raw
 
 
-def _bool_prop(name: str, val: bool) -> bytes:
-    return _fs(name) + _fs("BoolProperty") + struct.pack("<iiBB", 0, 0, 1 if val else 0, 0)
-
-
 def _int_prop(name: str, val: int) -> bytes:
     return _fs(name) + _fs("IntProperty") + struct.pack("<iiBi", 4, 0, 0, val)
 
