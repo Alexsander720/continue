@@ -1299,3 +1299,21 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
     proc = subprocess.run([node, str(probe_file), str(bundle)], capture_output=True, text=True, timeout=60)
     assert proc.returncode == 0, f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
     assert "PC_BUNDLE_E2E_OK" in proc.stdout
+
+
+def test_the_question_whether_steam_is_ready_is_a_whole_script(tmp_path):
+    """The service cuts the start of bp_prelude.js at a comment: a reworded comment once left it without its first question."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    import gamehub_bp
+
+    script = gamehub_bp.component_ready_js((ROOT / "pc/bp_prelude.js").read_text(encoding="utf-8"))
+    assert "__ghBridge" not in script and "Focusable" in script
+    path = tmp_path / "ready.js"
+    path.write_text(script + ";", encoding="utf-8")
+    assert subprocess.run([node, "--check", str(path)], capture_output=True, timeout=15).returncode == 0
+    # Without Steam around it the answer is no, not an error.
+    asked = subprocess.run([node, "-e", "global.window={};console.log(eval(require('fs').readFileSync(process.argv[1],'utf8')))", str(path)],
+                           capture_output=True, text=True, timeout=15)
+    assert asked.stdout.strip() == "false", asked.stderr

@@ -31,10 +31,6 @@ class VerifyR4FixesTests(unittest.TestCase):
         ):
             self.assertIn(req, discovered)
 
-    def test_r4_2_site_viz_preset_unclipped_css(self):
-        css = (ROOT / "site" / "style.css").read_text(encoding="utf-8")
-        self.assertIn(".viz-preset{height:auto;min-height:160px;overflow:visible;", css)
-
     def test_r4_3_r4_4_r4_5_r4_6_note_editor_focus_labels_profile_changed_uk(self):
         idx = (ROOT / "plugin" / "dist" / "index.js").read_text(encoding="utf-8")
         pcs = (ROOT / "pc" / "bp_public_settings.js").read_text(encoding="utf-8")

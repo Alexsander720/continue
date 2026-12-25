@@ -72,7 +72,7 @@ function hasText(nodes,text){return nodes.some(n=>n.props.children.includes(text
   const row=(hidden_facts,effective)=>{
     const state=[{sections:{},hidden_facts,custom_facts:[]},{available_facts:[{id:'people',label:'Alive',people:[{}]}]},false,'','',''];let i=0;
     context.useState=()=>[state[i++],()=>{}];context.prefs={effective};
-    return walk(vm.runInContext('PcGameCard({appid:42,name:"Fixture",prefs,run(){},toggle,button})',context)).find(n=>n.type==='button'&&n.props.label?.startsWith('Alive: O'));
+    return walk(vm.runInContext('PcGameCard({appid:42,name:"Fixture",prefs,run(){},toggle,button,choices(){}})',context)).find(n=>n.type==='button'&&n.props.label?.startsWith('Alive: O'));
   };
   assert.equal(row([],{}).props.label,'Alive: On');
   assert.equal(row(['people'],{}).props.label,'Alive: Off');
@@ -85,7 +85,7 @@ section='appearance';context.setStartupMovie=()=>{};context.openThemes=()=>{};
 const nodes=render();for(const name of ['Xbox (color)','PlayStation DualSense (white)','PlayStation DualShock (color)','Steam Deck','Steam Controller','Continue? style','Steam default'])assert.ok(hasText(nodes,name),name);
 for(const lang of ['ru','uk']){context.LANGUAGE=lang;section='backgrounds';assert.ok(hasText(render(),'64 ГБ'));}context.LANGUAGE='en';
 const suffix=fs.readFileSync(path.join(root,'pc/bp_suffix.js'),'utf8');
-vm.runInContext(suffix.slice(suffix.indexOf('const PAD_PS'),suffix.indexOf('// Страница игры')),context);
+vm.runInContext(suffix.slice(suffix.indexOf('const PAD_PS'),suffix.indexOf('// The page of a game opens at its top')),context);
 vm.runInContext(suffix.slice(suffix.indexOf('const PS_TYPES'),suffix.indexOf('const HOME_TABS')),context);
 context.originalGlyph={controllerType:1,controllerSource:2,controllerModeInput:3};
 for(const [family,expected]of [['owner',45],['playstation',1],['native',1],['owner',45],['native',1]]){

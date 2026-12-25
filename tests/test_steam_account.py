@@ -224,9 +224,9 @@ class SaveTests(Device):
             (data / f"community_readers/{GAME}.json").write_text(json.dumps({**base, **spec}), encoding="utf-8")
             paths = {who: self.write(folder(who), json.dumps({"level": who}).encode()) for who in (BOB, ANN)}
             os.utime(paths[BOB].parent, (1_800_000_000, 1_800_000_000))
-            self.assertEqual(level(), str(ANN), spec)
+            self.assertEqual(level(), f"{ANN:,}", spec)
             self.sign_in(BOB)
-            self.assertEqual(level(), str(BOB), spec)
+            self.assertEqual(level(), f"{BOB:,}", spec)
             self.sign_in(ANN)
 
     def test_every_reader_with_an_account_folder(self):

@@ -1555,7 +1555,7 @@ READY_JS = '!!((window.webpackChunksteamui || window.__continueVite?.ready) && w
 
 def component_ready_js(prelude):
     # Use the very same module discovery and Focusable matcher as bootstrap.
-    boot = prelude[:prelude.index('// мост к службе:')]
+    boot = prelude[:prelude.index('// the bridge to the service:')]
     return READY_JS + ' && (() => {try {\n' + boot + '\nreturn !!(window.SP_REACT && window.SP_JSX && __ghBoot.DFL.Focusable);\n} catch (_) {return false;} })()'
 
 

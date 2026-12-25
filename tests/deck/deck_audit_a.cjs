@@ -50,7 +50,7 @@ async function noteRace() {
       if (method === 'get_resume_entry') return {note:'original ' + id, controls:''};
       return new Promise((a, b) => { resolve = a; reject = b; });
     }});
-    vm.runInContext(section('function NoteEditor(', '// Обновления'), c);
+    vm.runInContext(section('function NoteEditor(', '// Updates: the backend'), c);
     const o = new Host(() => c.NoteEditor()); o.render(); await flush(); o.render();
     let pending;
     if (action === 'save') {
@@ -90,7 +90,7 @@ async function playbackReplacement() {
     addEventListener(k, fn) { this.listeners.set(k, fn); }, removeEventListener(k) { this.listeners.delete(k); }});
   const ref = {current:video()};
   const c = context({watchUIActivity:fn => { activity = fn; fn(); return noop; }, uiBusy:() => running, gameRunning:() => running});
-  vm.runInContext(section('function usePlaybackGate(', '// Какое видео играть:'), c);
+  vm.runInContext(section('function usePlaybackGate(', '// Which video to play:'), c);
   const o = new Host(() => c.usePlaybackGate(ref, true)); o.render(); assert.equal(pauses, 1);
   ref.current = video(); o.render(); activity();
   assert.equal(pauses, 2, 'replacement autoplay video was never paused');

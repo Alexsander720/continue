@@ -49,7 +49,7 @@ for(const family of Object.keys(glyphs)){
   for(const img of preview){assert.equal(img.props.src,glyphs[family][img.props.alt.toLowerCase()]);assert.equal(img.props.style.width,32);assert.equal(img.props.style.height,32);}
 }
 const suffix=fs.readFileSync(path.join(root,'pc/bp_suffix.js'),'utf8');
-vm.runInContext(suffix.slice(suffix.indexOf('const PAD_PS'),suffix.indexOf('// Страница игры')),c);
+vm.runInContext(suffix.slice(suffix.indexOf('const PAD_PS'),suffix.indexOf('// The page of a game opens at its top')),c);
 c.kids=[{type:{prototype:{render(){return 'actual support';}}},props:{feature:16}}];
 for(const family of Object.keys(glyphs)){
   c.family=family;
