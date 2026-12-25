@@ -1604,6 +1604,7 @@ const CSS = (accent, hideSteamLogo) => `
 .gh-rule{position:absolute;left:-14px;top:2px;bottom:4px;width:2px;border-radius:1px;background:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,.04))}
 .gh-logo{display:block;max-height:62px;max-width:290px;margin:0 0 14px;filter:drop-shadow(0 2px 10px rgba(0,0,0,.65))}
 .gh-logo.gh-logo-dark{filter:invert(1) hue-rotate(180deg) drop-shadow(0 2px 10px rgba(0,0,0,.65))}
+.gh-logo.gh-logo-halo{filter:drop-shadow(0 0 .5px rgba(255,255,255,.95)) drop-shadow(0 0 .5px rgba(255,255,255,.95)) drop-shadow(0 0 7px rgba(255,255,255,.35))}
 .gh-logo-text{font-family:"Noto Serif","DejaVu Serif",Georgia,serif;font-size:26px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 14px;text-shadow:0 2px 12px rgba(0,0,0,.7)}
 .gh-kicker{font:700 11.5px/1 "Motiva Sans",Arial,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:${accent};margin-bottom:8px}
 .gh-title{font-family:"Noto Serif","DejaVu Serif","Liberation Serif",Georgia,serif;font-size:33px;line-height:1.08;font-weight:400;text-shadow:0 2px 12px rgba(0,0,0,.75)}
@@ -1908,27 +1909,51 @@ function currentAppId() {
   } catch (e) { return null; }
 }
 
-// Тёмный логотип на тёмном фоне не виден (Death Stranding 2 и т.п., просьба владельца 02.10): меряем среднюю яркость
-// непрозрачных пикселей; почти чёрный — CSS инвертирует светлоту с сохранением оттенков (.gh-logo-dark).
-// Мерим отдельной копией картинки: логотип с другого адреса (Decky :1337, служба ПК :8793) без CORS «портит» canvas,
-// а crossOrigin на самой картинке без CORS-заголовка не дал бы ей загрузиться вовсе.
+// A dark logo is lost on the dark shade. Black ones are shown in light colours (the hue stays); a logo of which only
+// some parts are black (Ghost of Tsushima, Forza Horizon) too, unless its light parts would be lost then: it gets a light edge.
+function logoLook(d, w, hgt) {
+  const turned = (r, g, b) => {   // what invert(1) hue-rotate(180deg) makes of it, the brightest channel
+    r = 255 - r; g = 255 - g; b = 255 - b;
+    return Math.min(255, Math.max(-.574 * r + 1.43 * g + .144 * b, .426 * r + .43 * g + .144 * b, .426 * r + 1.43 * g - .856 * b));
+  };
+  let sum = 0, n = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 60) { sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; n++; }
+  if (n <= 30) return "";
+  if (sum / n < 70) return "invert";
+  let parts = 0, lost = 0, lostTurned = 0;   // squares of 8 x 8 with something of the logo in them
+  for (let y = 0; y < hgt; y += 8) for (let x = 0; x < w; x += 8) {
+    let all = 0, ink = 0, seen = 0, seenTurned = 0;
+    for (let v = y; v < Math.min(hgt, y + 8); v++) for (let u = x; u < Math.min(w, x + 8); u++) {
+      const i = (v * w + u) * 4, r = d[i], g = d[i + 1], b = d[i + 2];
+      all++;
+      if (d[i + 3] < 204) continue;
+      ink++;
+      if (Math.max(r, g, b) > 80) seen++;
+      if (turned(r, g, b) > 80) seenTurned++;
+    }
+    if (ink < all * .12) continue;
+    parts++;
+    if (seen < ink * .12 && ink < all * .9) lost++;   // a full square is a plate under the words, not a letter
+    if (seenTurned < ink * .12) lostTurned++;
+  }
+  return lost <= parts * .39 ? "" : lostTurned <= parts * .05 ? "invert" : "halo";
+}
+// Measured on a copy of the picture: one from another address (Decky :1337, the PC service) without CORS would taint the
+// canvas, and crossOrigin on the picture itself would keep it from loading when the header is missing.
 const __ghLogoDark = new Map();
-function logoIsDark(src) {
+function logoIsDark(src) {   // "invert", "halo" or ""
   if (__ghLogoDark.has(src)) return Promise.resolve(__ghLogoDark.get(src));
   const measure = img => {
     const w = 96, hgt = Math.max(1, Math.round(w * img.naturalHeight / img.naturalWidth));
     const c = document.createElement("canvas"); c.width = w; c.height = hgt;
-    const g = c.getContext("2d"); g.drawImage(img, 0, 0, w, hgt);
-    const d = g.getImageData(0, 0, w, hgt).data;
-    let sum = 0, n = 0;
-    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 60) { sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; n++; }
-    return n > 30 && sum / n < 70;   // средняя яркость < 70 из 255 — тёмный
+    const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, w, hgt);
+    return logoLook(g.getImageData(0, 0, w, hgt).data, w, hgt);
   };
   return new Promise(res => {
     const img = new Image();
     if (!src.startsWith(location.origin)) img.crossOrigin = "anonymous";
-    img.onload = () => { let v = false; try { v = measure(img); } catch (e) {} __ghLogoDark.set(src, v); res(v); };
-    img.onerror = () => { __ghLogoDark.set(src, false); res(false); };
+    img.onload = () => { let v = ""; try { v = measure(img); } catch (e) {} __ghLogoDark.set(src, v); res(v); };
+    img.onerror = () => { __ghLogoDark.set(src, ""); res(""); };
     img.src = src;
   });
 }
@@ -2935,6 +2960,7 @@ function GameHubPanel({ appid }) {
   const [steamLogo, setSteamLogo] = useState(null);
   const [ownHero, setOwnHero] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
+  const [logoTone, setLogoTone] = useState({});   // {src, look}: what logoIsDark says about the logo on the card
   const [shotFailed, setShotFailed] = useState(null);
   const [liveAccent, setLiveAccent] = useState(null);
   const [, setTick] = useState(0);
@@ -3184,7 +3210,7 @@ function GameHubPanel({ appid }) {
     const im = e.currentTarget;
     if (im.naturalHeight > im.naturalWidth * 0.85) { setLogoFailed(true); return; }
     setTick(t => t + 1);
-    logoIsDark(im.src).then(dark => { if (dark) im.classList.add("gh-logo-dark"); }).catch(() => {});
+    logoIsDark(im.src).then(look => { if (look) setLogoTone(old => old.src === logo && old.look === look ? old : { src: logo, look }); }).catch(() => {});
   };
   const bg = videoRel ? h("video", { key: videoRel, ref: videoRef, className: "gh-bg", src: DATA + videoRel, style: scene ? { objectPosition: `center ${scene.focus_y}%` } : undefined, autoPlay: true, muted: true, loop: true, playsInline: true,
       onLoadedMetadata: e => limitVideoWindow(e.currentTarget, card.media, videoRel, !!card.standalone),
@@ -3211,7 +3237,7 @@ function GameHubPanel({ appid }) {
     h("div", { className: "gh-shade" }),
     h("div", { ref: panelRef, className: "gh-panel" },
       h(GameRail, { key: String(appid) + ":" + (card.visual?.rail_sha256 || "legacy"), visual: card.visual }),
-      logo ? h("img", { key: logo, ref: logoRef, className: "gh-logo", src: logo, onError: () => setLogoFailed(true), onLoad: onLogo })
+      logo ? h("img", { key: logo, ref: logoRef, className: "gh-logo" + (logoTone.src !== logo ? "" : logoTone.look === "halo" ? " gh-logo-halo" : " gh-logo-dark"), src: logo, onError: () => setLogoFailed(true), onLoad: onLogo })
         : h("div", { className: "gh-logo-text" }, name),
       block.kicker ? h("div", { className: "gh-kicker" }, block.kicker) : null,
       block.title ? h("div", { className: "gh-title" }, block.title) : null,

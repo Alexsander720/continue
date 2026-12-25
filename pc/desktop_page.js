@@ -513,20 +513,14 @@ function installDesktopPage() {
     if (view.palette.textContent !== text) view.palette.textContent = text;
   }
   function rescueLogo(img) {
-    // Pitch-black logos disappear on the dark scrim: invert greys, add a halo to coloured ones.
+    // The same rule as on the card of the big screen.
     if (!img?.naturalWidth || view?.ownLogo !== img) return;
     guard(() => {
-      const canvas = doc.createElement('canvas'); canvas.width=48; canvas.height=24;
-      const ctx = canvas.getContext('2d',{willReadFrequently:true}); ctx.drawImage(img,0,0,48,24);
-      const px = ctx.getImageData(0,0,48,24).data; let lum=0,sat=0,count=0;
-      for (let i=0;i<px.length;i+=4) {
-        if (px[i+3] < 85) continue;
-        const r=px[i],g=px[i+1],b=px[i+2],max=Math.max(r,g,b),min=Math.min(r,g,b);
-        lum += (0.299*r+0.587*g+0.114*b)/255; sat += max ? (max-min)/max : 0; ++count;
-      }
-      const dark = count >= 10 && lum/count < 0.22;
-      img.classList.toggle('is-dark-invert',dark && sat/count < 0.28);
-      img.classList.toggle('is-dark-halo',dark && sat/count >= 0.28);
+      const canvas = doc.createElement('canvas'), w = canvas.width = 96, h = canvas.height = Math.max(1, Math.round(w * img.naturalHeight / img.naturalWidth));
+      const ctx = canvas.getContext('2d',{willReadFrequently:true}); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img,0,0,w,h);
+      const look = logoLook(ctx.getImageData(0,0,w,h).data,w,h);
+      img.classList.toggle('is-dark-invert',look === 'invert');
+      img.classList.toggle('is-dark-halo',look === 'halo');
     });
   }
   function trimLogo(img) {
@@ -571,8 +565,8 @@ ${hero} ${H('BoxSizerContainer')},${hero} ${H('TitleSection')}{z-index:4!importa
 .continue-desktop-video.is-playing{opacity:1}
 .continue-desktop-overlay{position:absolute;left:32px;right:32px;bottom:16px;z-index:5;container-type:inline-size;max-height:calc(100% - 30px);display:flex;flex-direction:column;align-items:flex-start;gap:11px;pointer-events:none;user-select:none;color:#eef3f9}
 .continue-desktop-logo{display:block;max-height:clamp(64px,8.2vh,102px);width:auto;height:auto;object-fit:contain;object-position:left bottom;filter:drop-shadow(0 5px 20px rgba(0,0,0,.78))}
-.continue-desktop-logo.is-dark-invert{filter:invert(.93) brightness(1.08) drop-shadow(0 4px 18px rgba(0,0,0,.88))}
-.continue-desktop-logo.is-dark-halo{filter:drop-shadow(0 0 12px rgba(255,255,255,.55)) drop-shadow(0 3px 16px rgba(0,0,0,.85))}
+.continue-desktop-logo.is-dark-invert{filter:invert(1) hue-rotate(180deg) drop-shadow(0 4px 18px rgba(0,0,0,.88))}
+.continue-desktop-logo.is-dark-halo{filter:drop-shadow(0 0 .5px rgba(255,255,255,.95)) drop-shadow(0 0 .5px rgba(255,255,255,.95)) drop-shadow(0 0 8px rgba(255,255,255,.4))}
 .continue-desktop-logo-text{font-size:clamp(28px,2.8vw,44px);font-weight:800;line-height:1.06;color:#f4f7fb;text-shadow:0 3px 16px rgba(0,0,0,.82)}
 .continue-desktop-where{position:relative;padding-left:16px;display:flex;flex-direction:column;gap:2px;flex:none;max-width:min(680px,85%,var(--cd-room,100%));box-sizing:border-box;pointer-events:auto}
 .continue-desktop-where::before{content:"";position:absolute;left:0;top:2px;bottom:2px;width:3px;border-radius:2px;background:var(--cd-accent);box-shadow:0 0 12px var(--cd-accent)}
