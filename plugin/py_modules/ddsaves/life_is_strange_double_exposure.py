@@ -163,7 +163,7 @@ def _card(path):
     if objective:
         progress["objective_desc"] = objective
     return finish({"place": place, "chapter": chapter, "objective": objective, "progress": progress, "facts": F.items,
-                   "proven": proven, "unproven": [], "fact_sources": F.sources}, path)
+                   "proven": proven, "unproven": [], "fact_sources": F.sources}, path, extra=("chloe", "photos_taken"))
 
 
 def read(path_or_dir=None) -> dict:

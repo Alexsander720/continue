@@ -199,24 +199,24 @@ function openPcSettings(section='start', page=0) {
   const initialSection=['start','library','card','backgrounds','music','appearance','connections'].includes(section)?section:'start';
   showPcDialog(h(PcSettings,{initialSection,page}), 'Continue?');
 }
-// Per-game Big Picture visibility. Filter before fitBar measures the layout.
-// The shared reader, global preferences and the desktop banner stay untouched.
+// Quick menu of one game's page. The fields of the save are switched in the game's card layout, the same as in the settings;
+// the other lines of the panel are a choice of Big Picture alone and are filtered here, before fitBar measures the row.
 const bpFieldCatalog = new Map(), bpFieldListeners = new Set();
 function bpBroadcast(id) {
   for (const fn of bpFieldListeners) fn(String(id));
 }
 function bpFieldText() {
   const own = {
-    en:['Reset','Field','What happened last time','Controls','Trophies','Could not save'],
-    ru:['Сбросить','Показатель','Что было в прошлый раз','Управление','Трофеи','Не удалось сохранить'],
-    uk:['Скинути','Показник','Що було минулого разу','Керування','Трофеї','Не вдалося зберегти'],
-    de:['Zurücksetzen','Feld','Was letztes Mal passiert ist','Steuerung','Trophäen','Speichern fehlgeschlagen'],
-    es:['Restablecer','Dato','Qué pasó la última vez','Controles','Trofeos','No se pudo guardar'],
-    'pt-br':['Redefinir','Dado','O que aconteceu da última vez','Controles','Troféus','Não foi possível salvar'],
-    'zh-cn':['重置','数据','上次的变化','操作','奖杯','保存失败']
+    en:['Reset','What happened last time','Controls','Trophies','Could not save'],
+    ru:['Сбросить','Что было в прошлый раз','Управление','Трофеи','Не удалось сохранить'],
+    uk:['Скинути','Що було минулого разу','Керування','Трофеї','Не вдалося зберегти'],
+    de:['Zurücksetzen','Was letztes Mal passiert ist','Steuerung','Trophäen','Speichern fehlgeschlagen'],
+    es:['Restablecer','Qué pasó la última vez','Controles','Trofeos','No se pudo guardar'],
+    'pt-br':['Redefinir','O que aconteceu da última vez','Controles','Troféus','Não foi possível salvar'],
+    'zh-cn':['重置','上次的变化','操作','奖杯','保存失败']
   };
-  const [reset,field,session,controls,trophies,failed] = own[LANGUAGE] || own.en, line = cardLineNames();
-  return [t('card_layout_title'),line.place,line.chapter,line.objective,line.shot,line.achievements,line.time,reset,field,session,controls,trophies,failed];
+  const [reset,session,controls,trophies,failed] = own[LANGUAGE] || own.en;
+  return {title:t('card_layout_title'),...cardLineNames(),reset,session,controls,trophies,failed};
 }
 const bpStorageKey = id => 'continue.bigpicture.fields.v1.' + id;
 const bpGamepadWindow = () => window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance;
@@ -247,14 +247,15 @@ function bpChooseFields(tree, prefs, fields, text) {
     }
     return '';
   };
-  const enabled = (key,label,initial=true) => {
-    if (!fields.some(item => item.key === key)) fields.push({key,label,initial});
-    return typeof prefs[key] === 'boolean' ? prefs[key] : initial;
+  const enabled = (key,label) => {
+    if (!fields.some(item => item.key === key)) fields.push({key,label});
+    return prefs[key] !== false;
   };
-  const section = { 'gh-kicker':1,'gh-title':1,'gh-sub':2,'gh-detail':3,'gh-shot':4,'gh-session-recap':9,'gh-resume-controls':10 };
+  const section = { 'gh-kicker':[1,'place'],'gh-title':[1,'place'],'gh-sub':[2,'chapter'],'gh-detail':[3,'objective'],'gh-shot':[4,'shot'],
+    'gh-session-recap':[9,'session'],'gh-resume-controls':[10,'controls'] };
   function keep(child) {
-    for (const [cls,n] of Object.entries(section)) {
-      if (has(child,cls)) return enabled('part.'+n,text[n]);
+    for (const [cls,[n,line]] of Object.entries(section)) {
+      if (has(child,cls)) return enabled('part.'+n,text[line]);
     }
     return true;
   }
@@ -266,18 +267,15 @@ function bpChooseFields(tree, prefs, fields, text) {
     if (has(node,'gh-panel')) return React.cloneElement(node,null,...slots(node));
     if (!has(node,'gh-factbar')) return node;
     const counts = new Map();
-    const visible = kids(node).filter((cell,index) => {
-      const custom = String(cell?.props?.className || '').match(/\b(?:sm2|sh2)-[\w-]+-cell\b/)?.[0];
-      const trophy = typeof TrophyPill === 'function' && cell.type === TrophyPill;
-      const label = (trophy ? text[11] : labelOf(cell)) || (has(cell,'gh-ach-fact') ? text[5] : text[8]+' '+(index+1));
-      const time = has(cell,'gh-clock');   // set by the backend for the time counted inside the save
+    const visible = kids(node).filter(cell => {
+      if (cell.props['data-fact']) return true;   // a field of the save: the card already comes without what is off
+      const label = typeof TrophyPill === 'function' && cell.type === TrophyPill ? text.trophies : labelOf(cell);
       // Keep values and translated labels out of persistent storage.
       let hash = 5381;
       for (const ch of label.replace(/\d+/g,'#')) hash = (hash * 33 ^ ch.charCodeAt(0)) >>> 0;
-      const token = custom || (time ? 'time' : 'field.' + hash);
-      const n = counts.get(token) || 0;
+      const token = 'field.' + hash, n = counts.get(token) || 0;
       counts.set(token,n + 1);
-      return enabled(token + '.' + n,time ? text[6] : label,!time);
+      return enabled(token + '.' + n,label);
     });
     return visible.length ? React.cloneElement(node,null,...visible) : null;
   });
@@ -306,16 +304,32 @@ const BP_DIALOG_CSS = `.cb-options{width:min(445px,74vw);color:#f4f8ff;padding:1
 .cb-field{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;margin-bottom:4px;background:#ffffff10;border-radius:4px;font-size:17px;cursor:pointer}
 .cb-field.gpfocus,.cb-field:hover,.cb-field:focus{color:#102233;background:#dae9f6}
 .cb-field span{display:grid;place-items:center;width:18px;height:18px;border:1px solid currentColor;border-radius:3px;line-height:1;flex:none}
-.cb-field[aria-checked=true] span{background:#80c7f6;color:#102233;border-color:transparent}`;
+.cb-field[aria-checked=true] span{background:#80c7f6;color:#102233;border-color:transparent}
+.cb-details{margin:0 0 12px}.cb-details small{display:block;margin:0 0 6px;color:#b5c3d0;font-size:14px}.cb-details>div{display:flex;gap:4px}
+.cb-details .cb-field{flex:1;justify-content:center;margin:0;padding:9px 8px;text-align:center}
+.cb-details .cb-field[aria-checked=true]:not(.gpfocus,:hover,:focus){background:#80c7f633;box-shadow:inset 0 0 0 1px #80c7f6}`;
 function BpFieldDialog({appid,closeModal}) {
   const id = String(appid), text = bpFieldText();
   useBpChanges(id);
   const prefs = bpPreferences(id), fields = bpFieldCatalog.get(id) || [];
-  const [failed,setFailed] = useState(false);
+  const [card,setCard] = useState(null), [failed,setFailed] = useState(false);
   const last = useRef({});
-  const save = (key,value) => {
+  useEffect(() => {
+    let alive = true;
+    const name = window.appStore?.GetAppOverviewByAppID?.(Number(id))?.display_name || '';
+    const load = changed => {
+      if (changed != null && String(changed) !== id) return;
+      localizedCall('get_card',Number(id),name).then(next => { if (alive) setCard(next); }).catch(() => {});
+    };
+    load(); sourceListeners.add(load);
+    return () => { alive = false; sourceListeners.delete(load); };
+  },[id]);
+  const once = (key,work) => () => {   // one pad press can arrive as both click and activate
     if (last.current.key === key && Date.now()-last.current.at < 160) return;
     last.current = {key,at:Date.now()};
+    work();
+  };
+  const save = (key,value) => {
     try {
       const store = bpGamepadWindow().BrowserWindow.localStorage;
       if (key) store.setItem(bpStorageKey(id),JSON.stringify({...bpPreferences(id),[key]:value}));
@@ -323,26 +337,32 @@ function BpFieldDialog({appid,closeModal}) {
       setFailed(false); bpBroadcast(id);
     } catch (_) { setFailed(true); }
   };
-  const row = (key,label,checked,action) => h(DFL.Focusable,{
-    key,className:'cb-field',role:checked == null ? 'button' : 'checkbox','aria-checked':checked,
-    onClick:action,onActivate:action,onGamepadFocus:e => e?.currentTarget?.scrollIntoView?.({block:'nearest'})
-  },label,checked == null ? null : h('span',{'aria-hidden':true},checked ? '✓' : ''));
+  const change = (action,key,value) => changeCardFields(Number(id),action,key,value).then(() => setFailed(false),() => setFailed(true));
+  const row = (key,label,work,checked,role = 'checkbox') => h(DFL.Focusable,{
+    key,className:'cb-field',role:checked == null ? 'button' : role,'aria-checked':checked,
+    onClick:once(key,work),onActivate:once(key,work),onGamepadFocus:e => e?.currentTarget?.scrollIntoView?.({block:'nearest'})
+  },label,checked == null || role === 'radio' ? null : h('span',{'aria-hidden':true},checked ? '✓' : ''));
+  const lines = own => fields.filter(({key}) => own === /^part\.[1-4]$/.test(key)).map(({key,label}) => {
+    const on = prefs[key] !== false;
+    return row(key,label,() => save(key,!on),on);
+  });
+  const facts = cardFieldRows(card);
   return h(DFL.ModalRoot,{closeModal,onCancel:closeModal,bAllowFullSize:true},
     h(DFL.Focusable,{className:'cb-options','flow-children':'column'},
       h('style',null,BP_DIALOG_CSS),
-      h('h2',null,text[0]),
-      h(DFL.Focusable,{className:'cb-list','flow-children':'column'},
-        ...fields.map(({key,label,initial}) => {
-          const on = typeof prefs[key] === 'boolean' ? prefs[key] : initial;
-          return row(key,label,on,()=>save(key,!on));
-        })),
-      row('reset',text[7],undefined,()=>save(null)),failed ? h('small',null,text[12]) : null));
+      h('h2',null,text.title),
+      facts.length ? h('div',{className:'cb-details'},h('small',null,t('card_details')),
+        h(DFL.Focusable,{'flow-children':'row',role:'radiogroup','aria-label':t('card_details')},...cardDetailChoices().map(([level,label]) =>
+          row('details.' + level,label,() => change('details',null,level),card.card_details === level,'radio')))) : null,
+      h(DFL.Focusable,{className:'cb-list','flow-children':'column'},...lines(true),
+        ...facts.map(f => row('fact.' + f.id,f.label,() => change('toggle',f.id,!f.on),f.on)),...lines(false)),
+      row('reset',text.reset,() => { save(null); if (facts.length) change('details',null,null); }),failed ? h('small',null,text.failed) : null));
 }
 let bpFieldOpenAt = 0;
 function BpFieldButton({appid}) {
   useBpChanges(appid);
   if (!bpFieldCatalog.get(String(appid))?.length || !DFL.showModalRaw || !DFL.ModalRoot) return null;
-  const title = bpFieldText()[0];
+  const title = bpFieldText().title;
   const open = () => {
     const win = bpGamepadWindow();
     if (!win || Date.now()-bpFieldOpenAt < 400) return;

@@ -254,6 +254,6 @@ def read(path_or_dir=None) -> dict:
             "progress": {**progress, **({"objective_desc": objective} if objective else {})},
             "facts": F.items, "fact_sources": F.sources, "proven": proven, "unproven": [],
             "nonmonotonic": {key: _ONE_RUN for key in ("floor", "act", "hit_points", "gold", "ascension", "keys", "last_floor")
-                             if key in progress}}, source)
+                             if key in progress}}, source, extra=("wins", "unlocked_ascension", "compendium"))
     except _BROKEN:
         return empty("slay_the_spire: unreadable save")

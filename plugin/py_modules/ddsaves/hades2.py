@@ -7,7 +7,7 @@ from math import ceil
 
 from ddsaves import _supergiant
 from ddsaves._card import Facts, num
-from ddsaves._common import empty, finish, select, table, ui
+from ddsaves._common import empty, finish, labels, select, table, ui
 from ddsaves._engines import SaveFormatError
 from ddsaves._supergiant import minutes, number, part, reach
 
@@ -17,8 +17,8 @@ WANTED = ("GameState", "CurrentRun")
 TRIAL_WON, TRIAL_LOST, DREAMS = 5, 6, (9, 10)      # RunResultData of the game
 VICTORIES = (1, 3, 7, 8, 9)
 NO_RECORD = 999999
-COLLECTED = ("prophecies", "incantations", "arcana", "grasp", "arms", "aspects", "keepsakes", "familiars", "bonds", "codex",
-             "fish", "trials")
+COLLECTED = ("prophecies", "incantations", "arcana", "aspects", "keepsakes", "familiars", "codex")
+MORE = ("grasp", "arms", "bonds", "fish", "trials")
 ROUTES = {"underworld": ("GameState.ClearedUnderworldRunsCache", "GameState.FastestUnderworldClearTimeCache"),
           "surface": ("GameState.ClearedSurfaceRunsCache", "GameState.FastestSurfaceClearTimeCache")}
 _NONMONOTONIC = {
@@ -134,18 +134,19 @@ def _card(save, path):
         if progress.get(field):
             facts.sfact(field, icon, select(word[field]), num(progress[field]))
     if run:
-        for group, cells in (("victories", ROUTES), ("collected", COLLECTED), ("resources", names["resources"])):
-            facts.counters(group, select(word[group]),
+        for group, cells in (("victories", ROUTES), ("collected", COLLECTED), ("more", MORE), ("resources", names["resources"])):
+            facts.counters(group, select(labels()["labels"]["more"] if group == "more" else word[group]),
                            [(key, select(names["names"][cells[key]] if group == "resources" else word[key]), progress[key],
                              names["total"].get(key)) for key in cells if progress[key]])
     proven = [key for key, value in (("place", place), ("chapter", chapter), ("objective", objective)) if value] + list(progress)
     if run:
-        progress.update({f"{kind}_total": names["total"][kind] for kind in COLLECTED})
+        progress.update({f"{kind}_total": names["total"][kind] for kind in COLLECTED + MORE})
     if objective:
         progress["objective_desc"] = objective
     return finish({"place": select(place) if place else None, "chapter": chapter, "objective": objective, "progress": progress,
                    "facts": facts.items, "fact_sources": facts.sources, "proven": proven, "unproven": [],
-                   "nonmonotonic": {key: reason for key, reason in _NONMONOTONIC.items() if key in proven}}, path)
+                   "nonmonotonic": {key: reason for key, reason in _NONMONOTONIC.items() if key in proven}}, path,
+                  extra=("best_underworld", "best_surface", "fear", "more", "resources"))
 
 
 def read(path_or_dir=None):

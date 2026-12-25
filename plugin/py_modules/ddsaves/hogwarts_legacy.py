@@ -200,10 +200,11 @@ def read(path_or_dir=None):
             facts.append(fact("potion", "Рябиновый отвар", potions))
         return finish({"place": place, "chapter": None, "objective": objective, "progress": progress, "facts": facts,
                        "proven": sorted(proven), "unproven": sorted(unproven),
-                       "nonmonotonic": {"gold_knuts": "Spendable inventory currency", "healing_potions": "Consumable inventory"}}, path)
+                       "nonmonotonic": {"gold_knuts": "Spendable inventory currency", "healing_potions": "Consumable inventory"}}, path,
+                      extra=("gold", "healing_potions"))
     except (ValueError, OSError, sqlite3.Error, KeyError, ImportError, RuntimeError, TypeError, AttributeError) as error:
         out = empty(type(error).__name__ if isinstance(error, OSError) else str(error)); out["unproven"] = ["save_decode"]
-        return finish(out, path)
+        return finish(out, path, extra=("gold", "healing_potions"))
     finally:
         if connection is not None:
             connection.close()

@@ -53,7 +53,7 @@
 .gh-ic-ach .gh-ic img{width:30px;height:30px;border-radius:50%;object-fit:cover;filter:none;
   box-shadow:0 0 0 1.5px rgba(201,168,118,.6),0 2px 6px rgba(0,0,0,.6)}
 .gh-ic-ach .gh-ic img.gh-ic-steam-gray{filter:grayscale(1) brightness(.75)}
-.gh-ic-ach .gh-ic::after{content:"";position:absolute;right:-3px;bottom:-3px;width:12px;height:12px;border-radius:50%;
+.gh-ic-ach .gh-ic:not(.gh-ic-got)::after{content:"";position:absolute;right:-3px;bottom:-3px;width:12px;height:12px;border-radius:50%;
   background:#1d1e21 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23e6d6b4'%3E%3Cpath d='M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V8a3 3 0 0 0-6 0z'/%3E%3C/svg%3E") center/7px no-repeat;box-shadow:0 0 0 1px rgba(201,168,118,.75)}
 .gh-wrap{--gh-icg:6px}
 .gh-wrap .gh-fact{max-width:100%}

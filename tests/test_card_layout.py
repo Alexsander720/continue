@@ -83,22 +83,40 @@ class CardLayoutTests(unittest.TestCase):
         self.assertFalse(result['layout_sections']['achievements'])
         self.assertEqual(card['place'], 'Town')
 
-    def test_global_caps_and_playtime_keep_custom(self):
-        facts = [{'id': key, 'value': '1'} for key in sorted(cl.PLAYTIME_FACT_IDS)]
-        facts += [{'id': 'fact_' + str(n), 'value': str(n)} for n in range(6)]
-        cl.set_game_layout(self.root, 1, {'custom_facts': [{'label': 'Playtime', 'value': '10'}]})
-        total = len(cl.PLAYTIME_FACT_IDS) + 7
-        for cap, count in ((0, 7), (3, 3), (5, 5)):
-            result = cl.apply_card_layout({'facts': facts}, 1, self.root,
-                                          {'hide_duplicate_playtime': True, 'max_visible_facts': cap})
-            self.assertEqual(len(result['facts']), count)
-            self.assertEqual(len(result['available_facts']), total)
-            self.assertTrue(all(f['id'] not in cl.PLAYTIME_FACT_IDS for f in result['facts']))
-        all_facts = cl.apply_card_layout({'facts': facts}, 1, self.root)['facts']
-        self.assertEqual(len(all_facts), total)
-        self.assertTrue(all_facts[-1]['custom'])
-        # The desktop page keeps the clock of the save switched off next to Steam's own play time.
-        self.assertEqual({f['id'] for f in all_facts if f.get('clock')}, set(cl.PLAYTIME_FACT_IDS))
+    def shown(self, facts, settings=None, layout=None):
+        cl.set_game_layout(self.root, 1, layout or {})
+        card = cl.apply_card_layout({'facts': facts}, 1, self.root, settings)
+        self.assertEqual([f['id'] for f in card['available_facts'] if not f['hidden']], [f['id'] for f in card['facts']])
+        self.assertEqual(len(card['available_facts']), len(facts) + len((layout or {}).get('custom_facts', [])))
+        self.assertFalse(any('extra' in f for f in card['facts']))
+        return [f['id'] for f in card['facts']], card['card_details']
+
+    def test_how_much_a_card_shows(self):
+        facts = [{'id': 'play_time', 'value': '9 h'}, {'id': 'level', 'value': '5'}, {'id': 'gold', 'value': '1', 'extra': True},
+                 {'id': 'relics', 'value': '3 / 9'}, {'id': 'boss', 'value': '1'}, {'id': 'maps', 'value': '2'}]
+        main = ['level', 'relics', 'boss', 'maps']
+        self.assertEqual(self.shown(facts), (main, 'main'), 'the time and what a reader calls extra wait for the player')
+        self.assertEqual(self.shown(facts, {'card_details': 'few'}), (main[:3], 'few'))
+        everything = [f['id'] for f in facts]
+        self.assertEqual(self.shown(facts, {'card_details': 'all'}), (everything, 'all'))
+        # One game may differ from the rest, and a field switched by hand wins over both.
+        self.assertEqual(self.shown(facts, {'card_details': 'all'}, {'details': 'few'}), (main[:3], 'few'))
+        self.assertEqual(self.shown(facts, {}, {'shown_facts': ['play_time', 'gold'], 'hidden_facts': ['level']})[0],
+                         ['play_time', 'gold', 'relics', 'boss', 'maps'])
+        self.assertEqual(self.shown(facts, {'card_details': 'all'}, {'hidden_facts': ['gold']})[0], [x for x in everything if x != 'gold'])
+        self.assertEqual(self.shown(facts, {'card_details': 'few'}, {'custom_facts': [{'id': 'custom_1', 'label': 'Runs', 'value': '3'}]})[0],
+                         [*main[:3], 'custom_1'], "the player's own field is always there")
+
+    def test_a_card_is_never_left_with_nothing_to_say(self):
+        extra = [{'id': key, 'value': '1', 'extra': True} for key in ('hands', 'wins', 'progress')]
+        self.assertEqual(self.shown(extra)[0], ['hands', 'wins'])
+        self.assertEqual(self.shown([{'id': 'level', 'value': '1'}, *extra])[0], ['level', 'hands'])
+        self.assertEqual(self.shown([{'id': 'play_time', 'value': '9 h'}])[0], ['play_time'], 'the time is all this save has')
+
+    def test_only_known_choices_are_stored(self):
+        clean = cl.sanitize_layout({'details': 'most', 'shown_facts': ['a', 'a', 'Not an id!', 7], 'hidden_facts': 'x'})
+        self.assertEqual((clean['details'], clean['shown_facts'], clean['hidden_facts']), (None, ['a'], []))
+        self.assertEqual(cl.sanitize_layout({'details': 'few'})['details'], 'few')
 
     def test_reset_keeps_the_fields_the_player_wrote(self):
         own = {'id': 'custom_1', 'label': 'Runs', 'value': '3'}
@@ -110,7 +128,7 @@ class CardLayoutTests(unittest.TestCase):
     def test_settings_name_every_field_in_words(self):
         """A panel of counters used to be offered as "gow_favors: "."""
         groups = [{'kind': 'fav', 'label': 'Condition', 'people': []}, {'kind': 'items', 'label': 'In your pocket \u00b7 2', 'people': []}]
-        facts = [{'id': 'sh2_panel', 'groups': groups}, {'id': 'sf_panel', 'groups': [{'label': 'Left in the episode \u00b7 1'}]},
+        facts = [{'id': 'condition', 'groups': groups}, {'id': 'pocket', 'groups': [{'label': 'Left in the episode \u00b7 1'}]},
                  {'id': 'silver', 'label': 'Silver', 'value': 0}, {'id': 'rank', 'value': 'Gold'},
                  {'id': 'alive_count', 'label': 'Alive', 'value': '8 / 8'}, {'id': 'cast', 'label': 'Cast', 'people': [{'key': 'sam'}]}]
         rows = cl.apply_card_layout({'facts': facts}, 1, self.root)['available_facts']
@@ -135,7 +153,7 @@ class CardLayoutTests(unittest.TestCase):
     def test_missing_malformed_and_fallback_ids(self):
         for card in (None, [], {}, {'facts': None}, {'facts': ['bad', None]}):
             self.assertEqual(cl.apply_card_layout(card, 1, self.root)['facts'], [])
-        card = {'facts': [{'icon': 'coins', 'label': 'Silver', 'value': 0}, {'icon': 'clock', 'value': '2h'}]}
+        card = {'facts': [{'icon': 'coins', 'label': 'Silver', 'value': 0}, {'icon': 'map', 'value': 'Alfheim'}]}
         first = cl.apply_card_layout(card, 1, self.root)
         second = cl.apply_card_layout(card, 1, self.root)
         self.assertEqual(first, second)
@@ -223,7 +241,7 @@ class CardLayoutTests(unittest.TestCase):
     def test_deck_rpc_and_card_integration(self):
         env = {'card_layout': cl, 'DATA': str(self.root), 'asyncio': asyncio,
                'ui_i18n': types.SimpleNamespace(translate_card=lambda c: c, lang=lambda: 'en'),
-               'deck_saves': types.SimpleNamespace(READERS={}), 'hubcard': None,
+               'deck_saves': types.SimpleNamespace(READERS={}, EDITION_OF={}), 'hubcard': None,
                'scene_packs': types.SimpleNamespace(media=lambda *a: [])}
         cls = methods('plugin/main.py', 'Plugin', {'get_card', 'get_card_layout', 'set_card_layout', 'reset_card_layout', '_valid_setting'}, env)
         plugin = cls()
@@ -244,12 +262,10 @@ class CardLayoutTests(unittest.TestCase):
         self.assertEqual(card['facts'][0]['label'], '<b>Runs</b>')
         self.assertEqual(card['available_facts'][0]['value'], '1')
         self.assertEqual(asyncio.run(plugin.reset_card_layout(4294967295)), stored)   # the player's own field stays
-        for value in (0, 3, 5):
-            self.assertTrue(cls._valid_setting('max_visible_facts', value, True))
-        for value in (True, '3', 4):
-            self.assertFalse(cls._valid_setting('max_visible_facts', value, True))
-        self.assertTrue(cls._valid_setting('hide_duplicate_playtime', True, True))
-        self.assertFalse(cls._valid_setting('hide_duplicate_playtime', 1, True))
+        for value in cl.DETAILS:
+            self.assertTrue(cls._valid_setting('card_details', value, True))
+        for value in (True, 3, None, '', 'most'):
+            self.assertFalse(cls._valid_setting('card_details', value, True))
 
     def test_pc_card_preserves_layout_metadata(self):
         class Base:
@@ -304,33 +320,20 @@ class CardLayoutTests(unittest.TestCase):
 
     def test_translations_and_shared_plain_text_editor(self):
         languages = ('en', 'ru', 'uk', 'de', 'es', 'pt-br', 'zh-cn')
-        tree = ast.parse((ROOT / 'plugin/py_modules/ui_i18n.py').read_text(encoding='utf-8'))
-        backend_labels = {}
-        for node in ast.walk(tree):
-            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                    and node.func.attr == 'update' and isinstance(node.func.value, ast.Subscript)
-                    and isinstance(node.func.value.value, ast.Name) and node.func.value.value.id == 'I18N'
-                    and node.args and isinstance(node.args[0], ast.Dict)):
-                data = ast.literal_eval(node.args[0])
-                if 'card_layout_title' in data:
-                    backend_labels[ast.literal_eval(node.func.value.slice)] = data
+        source = (ROOT / 'plugin/dist/index.js').read_text(encoding='utf-8')
         keys = None
         for lang in languages:
             data = json.loads((ROOT / 'i18n' / (lang + '.json')).read_text(encoding='utf-8'))
-            labels = {k: v for k, v in data.items() if k.startswith('card_layout_') or k in ('hide_duplicate_playtime', 'max_visible_facts')}
-            self.assertEqual(len(labels), 19)
+            labels = {k: v for k, v in data.items() if k.startswith(('card_layout_', 'card_details'))}
+            self.assertEqual(len(labels), 23)
             if keys is None:
                 keys = set(labels)
             self.assertEqual(set(labels), keys)
-            self.assertEqual(backend_labels[lang], labels)
             if lang not in ('ru', 'uk'):
                 self.assertFalse(re.search('[\u0400-\u04ff]', json.dumps(labels, ensure_ascii=False)))
-            for file, marker in [('plugin/dist/index.js', 'Object.assign(I18N['), ('pc/bp_public_settings.js', 'Object.assign(PC_SETTINGS_TEXT[')]:
-                source = (ROOT / file).read_text(encoding='utf-8')
-                match = re.search(re.escape(marker + json.dumps(lang) + '], ') + r'(\{"card_layout_title"[^\n]+\})\);', source)
-                self.assertIsNotNone(match)
-                self.assertEqual(json.loads(match[1]), labels)
-        source = (ROOT / 'plugin/dist/index.js').read_text(encoding='utf-8')
+            match = re.search(re.escape('Object.assign(I18N[' + json.dumps(lang) + '], ') + r'(\{"card_layout_title"[^\n]+\})\);', source)
+            self.assertIsNotNone(match)
+            self.assertEqual(json.loads(match[1]), labels)
         editor = source[source.index('function CardLayoutEditor('):source.index('function TekkenWavuSettings(')]
         self.assertNotIn('innerHTML', editor)
         self.assertNotIn('eval(', editor)
@@ -347,28 +350,6 @@ class CardLayoutTests(unittest.TestCase):
             archive, _ = builder.build(self.root, '0.1.0')
             with zipfile.ZipFile(archive) as zipped:
                 self.assertEqual(zipped.read(entry), target.read_bytes())
-
-    def test_layout_presets_preserve_custom_facts_and_validate(self):
-        cl.set_game_layout(self.root, 367520, {
-            'fact_order': ['geo', 'masks'],
-            'custom_facts': [{'label': 'Boss', 'value': 'Hornet'}],
-        })
-        compact = cl.apply_layout_preset(self.root, 367520, 'compact')
-        self.assertFalse(compact['sections']['objective'])
-        self.assertFalse(compact['sections']['screenshot'])
-        self.assertTrue(compact['sections']['place'])
-        self.assertEqual(compact['custom_facts'][0]['label'], 'Boss')
-        self.assertEqual(compact['fact_order'], ['geo', 'masks'])
-
-        story = cl.apply_layout_preset(self.root, 367520, 'story')
-        self.assertTrue(story['sections']['objective'])
-        self.assertFalse(story['sections']['achievements'])
-
-        comp = cl.apply_layout_preset(self.root, 367520, 'completionist')
-        self.assertTrue(all(comp['sections'].values()))
-
-        with self.assertRaises(ValueError):
-            cl.apply_layout_preset(self.root, 367520, 'nonexistent')
 
 
 if __name__ == '__main__':

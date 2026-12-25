@@ -25,11 +25,11 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from _card import Facts, empty, finish
 from ddsaves import gvas
-from ddsaves._common import localize, dur, newest, proton_user, read_bytes
+from ddsaves._common import localize, dur, game_dirs, newest, proton_user, read_bytes
 
 APPID = 2129530
 DUMPS = HERE / "data" / "reanimal"
-SUB = "AppData/Local/REANIMAL/Saved/SaveGames"
+PROJECTS = ("REANIMAL", "Everholm")   # Steam's cloud knows both names of the folder
 
 _DATA = None
 
@@ -51,11 +51,11 @@ def get_data() -> dict:
 
 
 def default_dirs() -> List[Path]:
-    roots = []
-    if os.environ.get("LOCALAPPDATA"):
-        roots.append(Path(os.environ["LOCALAPPDATA"]) / "REANIMAL/Saved/SaveGames")
-    roots += [u / SUB for u in proton_user(APPID)]
-    return [d for r in roots if r.is_dir() for d in r.iterdir() if (d / "UserMetaData.sav").is_file()]
+    local = [Path(os.environ["LOCALAPPDATA"])] if os.environ.get("LOCALAPPDATA") else []
+    local += [user / "AppData/Local" for user in proton_user(APPID)]
+    roots = [root / project / "Saved/SaveGames" for root in local for project in PROJECTS]
+    roots += [root / "Everholm/Saved/SaveGames" for root in game_dirs("REANIMAL")]
+    return [d for r in roots if r.is_dir() for d in (r, *r.iterdir()) if (d / "UserMetaData.sav").is_file()]
 
 
 def find(path_or_dir: Optional[Union[str, Path]] = None) -> Optional[Path]:

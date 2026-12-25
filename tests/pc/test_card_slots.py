@@ -7,7 +7,7 @@ CASE = r"""
 const TrophyPill = undefined;
 const h = (type, props, ...children) => ({type, props: {...props, children}});
 const React = {cloneElement: (node, props, ...children) => ({...node, props: {...node.props, ...props, children}})};
-const text = Array.from({length: 13}, (_, i) => 'label ' + i);
+const text = {place: 'Place', chapter: 'Chapter', objective: 'Objective', shot: 'Shot', session: 'Last time', controls: 'Controls', trophies: 'Trophies'};
 const card = bg => h('div', {className: 'gh-root'}, h('style'), null, bg, h('div', {className: 'gh-shade'}),
   h('div', {className: 'gh-panel'}, h('img', {className: 'gh-logo'}), null, h('div', {className: 'gh-title'}, 'Place'), h('div', {className: 'gh-detail'}, 'Text')),
   h('div', {className: 'gh-factbar'}, h('div', {className: 'gh-fact'}, h('div', {className: 'gh-fl'}, 'Level'))));
@@ -20,11 +20,11 @@ const panel = prefs => names(bpChooseFields(card(null), prefs, [], text).props.c
 assert.deepEqual(panel({}), ['gh-logo', null, 'gh-title', 'gh-detail']);
 assert.deepEqual(panel({'part.1': false}), ['gh-logo', null, null, 'gh-detail']);   // hiding a field keeps the rest in place
 const bar = h('div', {className: 'gh-root'}, h('div', {className: 'gh-factbar'},
-  h('div', {className: 'gh-fact gh-clock'}, h('div', {className: 'gh-fl'}, 'Hours at the campfire')), h('div', {className: 'gh-fact'}, h('div', {className: 'gh-fl'}, 'Level'))));
+  h('div', {className: 'gh-fact', 'data-fact': 'night'}, h('div', {className: 'gh-fl'}, 'Hours at the campfire')), h('div', {className: 'gh-fact'}, h('div', {className: 'gh-fl'}, 'Achievements'))));
 const fields = [], shown = prefs => bpChooseFields(bar, prefs, fields, text).props.children[0].props.children.map(x => x.props.children[0].props.children[0]);
-assert.deepEqual(shown({}), ['Level']);   // the time from the save is found by its mark, not by its words, and is off by default
-assert.deepEqual(fields.map(f => [f.label, f.initial]), [['label 6', false], ['Level', true]]);
-assert.deepEqual(shown({'time.0': true}), ['Hours at the campfire', 'Level']);
+assert.deepEqual(shown({}), ['Hours at the campfire', 'Achievements']);
+assert.deepEqual(fields.map(f => f.label), ['Achievements']);   // a field of the save is switched in the card layout, not here
+assert.deepEqual(shown({[fields[0].key]: false}), ['Hours at the campfire']);
 """
 
 

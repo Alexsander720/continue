@@ -237,7 +237,10 @@ def _mini_react_harness_js() -> str:
         }
       };
       push(children);
-      return { type, props: props || {}, children: flat };
+      return { type, props: flat.length ? { ...props, children: flat } : props || {}, children: flat };
+    },
+    cloneElement(node, props, ...children) {
+      return SP_REACT.createElement(node.type, { ...node.props, ...props }, ...(children.length ? children : node.children));
     },
     useState(init) {
       const root = _activeRoot;

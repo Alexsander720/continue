@@ -235,7 +235,8 @@ def _card(raw, path):
     return finish({"place": place, "chapter": chapter, "objective": objective, "progress": progress, "facts": F.items,
                    "proven": proven, "unproven": [], "fact_sources": F.sources,
                    "nonmonotonic": {"technique_points": "points are spent on techniques", "supplies": "spent on gear",
-                                    "flowers": "spent on new colours"}}, path)
+                                    "flowers": "spent on new colours"}}, path,
+                  extra=("stances", "supplies", "flowers", "activities", "collections", "iki"))
 
 
 def read(path_or_dir=None) -> dict:

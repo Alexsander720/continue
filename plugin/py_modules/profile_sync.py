@@ -185,6 +185,9 @@ def _merge_single_layout(local: Dict[str, Any], incoming: Dict[str, Any]) -> Dic
     merged_hidden = list(dict.fromkeys(
         list(local.get("hidden_facts", [])) + list(incoming.get("hidden_facts", []))
     ))[:card_layout.MAX_HIDDEN_FACTS]
+    merged_shown = list(dict.fromkeys(
+        list(local.get("shown_facts", [])) + list(incoming.get("shown_facts", []))
+    ))[:card_layout.MAX_HIDDEN_FACTS]
     merged_order = list(dict.fromkeys(
         list(incoming.get("fact_order", [])) + list(local.get("fact_order", []))
     ))[:card_layout.MAX_ORDER_FACTS]
@@ -202,7 +205,9 @@ def _merge_single_layout(local: Dict[str, Any], incoming: Dict[str, Any]) -> Dic
             seen_pairs.add(pair)
             merged_custom.append({"label": item["label"], "value": item["value"]})
     return card_layout.sanitize_layout({
+        "details": incoming.get("details") or local.get("details"),
         "hidden_facts": merged_hidden,
+        "shown_facts": merged_shown,
         "fact_order": merged_order,
         "sections": merged_sections,
         "custom_facts": merged_custom,

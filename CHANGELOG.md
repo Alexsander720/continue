@@ -20,7 +20,7 @@ The first release after 0.1.7. What was prepared as 0.2.0 is part of it.
 - **Every game has a card.** Without a save reader it shows the latest achievement and the next one with its progress, the last screenshot or recording and what the buttons of the controller do.
 - **Every supported game has a look of its own**: a line beside the card (four card suits, a sunflower, a prison chain, a katana, a witch's staff), an accent colour, and icons after the pictures of the game. Games with pixel art or a bright drawing style have coloured icons, realistic ones white silhouettes.
 - **A picture from the save.** Fran Bow and Cyberpunk 2077 store a screenshot next to every save, and the card shows it.
-- **You decide what is on it.** Every line can be hidden or moved, for all games or for one, with three ready sets (Compact, Story focus, Completionist) and up to eight lines of your own.
+- **You decide what is on it.** By default a card shows only what matters now; Brief, Essentials or Everything changes how much, for all games or for one. Every line also has its own switch and place, on the card in Big Picture, on the banner of the ordinary Steam window and in the settings, and you can add up to eight lines of your own.
 - The background is the game's clean library art in double resolution instead of the small store header with the title painted in. Artwork you set yourself in Steam stays.
 - The time to finish the story stands next to Play, together with how far you are: "~11.4 / 18 h (63%)".
 
@@ -36,7 +36,7 @@ What each card shows is in the [table of games](docs/supported-games.md).
 - **Dead Cells**: the biome of the run and the boss cells switched on, time and gold, then wins, runes, biomes, weapons, skills, mutations and outfits. Add-ons count only if you have them.
 - **DEATH STRANDING DIRECTOR'S CUT**: the place, the delivery and what is left to do for it.
 - **Dispatch**: the episode you reached, shifts, the rating of the branch, dispatches and hacks.
-- **Fran Bow**: the chapter and what Fran put into her purse last.
+- **Fran Bow**: the chapter, the things in Fran's purse and the achievements of the chapter, as pictures.
 - **Ghost of Tsushima DIRECTOR'S CUT**: where you stand, the tracked tale and its objective, your title, stances, the Sakai katana, unspent technique points, tales, activities and freed places, with Iki Island apart.
 - **Hades**: the escape attempt in progress or how the last one ended in the words of the Security Log, weapon and aspect, the closest prophecy of the Fated List, eight counters, seven resources, best time. And whether Cerberus was petted.
 - **Hades II**: the night and how it ended, Chaos Trials by name, your own Forget-Me-Not with what is still missing for it, weapon and aspect, records on both routes, twelve counters, eight resources.
@@ -53,6 +53,8 @@ What each card shows is in the [table of games](docs/supported-games.md).
 - **Slay the Spire**: act, hero and floor, the boss ahead, room, HP, gold, ascension and keys; between runs how the last one ended, victories, ascension of every hero, cards and relics seen.
 - **Inscryption**: Kaycee's Mod between the runs too, with the challenge level, conquered challenges, starter decks and wins.
 - **SILENT HILL 2**: a Survival Dossier behind the ECG button, new pictures for Strange Photos and Glimpses, names no longer in capitals.
+- **Little Nightmares**: what is found in this chapter and in the whole game, deaths, names in six languages. The card had looked for the saves in the wrong folder and so never appeared; now it does, for the Enhanced Edition too.
+- **Little Nightmares II**: the remains of the chapter and of the whole game, your hats as pictures, how long Mono has held Six by the hand, deaths. The Enhanced Edition is read as well.
 - **Life is Strange 2** names a chapter only when the save points to exactly one. Marvel's Spider-Man 2, NieR:Automata and UNCHARTED show the chapter as the title when the save has no place.
 - Counters look alike in every game, finished ones are coloured, and one that is still at zero does not take a place.
 - Numbers, fractions, percentages and lists are written the way each language does it, and "100%" never appears too early.
@@ -90,7 +92,7 @@ What each card shows is in the [table of games](docs/supported-games.md).
 - Bazzite and other systems where `/home` is a link, and Steam libraries on a microSD card that are reached through a link: saves and games are found. An unplugged library no longer hides the ones after it.
 - OneDrive: saves that Windows keeps in the cloud no longer count as links and are read.
 - Hollow Knight and Nine Sols work on a clean Windows PC. They needed a program that was not always there.
-- UNDERTALE from the native Linux version and saves on other drives are found.
+- Saves of the native Linux versions of UNDERTALE and Life is Strange 2 are found, and so are saves on other drives, Until Dawn in a moved Documents folder and REANIMAL in every folder it uses.
 - While Steam shows its launch screen, the card steps aside instead of drawing a second logo. A game that is not installed no longer asks you to open it and save.
 - A failed download is tried again within minutes instead of a week, and lowering the storage limit frees the space at once.
 - Switching the automatic music off no longer stops the background videos.
@@ -101,7 +103,7 @@ What each card shows is in the [table of games](docs/supported-games.md).
 ### For contributors
 
 - [AGENTS.md](AGENTS.md) describes a finished card, and `python tools/gate/check_cards.py <slug>` checks it: every counter, every name and the word for it in seven languages.
-- Tools that read the files of games: `tools/unreal_io.py`, `red_engine.py`, `sucker_punch.py`, `alchemy.py`, `lua_data.py`, `supergiant_tables.py`, `god_of_war_tables.py`. Where every table comes from is in [game text sources](docs/game-text-sources.md) and [NOTICE](NOTICE.md).
+- Tools that read the files of games: `tools/unreal_io.py`, `red_engine.py`, `sucker_punch.py`, `alchemy.py`, `lua_data.py`, `supergiant_tables.py`, `god_of_war_tables.py`, `steam_schema.py`. Where every table comes from is in [game text sources](docs/game-text-sources.md) and [NOTICE](NOTICE.md).
 - `tools/inspect_save.py` compares two saves and drafts a community definition, `tools/validate_community_reader.py` checks it, and there are [examples](examples/community_readers/). Formats: JSON, INI, XML, regular expressions, SQLite, GVAS and MessagePack. A definition can count entries, take the last one and read keys with dots.
 - A fact can name its own picture, and a row of pictures can stand without numbers. A new game no longer has to be entered in a list of allowed icons.
 - The website draws its cards with the code of the plugin: run `python tools/build_site_cards.py` after a change of the card.

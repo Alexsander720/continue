@@ -220,7 +220,8 @@ def _card(data: bytes, h: Dict[str, Any], path: Path) -> Dict[str, Any]:
         progress["objective_desc"] = goal
     return finish({"place": place, "chapter": quest, "objective": goal, "progress": progress, "facts": F.items,
                    "play_seconds": h["play_seconds"], "proven": proven, "unproven": [], "fact_sources": F.sources,
-                   "nonmonotonic": {"silver": "spent at the forge", "here": "another area has a list of its own"}}, path)
+                   "nonmonotonic": {"silver": "spent at the forge", "here": "another area has a list of its own"}}, path,
+                  extra=("found", "silver"))
 
 
 if __name__ == "__main__":

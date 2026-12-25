@@ -23,7 +23,7 @@ const LANGS = ["en", "uk", "ru"];
 // The demo in this order. "recording" is the author's own play, "trailer" a piece of the game's trailer, the rest have a picture.
 const DEMO = ["2322010", "2124490", "1091500", "2172010", "1145350", "2379780", "1903340", "367520", "2215430", "1092790", "2651280",
   "413150", "1809540", "1874000", "1145360", "588650", "1313140", "504230", "646570", "731490", "1426210", "2129530", "391540", "990080",
-  "532210", "2592160", "2947440", "524220", "424840", "1659420", "108710", "541570", "362680"];
+  "532210", "2592160", "2947440", "524220", "860510", "424840", "1659420", "108710", "541570", "362680"];
 const NO_COVER = ["4358690"];   // Steam has no upright cover for it
 const VIDEO = { 2322010: "recording", 2124490: "trailer", 2172010: "trailer", 1903340: "trailer", 367520: "trailer", 1092790: "trailer",
   2651280: "trailer", 1809540: "trailer", 646570: "trailer", 1426210: "trailer", 2129530: "trailer", 391540: "trailer", 990080: "trailer",
@@ -56,6 +56,8 @@ en: {
   "demo.pause": "Stop the video", "demo.play": "Play the video", "demo.expand": "Enlarge", "demo.close": "Close",
   "demo.previous": "Previous game", "demo.next": "Next game",
   "demo.note": "These cards are not mock-ups. The plugin itself read them from real saves, and the page draws them with the plugin's code.",
+  "set.h": "What the card shows", "set.few": "Brief", "set.main": "Essentials", "set.all": "Everything", "set.place": "Where you left off", "set.goal": "Objective",
+  "set.note": "Try it: switch a line off and the card above draws itself anew. The plugin has the same switches, for all games at once or for one game. Only the essentials are on at first.",
   "src.own": "My own save{date}.", "src.made": "A save made for the tests.", "src.by": "A save by {author}.",
   "bg.recording": "The background is my own gameplay, recorded by Steam.", "bg.trailer": "The background is a piece of the trailer.", "bg.art": "The background is artwork from Steam.",
   "card.kicker": "Where you left off", "card.play": "Play", "card.continue": "Continue", "card.played": "Played", "card.story": "Story", "card.full": "100%", "card.hours": "~{n} h",
@@ -117,6 +119,8 @@ uk: {
   "demo.pause": "Зупинити відео", "demo.play": "Увімкнути відео", "demo.expand": "Збільшити", "demo.close": "Закрити",
   "demo.previous": "Попередня гра", "demo.next": "Наступна гра",
   "demo.note": "Це не макети. Картки прочитав сам плагін зі справжніх збережень, і малює їх тут його ж код.",
+  "set.h": "Що показувати на картці", "set.few": "Коротко", "set.main": "Головне", "set.all": "Усе", "set.place": "Де ви зупинилися", "set.goal": "Мета",
+  "set.note": "Спробуй: вимкни рядок, і картка вгорі перемалюється. У плагіні такі самі перемикачі, для всіх ігор одразу або для однієї. Спочатку ввімкнено лише головне.",
   "src.own": "Моє власне збереження{date}.", "src.made": "Збереження, зроблене для перевірок.", "src.by": "Збереження гравця {author}.",
   "bg.recording": "На тлі мій геймплей, записаний Steam.", "bg.trailer": "На тлі шматок трейлера.", "bg.art": "На тлі картинка зі Steam.",
   "card.kicker": "Де ви зупинилися", "card.play": "Грати", "card.continue": "Продовжити", "card.played": "Зіграно", "card.story": "Сюжет", "card.full": "На 100%", "card.hours": "~{n} год",
@@ -178,6 +182,8 @@ ru: {
   "demo.pause": "Остановить видео", "demo.play": "Включить видео", "demo.expand": "Увеличить", "demo.close": "Закрыть",
   "demo.previous": "Предыдущая игра", "demo.next": "Следующая игра",
   "demo.note": "Это не макеты. Карточки прочитал сам плагин из настоящих сохранений, и рисует их здесь его же код.",
+  "set.h": "Что показывать на карточке", "set.few": "Коротко", "set.main": "Главное", "set.all": "Всё", "set.place": "Где вы остановились", "set.goal": "Цель",
+  "set.note": "Попробуй: выключи строку, и карточка выше перерисуется. В плагине такие же переключатели, для всех игр сразу или для одной. Сначала включено только главное.",
   "src.own": "Моё собственное сохранение{date}.", "src.made": "Сохранение, сделанное для проверок.", "src.by": "Сохранение игрока {author}.",
   "bg.recording": "На фоне мой геймплей, записанный Steam.", "bg.trailer": "На фоне кусок трейлера.", "bg.art": "На фоне картинка из Steam.",
   "card.kicker": "Где вы остановились", "card.play": "Играть", "card.continue": "Продолжить", "card.played": "Наиграно", "card.story": "Сюжет", "card.full": "На 100%", "card.hours": "~{n} ч",
@@ -235,7 +241,7 @@ ru: {
 const POINTS = {
 en: [
   ["What changed since last time", "The page sums up your last session: “+1 h 25 min · +2 achievements · Greenpath → City of Tears”."],
-  ["Only what you want to see", "Every field can be hidden or moved, for all games or for one."],
+  ["Only what you want to see", "At first the card holds the essentials. Choose brief, essentials or everything, or switch single lines on and off and change their order, for all games or for one."],
   ["In your language", "English, Ukrainian, Russian, German, Spanish, Brazilian Portuguese and Simplified Chinese, the same as your Steam. Places and quests are called as in the game; if the game has no text in your language, in English."],
   ["Music of the game", "The theme plays quietly on the page and stops when you start the game. Off until you turn it on."],
   ["Other shops and emulators", "Copies from Epic, GOG, Heroic and Lutris are read like those from Steam. RPCS3, shadPS4 and RetroAchievements show their trophies, other emulators the date of the last save."],
@@ -245,7 +251,7 @@ en: [
 ],
 uk: [
   ["Що змінилося з минулого разу", "Сторінка підсумовує останню сесію: «+1 год 25 хв · +2 досягнення · Greenpath → City of Tears»."],
-  ["Лише те, що хочеш бачити", "Кожне поле можна сховати чи пересунути, для всіх ігор або для однієї."],
+  ["Лише те, що хочеш бачити", "Спочатку на картці лише головне. Обери «Коротко», «Головне» чи «Усе» або вмикай, вимикай і пересувай окремі рядки, для всіх ігор або для однієї."],
   ["Твоєю мовою", "Українська, англійська, російська, німецька, іспанська, бразильська португальська та спрощена китайська, така сама, як у твоєму Steam. Місця й завдання названо як у грі; якщо в грі немає тексту твоєю мовою, то англійською."],
   ["Музика гри", "Тема тихо грає на сторінці й замовкає, коли запускаєш гру. Вимкнена, доки не ввімкнеш."],
   ["Інші магазини та емулятори", "Копії з Epic, GOG, Heroic і Lutris читаються так само, як зі Steam. RPCS3, shadPS4 і RetroAchievements показують трофеї, інші емулятори дату останнього збереження."],
@@ -255,7 +261,7 @@ uk: [
 ],
 ru: [
   ["Что изменилось с прошлого раза", "Страница подводит итог последней сессии: «+1 ч 25 мин · +2 достижения · Зеленая тропа → Город слез»."],
-  ["Только то, что хочешь видеть", "Любое поле можно спрятать или передвинуть, для всех игр или для одной."],
+  ["Только то, что хочешь видеть", "Сначала на карточке только главное. Выбери «Коротко», «Главное» или «Всё» либо включай, выключай и двигай отдельные строки, для всех игр или для одной."],
   ["На твоём языке", "Русский, английский, украинский, немецкий, испанский, бразильский португальский и упрощённый китайский, тот же, что в твоём Steam. Места и задания названы как в игре; если в игре нет текста на твоём языке, то по-английски."],
   ["Музыка игры", "Тема тихо играет на странице и замолкает, когда запускаешь игру. Выключена, пока не включишь."],
   ["Другие магазины и эмуляторы", "Копии из Epic, GOG, Heroic и Lutris читаются так же, как из Steam. RPCS3, shadPS4 и RetroAchievements показывают трофеи, остальные эмуляторы дату последнего сохранения."],
@@ -270,6 +276,7 @@ en: [
   "<b>Works with the Steam client of December 2026.</b> It broke version 0.1.7 completely.",
   "<b>Fourteen more games</b>, among them Cyberpunk 2077, Hades and Hades II, Balatro, Ghost of Tsushima, Stardew Valley, Celeste and SILENT HILL f.",
   "<b>Cards say what to do next.</b> The current quest and its objective stand in the words of the game itself, under them the counters “x of y” of that game.",
+  "<b>You decide how much it shows:</b> brief, the essentials or everything, and every line has its own switch.",
   "<b>Every game looks like itself:</b> its own icons and its own line beside the card.",
   "<b>The ordinary Steam window</b> on Windows has the card too.",
   "<b>Games from other shops and emulators</b>, and a list of games described by the community.",
@@ -278,6 +285,7 @@ uk: [
   "<b>Працює з грудневим клієнтом Steam 2026 року.</b> Версію 0.1.7 він повністю зламав.",
   "<b>Ще чотирнадцять ігор</b>, серед них Cyberpunk 2077, Hades і Hades II, Balatro, Ghost of Tsushima, Stardew Valley, Celeste і SILENT HILL f.",
   "<b>Картка каже, що робити далі.</b> Поточне завдання і його ціль написані словами самої гри, під ними її лічильники «скільки зі скількох».",
+  "<b>Скільки показувати, вирішуєш ти:</b> коротко, головне чи все, і в кожного рядка є власний перемикач.",
   "<b>Кожна гра схожа на себе:</b> власні значки і власна лінія поруч із карткою.",
   "<b>Звичайне вікно Steam</b> на Windows теж має картку.",
   "<b>Ігри з інших магазинів та емуляторів</b> і список ігор, описаних спільнотою.",
@@ -286,6 +294,7 @@ ru: [
   "<b>Работает с декабрьским клиентом Steam 2026 года.</b> Версию 0.1.7 он полностью сломал.",
   "<b>Ещё четырнадцать игр</b>, среди них Cyberpunk 2077, Hades и Hades II, Balatro, Ghost of Tsushima, Stardew Valley, Celeste и SILENT HILL f.",
   "<b>Карточка говорит, что делать дальше.</b> Текущее задание и его цель написаны словами самой игры, под ними её счётчики «сколько из скольких».",
+  "<b>Сколько показывать, решаешь ты:</b> коротко, главное или всё, и у каждой строки свой переключатель.",
   "<b>Каждая игра похожа на себя:</b> свои значки и своя линия рядом с карточкой.",
   "<b>Обычное окно Steam</b> на Windows тоже получило карточку.",
   "<b>Игры из других магазинов и эмуляторов</b> и список игр, описанных сообществом.",

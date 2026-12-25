@@ -116,7 +116,7 @@ def test_little_nightmares_handles_empty_cpl_and_preserves_absent_cpl(tmp_path):
     ok_card = little_nightmares.read(absent_cpl)
     assert isinstance(ok_card, dict)
     assert ok_card["place"] is None
-    assert [f["id"] for f in ok_card["facts"]] == ["nomes", "statues"]
+    assert ok_card["facts"] == [] and ok_card["progress"]["nomes"] == 0      # nothing found, nothing named
 
 
 def test_nine_sols_handles_unhashable_scene_and_teleport_keys(tmp_path):

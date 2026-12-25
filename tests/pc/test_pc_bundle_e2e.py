@@ -1071,12 +1071,12 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
     return {};
   };
   resetHooks();
-  renderTree(E.CardLayoutEditor, { appid: 367520, name: 'Hollow Knight', settings: { hide_duplicate_playtime: false, max_visible_facts: 0 }, update: async () => false, text: E.t });
+  renderTree(E.CardLayoutEditor, { appid: 367520, name: 'Hollow Knight', settings: {}, update: async () => false, text: E.t });
   await flush();
-  let clTree16 = renderTree(E.CardLayoutEditor, { appid: 367520, name: 'Hollow Knight', settings: { hide_duplicate_playtime: false, max_visible_facts: 0 }, update: async () => false, text: E.t });
-  const dupToggle = findAll(clTree16, n => n.type === sandbox.window.DFL.ToggleField && n.props?.label === E.t('hide_duplicate_playtime'))[0];
-  if (!dupToggle) throw new Error('CardLayoutEditor hide_duplicate_playtime toggle not found');
-  await dupToggle.props.onChange(true);
+  let clTree16 = renderTree(E.CardLayoutEditor, { appid: 367520, name: 'Hollow Knight', settings: {}, update: async () => false, text: E.t });
+  const levels16 = findAll(clTree16, n => n.type === sandbox.window.DFL.DropdownItem && n.props?.label === E.t('card_details'))[0];
+  if (!levels16) throw new Error('CardLayoutEditor has no choice of how much to show');
+  await levels16.props.onChange({ data: 'all' });
   await flush();
   E.sourceListeners.delete(clSrcSpy);
   if (clSrcCalls !== 0) throw new Error('CardLayoutEditor fired sourceListeners when update returned false');
@@ -1088,8 +1088,8 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   const pcCardSrcSpy = () => { pcCardSrcCalls++; };
   E.sourceListeners.add(pcCardSrcSpy);
   rpcHandler = (method, args) => {
-    if (method === 'get_settings') return { standalone: true, hide_duplicate_playtime: false, max_visible_facts: 0, sfw_mode: false, live_bg: 'always' };
-    if (method === 'set_setting') return { standalone: true, hide_duplicate_playtime: false, max_visible_facts: 0, write_error: 'PermissionError' };
+    if (method === 'get_settings') return { standalone: true, card_details: 'main', sfw_mode: false, live_bg: 'always' };
+    if (method === 'set_setting') return { standalone: true, card_details: 'main', write_error: 'PermissionError' };
     if (method === 'get_card_preferences') return { global: {}, game: {}, effective: {} };
     if (method === 'get_pc_media_status') return { music: {}, video: {}, runtime: {} };
     if (method === 'themes_list') return [];
@@ -1109,7 +1109,7 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   const button17 = label => findAll(psTree17, n => n.type === E.PcSettingsButton && (textOf(n) === label || String(n.props.label || '').startsWith(label)))[0];
   button17(E.psText('defaults')).props.onClick();
   psTree17 = renderTree(E.PcSettings, { closeModal: () => {}, initialSection: 'card' });
-  await button17(E.psText('hide_duplicate_playtime')).props.onClick();
+  await button17(E.psText('card_details_all')).props.onClick();
   await flush();
   psTree17 = renderTree(E.PcSettings, { closeModal: () => {}, initialSection: 'card' });
   if (!textOf(psTree17).includes(E.psText('error'))) throw new Error('PcSettings kept silent about a failed write');
@@ -1167,13 +1167,12 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
 
   // 18. Regression (VERIFY-R18 #2, #6, #7, #8):
   //     (a) CardLayoutEditor preserves label/value draft on failed set_card_layout & clears on success;
-  //         applyPreset & loadLayout reject {error:'sfw_hidden'} cleanly.
+  //         loadLayout rejects {error:'sfw_hidden'} cleanly.
   let failCardLayoutWrite = true;
   rpcHandler = (method, args) => {
     if (method === 'get_card_layout') return { hidden_facts: [], fact_order: [], sections: { place: true, objective: true, achievements: true, note: true, screenshot: true }, custom_facts: [] };
     if (method === 'get_card') return { available_facts: [] };
     if (method === 'set_card_layout') return failCardLayoutWrite ? { error: 'write_failed' } : { hidden_facts: [], fact_order: [], sections: { place: true, objective: true, achievements: true, note: true, screenshot: true }, custom_facts: args[1]?.custom_facts || [] };
-    if (method === 'apply_card_layout_preset') return { error: 'sfw_hidden' };
     return {};
   };
   resetHooks();
@@ -1194,14 +1193,6 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   }
   if (findAll(cl18, n => n.props?.role === 'alert').length === 0) {
     throw new Error('CardLayoutEditor did not render role="alert" on write failure');
-  }
-  // applyPreset error must not corrupt layout state
-  const cl18PresetBtn = findAll(cl18, n => n.type === sandbox.window.DFL.ButtonItem && textOf(n) === E.psText('card_preset_compact'))[0];
-  await cl18PresetBtn.props.onClick();
-  await flush();
-  cl18 = renderTree(E.CardLayoutEditor, { appid: 367520, name: 'Hollow Knight', settings: {}, update: async () => true, text: E.psText });
-  if (findAll(cl18, n => n.type === sandbox.window.DFL.TextField).length !== 2) {
-    throw new Error('CardLayoutEditor crashed or lost fields after applyPreset {error:"sfw_hidden"}');
   }
   // Now succeed -> draft clears cleanly
   failCardLayoutWrite = false;

@@ -134,7 +134,8 @@ def _card(player, path):
     if objective:
         progress["objective_desc"] = objective
     return finish({"place": place, "chapter": chapter, "objective": objective, "play_seconds": play, "progress": progress,
-                   "facts": facts.items, "fact_sources": facts.sources, "proven": proven, "unproven": []}, path)
+                   "facts": facts.items, "fact_sources": facts.sources, "proven": proven, "unproven": []}, path,
+                  extra=("masks", "soul_vessels", "powers"))
 
 
 def read(path_or_dir=None):

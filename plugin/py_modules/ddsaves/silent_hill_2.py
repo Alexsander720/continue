@@ -278,8 +278,8 @@ def read(path_or_dir=None) -> dict:
         },
     }
 
-    # Build Sally-Face / GoW compatible icon groups for Steam Deck & Hub
-    groups = []
+    # Rows of pictures, one under each heading
+    groups = {}
     med_people = []
     if health is not None:
         med_people.append({
@@ -307,11 +307,11 @@ def read(path_or_dir=None) -> dict:
             "icon_rel": _icon_rel("Syringe"),
         })
     if med_people:
-        groups.append({
+        groups["condition"] = {
             "kind": "fav",
             "label": ui("condition"),
             "people": med_people,
-        })
+        }
 
     arsenal_people = []
     for w in weapons_detail:
@@ -332,15 +332,15 @@ def read(path_or_dir=None) -> dict:
             "icon_rel": la["icon_rel"],
         })
     if arsenal_people:
-        groups.append({
+        groups["arsenal"] = {
             "kind": "fav",
             "label": ui("arsenal"),
             "people": arsenal_people,
-        })
+        }
 
     if pocket_items:
         shown_pocket = pocket_items[:5]
-        groups.append({
+        groups["pocket"] = {
             "kind": "items",
             "label": ui("in_pocket", n=len(pocket_items)),
             "people": [
@@ -351,7 +351,7 @@ def read(path_or_dir=None) -> dict:
                 }
                 for it in shown_pocket
             ],
-        })
+        }
 
     progress = {
         "health": health,
@@ -369,6 +369,7 @@ def read(path_or_dir=None) -> dict:
         "last_memo": last_memo,
         "photos_count": photos_count,
         "glimpses_count": glimpses_count,
+        "pocket_count": len(pocket_items) if s["items"] is not None else None,
         "maps_count": maps_count,
         "maps_by_building": maps_by_building,
         "location_tag": loc_tag,
@@ -380,13 +381,12 @@ def read(path_or_dir=None) -> dict:
         },
         "sh2_dossier": sh2_dossier,
     }
-    if groups:
-        progress["fact_rows"] = [{"id": "sh2_panel", "groups": groups}]
 
     F = Facts()
-    if groups:
-        F.items.append({"id": "sh2_panel", "groups": groups})
-        F.sources["sh2_panel"] = "health"
+    for field, source in (("condition", "health"), ("arsenal", "weapons"), ("pocket", "pocket_count")):
+        if field in groups:
+            F.items.append({"id": field, "groups": [groups[field]]})
+            F.sources[field] = source
     if photos_count > 0:
         F.sfact("photos_count", "camera", ui("strange_photos"), f"{photos_count} / 26")
     if glimpses_count > 0:
@@ -402,7 +402,7 @@ def read(path_or_dir=None) -> dict:
             "ammo_handgun", "ammo_shotgun", "ammo_rifle",
             "investigated", "kills_total", "weapons",
             "memos_count", "last_memo", "photos_count", "glimpses_count",
-            "maps_count", "maps_by_building", "play_seconds", "fact_rows", "sh2_dossier",
+            "maps_count", "maps_by_building", "play_seconds", "pocket_count", "sh2_dossier",
         )
         if progress.get(k) is not None
     ]
@@ -423,7 +423,7 @@ def read(path_or_dir=None) -> dict:
             k: "consumed or healed during play"
             for k in ("health", "healing_drinks", "healing_syringes", "ammo_handgun", "ammo_shotgun", "ammo_rifle", "maps_count")
         },
-    }, path)
+    }, path, extra=("glimpses_count", "memos_count", "kills_total"))
 
 
 if __name__ == "__main__":

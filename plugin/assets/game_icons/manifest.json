@@ -426,7 +426,7 @@
     "save_slot_type": "3280350/episode.png"
   },
   "362680": {
-    "purse": "362680/purse.png"
+    "achievements": "362680/achievements.png"
   },
   "367520": {
     "abilities": "367520/abilities.png",
@@ -484,7 +484,11 @@
     "achievements": "424840/achievements.png",
     "active_time": "424840/time.png",
     "chapter": "424840/chapter.png",
-    "dlc_items": "424840/dlc.png",
+    "deaths": "424840/deaths.png",
+    "flotsam": "424840/flotsam.png",
+    "here_flotsam": "424840/flotsam.png",
+    "here_nomes": "424840/nomes.png",
+    "here_statues": "424840/statues.png",
     "nomes": "424840/nomes.png",
     "save_time": "424840/time.png",
     "statues": "424840/statues.png"
@@ -602,9 +606,27 @@
     "stages": "731490/stages.png"
   },
   "860510": {
+    "MASK_FOOTBALL": "860510/MASK_FOOTBALL.png",
+    "MASK_MAILMAN": "860510/MASK_MAILMAN.png",
+    "MASK_MOKUJIN": "860510/MASK_MOKUJIN.png",
+    "MASK_NEWSBOY": "860510/MASK_NEWSBOY.png",
+    "MASK_NOME": "860510/MASK_NOME.png",
+    "MASK_PAPERBAG": "860510/MASK_PAPERBAG.png",
+    "MASK_RAINCAP": "860510/MASK_RAINCAP.png",
+    "MASK_SCOUT": "860510/MASK_SCOUT.png",
+    "MASK_STUFFEDTOY": "860510/MASK_STUFFEDTOY.png",
+    "MASK_THINMAN": "860510/MASK_THINMAN.png",
+    "MASK_TINCAN": "860510/MASK_TINCAN.png",
+    "MASK_WRAPPEDGAUZE": "860510/MASK_WRAPPEDGAUZE.png",
     "achievements": "860510/achievements.png",
     "active_time": "860510/time.png",
+    "broken": "860510/broken.png",
     "chapter": "860510/chapter.png",
+    "deaths": "860510/deaths.png",
+    "hand_held": "860510/hand_held.png",
+    "here_remains": "860510/remains.png",
+    "kills_total": "860510/kills_total.png",
+    "remains": "860510/remains.png",
     "save_time": "860510/time.png"
   },
   "990080": {

@@ -1,6 +1,6 @@
 # Evidence record: Fran Bow
 
-Status: **proven (chapter, its title, things in the purse)**. Steam build 11189293, Unity 2021.3.16f1.
+Status: **proven (chapter, its title, things in the purse; achievements by chapter from the game's own scenes)**. Steam build 11189293, Unity 2021.3.16f1.
 
 ## Format
 
@@ -43,10 +43,18 @@ Hashes are in `stages.json`; the files stay out of Git.
   title but no line for its number; the number is written like the game's other undivided ones ("Chapter 5:").
 - **Things.** The inventory manager gives id and name, the speech manager the translations. The game shows `altLabel` where
   it is set, and so does the table. 28 entries marked `dont translate!!!` are never given to the player and are left out.
+- **Pictures of the things.** Every entry of the inventory manager links to the texture the game draws in the purse; all 139
+  named things have one. `pictures.py` cuts off the empty border and makes them 64 pixels wide or high.
+- **Achievements by chapter.** One kind of action in the scenes, described there as "Triggers an achivement", unlocks an
+  achievement by its number in the list of `Assembly-CSharp.dll`. `tables.py` finds these actions in the files of all 145
+  scenes. Each of the 18 achievements is unlocked in the scenes of exactly one chapter, and the generator stops if that
+  ever changes; Chapter 2: Part I has none. The names stand in the same list, in English only, and are the ones Steam shows.
 - **English** is the column the game uses for players who choose English, not the source text of the lines.
 - **Newest first** is safe: the game appends a thing to the end of the list when Fran picks it up (stages 2 and 3).
 
 ## Not shown
+
+Which achievements are unlocked is not in the save, so the reader only names them; the page asks Steam.
 
 Coins, Mr. Midnight, seasons and flags of single puzzles are in the save too, but their meaning was not checked against the
 screen, so they are not decoded into the card.

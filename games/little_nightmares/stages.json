@@ -1,0 +1,33 @@
+{
+  "appid": 424840,
+  "stages": [
+    {
+      "path": "stages/stage_01_the_depths",
+      "sha256": {
+        "1638_SaveSlot2_meta.sav": "71b852cd510637d963760457b5069d8b388b4b612d94d9bbaade48335d9d2dbe"
+      }
+    },
+    {
+      "path": "stages/stage_02_the_residence",
+      "sha256": {
+        "1638_SaveSlot2_meta.sav": "e2dc056e65322c56b6e3e228a131cc996063b752fa8482623b83d30bf85de5d6"
+      }
+    }
+  ],
+  "proven_by_code": {
+    "nomes": "C holds the UniqueName of every thing that was collected; CollectiblesList puts 13 of them into the group Nome. Both stages have all, the cross check has one",
+    "statues": "the same list, 10 things in the group Statue; both stages have all, the cross check has two",
+    "here_nomes": "the things of the list whose Level is the chapter named by CPL; only the cross check stands in a chapter with Nomes",
+    "here_statues": "the same for the group Statue",
+    "here_flotsam": "the same for the groups DLC1 to DLC3; both stages have found every bottle of their chapter"
+  },
+  "cross_checks": [
+    {
+      "path": "stages/crosscheck_prison",
+      "sha256": {
+        "1638_SaveSlot1_meta.sav": "4af146d3ac4fcde5abcbd663cd2bb264f4ffb803631f9cf35f1f5446545afbad"
+      },
+      "note": "the first chapter, another slot: 1 of 3 Nomes and both statues of the Prison"
+    }
+  ]
+}

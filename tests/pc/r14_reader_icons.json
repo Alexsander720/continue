@@ -44,7 +44,7 @@
   },
   "367520": {
     "slug": "hollow_knight",
-    "reader_sha256": "f332c62b865f1f7b1b5e552d9c6bd151f12b70a4b4802fdd038925635981d1e2",
+    "reader_sha256": "219778cb5cedd5dcfc3cb68397e06d90db0aa4455dd36ccfcaeda05a2d69b000",
     "facts": [
       {
         "id": "completion",
@@ -152,7 +152,7 @@
   },
   "391540": {
     "slug": "undertale",
-    "reader_sha256": "1776c3bd0f1463f5bc398cbbd7659380fa1b0d610a380f4211a50042df2e7243",
+    "reader_sha256": "c829f6820f90c562a8f0c52111aa9d791b5cbeaccbf069f04f06bc58cadb27e1",
     "facts": [
       {
         "id": "lv",
@@ -195,22 +195,63 @@
   },
   "424840": {
     "slug": "little_nightmares",
-    "reader_sha256": "419821498415cd371bc4e4edb827601d2b548da1a59544f3e0ab391a9cd70757",
+    "reader_sha256": "a70428e55df7a8cfb424a465b63b5d44f160aab6a79926ca16292811757e436f",
     "facts": [
       {
-        "id": "nomes",
-        "label": "Nomes",
-        "icon": "smile"
+        "id": "here",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "In this chapter",
+            "people": [
+              {
+                "key": "here_nomes",
+                "name": "Hugged Nomes"
+              },
+              {
+                "key": "here_statues",
+                "name": "Smashed Statues"
+              },
+              {
+                "key": "here_flotsam",
+                "name": "Recovered Flotsam"
+              }
+            ]
+          }
+        ]
       },
       {
-        "id": "statues",
-        "label": "Statues",
-        "icon": "gem"
+        "id": "collected",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Collectibles",
+            "people": [
+              {
+                "key": "nomes",
+                "name": "Hugged Nomes"
+              },
+              {
+                "key": "statues",
+                "name": "Smashed Statues"
+              },
+              {
+                "key": "flotsam",
+                "name": "Recovered Flotsam"
+              }
+            ]
+          }
+        ]
       },
       {
-        "id": "dlc_items",
-        "label": "DLC items",
-        "icon": "star"
+        "id": "deaths",
+        "label": "Deaths",
+        "icon": "skull"
+      },
+      {
+        "id": "save_time",
+        "label": "In this save",
+        "icon": "clock"
       }
     ],
     "stages": 24,
@@ -218,7 +259,7 @@
   },
   "524220": {
     "slug": "nier_automata",
-    "reader_sha256": "578f47b9ca40d325e8d4f151c559897b5c7ec16b7e402cbe016166316a41e6b2",
+    "reader_sha256": "59358282e3dfe20022639374f43d09025f9f99286ed5d871e873087f769bf63a",
     "facts": [
       {
         "id": "player_level",
@@ -261,7 +302,7 @@
   },
   "532210": {
     "slug": "life_is_strange_2",
-    "reader_sha256": "cf5113d9eef543b90c33b1f474a0c1c1f1afa0ab6dfe34ae1ffa5106d549e582",
+    "reader_sha256": "7090c1b207b62152d1149bd865e2701fe458b57de40983dc9ea8245585c4ee31",
     "facts": [
       {
         "id": "episode",
@@ -294,7 +335,7 @@
   },
   "646570": {
     "slug": "slay_the_spire",
-    "reader_sha256": "bc23cace110d7fb9cee594575313c8e447d35fb282dbffcfb0da0e1c8de2c06d",
+    "reader_sha256": "9220b65cb97edd2b4eccc4f1707387697d6c32f8e2d8530a6041ce97c432d066",
     "facts": [
       {
         "id": "room",
@@ -378,12 +419,93 @@
   },
   "860510": {
     "slug": "little_nightmares_2",
-    "reader_sha256": "9d7f54749edc63b719d50e1c661e34dfc59e77c35683c03aa493e44bd77cd2ca",
+    "reader_sha256": "fe86dfa0f291c5b63436838a9514ffea7dc19865dc79963b6cdda662b134cad8",
     "facts": [
+      {
+        "id": "remains",
+        "label": "Remains",
+        "icon": "eye"
+      },
+      {
+        "id": "hats",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Hats · 9/9",
+            "people": [
+              {
+                "key": "MASK_SCOUT",
+                "name": "Raccoon cap"
+              },
+              {
+                "key": "MASK_NOME",
+                "name": "Nome's hat"
+              },
+              {
+                "key": "MASK_RAINCAP",
+                "name": "Rain hat"
+              },
+              {
+                "key": "MASK_FOOTBALL",
+                "name": "Soccer ball"
+              },
+              {
+                "key": "MASK_TINCAN",
+                "name": "Tin can"
+              },
+              {
+                "key": "MASK_STUFFEDTOY",
+                "name": "Stuffed toy"
+              },
+              {
+                "key": "MASK_MAILMAN",
+                "name": "Postman's cap"
+              },
+              {
+                "key": "MASK_NEWSBOY",
+                "name": "Newsboy cap"
+              },
+              {
+                "key": "MASK_THINMAN",
+                "name": "Thin Man's hat"
+              },
+              {
+                "key": "MASK_WRAPPEDGAUZE",
+                "name": "Bandages"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "hand_held",
+        "label": "Hand in hand",
+        "icon": "heart"
+      },
+      {
+        "id": "deaths",
+        "label": "Deaths",
+        "icon": "skull"
+      },
+      {
+        "id": "kills_total",
+        "label": "Enemies killed",
+        "icon": "sword"
+      },
+      {
+        "id": "broken",
+        "label": "Things broken",
+        "icon": "puzzle"
+      },
       {
         "id": "save_time",
         "label": "In this save",
         "icon": "clock"
+      },
+      {
+        "id": "here_remains",
+        "label": "Remains here",
+        "icon": "eye"
       }
     ],
     "stages": 13,
@@ -391,7 +513,7 @@
   },
   "990080": {
     "slug": "hogwarts_legacy",
-    "reader_sha256": "ba4adff5769b1721dc53c170ecca744d3548f98b9d8ff90fd2c1bc293c2f4b2e",
+    "reader_sha256": "6988182e26504af396323f8d79fd298f9dc44bc6bc290f9fed18ffc321512ad1",
     "facts": [
       {
         "id": "level",
@@ -429,7 +551,7 @@
   },
   "1092790": {
     "slug": "inscryption",
-    "reader_sha256": "5cd828b4b8c012e546ce65961d6ed7ae9405ef2bb63bd8c09980ca10a8e36ce3",
+    "reader_sha256": "3aef5722b702fd15f1ea5f3e846d79f3a710df7cb4a22c1d0f031056e86b3e5b",
     "facts": [
       {
         "id": "deck",
@@ -513,7 +635,7 @@
   },
   "1809540": {
     "slug": "nine_sols",
-    "reader_sha256": "e7af208d8f76d8de432502a554f73bafc0b18aa7b966ac67ac146e2eca14a26c",
+    "reader_sha256": "fbe1ddc8ba16e99c4c0caa2110fcf336f373ffaeb190f168bc69b073f2d2b95c",
     "facts": [
       {
         "id": "yi_level",
@@ -604,7 +726,7 @@
   },
   "1874000": {
     "slug": "life_is_strange_double_exposure",
-    "reader_sha256": "5fd1c7f1ad6f43664088f5aa397d95acaff6825161f34c55048403a8caf575e3",
+    "reader_sha256": "2c24c226575a4350450b157962f1ebe0dd11ad4673d19f1ff7d6c414144877bc",
     "facts": [
       {
         "id": "story",
@@ -668,7 +790,7 @@
   },
   "1903340": {
     "slug": "expedition_33",
-    "reader_sha256": "3b4f19df860d64e8b28e8fc2e403c23c9c0cb241b91d84c0787e0123c0a1c851",
+    "reader_sha256": "4d9b71a62be67a888dac0cd268b0e4cc07d9f94936cf2478791b45b3fe0adf5a",
     "facts": [
       {
         "id": "levels",
@@ -834,10 +956,10 @@
   },
   "2124490": {
     "slug": "silent_hill_2",
-    "reader_sha256": "c183332cffd1079bf3d218114079424dfb4365226bbadf9c0cf1d102be6fbb45",
+    "reader_sha256": "f98afab73f64f28bafd133bb82acb56d43a0ab457842843b3374c3b162ca3a75",
     "facts": [
       {
-        "id": "sh2_panel",
+        "id": "condition",
         "groups": [
           {
             "kind": "fav",
@@ -859,7 +981,12 @@
                 "icon_rel": "ddsaves/data/silent_hill_2_icons/SyringeConsumable_Inv_TB.png"
               }
             ]
-          },
+          }
+        ]
+      },
+      {
+        "id": "arsenal",
+        "groups": [
           {
             "kind": "fav",
             "label": "Arsenal",
@@ -905,7 +1032,12 @@
                 "icon_rel": "ddsaves/data/silent_hill_2_icons/HandgunAmmo_Inv_TB.png"
               }
             ]
-          },
+          }
+        ]
+      },
+      {
+        "id": "pocket",
+        "groups": [
           {
             "kind": "items",
             "label": "In pocket · 3",
@@ -1053,7 +1185,7 @@
   },
   "2129530": {
     "slug": "reanimal",
-    "reader_sha256": "9a7c3fb98545c8e0f164319452f4c1aefcad08470df70bfa287b6002b2efe301",
+    "reader_sha256": "89bc056a25050004f2e307a2c3eea2771606fb1f8a0b731474a3eca88abd99f4",
     "facts": [
       {
         "id": "chapter_num",
@@ -1085,23 +1217,64 @@
     "positive": 19
   },
   "2149010": {
-    "slug": "little_nightmares",
-    "reader_sha256": "419821498415cd371bc4e4edb827601d2b548da1a59544f3e0ab391a9cd70757",
+    "slug": "little_nightmares_enhanced",
+    "reader_sha256": "5bd43ecb9637d6a7bffa0fd9efe21add9575be4d08e1734920666bd5a7f52280",
     "facts": [
       {
-        "id": "nomes",
-        "label": "Nomes",
-        "icon": "smile"
+        "id": "here",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "In this chapter",
+            "people": [
+              {
+                "key": "here_nomes",
+                "name": "Hugged Nomes"
+              },
+              {
+                "key": "here_statues",
+                "name": "Smashed Statues"
+              },
+              {
+                "key": "here_flotsam",
+                "name": "Recovered Flotsam"
+              }
+            ]
+          }
+        ]
       },
       {
-        "id": "statues",
-        "label": "Statues",
-        "icon": "gem"
+        "id": "collected",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Collectibles",
+            "people": [
+              {
+                "key": "nomes",
+                "name": "Hugged Nomes"
+              },
+              {
+                "key": "statues",
+                "name": "Smashed Statues"
+              },
+              {
+                "key": "flotsam",
+                "name": "Recovered Flotsam"
+              }
+            ]
+          }
+        ]
       },
       {
-        "id": "dlc_items",
-        "label": "DLC items",
-        "icon": "star"
+        "id": "deaths",
+        "label": "Deaths",
+        "icon": "skull"
+      },
+      {
+        "id": "save_time",
+        "label": "In this save",
+        "icon": "clock"
       }
     ],
     "stages": 24,
@@ -1109,7 +1282,7 @@
   },
   "2172010": {
     "slug": "until_dawn",
-    "reader_sha256": "d3a2bbe349fcdbdd3b765c35fbd79a9ef4403b4fd34af2685198d5d84c09fc00",
+    "reader_sha256": "91ef0ef5586a2e072142bd4640e3a6c3acd520861407a984970c8ca099ca0715",
     "facts": [
       {
         "id": "totems",
@@ -1171,7 +1344,7 @@
   },
   "2322010": {
     "slug": "god_of_war_ragnarok",
-    "reader_sha256": "843c285672f733b4f9bbd313bfc499aa39c66e6bded1863710e5d46d4dacb652",
+    "reader_sha256": "4f6727ef68d1e6f9cd7df2e0e68efe03eeb7658d4d371e062d570e5990dd07cd",
     "facts": [
       {
         "id": "here",
@@ -1369,7 +1542,7 @@
   },
   "2651280": {
     "slug": "spider_man_2",
-    "reader_sha256": "e0e914768027ea8cabbda71369a473822baea5192aa923f2d9f1256015f5ae87",
+    "reader_sha256": "f620a296c8e121a79641e4e418687919eeecba0ebe39a588a9c4084c5d53e947",
     "facts": [
       {
         "id": "game_percent",
@@ -1559,7 +1732,7 @@
   },
   "1091500": {
     "slug": "cyberpunk2077",
-    "reader_sha256": "ec3bf6abc4cbb9f6d733e6d62ac843d323c84ca4ef1f890c0a7be5529f4bcc9f",
+    "reader_sha256": "19164d39ed8b5a8cf358395f274cb490396efe14c8cd526bc7990e9639e92c80",
     "facts": [
       {
         "id": "level",
@@ -1692,7 +1865,7 @@
   },
   "1145360": {
     "slug": "hades",
-    "reader_sha256": "a414c241fa1fc43b9ba6c02e8b83f8b1fd6ffde2ee5f1c5e39f6da17bfc560d9",
+    "reader_sha256": "3e77beee9cc526cac905aa285d553e81d03393cd8cde6c3b4da34e3aafefee4c",
     "facts": [
       {
         "id": "run_weapon",
@@ -1803,7 +1976,7 @@
   },
   "413150": {
     "slug": "stardew_valley",
-    "reader_sha256": "1a65dd5ead343d56d0b40b3600c564d3d5a46bbe8b8dea5041b0cdab0abfac1f",
+    "reader_sha256": "e486e2068ae87a513adb11fa107474d2c49039e6b618e35fbd778dc9bcef4389",
     "facts": [
       {
         "id": "gold",
@@ -1905,7 +2078,7 @@
   },
   "588650": {
     "slug": "dead_cells",
-    "reader_sha256": "26d45c9556ddc96d02fcf850645c05e0130fc0009237db0a766224c9236a1192",
+    "reader_sha256": "a59bcad463ee28da685b0de51f25d931bd38e6057b7c9ab8c14fd08c955ac946",
     "facts": [
       {
         "id": "runs",
@@ -1982,7 +2155,7 @@
   },
   "1145350": {
     "slug": "hades2",
-    "reader_sha256": "0f5006ddfd7147e8ba46bd1feebffdd50548d2848075d14b1943f2737fab00a1",
+    "reader_sha256": "ea4798a504fa92f3ce4a845ccb413bbdb0981ebcc092ebcdc7f051150a2c734d",
     "facts": [
       {
         "id": "run_weapon",
@@ -2009,14 +2182,6 @@
                 "name": "Arcana"
               },
               {
-                "key": "grasp",
-                "name": "Grasp of the Arcana"
-              },
-              {
-                "key": "arms",
-                "name": "Nocturnal Arms"
-              },
-              {
                 "key": "keepsakes",
                 "name": "Keepsakes"
               },
@@ -2025,16 +2190,35 @@
                 "name": "Book of Shadows"
               },
               {
-                "key": "fish",
-                "name": "Fished Findings"
-              },
-              {
                 "key": "aspects",
                 "name": "Alternate Aspects"
               },
               {
                 "key": "familiars",
                 "name": "Familiars"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "more",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "More",
+            "people": [
+              {
+                "key": "grasp",
+                "name": "Grasp of the Arcana"
+              },
+              {
+                "key": "arms",
+                "name": "Nocturnal Arms"
+              },
+              {
+                "key": "fish",
+                "name": "Fished Findings"
               },
               {
                 "key": "trials",
@@ -2156,7 +2340,7 @@
   },
   "2379780": {
     "slug": "balatro",
-    "reader_sha256": "766067b176c061a87a07ac45ba39778e8227e25800cca35a0a653206be01d466",
+    "reader_sha256": "4a56c26f27da7fcdb514f75423d78be20707e0818d17c06cf25ef5495631d8a6",
     "facts": [
       {
         "id": "deck",
@@ -2236,7 +2420,7 @@
   },
   "2215430": {
     "slug": "ghost_of_tsushima",
-    "reader_sha256": "1055819b860d95d3842f6d48e87964ac8b31cd31a40b650c229dd8075d5d9576",
+    "reader_sha256": "b882e4815a0651a45bd45d85d4a12f40a745f2002fe21464861233c80198115a",
     "facts": [
       {
         "id": "legend",
@@ -2464,7 +2648,7 @@
   },
   "2947440": {
     "slug": "silent_hill_f",
-    "reader_sha256": "d4065babbefc47c34813cfb396a9529f34e00fbd2ed7680800862ccc71d5513f",
+    "reader_sha256": "8909c3687117b8887ef5da2355ac0a32985713427ba37bb0f3cbe9963512ef8c",
     "facts": [
       {
         "id": "story_chapter",
@@ -2497,7 +2681,7 @@
   },
   "731490": {
     "slug": "crash_bandicoot",
-    "reader_sha256": "2cce455b7eb0324c172acdd190f89c945ada7b10d01abcbb1eebc03f05cb1671",
+    "reader_sha256": "364d1619e27020e5c4b11563098954dc0e74e343298a504cf63a7b0e35a39e6a",
     "facts": [
       {
         "id": "completion",
@@ -2681,20 +2865,220 @@
   },
   "362680": {
     "slug": "fran_bow",
-    "reader_sha256": "1e73a96fecec90fe3ce8568afa5011f56c6219bc5bc06d461c870c8a36392fa6",
+    "reader_sha256": "2bba09dba2d9064dd8901bd53815b69f6dffb1b6215c762cddb85d30301fc630",
     "facts": [
       {
+        "id": "chapter_achievements",
+        "groups": [
+          {
+            "kind": "ach",
+            "label": "Achievements of the chapter",
+            "people": [
+              {
+                "key": "ACH_DRUGGER",
+                "name": "Sleepy Princess",
+                "ach_key": "ACH_DRUGGER"
+              },
+              {
+                "key": "ACH_MINI1",
+                "name": "I found my way out",
+                "ach_key": "ACH_MINI1"
+              },
+              {
+                "key": "ACH_CANDY",
+                "name": "It tasted fabulous!",
+                "ach_key": "ACH_CANDY"
+              },
+              {
+                "key": "ACH_BURNER",
+                "name": "I burn you!",
+                "ach_key": "ACH_BURNER"
+              },
+              {
+                "key": "ACH_DOLL",
+                "name": "Hello dolly!",
+                "ach_key": "ACH_DOLL"
+              },
+              {
+                "key": "ACH_BALOOBOBI",
+                "name": "Find Mr. Midnight!",
+                "ach_key": "ACH_BALOOBOBI"
+              },
+              {
+                "key": "ACH_MINI2",
+                "name": "Toad on board!",
+                "ach_key": "ACH_MINI2"
+              },
+              {
+                "key": "ACH_PLAYER",
+                "name": "Faster than a snail!",
+                "ach_key": "ACH_PLAYER"
+              },
+              {
+                "key": "ACH_LOVE",
+                "name": "Dr. Love",
+                "ach_key": "ACH_LOVE"
+              },
+              {
+                "key": "ACH_RETURNER",
+                "name": "The kind thief",
+                "ach_key": "ACH_RETURNER"
+              },
+              {
+                "key": "ACH_MINI3",
+                "name": "A troll... RUN!",
+                "ach_key": "ACH_MINI3"
+              },
+              {
+                "key": "ACH_BLUESCREEN",
+                "name": "Oops! You crashed the game",
+                "ach_key": "ACH_BLUESCREEN"
+              },
+              {
+                "key": "ACH_CHECKER",
+                "name": "Check!",
+                "ach_key": "ACH_CHECKER"
+              },
+              {
+                "key": "ACH_WUNNY",
+                "name": "Feeding the robot rabbit",
+                "ach_key": "ACH_WUNNY"
+              },
+              {
+                "key": "ACH_MEMORIAL",
+                "name": "Memorial",
+                "ach_key": "ACH_MEMORIAL"
+              },
+              {
+                "key": "ACH_ELECTRO",
+                "name": "This is Electroman!",
+                "ach_key": "ACH_ELECTRO"
+              },
+              {
+                "key": "ACH_SECRET",
+                "name": "The old story",
+                "ach_key": "ACH_SECRET"
+              },
+              {
+                "key": "ACH_GAME",
+                "name": "The end",
+                "ach_key": "ACH_GAME"
+              }
+            ]
+          }
+        ]
+      },
+      {
         "id": "purse",
-        "label": "In the purse",
-        "icon": "purse"
+        "groups": [
+          {
+            "kind": "items",
+            "label": "In the purse · 1",
+            "people": [
+              {
+                "key": "item:4",
+                "name": "golden hook",
+                "icon_rel": "ddsaves/data/fran_bow_icons/item_4.png"
+              },
+              {
+                "key": "item:7",
+                "name": "green crayon",
+                "icon_rel": "ddsaves/data/fran_bow_icons/item_7.png"
+              }
+            ]
+          },
+          {
+            "kind": "items",
+            "label": "In the purse · 2",
+            "people": [
+              {
+                "key": "item:10",
+                "name": "cinnamon bun",
+                "icon_rel": "ddsaves/data/fran_bow_icons/item_10.png"
+              },
+              {
+                "key": "item:4",
+                "name": "golden hook",
+                "icon_rel": "ddsaves/data/fran_bow_icons/item_4.png"
+              }
+            ]
+          },
+          {
+            "kind": "items",
+            "label": "In the purse · 5",
+            "people": [
+              {
+                "key": "item:30",
+                "name": "bloody knife",
+                "icon_rel": "ddsaves/data/fran_bow_icons/item_30.png"
+              },
+              {
+                "key": "item:66",
+                "name": "worn ticket",
+                "icon_rel": "ddsaves/data/fran_bow_icons/item_66.png"
+              },
+              {
+                "key": "item:65",
+                "name": "the book",
+                "icon_rel": "ddsaves/data/fran_bow_icons/item_65.png"
+              },
+              {
+                "key": "item:7",
+                "name": "green crayon",
+                "icon_rel": "ddsaves/data/fran_bow_icons/item_7.png"
+              },
+              {
+                "key": "item:49",
+                "name": "matches",
+                "icon_rel": "ddsaves/data/fran_bow_icons/item_49.png"
+              }
+            ]
+          },
+          {
+            "kind": "items",
+            "label": "In the purse · 6",
+            "people": [
+              {
+                "key": "item:96",
+                "name": "Palontras's box",
+                "icon_rel": "ddsaves/data/fran_bow_icons/item_96.png"
+              },
+              {
+                "key": "item:65",
+                "name": "the book",
+                "icon_rel": "ddsaves/data/fran_bow_icons/item_65.png"
+              },
+              {
+                "key": "item:30",
+                "name": "bloody knife",
+                "icon_rel": "ddsaves/data/fran_bow_icons/item_30.png"
+              },
+              {
+                "key": "item:7",
+                "name": "green crayon",
+                "icon_rel": "ddsaves/data/fran_bow_icons/item_7.png"
+              },
+              {
+                "key": "item:49",
+                "name": "matches",
+                "icon_rel": "ddsaves/data/fran_bow_icons/item_49.png"
+              },
+              {
+                "key": "item:6",
+                "name": "Bow family picture",
+                "icon_rel": "ddsaves/data/fran_bow_icons/item_6.png"
+              }
+            ]
+          }
+        ]
       }
     ],
     "stages": 9,
-    "positive": 7
+    "positive": 9
   },
   "541570": {
     "slug": "sally_face",
-    "reader_sha256": "26e5283910803f3420ab0d9cd19f3844a524ecab216279fdcbf4e501d61a1adf",
+    "reader_sha256": "cf273dc1ecb9882a3585d8507859cdeb48f775409249a85b92bc4aa23af0fce8",
     "facts": [
       {
         "id": "achievements",
@@ -2702,7 +3086,7 @@
         "icon": "trophy"
       },
       {
-        "id": "sf_panel",
+        "id": "episode_left",
         "groups": [
           {
             "kind": "ach",

@@ -172,6 +172,6 @@ def read(path_or_dir=None) -> dict:
             "play_seconds": progress["play_seconds"], "facts": F.items, "proven": proven, "unproven": [],
             "fact_sources": F.sources,
             "nonmonotonic": {"gold": "money in the pocket now: it is earned and spent"},
-        }, path)
+        }, path, extra=("collections",))
     except _BROKEN:
         return empty("stardew_valley: the save could not be read")

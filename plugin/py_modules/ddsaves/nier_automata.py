@@ -190,4 +190,4 @@ def _read(path_or_dir=None) -> dict:
         "play_time_seconds": play_time_seconds,
     }
 
-    return finish(out, target)
+    return finish(out, target, extra=("weapons_owned", "gold"))

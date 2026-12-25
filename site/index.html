@@ -75,7 +75,7 @@
           <div class="gh-panel" id="panel">
             <div class="gh-rule" id="rule" aria-hidden="true"><img class="gh-rail" id="rail" alt=""></div>
             <img class="gh-logo" id="logo" alt="">
-            <div class="gh-kicker" data-i18n="card.kicker"></div>
+            <div class="gh-kicker" id="kicker" data-i18n="card.kicker"></div>
             <div class="gh-title" id="title"></div>
             <div class="gh-sub" id="sub"></div>
             <div class="gh-detail" id="detail"></div>
@@ -98,6 +98,11 @@
   </div>
   </div>
 
+  <div class="covers-row">
+    <button class="arrow" data-step="-1" data-i18n-aria="demo.previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 8 12l6.5 7"/></svg></button>
+    <div class="covers" id="covers"></div>
+    <button class="arrow" data-step="1" data-i18n-aria="demo.next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5 16 12l-6.5 7"/></svg></button>
+  </div>
   <div class="demo-bar">
     <div class="seg" role="group" data-i18n-aria="demo.device">
       <button data-device="deck">Steam Deck</button><button data-device="pc">Big Picture</button>
@@ -108,11 +113,15 @@
     <button class="btn small" id="pause" aria-pressed="false"></button>
     <button class="btn small" id="expand" data-i18n="demo.expand"></button>
   </div>
-
-  <div class="covers-row">
-    <button class="arrow" data-step="-1" data-i18n-aria="demo.previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 8 12l6.5 7"/></svg></button>
-    <div class="covers" id="covers"></div>
-    <button class="arrow" data-step="1" data-i18n-aria="demo.next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5 16 12l-6.5 7"/></svg></button>
+  <div class="fields">
+    <div class="fields-head">
+      <h3 data-i18n="set.h"></h3>
+      <div class="seg" role="group" data-i18n-aria="set.h">
+        <button data-level="few" data-i18n="set.few"></button><button data-level="main" data-i18n="set.main"></button><button data-level="all" data-i18n="set.all"></button>
+      </div>
+    </div>
+    <div class="switches" id="switches"></div>
+    <p data-i18n="set.note"></p>
   </div>
   <p class="source" aria-live="polite"><strong id="gameName"></strong> <span id="source"></span></p>
   <p class="source dim" data-i18n="demo.note"></p>

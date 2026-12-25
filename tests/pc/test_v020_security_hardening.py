@@ -58,6 +58,7 @@ READERS = {
     "life_is_strange_double_exposure": "SaveSlot_0_header.sav",
     "little_nightmares": "SaveSlot0_meta.sav",
     "little_nightmares_2": "ProgressionMetaData_0.sav",
+    "little_nightmares_enhanced": "SaveSlot0_meta.sav",
     "nier_automata": "SlotData_0.dat",
     "nine_sols": "flags.sav",
     "reanimal": "UserMetaData.sav",

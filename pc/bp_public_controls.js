@@ -603,17 +603,41 @@ useStandaloneMusic = function(appid, settings, media) {
 function cardLineNames() {
   const frame = t('save_frame');
   return {place:t('card_layout_place'), chapter:t('card_line_chapter'), objective:t('card_layout_objective'),
-    shot:frame.charAt(0).toLocaleUpperCase() + frame.slice(1), achievements:t('card_layout_achievements'), time:t('card_line_time')};
+    shot:frame.charAt(0).toLocaleUpperCase() + frame.slice(1)};
+}
+// The two quick menus and the settings switch the fields of a save in one place: the game's card_layout.json.
+const cardDetailChoices = () => [['few',t('card_details_few')],['main',t('card_details_main')],['all',t('card_details_all')]];
+function cardFieldRows(card) {   // what is off for all games has no switch in the menu of one
+  const all = card?.display || {}, gone = all.hidden_fact_ids || [];
+  return all.facts === false ? [] : (card?.available_facts || []).filter(f => !(f.people && all.characters === false))
+    .map(f => ({id:f.id, on:!f.hidden && !gone.includes(f.id), label:f.value ? f.label + ': ' + f.value : f.label}));
+}
+let cardFieldChanges = Promise.resolve();
+function changeCardFields(...change) {   // one after another: each starts from the layout the one before it has left
+  const done = cardFieldChanges.then(() => changeCardField(...change));
+  cardFieldChanges = done.catch(() => {});
+  return done;
+}
+async function changeCardField(appid, action, id, value) {
+  const layout = await call('get_card_layout', appid);
+  if (!layout?.sections) throw new Error(layout?.error || 'unavailable');
+  const saved = await call('set_card_layout', appid, cardLayoutChange(layout, action, id, value));
+  if (!saved?.sections) throw new Error(saved?.error || 'write_failed');
+  if (action === 'toggle' && value) {   // hidden in an older version, which kept its own list
+    const gone = (await call('get_card_preferences', appid))?.effective?.hidden_fact_ids || [];
+    if (gone.includes(id)) await call('set_card_preference', appid, 'hidden_fact_ids', gone.filter(x => x !== id));
+  }
+  sourceListeners.forEach(f => f(appid));
 }
 // Desktop Steam interface strings; part of the bundle I18N tables.
 if (typeof I18N !== "undefined") {
-  Object.assign(I18N["en"] ||= {}, {"card_line_chapter": "Chapter or quest", "card_line_time": "Time from the save"});
-  Object.assign(I18N["ru"] ||= {}, {"card_line_chapter": "Глава или задание", "card_line_time": "Время из сохранения"});
-  Object.assign(I18N["uk"] ||= {}, {"card_line_chapter": "Розділ або завдання", "card_line_time": "Час зі збереження"});
-  Object.assign(I18N["de"] ||= {}, {"card_line_chapter": "Kapitel oder Quest", "card_line_time": "Zeit im Spielstand"});
-  Object.assign(I18N["es"] ||= {}, {"card_line_chapter": "Capítulo o misión", "card_line_time": "Tiempo de la partida"});
-  Object.assign(I18N["pt-br"] ||= {}, {"card_line_chapter": "Capítulo ou missão", "card_line_time": "Tempo do save"});
-  Object.assign(I18N["zh-cn"] ||= {}, {"card_line_chapter": "章节或任务", "card_line_time": "存档时长"});
+  Object.assign(I18N["en"] ||= {}, {"card_line_chapter": "Chapter or quest"});
+  Object.assign(I18N["ru"] ||= {}, {"card_line_chapter": "Глава или задание"});
+  Object.assign(I18N["uk"] ||= {}, {"card_line_chapter": "Розділ або завдання"});
+  Object.assign(I18N["de"] ||= {}, {"card_line_chapter": "Kapitel oder Quest"});
+  Object.assign(I18N["es"] ||= {}, {"card_line_chapter": "Capítulo o misión"});
+  Object.assign(I18N["pt-br"] ||= {}, {"card_line_chapter": "Capítulo ou missão"});
+  Object.assign(I18N["zh-cn"] ||= {}, {"card_line_chapter": "章节或任务"});
   Object.assign(I18N["en"] ||= {}, {"desktop_facts_previous": "Previous stats", "desktop_facts_next": "Next stats", "desktop_page": "Desktop Steam game page", "desktop_page_desc": "The place, the objective and the facts from the save, right under the logo of the game.", "desktop_video": "Desktop banner video", "desktop_video_desc": "Without sound. On battery and with live backgrounds off the picture stays still.", "desktop_story": "Story", "desktop_extra": "Story + extras", "desktop_complete": "100%", "desktop_disk": "Disk", "desktop_hours": "~{0} h", "desktop_full": "Completionist", "desktop_disk_free": "{0} free on {1}", "desktop_disk_open": "Click to open the game folder", "drive_filter": "Library drive filter", "drive_filter_desc": "All / C: / E: buttons in the desktop library show only games installed on one drive."});
   Object.assign(I18N["en"] ||= {}, {"desktop_tidy_unsupported": "Not available on the current Steam version yet.", "desktop_tidy": "Tidy game page", "desktop_tidy_desc": "Achievements take one full row. News, community content, DLC and reviews are folded and open with buttons on the page."});
   Object.assign(I18N["ru"] ||= {}, {"desktop_facts_previous": "Предыдущие показатели", "desktop_facts_next": "Следующие показатели", "desktop_page": "Страница игры в обычном Steam", "desktop_page_desc": "Место, цель и данные из сохранения прямо под логотипом игры.", "desktop_video": "Видео в шапке обычного Steam", "desktop_video_desc": "Без звука. От батареи и при выключенных живых фонах картинка неподвижна.", "desktop_story": "Сюжет", "desktop_extra": "Сюжет + дополнения", "desktop_complete": "100%", "desktop_disk": "Диск", "desktop_hours": "~{0} ч", "desktop_full": "На 100%", "desktop_disk_free": "свободно {0} на {1}", "desktop_disk_open": "Клик — открыть папку игры", "drive_filter": "Фильтр библиотеки по дискам", "drive_filter_desc": "Кнопки «Все / C: / E:» в обычной библиотеке показывают только игры с одного диска."});

@@ -2,7 +2,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const root=process.argv[2]||'.',source=fs.readFileSync(root+'/plugin/dist/index.js','utf8');
 const start=source.indexOf('function cardLayoutChange('),end=source.indexOf('function TekkenWavuSettings(',start);
-let cursor=0,layout={hidden_facts:[],fact_order:[],sections:{place:true,objective:true,achievements:true,note:true,screenshot:true},custom_facts:[]};
+let cursor=0,layout={details:null,hidden_facts:[],shown_facts:[],fact_order:[],sections:{place:true,objective:true,achievements:true,note:true,screenshot:true},custom_facts:[]};
 const defaults=JSON.parse(JSON.stringify(layout)),slots=[],effects=[],requests=[],changes=[];
 const context={h:(type,props,...children)=>({type,props:props||{},children}),t:k=>k,React:{Fragment:'fragment'},
  DFL:{ButtonItem:'button',ToggleField:'toggle',TextField:'input',DropdownItem:'dropdown',Focusable:'focusable'},sourceListeners:new Set(),
@@ -12,7 +12,8 @@ const context={h:(type,props,...children)=>({type,props:props||{},children}),t:k
  call:async(method,...args)=>{requests.push([method,...args]);
   if(method==='set_card_layout')layout=JSON.parse(JSON.stringify(args[1]));
   if(method==='reset_card_layout')layout=JSON.parse(JSON.stringify(defaults));
-  if(method==='get_card')return {available_facts:[{id:'silver',label:'Silver',value:'42'},{id:'playtime',label:'Playtime',value:'2h'},...layout.custom_facts.map(f=>({...f,custom:true}))]};
+  if(method==='get_card')return {available_facts:[{id:'silver',label:'Silver',value:'42',hidden:layout.hidden_facts.includes('silver')},
+   {id:'playtime',label:'Playtime',value:'2h',hidden:!layout.shown_facts.includes('playtime')},...layout.custom_facts.map(f=>({...f,custom:true}))]};
   return layout;
  }};
 vm.createContext(context);vm.runInContext(source.slice(start,end),context);
@@ -30,8 +31,11 @@ for(const hideAchievements of [false,true]) {
  assert.deepEqual(plain(shown.slice(0,2)),card.facts);   // the save speaks first, Steam's counter follows
 }
 let l=plain(layout),change=context.cardLayoutChange;
-l=change(l,'toggle','silver',false);assert.deepEqual(plain(l.hidden_facts),['silver']);
-l=change(l,'toggle','silver',true);assert.deepEqual(plain(l.hidden_facts),[]);
+l=change(l,'toggle','silver',false);assert.deepEqual(plain([l.hidden_facts,l.shown_facts]),[['silver'],[]]);
+l=change(l,'toggle','silver',true);assert.deepEqual(plain([l.hidden_facts,l.shown_facts]),[[],['silver']]);
+l=change(l,'toggle','playtime',false);
+l=change(l,'details',null,'all');assert.deepEqual(plain([l.details,l.hidden_facts,l.shown_facts]),['all',[],[]]);   // starts anew
+l=change({...l,shown_facts:undefined},'toggle','silver',true);assert.deepEqual(plain(l.shown_facts),['silver']);   // stored by an older version
 l=change(l,'move','playtime',-1,['silver','playtime']);assert.deepEqual(plain(l.fact_order),['playtime','silver']);
 l=change(l,'move','playtime',-1,['playtime','silver']);assert.deepEqual(plain(l.fact_order),['playtime','silver']);
 l=change(l,'add',null,{label:'<script>test</script>',value:'9007199254740993'});
@@ -39,7 +43,7 @@ l=change(l,'increment','custom_1',1);assert.equal(l.custom_facts[0].value,'90071
 l=change(l,'increment','custom_1',-1);assert.equal(l.custom_facts[0].value,'9007199254740993');
 l=change(l,'edit','custom_1',{label:'Runs',value:'word'});l=change(l,'increment','custom_1',1);assert.equal(l.custom_facts[0].value,'word');
 l=change(l,'section','achievements',false);assert.equal(l.sections.achievements,false);
-l=change(l,'remove','custom_1');assert.equal(l.custom_facts.length,0);
+l=change(change(l,'toggle','custom_1',false),'remove','custom_1');assert.equal(l.custom_facts.length,0);assert.deepEqual(plain(l.hidden_facts),[]);
 assert.equal(defaults.sections.achievements,true);
 function nodes(tree,type){if(!tree||typeof tree!=='object')return [];return [tree,...tree.children.flat(Infinity).flatMap(c=>nodes(c,type))].filter(n=>n.type===type);}
 function render(){cursor=0;return context.CardLayoutEditor({appid:4294967295,settings:{},update:async(k,v)=>changes.push([k,v])});}
@@ -51,9 +55,15 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  tree=render();assert.equal(nodes(tree,'toggle').find(n=>n.props.label==='Silver: 42').props.checked,false);
  await nodes(tree,'toggle').find(n=>n.props.label==='Silver: 42').props.onChange(true);
  tree=render();assert.equal(nodes(tree,'toggle').find(n=>n.props.label==='Silver: 42').props.checked,true);
- await nodes(tree,'dropdown')[0].props.onChange({data:3});
- await nodes(tree,'toggle').find(n=>n.props.label==='hide_duplicate_playtime').props.onChange(true);
- assert.deepEqual(changes,[['max_visible_facts',3],['hide_duplicate_playtime',true]]);
+ assert.equal(nodes(tree,'toggle').find(n=>n.props.label==='Playtime: 2h').props.checked,false);   // off by default is still offered
+ const [all,own]=nodes(tree,'dropdown');
+ assert.deepEqual(plain([all,own].map(d=>[d.props.label,d.props.selectedOption,d.props.rgOptions.map(o=>o.data)])),
+  [['card_details','main',['few','main','all']],['card_details_game','same',['same','few','main','all']]]);
+ await all.props.onChange({data:'few'});assert.deepEqual(changes,[['card_details','few']]);
+ await own.props.onChange({data:'all'});assert.equal(layout.details,'all');
+ tree=render();assert.equal(nodes(tree,'dropdown')[1].props.selectedOption,'all');
+ await nodes(tree,'dropdown')[1].props.onChange({data:'same'});assert.equal(layout.details,null);
+ tree=render();
  const inputs=nodes(tree,'input');inputs[0].props.onChange({target:{value:'<b>Runs</b>'}});inputs[1].props.onChange({target:{value:'0'}});
  tree=render();await nodes(tree,'button').find(n=>n.children[0]==='card_layout_add').props.onClick();await tick();
  assert.equal(layout.custom_facts[0].label,'<b>Runs</b>');assert.equal(layout.custom_facts[0].value,'0');

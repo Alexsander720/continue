@@ -16,7 +16,7 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 | Dead Cells | 588650 | Biome of the run and the boss cells switched on; runs, wins, time and gold of the run, enemies killed, cells; runes, boss cells, biomes, weapons, skills, mutations and outfits "x of y" | 7 |
 | DEATH STRANDING DIRECTOR'S CUT | 1850570 | Place, delivery and task; order number and status, play time | 6 |
 | Dispatch | 2592160 | Episode; shifts, branch rating, dispatches, hacks | 5 |
-| Fran Bow | 362680 | Chapter and its title; what Fran put into her purse last; the picture of the save | 9 |
+| Fran Bow | 362680 | Chapter and its title; the things in Fran's purse and the achievements of the chapter, as pictures; the picture of the save | 9 |
 | Ghost of Tsushima DIRECTOR'S CUT | 2215430 | Place, the tracked tale and its objective or the act of the story; title of the legend, stances, Sakai Katana, technique points, supplies, flowers; tales, activities, freed places and collections out of all there are, Iki Island apart | 7 |
 | God of War Ragnarök | 2322010 | Place, quest and what to do now in the words of the game; what is still left to find in this area, or that everything is found; stage of the story; Odin's ravens and six more favors, chests, lore, artifacts, treasure, rifts and remnants of Asgard out of all there are; hacksilver, play time | 25 |
 | Graveyard Keeper 2 | 4358690 | Day, graveyard and church quality, happiness of the town. By [@Guacam-Ole](https://github.com/Guacam-Ole) | 8 |
@@ -29,8 +29,8 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 | It Takes Two | 1426210 | Place and chapter; minigames found | 8 |
 | Life is Strange 2 | 532210 | Episode, chapter and checkpoint; souvenirs, journal pages, the brothers' bond, Daniel's morality | 11 |
 | Life is Strange: Double Exposure | 1874000 | Scene, chapter and what happens in the scene; stage of the story, the collectible photos of every chapter "x of y", a hint where the photo of this scene lies, the last major choice and what happened to Chloe, pictures taken | 7 |
-| Little Nightmares | 424840 | Chapter; Nomes, statues, DLC items. The Enhanced Edition too | 24 |
-| Little Nightmares II | 860510 | Chapter; time in this save | 13 |
+| Little Nightmares | 424840 | Chapter; Nomes, statues and bottles of this chapter and of the whole game "x of y", deaths, time in this save. The Enhanced Edition too | 24 |
+| Little Nightmares II | 860510 | Chapter; remains found in this chapter and in all "x of y", the hats you have as pictures, how long Mono has held Six by the hand, deaths, enemies, broken things, time in this save | 13 |
 | Marvel's Spider-Man 2 | 2651280 | Mission, its objective and the district; completion, story, level, Spider-Bots, photo ops, Prowler stashes | 28 |
 | NieR:Automata | 524220 | Chapter and place; character, route, level, endings, quests, weapons, money | 22 |
 | Nine Sols | 1809540 | Zone, where your things lie after the last death or what is left in this zone, the finished story, Battle Memories; level, skill points, Jin, deaths, time in this save; Sol Seals, minibosses, resources, information, database, skills, jades, arrows and poisons "x of y" | 16 |

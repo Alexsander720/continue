@@ -1,89 +1,115 @@
-"""Little Nightmares II: a bounded reader of the game's own HeliosSave format and its chapter names."""
-import json
+"""Little Nightmares II (860510): the chapter, the remains found in it and in the whole game, the hats, a few numbers.
+
+Sources, two files of the game's own HeliosSave format side by side:
+  ProgressionMetaData_<account>_<slot>.sav  the slot: its level, the seconds played, how often Mono died, the things he
+                                            broke, the enemies he beat and how long he held Six by the hand
+  MetaData_<account>.sav                    the profile: every hat (MASK_...) and every remain (KID_...) by name
+Without an account the names are ProgressionMetaData_<slot>.sav and MetaData.sav. How many there are is what the
+achievements of the game ask for: they keep their lists in the same file. The archive of the game is encrypted and was not
+opened; the words are our own, with the nouns of the achievements on Steam (games/little_nightmares_2/tables.py).
+"""
 import math
 import os
-import sys
 from pathlib import Path
 
-sys.dont_write_bytecode=True
-HERE=Path(__file__).resolve().parent
-if __package__!='ddsaves':sys.path.insert(0,str(HERE.parent))
-from ddsaves._common import localize, dur, empty, fact, finish, newest, proton_user, read_bytes
-if __package__=='ddsaves':from ._nightmares_binary import Cursor,helios
-else:
-    sys.path.insert(0,str(HERE))
-    from _nightmares_binary import Cursor,helios
+from ddsaves._card import Facts, empty, finish
+from ddsaves._common import dur, game_dirs, is_unsafe_path, newest, num, proton_user, read_bytes, select, table
+from ddsaves._nightmares_binary import Cursor, helios
 
-APPID=860510
-T=json.loads((HERE/'data/little_nightmares_2.json').read_text(encoding='utf-8'))
-
-
-def metadata_collections(raw):
-    """Bounded original MetaData arrays; collection meaning remains unproven."""
-    records=helios(raw)['managers']['__CollectibleProxyManager_<2>']['chalkboard']
-    prefix='/Persistent/Collectibles/'
-    if set(records)!={prefix+'0',prefix+'1'}:
-        raise ValueError('unrecognized global collection records')
-    ids={}
-    for group in ['0','1']:
-        record=records[prefix+group]
-        if not isinstance(record,dict) or record.get('raw_type')!=64:
-            raise ValueError('unrecognized collection payload type')
-        cursor=Cursor(bytes.fromhex(record['raw_hex']))
-        values=[cursor.fstr() for _ in range(cursor.count(1000))]
-        if cursor.p!=len(cursor.b) or len(values)!=len(set(values)):
-            raise ValueError('collection array boundary or duplicate ID')
-        ids[group]=values
-    return {'ids':ids,'counts':{group:len(values) for group,values in ids.items()}}
+APPID = 860510
+SUB = "Helios/Saved/SaveGames"
+SLOTS = "ProgressionMetaData_*.sav"
+SLOT, FOUND = "/Persistent/MetaGameProgression/", "/Persistent/Collectibles/"
+_COUNTS = {"Deaths": "deaths", "BrokenItems": "broken", "EnemiesKilled": "kills_total", "TimeHandHeld": "hand_held",
+           "CurrentPlayTime": "play_seconds"}
+_NONMONOTONIC = {"here_remains": "belongs to one chapter"}
 
 
 def find(path_or_dir=None):
     if path_or_dir is None:
-        roots=[Path(os.environ['LOCALAPPDATA'])/'Helios/Saved/SaveGames'] if os.environ.get('LOCALAPPDATA') else []
-        roots += [p/'AppData/Local/Helios/Saved/SaveGames' for p in proton_user(APPID)]
-        return newest(f for root in roots for f in root.glob('ProgressionMetaData_*.sav'))
-    p=Path(path_or_dir)
-    if p.is_file():
-        if p.name.startswith('ProgressionMetaData_'):return p
-        if p.name.startswith('Data_'):return p.with_name('ProgressionMeta'+p.name)
-        return newest(p.parent.glob('ProgressionMetaData_*.sav'))
-    return newest(p.rglob('ProgressionMetaData_*.sav')) if p.is_dir() else None
+        roots = [Path(os.environ["LOCALAPPDATA"])] if os.environ.get("LOCALAPPDATA") else []
+        roots += [user / "AppData/Local" for user in proton_user(APPID)]
+        roots += [root / edition for root in game_dirs("Little Nightmares II") for edition in ("", "EnhancedEdition")]
+        return newest(slot for root in roots for slot in (root / SUB).glob(SLOTS))
+    path = Path(path_or_dir)
+    if is_unsafe_path(path):
+        return None
+    if path.is_file() and not path.name.startswith("ProgressionMetaData_"):
+        beside = path.with_name("ProgressionMeta" + path.name)              # Data_0.sav is the slot itself
+        return beside if beside.is_file() else newest(path.parent.glob(SLOTS))
+    return path if path.is_file() else newest(path.rglob(SLOTS)) if path.is_dir() else None
+
+
+def _collected(path):
+    """[hats], [remains] of the profile the slot belongs to; nothing before the first one is found."""
+    account = path.stem.split("_")[1:-1]
+    profile = path.with_name("_".join(["MetaData", *account]) + ".sav")
+    if not profile.is_file():
+        return [], []
+    lists = helios(read_bytes(profile))["managers"].get("__CollectibleProxyManager_<2>", {}).get("chalkboard", {})
+    out = []
+    for group in "01":
+        record = lists.get(FOUND + group)
+        cursor = Cursor(bytes.fromhex(record["raw_hex"]) if record else b"\0" * 4)
+        out.append(list(dict.fromkeys(cursor.fstr() for _ in range(cursor.count(1000)))))
+        if cursor.p != len(cursor.b):
+            raise ValueError("the list of finds goes on")
+    return out
+
+
+def _numbers(records):
+    out = {}
+    for name, field in _COUNTS.items():
+        value = records.get(SLOT + name, 0)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+            raise ValueError(f"{name} is not a number of things")
+        out[field] = int(value)
+    return out
+
+
+def _card(path):
+    names, facts = table("little_nightmares_2"), Facts()
+    word = names["words"]
+    records = helios(read_bytes(path))["managers"]["__Manager_<MetaGameProgression>"]["MetaGameProgressionChalkboard"]
+    level = records[SLOT + "SaveSlotName"]["text"]
+    chapter, progress = names["chapters"].get(level), {"level": level, **_numbers(records)}
+    try:
+        hats, remains = _collected(path)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        hats = remains = []                                                 # the slot is good without the profile
+    lies = [thing for row in names["chapters"].values() for thing in row["remains"]]
+    progress.update(hats=sum(hat in names["counted"] for hat in hats), remains=len(set(remains).intersection(lies)))
+    if chapter and chapter["remains"] and remains:
+        progress["here_remains"] = len(set(remains).intersection(chapter["remains"]))
+        facts.sfact("here_remains", "eye", select(word["here_remains"]),
+                    f"{num(progress['here_remains'])} / {num(len(chapter['remains']))}")
+    if remains:
+        facts.sfact("remains", "eye", select(word["remains"]), f"{num(progress['remains'])} / {num(len(lies))}")
+    if hats:
+        facts.counters("hats", f"{select(word['hats'])} · {num(progress['hats'])}/{num(len(names['counted']))}",
+                       [(hat, select(names["hats"].get(hat) or word["hats"]), 1, 1) for hat in hats], source="hats", numbers=False)
+    if held := progress["hand_held"]:
+        facts.sfact("hand_held", "heart", select(word["hand_held"]), f"{held // 60}:{held % 60:02d}")
+    for field, icon in (("deaths", "skull"), ("kills_total", "sword")):
+        if progress[field]:
+            facts.sfact(field, icon, None, num(progress[field]))
+    if progress["broken"]:
+        facts.sfact("broken", "puzzle", select(word["broken"]), num(progress["broken"]))
+    if progress["play_seconds"] >= 60:
+        facts.sfact("save_time", "clock", None, dur(progress["play_seconds"]), source="play_seconds")
+    name = select(chapter["name"]) if chapter else None
+    return finish({"place": name, "chapter": name, "objective": None, "progress": progress, "facts": facts.items,
+                   "fact_sources": facts.sources, "unproven": [],
+                   "proven": (["place", "chapter"] if chapter else []) + [key for key in progress if key != "level"],
+                   "nonmonotonic": {key: why for key, why in _NONMONOTONIC.items() if key in progress}}, path,
+                  extra=("kills_total", "broken", "save_time"))
 
 
 def read(path_or_dir=None):
-    T = localize(globals()["T"])
-    path=find(path_or_dir)
-    if path is None or not path.is_file():return empty('Little Nightmares II progress not found')
+    path = find(path_or_dir)
+    if path is None or not path.is_file():
+        return empty("little_nightmares_2: no save found")
     try:
-        full=helios(read_bytes(path))
-        records=full['managers']['__Manager_<MetaGameProgression>']['MetaGameProgressionChalkboard']
-        prefix='/Persistent/MetaGameProgression/'
-        slot=records[prefix+'SaveSlotName'];level=slot['text']
-    except (OSError,ValueError,UnicodeError,IndexError,KeyError,TypeError):
-        return finish(empty('HeliosSave not understood'),path)
-    row=T['levels'].get(level);chapter=row['localized']['ru']['text'] if row else None
-    play=records.get(prefix+'CurrentPlayTime');ticks=records.get(prefix+'SaveSlotTime')
-    progress={'level_asset':level,'slot_name_raw':slot,'level_index_reached':records.get(prefix+'LevelIndexReached'),
-              'play_seconds':play,'save_ticks':ticks,'records':records,'hats':None,'remains':None}
-    metadata=path.parent/'MetaData.sav'
-    collection_data=None;collection_error=None
-    if metadata.is_file():
-        try:collection_data=metadata_collections(read_bytes(metadata))
-        except (OSError,ValueError,UnicodeError,IndexError,KeyError,TypeError):
-            collection_error='Глобальные коллекции MetaData.sav не разобраны'
-    else:collection_error='MetaData.sav отсутствует'
-    progress.update(collection_ids=collection_data['ids'] if collection_data else None,
-                    collection_counts=collection_data['counts'] if collection_data else None,
-                    collection_metadata_path=str(metadata) if metadata.is_file() else None,
-                    collection_metadata_error=collection_error)
-    facts=[];proven=[]
-    if chapter:proven.extend(['place','chapter'])
-    if isinstance(play,(int,float)) and math.isfinite(play) and play>=0:
-        proven.append('play_seconds');facts.append(fact('clock','В этом сейве',dur(play)))
-    return finish({'place':chapter,'chapter':chapter,'objective':None,'progress':progress,'facts':facts,
-                   'proven':proven,'unproven':['objective','level_index_reached','save_ticks','hats','remains','collection_ids','collection_counts']},path)
-
-
-if __name__=='__main__':
-    sys.stdout.reconfigure(encoding='utf-8')
-    print(json.dumps(read(sys.argv[1] if len(sys.argv)>1 else None),ensure_ascii=False,indent=2))
+        return _card(path)
+    except (OSError, ValueError, UnicodeError, IndexError, KeyError, TypeError, AttributeError, OverflowError):
+        return empty("little_nightmares_2: unreadable save")

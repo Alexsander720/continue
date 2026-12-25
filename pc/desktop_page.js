@@ -7,7 +7,8 @@ function installDesktopPage() {
   let disposed = false, target = null, doc = null, routeStop = null, observer = null, timer = null;
   let frame = null, appid = 0, generation = 0, card = null, hltb = null, settings = null;
   let power = {ac:false}, powerAt = 0, powerPending = false, requestedAt = 0, loading = false;
-  let view = null, focused = true, intersecting = false, rendered = '';
+  let achievements = null, achievementsAt = 0, achievementsStop = null;   // see watchAchievements
+  let view = null, focused = true, intersecting = false, rendered = '', menu = null;
   const warned = new Set(), removers = [], nativeLabels = new Map();
   const cls = predicate => { try { return __ghBoot.cls(predicate); } catch (_) { return {}; } };
   const header = cls(m => m.TopCapsule && m.TitleImageContainer);
@@ -54,12 +55,22 @@ function installDesktopPage() {
     }
     restoreLabels();
   }
+  function forgetAchievements() { achievementsStop?.(); achievementsStop = achievements = null; achievementsAt = 0; }
+  function askAchievements() {   // once a minute: one can be unlocked while the page is open
+    if (!namesAchievements(card?.facts) || Date.now() - achievementsAt < 60000) return;
+    achievementsStop?.(); achievementsAt = Date.now();
+    achievementsStop = watchAchievements(appid,list => { achievements = list; render(); });
+  }
+  const achievementCells = people => people.map(person => {
+    const own = person?.ach_key && achievements?.[person.ach_key];
+    return own ? {...person,name:own.name,icon:'steamimg:' + own.image,locked:!own.done} : person;
+  });
   function resetRoute() {
     const next = currentId();
     if (next !== appid) {
       // Route callbacks and observer microtasks clear stale content before the next paint.
-      ++generation; appid = next; card = hltb = null; loading = false; requestedAt = 0;
-      clearView();
+      ++generation; appid = next; card = hltb = null; loading = false; requestedAt = 0; forgetAchievements();
+      clearView(); menu = null;
     }
   }
   function playback() {
@@ -73,7 +84,7 @@ function installDesktopPage() {
     }
   }
   function factsFor(c) {
-    // get_card already applies layout, per-field visibility, hidden IDs and maximum facts.
+    // get_card already comes without the fields that are off; `saved` marks what the player switches in the card layout.
     // What the save says comes first. Steam's play bar and achievements block show its count and the latest one on this
     // same page (owner prototype), so beside a reader's own facts the count stays off until the player switches it on.
     const facts = [], u = c.universal || {}, display = c.display || {}, sections = c.layout_sections || {};
@@ -85,11 +96,14 @@ function installDesktopPage() {
     const counted=total>0 && got>0;   // "0 / 43 · 0%" tells nothing about where you are
     if (display.facts !== false) for (const fact of c.facts || []) {
       if (!fact || (counted && fact.id === 'achievements')) continue;   // a reader's save-based count would repeat Steam's
-      if (fact.groups) for (const [index,group] of fact.groups.entries()) facts.push({id:(fact.id || 'group') + '.' + index,kind:'group',icon:fact.icon || 'book',label:group.label,people:group.people || []});
-      else if (fact.value != null || fact.people?.length) facts.push(fact);
+      if (fact.groups) for (const [index,group] of fact.groups.entries()) {
+        if (!achievements && namesAchievements([{groups:[group]}])) continue;   // until Steam has sent the pictures
+        facts.push({id:(fact.id || 'group') + '.' + index,saved:true,kind:'group',icon:fact.icon || 'book',label:group.label,people:achievementCells(group.people || [])});
+      }
+      else if (fact.value != null || fact.people?.length) facts.push({...fact,saved:true});
     }
     const count = counted && display.achievements !== false && sections.achievements !== false
-      ? {id:'achievements',icon:c.ach_icon || 'trophy',label:t('achievements'),quiet:facts.length > 0,full:got >= total,
+      ? {id:'achievements',icon:c.ach_icon || 'trophy',label:t('achievements'),quiet:facts.length > 0 || cardFieldRows(c).length > 0,full:got >= total,
         value:`${number(got,0)} / ${number(total,0)} · ${number(got*100/total,0)}%`} : null;
     if (count && !count.quiet) facts.push(count);
     if (universal && display.achievements !== false && sections.achievements !== false && u.next_achievement_name)
@@ -103,11 +117,10 @@ function installDesktopPage() {
       // The SH2 reader already reports condition as a group; never show the same health twice.
       const label=t('sh2_condition_label'), same=facts.some(f=>String(f.label || '').trim().toLowerCase()===label.toLowerCase());
       const hp=c.sh2_dossier.health, meta=sh2VitalMeta(hp);
-      if (!same) facts.push({id:'health_status',icon:'heart',label,value:hp != null ? `${number(hp)}% · ${t(meta.key)}` : t(meta.key)});
+      if (!same) facts.push({id:'health_status',saved:true,icon:'heart',label,value:hp != null ? `${number(hp)}% · ${t(meta.key)}` : t(meta.key)});
     }
     if (count?.quiet) facts.push(count);
-    const limits = [c.layout_max_facts, settings?.max_visible_facts].map(Number).filter(n => n > 0);
-    return limits.length ? facts.slice(0, Math.min(...limits)) : facts;
+    return facts;
   }
   const svgIcon = (className, paths, viewBox = '0 0 24 24', stroke = false) => {
     const svg = doc.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -138,9 +151,10 @@ function installDesktopPage() {
     disk: ['M3.55 3h8.9a1.8 1.8 0 0 1 1.8 1.8v6.4a1.8 1.8 0 0 1-1.8 1.8h-8.9a1.8 1.8 0 0 1-1.8-1.8V4.8A1.8 1.8 0 0 1 3.55 3zM1.75 9.25h12.5M4.2 11.2h3M11.2 11.2h.01'],
   };
   function imageNode(className, name) {
-    const url = typeof name === 'string' && name.startsWith('img:') ? mediaUrl(name.slice(4)) : null;
+    const steam = typeof name === 'string' && name.startsWith('steamimg:') && pcSteamImage(name.slice(9));
+    const url = steam ? name.slice(9) : typeof name === 'string' && name.startsWith('img:') ? mediaUrl(name.slice(4)) : null;
     if (!url) return null;
-    const img = element('img',className); img.alt=''; img.crossOrigin='anonymous'; img.src=url;
+    const img = element('img',className); img.alt=''; if (!steam) img.crossOrigin='anonymous'; img.src=url;
     return img;
   }
   function iconNode(name) {
@@ -155,7 +169,6 @@ function installDesktopPage() {
   function factNode(fact) {
     const box = element('div','continue-desktop-fact');
     if (fact.quiet) box.dataset.quiet = '1';
-    if (fact.clock) box.dataset.clock = '1';
     if (fact.kind === 'group' || fact.people?.length) {
       // Groups read as icon + value counters (inventory, condition); names stay in tooltips.
       const group = fact.kind === 'group', text = element('div','continue-desktop-fact-text');
@@ -172,6 +185,8 @@ function installDesktopPage() {
           else if (hasValue && total && Number(person.done) >= total) item.classList.add('is-full');
         }
         if (person.alive === false) item.classList.add('is-dead');
+        if (person.ach_key) item.classList.add('is-achievement');
+        if (person.locked) item.classList.add('is-locked');
         const img = imageNode('continue-desktop-ic-img',person.icon);
         if (img) item.append(img);
         else if (person.icon && BUILTIN_ICONS[person.icon]) item.append(svgIcon('continue-desktop-ic-svg',[BUILTIN_ICONS[person.icon]]));
@@ -628,6 +643,10 @@ ${hero} ${H('BoxSizerContainer')},${hero} ${H('TitleSection')}{z-index:4!importa
 .continue-desktop-ic-row{display:flex;white-space:nowrap;align-items:center;gap:17px;margin-top:2px}
 .continue-desktop-ic{display:inline-flex;align-items:center;gap:7px;font-size:clamp(17px,1.45cqw,21px);font-weight:700;color:#f4f8fd;font-variant-numeric:tabular-nums;text-shadow:0 1px 8px rgba(0,0,0,.82)}
 .continue-desktop-ic-img,.continue-desktop-ic-svg{width:clamp(40px,3cqw,52px);height:clamp(40px,3cqw,52px);object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.8))}
+.continue-desktop-ic.is-achievement{position:relative}
+.continue-desktop-ic.is-achievement .continue-desktop-ic-img{width:clamp(36px,2.7cqw,46px);height:clamp(36px,2.7cqw,46px);border-radius:50%;object-fit:cover;box-shadow:0 0 0 1.5px rgba(201,168,118,.6)}
+.continue-desktop-ic.is-locked .continue-desktop-ic-img{filter:grayscale(1) brightness(.75)}
+.continue-desktop-ic.is-locked::after{content:"";position:absolute;right:-3px;bottom:-3px;width:16px;height:16px;border-radius:50%;background:#1d1e21 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23e6d6b4'%3E%3Cpath d='M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V8a3 3 0 0 0-6 0z'/%3E%3C/svg%3E") center/9px no-repeat;box-shadow:0 0 0 1px rgba(201,168,118,.75)}
 .continue-desktop-ic.is-zero{opacity:.5}.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:#b4f5d6}
 .continue-desktop-people{display:flex;white-space:nowrap;align-items:center;gap:8px;margin-top:2px}
 .continue-desktop-person{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e4ecf5}
@@ -696,7 +715,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
       es:['Personalizar la cabecera','Fondo animado','Restablecer','Todos los ajustes'],
       'pt-br':['Personalizar o cabeçalho','Fundo animado','Redefinir','Todas as configurações'],
       'zh-cn':['自定义横幅','动态背景','重置','全部设置']
-    }[language] || ['Customize the banner','Live background','Reset','All settings'], line = cardLineNames();
+    }[language] || ['Customize the banner','Live background','Reset','All settings'];
     const key = 'continue.desktop.banner.v1.' + appid;
     let prefs = {};
     try {
@@ -709,6 +728,8 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
       return node;
     };
     const host = make('div'), button = make('button'), panel = make('div'), reset = make('button',resetText);
+    const LINES = new Set(['place','objective','detail']), failed = make('small',t('card_layout_error'));
+    failed.hidden = true; failed.setAttribute('role','alert');
     const foot = make('div'), everything = make('button',allText);
     host.className = 'continue-banner-tools';
     host.setAttribute('data-gh-dp-ui','1');
@@ -724,6 +745,8 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
 .continue-banner-tools strong{display:block;font-size:15px;padding:1px 8px 6px;border-bottom:1px solid #ffffff1c;margin-bottom:3px}
 .continue-banner-tools label{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:3px 8px;border-radius:3px;cursor:pointer;overflow-wrap:anywhere}
 .continue-banner-tools label:hover{background:#314356}
+.continue-banner-tools select{font:inherit;color:inherit;background:#253442;border:1px solid #abc8df40;border-radius:3px;padding:3px;min-width:0;max-width:150px}
+.continue-banner-tools small{display:block;padding:4px 8px;color:#ffc9b8}
 .continue-banner-tools input{margin:0;flex:none;width:17px;height:17px;accent-color:#75c4fa;cursor:pointer}
 .continue-banner-foot{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .continue-banner-foot button{flex:1 1 auto;padding:4px 8px}
@@ -777,7 +800,6 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     if (choices.length) {
       const row = make('label',live), select = make('select');
       select.setAttribute('aria-label',live);
-      select.style.cssText = 'font:inherit;color:inherit;background:#253442;border:1px solid #abc8df40;border-radius:3px;padding:3px;min-width:0;max-width:150px';
       for (const {data, label} of [{data:'auto',label:BG_LABELS.auto.label},...choices]) {
         const option = make('option',label); option.value = data; select.append(option);
       }
@@ -812,12 +834,33 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
         update(true);
       };
     }
+    const saved = cardFieldRows(card);
+    function change(action, id, value) {   // the banner is drawn again with the new card, this menu included
+      failed.hidden = true;
+      changeCardFields(appid,action,id,value).catch(() => { failed.hidden = false; update(false); });
+    }
+    function addSaved() {
+      if (!saved.length) return;
+      const row = make('label',t('card_details')), select = make('select');
+      select.dataset.field = 'details'; select.setAttribute('aria-label',t('card_details'));
+      for (const [level, name] of cardDetailChoices()) {
+        const option = make('option',name); option.value = level; select.append(option);
+      }
+      select.value = card.card_details; select.onchange = () => change('details',null,select.value);
+      row.title = t('card_details_desc'); row.append(select); panel.append(row);
+      for (const {id, on, label} of saved) {
+        add('fact.' + id,label,on,[]);
+        const input = rows[rows.length - 1].input;
+        input.onchange = () => change('toggle',id,input.checked);
+      }
+    }
+    let listed = false;
     for (const [id, label, ...nodes] of fields) {
       if (!nodes[0]) continue;
-      const time = !!nodes[0].dataset.clock;
-      add('show.' + id,time ? line.time : label || id,
-        !time && !nodes[0].dataset.quiet,nodes.filter(Boolean));
+      if (!listed && !LINES.has(id)) { listed = true; addSaved(); }
+      add('show.' + id,label || id,!nodes[0].dataset.quiet,nodes.filter(Boolean));
     }
+    if (!listed) addSaved();
     function update(save) {
       if (save) {
         try {
@@ -860,14 +903,20 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
       e.stopPropagation(); e.preventDefault(); open(false); button.focus({preventScroll:true});
     };
     button.onclick = () => open(panel.hidden);
-    reset.onclick = () => { prefs = {}; update(true); };
+    reset.onclick = () => { prefs = {}; update(true); if (saved.length) change('details',null,null); };
     everything.onclick = () => { open(false); openPcSettings('start',appid); };
     host.addEventListener('click',e => e.stopPropagation());
     doc.addEventListener('pointerdown',outside,true);
     doc.addEventListener('keydown',escape,true);
-    foot.append(reset,everything); panel.append(foot); host.append(style,button,panel); hero.append(host);
+    foot.append(reset,everything); panel.append(failed,foot); host.append(style,button,panel); hero.append(host);
     update(false);
+    if (menu) {   // the banner was drawn again under an open menu: the player stays on the same row
+      const {scroll, field} = menu;
+      open(true); panel.scrollTop = scroll;
+      panel.querySelector(`[data-field="${field}"]`)?.focus({preventScroll:true});
+    }
     return () => {
+      menu = panel.hidden ? null : {scroll:panel.scrollTop,field:win.CSS.escape(doc.activeElement?.dataset?.field || '')};
       doc.removeEventListener('pointerdown',outside,true);
       doc.removeEventListener('keydown',escape,true);
       host.remove();
@@ -883,7 +932,8 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     const app = guard(()=>window.appStore?.GetAppOverviewByAppID?.(appid),null), absent = !!app && !isInstalledGame(app);
     // "Open the game and save once" makes sense only for an installed game.
     const facts = factsFor(card), message = display.story !== false && state !== 'unsupported' && !absent ? emptyMessage(card,LANGUAGE) : '';
-    const plain = !resume && !facts.length && !message;
+    // With every field switched off the menu that brings them back stays.
+    const plain = !resume && !facts.length && !message && !cardFieldRows(card).length;
     const allowed = settings.desktop_video !== false && settings.live_bg !== 'off' && settings.preset !== 'light'
       && power.ac === true && card.bg_mode !== 'image' && card.bg_mode !== 'steam' && !!target.BrowserWindow.IntersectionObserver;
     if (plain && !allowed) { clearView(); return; }
@@ -901,12 +951,19 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
         addPlaybar(resume);
       return;
     }
+    // A field switched on or off changes the row of facts alone: the film plays on and the logo does not blink.
+    const base = JSON.stringify([appid,{...card,facts:0,available_facts:0,card_details:0,sh2_dossier:0},hltb,LANGUAGE,settings,videoRel,diskInfo(),logoSrc,appName,absent,plain,!!message]);
+    if (view?.fill && view.base === base && view.hero === hero && view.overlay.isConnected && view.style.isConnected) {
+      rendered = signature; view.fill(facts);
+      return;
+    }
     clearView(); rendered = signature;
     const overlay = element('section','continue-desktop-overlay'); overlay.dataset.appid=String(appid);
     overlay.setAttribute('aria-label',t('card_layout_place'));
     const style = element('style','continue-desktop-style'); style.textContent = css() + gameTypography(appid);
     const palette = element('style','continue-desktop-palette');
-    view = {hero,overlay,style,palette,stats:[],statsHosts:[],playbars:[],cleanup:[],video:null,ownLogo:null};
+    view = {hero,overlay,style,palette,stats:[],statsHosts:[],playbars:[],cleanup:[],video:null,ownLogo:null,base};
+    view.cleanup.push(()=>view.controls?.());
     if (plain) {
       // No reader: let Steam keep the logo, header dimensions, play label and stats.
       overlay.className = 'continue-desktop-motion-marker';
@@ -915,7 +972,8 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
       hero.classList.add('continue-motion-only');
       view.cleanup.push(()=>hero.classList.remove('continue-motion-only'));
       doc.head.append(style);
-      attachMotion(hero,videoRel,allowed,[],null,()=>{},true);
+      const motion = startMotion(hero,videoRel,allowed,true);
+      if (motion) view.controls = bannerControls(doc,hero,appid,LANGUAGE,[],null,()=>{},motion);
       return;
     }
     // One stack, bottom-left: logo -> where you left off -> facts (owner prototype "Hybrid A").
@@ -949,47 +1007,41 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
       overlay.append(where);
     }
     if (message) { const empty = element('div','continue-desktop-empty',message); empty.setAttribute('role','status'); empty.dataset.state=state; overlay.append(empty); }
-    const paging = facts.length ? factsRail(facts) : null;
-    const shot = shotNode();
-    if (shot) {
-      // Above the facts, at the right edge: a hidden facts row lets it slide down, the text column never moves.
-      const foot = element('div','continue-desktop-foot');
-      if (paging) foot.append(paging.rail);
-      foot.append(shot); overlay.append(foot);
-    } else if (paging) overlay.append(paging.rail);
     doc.head.append(style,palette);
     hero.classList.add('continue-desktop-hero');
     if (overlay.querySelector('.continue-desktop-logo,.continue-desktop-logo-text')) hero.classList.add('continue-desktop-own-logo');
     hero.append(overlay);
-    paging?.update();
     const shade = element('div','continue-desktop-shade'); hero.insertBefore(shade,hero.firstChild); view.cleanup.push(()=>shade.remove());
-    const stack = overlay, shown = facts;
-    const fields = [];
-    const find = suffix => stack.querySelector('.continue-desktop-' + suffix);
-    const where = find('where');
-    if (where) {
-      const line = cardLineNames();
+    const motion = startMotion(hero,videoRel,allowed,false);
+    view.fill = facts => {
+      view.controls?.(); view.foot?.remove();
+      const find = suffix => overlay.querySelector('.continue-desktop-' + suffix), line = cardLineNames(), fields = [];
+      const paging = facts.length ? factsRail(facts) : null, shot = shotNode();
+      view.foot = paging?.rail;
+      if (shot) {
+        // Above the facts, at the right edge: a hidden facts row lets it slide down, the text column never moves.
+        view.foot = element('div','continue-desktop-foot');
+        if (paging) view.foot.append(paging.rail);
+        view.foot.append(shot);
+      }
+      if (view.foot) overlay.append(view.foot);
+      paging?.update();
       // The ids are older than the names: they hold the player's saved choices.
-      fields.push(['place',line.place,find('title'),find('kicker')],['objective',line.chapter,find('subtitle')],['detail',line.objective,find('detail')]);
-    }
-    const boxes = stack.querySelectorAll('.continue-desktop-fact');
-    boxes.forEach((box,i) => {
-      const fact = shown[i];
-      if (!fact) return;
-      const id = fact.id || fact.tekken_kind || ('field-' + i);
-      fields.push([id,fact.label,box]);
-    });
-    if (shot) fields.push(['shot',cardLineNames().shot,shot]);
-    attachMotion(hero,videoRel,allowed,fields,paging?.rail,() => {
-      if (!paging) return;
-      const strip = find('facts');
-      if (strip.scrollLeft) strip.scrollLeft = 0;
-      paging.update();
-    },false);
+      if (find('where')) fields.push(['place',line.place,find('title'),find('kicker')],['objective',line.chapter,find('subtitle')],['detail',line.objective,find('detail')]);
+      overlay.querySelectorAll('.continue-desktop-fact').forEach((box,i) => { if (!facts[i].saved) fields.push([facts[i].id,facts[i].label,box]); });
+      if (shot) fields.push(['shot',line.shot,shot]);
+      view.controls = fields.length || motion || cardFieldRows(card).length ? bannerControls(doc,hero,appid,LANGUAGE,fields,paging?.rail,() => {
+        if (!paging) return;
+        const strip = find('facts');
+        if (strip.scrollLeft) strip.scrollLeft = 0;
+        paging.update();
+      },motion) : null;
+    };
+    view.fill(facts);
     addPlaybar(resume);
     applyPalette();
   }
-  function attachMotion(hero,videoRel,allowed,fields,bar,refresh,plain) {
+  function startMotion(hero,videoRel,allowed,plain) {
     const stopVideo = () => {
       view.intersection?.disconnect();
       if (!view.video) return;
@@ -1017,7 +1069,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     };
     const motion = !allowed ? null : mediaUrl(videoRel) ? {initial:!plain,set:setVideo} : softLight(doc,hero);
     if (motion?.light) view.cleanup.push(()=>motion.set(false));
-    if (fields.length || motion) view.cleanup.push(bannerControls(doc,hero,appid,LANGUAGE,fields,bar,refresh,motion));
+    return motion;
   }
   function addMissingLabels(resume) {
     // Steam may replace native play labels independently from the hero.
@@ -1047,7 +1099,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
           card=verified;
         }
       }
-      hltb=card?.hltb || hltb; render();
+      hltb=card?.hltb || hltb; render(); askAchievements();
       if (card && !card.sfw_pending && !sfwSuppressed(id,card,settings) && !hltb) {
         const data=await localizedCall('get_hltb',id,name);
         if (disposed || ticket!==generation || currentId()!==id) return;
@@ -1066,7 +1118,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     guard(()=>routeStop?.()); routeStop=null;
     removers.splice(0).forEach(stop=>guard(stop));
     if (frame != null) guard(()=>target.BrowserWindow.cancelAnimationFrame(frame)); frame=null;
-    target=doc=null; appid=0; card=hltb=null; loading=false;
+    target=doc=null; appid=0; card=hltb=null; loading=false; forgetAchievements();
   }
   function tick() {
     if (disposed) return;
@@ -1103,7 +1155,8 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
   };
   const onLanguage = () => { ++generation; card=hltb=null; loading=false; requestedAt=0; clearView(); tick(); };
   const onBackground = (id,mode) => { if (Number(id) === appid && card) { card = {...card,bg_mode:mode}; tick(); } };
-  const onSource = id => { if(id==null || Number(id)===appid) onLanguage(); };
+  // The banner stays as it is until the new card is here.
+  const onSource = id => { if(id==null || Number(id)===appid) { ++generation; loading=false; requestedAt=0; loadCard(); } };
   settingsListeners.add(onSettings); languageListeners.add(onLanguage); sourceListeners.add(onSource); bgListeners.add(onBackground);
   // Suffix already fetches settings. Awaiting its publication prevents a default-on flash.
   if (Object.keys(pluginSettings || {}).length) onSettings(pluginSettings);

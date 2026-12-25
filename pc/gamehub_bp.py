@@ -789,7 +789,7 @@ def build_bundle(config):
 
 
 class Backend:
-    PUBLIC = {'get_card_layout', 'set_card_layout', 'reset_card_layout', 'apply_card_layout_preset', 'get_card', 'get_about', 'get_hltb', 'get_settings', 'set_setting', 'set_game_bg', 'get_power', 'get_drive_filter', 'get_desktop_achievement_icons',
+    PUBLIC = {'get_card_layout', 'set_card_layout', 'reset_card_layout', 'get_card', 'get_about', 'get_hltb', 'get_settings', 'set_setting', 'set_game_bg', 'get_power', 'get_drive_filter', 'get_desktop_achievement_icons',
               'get_aliases', 'get_music_map', 'get_music_files', 'get_status', 'set_lang', 'get_media_status',
               'set_game_source', 'refresh_media', 'set_media_context', 'clear_media_cache', 'install_ytdlp',
               'check_update', 'apply_pc_update', 'pc_update_status', 'preview_tester_report', 'save_tester_report', 'ensure_blank_movie', 'get_protondb', 'get_theme',
@@ -1300,7 +1300,7 @@ class Backend:
             'get_resume_entry', 'set_resume_note', 'get_universal_facts',
             'get_universal_screenshot', 'get_card',
             'get_trophies', 'get_card_layout', 'set_card_layout',
-            'reset_card_layout', 'apply_card_layout_preset',
+            'reset_card_layout',
             'get_non_steam_link', 'set_non_steam_link',
             'get_custom_emu_roots', 'set_custom_emu_roots',
             'test_launch_curtain',

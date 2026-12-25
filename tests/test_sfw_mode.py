@@ -448,7 +448,7 @@ def test_sfw_blocks_hltb_protondb_card_layout_trophy_and_icon_http_and_music_sta
 
 
 def test_sfw_blocks_tester_report_card_layout_mutators_and_non_steam_link(backend, monkeypatch):
-    """Regression (VERIFY-R16 #3): tester_report.collect, apply_card_layout_preset/set/reset, and get_non_steam_link never leak hidden 18+ games."""
+    """Regression (VERIFY-R16 #3): tester_report.collect, set/reset_card_layout, and get_non_steam_link never leak hidden 18+ games."""
     import card_layout
     import non_steam_resolver
     import tester_report
@@ -476,9 +476,8 @@ def test_sfw_blocks_tester_report_card_layout_mutators_and_non_steam_link(backen
         'emulator': 'rpcs3', 'title_id': 'BLUS30443', 'ra_game_id': 11223,
     })
 
-    # 1. apply_card_layout_preset / set_card_layout / reset_card_layout must return default without leaking or mutating
+    # 1. set_card_layout / reset_card_layout must return default without leaking or mutating
     for res in (
-        asyncio.run(plugin.apply_card_layout_preset(777010, 'compact')),
         asyncio.run(plugin.set_card_layout(777010, {'sections': {'note': False}})),
         asyncio.run(plugin.reset_card_layout(777010)),
     ):
@@ -760,7 +759,6 @@ def test_sfw_r19_no_gate_starvation_fail_closed_cold_legacy_and_mutators(tmp_pat
             assert be.call('get_card_layout', [aid])['custom_facts'] == []
             assert be.call('set_card_layout', [aid, {'sections': {'note': False}}])['custom_facts'] == []
             assert be.call('reset_card_layout', [aid])['custom_facts'] == []
-            assert be.call('apply_card_layout_preset', [aid, 'compact'])['custom_facts'] == []
             pref = be.call('get_card_preferences', [aid])
             assert pref['game'] == {} and 'explicit_scene' not in json.dumps(pref)
             be.call('set_card_preference', [aid, 'story', False])

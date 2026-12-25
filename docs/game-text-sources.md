@@ -19,7 +19,7 @@ An empty cell means the game has no official text in that language or it could n
 | Crash Bandicoot N. Sane Trilogy | ✓ | | | ✓ | ✓ | | | `permanent_pc.pak`, `L100_Hub.pak`, `L200_Hub.pak`, `L300_Hub.pak` |
 | Cult of the Lamb | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `resources.assets` |
 | Cyberpunk 2077 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `onscreens.json` of every language, `cooked_journal.journal`, `tweakdb_ep1.bin` |
-| Fran Bow | ✓ | ✓ | | ✓ | ✓ | ✓ | | `globalgamemanagers`, `resources.assets` |
+| Fran Bow | ✓ | ✓ | | ✓ | ✓ | ✓ | | `globalgamemanagers`, `resources.assets`, the scenes, `Assembly-CSharp.dll` |
 | Ghost of Tsushima DIRECTOR'S CUT | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `lang_*_text.xpps`, `game.sprig.xpps`, `tsu.xpps` |
 | God of War Ragnarök | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `r_lang_*.wad`, `quests_main.dcb`, `mapmaster.dcb` |
 | Hades | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `HelpText.*.sjson`, `Content/Scripts` |
@@ -30,8 +30,7 @@ An empty cell means the game has no official text in that language or it could n
 | It Takes Two | ✓ | ✓ | | | | | | `Nuts.locres`, `DefaultChapterSelect.ini` |
 | Life is Strange 2 | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `.locres` of the five episodes |
 | Life is Strange: Double Exposure | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `Global_Localization` of the game and of the five chapters, `GameData`, `DA_EP*_PlayerChoices` |
-| Little Nightmares | ✓ | ✓ | | | | | | `Game.locres` |
-| Little Nightmares II | ✓ | ✓ | | | | | | `Game.locres` |
+| Little Nightmares | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `Game.locres`, `LocalizedLevelNames` and `CollectiblesList` of the game and of its Enhanced Edition |
 | NieR:Automata | ✓ | | | | | | | `data002.cpk`, `data009.cpk` |
 | Nine Sols | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `data.unity3d` |
 | REANIMAL | ✓ | ✓ | | | | | | `Game.locres` |
@@ -54,6 +53,7 @@ Some games write the place into the save themselves, in the language you play in
 - **Clair Obscur: Expedition 33.** The files have no Chinese names of the achievements: three of them come from the achievements on Steam. The names of three counters are our own words in every language.
 - **God of War Ragnarök.** The game has no Ukrainian. The names of its counters in Ukrainian are our own words, and so are "Left here" and the heading above the favors in every language; places, quests and goals stay in English. The Russian "Legendary Chests" are written out in full: the map of the game cuts the word short.
 - **Ghost of Tsushima DIRECTOR'S CUT.** The game has no Ukrainian. The names of its counters in Ukrainian are our own words; the names of places, tales and titles stay in English.
+- **Little Nightmares II.** The archive of the game is encrypted, so it stays closed. The names of the chapters, the hats and the counters are our own words in all seven languages. They use the same nouns as the achievements of the game in Steam.
 - **Sally Face.** One goal has Russian text in every language of the game, the English one included, and two achievements with 18 descriptions differ from the game's own texts. Those stay in English.
 - **SILENT HILL 2.** The card joins the name of the building and the name of the save point. Both parts are the game's own.
 

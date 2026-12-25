@@ -1,0 +1,45 @@
+{
+  "appid": 860510,
+  "stages": [
+    {
+      "path": "stages/stage_01_transmission",
+      "sha256": {
+        "ProgressionMetaData_0.sav": "da7e203d6f8b063a567e10a54e6655aa228c93dbb6dbcf78928538c0f4415129",
+        "MetaData.sav": "bf4ae007c40435dcb218cfe531df82c59c3691af6a9171b15f0b80a49da03f43"
+      }
+    },
+    {
+      "path": "stages/stage_02_wilderness",
+      "sha256": {
+        "ProgressionMetaData_0.sav": "a2af785ef79bcb5b2804c9e0b1e9b9f0249ac7c2cd959da5dfcc9492de276114",
+        "MetaData.sav": "660cbd085930d357531690e6493098b5616805712618ec6a5fe2429181b19a6e"
+      }
+    },
+    {
+      "path": "stages/stage_03_school",
+      "sha256": {
+        "ProgressionMetaData_0.sav": "b8de0e38f48f3bc34171ccfa6e782e4dd14a9dce66735ec80cbb10a7a29f6652",
+        "MetaData.sav": "660cbd085930d357531690e6493098b5616805712618ec6a5fe2429181b19a6e"
+      }
+    },
+    {
+      "path": "stages/stage_04_pale_city",
+      "sha256": {
+        "ProgressionMetaData_0.sav": "f9260d652ea8f4be47084a12382a5049829a731fd77e47be7e179ef762fe09e1",
+        "MetaData.sav": "660cbd085930d357531690e6493098b5616805712618ec6a5fe2429181b19a6e"
+      }
+    },
+    {
+      "path": "stages/stage_05_hospital",
+      "sha256": {
+        "ProgressionMetaData_0.sav": "b2b6fa7b17eba48bc1a5893de6ca1ce90c03051e1e8c7acfdc6ab06f8f7793b9",
+        "MetaData.sav": "72086c212794606f158fe8d04bdfc8bd18d11c529401b62ca202b374bb3e9924"
+      }
+    }
+  ],
+  "proven_by_code": {
+    "hats": "the names in the first list of finds; the achievement for all hats keeps the same nine names in the same file. Every stage has all of them",
+    "remains": "the names in the second list of finds; the achievement for all remains keeps the same eighteen names. Every stage has all of them",
+    "here_remains": "the lists of the four achievements for one chapter say which names belong to it; the last chapter has none"
+  }
+}

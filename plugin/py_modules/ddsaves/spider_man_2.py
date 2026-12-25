@@ -197,7 +197,7 @@ def read(path_or_dir=None):
         proven = [p for p in proven if p not in ("chapter", "objective", "place")]
     return finish({"place": place, "chapter": chapter, "objective": objective, "progress": progress,
                    "facts": F.items, "fact_sources": F.sources, "proven": proven, "unproven": unproven,
-                   "difficulty": difficulty}, path)
+                   "difficulty": difficulty}, path, extra=("level",))
 
 
 if __name__ == "__main__":

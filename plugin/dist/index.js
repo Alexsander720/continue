@@ -1104,13 +1104,13 @@ Object.assign(I18N["de"], {trophies_label:"Trophäen",trophies_earned:"Freigesch
 Object.assign(I18N["es"], {trophies_label:"Trofeos",trophies_earned:"Obtenidos",trophies_locked:"Pendientes",trophies_hidden:"Trofeo oculto",trophies_show_hidden:"Mostrar ocultos",trophies_hide_hidden:"Ocultar spoilers",trophies_empty:"Aún no hay trofeos desbloqueados",trophies_loading:"Cargando trofeos…",trophies_error:"No se pudieron cargar los trofeos",trophy_platinum:"Platino",trophy_gold:"Oro",trophy_silver:"Plata",trophy_bronze:"Bronce"});
 Object.assign(I18N["pt-br"], {trophies_label:"Troféus",trophies_earned:"Conquistados",trophies_locked:"Bloqueados",trophies_hidden:"Troféu oculto",trophies_show_hidden:"Mostrar ocultos",trophies_hide_hidden:"Ocultar spoilers",trophies_empty:"Nenhum troféu conquistado ainda",trophies_loading:"Carregando troféus…",trophies_error:"Não foi possível carregar os troféus",trophy_platinum:"Platina",trophy_gold:"Ouro",trophy_silver:"Prata",trophy_bronze:"Bronze"});
 Object.assign(I18N["zh-cn"], {trophies_label:"奖杯",trophies_earned:"已获得",trophies_locked:"未获得",trophies_hidden:"隐藏奖杯",trophies_show_hidden:"显示隐藏",trophies_hide_hidden:"隐藏剧透",trophies_empty:"尚未解锁任何奖杯",trophies_loading:"正在加载奖杯…",trophies_error:"无法加载奖杯列表",trophy_platinum:"白金",trophy_gold:"黄金",trophy_silver:"白银",trophy_bronze:"青铜"});
-Object.assign(I18N["en"], {lan_scan_btn:"Find on Wi-Fi",lan_scan_none:"No device is sharing on this Wi-Fi.",card_preset_compact:"Compact",card_preset_story:"Story focus",card_preset_completionist:"Completionist"});
-Object.assign(I18N["ru"], {lan_scan_btn:"Найти в Wi-Fi",lan_scan_none:"В этой сети никто не раздаёт настройки.",card_preset_compact:"Компактный",card_preset_story:"Фокус на сюжете",card_preset_completionist:"На 100%"});
-Object.assign(I18N["uk"], {lan_scan_btn:"Знайти у Wi-Fi",lan_scan_none:"У цій мережі ніхто не роздає налаштування.",card_preset_compact:"Компактний",card_preset_story:"Фокус на сюжеті",card_preset_completionist:"На 100%"});
-Object.assign(I18N["de"], {lan_scan_btn:"Im WLAN suchen",lan_scan_none:"In diesem WLAN teilt gerade kein Gerät.",card_preset_compact:"Kompakt",card_preset_story:"Story-Fokus",card_preset_completionist:"Komplett"});
-Object.assign(I18N["es"], {lan_scan_btn:"Buscar en el Wi-Fi",lan_scan_none:"Ningún dispositivo comparte en este Wi-Fi.",card_preset_compact:"Compacto",card_preset_story:"Enfoque historia",card_preset_completionist:"100%"});
-Object.assign(I18N["pt-br"], {lan_scan_btn:"Procurar no Wi-Fi",lan_scan_none:"Nenhum dispositivo está compartilhando neste Wi-Fi.",card_preset_compact:"Compacto",card_preset_story:"Foco na história",card_preset_completionist:"100%"});
-Object.assign(I18N["zh-cn"], {lan_scan_btn:"在 Wi-Fi 中查找",lan_scan_none:"此 Wi-Fi 中没有设备正在分享。",card_preset_compact:"精简",card_preset_story:"剧情优先",card_preset_completionist:"全收集"});
+Object.assign(I18N["en"], {lan_scan_btn:"Find on Wi-Fi",lan_scan_none:"No device is sharing on this Wi-Fi."});
+Object.assign(I18N["ru"], {lan_scan_btn:"Найти в Wi-Fi",lan_scan_none:"В этой сети никто не раздаёт настройки."});
+Object.assign(I18N["uk"], {lan_scan_btn:"Знайти у Wi-Fi",lan_scan_none:"У цій мережі ніхто не роздає налаштування."});
+Object.assign(I18N["de"], {lan_scan_btn:"Im WLAN suchen",lan_scan_none:"In diesem WLAN teilt gerade kein Gerät."});
+Object.assign(I18N["es"], {lan_scan_btn:"Buscar en el Wi-Fi",lan_scan_none:"Ningún dispositivo comparte en este Wi-Fi."});
+Object.assign(I18N["pt-br"], {lan_scan_btn:"Procurar no Wi-Fi",lan_scan_none:"Nenhum dispositivo está compartilhando neste Wi-Fi."});
+Object.assign(I18N["zh-cn"], {lan_scan_btn:"在 Wi-Fi 中查找",lan_scan_none:"此 Wi-Fi 中没有设备正在分享。"});
 Object.assign(I18N["en"], {universal_next_achievement:"Next: {0}",universal_auto_controls:"Steam Input: {0}"});
 Object.assign(I18N["ru"], {universal_next_achievement:"Дальше: {0}",universal_auto_controls:"Steam Input: {0}"});
 Object.assign(I18N["uk"], {universal_next_achievement:"Далі: {0}",universal_auto_controls:"Steam Input: {0}"});
@@ -1198,13 +1198,13 @@ Object.assign(I18N["de"], {"group_look": "Oberfläche", "group_backgrounds": "Li
 Object.assign(I18N["es"], {"group_look": "Interfaz", "group_backgrounds": "Fondos animados", "group_help": "Perfil y ayuda"});
 Object.assign(I18N["pt-br"], {"group_look": "Interface", "group_backgrounds": "Fundos animados", "group_help": "Perfil e ajuda"});
 Object.assign(I18N["zh-cn"], {"group_look": "界面", "group_backgrounds": "动态背景", "group_help": "配置与帮助"});
-Object.assign(I18N["en"], {"card_layout_title": "Customize card fields", "card_layout_reset": "Reset card fields", "card_layout_show": "Show", "card_layout_up": "Move up", "card_layout_down": "Move down", "card_layout_label": "Label", "card_layout_value": "Value", "card_layout_add": "Add your own field", "card_layout_remove": "Remove", "card_layout_save": "Save", "card_layout_error": "Could not save card fields. Try again.", "card_layout_place": "Where you left off", "card_layout_objective": "Objective", "card_layout_achievements": "Achievements", "card_layout_note": "Resume note & controls", "card_layout_screenshot": "Last screenshot", "hide_duplicate_playtime": "Don't show play time twice", "max_visible_facts": "How many fields to show", "card_layout_all": "All"});
-Object.assign(I18N["ru"], {"card_layout_title": "Поля на карточке", "card_layout_reset": "Сбросить поля карточки", "card_layout_show": "Показывать", "card_layout_up": "Вверх", "card_layout_down": "Вниз", "card_layout_label": "Название", "card_layout_value": "Значение", "card_layout_add": "Добавить своё поле", "card_layout_remove": "Удалить", "card_layout_save": "Сохранить", "card_layout_error": "Не удалось сохранить поля. Повтори попытку.", "card_layout_place": "Где вы остановились", "card_layout_objective": "Цель", "card_layout_achievements": "Достижения", "card_layout_note": "Заметка и управление", "card_layout_screenshot": "Последний скриншот", "hide_duplicate_playtime": "Не показывать время в игре дважды", "max_visible_facts": "Сколько полей показывать", "card_layout_all": "Все"});
-Object.assign(I18N["uk"], {"card_layout_title": "Поля на картці", "card_layout_reset": "Скинути поля картки", "card_layout_show": "Показувати", "card_layout_up": "Вгору", "card_layout_down": "Вниз", "card_layout_label": "Назва", "card_layout_value": "Значення", "card_layout_add": "Додати власне поле", "card_layout_remove": "Видалити", "card_layout_save": "Зберегти", "card_layout_error": "Не вдалося зберегти поля. Спробуй ще раз.", "card_layout_place": "Де ви зупинилися", "card_layout_objective": "Мета", "card_layout_achievements": "Досягнення", "card_layout_note": "Нотатка та керування", "card_layout_screenshot": "Останній знімок екрана", "hide_duplicate_playtime": "Не показувати час у грі двічі", "max_visible_facts": "Скільки полів показувати", "card_layout_all": "Усі"});
-Object.assign(I18N["de"], {"card_layout_title": "Kartenfelder anpassen", "card_layout_reset": "Kartenfelder zurücksetzen", "card_layout_show": "Anzeigen", "card_layout_up": "Nach oben", "card_layout_down": "Nach unten", "card_layout_label": "Bezeichnung", "card_layout_value": "Wert", "card_layout_add": "Eigenes Feld hinzufügen", "card_layout_remove": "Entfernen", "card_layout_save": "Speichern", "card_layout_error": "Kartenfelder konnten nicht gespeichert werden. Erneut versuchen.", "card_layout_place": "Wo du aufgehört hast", "card_layout_objective": "Ziel", "card_layout_achievements": "Erfolge", "card_layout_note": "Notiz und Steuerung", "card_layout_screenshot": "Letzter Screenshot", "hide_duplicate_playtime": "Spielzeit nicht doppelt anzeigen", "max_visible_facts": "Wie viele Felder anzeigen", "card_layout_all": "Alle"});
-Object.assign(I18N["es"], {"card_layout_title": "Personalizar campos de tarjeta", "card_layout_reset": "Restablecer campos", "card_layout_show": "Mostrar", "card_layout_up": "Subir", "card_layout_down": "Bajar", "card_layout_label": "Etiqueta", "card_layout_value": "Valor", "card_layout_add": "Añadir campo propio", "card_layout_remove": "Eliminar", "card_layout_save": "Guardar", "card_layout_error": "No se pudieron guardar los campos. Inténtalo de nuevo.", "card_layout_place": "Donde lo dejaste", "card_layout_objective": "Objetivo", "card_layout_achievements": "Logros", "card_layout_note": "Nota y controles", "card_layout_screenshot": "Última captura", "hide_duplicate_playtime": "No mostrar el tiempo de juego dos veces", "max_visible_facts": "Cuántos campos mostrar", "card_layout_all": "Todos"});
-Object.assign(I18N["pt-br"], {"card_layout_title": "Personalizar campos do cartão", "card_layout_reset": "Redefinir campos", "card_layout_show": "Mostrar", "card_layout_up": "Mover para cima", "card_layout_down": "Mover para baixo", "card_layout_label": "Rótulo", "card_layout_value": "Valor", "card_layout_add": "Adicionar campo próprio", "card_layout_remove": "Remover", "card_layout_save": "Salvar", "card_layout_error": "Não foi possível salvar os campos. Tente novamente.", "card_layout_place": "Onde você parou", "card_layout_objective": "Objetivo", "card_layout_achievements": "Conquistas", "card_layout_note": "Nota e controles", "card_layout_screenshot": "Última captura", "hide_duplicate_playtime": "Não mostrar o tempo de jogo duas vezes", "max_visible_facts": "Quantos campos mostrar", "card_layout_all": "Todos"});
-Object.assign(I18N["zh-cn"], {"card_layout_title": "自定义卡片字段", "card_layout_reset": "重置卡片字段", "card_layout_show": "显示", "card_layout_up": "上移", "card_layout_down": "下移", "card_layout_label": "标签", "card_layout_value": "数值", "card_layout_add": "添加自定义字段", "card_layout_remove": "移除", "card_layout_save": "保存", "card_layout_error": "无法保存字段，请重试。", "card_layout_place": "上次游玩位置", "card_layout_objective": "目标", "card_layout_achievements": "成就", "card_layout_note": "继续游戏备注与操作", "card_layout_screenshot": "最新截图", "hide_duplicate_playtime": "不重复显示游戏时间", "max_visible_facts": "显示多少个字段", "card_layout_all": "全部"});
+Object.assign(I18N["en"], {"card_layout_title": "Customize card fields", "card_layout_reset": "Reset card fields", "card_layout_show": "Show", "card_layout_up": "Move up", "card_layout_down": "Move down", "card_layout_label": "Label", "card_layout_value": "Value", "card_layout_add": "Add your own field", "card_layout_remove": "Remove", "card_layout_save": "Save", "card_layout_error": "Could not save card fields. Try again.", "card_layout_place": "Where you left off", "card_layout_objective": "Objective", "card_layout_achievements": "Achievements", "card_layout_note": "Resume note & controls", "card_layout_screenshot": "Last screenshot", "card_details": "How much to show", "card_details_desc": "Brief: three facts. Essentials: where you are and how far you got. Everything: all the save has. Any line can be switched on or off on its own.", "card_details_few": "Brief", "card_details_main": "Essentials", "card_details_all": "Everything", "card_details_game": "In this game", "card_details_same": "Same as in all games"});
+Object.assign(I18N["ru"], {"card_layout_title": "Поля на карточке", "card_layout_reset": "Сбросить поля карточки", "card_layout_show": "Показывать", "card_layout_up": "Вверх", "card_layout_down": "Вниз", "card_layout_label": "Название", "card_layout_value": "Значение", "card_layout_add": "Добавить своё поле", "card_layout_remove": "Удалить", "card_layout_save": "Сохранить", "card_layout_error": "Не удалось сохранить поля. Повтори попытку.", "card_layout_place": "Где вы остановились", "card_layout_objective": "Цель", "card_layout_achievements": "Достижения", "card_layout_note": "Заметка и управление", "card_layout_screenshot": "Последний скриншот", "card_details": "Сколько показывать", "card_details_desc": "Коротко: три показателя. Главное: то, что говорит, где вы и сколько прошли. Всё: всё, что есть в сохранении. Любую строку можно включить или выключить отдельно.", "card_details_few": "Коротко", "card_details_main": "Главное", "card_details_all": "Всё", "card_details_game": "В этой игре", "card_details_same": "Как во всех играх"});
+Object.assign(I18N["uk"], {"card_layout_title": "Поля на картці", "card_layout_reset": "Скинути поля картки", "card_layout_show": "Показувати", "card_layout_up": "Вгору", "card_layout_down": "Вниз", "card_layout_label": "Назва", "card_layout_value": "Значення", "card_layout_add": "Додати власне поле", "card_layout_remove": "Видалити", "card_layout_save": "Зберегти", "card_layout_error": "Не вдалося зберегти поля. Спробуй ще раз.", "card_layout_place": "Де ви зупинилися", "card_layout_objective": "Мета", "card_layout_achievements": "Досягнення", "card_layout_note": "Нотатка та керування", "card_layout_screenshot": "Останній знімок екрана", "card_details": "Скільки показувати", "card_details_desc": "Коротко: три показники. Головне: те, що каже, де ви й скільки пройшли. Усе: усе, що є у збереженні. Будь-який рядок можна ввімкнути або вимкнути окремо.", "card_details_few": "Коротко", "card_details_main": "Головне", "card_details_all": "Усе", "card_details_game": "У цій грі", "card_details_same": "Як у всіх іграх"});
+Object.assign(I18N["de"], {"card_layout_title": "Kartenfelder anpassen", "card_layout_reset": "Kartenfelder zurücksetzen", "card_layout_show": "Anzeigen", "card_layout_up": "Nach oben", "card_layout_down": "Nach unten", "card_layout_label": "Bezeichnung", "card_layout_value": "Wert", "card_layout_add": "Eigenes Feld hinzufügen", "card_layout_remove": "Entfernen", "card_layout_save": "Speichern", "card_layout_error": "Kartenfelder konnten nicht gespeichert werden. Erneut versuchen.", "card_layout_place": "Wo du aufgehört hast", "card_layout_objective": "Ziel", "card_layout_achievements": "Erfolge", "card_layout_note": "Notiz und Steuerung", "card_layout_screenshot": "Letzter Screenshot", "card_details": "Wie viel anzeigen", "card_details_desc": "Kurz: drei Werte. Das Wichtigste: wo du bist und wie weit du gekommen bist. Alles: alles aus dem Spielstand. Jede Zeile lässt sich einzeln ein- und ausschalten.", "card_details_few": "Kurz", "card_details_main": "Das Wichtigste", "card_details_all": "Alles", "card_details_game": "In diesem Spiel", "card_details_same": "Wie in allen Spielen"});
+Object.assign(I18N["es"], {"card_layout_title": "Personalizar campos de tarjeta", "card_layout_reset": "Restablecer campos", "card_layout_show": "Mostrar", "card_layout_up": "Subir", "card_layout_down": "Bajar", "card_layout_label": "Etiqueta", "card_layout_value": "Valor", "card_layout_add": "Añadir campo propio", "card_layout_remove": "Eliminar", "card_layout_save": "Guardar", "card_layout_error": "No se pudieron guardar los campos. Inténtalo de nuevo.", "card_layout_place": "Donde lo dejaste", "card_layout_objective": "Objetivo", "card_layout_achievements": "Logros", "card_layout_note": "Nota y controles", "card_layout_screenshot": "Última captura", "card_details": "Cuánto mostrar", "card_details_desc": "Breve: tres datos. Lo principal: dónde estás y cuánto llevas. Todo: todo lo que hay en la partida. Cada línea se activa o desactiva por separado.", "card_details_few": "Breve", "card_details_main": "Lo principal", "card_details_all": "Todo", "card_details_game": "En este juego", "card_details_same": "Como en todos los juegos"});
+Object.assign(I18N["pt-br"], {"card_layout_title": "Personalizar campos do cartão", "card_layout_reset": "Redefinir campos", "card_layout_show": "Mostrar", "card_layout_up": "Mover para cima", "card_layout_down": "Mover para baixo", "card_layout_label": "Rótulo", "card_layout_value": "Valor", "card_layout_add": "Adicionar campo próprio", "card_layout_remove": "Remover", "card_layout_save": "Salvar", "card_layout_error": "Não foi possível salvar os campos. Tente novamente.", "card_layout_place": "Onde você parou", "card_layout_objective": "Objetivo", "card_layout_achievements": "Conquistas", "card_layout_note": "Nota e controles", "card_layout_screenshot": "Última captura", "card_details": "Quanto mostrar", "card_details_desc": "Breve: três dados. O principal: onde você está e quanto já avançou. Tudo: tudo o que há no save. Cada linha pode ser ligada ou desligada separadamente.", "card_details_few": "Breve", "card_details_main": "O principal", "card_details_all": "Tudo", "card_details_game": "Neste jogo", "card_details_same": "Como em todos os jogos"});
+Object.assign(I18N["zh-cn"], {"card_layout_title": "自定义卡片字段", "card_layout_reset": "重置卡片字段", "card_layout_show": "显示", "card_layout_up": "上移", "card_layout_down": "下移", "card_layout_label": "标签", "card_layout_value": "数值", "card_layout_add": "添加自定义字段", "card_layout_remove": "移除", "card_layout_save": "保存", "card_layout_error": "无法保存字段，请重试。", "card_layout_place": "上次游玩位置", "card_layout_objective": "目标", "card_layout_achievements": "成就", "card_layout_note": "继续游戏备注与操作", "card_layout_screenshot": "最新截图", "card_details": "显示多少内容", "card_details_desc": "精简：三项数据。重点：你在哪里、进度如何。全部：存档里的所有内容。每一行都可以单独开关。", "card_details_few": "精简", "card_details_main": "重点", "card_details_all": "全部", "card_details_game": "在这个游戏中", "card_details_same": "与所有游戏相同"});
 function continueMusicAllowed(settings) {
   const provider = settings?.music_provider || (settings?.standalone ? "auto" : "continue");
   const present = (window.DeckyPluginLoader?.plugins || []).some(p => p?.name === "Game Theme Music" || p?.name === "SDH-GameThemeMusic");
@@ -1643,7 +1643,7 @@ const CSS = (accent, hideSteamLogo) => `
 .gh-ic-ach .gh-ic img{width:30px;height:30px;border-radius:50%;object-fit:cover;filter:none;
   box-shadow:0 0 0 1.5px rgba(201,168,118,.6),0 2px 6px rgba(0,0,0,.6)}
 .gh-ic-ach .gh-ic img.gh-ic-steam-gray{filter:grayscale(1) brightness(.75)}
-.gh-ic-ach .gh-ic::after{content:"";position:absolute;right:-3px;bottom:-3px;width:12px;height:12px;border-radius:50%;
+.gh-ic-ach .gh-ic:not(.gh-ic-got)::after{content:"";position:absolute;right:-3px;bottom:-3px;width:12px;height:12px;border-radius:50%;
   background:#1d1e21 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23e6d6b4'%3E%3Cpath d='M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V8a3 3 0 0 0-6 0z'/%3E%3C/svg%3E") center/7px no-repeat;box-shadow:0 0 0 1px rgba(201,168,118,.75)}
 .gh-wrap{--gh-icg:6px}   /* a row wider than the screen: closer first, then on two lines */
 .gh-wrap .gh-fact{max-width:100%}
@@ -2133,13 +2133,7 @@ function useAchievements(appid) {
       try {
         const x = window.appDetailsStore?.GetAchievements?.(appid);
         if (x && x.nTotal > 0) {
-          const icons = {};
-          for (const arr of [x.vecHighlight, x.vecUnachieved, x.vecAchievedHidden]) {
-            for (const it of (arr || [])) {
-              if (it && it.strID && it.strImage) icons[it.strID] = it.strImage;
-            }
-          }
-          if (alive) setA({ got: x.nAchieved, total: x.nTotal, icons });
+          if (alive) setA({ got: x.nAchieved, total: x.nTotal });
           return true;
         }
       } catch (e) {}
@@ -2152,6 +2146,31 @@ function useAchievements(appid) {
     return () => { alive = false; };
   }, [appid]);
   return a;
+}
+
+// Some readers name single achievements ("left in this episode"). Steam alone knows their pictures, their names in the
+// player's language and which ones are unlocked: {key: {image, name, done}}. It may need half a minute to load them.
+// The name of a hidden one stays hidden until it is unlocked, as on Steam's own pages.
+const namesAchievements = facts => (facts || []).some(f => (f?.groups || []).some(g => (g?.people || []).some(p => p?.ach_key)));
+function watchAchievements(appid, use) {
+  let left = 15, timer = 0;
+  const ask = async () => {
+    let answer = null;
+    try { answer = await window.SteamClient?.Apps?.GetMyAchievementsForApp?.(String(appid)); if (typeof answer === "string") answer = JSON.parse(answer); } catch (_) {}
+    if (!left) return;
+    const list = {};
+    for (const a of (Array.isArray(answer?.data?.rgAchievements) ? answer.data.rgAchievements : []))
+      if (a?.strID && a.strImage) list[a.strID] = { image: a.strImage, name: a.bHidden && !a.bAchieved ? "" : a.strName || "", done: a.bAchieved === true };
+    if (Object.keys(list).length) use(list);
+    else if (--left) timer = setTimeout(ask, 2000);
+  };
+  ask();
+  return () => { left = 0; clearTimeout(timer); };
+}
+function useAchievementList(appid, wanted) {
+  const [list, setList] = useState({});
+  useEffect(() => { setList({}); return wanted ? watchAchievements(appid, setList) : undefined; }, [appid, wanted]);
+  return list;
 }
 
 function usePlaybackGate(videoRef, enabled) {
@@ -2977,6 +2996,7 @@ function GameHubPanel({ appid }) {
   const [, setTick] = useState(0);
   const rootRef = useRef(null), videoRef = useRef(null), panelRef = useRef(null), barRef = useRef(null), logoRef = useRef(null), shotRef = useRef(null);
   const ach = useAchievements(appid);
+  const achList = useAchievementList(appid, namesAchievements(card?.facts));
   const sfwHidden = sfwSuppressed(appid, card, settings);
   useStandaloneMusic(appid, { ...settings, sfw_suppressed: sfwHidden, sfw_adult: !!card?.adult_game }, card?.media);
 
@@ -3186,7 +3206,6 @@ function GameHubPanel({ appid }) {
   // порядок = важность: сначала то, что рассказал сейв, счётчик достижений Steam после него (узкий ряд прячет
   // последние); для игр без ридера — живые иконные плитки из Steam
   const isUniversalCard = !block.title && !(card.facts || []).length;
-  const maxUniversalFacts = Math.max(1, Math.min(4, Number(card.layout_max_facts) || 4));
   const facts = [];
   let promotedNextAch = false, promotedRecMarker = false;
   if (card.layout_sections?.achievements !== false) {
@@ -3195,13 +3214,13 @@ function GameHubPanel({ appid }) {
     facts.push({ icon: card.ach_icon || "trophy", label: t("achievements"), value: `${card.universal.achievements_unlocked} / ${card.universal.achievements_total} · ${Math.round(card.universal.achievements_unlocked * 100 / card.universal.achievements_total)}%` });
   if (!ach?.latest && card.universal?.last_achievement_name && card.display?.latest_achievement !== false && isUniversalCard && !facts.some(f => f.label === t("last_achievement")))
     facts.push({ icon: "trophy", label: t("last_achievement"), value: card.universal.last_achievement_name });
-  if (isUniversalCard && card.universal?.next_achievement_name && card.display?.achievements !== false && facts.length < maxUniversalFacts) {
+  if (isUniversalCard && card.universal?.next_achievement_name && card.display?.achievements !== false && facts.length < 4) {
     promotedNextAch = true;
     const nxtVal = card.universal.next_achievement_name + (card.universal.next_achievement_progress ? ` · ${card.universal.next_achievement_progress}` : "");
     facts.push({ icon: "target", label: t("fact_next_goal"), value: nxtVal });
   }
   }
-  if (isUniversalCard && card.universal?.last_recording_marker && facts.length < maxUniversalFacts) {
+  if (isUniversalCard && card.universal?.last_recording_marker && facts.length < 4) {
     promotedRecMarker = true;
     facts.push({ icon: "camera", label: t("fact_recording"), value: card.universal.last_recording_marker });
   }
@@ -3211,7 +3230,7 @@ function GameHubPanel({ appid }) {
   // Steam's own achievement count is in the row; a reader's save-based count would repeat the label.
   const steamAchShown = facts.some(f => f.label === t("achievements"));
   const saved = (card.facts || []).filter(f => !(steamAchShown && f?.id === "achievements"));
-  if (card.sh2_dossier) saved.push({ kind: "sh2_ecg", dossier: card.sh2_dossier });
+  if (card.sh2_dossier) saved.push({ id: "sh2_ecg", kind: "sh2_ecg", dossier: card.sh2_dossier });
   facts.unshift(...saved);
 
   // логотип, выбранный владельцем в Steam (SteamGridDB → customimages), важнее логотипа хаба
@@ -3272,28 +3291,27 @@ function GameHubPanel({ appid }) {
       h("div", null, h(Icon, { name: "camera" }), t("save_frame"))) : null,
     facts.length ? h("div", { ref: barRef, className: "gh-factbar" },
       ...facts.map((f, i) => f.people && f.people.length
-        ? h("div", { key: i, className: "gh-fact gh-people" + (f.cls ? " " + f.cls : "") },
+        ? h("div", { key: i, "data-fact": f.id, className: "gh-fact gh-people" + (f.cls ? " " + f.cls : "") },
             h("div", { className: "gh-hd" }, h("div", { className: "gh-fl" }, f.label), h("div", { className: "gh-fv" }, f.value)),
             h("div", { className: "gh-pp-row" }, ...f.people.map(pp => h("div", { key: pp.name, className: "gh-pp" + (pp.alive ? "" : " dead") + (pp.cls ? " " + pp.cls : "") },
               pp.icon && pp.icon.startsWith("img:") ? h("img", { src: DATA + pp.icon.slice(4) }) : h("div", { className: "gh-pp-ph" }),
               h("span", null, pp.name)))))
-        : f.groups ? f.groups.map((g, gi) => h("div", { key: i + "-" + gi, className: "gh-fact gh-icons gh-ic-" + (g.kind || "x") + (g.wide ? " gh-ic-span" : "") },
+        : f.groups ? f.groups.map((g, gi) => h("div", { key: i + "-" + gi, "data-fact": f.id, className: "gh-fact gh-icons gh-ic-" + (g.kind || "x") + (g.wide ? " gh-ic-span" : "") },
             h("div", null, h("div", { className: "gh-fl" }, g.label),
               h("div", { className: "gh-ic-row" }, ...(g.people || []).map(pp => {
-                const src = pp.icon && pp.icon.startsWith("img:") ? DATA + pp.icon.slice(4)
-                  : (pp.ach_key && ach?.icons?.[pp.ach_key] ? ach.icons[pp.ach_key] : null);
-                const steamGray = !pp.icon && !!(pp.ach_key && ach?.icons?.[pp.ach_key]);
+                const own = pp.ach_key ? achList[pp.ach_key] : null, name = own ? own.name : pp.name;
+                const src = pp.icon && pp.icon.startsWith("img:") ? DATA + pp.icon.slice(4) : own?.image;
                 return h("div", { key: pp.key || pp.name,
                     // A counter without a number is a picture of a thing that is found (bright) or still missing (dim).
-                    className: "gh-ic" + (!pp.value && !pp.total ? "" : !pp.done ? " gh-ic-zero"
+                    className: "gh-ic" + (own?.done ? " gh-ic-got" : !pp.value && !pp.total ? "" : !pp.done ? " gh-ic-zero"
                       : pp.value && pp.total && pp.done >= pp.total ? " gh-ic-full" : ""),
-                    title: [pp.name, pp.value || (pp.total ? (pp.done || 0) + "/" + pp.total : "")].filter(Boolean).join(" ") },
-                  src ? h("img", { src, alt: pp.name, className: steamGray ? "gh-ic-steam-gray" : undefined }) : h("div", { className: "gh-ic-ph" }),
+                    title: [name, pp.value || (pp.total ? (pp.done || 0) + "/" + pp.total : "")].filter(Boolean).join(" ") },
+                  src ? h("img", { src, alt: name, className: own && !own.done ? "gh-ic-steam-gray" : undefined }) : h("div", { className: "gh-ic-ph" }),
                   pp.value ? h("span", { className: "gh-ic-v" }, pp.value) : null);
               })))))
-        : f.kind === "sh2_ecg" ? h(Sh2EcgPill, { key: i, dossier: f.dossier })
+        : f.kind === "sh2_ecg" ? h(Sh2EcgPill, { key: i, "data-fact": f.id, dossier: f.dossier })
         : f.kind === "trophies" ? h(TrophyPill, { key: i, summary: f.summary, appid: f.appid, name: f.name })
-        : h("div", { key: i, className: "gh-fact" + (f.label === t("last_achievement") ? " gh-wide" : "") + (f.clock ? " gh-clock" : "") }, h(Icon, { name: f.icon }),
+        : h("div", { key: i, "data-fact": f.id, className: "gh-fact" + (f.label === t("last_achievement") ? " gh-wide" : "") }, h(Icon, { name: f.icon }),
             h("div", null, h("div", { className: "gh-fl" }, f.label), h("div", { className: "gh-fv" + (f.full ? " gh-full" : "") }, f.value))))) : null);
 }
 
@@ -5053,15 +5071,17 @@ function DeckMusicSection({ provider = null } = {}) {
 // Shared Deck / PC controls. Saving an ID does not grant network consent.
 // Shared by Deck QAM and the PC bundle. All user strings are React text nodes.
 function cardLayoutChange(layout, action, id, value, ids=[]) {
-  const next=JSON.parse(JSON.stringify(layout));
-  if(action==='toggle') next.hidden_facts=value?next.hidden_facts.filter(x=>x!==id):[...new Set([...next.hidden_facts,id])];
+  const next=JSON.parse(JSON.stringify(layout)), without=list=>(list||[]).filter(x=>x!==id);
+  // A field switched by hand is in one of the two lists and stays that way, whatever "how much to show" says.
+  if(action==='toggle') {next.hidden_facts=without(next.hidden_facts);next.shown_facts=without(next.shown_facts);next[value?'shown_facts':'hidden_facts'].push(id);}
+  if(action==='details') {next.details=value;next.hidden_facts=[];next.shown_facts=[];}
   if(action==='section') next.sections[id]=value;
   if(action==='move') {
     const order=[...new Set([...ids,...next.fact_order])], index=order.indexOf(id), target=index+value;
     if(index>=0&&target>=0&&target<order.length) [order[index],order[target]]=[order[target],order[index]];
     next.fact_order=order;
   }
-  if(action==='remove') {next.custom_facts=next.custom_facts.filter(f=>f.id!==id);next.hidden_facts=next.hidden_facts.filter(x=>x!==id);next.fact_order=next.fact_order.filter(x=>x!==id);}
+  if(action==='remove') {next.custom_facts=next.custom_facts.filter(f=>f.id!==id);for(const list of ['hidden_facts','shown_facts','fact_order'])next[list]=without(next[list]);}
   if(action==='edit') next.custom_facts=next.custom_facts.map(f=>f.id===id?{...f,...value}:f);
   if(action==='increment') next.custom_facts=next.custom_facts.map(f=>f.id===id&&/^-?\d+$/.test(f.value)?{...f,value:String(BigInt(f.value)+BigInt(value))}:f);
   if(action==='add'&&next.custom_facts.length<8) {
@@ -5087,10 +5107,9 @@ function CardLayoutEditor({appid, name='', settings={}, update, text=t, heading=
   const [layout,setLayout]=useState(null),[facts,putFacts]=useState([]),[hasNote,setHasNote]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [label,setLabel]=useState(''),[value,setValue]=useState('');
   const mounted=useRef(false),pending=useRef(false);
-  // Play time already dropped by "don't show play time twice" is not offered here a second time.
-  const setCard=(c,l)=>{putFacts((c?.available_facts||[]).filter(f=>!f.hidden||!l||l.hidden_facts.includes(f.id)));setHasNote(!!(c?.note||c?.controls));};
+  const setCard=c=>{putFacts(c?.available_facts||[]);setHasNote(!!(c?.note||c?.controls));};
   useEffect(()=>{mounted.current=true;setLayout(null);setCard(null);setError('');
-    const loadLayout=()=>{if(appid)Promise.all([call('get_card_layout',appid),call('get_card',appid,name)]).then(([l,c])=>{if(mounted.current){if(l&&typeof l==='object'&&!l.error){setLayout(l);setCard(c,l);}else{setLayout(null);setCard(null);}}}).catch(()=>{if(mounted.current)setError(text('card_layout_error'));});};
+    const loadLayout=()=>{if(appid)Promise.all([call('get_card_layout',appid),call('get_card',appid,name)]).then(([l,c])=>{if(mounted.current){if(l&&typeof l==='object'&&!l.error){setLayout(l);setCard(c);}else{setLayout(null);setCard(null);}}}).catch(()=>{if(mounted.current)setError(text('card_layout_error'));});};
     loadLayout();
     const onSource=id=>{if(mounted.current&&id==null)loadLayout();};
     if(typeof sourceListeners!=='undefined')sourceListeners.add(onSource);
@@ -5100,18 +5119,7 @@ function CardLayoutEditor({appid, name='', settings={}, update, text=t, heading=
     try {const stored=reset?await call('reset_card_layout',appid):await call('set_card_layout',appid,next);
       if(!stored||typeof stored!=='object'||stored.error)throw new Error(stored?.error||'write_failed');
       const card=await call('get_card',appid,name);
-      if(mounted.current){setLayout(stored);setCard(card,stored);}
-      if(typeof sourceListeners!=='undefined')sourceListeners.forEach(f=>f(appid));
-      return true;
-    }catch{if(mounted.current)setError(text('card_layout_error'));return false;}
-    finally{pending.current=false;if(mounted.current)setBusy(false);}
-  };
-  const applyPreset=async preset=>{
-    if(pending.current)return false;pending.current=true;setBusy(true);setError('');
-    try {const stored=await call('apply_card_layout_preset',appid,preset);
-      if(!stored||typeof stored!=='object'||stored.error)throw new Error(stored?.error||'write_failed');
-      const card=await call('get_card',appid,name);
-      if(mounted.current){setLayout(stored);setCard(card,stored);}
+      if(mounted.current){setLayout(stored);setCard(card);}
       if(typeof sourceListeners!=='undefined')sourceListeners.forEach(f=>f(appid));
       return true;
     }catch{if(mounted.current)setError(text('card_layout_error'));return false;}
@@ -5125,18 +5133,16 @@ function CardLayoutEditor({appid, name='', settings={}, update, text=t, heading=
   const button=(title,fn,disabled=false)=>h(DFL.ButtonItem,{layout:'below',onClick:fn,disabled:busy||disabled},title);
   const small=(title,fn,disabled=false,style=null,label=null)=>rowButton(title,fn,busy||disabled,style,label);
   // The arrows sit beside the switch; without Steam's plain button they fall back to their own line.
-  const beside=!!DFL.DialogButton, arrow={flex:'0 0 34px',padding:'8px 0'}, preset={fontSize:12,padding:'8px 3px',flex:'1 1 auto'};
+  const beside=!!DFL.DialogButton, arrow={flex:'0 0 34px',padding:'8px 0'};
+  const levels=['few','main','all'].map(k=>({data:k,label:text('card_details_'+k)}));
   const input=(title,current,onChange,maxLength)=>h(DFL.TextField||'input',{label:title,'aria-label':title,placeholder:title,value:current,maxLength,disabled:busy,onChange:e=>onChange(typeof e==='string'?e:e?.target?.value||'')});
   return h('div',null,heading?h('h3',null,text('card_layout_title')):null,
-    update?h(React.Fragment,null,h(DFL.ToggleField,{label:text('hide_duplicate_playtime'),checked:settings.hide_duplicate_playtime===true,onChange:v=>changeSetting('hide_duplicate_playtime',v)}),
-      h(DFL.DropdownItem,{label:text('max_visible_facts'),selectedOption:settings.max_visible_facts||0,rgOptions:[0,5,3].map(n=>({data:n,label:n?String(n):text('card_layout_all')})),onChange:o=>changeSetting('max_visible_facts',o.data)})):null,
+    update?h(DFL.DropdownItem,{label:text('card_details'),description:text('card_details_desc'),selectedOption:settings.card_details||'main',rgOptions:levels,onChange:o=>changeSetting('card_details',o.data)}):null,
     layout?h(React.Fragment,null,
-      h(DFL.Focusable||'div',{'flow-children':'row',style:{display:'flex',gap:6,margin:'8px 0'}},
-        small(text('card_preset_compact'),()=>applyPreset('compact'),false,preset),
-        small(text('card_preset_story'),()=>applyPreset('story'),false,preset),
-        small(text('card_preset_completionist'),()=>applyPreset('completionist'),false,preset)),
+      facts.some(f=>!f.custom)?h(DFL.DropdownItem,{label:text('card_details_game'),selectedOption:layout.details||'same',disabled:busy,
+        rgOptions:[{data:'same',label:text('card_details_same')},...levels],onChange:o=>change('details',null,o.data==='same'?null:o.data)}):null,
       ...facts.map((fact,index)=>{
-        const toggle=h(DFL.ToggleField,{label:fact.value?fact.label+': '+fact.value:fact.label,checked:!layout.hidden_facts.includes(fact.id),disabled:busy,onChange:v=>change('toggle',fact.id,v)});
+        const toggle=h(DFL.ToggleField,{label:fact.value?fact.label+': '+fact.value:fact.label,checked:!fact.hidden,disabled:busy,onChange:v=>change('toggle',fact.id,v)});
         const arrows=[small('\u2191',()=>change('move',fact.id,-1),index===0,arrow,'\u2191 '+text('card_layout_up')),
           small('\u2193',()=>change('move',fact.id,1),index===facts.length-1,arrow,'\u2193 '+text('card_layout_down'))];
         return beside

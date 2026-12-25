@@ -156,7 +156,8 @@ def _card(save, path):
         progress["objective_desc"] = objective
     return finish({"place": place, "chapter": chapter, "objective": objective, "progress": progress, "facts": F.items,
                    "proven": proven, "unproven": [], "fact_sources": F.sources,
-                   "nonmonotonic": {"chroma": "spent on weapons and Lumina", "levels": "one of the party leaves the story"}}, path)
+                   "nonmonotonic": {"chroma": "spent on weapons and Lumina", "levels": "one of the party leaves the story"}}, path,
+                  extra=("chroma", "pictos", "weapons", "friends", "esquie"))
 
 
 def read(path_or_dir=None) -> dict:

@@ -75,10 +75,10 @@ function people(fact) {
 
 function counters(fact) {
   const node = make("div", `gh-fact gh-icons gh-ic-${fact.kind || "fav"}${fact.wide ? " gh-ic-span" : ""}`), box = make("div"), row = make("div", "gh-ic-row");
-  for (const { icon, name, value, done, total } of fact.cells) {
-    const cell = make("div", "gh-ic" + (!value && !total ? "" : !done ? " gh-ic-zero" : value && total && done >= total ? " gh-ic-full" : ""));
+  for (const { icon, name, value, done, total, got } of fact.cells) {
+    const cell = make("div", "gh-ic" + (got ? " gh-ic-got" : !value && !total ? "" : !done ? " gh-ic-zero" : value && total && done >= total ? " gh-ic-full" : ""));
     cell.title = L(name);
-    cell.append(icon ? picture(icon) : make("div", "gh-ic-ph"));
+    cell.append(icon ? picture(icon, fact.kind === "ach" && !got ? "gh-ic-steam-gray" : "") : make("div", "gh-ic-ph"));
     if (value) cell.append(make("span", "gh-ic-v", L(value)));
     row.append(cell);
   }
@@ -94,6 +94,33 @@ function plain(fact) {
   node.append(box);
   return node;
 }
+
+/* ── what the card shows: how much, and a switch for every field ── */
+const FEW = 3;             // as in plugin/py_modules/card_layout.py
+const byHand = new Map();  // game: {field: on or off}, until the page is closed
+let level = "main";        // for all games
+function fields(card) {
+  const names = new Map(), mine = byHand.get(game) || {};
+  for (const { id, label } of card.facts) names.set(id, [...names.get(id) || [], L(label).replace(/\s*[·:]\s*\d+\s*$/, "")]);
+  const saved = [...names.keys()].filter(id => id !== "achievements"), off = new Set(card.facts.filter(fact => fact.off).map(fact => fact.id));
+  const usual = level === "all" ? saved : saved.filter(id => !off.has(id)).slice(0, level === "few" ? FEW : undefined);
+  const lines = [["place", T("set.place"), card.title], ["objective", T("set.goal"), card.detail]].filter(([, , text]) => text);
+  return [...lines, ...[...names].map(([id, all]) => [id, [...new Set(all)].join(", ")])]
+    .map(([id, name]) => ({ id, name, on: mine[id] ?? (!saved.includes(id) || usual.includes(id)) }));
+}
+function showSwitches(list) {
+  for (const button of $$("[data-level]")) button.setAttribute("aria-pressed", button.dataset.level === level && !byHand.has(game));
+  const row = $("#switches"), held = row.contains(document.activeElement) && document.activeElement.dataset.field;
+  row.replaceChildren(...list.map(({ id, name, on }) => {
+    const button = make("button", "", name);
+    button.dataset.field = id;
+    button.setAttribute("aria-pressed", on);
+    button.onclick = () => { byHand.set(game, { ...byHand.get(game), [id]: !on }); showView(false); showGame(); };
+    return button;
+  }));
+  if (held) row.querySelector(`[data-field="${held}"]`)?.focus({ preventScroll: true });
+}
+for (const button of $$("[data-level]")) button.onclick = () => { level = button.dataset.level; byHand.clear(); showView(false); showGame(); };
 
 function fit() {
   if (screen.classList.contains("stock")) return;
@@ -117,12 +144,15 @@ function showGame() {
   $("#stockLogo").src = address;
   $("#rail").src = `media/${game}/${card.rail}`;
   $("#rule").classList.add("gh-has-rail");
-  for (const line of ["title", "sub", "detail"]) {
+  const list = fields(card), on = new Set(list.filter(field => field.on).map(field => field.id));
+  for (const [line, field] of [["title", "place"], ["sub", "place"], ["detail", "objective"]]) {
     const node = $(`#${line}`);
     node.textContent = L(card[line]);
-    node.hidden = !node.textContent;
+    node.hidden = !node.textContent || !on.has(field);
   }
-  $("#facts").replaceChildren(...card.facts.map(fact => fact.people ? people(fact) : fact.cells ? counters(fact) : plain(fact)));
+  $("#kicker").hidden = !on.has("place");
+  showSwitches(list);
+  $("#facts").replaceChildren(...card.facts.filter(fact => on.has(fact.id)).map(fact => fact.people ? people(fact) : fact.cells ? counters(fact) : plain(fact)));
   const [story, full] = card.hours, hours = n => T("card.hours", { n: number(n) });
   $("#stats").replaceChildren(...[["card.played", L(card.played)], ["card.story", story && hours(story)], ["card.full", full && hours(full)]]
     .filter(([, value]) => value).map(([key, value]) => {

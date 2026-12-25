@@ -84,6 +84,13 @@ class ReaderTests(unittest.TestCase):
         self.path.write_bytes(save(**fields) if raw is None else raw)
         return reader.read(self.path)
 
+    @staticmethod
+    def group(card, field="purse"):
+        """(heading, [names]) of one row of pictures."""
+        [fact] = [fact for fact in card["facts"] if fact["id"] == field]
+        [group] = fact["groups"]
+        return group["label"], [person["name"] for person in group["people"]]
+
     def assert_empty(self, card):
         self.assertEqual((card["facts"], card["proven"], card["progress"]), ([], [], {}))
         self.assertFalse(card.get("source_path"))
@@ -92,44 +99,64 @@ class ReaderTests(unittest.TestCase):
     def test_chapter_and_purse(self):
         card = self.card()
         self.assertEqual((card["chapter"], card["place"], card["objective"]), ("Chapter 1", "My Sober Day", None))
-        self.assertEqual([(f["id"], f["label"], f["value"]) for f in card["facts"]],
-                         [("purse", "In the purse", "Cinnamon bun, golden hook")])
+        self.assertEqual([fact["id"] for fact in card["facts"]], ["purse", "chapter_achievements"])
+        self.assertEqual(self.group(card), ("In the purse · 2", ["cinnamon bun", "golden hook"]))
+        self.assertEqual(self.group(card, "chapter_achievements"),
+                         ("Achievements of the chapter", ["Sleepy Princess", "I found my way out"]))
         self.assertEqual(card["progress"], {"room": "Franroom", "purse": [4, 10]})
-        self.assertEqual(card["fact_sources"], {"purse": "purse"})
+        self.assertEqual(card["fact_sources"], {"item:10": "purse", "item:4": "purse", "ACH_DRUGGER": "chapter",
+                                                "ACH_MINI1": "chapter"})
         self.assertEqual(card["proven"], ["place", "chapter", "purse"])
         self.assertEqual(card["source_path"], str(self.path))
 
     def test_seven_languages(self):
-        expected = {"ru": ("Глава 2, часть вторая", "Раздвоение личности", "В сумочке", "Окровавленный нож"),
-                    "en": ("Chapter 2: Part II", "Double Personality", "In the purse", "Bloody knife"),
-                    "de": ("Kapitel 2: Teil II", "Doppelte Persönlichkeit", "Im Geldbeutel", "Blutiges Messer"),
-                    "es": ("Capítulo 2 (parte 2)", "Personalidad doble", "En el bolso", "Cuchillo ensangrentado"),
-                    "pt-br": ("Capítulo 2: parte II", "Dupla personalidade", "Na bolsa", "Faca com sangue"),
+        expected = {"ru": ("Глава 2, часть вторая", "Раздвоение личности", "В сумочке", "окровавленный нож"),
+                    "en": ("Chapter 2: Part II", "Double Personality", "In the purse", "bloody knife"),
+                    "de": ("Kapitel 2: Teil II", "Doppelte Persönlichkeit", "In der Handtasche", "blutiges Messer"),
+                    "es": ("Capítulo 2 (parte 2)", "Personalidad doble", "En el bolso", "cuchillo ensangrentado"),
+                    "pt-br": ("Capítulo 2: parte II", "Dupla personalidade", "Na bolsa", "faca com sangue"),
                     # The game has no Ukrainian and no Chinese text: its English is shown, not our own translation.
-                    "uk": ("Chapter 2: Part II", "Double Personality", "У сумочці", "Bloody knife"),
-                    "zh-cn": ("Chapter 2: Part II", "Double Personality", "手提包里", "Bloody knife")}
+                    "uk": ("Chapter 2: Part II", "Double Personality", "У сумочці", "bloody knife"),
+                    "zh-cn": ("Chapter 2: Part II", "Double Personality", "手提包里", "bloody knife")}
         self.assertEqual(set(expected), set(LANGUAGES))
         for code, words in expected.items():
             with self.subTest(language=code):
                 self.language(code)
                 card = self.card(room="catbed", inventory="30:1")
-                self.assertEqual((card["chapter"], card["place"], card["facts"][0]["label"],
-                                  card["facts"][0]["value"]), words)
+                heading, [thing] = self.group(card)
+                self.assertEqual((card["chapter"], card["place"], heading, thing), (*words[:2], words[2] + " · 1", words[3]))
 
-    def test_purse_is_newest_first_and_short(self):
-        value = lambda ids: self.card(inventory="|".join(f"{i}:1" for i in ids))["facts"][0]["value"]
-        self.assertEqual(value([49, 7, 65, 66, 30]), "Bloody knife, worn ticket, the book +2")
-        self.assertEqual(value([13, 1, 3]), "Alarm code note, cane decorated with sash +1")   # width, not only count
-        self.assertEqual(value([101, 107, 110, 119]), "Key")                                  # four different keys
-        for ids in ([1, 26, 3], [20, 13, 11], list(range(0, 112))):
-            text = value(ids)
-            self.assertLessEqual(len(text.rsplit(" +", 1)[0]), max(reader.MAX_WIDTH, len(text.split(", ")[0])))
+    def test_purse_is_newest_first(self):
+        purse = lambda ids: self.group(self.card(inventory="|".join(f"{i}:1" for i in ids)))
+        self.assertEqual(purse([49, 7, 65, 66, 30])[1], ["bloody knife", "worn ticket", "the book", "green crayon", "matches"])
+        heading, shown = purse(range(11, 26))
+        self.assertEqual((heading, len(shown)), ("In the purse · 15", reader.SHOWN))   # the heading counts all of them
+        self.assertEqual(self.group(self.card(inventory="10:3"))[1], ["cinnamon bun ×3"])
 
     def test_empty_purse_unknown_and_unused_things(self):
-        self.assertEqual(self.card(inventory="")["facts"], [])
+        for inventory in ("", "99999:1"):
+            self.assertEqual([fact["id"] for fact in self.card(inventory=inventory)["facts"]], ["chapter_achievements"])
         self.assertEqual(self.card(inventory="")["progress"]["purse"], [])
-        self.assertEqual(self.card(inventory="99999:1")["facts"], [])
-        self.assertEqual(self.card(inventory="113:1|8:1|162:1")["facts"][0]["value"], "Hair clip")
+        self.assertEqual(self.group(self.card(inventory="113:1|8:1|162:1")), ("In the purse · 1", ["hair clip"]))
+
+    def test_every_thing_has_its_picture(self):
+        folder = Path(reader.__file__).parent / "data/fran_bow_icons"
+        items = table("fran_bow")["items"]
+        self.assertEqual({path.name for path in folder.iterdir()}, {f"item_{number}.png" for number in items})
+        self.assertTrue(all(path.read_bytes().startswith(b"\x89PNG") for path in folder.iterdir()))
+        [fact, _] = self.card()["facts"]
+        self.assertEqual([person["icon_rel"] for person in fact["groups"][0]["people"]],
+                         [f"ddsaves/data/fran_bow_icons/item_{number}.png" for number in (10, 4)])
+
+    def test_achievements_belong_to_one_chapter(self):
+        goals = table("fran_bow")["achievements"]
+        keys = [key for rows in goals.values() for key, _ in rows]
+        self.assertEqual((len(keys), len(set(keys))), (18, 18))
+        self.assertTrue(goals.keys() <= table("fran_bow")["chapters"].keys())
+        # The save does not say which are unlocked, so the card says nothing about it: the page asks Steam.
+        [_, fact] = self.card()["facts"]
+        self.assertEqual([set(person) for person in fact["groups"][0]["people"]], [{"key", "name", "ach_key"}] * 2)
+        self.assertEqual([fact["id"] for fact in self.card(room="forestentry")["facts"]], ["purse"])   # none in 2, part I
 
     def test_room_without_a_chapter_is_not_guessed(self):
         for room in ("mainmenu", "credits", "room from an update", "franroom"):
@@ -269,6 +296,41 @@ class TableTests(unittest.TestCase):
         self.assertEqual((built["scenes"], built["chapters"]["3"]["number"]), ({"baari": "3"}, {"en": "Chapter 3"}))
         with self.assertRaisesRegex(ValueError, "without a known chapter"):
             tables.build(["Extra/attic2"], [], lines)
+
+    def test_achievement_names(self):
+        texts = ["I burn you!", "how"] + [word for number in range(16) for word in (f" name {number}", "how")]
+        texts += ["Last", "Find the picture behind the door"]
+        def entry(text):
+            raw = text.encode("utf-16-le") + b"\0"
+            return (bytes([len(raw)]) if len(raw) < 128 else struct.pack(">H", 0x8000 | len(raw))) + raw
+        blob = b"\0" * 9 + b"".join(map(entry, texts))
+        names = tables.read_achievement_names(blob)
+        self.assertEqual((len(names), names["BURNER"], names["DRUGGER"], names["SECRET"]), (18, "I burn you!", "name 0", "Last"))
+        with self.assertRaisesRegex(ValueError, "has changed"):
+            tables.read_achievement_names(blob.replace("door".encode("utf-16-le"), "wall".encode("utf-16-le")))
+        with self.assertRaisesRegex(ValueError, "not found"):
+            tables.read_achievement_names(b"\0" * 64)
+
+    def test_unlocking_actions(self):
+        def action(number, enabled=True, last=1):
+            return self.pack("Triggers an achivement", False, False, "", False, 0, False, False, 0, 0, None, None, None,
+                             0, 0, None, None, None, enabled, False, False, False, 0.0, 0.0, 0.0, 0.0, 0.0, number, last)
+        blob = b"\1" * 12 + action(3) + b"\2" * 40 + action(16, enabled=False) + action(0)
+        self.assertEqual(tables.read_unlocks(blob), {"BURNER", "DRUGGER"})
+        self.assertEqual(tables.read_unlocks(b"\0" * 64), set())
+        for broken in (action(18), action(2, last=7)):
+            with self.assertRaisesRegex(ValueError, "unlock expected"):
+                tables.read_unlocks(broken)
+
+    def test_achievements_by_chapter(self):
+        scenes = ["Ch1/Rooms/Franroom", "Ch5/House/attic"]
+        unlocks = {0: set(tables.BY_NUMBER[:2]), 1: set(tables.BY_NUMBER[2:])}
+        rows = tables.achievements(scenes, unlocks, {key: key.title() for key in tables.KEYS})
+        self.assertEqual(rows["1"], [["ACH_DRUGGER", "Drugger"], ["ACH_MINI1", "Mini1"]])
+        self.assertEqual((list(rows), len(rows["5"])), (["1", "5"], 16))
+        unlocks[1].add("DRUGGER")
+        with self.assertRaisesRegex(ValueError, "without one chapter: DRUGGER"):
+            tables.achievements(scenes, unlocks, dict.fromkeys(tables.KEYS, ""))
 
 
 @unittest.skipUnless((ROOT / "stages/stage_01_ch1_01_bedroom/FranBow_0.save").exists(), "local stages absent")

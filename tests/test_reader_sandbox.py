@@ -80,7 +80,7 @@ class StaticTests(unittest.TestCase):
             {"id": "gow_favors", "groups": [{"kind": "fav", "label": "Favors", "people": [
                 {"key": "fav:nornir", "name": "Nornir", "value": "0/10", "done": 0, "total": 10},
             ]}]},
-            {"id": "sf_panel", "groups": [
+            {"id": "pocket", "groups": [
                 {"kind": "ach", "label": "Left this episode", "people": [
                     {"key": "EP1", "name": "The First Day", "ach_key": "EP1"},
                 ]},
@@ -88,7 +88,7 @@ class StaticTests(unittest.TestCase):
                     {"key": "item:1", "name": "Key", "icon_rel": "ddsaves/data/sally_face_icons/key.png"},
                 ]},
             ]},
-            {"id": "sh2_panel", "groups": [{"kind": "fav", "label": "Arsenal", "wide": True, "people": [
+            {"id": "condition", "groups": [{"kind": "fav", "label": "Arsenal", "wide": True, "people": [
                 {"key": "Handgun", "name": "Handgun", "value": "4+2", "done": 6,
                  "icon_rel": "ddsaves/data/silent_hill_2_icons/Handgun.png"},
             ]}]},

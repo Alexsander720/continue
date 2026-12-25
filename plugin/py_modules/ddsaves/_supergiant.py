@@ -17,7 +17,7 @@ import re
 import struct
 
 from ddsaves import _lz4
-from ddsaves._common import is_unsafe_path, num, proton_user, select
+from ddsaves._common import documents_dirs, is_unsafe_path, num, proton_user, select
 from ddsaves._engines import SaveFormatError, _open_regular, bounded_read_bytes
 
 MAX_FILE = 32 * 1024 * 1024
@@ -146,8 +146,10 @@ def find(path_or_dir, appid: int, folder: str, version: int):
             return path if path.suffix == ".sav" else None
         folders = [path, path / "Saves"]
     else:
+        # Hades II writes to "Saved Games" of the user, Hades to a folder of that name inside Documents.
         homes = [Path(os.environ["USERPROFILE"])] if os.environ.get("USERPROFILE") else []
-        folders = [home / "Saved Games" / folder / part for home in (*homes, *proton_user(appid)) for part in ("", "Saves")]
+        homes += documents_dirs() + [user / part for user in proton_user(appid) for part in ("", "Documents")]
+        folders = [home / "Saved Games" / folder / part for home in homes for part in ("", "Saves")]
     found = []
     for base in folders:
         if is_unsafe_path(base) or not base.is_dir():

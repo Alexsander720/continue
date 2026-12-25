@@ -267,19 +267,12 @@ class SmartReturnMemoryTests(unittest.TestCase):
             # Subsequent view with place & achievements hidden must NEVER leak cached place or ach delta
             only_pt = sd.observe_and_recap(
                 data, 367520, place="", playtime_min=180, ach_unlocked=None,
-                now=1_733_003_700.0, show_place=False, show_ach=False, show_playtime=True,
+                now=1_733_003_700.0, show_place=False, show_ach=False,
             )
             self.assertNotIn("Greenpath", only_pt)
             self.assertNotIn("City of Tears", only_pt)
             self.assertNotIn("достиж", only_pt)
             self.assertIn("1 ч 20 мин", only_pt)
-
-            # All three hidden -> empty recap
-            empty_recap = sd.observe_and_recap(
-                data, 367520, place="", playtime_min=180, ach_unlocked=None,
-                now=1_733_003_800.0, show_place=False, show_ach=False, show_playtime=False,
-            )
-            self.assertEqual(empty_recap, "")
 
             # PC PublicPreferences.filter_card strips trophies_summary, next_achievement_name, and disabled recap segments
             sample_card = {
@@ -324,14 +317,14 @@ class SmartReturnMemoryTests(unittest.TestCase):
             zh_card = {"session_recap": "上次游玩：+1 小时 20 分钟 · +3 成就 · A → B"}
             self.assertEqual(pp.filter_card(zh_card, {"story": False, "playtime": False})["session_recap"], "上次游玩：+3 成就")
 
-            # Deck Plugin.get_card skips local_trophies entirely under Story focus preset (achievements: False)
+            # Deck Plugin.get_card skips local_trophies entirely when the achievements line is off
             import asyncio
             import importlib.util
             import logging
             import types
             import local_trophies as lt
 
-            card_layout.apply_layout_preset(data, 367520, "story")
+            card_layout.set_game_layout(data, 367520, {"sections": {"achievements": False}})
             fake_decky = types.SimpleNamespace(
                 DECKY_PLUGIN_RUNTIME_DIR=str(data),
                 DECKY_PLUGIN_SETTINGS_DIR=str(data),

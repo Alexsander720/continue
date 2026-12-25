@@ -52,12 +52,24 @@ config => {
   const modules=[{Focusable},...classes];
   const req=Object.assign(id=>modules[id],{m:Object.fromEntries(modules.map((_,i)=>[i,()=>{}])),c:{}});
   window.webpackChunksteamui=[];window.webpackChunksteamui.push=([,,cb])=>cb(req);
+  // The fields of the save as card_layout.py hands them out: `extra` ones wait for the player.
+  window.__layout={details:null,hidden_facts:[],shown_facts:[],fact_order:[],sections:{},custom_facts:[]};
+  const laidOut=card=>{
+    if(!Array.isArray(card?.facts)||card.available_facts)return card;
+    const l=window.__layout,details=l.details||'main',named=card.facts.map((f,i)=>({...f,id:f.id||'fact_'+i}));
+    const off=f=>l.hidden_facts.includes(f.id)||!!f.extra&&details!=='all'&&!l.shown_facts.includes(f.id);
+    return {...card,card_details:details,facts:named.filter(f=>!off(f)),
+      available_facts:named.map(f=>({id:f.id,label:f.label||f.groups?.[0]?.label,value:f.groups?'':f.value,hidden:off(f)}))};
+  };
   window.__ghBridge=raw=>{
     const {id,method,args,generation}=JSON.parse(raw);
     let value=null;
     if(method==='get_settings')value=config.settings;
     if(method==='get_power')value=config.power;
     if(method==='get_card')value=args[0]===999?{...config.card,block:{title:'NEW GAME'}}:config.verified&&config.resolvedCard?config.resolvedCard:config.card;
+    if(method==='get_card')value=laidOut(value);
+    if(method==='get_card_layout')value=window.__layout;
+    if(method==='set_card_layout')value=window.__failLayout?{error:'write_failed'}:window.__layout=args[1];
     if(method==='get_hltb')value=config.hltb || {main:16,extra:24,complete:32};
     if(method==='get_about'){value=config.about || {};if(value.is_adult===false)config.verified=true;}
     if(method==='get_trophies')value={};

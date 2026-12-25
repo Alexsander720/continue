@@ -117,6 +117,26 @@ def pak(path, files):
     return path
 
 
+def old_pak(path, files, version=3, *, locked=False):
+    """The one list of Unreal Engine 4 before 4.25. files: {name: (bytes, whether to pack them)}, 64 bytes in a block."""
+    body, rows = b"", struct.pack("<i", len(files))
+    for name, (data, pack) in files.items():
+        parts = [zlib.compress(data[k:k + 64]) for k in range(0, len(data), 64)] if pack else [data]
+        at, head = len(body), 53 + (4 + 16 * len(parts) if pack else 0)
+        body += bytes(head)
+        blocks = b""
+        for part in parts:
+            start = len(body) - (at if version >= 5 else 0)               # counted from the file since version 5
+            blocks += struct.pack("<qq", start, start + len(part))
+            body += part
+        rows += text(name) + struct.pack("<qqqi", at, sum(map(len, parts)), len(data), int(pack)) + bytes(20)
+        rows += struct.pack("<i", len(parts)) + blocks if pack else b""
+        rows += struct.pack("<BI", locked, 64 if pack else 0)
+    index = text("../../../Atlas/") + rows
+    path.write_bytes(body + index + b"\0" + struct.pack("<IIqq", 0x5A6F12E1, version, len(body), len(index)) + bytes(20))
+    return path
+
+
 class Folder(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -156,6 +176,24 @@ class Containers(Folder):
             Pak(path)
 
 
+    def test_an_old_pak(self):
+        files = {"Content/a.txt": (b"plain text", False), "Content/b.txt": (b"packed text " * 50, True)}
+        for version in (3, 4, 5, 7):
+            with self.subTest(version=version):
+                found = Pak(old_pak(self.folder / f"{version}.pak", files, version))
+                self.addCleanup(found._file.close)
+                self.assertEqual({name: found.read(name) for name in found.names}, {"Atlas/" + name: data for name, (data, _) in files.items()})
+
+    def test_what_an_old_pak_may_not_be(self):
+        found = Pak(old_pak(self.folder / "locked.pak", {"a.txt": (b"x", False)}, locked=True))
+        self.addCleanup(found._file.close)
+        with self.assertRaisesRegex(ValueError, "encrypted"):
+            found.read("Atlas/a.txt")
+        for version in (2, 8, 9):
+            with self.assertRaisesRegex(ValueError, f"version {version}"):
+                Pak(old_pak(self.folder / f"{version}.pak", {}, version))
+
+
 class Texts(unittest.TestCase):
     def file(self, version):
         """Version 1 has no hashes beside the names and no count of uses beside the words."""
@@ -173,6 +211,15 @@ class Texts(unittest.TestCase):
         for raw in (self.file(3)[:-3], self.file(4), bytes(40)):
             with self.assertRaises(ValueError):
                 texts(raw)
+
+    def test_the_form_before_the_versions(self):
+        """Every text beside its key."""
+        raw = struct.pack("<i", 2) + text("") + struct.pack("<i", 1) + text("Level_Prison") + bytes(4) + text("Тюрьма")
+        raw += text("Menus") + struct.pack("<i", 1) + text("Play") + bytes(4) + text("Play")
+        self.assertEqual(texts(raw), {"": {"Level_Prison": "Тюрьма"}, "Menus": {"Play": "Play"}})
+        for broken in (raw + b"\0", raw[:-2]):
+            with self.assertRaises(ValueError):
+                texts(broken)
 
 
 class World:

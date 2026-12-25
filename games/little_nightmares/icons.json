@@ -1,0 +1,18 @@
+{
+  "nomes": {
+    "subject": "a Nome with its pointed hat",
+    "reference": "the creatures Six hugs"
+  },
+  "statues": {
+    "subject": "a cracked porcelain figure",
+    "reference": "the statues of the Lady that Six smashes"
+  },
+  "flotsam": {
+    "subject": "a corked bottle with a rolled letter",
+    "reference": "the bottles of the expansion"
+  },
+  "deaths": {
+    "subject": "the hood of a raincoat with crosses instead of eyes",
+    "reference": "Six"
+  }
+}

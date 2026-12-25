@@ -253,7 +253,7 @@ def _card(slot, others):
     return finish({
         "place": select(level["name"]) if level else None, "chapter": game, "objective": objective, "progress": progress,
         "facts": facts.items, "proven": proven, "fact_sources": facts.sources, "nonmonotonic": _NONMONOTONIC,
-    }, slot["path"])
+    }, slot["path"], extra=("lives", "colored_gems", "trilogy"))
 
 
 def read(path_or_dir=None) -> dict:

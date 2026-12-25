@@ -290,6 +290,29 @@ installed copy; the generator is `games/life_is_strange_double_exposure/tables.p
 belong to Square Enix and Deck Nine Games. No dialog, real save or game artwork is
 redistributed; the icons are drawings of our own. No affiliation or endorsement is implied.
 
+## Little Nightmares names
+
+`plugin/py_modules/ddsaves/data/little_nightmares.json` contains the names of
+the nine chapters and of three counters in the languages the game and its
+Enhanced Edition have, and the identifiers of the things that lie in each
+chapter. They are taken from the locally installed games; the names belong to
+Tarsier Studios and Bandai Namco Entertainment. The SHA-256 of every source file
+is recorded in `_source`; the generator is `games/little_nightmares/tables.py`.
+The words for Little Nightmares II are our own. No affiliation is implied.
+
+## Fran Bow names and pictures of things
+
+`plugin/py_modules/ddsaves/data/fran_bow.json` contains the titles of the seven
+chapters of Fran Bow, the names of the 139 things that fit into Fran's purse in
+the five languages the game has them in, and the English names of its 18
+achievements with the chapter each belongs to.
+`plugin/py_modules/ddsaves/data/fran_bow_icons/` contains the small pictures
+the game draws for the same 139 things. Both are taken from the locally
+installed game; Fran Bow, its text and its pictures belong to Killmonday Games.
+The SHA-256 of every source file is recorded in `_source`; the generators are
+`games/fran_bow/tables.py` and `games/fran_bow/pictures.py`. No dialogue, scene
+or save of a person is redistributed. No affiliation is implied.
+
 ## Hades and Hades II selected UI terms
 
 `plugin/py_modules/ddsaves/data/hades.json` contains names from Hades in its six

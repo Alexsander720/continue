@@ -1212,6 +1212,92 @@
    "pt-br": "botão"
   }
  },
+ "achievements": {
+  "1": [
+   [
+    "ACH_DRUGGER",
+    "Sleepy Princess"
+   ],
+   [
+    "ACH_MINI1",
+    "I found my way out"
+   ]
+  ],
+  "2b": [
+   [
+    "ACH_CANDY",
+    "It tasted fabulous!"
+   ],
+   [
+    "ACH_BURNER",
+    "I burn you!"
+   ],
+   [
+    "ACH_DOLL",
+    "Hello dolly!"
+   ],
+   [
+    "ACH_BALOOBOBI",
+    "Find Mr. Midnight!"
+   ],
+   [
+    "ACH_MINI2",
+    "Toad on board!"
+   ]
+  ],
+  "3": [
+   [
+    "ACH_PLAYER",
+    "Faster than a snail!"
+   ],
+   [
+    "ACH_LOVE",
+    "Dr. Love"
+   ],
+   [
+    "ACH_RETURNER",
+    "The kind thief"
+   ],
+   [
+    "ACH_MINI3",
+    "A troll... RUN!"
+   ]
+  ],
+  "4a": [
+   [
+    "ACH_BLUESCREEN",
+    "Oops! You crashed the game"
+   ],
+   [
+    "ACH_CHECKER",
+    "Check!"
+   ],
+   [
+    "ACH_WUNNY",
+    "Feeding the robot rabbit"
+   ]
+  ],
+  "4b": [
+   [
+    "ACH_MEMORIAL",
+    "Memorial"
+   ]
+  ],
+  "5": [
+   [
+    "ACH_ELECTRO",
+    "This is Electroman!"
+   ],
+   [
+    "ACH_SECRET",
+    "The old story"
+   ],
+   [
+    "ACH_GAME",
+    "The end"
+   ]
+  ]
+ },
  "_source": {
   "files": [
    {
@@ -1221,6 +1307,74 @@
    {
     "path": "Fran Bow_Data/resources.assets",
     "sha256": "8c6e9e627222760e55c01f635c555ad7151d53aa597ec08fd5918a7309792621"
+   },
+   {
+    "path": "Fran Bow_Data/level17",
+    "sha256": "f0e1a319c21bc864bb12877545e081e152446a53909c08ec8b88640bc5d4196d"
+   },
+   {
+    "path": "Fran Bow_Data/level19",
+    "sha256": "28a4d2d9c69949fc7bee5d6b2d7a37a3f07771472b4646f7e1b474ec317a770b"
+   },
+   {
+    "path": "Fran Bow_Data/level20",
+    "sha256": "fedb482e3bfb48fc3ec1cb96bc8a45e2183fc0d8fd37678a165aa6f28638d1f1"
+   },
+   {
+    "path": "Fran Bow_Data/level23",
+    "sha256": "41fdce0dae7bf366595fed4d7138c128cf336ddb439b6403aa6571d6c31af23c"
+   },
+   {
+    "path": "Fran Bow_Data/level58",
+    "sha256": "108b328dbe05482a4e5244e175cf3cc9d72e55b9c9baeb2f351e87e869eaece2"
+   },
+   {
+    "path": "Fran Bow_Data/level66",
+    "sha256": "8320f32b8a9f5693d434010f6b9f3b5647977710e4627dfe6581f28d95bce0e0"
+   },
+   {
+    "path": "Fran Bow_Data/level69",
+    "sha256": "79824405c743126a7ec8f59d23488cf9ce4516e36e65b00983ff06bffc292859"
+   },
+   {
+    "path": "Fran Bow_Data/level84",
+    "sha256": "be645b415dfa7d1181d435fd145defadd26cb7ea5dd612ed9a239ed057376d82"
+   },
+   {
+    "path": "Fran Bow_Data/level98",
+    "sha256": "5df08df159bd50130043504c61dd956eb96b4d045a8ed33ffa3ebadb4a1193c3"
+   },
+   {
+    "path": "Fran Bow_Data/level100",
+    "sha256": "6a78ce050f74e993296c090949f12e61ab4a5095c8ef9ec3344728224bdba2d3"
+   },
+   {
+    "path": "Fran Bow_Data/sharedassets107.assets",
+    "sha256": "4a3101945731fd9005979a6263413d560ba44b425162e873ebfdfbd00041c923"
+   },
+   {
+    "path": "Fran Bow_Data/level109",
+    "sha256": "af012e2a0c20d643c9a639989fb1c0c2fddf07ce948ea7b019d9cdb43616d284"
+   },
+   {
+    "path": "Fran Bow_Data/level112",
+    "sha256": "a875745e86613a7c272295552b23bed92a6928cf53631f812e5ad8f01f6db0d5"
+   },
+   {
+    "path": "Fran Bow_Data/level124",
+    "sha256": "0d6feb911dc90b9dba117c6eac753e27eea6e2708901318bbd89e89d0c34864a"
+   },
+   {
+    "path": "Fran Bow_Data/level128",
+    "sha256": "d589989492ca98a62b734323dc558f215bf6de2b436c837254ff00d92620e8f5"
+   },
+   {
+    "path": "Fran Bow_Data/level134",
+    "sha256": "89608960627a9f6ef9095bd087461630682982b43c6fa329d3b76045e3fdea78"
+   },
+   {
+    "path": "Fran Bow_Data/Managed/Assembly-CSharp.dll",
+    "sha256": "3d2ad82f899118cf36f5c8f8e0244d34e495709c7d1ed3c8bcabb08096656cef"
    }
   ],
   "fallbacks": {

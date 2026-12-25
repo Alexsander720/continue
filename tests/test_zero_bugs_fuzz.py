@@ -548,7 +548,7 @@ class ZeroBugsFuzzTests(unittest.TestCase):
                 plugin = main_mod.Plugin()
                 plugin._settings_path = lambda: str(sp)
                 with mock.patch.object(main_mod, "_read_json", side_effect=PermissionError("AV lock")):
-                    res = asyncio.run(plugin.set_setting("max_visible_facts", 3))
+                    res = asyncio.run(plugin.set_setting("card_details", "few"))
                     self.assertIn("write_error", res)
                     self.assertIsNone(asyncio.run(plugin.set_game_bg(10, "image")))
                     self.assertIsNone(asyncio.run(plugin.set_game_source(10, "youtube")))

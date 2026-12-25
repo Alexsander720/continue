@@ -1,67 +1,80 @@
-"""Little Nightmares, the original PC version: AtlasMetaState of the save and the game's own level names."""
-import json
+"""Little Nightmares (424840), the original PC version: the chapter, what is found in it and in the whole game, deaths.
+
+Source: `<account>_SaveSlot<n>_meta.sav`, the few texts the game shows in the list of its saves (AtlasMetaState): CPL the
+level, C the names of everything collected, TPT the seconds played, TD how often Six died. Which thing lies in which
+chapter, and what the game calls the chapters and the counters, comes from its files: games/little_nightmares/tables.py.
+The slots lie in the folder of the game (Steam's own cloud takes them from there). The newest one wins.
+"""
+import math
 import os
-import sys
-from collections import Counter
 from pathlib import Path
 
-sys.dont_write_bytecode=True
-HERE=Path(__file__).resolve().parent
-if __package__!='ddsaves':sys.path.insert(0,str(HERE.parent))
-from ddsaves._common import localize, empty, fact, finish, newest, proton_user, read_bytes
-if __package__=='ddsaves':
-    from ._nightmares_binary import atlas_meta
-else:
-    sys.path.insert(0,str(HERE))
-    from _nightmares_binary import atlas_meta
+from ddsaves._card import Facts, empty, finish
+from ddsaves._common import dur, game_dirs, is_unsafe_path, labels, newest, num, proton_user, read_bytes, select, table
+from ddsaves._nightmares_binary import atlas_meta
 
-APPID=424840
-T=json.loads((HERE/'data/little_nightmares.json').read_text(encoding='utf-8'))
+APPID = 424840
+SUB = "Atlas/Saved/SaveGames"
+SLOTS = "*SaveSlot*_meta.sav"
+_NONMONOTONIC = dict.fromkeys(("here_nomes", "here_statues", "here_flotsam"), "belongs to one chapter")
 
 
 def find(path_or_dir=None):
     if path_or_dir is None:
-        roots=[Path(os.environ['LOCALAPPDATA'])/'Atlas/Saved/SaveGames'] if os.environ.get('LOCALAPPDATA') else []
-        roots += [p/'AppData/Local/Atlas/Saved/SaveGames' for p in proton_user(APPID)]
-        return newest(f for root in roots for f in root.glob('*SaveSlot*_meta.sav'))
-    p=Path(path_or_dir)
-    if p.is_file():
-        return p if p.name.endswith('_meta.sav') else p.with_name(p.stem+'_meta.sav')
-    return newest(p.rglob('*SaveSlot*_meta.sav')) if p.is_dir() else None
+        roots = game_dirs("Little Nightmares") + [user / "AppData/Local" for user in proton_user(APPID)]
+        roots += [Path(os.environ["LOCALAPPDATA"])] if os.environ.get("LOCALAPPDATA") else []
+        return newest(slot for root in roots for slot in (root / SUB).glob(SLOTS))
+    path = Path(path_or_dir)
+    if is_unsafe_path(path):
+        return None
+    if path.is_file():
+        return path if path.name.endswith("_meta.sav") else path.with_name(path.stem + "_meta.sav")
+    return newest(path.rglob(SLOTS)) if path.is_dir() else None
+
+
+def _number(meta, key):
+    """A number the save writes as text; 0 when it is not there."""
+    value = float((meta.get(key) or ["0"])[0])
+    if not math.isfinite(value) or value < 0:
+        raise ValueError(f"{key} is not a number of things")
+    return int(value)
+
+
+def _card(meta, path):
+    names, facts = table("little_nightmares"), Facts()
+    word, collected = names["words"], set(meta.get("C", ()))
+    level = meta["CPL"][0] if "CPL" in meta else ""
+    chapter = names["chapters"].get(level)
+    lies = {kind: [thing for row in names["chapters"].values() for thing in row["holds"].get(kind, ())]
+            for kind in ("nomes", "statues", "flotsam")}
+    found = {kind: len(collected.intersection(things)) for kind, things in lies.items()}
+    here = {kind: len(collected.intersection(things)) for kind, things in chapter["holds"].items()} if chapter else {}
+    progress = {"level": level.rsplit("/", 1)[-1], **found, **{f"here_{kind}": count for kind, count in here.items()},
+                "deaths": _number(meta, "TD"), "play_seconds": _number(meta, "TPT")}
+    facts.counters("here", select(word["here"]), [(f"here_{kind}", select(word[kind]), count, len(chapter["holds"][kind]))
+                                                  for kind, count in here.items()])
+    facts.counters("collected", select(labels()["labels"]["collected"]),
+                   [(kind, select(word[kind]), count, len(lies[kind])) for kind, count in found.items() if count])
+    if progress["deaths"]:
+        facts.sfact("deaths", "skull", None, num(progress["deaths"]))
+    if progress["play_seconds"] >= 60:
+        facts.sfact("save_time", "clock", None, dur(progress["play_seconds"]), source="play_seconds")
+    proven = (["place", "chapter"] if chapter else []) + [key for key in progress if key != "level"]
+    name = select(chapter["name"]) if chapter else None
+    return finish({"place": name, "chapter": name, "objective": None, "progress": progress, "facts": facts.items,
+                   "fact_sources": facts.sources, "proven": proven, "unproven": [],
+                   "nonmonotonic": {key: why for key, why in _NONMONOTONIC.items() if key in progress}}, path,
+                  extra=("save_time",))
 
 
 def read(path_or_dir=None):
-    T = localize(globals()["T"])
-    path=find(path_or_dir)
-    if path is None or not path.is_file():return empty('Little Nightmares metadata not found')
-    try:meta=atlas_meta(read_bytes(path))
-    except (OSError,ValueError,UnicodeError,IndexError):return finish(empty('AtlasMetaState not understood'),path)
-    cpl=meta.get('CPL')
-    if cpl is None:raw_cpl=''
-    elif isinstance(cpl,list) and cpl and isinstance(cpl[0],str):raw_cpl=cpl[0]
-    else:return finish(empty('Invalid CPL metadata array'),path)
-    level=Path(raw_cpl).name
-    row=T['levels'].get(level)
-    # Verify both exact package path and level ID against the cooked table.
-    if row and row['asset'].split('.')[0]!=raw_cpl:row=None
-    chapter=row['localized']['ru']['text'] if row else None
-    collected=set(meta.get('C',[]));groups=Counter(T['collectibles'][k]['group'] for k in collected if k in T['collectibles'])
-    totals=Counter(v['group'] for v in T['collectibles'].values())
-    nomes=groups['ECollectibleType::Nome'];statues=groups['ECollectibleType::Statue']
-    dlc=sum(v for k,v in groups.items() if k.startswith('ECollectibleType::DLC'))
-    dlc_total=sum(v for k,v in totals.items() if k.startswith('ECollectibleType::DLC'))
-    progress={'level_asset':level,'meta':meta,'nomes':nomes,'statues':statues,'dlc_collectibles':dlc,
-              'nomes_total':totals['ECollectibleType::Nome'],'statues_total':totals['ECollectibleType::Statue'],
-              'dlc_collectibles_total':dlc_total,'lights':sorted(k for k in collected if k not in T['collectibles']),
-              'tpt_raw':meta.get('TPT'),'td_raw':meta.get('TD')}
-    facts=[fact('smile','Номы',f'{nomes} / {progress["nomes_total"]}'),
-           fact('gem','Статуэтки',f'{statues} / {progress["statues_total"]}')]
-    if dlc:facts.append(fact('star','Предметы DLC',f'{dlc} / {dlc_total}'))
-    return finish({'place':chapter,'chapter':chapter,'objective':None,'progress':progress,'facts':facts,
-                   'proven':(['place','chapter'] if chapter else [])+['nomes','statues','dlc_collectibles'],
-                   'unproven':['objective','lights','tpt_raw','td_raw']},path)
+    return read_slot(find(path_or_dir))
 
 
-if __name__=='__main__':
-    sys.stdout.reconfigure(encoding='utf-8')
-    print(json.dumps(read(sys.argv[1] if len(sys.argv)>1 else None),ensure_ascii=False,indent=2))
+def read_slot(path):
+    if path is None or not path.is_file():
+        return empty("little_nightmares: no save found")
+    try:
+        return _card(atlas_meta(read_bytes(path)), path)
+    except (OSError, ValueError, UnicodeError, IndexError, KeyError, TypeError, OverflowError):
+        return empty("little_nightmares: unreadable save")

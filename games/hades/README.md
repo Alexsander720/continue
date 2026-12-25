@@ -1,7 +1,7 @@
 # Hades (`1145360`)
 
 ## Where the saves are
-`%USERPROFILE%/Saved Games/Hades/Profile1.sav` to `Profile4.sav`, the same folder inside Proton. While an escape attempt lasts the game
+`Documents/Saved Games/Hades/Profile1.sav` to `Profile4.sav`, the same folder inside Proton. While an escape attempt lasts the game
 writes `Profile1_Temp.sav` next to it. The card shows the file that was written last.
 
 ## What the card shows

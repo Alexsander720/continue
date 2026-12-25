@@ -66,7 +66,8 @@ window.__dt = {publish: publishPcSettings, text: t, i18n: I18N,
   settings() { window.__PW_MOUNT__('bp', PcSettings, {initialSection:'backgrounds'}); },
   source() { sourceListeners.forEach(f=>f(2124490)); },
   bp() { window.__PW_MOUNT__('bp', PcPage, {appid:2124490}); },
-  quickMenu() { return bpFieldText(); }};
+  bpMenu() { DFL.ModalRoot = p => h('div', {id:'bpMenu'}, p.children);
+    window.__PW_MOUNT__('bp', () => h(React.Fragment, null, h(PcPage, {appid:2124490}), h(BpFieldDialog, {appid:2124490}))); }};
 """
     return source.rsplit("})();", 1)[0] + instrumentation + "})();", version
 
@@ -244,10 +245,10 @@ def test_desktop_page_native_for_unsupported_or_sfw(browser, card):
     page.close()
 
 
-def test_desktop_page_display_limits_settings_and_dispose(browser):
-    page = mount(browser, {**CARD, "display": {"achievements": False, "description": False}, "layout_max_facts": 1})
+def test_desktop_page_display_settings_and_dispose(browser):
+    page = mount(browser, {**CARD, "display": {"achievements": False, "description": False}})
     hero(page)
-    assert page.locator(".continue-desktop-fact").count() == 1
+    assert page.locator(".continue-desktop-fact").count() == 2
     page.evaluate("() => window.__dt.publish({...window.__fixture.settings,desktop_page:false})")
     assert page.locator("[class*='continue-desktop']").count() == 0
     assert page.locator("#play-label").inner_text() == "Play"
@@ -670,11 +671,10 @@ def test_harden_runtime_settings_resume_and_edge_cards(browser):
     assert page.locator('#play-label').inner_text() == 'Continue'
     assert page.locator('.continue-desktop-fact').count() == 0
     assert page.locator('[data-desktop-stat="story"]').count() == 0
-    for settings in [{'max_visible_facts':1}, {'desktop_video':False}, {'live_bg':'off'}, {'preset':'light'}]:
+    for settings in [{'desktop_video':False}, {'live_bg':'off'}, {'preset':'light'}]:
         page.evaluate('s=>window.__dt.publish({...window.__fixture.settings,...s})', settings)
         hero(page)
-        if 'max_visible_facts' not in settings:
-            assert page.locator('video').count() == 0
+        assert page.locator('video').count() == 0
     page.evaluate("window.__dt.language('de')")
     page.wait_for_function("document.querySelector('#play-label').textContent==='Fortsetzen'")
     page.evaluate("""() => {window.__fixture.card={...window.__fixture.card,block:null,facts:[{label:'Item',value:'1'}]};
@@ -713,11 +713,9 @@ def test_harden_palette_tracks_native_hero_replacement(browser):
     page.close()
 
 
-def test_harden_runtime_fact_limit_video_reenable_and_same_route_resume(browser):
+def test_harden_runtime_video_reenable_and_same_route_resume(browser):
     page=mount(browser)
     hero(page)
-    page.evaluate('window.__dt.publish({...window.__fixture.settings,max_visible_facts:1})')
-    page.wait_for_function("document.querySelectorAll('.continue-desktop-fact').length===1")
     for setting in [{'desktop_video':False},{'live_bg':'off'},{'preset':'light'}]:
         page.evaluate('s=>window.__dt.publish({...window.__fixture.settings,...s})',setting)
         hero(page)
@@ -942,62 +940,118 @@ def test_desktop_group_icon_labels_on_focus_and_load_failure(browser):
     page.close()
 
 
-def test_desktop_banner_customization(browser):
-    card = dict(CARD, facts=CARD["facts"] + [
-        {"id":"play_time", "label":"Time in save", "value":"47 h", "clock":True},
-        {"id":"favors", "groups":[{"label":"Favors", "people":[{"name":"Ravens","value":"7"}]}]}
-    ])
-    page = mount(browser,card=card)
-    overlay = hero(page)
-    menu = page.locator(".continue-banner-tools")
+# Two lines the card shows at once and two that a reader calls extra.
+FIELDS = {**CARD, "facts": CARD["facts"] + [
+    {"id": "night", "icon": "clock", "label": "Hours at the campfire", "value": "47 h", "extra": True},
+    {"id": "favors", "groups": [{"label": "Favors", "people": [{"name": "Ravens", "value": "7"}]}], "extra": True}]}
+MENU_ROWS = """() => [...document.querySelectorAll('.continue-banner-tools label')].map(n =>
+    [n.firstChild.textContent, n.querySelector('input,select')]).map(([text, field]) => [text, field.type === 'checkbox' ? field.checked : field.value])"""
+
+
+def test_desktop_banner_menu_switches_the_fields_of_the_save(browser):
+    page = mount(browser, FIELDS)
+    overlay, menu = hero(page), page.locator(".continue-banner-tools")
+    page.wait_for_function("document.querySelector('video') && !document.querySelector('video').paused")
+    page.evaluate("() => { window.__film = document.querySelector('video'); window.__where = document.querySelector('.continue-desktop-where'); }")
+    field = lambda name: menu.locator(f'[data-field="{name}"]')
+    shown = lambda *ids: page.wait_for_function("""ids => {
+        const on = window.__layout, facts = [...document.querySelectorAll('.continue-desktop-fact:not([data-cb-hidden]) .continue-desktop-fact-label')];
+        return JSON.stringify(facts.map(n => n.textContent)) === JSON.stringify(ids); }""", arg=list(ids))
+    shown("Health", "Items")
     toggle = menu.locator(":scope > button")
-    assert "47 h" not in overlay.inner_text()
     toggle.click()
-    menu.locator('[data-field="show.play_time"]').check()
-    assert "47 h" in overlay.inner_text()
-    menu.locator('[data-field="show.health"]').uncheck()
-    assert not overlay.get_by_text("100%",exact=True).is_visible()
-    menu.locator('[data-field="show.favors.0"]').uncheck()
-    assert not overlay.locator(".continue-desktop-ic-row").is_visible()
-    menu.locator('[data-field="live"]').uncheck()
-    assert not page.locator('video').count()
-    page.keyboard.press('Escape')
-    assert toggle.evaluate("e=>document.activeElement===e")
-    toggle.click()
-    menu.get_by_text('Reset', exact=True).click()
-    assert page.locator('video').count() == 1
-    assert "47 h" not in overlay.inner_text()
-    assert overlay.locator(".continue-desktop-ic-row").is_visible()
+    rows = page.evaluate(MENU_ROWS)
+    assert rows[rows.index(["How much to show", "main"]):] == [["How much to show", "main"], ["Health: 100%", True], ["Items: 3 / 10", True],
+                                                              ["Hours at the campfire: 47 h", False], ["Favors", False], ["Achievements", False]]
+    # What is off is one press away, and the menu stays where it was.
+    field("fact.night").check()
+    shown("Health", "Items", "Hours at the campfire")
+    assert menu.locator(":scope > div").is_visible() and field("fact.night").evaluate("n => n === document.activeElement")
+    field("fact.health").uncheck()
+    shown("Items", "Hours at the campfire")
+    assert page.evaluate("[__layout.hidden_facts, __layout.shown_facts]") == [["health"], ["night"]], "the settings show the same choice"
+    field("details").select_option("all")
+    shown("Health", "Items", "Hours at the campfire", "Favors")
+    assert page.evaluate("document.querySelector('video') === __film && !__film.paused && document.querySelector('.continue-desktop-where') === __where"), \
+        "the film and the text do not start again"
+    # With everything off the banner keeps its menu, and quick presses do not lose each other.
+    for name in ("fact.health", "fact.items", "fact.night", "fact.favors"):
+        field(name).uncheck()
+    shown()
+    menu.get_by_text("Reset", exact=True).click()
+    shown("Health", "Items")
+    page.evaluate("window.__failLayout = true")
+    field("fact.items").click()
+    menu.get_by_role("alert").wait_for()
+    assert field("fact.items").is_checked() and page.locator(SHOWN_FACTS).count() == 2
+    field("live").uncheck()
+    assert not page.locator("video").count()
+    page.keyboard.press("Escape")
+    assert toggle.evaluate("e => document.activeElement === e")
+    page.evaluate("window.__navigate('/library/app/999')")
+    page.wait_for_selector('.continue-desktop-overlay[data-appid="999"]')
+    assert not menu.locator(":scope > div").is_visible()
+    assert not page._desktop_errors
+    page.close()
+
+
+def test_banner_menu_stays_when_a_save_has_no_place_and_every_field_is_off(browser):
+    page = mount(browser, {**FIELDS, "block": None, "media": {}, "universal": {}}, {**SETTINGS, "live_bg": "off"})
+    hero(page)
+    page.locator(".continue-banner-tools > button").click()
+    for name in ("health", "items"):
+        page.locator(f'[data-field="fact.{name}"]').uncheck()
+    page.wait_for_function("!document.querySelector('.continue-desktop-fact')")
+    page.locator('[data-field="fact.items"]').check()
+    page.wait_for_selector(".continue-desktop-fact")
     assert not page._desktop_errors
     page.close()
 
 
 @pytest.mark.parametrize('language,names', [
-    ('en', ['Where you left off', 'Chapter or quest', 'Objective', 'Time from the save']),
-    ('ru', ['Где вы остановились', 'Глава или задание', 'Цель', 'Время из сохранения']),
+    ('en', ['Where you left off', 'Chapter or quest', 'Objective']),
+    ('ru', ['Где вы остановились', 'Глава или задание', 'Цель']),
 ])
-def test_the_lines_of_the_card_are_called_the_same_in_both_quick_menus(browser, language, names):
-    """The second line is a chapter, a quest or a district, and only the third one is the objective. The time from the
-    save is recognised by the backend's mark, whatever the game calls it, and stays off until the player wants it."""
-    card = {**CARD, 'media': {}, 'block': {'kicker': 'Where', 'title': 'Alfheim', 'sub': 'After Ragnarok', 'detail': 'Return to Sindri'},
-            'facts': [{'id': 'night', 'icon': 'clock', 'label': 'Hours at the campfire', 'value': '47 h', 'clock': True},
-                      {'id': 'totems', 'icon': 'flag', 'label': 'Totems', 'value': '29 / 36'}]}
+def test_both_quick_menus_offer_the_same_lines(browser, language, names):
+    """The second line is a chapter, a quest or a district, and only the third one is the objective."""
+    card = {**FIELDS, 'media': {}, 'block': {'kicker': 'Where', 'title': 'Alfheim', 'sub': 'After Ragnarok', 'detail': 'Return to Sindri'}}
+    facts = [['Health: 100%', True], ['Items: 3 / 10', True], ['Hours at the campfire: 47 h', False], ['Favors', False]]
     page = mount(browser, card)
     page.evaluate('code => window.__dt.language(code)', language)
     hero(page)
     page.locator('.continue-banner-tools>button').click()
-    rows = page.locator('.continue-banner-tools label:has([data-field^="show."])')
-    assert rows.evaluate_all("nodes => nodes.map(n => [n.textContent, n.querySelector('input').checked])")[:5] == [
-        [names[0], True], [names[1], True], [names[2], True], [names[3], False], ['Totems', True]]
-    assert '47 h' not in hero(page).inner_text() and not page._desktop_errors
+    rows = page.evaluate(MENU_ROWS)
+    start = rows.index([names[0], True])
+    assert rows[start:start + 3] == [[name, True] for name in names] and rows[start + 3][1] == 'main' and rows[start + 4:start + 8] == facts
+    assert not page._desktop_errors
     page.close()
+
     bp = mount(browser, card, {**SETTINGS, 'live_bg': 'off'}, desktop=False, gamepad=True)
     bp.evaluate('code => window.__dt.language(code)', language)
-    text = bp.evaluate('window.__dt.quickMenu()')
-    assert [text[1], text[2], text[3], text[6]] == names and len(text) == 13 and all(text)
     bp.evaluate('window.__dt.bp()')
-    bp.wait_for_selector('.gh-factbar .gh-fv')
-    assert bp.locator('.gh-factbar .gh-fact.gh-clock .gh-fv').all_text_contents() == ['47 h']   # the menu finds it by this mark
+    values = bp.locator('.gh-factbar [data-fact] .gh-fv')
+    values.nth(1).wait_for()
+    assert values.all_text_contents() == ['100%', '3 / 10']
+    bp.evaluate('window.__dt.bpMenu()')
+    menu = bp.locator('#bpMenu')
+    menu.locator('.cb-details [role=radio]').first.wait_for()
+    listed = lambda: bp.evaluate("""() => [...document.querySelectorAll('#bpMenu .cb-list [role=checkbox]')].map(n =>
+        [n.firstChild.textContent, n.getAttribute('aria-checked') === 'true'])""")
+    chosen = lambda: menu.locator('.cb-details [aria-checked=true]').all_text_contents()
+    assert listed()[:7] == [[name, True] for name in names] + facts
+    assert menu.locator('.cb-details [role=radio]').evaluate_all("n => n.map(x => x.getAttribute('aria-checked') === 'true')") == [False, True, False]
+    menu.get_by_text('Hours at the campfire: 47 h').click()
+    bp.wait_for_function("document.querySelectorAll('.gh-factbar [data-fact]').length === 3")
+    assert '47 h' in values.all_text_contents() and [facts[2][0], True] in listed()
+    menu.locator('.cb-details [role=radio]').nth(2).click()
+    bp.wait_for_function("document.querySelectorAll('.gh-factbar [data-fact]').length === 4")
+    assert [on for _, on in listed()[3:7]] == [True] * 4 and len(chosen()) == 1
+    # The other lines belong to Big Picture alone; "Reset" brings back both kinds.
+    menu.locator('.cb-list .cb-field').first.click()
+    bp.wait_for_function("!document.querySelector('.gh-title')")
+    menu.locator('.cb-options > .cb-field').click()
+    bp.wait_for_function("document.querySelector('.gh-title') && document.querySelectorAll('.gh-factbar [data-fact]').length === 2")
+    assert bp.evaluate('window.__layout.details') is None and not bp._desktop_errors
     bp.close()
 
 

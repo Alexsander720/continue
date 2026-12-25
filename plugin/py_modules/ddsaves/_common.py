@@ -413,7 +413,13 @@ def fact(icon: str, label: str, value, *, id: Optional[str] = None) -> Dict[str,
     return {"id": key, "icon": icon, "label": name, "value": str(value)}
 
 
-def finish(out: Dict[str, Any], path: Path) -> Dict[str, Any]:
+def finish(out: Dict[str, Any], path: Path, extra: Iterable[str] = ()) -> Dict[str, Any]:
+    """The last step of every reader. `extra` names the facts the card says enough without: they are off until the player
+    switches them on. What is left should fit into two lines on a Steam Deck, with one row of counters at most."""
+    extra = set(extra)
+    for item in out.get("facts") or []:
+        if item.get("id") in extra:
+            item["extra"] = True
     out.setdefault("objective", None)
     out.setdefault("chapter", None)
     out.setdefault("unproven", [])

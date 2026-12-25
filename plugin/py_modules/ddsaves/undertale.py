@@ -123,7 +123,7 @@ def read(path_or_dir=None):
         unproven.append('place')
     return finish({'place': (RU_ROOMS.get(str(room_id)) or room['name']) if room else None, 'chapter': None, 'objective': None,
                    'progress': progress, 'facts': facts, 'proven': proven, 'unproven': unproven,
-                   'play_seconds': seconds}, path)
+                   'play_seconds': seconds}, path, extra=("max_hp",))
 
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')

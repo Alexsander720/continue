@@ -50,7 +50,8 @@ def test_all_fixture_reader_icons_and_portraits_have_packaged_files(tmp_path, ap
     exec(compile(ast.Module(body=[method], type_ignores=[]), 'shipped_main._apply_icons', 'exec'), ns)
     plugin = types.SimpleNamespace(_icon_map=lambda: manifest, _plugin_dir=lambda: str(PLUGIN))
     card = {'facts': copy.deepcopy(row['facts'])}
-    ids = [int(appid), 424840] if appid == '2149010' else [int(appid)]
+    import deck_saves
+    ids = [int(appid), deck_saves.EDITION_OF.get(int(appid))]
     ns['_apply_icons'](plugin, card, ids)
     for fact in card['facts']:
         # The picture of an achievement comes from Steam (ach_key), everything else from the package.

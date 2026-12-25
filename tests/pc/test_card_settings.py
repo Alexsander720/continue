@@ -169,18 +169,21 @@ def test_one_game_has_one_row_per_line(settings):
     settings.open()
     rows = settings.rows()
     assert list(rows) == ["Where you left off", "Objective", "Achievements", "Latest achievement", "Playtime and completion estimates",
-                          "Game description", "Last screenshot", "Save details", "Silver", "Play time", "Favors of the Nine Realms", "Alive"]
-    assert set(rows.values()) == {"On"}
+                          "Game description", "Last screenshot", "Save details", "How much to show", "Silver", "Play time",
+                          "Favors of the Nine Realms", "Alive"]
+    # Steam shows the play time itself, so the time from the save waits for the player.
+    assert [name for name, state in rows.items() if state != "On"] == ["How much to show", "Play time"]
 
     settings.press("Silver")
     assert settings.rows()["Silver"] == "Off" and settings.layout()["hidden_facts"] == ["silver"]
-    assert [f["id"] for f in settings.card()["facts"]] == ["play_time", "gow_favors", "alive_count"]
+    assert [f["id"] for f in settings.card()["facts"]] == ["gow_favors", "alive_count"]
     settings.press("Silver")
+    settings.press("Play time")
     assert settings.rows()["Silver"] == "On" and settings.layout()["hidden_facts"] == []
 
     settings.press("Favors of the Nine Realms", 1)   # up
     assert [f["id"] for f in settings.card()["facts"]] == ["silver", "gow_favors", "play_time", "alive_count"]
-    assert list(settings.rows())[8:] == ["Silver", "Favors of the Nine Realms", "Play time", "Alive"]
+    assert list(settings.rows())[9:] == ["Silver", "Favors of the Nine Realms", "Play time", "Alive"]
     settings.press("Silver", 2)   # down
     assert [f["id"] for f in settings.card()["facts"]][:2] == ["gow_favors", "silver"]
 
@@ -190,15 +193,16 @@ def test_one_game_has_one_row_per_line(settings):
     assert settings.rows()["Silver"] == "On" and len(settings.card()["facts"]) == 4
 
 
-def test_presets_and_reset_of_one_game(settings):
-    import card_layout
+def test_how_much_one_game_shows_and_its_reset(settings):
     settings.open()
-    sections = {"Where you left off": "place", "Objective": "objective", "Achievements": "achievements", "Last screenshot": "screenshot"}
-    for title, preset in (("Compact", "compact"), ("Story focus", "story"), ("Completionist", "completionist")):
-        settings.click(title)
-        rows, wanted = settings.rows(), card_layout.LAYOUT_PRESETS[preset]
-        assert {key: rows[name] == "On" for name, key in sections.items()} == {key: wanted[key] for key in sections.values()}
-        assert settings.page.locator(".cps-content .cps-btn.selected", has_text=re.compile("^" + title + "$")).count() == 1
+    chosen = lambda: settings.page.locator(".cps-content .cps-row.choices .cps-btn.selected").all_inner_texts()
+    assert chosen() == ["Essentials"]
+    settings.click("Everything")
+    assert chosen() == ["Everything"] and settings.rows()["Play time"] == "On" and len(settings.card()["facts"]) == 4
+    settings.press("Alive")
+    settings.click("Brief")
+    assert chosen() == ["Brief"] and settings.layout()["hidden_facts"] == [], "a new choice starts anew"
+    assert [f["id"] for f in settings.card()["facts"]] == ["silver", "gow_favors", "alive_count"]
 
     settings.press("Objective")
     settings.press("Silver")
@@ -210,7 +214,8 @@ def test_presets_and_reset_of_one_game(settings):
     assert settings.rows()["Runs"] == "On" and fields.nth(0).input_value() == ""
     settings.click("Use global settings")
     rows = settings.rows()
-    assert set(rows.values()) == {"On"} and "Runs" in rows, "the field the player wrote must survive a reset"
+    assert chosen() == ["Essentials"] and rows["Objective"] == rows["Silver"] == rows["Playtime and completion estimates"] == "On"
+    assert "Runs" in rows, "the field the player wrote must survive a reset"
     assert settings.backend.call("get_card_preferences", [GAME])["game"] == {}
 
 
@@ -220,12 +225,10 @@ def test_a_line_hidden_for_all_games_can_come_back_for_one(settings):
     assert "Silver" not in settings.rows()
     settings.press("Where you left off")
     settings.press("Characters and survival")
-    settings.press("Don't show play time twice")
     settings.page.locator(".cps-scope .cps-btn").nth(1).click()
     settings.wait()
     rows = settings.rows()
     assert (rows["Where you left off"], rows["Objective"], rows["Alive"]) == ("Off", "Off", "Off")
-    assert "Play time" not in rows, "a clock that is not shown twice has no switch of its own"
     assert not (settings.card().get("block") or {}).get("title")
 
     settings.press("Where you left off")
@@ -244,20 +247,20 @@ def test_fields_hidden_by_an_older_version_stay_hidden_until_switched_on(setting
     assert (rows["Silver"], rows["Favors of the Nine Realms"], rows["Alive"]) == ("Off", "Off", "On")
     settings.press("Silver")
     assert settings.rows()["Silver"] == "On"
-    assert [f["id"] for f in settings.card()["facts"]] == ["silver", "play_time", "alive_count"]
+    assert [f["id"] for f in settings.card()["facts"]] == ["silver", "alive_count"]
 
 
 def test_settings_for_all_games(settings):
     settings.open()
     settings.click("All games")
-    assert list(settings.rows()) == ["Where you left off", "Save details", "Characters and survival", "Achievement count", "Latest achievement",
-                                     "Playtime and completion estimates", "Game description", "Don't show play time twice", "How many fields to show"]
-    settings.click("3")
-    assert len(settings.card()["facts"]) == 3
+    assert list(settings.rows()) == ["How much to show", "Where you left off", "Save details", "Characters and survival", "Achievement count",
+                                     "Latest achievement", "Playtime and completion estimates", "Game description"]
+    settings.click("Everything")
+    assert len(settings.card()["facts"]) == 4
     settings.press("Achievement count")
     assert settings.page.locator(".cps-content .cps-row", has_text="Latest achievement").locator(".cps-btn").get_attribute("aria-disabled") == "true"
     settings.click("Reset this section")
-    assert len(settings.card()["facts"]) == 4 and settings.rows()["Achievement count"] == "On"
+    assert len(settings.card()["facts"]) == 3 and settings.rows()["Achievement count"] == "On"
     assert settings.backend.call("get_card_preferences", [None])["global"]["achievements"] is True
 
 

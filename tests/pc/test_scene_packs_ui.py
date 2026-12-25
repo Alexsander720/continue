@@ -40,14 +40,13 @@ def test_desktop_selector_changes_scene_and_keeps_framing_apart(browser, writes)
     page.locator(".continue-banner-tools > button").click()
     page.locator(".continue-banner-tools input[type=range]").fill("20")
     page.locator(".continue-banner-tools input[type=range]").dispatch_event("change")
-    select = page.locator(".continue-banner-tools select")
+    select = page.locator(".continue-banner-tools select[aria-label='Live background']")
     assert select.locator("option").all_inner_texts() == ["Auto", "City: by time of day", "City: Day", "City: Night"]
     select.select_option("scene:city/night")
     page.wait_for_function("document.querySelector('video')?.src.includes('night-wide.mp4')")
     assert video.evaluate("v=>v.style.objectPosition") == "center 68%"
     page.evaluate("setTimeout(()=>window.__dt.source())")
-    page.locator(".continue-banner-tools > button").click()
-    page.locator(".continue-banner-tools select").select_option("scene:city/day")
+    select.select_option("scene:city/day")   # the menu stays open while the banner is drawn again
     page.wait_for_function("document.querySelector('video')?.src.includes('day-wide.mp4')")
     assert video.evaluate("v=>v.style.objectPosition") == "center 20%"
     assert page.evaluate("window.__writes") == ["scene:city/night", "scene:city/day"]

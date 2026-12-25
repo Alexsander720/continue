@@ -243,16 +243,6 @@ class Tables(unittest.TestCase):
         import tables
         self.tables = tables
 
-    def test_a_tree_of_steam(self):
-        def text(key, value):
-            return b"\1" + key + b"\0" + value.encode() + b"\0"
-        raw = (b"\0" b"367520\0" b"\0" b"stats\0" b"\0" b"1\0" b"\0" b"bits\0" b"\0" b"0\0" + text(b"name", "CHARMED") + b"\2bit\0\5\0\0\0"
-               b"\0display\0" b"\0name\0" + text(b"english", "Charmed ") + b"\x08\0desc\0" + text(b"english", "Acquire your first Charm")
-               + b"\x08" * 8)
-        self.assertEqual(self.tables.achievements(raw)["CHARMED"]["en"], ("Charmed", "Acquire your first Charm"))
-        with self.assertRaises(ValueError):
-            self.tables.binary_vdf(b"\x09x\0")
-
     def test_the_game_must_still_count_to_112(self):
         code = ("void CountGameCompletion() { if (killedFalseKnight)\n{\ncompletionPercentage += 1f;\n} if (colosseumBronzeCompleted)\n"
                 "{\ncompletionPercentage += 1f;\n} completionPercentage += maxHealthBase - 5; } void CountCharms() { charmsOwned++; } "

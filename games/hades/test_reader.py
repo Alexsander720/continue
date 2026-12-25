@@ -205,10 +205,11 @@ class Files(Case):
                 self.assertEqual(reader.read(self.root)["chapter"], line)
 
     def test_where_the_game_keeps_them(self):
-        folder = self.root / "Saved Games/Hades"
+        folder = self.root / "Documents/Saved Games/Hades"
         folder.mkdir(parents=True)
         (folder / "Profile2.sav").write_bytes(save(16, "Location_Home", (4, 0, 0), {"GameState": {}, "CurrentRun": home()}))
-        with patch.dict(os.environ, USERPROFILE=str(self.root)), patch.object(_supergiant, "proton_user", return_value=[]):
+        with patch.dict(os.environ, USERPROFILE=str(self.root)), patch.object(_supergiant, "proton_user", return_value=[]), \
+                patch.object(_supergiant, "documents_dirs", return_value=[self.root / "Documents"]):
             self.assertEqual(reader.read()["progress"]["attempt"], 5)
 
 

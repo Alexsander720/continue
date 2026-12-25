@@ -122,7 +122,8 @@ def _card(save, path):
         progress["objective_desc"] = objective
     return finish({"place": select(place) if place else None, "chapter": chapter, "objective": objective, "progress": progress,
                    "facts": facts.items, "fact_sources": facts.sources, "proven": proven, "unproven": [],
-                   "nonmonotonic": {key: reason for key, reason in _NONMONOTONIC.items() if key in proven}}, path)
+                   "nonmonotonic": {key: reason for key, reason in _NONMONOTONIC.items() if key in proven}}, path,
+                  extra=("best_time", "heat", "resources"))
 
 
 def read(path_or_dir=None):

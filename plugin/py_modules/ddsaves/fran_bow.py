@@ -1,10 +1,11 @@
-"""Fran Bow (362680): the chapter the player is in, what Fran put into her purse last, and the save's own picture.
+"""Fran Bow (362680): the chapter, what lies in Fran's purse, the achievements of the chapter and the save's own picture.
 
 Source: `FranBow_<slot>.save` (Adventure Creator, BinaryFormatter; the same two streams as in Sally Face). Slot 0 is the
 game's autosave, written after every change of room; the newest slot wins. The save names the room, the game's files say
 which chapter it belongs to. Fran Bow has no written room names and stores no objective, so neither is invented here:
 the picture the game keeps next to the slot shows the spot instead.
-Names come from the game's files through games/fran_bow/tables.py; evidence is in games/fran_bow/proof.md.
+The save does not say which achievements are unlocked: the page asks Steam by `ach_key` and dims the ones still missing.
+Names and pictures come from the game's files (games/fran_bow/tables.py, pictures.py); evidence is in proof.md there.
 """
 from __future__ import annotations
 
@@ -14,15 +15,14 @@ import struct
 from pathlib import Path
 
 from ddsaves import _sally_face_reader as ac
-from ddsaves._common import (deck_home, empty, fact, finish, is_unsafe_path, labels, listing, newest, proton_user, select,
-                             table)
+from ddsaves._common import deck_home, empty, finish, is_unsafe_path, labels, newest, proton_user, select, table
 
 APPID = 362680
 SUB = Path("AppData/LocalLow/Killmonday Games AB/Fran Bow")
 NATIVE_DIRS = (".config/unity3d/Killmonday Games AB/Fran Bow",)
 SLOT = re.compile(r"FranBow_\d{1,3}\.save")
 MAX_ENTRIES = 1024
-MAX_NAMES, MAX_WIDTH = 3, 46   # what one card field can carry without being cut
+SHOWN = 8   # pictures from the purse; the heading counts all of them
 
 
 def _empty(reason):
@@ -64,16 +64,14 @@ def find(path_or_dir=None):
 
 def _purse(inventory, names):
     """Newest first: the game appends everything Fran picks up to the end of its list."""
-    unique = list(dict.fromkeys(name for name in (select(names.get(str(slot["id"]))) for slot in reversed(inventory))
-                                if name))
-    shown = unique[:1]
-    for name in unique[1:MAX_NAMES]:
-        if len(listing([*shown, name])) > MAX_WIDTH:
-            break
-        shown.append(name)
-    text = listing(shown)
-    rest = len(unique) - len(shown)
-    return text[:1].upper() + text[1:] + (f" +{rest}" if rest else "")
+    counts = {str(slot["id"]): slot["quantity"] for slot in reversed(inventory) if select(names.get(str(slot["id"])))}
+    return [{"key": f"item:{number}", "name": select(names[number]) + (f" ×{count}" if count > 1 else ""),
+             "icon_rel": f"ddsaves/data/fran_bow_icons/item_{number}.png"} for number, count in counts.items()]
+
+
+def _row(out, field, kind, people, label, source):
+    out["facts"].append({"id": field, "groups": [{"kind": kind, "label": label, "people": people}]})
+    out["fact_sources"].update({person["key"]: source for person in people})
 
 
 def read(path_or_dir=None):
@@ -88,10 +86,12 @@ def read(path_or_dir=None):
         if chapter:
             row = data["chapters"][chapter]
             out["place"], out["chapter"] = select(row["title"]), select(row["number"])
-        purse = _purse(state["inventory"], data["items"])
+        purse, words = _purse(state["inventory"], data["items"]), labels()["labels"]
         if purse:
-            out["facts"].append(fact("purse", select(labels()["labels"]["purse"]), purse, id="purse"))
-            out["fact_sources"]["purse"] = "purse"
+            _row(out, "purse", "items", purse[:SHOWN], f"{select(words['purse'])} · {len(purse)}", "purse")
+        if goals := data["achievements"].get(chapter):
+            _row(out, "chapter_achievements", "ach", [{"key": key, "name": name, "ach_key": key} for key, name in goals],
+                 select(words["chapter_achievements"]), "chapter")
         out["progress"] = {"room": state["scene_name"], "purse": [slot["id"] for slot in state["inventory"]]}
         out["proven"] = [key for key in ("place", "chapter") if out[key]] + ["purse"]
         picture = path.with_suffix(".jpg")   # written by the game together with the slot

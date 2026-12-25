@@ -2,12 +2,15 @@
 
     python games/fran_bow/tables.py "<Steam library>/steamapps/common/Fran Bow"
 
-Only three small tables are taken: which chapter a room belongs to, the chapter titles and the names of things that fit
-into Fran's purse. Python standard library only; the game's files are read, never changed.
+Four small tables are taken: which chapter a room belongs to, the chapter titles, the names of things that fit into
+Fran's purse and which achievements a chapter has. Python standard library only; the game's files are read, never changed.
+The pictures of the things come from pictures.py.
 
 * `globalgamemanagers` lists every scene of the build (`Assets/Rooms/Ch2/Ant/anthouse.unity`, …).
 * `resources.assets` holds the two Adventure Creator managers: the inventory (id, name, line number of its translation)
   and the speech manager (every translatable line with its six translations).
+* `level<N>` and `sharedassets<N>.assets` hold what happens in scene N; one kind of action unlocks an achievement.
+* `Managed/Assembly-CSharp.dll` lists the achievements with their English names, the only ones the game has.
 """
 import argparse
 import hashlib
@@ -38,6 +41,11 @@ OTHER = {
 }
 NO_CHAPTER = {"SplashScreen", "language", "Warnings", "mainmenu", "chselect", "cut_intro", "credits"}
 UNUSED = "dont translate!!!"
+# The achievements in the order of the list in Assembly-CSharp.dll, and in the order of the numbers used by the scenes.
+KEYS = ("BURNER", "DRUGGER", "DOLL", "PLAYER", "RETURNER", "CHECKER", "BLUESCREEN", "ELECTRO", "CANDY", "MINI1", "MINI2",
+        "MINI3", "GAME", "BALOOBOBI", "LOVE", "WUNNY", "MEMORIAL", "SECRET")
+BY_NUMBER = ("DRUGGER", "MINI1", "CANDY", "BURNER", "DOLL", "BALOOBOBI", "MINI2", "PLAYER", "LOVE", "RETURNER", "MINI3",
+             "BLUESCREEN", "CHECKER", "WUNNY", "MEMORIAL", "ELECTRO", "SECRET", "GAME")
 
 
 class Fields:
@@ -169,6 +177,51 @@ def read_lines(blob):
     raise ValueError("speech lines not found")
 
 
+def read_achievement_names(blob):
+    """{key: English name}: name and description stand one after the other among the texts of the program."""
+    at = blob.find("I burn you!".encode("utf-16-le")) - 1
+    if at < 0:
+        raise ValueError("list of achievements not found")
+    texts = []
+    while len(texts) < 2 * len(KEYS):
+        size, head = (blob[at], 1) if blob[at] < 128 else ((blob[at] & 63) << 8 | blob[at + 1], 2)
+        texts.append(blob[at + head:at + head + size - 1].decode("utf-16-le"))
+        at += head + size
+    if texts[-1] != "Find the picture behind the door":
+        raise ValueError("list of achievements has changed")
+    return dict(zip(KEYS, (text.strip() for text in texts[::2])))
+
+
+def read_unlocks(blob):
+    """The achievements a scene file unlocks: the last two fields of every such action are its number and a flag."""
+    text, found, at = b"Triggers an achivement", set(), -1        # the description of the action, spelled like this
+    needle = struct.pack("<I", len(text)) + text
+    while (at := blob.find(needle, at + 1)) >= 0:
+        f = Fields(blob, at)
+        f.text(); f.flag(); f.flag(); f.text(); f.flag(); f.number(); f.flag(); f.flag()
+        f.number(); f.number(); f.link(); f.link(); f.link()          # how the last run ended
+        f.number(); f.number(); f.link(); f.link(); f.link()          # what follows
+        enabled = f.flag()
+        f.flag(); f.flag(); f.flag(); [f.real() for _ in range(5)]    # marks of the editor
+        number = f.number()
+        if f.number() != 1 or not 0 <= number < len(BY_NUMBER):
+            raise ValueError("unlock expected")
+        if enabled:
+            found.add(BY_NUMBER[number])
+    return found
+
+
+def achievements(scenes, unlocks, names):
+    """{chapter: [[Steam's name of the achievement, English name]]} in the order of the story."""
+    out = {}
+    for key in BY_NUMBER:
+        chapters = {chapter_of(scenes[number]) for number, keys in unlocks.items() if key in keys}
+        if len(chapters) != 1:
+            raise ValueError("achievement without one chapter: " + key)
+        out.setdefault(chapters.pop(), []).append(["ACH_" + key, names[key]])
+    return dict(sorted(out.items()))
+
+
 def chapter_of(scene):
     if scene in OTHER:
         return OTHER[scene]
@@ -226,6 +279,14 @@ def main():
     raw = {name: read_file(folder / name) for name in ("globalgamemanagers", "resources.assets")}
     data = build(read_scenes(raw["globalgamemanagers"]), read_items(raw["resources.assets"]),
                  read_lines(raw["resources.assets"]))
+    scenes, unlocks = read_scenes(raw["globalgamemanagers"]), {}
+    for number in range(len(scenes)):
+        for name in (f"level{number}", f"sharedassets{number}.assets"):
+            blob = read_file(folder / name)
+            if keys := read_unlocks(blob):
+                unlocks[number], raw[name] = keys, blob
+    raw["Managed/Assembly-CSharp.dll"] = read_file(folder / "Managed/Assembly-CSharp.dll")
+    data["achievements"] = achievements(scenes, unlocks, read_achievement_names(raw["Managed/Assembly-CSharp.dll"]))
     data["_source"] = {"files": [{"path": "Fran Bow_Data/" + name, "sha256": hashlib.sha256(blob).hexdigest()}
                                  for name, blob in raw.items()], "fallbacks": {"uk": "en", "zh-cn": "en"}}
     write(data, args.output, args.game_dir)

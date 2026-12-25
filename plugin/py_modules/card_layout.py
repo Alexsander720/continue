@@ -19,6 +19,9 @@ PLAYTIME_FACT_IDS = frozenset({
     "playtime_minutes", "active_time", "active_gameplay_seconds", "save_time", "time_played", "hours_played", "hours",
 })
 CHARACTER_FACT_IDS = frozenset({"alive_count", "alive", "characters", "people", "party", "survivors", "companions"})
+# How much of a save the card shows: three facts, the ones that matter (what a reader calls extra is off), or everything.
+DETAILS = ("few", "main", "all")
+FEW_FACTS = 3
 MAX_HIDDEN_FACTS = 64
 MAX_ORDER_FACTS = 64
 MAX_CUSTOM_FACTS = 8
@@ -40,7 +43,10 @@ def validate_appid(appid):
 
 
 def default_layout():
-    return {"hidden_facts": [], "fact_order": [], "sections": {k: True for k in SECTION_KEYS}, "custom_facts": []}
+    # `details` is one of DETAILS, or None: what is chosen for all games. The two lists are the fields the player switched
+    # off and on by hand; they win over it.
+    return {"details": None, "hidden_facts": [], "shown_facts": [], "fact_order": [],
+            "sections": {k: True for k in SECTION_KEYS}, "custom_facts": []}
 
 
 def _text(value, limit):
@@ -51,7 +57,9 @@ def sanitize_layout(raw):
     result = default_layout()
     if not isinstance(raw, dict):
         return result
-    for key, cap in (("hidden_facts", MAX_HIDDEN_FACTS), ("fact_order", MAX_ORDER_FACTS)):
+    if raw.get("details") in DETAILS:
+        result["details"] = raw["details"]
+    for key, cap in (("hidden_facts", MAX_HIDDEN_FACTS), ("shown_facts", MAX_HIDDEN_FACTS), ("fact_order", MAX_ORDER_FACTS)):
         items = raw.get(key)
         if isinstance(items, list):
             result[key] = list(dict.fromkeys(x for x in items if isinstance(x, str) and _ID.fullmatch(x)))[:cap]
@@ -206,6 +214,20 @@ def fact_label(fact):
     return ", ".join(names)
 
 
+def _by_default(facts, details):
+    """The ids that are on before the player touches anything.
+
+    Readers call a field `extra` when the card says enough without it. Steam shows the play time of its own accord, so the
+    time from the save is extra everywhere. When little else is left, the first extra ones step in: a card between two runs
+    of Balatro has nothing but them."""
+    if details == "all":
+        return {fact["id"] for fact in facts}
+    extra = [fact["id"] for fact in facts if fact.get("extra") is True and fact["id"] not in PLAYTIME_FACT_IDS]
+    main = [fact["id"] for fact in facts if fact.get("extra") is not True and fact["id"] not in PLAYTIME_FACT_IDS]
+    main += extra[:max(0, 2 - len(main))]
+    return set(main[:FEW_FACTS] if details == "few" else main) or {fact["id"] for fact in facts}
+
+
 def apply_card_layout(card, appid, data_dir, settings=None):
     result = copy.deepcopy(card) if isinstance(card, dict) else {}
     try:
@@ -213,8 +235,8 @@ def apply_card_layout(card, appid, data_dir, settings=None):
     except (ValueError, OSError):
         layout = default_layout()
     settings = settings if isinstance(settings, dict) else {}
-    hidden = set(layout["hidden_facts"])
-    facts, available, seen = [], [], set()
+    hidden, shown = set(layout["hidden_facts"]), set(layout["shown_facts"])
+    named, facts, available, seen = [], [], [], set()
     source = result.get("facts")
     source = source if isinstance(source, list) else []
     for custom, items in ((False, source), (True, layout["custom_facts"])):
@@ -240,22 +262,26 @@ def apply_card_layout(card, appid, data_dir, settings=None):
             if custom:
                 fact["custom"] = True
                 fact["icon"] = "tag"
-            elif ident in PLAYTIME_FACT_IDS:
-                fact["clock"] = True   # Steam's own play time stands next to it on the desktop page
-            suppressed = ident in hidden or (not custom and ident in PLAYTIME_FACT_IDS and settings.get("hide_duplicate_playtime") is True)
-            label, value = fact_label(fact), str(fact.get("value") if fact.get("value") is not None else "")
-            if not label:   # a bare value names itself; the internal id is never shown while there is anything else
-                label, value = (value, "") if value else (ident, "")
-            people = ident in CHARACTER_FACT_IDS or fact.get("has_characters") is True or bool(fact.get("characters") or fact.get("people"))
-            available.append({"id": ident, "label": label, "value": value, "hidden": suppressed, "custom": custom, "people": people})
-            if not suppressed:
-                facts.append(fact)
+            named.append(fact)
+    details = layout["details"] or settings.get("card_details") or "main"
+    usual = _by_default([fact for fact in named if not fact.get("custom")], details)
+    for fact in named:
+        ident = fact["id"]
+        extra = not fact.get("custom") and ident not in usual
+        fact.pop("extra", None)
+        off = ident in hidden or (extra and ident not in shown)
+        label, value = fact_label(fact), str(fact.get("value") if fact.get("value") is not None else "")
+        if not label:   # a bare value names itself; the internal id is never shown while there is anything else
+            label, value = (value, "") if value else (ident, "")
+        people = ident in CHARACTER_FACT_IDS or fact.get("has_characters") is True or bool(fact.get("characters") or fact.get("people"))
+        available.append({"id": ident, "label": label, "value": value, "hidden": off, "custom": bool(fact.get("custom")), "people": people})
+        if not off:
+            facts.append(fact)
     rank = {ident: i for i, ident in enumerate(layout["fact_order"])}
     facts.sort(key=lambda f: rank.get(f["id"], len(rank)))
-    cap = settings.get("max_visible_facts")
-    result["facts"] = facts[:cap] if type(cap) is int and cap in (3, 5) else facts
+    result["facts"] = facts
     available.sort(key=lambda f: rank.get(f["id"], len(rank)))
-    result["available_facts"] = available
+    result["available_facts"], result["card_details"] = available, details
     sections = layout["sections"]
     result["layout_sections"] = dict(sections)
     def clear(obj, keys):
@@ -271,7 +297,7 @@ def apply_card_layout(card, appid, data_dir, settings=None):
         clear(result, ("objective",))
         save = result.get("save")
         clear(save.get("progress") if isinstance(save, dict) else None, ("objective_desc",))
-        clear(result.get("block"), ("objective", "objective_sub", "objective_detail", "detail", "sub"))
+        clear(result.get("block"), ("objective", "objective_detail", "detail"))
     if not sections["note"]:
         clear(result, ("note", "controls"))
         clear(result.get("universal"), ("auto_controls",))
@@ -293,20 +319,3 @@ def apply_card_layout(card, appid, data_dir, settings=None):
             ),
         )
     return result
-
-
-LAYOUT_PRESETS = {
-    "compact": {"place": True, "objective": False, "note": True, "screenshot": False, "achievements": True},
-    "story": {"place": True, "objective": True, "note": True, "screenshot": True, "achievements": False},
-    "completionist": {"place": True, "objective": True, "note": True, "screenshot": True, "achievements": True},
-}
-
-
-def apply_layout_preset(data_dir, appid, preset):
-    """Apply a named 1-click section layout preset while preserving custom facts and order."""
-    if not isinstance(preset, str) or preset not in LAYOUT_PRESETS:
-        raise ValueError("Invalid layout preset")
-    current = get_game_layout(data_dir, appid)
-    updated = dict(current)
-    updated["sections"] = dict(LAYOUT_PRESETS[preset])
-    return set_game_layout(data_dir, appid, updated)

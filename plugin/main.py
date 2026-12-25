@@ -44,7 +44,7 @@ def _sh2_strip_icons(obj):
     if isinstance(obj, list):
         return [_sh2_strip_icons(item) for item in obj]
     return obj
-DEFAULTS = {"hide_duplicate_playtime": False, "max_visible_facts": 0, "library_tabs": False, "home_installed_first": True, "home_live": True, "home_music": True, "live_bg": "always", "hub_music": True, "game_bg": {}, "brightness_bar": True,
+DEFAULTS = {"card_details": "main", "library_tabs": False, "home_installed_first": True, "home_live": True, "home_music": True, "live_bg": "always", "hub_music": True, "game_bg": {}, "brightness_bar": True,
             "hide_launch_notice": True, "music_provider": "continue", "sfw_mode": False, "sfw_hidden_appids": [],
             "desktop_page": True, "desktop_video": True, "desktop_drive_filter": True, "desktop_drive": "",
             "desktop_tidy": False, "desktop_show_news": False, "desktop_show_dlc": False,
@@ -437,9 +437,9 @@ class Plugin:
     def _valid_setting(key, value, standalone):
         if not isinstance(key, str) or key == "standalone":
             return False
-        if key == "max_visible_facts":
-            return type(value) is int and value in (0, 3, 5)
-        if key in ("hide_duplicate_playtime", "tekken_wavu_enabled", "ra_enabled", "trophy_sound_enabled", "trophy_toast_enabled", "community_catalog"):
+        if key == "card_details":
+            return value in card_layout.DETAILS
+        if key in ("tekken_wavu_enabled", "ra_enabled", "trophy_sound_enabled", "trophy_toast_enabled", "community_catalog"):
             return type(value) is bool
         if key == "tekken_id":
             return (isinstance(value, str) and len(value) <= 24
@@ -1175,7 +1175,7 @@ class Plugin:
             "ready" if card["source"] or (local and local.get("save")) else
             "reader_error" if local and local.get("error") else
             "no_save" if save_id in deck_saves.READERS or community_readers.has_reader(save_id, DATA) else "unsupported")
-        self._apply_icons(card, (save_id, appid))
+        self._apply_icons(card, (save_id, appid, deck_saves.EDITION_OF.get(save_id)))
         hltb = getattr(self, "hltb", None)
         card["hltb"] = (hltb.cached(appid) if hltb else None) or (hub or {}).get("hltb")
         card["bg_mode"] = (settings.get("game_bg") or {}).get(str(appid), "auto")
@@ -1269,7 +1269,6 @@ class Plugin:
             _ls = result.get("layout_sections") or {}
             _show_ach = _ls.get("achievements", True) is not False
             _show_place = _ls.get("place", True) is not False
-            _show_playtime = current.get("hide_duplicate_playtime") is not True
             if _show_ach:
                 try:
                     import local_trophies
@@ -1314,7 +1313,6 @@ class Plugin:
                         observed_at=_sd_obs,
                         show_place=_show_place,
                         show_ach=_show_ach,
-                        show_playtime=_show_playtime,
                         player=self._player(),
                         slot=_sd_save.get("slot") or "",
                         save_seconds=_sd_save.get("play_seconds"),
@@ -1371,15 +1369,6 @@ class Plugin:
         if _sfw_fn(int(aid), settings) if callable(_sfw_fn) else (settings.get("sfw_mode") is True and self._adult_game(int(aid), settings)):
             return card_layout.default_layout()
         return card_layout.reset_game_layout(DATA, aid)
-
-    async def apply_card_layout_preset(self, appid, preset):
-        """Apply a 1-click card section layout preset ('compact', 'story', 'completionist')."""
-        aid = card_layout.validate_appid(appid)
-        settings = await self.get_settings()
-        _sfw_fn = getattr(self, "_sfw_hidden", None)
-        if _sfw_fn(int(aid), settings) if callable(_sfw_fn) else (settings.get("sfw_mode") is True and self._adult_game(int(aid), settings)):
-            return card_layout.default_layout()
-        return card_layout.apply_layout_preset(DATA, aid, preset)
 
     async def export_profile(self):
         try:

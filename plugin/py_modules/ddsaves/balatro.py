@@ -412,6 +412,7 @@ def read(path_or_dir=None) -> dict:
         return finish({"place": place, "chapter": chapter, "objective": objective,
                        "progress": {**progress, **({"objective_desc": objective} if objective else {})}, "facts": F.items,
                        "fact_sources": F.sources, "proven": proven, "unproven": [],
-                       "nonmonotonic": {k: v for k, v in _PER_RUN.items() if k in progress}}, path)
+                       "nonmonotonic": {k: v for k, v in _PER_RUN.items() if k in progress}}, path,
+                      extra=("hands", "wins", "progress"))
     except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError):
         return empty("balatro: unreadable save")

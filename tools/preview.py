@@ -1,4 +1,4 @@
-"""Serve the Continue? showcase on loopback, including tour video byte ranges."""
+"""Serve the website of Continue? on loopback, with the byte ranges that videos need."""
 import argparse
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -7,17 +7,11 @@ from urllib.parse import unquote, urlsplit
 
 REPO = Path(__file__).resolve().parents[1]
 SITE = REPO / "site"
-TOURS = {"/media/tour-{}.mp4".format(lang): REPO / "docs" / "img" / "tour-{}.mp4".format(lang)
-         for lang in ("en", "uk", "ru")}
 
 
 class PreviewHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(SITE), **kwargs)
-
-    def translate_path(self, path):
-        tour = TOURS.get(urlsplit(path).path)
-        return str(tour) if tour else super().translate_path(path)
 
     def end_headers(self):
         self.send_header("Accept-Ranges", "bytes")
@@ -72,7 +66,7 @@ class PreviewHandler(SimpleHTTPRequestHandler):
                 output.write(chunk)
                 left -= len(chunk)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
-            pass  # Browsers cancel video requests when changing games or closing the tour.
+            pass  # Browsers cancel video requests when changing games or leaving the page.
 
 
 class _PreviewHTTPServer(ThreadingHTTPServer):

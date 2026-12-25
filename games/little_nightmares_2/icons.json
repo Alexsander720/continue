@@ -1,0 +1,70 @@
+{
+  "MASK_SCOUT": {
+    "subject": "a fur cap with the face and the striped tail of a raccoon",
+    "reference": "one of the hats Mono finds"
+  },
+  "MASK_NOME": {
+    "subject": "a Nome's pointed hat",
+    "reference": "one of the two hats that were sold apart"
+  },
+  "MASK_RAINCAP": {
+    "subject": "a sailor's rain hat",
+    "reference": "one of the hats Mono finds"
+  },
+  "MASK_FOOTBALL": {
+    "subject": "a ball with pentagon patches",
+    "reference": "one of the hats Mono finds"
+  },
+  "MASK_TINCAN": {
+    "subject": "an open tin can with its lid bent up",
+    "reference": "one of the hats Mono finds"
+  },
+  "MASK_STUFFEDTOY": {
+    "subject": "the head of a toy bear with a stitched eye",
+    "reference": "one of the hats Mono finds"
+  },
+  "MASK_MAILMAN": {
+    "subject": "a postman's cap with an envelope on the badge",
+    "reference": "one of the hats Mono finds"
+  },
+  "MASK_NEWSBOY": {
+    "subject": "a flat cap",
+    "reference": "one of the hats Mono finds"
+  },
+  "MASK_THINMAN": {
+    "subject": "a fedora",
+    "reference": "one of the hats Mono finds"
+  },
+  "MASK_WRAPPEDGAUZE": {
+    "subject": "a head wrapped in bandages",
+    "reference": "one of the hats Mono finds"
+  },
+  "MASK_MOKUJIN": {
+    "subject": "a face carved in a log",
+    "reference": "one of the two hats that were sold apart"
+  },
+  "MASK_PAPERBAG": {
+    "subject": "a paper bag with two holes",
+    "reference": "what Mono wears at the start"
+  },
+  "remains": {
+    "subject": "the figure of a child cut into shifted bands",
+    "reference": "the glitching remains"
+  },
+  "hand_held": {
+    "subject": "two small hands holding each other",
+    "reference": "Mono and Six"
+  },
+  "deaths": {
+    "subject": "a paper bag with crosses instead of eyes",
+    "reference": "Mono"
+  },
+  "kills_total": {
+    "subject": "a porcelain head with a broken forehead",
+    "reference": "the pupils of the School"
+  },
+  "broken": {
+    "subject": "a vase in three pieces",
+    "reference": "things that can be smashed"
+  }
+}

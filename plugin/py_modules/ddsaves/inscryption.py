@@ -279,7 +279,8 @@ def _read_data(data,refs,path):
     progress['resume_summary']=' · '.join(x for x in (ui('story_completed') if story_completed else None,label if ascension else None) if x) or None
     if progress['resume_summary']:proven.append('resume_summary')
     return finish({'place':place,'chapter':chapter,'objective':None,'progress':progress,
-                   'facts':facts,'proven':proven,'unproven':unproven},path)
+                   'facts':facts,'proven':proven,'unproven':unproven},path,
+                  extra=("starter_decks", "most_damage_dealt"))
 
 def read(path_or_dir=None):
     path=find(path_or_dir)

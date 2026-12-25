@@ -182,12 +182,11 @@ def format_recap(
     *,
     show_place: bool = True,
     show_ach: bool = True,
-    show_playtime: bool = True,
 ) -> str:
     """Format a localized 1-line recap string from a stored delta entry, or '' if empty."""
     parts: list[str] = []
     d_min = _safe_pos_int(entry.get("delta_playtime_min"))
-    if show_playtime and d_min is not None and d_min >= 5:
+    if d_min is not None and d_min >= 5:
         parts.append("+" + _format_minutes_delta(d_min))
     d_ach = _safe_pos_int(entry.get("delta_ach"))
     if show_ach and d_ach is not None and d_ach > 0:
@@ -212,7 +211,6 @@ def observe_and_recap(
     now: Optional[float] = None,
     show_place: bool = True,
     show_ach: bool = True,
-    show_playtime: bool = True,
     player: str = "",
     slot: str = "",
     save_seconds: Optional[float] = None,
@@ -311,7 +309,7 @@ def observe_and_recap(
                 }
                 store[aid] = updated
                 _save_store(root, store)
-                return format_recap(updated, show_place=show_place, show_ach=show_ach, show_playtime=show_playtime)
+                return format_recap(updated, show_place=show_place, show_ach=show_ach)
 
             if cur_place and save_advanced and not same and (cur_pt is None or prev_pt is None):
                 # Another slot or a new game, and no hours in Steam that would tell a session: start from here.
@@ -350,7 +348,7 @@ def observe_and_recap(
             if delta_ts > 0 and (ts_now - delta_ts) <= 30 * 86400:
                 # An older save or another slot is on the card now: where that session led is not where you are.
                 here = not cur_place or cur_place == _clean_place(prev.get("place"))
-                return format_recap(prev, show_place=show_place and here, show_ach=show_ach, show_playtime=show_playtime)
+                return format_recap(prev, show_place=show_place and here, show_ach=show_ach)
             return ""
     except Exception:
         return ""

@@ -123,7 +123,7 @@ def _card(md, path):
     picture = path.with_name("screenshot.png")
     if picture.is_file():
         out["save_picture"] = str(picture)
-    return finish(out, path)
+    return finish(out, path, extra=("life_path", "districts", "attributes"))
 
 
 def read(path_or_dir=None) -> dict:

@@ -14,7 +14,8 @@ repository. One entry per game:
                  "date": "2021-05-01", "achievements": [20, 48], "hours": [23.6, 95.3]}}
 
 An entry without an author is a save of the project's owner ("made": 1 for one played only for the tests); `achievements`
-is what Steam says for that save, if known, `hours` the time for the story and for 100 % from HowLongToBeat.
+is what Steam says for that save, if known, `hours` the time for the story and for 100 % from HowLongToBeat. For a card
+that names single achievements: `icons` {name: picture} and `unlocked` [names].
 --steam also fills in a missing cover, logo or background from Steam's own cache of library art.
 """
 import argparse
@@ -111,7 +112,8 @@ def _apply_icons(data):
 
 
 def plugin_card(appid, save, language, data, icons):
-    """{title, sub, detail, facts} as the card in Steam has them."""
+    """{title, sub, detail, facts} as the card in Steam has them; `off` marks the facts that wait for the player to switch them on."""
+    import card_layout
     import deck_saves
     import hubcard
     import reader_sandbox
@@ -127,7 +129,10 @@ def plugin_card(appid, save, language, data, icons):
     block = hubcard.block_from_save(read["save"]) or {}
     card = {"facts": read["facts"]}
     icons(card, appid)
-    return {**{line: block.get(line) or "" for line in ("title", "sub", "detail")}, "facts": card["facts"]}
+    everything, usual = (card_layout.apply_card_layout(card, appid, data, {"card_details": details})["facts"] for details in ("all", "main"))
+    shown = {fact["id"] for fact in usual}
+    return {**{line: block.get(line) or "" for line in ("title", "sub", "detail")},
+            "facts": [{**fact, "off": fact["id"] not in shown} for fact in everything]}
 
 
 class Pictures:
@@ -151,6 +156,13 @@ class Pictures:
         if target not in self.used:
             self.used.add(target)
             self._copy(source, self.media / target)
+        return target
+
+    def steam(self, source, appid):
+        """The picture of an achievement."""
+        source = Path(source)
+        self.used.add(target := f"{appid}/i/{source.stem}.png")
+        self._copy(source, self.media / target)
         return target
 
     @staticmethod
@@ -177,28 +189,31 @@ class Pictures:
                 path.unlink()
 
 
-def site_facts(facts, pictures, appid):
-    """The facts as the page of the site draws them. The clock of the save stays away: the row with Play has it."""
-    import card_layout
-    out = []
+def site_facts(facts, pictures, appid, pick):
+    """The facts as the page of the site draws them, one row for every group of counters. The plugin takes the pictures of
+    achievements from Steam at run time; here they come from the pick."""
+    out, steam_icons, unlocked = [], pick.get("icons") or {}, pick.get("unlocked") or ()
     for fact in facts:
-        if fact.get("id") in card_layout.PLAYTIME_FACT_IDS:
+        if fact["id"] == "achievements" and pick.get("achievements"):   # the plugin shows Steam's own count in its place
             continue
+        same = {"id": fact["id"], **({"off": 1} if fact.get("off") else {})}
         if fact.get("people"):
-            out.append({"label": fact["label"], "value": fact.get("value") or "",
+            out.append({**same, "label": fact["label"], "value": fact.get("value") or "",
                         "people": [{"name": person["name"], "icon": pictures.add(person.get("icon"), appid),
                                     **({} if person.get("alive") else {"dead": 1})} for person in fact["people"]]})
             continue
         if fact.get("groups"):
             for group in fact["groups"]:
-                cells = [{"icon": pictures.add(cell.get("icon"), appid), "name": cell["name"], "value": cell.get("value") or "",
+                cells = [{"icon": pictures.steam(steam_icons[cell["ach_key"]], appid) if cell.get("ach_key") in steam_icons
+                          else pictures.add(cell.get("icon"), appid), "name": cell["name"], "value": cell.get("value") or "",
+                          **({"got": 1} if cell.get("ach_key") in unlocked else {}),
                           **{key: cell[key] for key in ("done", "total") if cell.get(key) is not None}}
-                         for cell in group["people"] if not cell.get("ach_key")]      # pictures of achievements are Steam's
+                         for cell in group["people"] if not cell.get("ach_key") or cell["ach_key"] in steam_icons]
                 if cells:
-                    out.append({"label": group["label"], "cells": cells, **({"wide": 1} if group.get("wide") else {}),
+                    out.append({**same, "label": group["label"], "cells": cells, **({"wide": 1} if group.get("wide") else {}),
                                 **({"kind": group["kind"]} if group.get("kind") != "fav" else {})})
             continue
-        out.append({"icon": pictures.add(fact.get("icon"), appid), "label": fact["label"], "value": fact["value"],
+        out.append({**same, "icon": pictures.add(fact.get("icon"), appid), "label": fact["label"], "value": fact["value"],
                     **({"full": 1} if fact.get("full") else {})})
     return out
 
@@ -224,7 +239,7 @@ def achievements(icons, pictures, appid, count):
     fact = {"id": "achievements", "icon": "trophy", "label": _common.select(_common.labels()["labels"]["achievements"])}
     card = {"facts": [fact]}
     icons(card, appid)
-    return {"icon": pictures.add(card.get("ach_icon") or fact["icon"], appid), "label": fact["label"],
+    return {"id": fact["id"], "icon": pictures.add(card.get("ach_icon") or fact["icon"], appid), "label": fact["label"],
             "value": f"{count[0]} / {count[1]} · {round(count[0] * 100 / count[1])}%"}
 
 
@@ -251,7 +266,7 @@ def build(picks, media):
             for language in LANGUAGES:
                 card = plugin_card(appid, pick["save"], language, folder, icons)
                 played = [fact["value"] for fact in card["facts"] if fact.get("id") in card_layout.PLAYTIME_FACT_IDS]
-                facts = site_facts(card["facts"], pictures, appid)
+                facts = site_facts(card["facts"], pictures, appid, pick)
                 if pick.get("achievements"):
                     facts.append(achievements(icons, pictures, appid, pick["achievements"]))
                 versions.append({**card, "facts": facts, **({"played": played[0]} if played else {})})

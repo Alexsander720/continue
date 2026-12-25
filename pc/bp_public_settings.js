@@ -239,12 +239,10 @@ function PcCommunityCatalog({settings,update,toggle,button}) {
   return h(React.Fragment,null,toggle(t('catalog_title'),list.on,list.change,t('catalog_desc'),list.busy),
     list.on?h('div',{className:'cps-row'},h('div',{className:'cps-label',role:list.failed?'alert':'status'},h('small',null,list.text)),button(t('catalog_now'),list.check,list.busy?{disabled:true}:{})):null);
 }
-// What each preset leaves on the card: the same sets as LAYOUT_PRESETS in card_layout.py.
-const PC_CARD_PRESETS = { compact:['place','achievements'], story:['place','objective','screenshot'], completionist:['place','objective','achievements','screenshot'] };
 // Lines that "All games" can hide for every game at once.
 const PC_CARD_RULES = { place:'story', objective:'story', achievements:'achievements' };
 // The card of one game: every line is a row with its own toggle, and the details of the save also move up and down.
-function PcGameCard({appid, name, prefs, run, toggle, button:B}) {
+function PcGameCard({appid, name, prefs, run, toggle, choices, button:B}) {
   const [layout,setLayout]=useState(null),[card,setCard]=useState({}),[failed,setFailed]=useState(false),[editing,setEditing]=useState('');
   const [label,setLabel]=useState(''),[value,setValue]=useState('');
   const mounted=useRef(true);
@@ -264,8 +262,8 @@ function PcGameCard({appid, name, prefs, run, toggle, button:B}) {
   const all=prefs?.effective||{},gone=all.hidden_fact_ids||[];
   // A line is on only when neither this game nor "All games" hides it.
   const on=key=>layout.sections[key]!==false&&all[PC_CARD_RULES[key]]!==false;
-  const factOn=f=>!layout.hidden_facts.includes(f.id)&&!gone.includes(f.id)&&!(f.people&&all.characters===false);
-  const facts=(card.available_facts||[]).filter(f=>!f.hidden||layout.hidden_facts.includes(f.id));
+  const factOn=f=>!f.hidden&&!gone.includes(f.id)&&!(f.people&&all.characters===false);
+  const facts=card.available_facts||[];
   const save=(work,own={})=>run(async()=>{
     for(const key of Object.keys(own))await call('set_card_preference',appid,key,own[key]);
     const stored=await work();
@@ -287,9 +285,6 @@ function PcGameCard({appid, name, prefs, run, toggle, button:B}) {
     if(v&&f.people&&all.characters===false)lift.characters=true;
     return store(cardLayoutChange(layout,'toggle',f.id,v),lift);
   };
-  const preset=key=>save(()=>call('apply_card_layout_preset',appid,key),
-    Object.fromEntries(PC_CARD_PRESETS[key].map(part=>PC_CARD_RULES[part]).filter(rule=>all[rule]===false).map(rule=>[rule,true])));
-  const isPreset=key=>['place','objective','achievements','screenshot'].every(part=>on(part)===PC_CARD_PRESETS[key].includes(part));
   const line=key=>toggle(psText('card_layout_'+key),on(key),v=>setLine(key,v));
   const field=(f,i)=>h(React.Fragment,{key:f.id},h('div',{className:'cps-row'},
     h('div',{className:'cps-label'},f.label,f.value?h('small',null,f.value):null),
@@ -304,14 +299,14 @@ function PcGameCard({appid, name, prefs, run, toggle, button:B}) {
   const typed=set=>e=>set(typeof e==='string'?e:e?.target?.value||'');
   return h(React.Fragment,null,
     h(NoteEditor,{key:'note-'+appid,appid,pcStyle:true,text:psText}),
-    known?h(DFL.Focusable,{className:'cps-choices','flow-children':'row'},...Object.keys(PC_CARD_PRESETS).map(key=>B(psText('card_preset_'+key),()=>preset(key),{key,selected:isPreset(key)}))):null,
     known?line('place'):null,known?line('objective'):null,line('achievements'),
     on('achievements')?toggle(psText('latest_achievement'),all.latest_achievement!==false,v=>own('latest_achievement',v)):null,
     toggle(psText('playtime'),all.playtime!==false,v=>own('playtime',v)),
     toggle(psText('description'),all.description!==false,v=>own('description',v)),
     line('screenshot'),card.note||card.controls||layout.sections.note===false?line('note'):null,
     h('h3',null,psText('individual')),
-    facts.length?h(React.Fragment,null,toggle(psText('facts'),all.facts!==false,v=>own('facts',v)),all.facts===false?null:facts.map(field)):h('p',null,psText('no_facts')),
+    facts.length?h(React.Fragment,null,toggle(psText('facts'),all.facts!==false,v=>own('facts',v)),all.facts===false?null:h(React.Fragment,null,
+      facts.some(f=>!f.custom)?choices(t('card_details'),card.card_details,cardDetailChoices(),v=>change('details',null,v),t('card_details_desc')):null,facts.map(field))):h('p',null,psText('no_facts')),
     layout.custom_facts.length<8?h(React.Fragment,null,h('h3',null,psText('card_layout_add')),
       h(DFL.TextField,{label:psText('card_layout_label'),value:label,maxLength:40,onChange:typed(setLabel)}),
       h(DFL.TextField,{label:psText('card_layout_value'),value,maxLength:60,onChange:typed(setValue)}),
@@ -375,13 +370,12 @@ function PcSettings({closeModal, initialSection='start', page=0}) {
     h('div',{className:'cps-row'},h('div',{className:'cps-label',role:'status'},h('small',null,reportSaved||t('report_description'))),B(t('report_collect'),collectReport)),
     desktop?note(psText('desktop_rest')):null);
   else if(section==='card')content=h(React.Fragment,null,h('h2',null,psText('card')),scopePicker(),
-    scope==='game'&&appid?h(PcGameCard,{key:appid,appid,name,prefs,run,toggle,button:B}):h(React.Fragment,null,
+    scope==='game'&&appid?h(PcGameCard,{key:appid,appid,name,prefs,run,toggle,choices,button:B}):h(React.Fragment,null,
+      choices(t('card_details'),s.card_details||'main',cardDetailChoices(),v=>update('card_details',v),t('card_details_desc')),
       ...['story','facts','characters','achievements','latest_achievement','playtime','description'].map(k=>toggle(psText(k),prefs?.global?.[k]!==false,v=>pref(k,v),null,k==='latest_achievement'&&prefs?.global?.achievements===false)),
-      toggle(psText('hide_duplicate_playtime'),s.hide_duplicate_playtime===true,v=>update('hide_duplicate_playtime',v)),
-      choices(psText('max_visible_facts'),s.max_visible_facts||0,[0,5,3].map(n=>[n,n?String(n):psText('card_layout_all')]),v=>update('max_visible_facts',v)),
       h('div',{className:'cps-choices'},B(psText('reset'),()=>run(async()=>{
         await call('reset_card_preferences',null);
-        for(const [key,value] of [['hide_duplicate_playtime',false],['max_visible_facts',0]]){const saved=await call('set_setting',key,value);if(saved?.write_error)throw new Error(psText('error'));}
+        const saved=await call('set_setting','card_details','main');if(saved?.write_error)throw new Error(psText('error'));
         await publishPcSettings(await call('get_settings'));
       })))));
   else if(section==='backgrounds')content=h(React.Fragment,null,h('h2',null,psText('backgrounds')),
@@ -434,13 +428,6 @@ function PcSettings({closeModal, initialSection='start', page=0}) {
       h('div',{className:'cps-footer'},h('small',null,psText('info'),h('br'),'Continue? by Doctor_Nerd — github.com/Alexsander720/continue'),B(psText('back'),closeModal,{disabled:false}))));
 }
 
-Object.assign(PC_SETTINGS_TEXT["en"], {"card_layout_title": "Customize card fields", "card_layout_reset": "Reset card fields", "card_layout_show": "Show", "card_layout_up": "Move up", "card_layout_down": "Move down", "card_layout_label": "Label", "card_layout_value": "Value", "card_layout_add": "Add your own field", "card_layout_remove": "Remove", "card_layout_save": "Save", "card_layout_error": "Could not save card fields. Try again.", "card_layout_place": "Where you left off", "card_layout_objective": "Objective", "card_layout_achievements": "Achievements", "card_layout_note": "Resume note & controls", "card_layout_screenshot": "Last screenshot", "hide_duplicate_playtime": "Don't show play time twice", "max_visible_facts": "How many fields to show", "card_layout_all": "All"});
-Object.assign(PC_SETTINGS_TEXT["ru"], {"card_layout_title": "Поля на карточке", "card_layout_reset": "Сбросить поля карточки", "card_layout_show": "Показывать", "card_layout_up": "Вверх", "card_layout_down": "Вниз", "card_layout_label": "Название", "card_layout_value": "Значение", "card_layout_add": "Добавить своё поле", "card_layout_remove": "Удалить", "card_layout_save": "Сохранить", "card_layout_error": "Не удалось сохранить поля. Повтори попытку.", "card_layout_place": "Где вы остановились", "card_layout_objective": "Цель", "card_layout_achievements": "Достижения", "card_layout_note": "Заметка и управление", "card_layout_screenshot": "Последний скриншот", "hide_duplicate_playtime": "Не показывать время в игре дважды", "max_visible_facts": "Сколько полей показывать", "card_layout_all": "Все"});
-Object.assign(PC_SETTINGS_TEXT["uk"], {"card_layout_title": "Поля на картці", "card_layout_reset": "Скинути поля картки", "card_layout_show": "Показувати", "card_layout_up": "Вгору", "card_layout_down": "Вниз", "card_layout_label": "Назва", "card_layout_value": "Значення", "card_layout_add": "Додати власне поле", "card_layout_remove": "Видалити", "card_layout_save": "Зберегти", "card_layout_error": "Не вдалося зберегти поля. Спробуй ще раз.", "card_layout_place": "Де ви зупинилися", "card_layout_objective": "Мета", "card_layout_achievements": "Досягнення", "card_layout_note": "Нотатка та керування", "card_layout_screenshot": "Останній знімок екрана", "hide_duplicate_playtime": "Не показувати час у грі двічі", "max_visible_facts": "Скільки полів показувати", "card_layout_all": "Усі"});
-Object.assign(PC_SETTINGS_TEXT["de"], {"card_layout_title": "Kartenfelder anpassen", "card_layout_reset": "Kartenfelder zurücksetzen", "card_layout_show": "Anzeigen", "card_layout_up": "Nach oben", "card_layout_down": "Nach unten", "card_layout_label": "Bezeichnung", "card_layout_value": "Wert", "card_layout_add": "Eigenes Feld hinzufügen", "card_layout_remove": "Entfernen", "card_layout_save": "Speichern", "card_layout_error": "Kartenfelder konnten nicht gespeichert werden. Erneut versuchen.", "card_layout_place": "Wo du aufgehört hast", "card_layout_objective": "Ziel", "card_layout_achievements": "Erfolge", "card_layout_note": "Notiz und Steuerung", "card_layout_screenshot": "Letzter Screenshot", "hide_duplicate_playtime": "Spielzeit nicht doppelt anzeigen", "max_visible_facts": "Wie viele Felder anzeigen", "card_layout_all": "Alle"});
-Object.assign(PC_SETTINGS_TEXT["es"], {"card_layout_title": "Personalizar campos de tarjeta", "card_layout_reset": "Restablecer campos", "card_layout_show": "Mostrar", "card_layout_up": "Subir", "card_layout_down": "Bajar", "card_layout_label": "Etiqueta", "card_layout_value": "Valor", "card_layout_add": "Añadir campo propio", "card_layout_remove": "Eliminar", "card_layout_save": "Guardar", "card_layout_error": "No se pudieron guardar los campos. Inténtalo de nuevo.", "card_layout_place": "Donde lo dejaste", "card_layout_objective": "Objetivo", "card_layout_achievements": "Logros", "card_layout_note": "Nota y controles", "card_layout_screenshot": "Última captura", "hide_duplicate_playtime": "No mostrar el tiempo de juego dos veces", "max_visible_facts": "Cuántos campos mostrar", "card_layout_all": "Todos"});
-Object.assign(PC_SETTINGS_TEXT["pt-br"], {"card_layout_title": "Personalizar campos do cartão", "card_layout_reset": "Redefinir campos", "card_layout_show": "Mostrar", "card_layout_up": "Mover para cima", "card_layout_down": "Mover para baixo", "card_layout_label": "Rótulo", "card_layout_value": "Valor", "card_layout_add": "Adicionar campo próprio", "card_layout_remove": "Remover", "card_layout_save": "Salvar", "card_layout_error": "Não foi possível salvar os campos. Tente novamente.", "card_layout_place": "Onde você parou", "card_layout_objective": "Objetivo", "card_layout_achievements": "Conquistas", "card_layout_note": "Nota e controles", "card_layout_screenshot": "Última captura", "hide_duplicate_playtime": "Não mostrar o tempo de jogo duas vezes", "max_visible_facts": "Quantos campos mostrar", "card_layout_all": "Todos"});
-Object.assign(PC_SETTINGS_TEXT["zh-cn"], {"card_layout_title": "自定义卡片字段", "card_layout_reset": "重置卡片字段", "card_layout_show": "显示", "card_layout_up": "上移", "card_layout_down": "下移", "card_layout_label": "标签", "card_layout_value": "数值", "card_layout_add": "添加自定义字段", "card_layout_remove": "移除", "card_layout_save": "保存", "card_layout_error": "无法保存字段，请重试。", "card_layout_place": "上次游玩位置", "card_layout_objective": "目标", "card_layout_achievements": "成就", "card_layout_note": "继续游戏备注与操作", "card_layout_screenshot": "最新截图", "hide_duplicate_playtime": "不重复显示游戏时间", "max_visible_facts": "显示多少个字段", "card_layout_all": "全部"});
 Object.assign(PC_SETTINGS_TEXT["en"], {launch_curtain:"Smooth start of a game",launch_curtain_detail:"The background of the card fades into the game, so the desktop does not flash in between.",launch_curtain_test:"Test transition",launch_curtain_tested:"The test transition has started."});
 Object.assign(PC_SETTINGS_TEXT["ru"], {launch_curtain:"Плавный переход в игру",launch_curtain_detail:"Фон карточки плавно сменяется игрой, рабочий стол между ними не мелькает.",launch_curtain_test:"Проверить переход",launch_curtain_tested:"Пробный переход запущен."});
 Object.assign(PC_SETTINGS_TEXT["uk"], {launch_curtain:"Плавний перехід у гру",launch_curtain_detail:"Тло картки плавно змінюється грою, робочий стіл між ними не блимає.",launch_curtain_test:"Перевірити перехід",launch_curtain_tested:"Пробний перехід запущено."});

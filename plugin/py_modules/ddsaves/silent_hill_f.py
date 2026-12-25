@@ -425,4 +425,5 @@ def read(path_or_dir: str | Path | None = None, *, language: str | None = None) 
             "fact_sources": fact_sources,
         },
         selected["path"],
+        extra=("journal",),
     )

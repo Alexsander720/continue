@@ -152,6 +152,6 @@ def read(path_or_dir=None) -> dict:
             "place": place, "chapter": chapter, "objective": None, "progress": progress, "facts": F.items,
             "proven": proven, "unproven": [], "fact_sources": F.sources,
             "nonmonotonic": {"gold": "money of the run: it is found and spent", "run_time": "every run begins from zero"},
-        }, path)
+        }, path, extra=("kills_total", "cells_earned"))
     except _BROKEN:
         return empty("dead_cells: the save could not be read")

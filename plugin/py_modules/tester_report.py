@@ -16,7 +16,7 @@ SETTING_KEYS = ('preset', 'bg_source', 'disk_limit_gb', 'youtube_consent', 'reco
                 'theme_music_consent', 'home_live', 'home_music', 'hub_music', 'live_bg',
                 'home_installed_first', 'brightness_bar', 'pdb_button', 'pdb_tiles', 'game_source', 'game_bg',
                 'hide_launch_notice', 'music_provider', 'library_tabs', 'community_catalog', 'universal_steam_facts',
-                'universal_screenshot', 'max_visible_facts', 'hide_duplicate_playtime', 'trophy_toast_enabled',
+                'universal_screenshot', 'card_details', 'trophy_toast_enabled',
                 'ra_enabled', 'tekken_wavu_enabled', 'media_quality', 'media_fallback', 'launch_curtain', 'pc_glyphs',
                 'pc_pads', 'desktop_page', 'desktop_video', 'desktop_drive_filter', 'desktop_tidy', 'desktop_activity',
                 'desktop_show_news', 'desktop_show_dlc', 'desktop_show_review', 'desktop_show_community')

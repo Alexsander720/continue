@@ -1,4 +1,4 @@
-"""Read the open data of an Unreal Engine 5 game: containers, tables, enumerations and texts.
+"""Read the open data of an Unreal Engine game: containers, tables, enumerations and texts.
 
     from unreal_io import Files, Pak, texts
     files = Files("…/Expedition 33/Sandfall/Content/Paks/pakchunk0-Windows.utoc")
@@ -171,8 +171,9 @@ class Pak:
         if tail[at - 1]:
             raise ValueError(f"{path}: encrypted")
         _magic, version, place, length = struct.unpack_from("<IIqq", tail, at)
-        if version < 10:
-            raise ValueError(f"{path}: version {version}")
+        self._old = version if version < 10 else 0
+        if self._old:
+            return self._old_list(path, place, length)
         names = tail[at + 44:]
         self._methods = ["none"] + [names[k:k + 32].split(b"\0")[0].decode().lower() for k in range(0, 160, 32)]
         self._file.seek(place)
@@ -194,7 +195,36 @@ class Pak:
                 name = listing.text()
                 self.names[(mount + folder + name).replace("//", "/").lstrip("/")] = listing.take("i")
 
+    def _old_list(self, path, place, length):
+        """Unreal Engine 4 up to 4.24: one list with a full row for every file."""
+        if not 3 <= self._old <= 7:
+            raise ValueError(f"{path}: version {self._old}")
+        self._file.seek(place)
+        index = Bytes(self._file.read(length))
+        mount, self.names = index.text().replace("../../../", ""), {}
+        for _ in range(index.take("i")):
+            name = (mount + index.text()).lstrip("/")
+            at, packed, full, method = index.take("qqqi")
+            index.raw(20)
+            blocks = [index.take("qq") for _ in range(index.take("i"))] if method else []
+            locked, block = index.take("BI")
+            if self._old >= 5:
+                blocks = [(at + start, at + end) for start, end in blocks]
+            self.names[name] = (at, packed, full, method, blocks, locked, block)
+
+    def _old_read(self, name):
+        at, packed, full, method, blocks, locked, block = self.names[name]
+        if locked or method not in (0, 1):
+            raise ValueError(f"{name}: encrypted or packed in an unknown way")
+        out = bytearray()
+        for start, end in blocks or [(at + 53, at + 53 + packed)]:       # 53 bytes repeat the row
+            self._file.seek(start)
+            out += _unpack("zlib" if method else "none", self._file.read(end - start), min(block or full, full - len(out)))
+        return bytes(out)
+
     def read(self, name):
+        if self._old:
+            return self._old_read(name)
         row = Bytes(self._rows, self.names[name])
         bits = row.take("I")
         block = row.take("I") if bits & 63 == 63 else (bits & 63) << 11
@@ -212,11 +242,26 @@ class Pak:
         return bytes(out)
 
 
+def _old_texts(file):
+    """The form before Unreal Engine 4.20: every text stands beside its key."""
+    out = {}
+    for _ in range(file.take("i")):
+        table = out.setdefault(file.text(), {})
+        for _ in range(file.take("i")):
+            key = file.text()
+            file.raw(4)
+            table[key] = file.text()
+    if file.at != len(file.data):
+        raise ValueError("not a table of texts")
+    return out
+
+
 def texts(data):
     """A .locres file: {name of the table: {key: text}}."""
     file = Bytes(data)
-    if file.raw(16) != bytes.fromhex("0E147475674A03FC4A15909DC3377F1B"):
-        raise ValueError("not a table of texts")
+    if data[:16] != bytes.fromhex("0E147475674A03FC4A15909DC3377F1B"):
+        return _old_texts(file)
+    file.raw(16)
     version = file.take("B")
     if not 1 <= version <= 3:
         raise ValueError(f"texts of version {version}")

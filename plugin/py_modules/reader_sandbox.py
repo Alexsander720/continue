@@ -301,6 +301,8 @@ def _clean_fact(row):
         fact["picture"] = picture
     if _number(row.get("value")):
         fact["value"] = str(row["value"])
+    if row.get("extra") is True:
+        fact["extra"] = True
     _clean_rows(row, "people", MAX_PEOPLE, _clean_person, fact)
     _clean_rows(row, "groups", MAX_GROUPS, _clean_group, fact)
     if fact.get("groups") == []:

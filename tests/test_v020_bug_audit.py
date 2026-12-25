@@ -362,8 +362,10 @@ def test_packages_exclude_editor_and_temp_junk(tmp_path, builder, prefix):
 
 
 def shipped_readers():
+    """Games, not files: two editions of one game are one."""
+    import deck_saves
     return sum(1 for p in (ROOT / 'plugin/py_modules/ddsaves').glob('*.py')
-               if not p.name.startswith('_') and p.stem != 'gvas')
+               if not p.name.startswith('_') and p.stem != 'gvas') - len(deck_saves.EDITION_OF)
 
 
 @pytest.mark.parametrize('name, places', [
@@ -386,8 +388,7 @@ def test_table_of_games_matches_the_readers(lang):
     import deck_saves
     table = (ROOT / f'docs/supported-games{lang}.md').read_text(encoding='utf-8')
     rows = {appid: (title, int(saves)) for title, appid, saves in re.findall(r'^\| (.+?) \| (\d+) \| .+ \| (\d+) \|$', table, re.M)}
-    enhanced = 2149010   # Little Nightmares Enhanced Edition shares the row and the reader of the first game
-    assert set(rows) == {str(a) for a in deck_saves.READERS if a != enhanced}
+    assert set(rows) == {str(a) for a in deck_saves.READERS if a not in deck_saves.EDITION_OF}
     checked = json.loads((ROOT / 'tests/pc/r14_reader_icons.json').read_text(encoding='utf-8'))
     assert {a: n for a, (_, n) in rows.items()} == {a: checked[a]['stages'] for a in rows}
     readme = (ROOT / f'README{lang}.md').read_text(encoding='utf-8')

@@ -360,7 +360,7 @@ class WavuTests(unittest.TestCase):
                'ui_i18n': ui_i18n, 'os': os, 'valid_appid': lambda x: isinstance(x, (str,int)),
                '_settings_io_lock': threading.RLock(),
                '_read_json': lambda p: json.loads(Path(p).read_text(encoding='utf-8')),
-               'deck_saves': types.SimpleNamespace(READERS={}),
+               'deck_saves': types.SimpleNamespace(READERS={}, EDITION_OF={}),
                'scene_packs': types.SimpleNamespace(media=lambda *a: []),
                'hubcard': types.SimpleNamespace(block_from_save=lambda s: {'title': s['place']})}
         exec(compile(ast.Module(body=[cls], type_ignores=[]), 'shipped card wiring', 'exec'), env)

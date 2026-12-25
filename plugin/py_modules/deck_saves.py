@@ -92,7 +92,7 @@ READERS = {
     391540: _plain("undertale"),
     646570: _plain("slay_the_spire"),
     424840: _plain("little_nightmares"),
-    2149010: _plain("little_nightmares"),
+    2149010: _plain("little_nightmares_enhanced"),
     860510: _plain("little_nightmares_2"),
     2651280: _plain("spider_man_2"),
     2129530: _plain("reanimal"),
@@ -126,6 +126,7 @@ READERS = {
     1850570: _plain("death_stranding_dc"),
     362680: _plain("fran_bow"),
 }
+EDITION_OF = {2149010: 424840}   # another edition of a game shows the pictures of the first one
 
 try:   # a build of one's own may add readers that are not published
     from deck_saves_private import READERS as _PRIVATE  # noqa: E402

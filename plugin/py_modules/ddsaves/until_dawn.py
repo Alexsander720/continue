@@ -13,18 +13,15 @@ HERE = Path(__file__).resolve().parent
 if __package__ != 'ddsaves':
     sys.path.insert(0, str(HERE.parent))
 from ddsaves import gvas
-from ddsaves._common import localize, empty, fact, finish, newest, proton_user, read_bytes
+from ddsaves._common import documents_dirs, localize, empty, fact, finish, newest, proton_user, read_bytes
 
 APPID = 2172010
 T = json.loads((HERE/'data/until_dawn.json').read_text(encoding='utf-8'))
 DISCOVERED = {'Unseen', 'Seen', 'UpdatedUnseen', 'UpdatedSeen'}
 
 def default_files():
-    roots = []
-    if os.environ.get('USERPROFILE'):
-        roots += [Path(os.environ['USERPROFILE'])/d/'My Games/Bates/Saved/SaveGames'
-                  for d in ('Documents','OneDrive/Documents','OneDrive/Документы')]
-    roots += [u/'Documents/My Games/Bates/Saved/SaveGames' for u in proton_user(APPID)]
+    homes = documents_dirs() + [u/'Documents' for u in proton_user(APPID)]
+    roots = [d/'My Games/Bates/Saved/SaveGames' for d in homes]
     return [f for r in roots if r.is_dir() for f in r.glob('*/SaveGame[0-9]*.sav')]
 
 def find(path_or_dir=None):

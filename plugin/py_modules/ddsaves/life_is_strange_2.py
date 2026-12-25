@@ -25,32 +25,23 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from _card import Facts, empty, finish
-from ddsaves._common import own_saves, proton_user
+from ddsaves._common import deck_home, game_dirs, own_saves, proton_user
 
 _spec = importlib.util.spec_from_file_location("life_is_strange_2_save", HERE / "_life_is_strange_2_reader.py")
 reader = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(reader)
 
 APPID = 532210
+NATIVE_DIRS = (".local/share/feral-interactive/Life is Strange 2/SaveData/Dontnod",)   # the version for Linux
 
 
 def default_dirs() -> List[Path]:
-    roots: List[Path] = []
-    if os.environ.get("LOCALAPPDATA"):
-        base = Path(os.environ["LOCALAPPDATA"]) / "Dontnod"
-        if base.is_dir():
-            for user_dir in base.iterdir():
-                cand = user_dir / "LIS2/Saved/SaveGames"
-                if cand.is_dir():
-                    roots.append(cand)
-    for p in proton_user(APPID):
-        base = p / "AppData/Local/Dontnod"
-        if base.is_dir():
-            for user_dir in base.iterdir():
-                cand = user_dir / "LIS2/Saved/SaveGames"
-                if cand.is_dir():
-                    roots.append(cand)
-    return own_saves(roots)
+    """Every place Steam's own cloud knows: a folder per account on Windows and Linux, and the folder of the game."""
+    accounts = [Path(os.environ["LOCALAPPDATA"]) / "Dontnod"] if os.environ.get("LOCALAPPDATA") else []
+    accounts += [user / "AppData/Local/Dontnod" for user in proton_user(APPID)] + [deck_home() / sub for sub in NATIVE_DIRS]
+    folders = [player / "LIS2/Saved/SaveGames" for root in accounts if root.is_dir() for player in root.iterdir()]
+    folders += [root / "lis2/Saved/SaveGames" for root in game_dirs("Life is Strange 2")]
+    return own_saves(folder for folder in folders if folder.is_dir())
 
 
 def find(path_or_dir: Optional[Union[Path, str]] = None) -> List[Path]:
@@ -156,4 +147,4 @@ def _read(path_or_dir: Optional[Union[Path, str]] = None) -> dict:
             "morality": "Daniel's morality score changes dynamically based on Sean's education and choices",
         },
     }
-    return finish(out, target)
+    return finish(out, target, extra=("journal_pages",))

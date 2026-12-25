@@ -177,7 +177,7 @@ def _card(meta, flags, path):
         progress["objective_desc"] = objective
     return finish({"place": place, "chapter": chapter, "objective": objective, "play_seconds": play, "progress": progress,
                    "facts": facts.items, "fact_sources": facts.sources, "proven": proven, "unproven": [],
-                   "nonmonotonic": {} if memories else dict(_NONMONOTONIC)}, path)
+                   "nonmonotonic": {} if memories else dict(_NONMONOTONIC)}, path, extra=("deaths", "status"))
 
 
 def read(path_or_dir=None):

@@ -24,7 +24,7 @@ UNPROVEN = ["seals", "secrets", "mini_games", "episode_completion_percent"]
 # Fields read directly are shown; the counters Seals/F/J/K wait until three stages prove them.
 PROVEN = ["chapter", "objective", "episode", "inventory", "inventory_count", "achievements_unlocked",
           "achievements_total", "episode_achievements_left", "episode_achievements_total",
-          "episode_achievements_left_count", "fact_rows"]
+          "episode_achievements_left_count"]
 
 
 def find(path_or_dir=None):
@@ -99,25 +99,19 @@ def read(path_or_dir=None):
                                                       condition=_achievement_text(a, description=True)) for a in left]
             prog["episode_achievements_total"] = len(here)
             prog["episode_achievements_left_count"] = len(left)
-    # One panel: the achievements still to get in this episode and the things in the pocket. The page puts Steam's grey
-    # icons in by ach_key; the pictures of the things come from the game.
-    groups = []
+    # The achievements still to get in this episode and the things in the pocket. The page puts Steam's grey icons in by
+    # ach_key; the pictures of the things come from the game.
     left = prog.get("episode_achievements_left")
     if episode and left is not None:
         n = len(left)
         label = ui("episode_left", n=n) if n else ui("episode_all_done")
-        groups.append(dict(kind="ach", label=label,
-                           people=[dict(key=a["api"], name=a["name"], ach_key=a["api"]) for a in left]))
+        facts.append(dict(id="episode_left", groups=[dict(kind="ach", label=label, people=[
+            dict(key=a["api"], name=a["name"], ach_key=a["api"]) for a in left])]))
     icons = _item_icons()
     pocket = [dict(key=f"item:{it['id']}", name=(_t(data["items"][str(it["id"])], lang) + (f" ×{it['quantity']}" if it["quantity"] > 1 else "")),
                    icon_rel=icons.get(str(it["id"]))) for it in state["inventory"] if str(it["id"]) in data["items"]]
     if pocket:
-        groups.append(dict(kind="items", label=ui("in_pocket", n=len(pocket)), people=pocket))
-    if groups:
-        row = dict(id="sf_panel", groups=groups, label=select(labels()["labels"]["achievements"]),
-                   ach_got=prog.get("achievements_unlocked"), ach_total=prog.get("achievements_total"))
-        prog["fact_rows"] = [row]
-        facts.append(dict(id="sf_panel", groups=groups))
+        facts.append(dict(id="pocket", groups=[dict(kind="items", label=ui("in_pocket", n=len(pocket)), people=pocket)]))
     out.update(progress=prog, facts=facts,
                proven=list(PROVEN), unproven=list(UNPROVEN), evidence_status="read_from_save")
     return finish(out, path)

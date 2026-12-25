@@ -15,6 +15,7 @@ from supergiant_saves import save  # noqa: E402
 
 TABLE = table("hades2")
 TOTAL = TABLE["total"]
+COLLECTED = ("prophecies", "incantations", "arcana", "grasp", "arms", "aspects", "keepsakes", "familiars", "bonds", "codex", "fish", "trials")
 STAGES = HERE / "stages"
 
 
@@ -153,8 +154,9 @@ class Crossroads(Case):
     def test_an_empty_hideout(self):
         card = self.card(nights=0)
         self.assertEqual(self.shown(card), {})
-        self.assertEqual({card["progress"][kind] for kind in reader.COLLECTED}, {0})
-        self.assertLessEqual({*reader.COLLECTED, *TABLE["resources"], *reader.ROUTES}, set(card["proven"]))
+        self.assertEqual({card["progress"][kind] for kind in COLLECTED}, {0})
+        self.assertLessEqual({*COLLECTED, *TABLE["resources"], *reader.ROUTES}, set(card["proven"]))
+        self.assertEqual(sorted(reader.COLLECTED + reader.MORE), sorted(COLLECTED))   # two rows of the card, nothing twice
 
     def test_everything_collected(self):
         game = {}
@@ -163,7 +165,7 @@ class Crossroads(Case):
             there.update({name: {field[0]: True, "Level": 1} if field else 1 for name in names})
         quests = {ident: "CashedOut" for row in TABLE["prophecies"] for ident in row["ids"]}
         card = self.card(QuestStatus=quests, CodexEntriesUnlockedCache=TOTAL["codex"], MaxMetaUpgradeCostCache=TOTAL["grasp"], **game)
-        self.assertEqual({key: self.shown(card)[key] for key in reader.COLLECTED}, {kind: f"{TOTAL[kind]}/{TOTAL[kind]}" for kind in reader.COLLECTED})
+        self.assertEqual({key: self.shown(card)[key] for key in COLLECTED}, {kind: f"{TOTAL[kind]}/{TOTAL[kind]}" for kind in COLLECTED})
 
     def test_what_does_not_count(self):
         """A card that is only seen, a tool among the weapons, an aspect that comes with its weapon, a gift that is no bond, a trial that was lost."""
@@ -171,7 +173,7 @@ class Crossroads(Case):
                          WeaponsUnlocked={"WeaponAxe": True, "ToolPickaxe": True, "BaseStaffAspect": True, "BaseStaffAspect2": True, "AxeRallyAspect": True},
                          TextLinesRecord={"ZeusGift06": True, "ZeusGift07": True}, FishCaught={"FishFCommon": 3, "FishFRare": 0},
                          PackagedBountyClears={"PackageBountyRandomSurface_Difficulty1": 2, "PackageBountyRandomSurface_Difficulty2": 0})
-        self.assertEqual({key: card["progress"][key] for key in reader.COLLECTED if card["progress"][key]},
+        self.assertEqual({key: card["progress"][key] for key in COLLECTED if card["progress"][key]},
                          {"arcana": 1, "arms": 1, "aspects": 1, "fish": 1, "bonds": 1, "trials": 1})
 
     def test_the_other_numbers(self):
@@ -244,7 +246,8 @@ class Files(Case):
         folder = self.root / "Saved Games/Hades II"
         folder.mkdir(parents=True)
         (folder / "Profile2.sav").write_bytes(save(18, "Location_Home", (4, 0, 0, 0, 0), {"GameState": {}, "CurrentRun": home()}))
-        with patch.dict(os.environ, USERPROFILE=str(self.root)), patch.object(_supergiant, "proton_user", return_value=[]):
+        with patch.dict(os.environ, USERPROFILE=str(self.root)), patch.object(_supergiant, "proton_user", return_value=[]), \
+                patch.object(_supergiant, "documents_dirs", return_value=[]):
             self.assertEqual(reader.read()["progress"]["night"], 5)
 
 
@@ -273,7 +276,7 @@ class Table(unittest.TestCase):
 
 @unittest.skipUnless((STAGES / "stage_01_runs4/Profile1.sav").exists(), "the real saves are not on this machine")
 class RealSaves(unittest.TestCase):
-    ORDER = ("underworld", "surface", "best_underworld", "best_surface", "petted", *reader.COLLECTED, *TABLE["resources"])
+    ORDER = ("underworld", "surface", "best_underworld", "best_surface", "petted", *COLLECTED, *TABLE["resources"])
     ANSWERS = {
         "stage_01_runs4": ("The Crossroads", "Night 5: failed in Oceanus",
                    "Closest prophecy: Mindful Craft, 12 / 14", "Witch's Staff", None,
