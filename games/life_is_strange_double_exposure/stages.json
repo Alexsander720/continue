@@ -1,0 +1,21 @@
+{
+  "appid": 1874000,
+  "stages": [
+    {
+      "path": "stages/stage_01_ep2_by_the_horns",
+      "sha256": {
+        "PhotoSave_1.sav": "0c6c0a0f082d197e6f929c6cd2b54b6492ec0534deb6a5bd638f01671fd29228",
+        "SaveSlot_1.sav": "3503485d4a7f18542190cc21929b991ad207542df0bb174a14e11c38ed217dc7",
+        "SaveSlot_1_header.sav": "f9561fe35887f35d7d4439ebbb608d6b575406ba2fa977b1a58f228798031262"
+      }
+    },
+    {
+      "path": "stages/stage_02_ep5_the_end",
+      "sha256": {
+        "PhotoSave_2.sav": "b824ff203f016e7455ba5f7447e68846934150e50b5bcb09c4f5615c77fb173f",
+        "SaveSlot_2.sav": "b2811cfe47477418d80ff17cf23ce09b0621cbaf78018d57cefa254fa061720b",
+        "SaveSlot_2_header.sav": "076b879f9cf2f43dbf6081fd54054c6efc8b5e87c4e14e763bbc04f4df7766aa"
+      }
+    }
+  ]
+}

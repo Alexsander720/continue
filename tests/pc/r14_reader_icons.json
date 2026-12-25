@@ -604,17 +604,63 @@
   },
   "1874000": {
     "slug": "life_is_strange_double_exposure",
-    "reader_sha256": "28c755fcca73d6551fd765ad14989a12e8ed918db6e5a8eeac5a3c3e5cc12780",
+    "reader_sha256": "ad7a94b54568b5e9cdb6a8b2eae774f5f8477c79e6b5f69ac3bd8c69b0847902",
     "facts": [
       {
-        "id": "episode",
-        "label": "Episode",
-        "icon": "flag"
+        "id": "story",
+        "label": "Story",
+        "icon": "scroll"
+      },
+      {
+        "id": "collections",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Collectibles",
+            "people": [
+              {
+                "key": "chapter_1",
+                "name": "Chapter 1"
+              },
+              {
+                "key": "chapter_2",
+                "name": "Chapter 2"
+              },
+              {
+                "key": "chapter_3",
+                "name": "Chapter 3"
+              },
+              {
+                "key": "chapter_4",
+                "name": "Chapter 4"
+              },
+              {
+                "key": "chapter_5",
+                "name": "Chapter 5"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "choice",
+        "label": "Accept or Reject Safi?",
+        "icon": "signpost"
+      },
+      {
+        "id": "chloe",
+        "label": "What Happened to Chloe?",
+        "icon": "signpost"
       },
       {
         "id": "photos_taken",
         "label": "Photos",
         "icon": "camera"
+      },
+      {
+        "id": "photo_hint",
+        "label": "Photo in this scene",
+        "icon": "map-pin"
       }
     ],
     "stages": 7,

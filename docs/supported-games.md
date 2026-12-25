@@ -28,7 +28,7 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 | Inscryption | 1092790 | Region of a Kaycee's Mod run or the mode itself, challenge level; conquered challenges and starter decks, wins, highest damage in one turn, during a run also deck, teeth and lives | 22 |
 | It Takes Two | 1426210 | Place and chapter; minigames found | 8 |
 | Life is Strange 2 | 532210 | Episode, chapter and checkpoint; souvenirs, journal pages, the brothers' bond, Daniel's morality | 11 |
-| Life is Strange: Double Exposure | 1874000 | Episode and scene; photos taken | 7 |
+| Life is Strange: Double Exposure | 1874000 | Scene, chapter and what happens in the scene; stage of the story, the collectible photos of every chapter "x of y", a hint where the photo of this scene lies, the last major choice and what happened to Chloe, pictures taken | 7 |
 | Little Nightmares | 424840 | Chapter; Nomes, statues, DLC items. The Enhanced Edition too | 24 |
 | Little Nightmares II | 860510 | Chapter; time in this save | 13 |
 | Marvel's Spider-Man 2 | 2651280 | Mission, its objective and the district; completion, story, level, Spider-Bots, photo ops, Prowler stashes | 28 |

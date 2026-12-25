@@ -67,7 +67,7 @@ class Table:
     def finish(self, write):
         self.source["generator_7lang"] = "tools/refresh_reader_i18n.py"
         if write:
-            pretty = self.path.stem in ("sally_face", "card_names", "life_is_strange_double_exposure")
+            pretty = self.path.stem in ("sally_face", "card_names")
             options = {"indent": 2} if pretty else {"separators": (",", ":")}
             self.path.write_text(json.dumps(self.doc, ensure_ascii=False, **options) + "\n", encoding="utf-8", newline="\n")
         print(self.path.relative_to(ROOT).as_posix(), "added", dict(self.counts))
@@ -343,53 +343,6 @@ def spider_man_2(root, write):
         table.finish(write)
 
 
-def life_is_strange_double_exposure(root, write):
-    table = Table("life_is_strange_double_exposure")
-    rows_file = root / "global_localization_rows.json"
-    schema_file = root / "native_schema.json"
-    if not rows_file.is_file() or not schema_file.is_file():
-        raise ValueError("Expected extracted codex directory with global_localization_rows.json and native_schema.json")
-    schema = json.loads(schema_file.read_text(encoding="utf-8"))
-    fields = [entry["name"] for entry in schema["schemas"][0]["fields"]]
-    rows = json.loads(rows_file.read_text(encoding="utf-8"))
-    ucas_sha = table.source["resources"]["7a9bc506485ea5ae"]["sha256"]
-    assets_dir = root / "assets"
-    asset_resources = {}
-    for asset_path in sorted(assets_dir.glob("*Global_Localization.uasset")):
-        raw = asset_path.read_bytes()
-        asset_resources[asset_path.name] = table.resource(
-            file="pakchunk0-Windows.ucas",
-            sha256=ucas_sha,
-            member=f"Chronos/Content/Data/Localization/Global/{asset_path.name}",
-            resource_sha256=sha256(raw),
-        )
-    col_map = (
-        ("de", "GermanText"),
-        ("es", "SpanishText"),
-        ("pt-br", "BrazilPortugueseText"),
-        ("zh-cn", "SimplifiedChineseText"),
-    )
-    anchors = [(dest.rsplit("/", 1)[0], src["key"]) for dest, src in list(table.source["i18n"].items()) if dest.endswith("/en")]
-    for dest, key in anchors:
-        parts = key.split("/")
-        if len(parts) < 3 or parts[-1] != "EnglishText":
-            continue
-        row_key = parts[-2]
-        asset_name = parts[-3]
-        if row_key not in rows or asset_name not in asset_resources:
-            continue
-        vals = rows[row_key]
-        field_vals = {fields[i]: vals[i] for i in range(min(len(fields), len(vals)))}
-        leaf = pointer(table.doc, dest)
-        res_id = asset_resources[asset_name]
-        prefix = "/".join(parts[:-1])
-        for code, col_name in col_map:
-            text = field_vals.get(col_name, "")
-            if text:
-                table.add(dest, leaf, code, text, res_id, f"{prefix}/{col_name}")
-    table.finish(write)
-
-
 def life_is_strange_2(root, write):
     paks_dir = root / "paks" if (root / "paks").is_dir() else root
     unpacked_dir = root / "unpacked_loc" if (root / "unpacked_loc").is_dir() else root
@@ -597,7 +550,7 @@ def god_of_war_ragnarok(root, write):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("game", choices=("inscryption", "sally_face", "silent_hill_2", "spider_man_2", "life_is_strange_double_exposure", "life_is_strange_2", "alan_wake", "god_of_war_ragnarok"))
+    parser.add_argument("game", choices=("inscryption", "sally_face", "silent_hill_2", "spider_man_2", "life_is_strange_2", "alan_wake", "god_of_war_ragnarok"))
     parser.add_argument("--game-root", type=Path, required=True)
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()

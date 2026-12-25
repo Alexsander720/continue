@@ -182,8 +182,16 @@
   },
   "1874000": {
     "achievements": "1874000/achievements.png",
-    "episode": "1874000/episode.png",
-    "photos_taken": "1874000/photos.png"
+    "chapter_1": "1874000/chapter_1.png",
+    "chapter_2": "1874000/chapter_2.png",
+    "chapter_3": "1874000/chapter_3.png",
+    "chapter_4": "1874000/chapter_4.png",
+    "chapter_5": "1874000/chapter_5.png",
+    "chloe": "1874000/chloe.png",
+    "choice": "1874000/choice.png",
+    "photo_hint": "1874000/photo_hint.png",
+    "photos_taken": "1874000/photos.png",
+    "story": "1874000/episode.png"
   },
   "1903340": {
     "achievements": "1903340/achievements.png",

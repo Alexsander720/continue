@@ -1,0 +1,46 @@
+{
+  "chapter_1": {
+    "subject": "a snowman with a hat and a scarf",
+    "reference": "own drawing after the collectible photo of chapter 1"
+  },
+  "chapter_2": {
+    "subject": "a cow skull with horns",
+    "reference": "own drawing after the collectible photo of chapter 2"
+  },
+  "chapter_3": {
+    "subject": "a hedgehog",
+    "reference": "own drawing; chapter 3 has a photo of a porcelain hedgehog"
+  },
+  "chapter_4": {
+    "subject": "the head of the Krampus with two horns",
+    "reference": "own drawing after the photo of the Krampus in the album"
+  },
+  "chapter_5": {
+    "subject": "a whirl of wind with snowflakes",
+    "reference": "own drawing after the storm sign on the screen of choices"
+  },
+  "choice": {
+    "subject": "a butterfly",
+    "reference": "own drawing after the sign the game shows when a choice has consequences"
+  },
+  "chloe": {
+    "subject": "a necklace with three bullets",
+    "reference": "own drawing after the necklace Chloe wears"
+  },
+  "photo_hint": {
+    "subject": "an instant photo with a place mark",
+    "reference": "own drawing"
+  },
+  "story": {
+    "subject": "a strip of film",
+    "reference": "own drawing"
+  },
+  "photos_taken": {
+    "subject": "an instant camera",
+    "reference": "own drawing after Max's camera"
+  },
+  "achievements": {
+    "subject": "a snow globe",
+    "reference": "own drawing: the game is set in winter"
+  }
+}

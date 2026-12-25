@@ -266,6 +266,17 @@ Entertainment and Sucker Punch Productions. No dialog, real save or game artwork
 redistributed; the icons are drawings of our own. No affiliation or endorsement is
 implied.
 
+## Life is Strange: Double Exposure names, hints and choices
+
+`plugin/py_modules/ddsaves/data/life_is_strange_double_exposure.json` contains texts of
+Life is Strange: Double Exposure in six languages: the titles of the five chapters and of
+29 scenes with the one line the chapter menu has for each, the 20 short hints of the album,
+the 14 major questions with their answers and six words of the interface. They come from an
+installed copy; the generator is `games/life_is_strange_double_exposure/tables.py`, and
+`_source` names the files with their SHA-256. Life is Strange: Double Exposure and its text
+belong to Square Enix and Deck Nine Games. No dialog, real save or game artwork is
+redistributed; the icons are drawings of our own. No affiliation or endorsement is implied.
+
 ## Hades and Hades II selected UI terms
 
 `plugin/py_modules/ddsaves/data/hades.json` contains names from Hades in its six

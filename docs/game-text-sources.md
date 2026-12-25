@@ -29,7 +29,7 @@ An empty cell means the game has no official text in that language or it could n
 | Inscryption | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `resources.assets` |
 | It Takes Two | ✓ | ✓ | | | | | | `Nuts.locres`, `DefaultChapterSelect.ini` |
 | Life is Strange 2 | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `.locres` of the five episodes |
-| Life is Strange: Double Exposure | ✓ | ✓ | | part | part | part | part | `EP*_Global_Localization` |
+| Life is Strange: Double Exposure | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `Global_Localization` of the game and of the five chapters, `GameData`, `DA_EP*_PlayerChoices` |
 | Little Nightmares | ✓ | ✓ | | | | | | `Game.locres` |
 | Little Nightmares II | ✓ | ✓ | | | | | | `Game.locres` |
 | NieR:Automata | ✓ | | | | | | | `data002.cpk`, `data009.cpk` |
