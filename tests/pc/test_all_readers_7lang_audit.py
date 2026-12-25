@@ -1,10 +1,10 @@
-"""Comprehensive 7-language audit for all 33 public readers and _labels.json.
+"""Comprehensive 7-language audit for every public reader and _labels.json.
 
 Verifies:
   1. _labels.json has 100% 7-language key parity; en/de/es/pt-br/zh-cn are
      Cyrillic-free; every value is non-empty.
   2. The words of cult_of_the_lamb.json have the same guarantees.
-  3. All 33 public reader modules (.py files in ddsaves/ not starting with _)
+  3. Every public reader module (.py files in ddsaves/ not starting with _)
      can be imported.
   4. Each reader's read() returns a dict with the standard keys when called
      with a nonexistent path (no crash, no exception leaking as an error).

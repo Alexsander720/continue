@@ -345,11 +345,11 @@ console.log(JSON.stringify(context.tables));
     tables = json.loads(result.stdout)
     keys = ['update_result_updated', 'update_result_rolled_back', 'update_result_failed', 'update_result_hint']
     for language in ['en', 'ru', 'uk', 'de', 'es', 'pt-br', 'zh-cn']:
-        ui = json.loads((ROOT / 'i18n' / (language + '.json')).read_text(encoding='utf-8'))
         for key in keys:
-            assert tables[language][key] == ui[key]
-            assert '?' not in ui[key]
-            assert ('{0}' in ui[key]) == (key != 'update_result_hint')
+            text = tables[language][key]
+            assert text.strip() and '?' not in text
+            assert language == 'en' or text != tables['en'][key]
+            assert ('{0}' in text) == (key != 'update_result_hint')
 
 
 def test_swap_journal_allows_existing_bootstrap_to_recover_after_interruption(tmp_path):

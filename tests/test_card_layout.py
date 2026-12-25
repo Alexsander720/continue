@@ -360,17 +360,16 @@ class CardLayoutTests(unittest.TestCase):
         source = (ROOT / 'plugin/dist/index.js').read_text(encoding='utf-8')
         keys = None
         for lang in languages:
-            data = json.loads((ROOT / 'i18n' / (lang + '.json')).read_text(encoding='utf-8'))
-            labels = {k: v for k, v in data.items() if k.startswith(('card_layout_', 'card_details'))}
+            match = re.search(re.escape('Object.assign(I18N[' + json.dumps(lang) + '], ') + r'(\{"card_layout_title"[^\n]+\})\);', source)
+            self.assertIsNotNone(match)
+            labels = json.loads(match[1])
             self.assertEqual(len(labels), 23)
+            self.assertTrue(all(isinstance(text, str) and text.strip() for text in labels.values()))
             if keys is None:
                 keys = set(labels)
             self.assertEqual(set(labels), keys)
             if lang not in ('ru', 'uk'):
                 self.assertFalse(re.search('[\u0400-\u04ff]', json.dumps(labels, ensure_ascii=False)))
-            match = re.search(re.escape('Object.assign(I18N[' + json.dumps(lang) + '], ') + r'(\{"card_layout_title"[^\n]+\})\);', source)
-            self.assertIsNotNone(match)
-            self.assertEqual(json.loads(match[1]), labels)
         editor = source[source.index('function CardLayoutEditor('):source.index('function TekkenWavuSettings(')]
         self.assertNotIn('innerHTML', editor)
         self.assertNotIn('eval(', editor)

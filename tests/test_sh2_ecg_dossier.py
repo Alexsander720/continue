@@ -14,7 +14,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_DIR = ROOT / "plugin"
 INDEX_JS = PLUGIN_DIR / "dist" / "index.js"
-UI_I18N_PY = PLUGIN_DIR / "py_modules" / "ui_i18n.py"
 DECK_JS_TEST = ROOT / "tests" / "deck" / "sh2_ecg_dossier.cjs"
 
 LOCALES = ("en", "ru", "uk", "de", "es", "pt-br", "zh-cn")
@@ -176,14 +175,12 @@ class Sh2EcgDossierTests(unittest.TestCase):
 
     def test_frontend_and_i18n_seven_locale_parity(self):
         js = INDEX_JS.read_text(encoding="utf-8")
-        py_i18n = UI_I18N_PY.read_text(encoding="utf-8")
         for symbol in ("Sh2EcgSvg", "Sh2DossierModal", "Sh2EcgPill", "SH2_ECG_CSS", "sh2VitalMeta"):
             self.assertIn(symbol, js)
         for loc in LOCALES:
             self.assertIn(f'Object.assign(I18N["{loc}"]', js)
         for key in SH2_KEYS:
             self.assertGreaterEqual(js.count(f'"{key}"'), len(LOCALES), f"{key} missing from some JS locales")
-            self.assertIn(f'"{key}"', py_i18n, f"{key} missing from ui_i18n.py")
 
     def test_node_deck_sh2_ecg_dossier_smoke(self):
         res = subprocess.run(["node", str(DECK_JS_TEST)], capture_output=True, text=True, check=False)

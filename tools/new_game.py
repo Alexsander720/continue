@@ -65,7 +65,8 @@ ignored `stages/` area and list relative paths in `stages.json`, in play order.
 Add golden tests with values checked independently against the game.
 
 Names and totals come from the user's game files via `tables.py`; add interface
-fact labels under `facts.{slug}.<id>` in `i18n/en.json`. Describe white silhouette
+fact labels as `labels.<id>` in `plugin/py_modules/ddsaves/data/_labels.json`, in all
+seven languages, unless the word is already there. Describe white silhouette
 icon subjects in `icons.json`. See `proof.md` and the repository `AGENTS.md`.
 
 Run `python tools/gate/check_cards.py {slug}`. The empty skeleton intentionally

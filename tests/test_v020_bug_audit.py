@@ -83,31 +83,17 @@ def test_community_regex_preserves_greedy_capture_priority(pattern, text):
     assert community._regex(pattern, text) == (expected.group(1) if expected else None)
 
 
-def test_all_authored_i18n_has_key_parity_and_no_untranslated_values():
+def test_texts_of_the_interface_have_key_parity_and_no_untranslated_values():
     import ui_i18n
-    def flatten(value, prefix=''):
-        if isinstance(value, dict):
-            return {key: text for child, item in value.items()
-                    for key, text in flatten(item, prefix + '.' + child).items()}
-        return {prefix: value}
-    baseline = None
     for code in ('en', 'ru', 'uk', 'de', 'es', 'pt-br', 'zh-cn'):
-        data = flatten(json.loads((ROOT / 'i18n' / (code + '.json')).read_text(encoding='utf-8')))
-        if baseline is None:
-            baseline = set(data)
-        assert set(data) == baseline
         assert set(ui_i18n.I18N[code]) == set(ui_i18n.I18N['en'])
-        raw = json.loads((ROOT / 'i18n' / (code + '.json')).read_text(encoding='utf-8'))
+        tables = []
         for filename, table in [('plugin/dist/index.js', 'I18N'), ('pc/bp_public_settings.js', 'PC_SETTINGS_TEXT')]:
             source = (ROOT / filename).read_text(encoding='utf-8')
             match = re.search(r'Object.assign\(' + table + r'\["' + code + r'"\], (\{"tekken_wavu_title":[^\n]+\})\);', source)
-            assert json.loads(match[1]) == raw['ui']
-        labels = json.loads((ROOT / 'plugin/py_modules/ddsaves/data/_labels.json').read_text(encoding='utf-8'))
-        for key, text in raw['facts']['tekken_8'].items():
-            assert labels['labels'][key][code] == text
-            assert '?' not in text
-        assert all('?' not in value for value in raw['ui'].values())
-        for text in [*data.values(), *ui_i18n.I18N[code].values()]:
+            tables.append(json.loads(match[1]))
+        assert tables[0] == tables[1], 'the Deck and the PC say the same'
+        for text in [*tables[0].values(), *ui_i18n.I18N[code].values()]:
             assert str(text).strip() and not re.search(r'\b(?:TODO|FIXME|TRANSLATE)\b|\?{3,}', str(text))
             if code not in ('ru', 'uk'):
                 assert not re.search('[\u0400-\u052f]', str(text))

@@ -200,9 +200,6 @@ def check_game(root: Path, slug: str, timeout: float, *, allow_missing_stages: b
         for path in table_paths:
             for text in strings(json.loads(path.read_text(encoding="utf-8"))):
                 words.update(word.casefold() for word in WORDS.findall(text))
-        for path in (root / "i18n").glob("*.json"):
-            for text in strings(json.loads(path.read_text(encoding="utf-8"))):
-                words.update(word.casefold() for word in WORDS.findall(text))
     except (OSError, ValueError, TypeError, KeyError) as error:
         return errors + [f"{slug}: invalid stage/table configuration: {type(error).__name__}"], []
     if allow_missing_stages and (folder / "stages" / ".gitignore").is_file():

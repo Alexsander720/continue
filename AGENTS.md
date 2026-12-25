@@ -77,7 +77,7 @@ def read(path_or_dir=None) -> dict:
     }
 ```
 
-- Ids and keys are short English words that never change. The label of an ordinary fact is `facts.<slug>.<id>` in `i18n/<language>.json`: add English and the languages you know.
+- Ids and keys are short English words that never change. The label of an ordinary fact is `labels.<id>` in `plugin/py_modules/ddsaves/data/_labels.json`, in all seven languages. Look there first: most ordinary words (Level, Chapter, Gold, Deaths) are already in it.
 - Names inside values (places, items, people) and names of counters come only from the tables that `tables.py` makes.
 - Read a save by its structure, not by its words: some games write names into it in the language of the player.
 - Take the folder of the save from Steam's own cloud rules (the `ufs` part of the game's entry in `appcache/appinfo`) and write it into `SOURCE.md`: a test compares the folders of all games with these rules. A folder from a forum post is often the one of another edition.

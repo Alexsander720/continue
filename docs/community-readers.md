@@ -54,31 +54,66 @@ For `Documents/Indie/progress.ini` containing `[Progress]` followed by `chapter=
 }
 ```
 
-The cards show `Forest` and `Level: 7`, or `Reach the village` and `Chapter: 2`. For XML such as `<save><chapter>2</chapter></save>`, use `format: "xml"` and extraction path `save/chapter`. XML works without ElementTree, using stdlib Expat; DTDs and custom entities are rejected.
+The cards show `Forest` and `Level: 7`, or `Reach the village` and `Chapter: 2`. For XML such as `<save><chapter>2</chapter></save>`, use `format: "xml"` and extraction path `save/chapter`.
 
-## Format and bounds
+## What the file may contain
 
-`format` is `json`, `ini`, `xml`, `regex`, `gvas` (Unreal Engine), `sqlite` or `msgpack`. Saves packed with `gzip` or `zlib` and text in UTF-16 are read as they are.
+The name of the file is the number of the game: digits only, without a leading zero, from 1 to 4294967295. The keys of the top level:
 
-The name of the file is the number of the game: digits only, without a leading zero, from 1 to 4294967295.
+| Key | Needed | What it is |
+| --- | --- | --- |
+| `version` | yes | `1` |
+| `format` | yes | `json`, `ini`, `xml`, `regex`, `gvas` (Unreal Engine), `sqlite` or `msgpack`. Saves packed with `gzip` or `zlib` and text in UTF-16 are read as they are |
+| `root` | yes | The folder the path starts from, see [below](#allowed-save-roots) |
+| `path` | yes | The save inside that folder |
+| `slot_pattern` | no | A mask with one `*`, for example `"SaveSlot*.sav"`: the newest file in the folder of `path` that fits is taken, so the card does not stick to one slot |
+| `account_dir_wildcard` | no | `true` when the path has a folder named after the Steam account. Write `YOUR_STEAM_ID` in its place; Continue? finds the folder of the person who is signed in and skips the others |
+| `place` | no | Where the player is: the heading of the card |
+| `objective` | no | What to do next |
+| `facts` | no | Up to 32 lines of the card |
+| `name`, `author` | for the shared list | The exact title on Steam (up to 120 characters) and your name (up to 60) |
 
-The only top-level keys are `version` (currently `1`), `format`, `root`, `path`, optional `slot_pattern`, optional `account_dir_wildcard`, optional `place`, optional `objective`, optional `facts` (up to 32), and optional `name` (the game, up to 120 characters) and `author` (you, up to 60 characters). The last two are required for the shared list. Unknown keys are rejected. `place` and `objective` are extraction objects; each fact additionally requires a unique English `id` (`a-z`, digits and underscores; starts with a letter, up to 64 characters) and `label`.
+Any other key is an error.
 
-- **`slot_pattern`** (optional string, e.g. `"SaveSlot*.sav"`): single-directory filename glob with exactly one `*` (only `[A-Za-z0-9_.-*]`, max 256 scanned files, symlinks rejected). When set, Continue? automatically selects the newest matching slot file in `path`'s parent directory instead of locking onto one slot number.
-- **`account_dir_wildcard`** (optional boolean): when `true`, a single literal `YOUR_STEAM_ID` segment in `path` dynamically resolves against numeric-only (`[0-9]{1,20}`) user directories (max 64, symlinks rejected, newest first) so shared readers work for every Steam user without editing paths. Folders of the other Steam accounts of the device are skipped, so a card shows the save of the person who is signed in.
+### Taking a value out of the save
 
-Each extraction object contains `path` (or `pattern` for regex), and may contain `map`, `prefix`, and `suffix`. JSON, GVAS, and MessagePack paths use dotted keys and zero-based list indexes, for example `slots.0.chapter`; `-1` is the last entry of a list, and a key that itself contains dots is found as well. INI paths use `section.key` (headerless files fall back to `root.key`; interpolation is disabled). SQLite paths use `table.column` (strictly read-only `mode=ro`). XML paths include the document root and use `/`, with optional leaf attributes (`save/player/@level`), without XPath expressions or wildcards. Missing paths and non-scalar values are omitted. A `map` uses string keys, including for numeric source values (`"3"`) and booleans (`"true"`), and omits unknown enum values. Prefix and suffix concatenate directly with the mapped/extracted value. A whole number of five or more digits is written the way the player's language writes it (`31225` becomes `31,225`).
+`place`, `objective` and every fact say where their value is:
 
-A fact in a JSON, GVAS or MessagePack save can count entries instead of showing one value. `"count": true` counts everything in the list or object at `path`. An object narrows it down: `key_prefix` counts keys that start with a text, `is` compares the entry, and `field` compares one value inside each entry. `"path": "$"` stands for the whole document and works only together with `count`.
+| Key | What it does |
+| --- | --- |
+| `path` | The way to the value, see the next table. A value that is missing, or is a list or an object, leaves the line out |
+| `map` | Turns ids into words: `{"forest": "Forest"}`. Keys are always text, also for numbers (`"3"`) and for yes or no (`"true"`). A value that is not in the list leaves the line out |
+| `prefix`, `suffix` | Text right before and after the value |
+
+| Format | Path |
+| --- | --- |
+| `json`, `gvas`, `msgpack` | Keys with dots, places in a list from zero: `slots.0.chapter`. `-1` is the last entry. A key that contains dots itself is found as well |
+| `ini` | `section.key`; `root.key` in a file without sections |
+| `xml` | With the outer element and `/`: `save/player/level`, an attribute as `save/player/@level` |
+| `sqlite` | `table.column` |
+| `regex` | No path but a `pattern`, see [below](#regular-expressions) |
+
+A fact also has:
+
+| Key | Needed | What it is |
+| --- | --- | --- |
+| `id` | yes | A short English name that never changes: small letters, digits and `_`, starts with a letter, up to 64 characters |
+| `label` | yes | What the player reads |
+| `extra` | no | `true` if the card says enough without this line. It is off until the player switches it on or chooses **Everything** |
+| `count` | no | Counts entries instead of showing one value, see below |
+
+Labels, prefixes, suffixes and the words of a `map` are either one text or one text per language: `{"en": "Level", "ru": "Уровень"}`. English is needed, `ru`, `uk`, `de`, `es`, `pt-br` and `zh-cn` are optional, up to 512 characters each. Numbers of five or more digits are written the way the player's language writes them: `31225` becomes `31,225`.
+
+### Counting
+
+`"count": true` counts everything in the list or object at `path` (`json`, `gvas` and `msgpack` only). An object narrows it down: `key_prefix` counts keys that start with a text, `is` compares the entry, and `field` compares one value inside each entry. `"path": "$"` is the whole save and works only together with `count`.
 
 - `{"id": "chapters", "label": "Chapters finished", "path": "chapters", "count": {"field": "state", "is": "Finished"}}`
 - `{"id": "side_stories", "label": "Side stories", "path": "$", "count": {"key_prefix": "SideContent.Complete.", "is": "true"}}`
 
-A card starts with the main things only. Give a fact `"extra": true` if the card says enough without it: the line is then off until the player switches it on or chooses **Everything**.
+### Regular expressions
 
-Labels, mapped values, prefixes and suffixes accept either a string or a language dictionary with required `en` fallback and optional `ru`, `uk`, `de`, `es`, `pt-br`, `zh-cn` entries. Each text is limited to 512 characters. The current Continue? language is selected automatically.
-
-`format: "regex"` uses `pattern` instead of extraction `path`, for example `"level\\s*=\\s*(\\d+)"`. It returns capture group 1. Patterns are limited to 128 characters, and UTF-8 input to 256 KiB. The supported subset is concatenation of literals, `.`, character classes, `\d`, `\s`, `\w` (and their uppercase inverses), escaped punctuation, `\n`/`\t`/`\r`/`\f`, anchors `^`/`$`, and `*`/`+`/`?` on single-character atoms. Exactly one non-nested capture is required. Alternation, counted repetition, quantified groups, lookaround, backreferences and lazy/possessive modifiers are rejected. Matching uses a bounded finite-state engine, never Python's backtracking matcher for a full pattern, and selects the leftmost longest match. Anchors refer to the whole file.
+With `format: "regex"` every value has a `pattern` instead of a `path`, for example `"level\\s*=\\s*(\\d+)"`, and the group in brackets is the value. Exactly one group is needed. What works: plain characters, `.`, sets such as `[a-z]`, `\d`, `\s`, `\w` and their capital forms, `\n`, `\t`, `\r`, `\f`, `^` and `$` (start and end of the file), and `*`, `+`, `?` after one character. What does not: `|`, `{2,5}`, repeated groups, looking around, back references and lazy quantifiers. A pattern has up to 128 characters, the save up to 256 KiB of UTF-8. The longest match that begins first wins. The search takes a bounded time whatever the pattern is.
 
 ## Allowed save roots
 
@@ -94,11 +129,17 @@ Labels, mapped values, prefixes and suffixes accept either a string or a languag
 | `proton` | Discovered Steam libraries: `steamapps/compatdata/<appid>/pfx/drive_c/users/steamuser`; path must start with `AppData`, `Documents` or `Saved Games` |
 | `remote` | Discovered Steam installations: `userdata/<numeric uid>/<appid>/remote` |
 
-Paths are literal relative paths with `/` separators. Absolute paths, `..`, `.`, empty components, backslashes, wildcards, device names, alternate data streams and trailing spaces/dots are forbidden. Definitions cannot supply a root directory, environment substitution, network address or Python import. Symlinks, junctions and reparse points are rejected in every component of both definition and save paths, including ancestors of allowed roots. If Proton's Documents is a link, use an unlinked supported location instead. The first readable matching save in root discovery order is used.
+A path is relative and uses `/`. Absolute paths, `..`, `.`, empty parts, backslashes, wildcards, device names, alternate data streams and spaces or dots at the end of a name are refused. A description cannot name a folder of its own, a variable of the system, an address on the network or code. If several folders fit, the first save that can be read is taken.
 
-Definitions are limited to 64 KiB; saves to 16 MiB. Files are opened read-only and copied into a bounded memory buffer before parsing. Only regular files are accepted. Output goes through `reader_sandbox.validate_card()`. No save, game file or Steam file is modified; no game is launched. Bounded `gzip` and `zlib` streams are transparently decompressed (capped at 16 MiB); encrypted saves are unsupported — this format never decrypts or executes anything.
+## Limits
 
-Community declarations are not verified built-in readers: their values are not automatically marked `proven`. Verify field meanings against multiple saves, use names/totals from your own game files, and keep personal saves and copyrighted tables out of contributions. To contribute a verified Python reader, follow [Add a game](add-a-game.md).
+- A description is up to 64 KiB, a save up to 16 MiB, also after unpacking.
+- Only ordinary files are read. Links, junctions and reparse points are refused anywhere in the path, for the description and for the save. If the Documents folder of Proton is a link, choose another root.
+- `slot_pattern` looks at up to 256 files, `account_dir_wildcard` at up to 64 folders whose names are numbers.
+- An XML file with a DTD or its own entities is refused. SQLite is opened for reading only.
+- Nothing is decrypted, nothing is run, no game is started, and no file of the game or of Steam is changed. The save is copied into memory first and the finished card is checked like the cards of the built-in readers.
+
+The values of a description are the word of its author; they are not marked as proven. Check them against several saves, take names and totals from your own copy of the game, and keep personal saves and copied tables out of what you share. A game that needs more than this format can do gets a reader in Python: [Add a game](add-a-game.md).
 
 ## Share it with everyone
 

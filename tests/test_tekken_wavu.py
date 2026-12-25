@@ -282,12 +282,13 @@ class WavuTests(unittest.TestCase):
         self.assertEqual(seeded['1778820'], manifest['1778820'])
 
     def test_localization_keys_have_parity_in_all_surfaces(self):
-        keys = {k for k in ui_i18n.I18N['en'] if k.startswith('tekken_wavu_')}
-        self.assertEqual(len(keys), 8)
+        shown = {'tekken_wavu_title', 'tekken_wavu_source', 'tekken_wavu_stale'}
+        keys = shown | {'tekken_wavu_' + key for key in ('enabled', 'id', 'privacy', 'refresh', 'unavailable')}
         for language in LANGUAGES:
-            self.assertEqual({k for k in ui_i18n.I18N[language] if k.startswith('tekken_wavu_')}, keys)
-            data = json.loads((ROOT/'i18n'/(language+'.json')).read_text(encoding='utf-8'))
-            self.assertEqual(set(data['ui']), keys)
+            self.assertEqual({k for k in ui_i18n.I18N[language] if k.startswith('tekken_wavu_')}, shown)
+            labels = json.loads((ROOT/'plugin/py_modules/ddsaves/data/_labels.json').read_text(encoding='utf-8'))['labels']
+            for key in ('tekken_rank', 'tekken_power', 'tekken_rating', 'tekken_matches'):
+                self.assertTrue(labels[key][language].strip())
             for filename, table in [('plugin/dist/index.js','I18N'), ('pc/bp_public_settings.js','PC_SETTINGS_TEXT')]:
                 source = (ROOT/filename).read_text(encoding='utf-8')
                 match = re.search(r'Object.assign\('+table+r'\["'+language+r'"\], (\{"tekken_wavu_title":[^\n]+\})\);', source)

@@ -21,7 +21,7 @@ Thank you for helping. Games, translations and reports from devices I do not own
 | `tools/`, `tests/` | Checks, packaging, tests |
 | `docs/` | Guides. `.uk.md` and `.ru.md` are the translations |
 
-Interface text lives in `I18N` in `plugin/dist/index.js`, in `plugin/py_modules/ui_i18n.py` and in the scripts under `pc/`, always in seven languages. [Where the names inside the games come from](docs/game-text-sources.md) is written down separately.
+Interface text lives in `I18N` in `plugin/dist/index.js`, in `plugin/py_modules/ui_i18n.py` and in the scripts under `pc/`; the names of the lines on a card (Level, Deaths, Play time) are in `plugin/py_modules/ddsaves/data/_labels.json`. Always in seven languages. [Where the names inside the games come from](docs/game-text-sources.md) is written down separately.
 
 ## Rules
 
