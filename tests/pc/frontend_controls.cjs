@@ -51,6 +51,6 @@ for(const [image,own] of [
 context.summary.nAchieved=2;assert.equal(vm.runInContext('pcLatestAchievement(summary)',context),null);
 for(const lang of ['en','ru','uk']) {
   context.LANGUAGE=lang;
-  for(const key of ['pc_art','pc_music','pc_themes','pc_key_setup','pc_music_setup']) assert.ok(context.t(key)!==key);
+  for(const key of ['pc_art','pc_music','pc_themes','pc_key_setup','pc_music_failed']) assert.ok(context.t(key)!==key);
 }
 console.log('Public PC native controls and conservative achievement history passed');

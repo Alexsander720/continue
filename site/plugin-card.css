@@ -24,7 +24,7 @@
 .gh-factbar{position:absolute;left:36px;bottom:92px;display:grid;column-gap:30px;row-gap:12px;align-items:center;color:#f1f4f7;transform-origin:0 100%;animation:gh-in .5s ease}
 .gh-factbar.gh-flow{display:flex;flex-wrap:wrap}
 .gh-factbar.gh-flow .gh-fact{flex:none}
-.gh-factbar.gh-flow :is(.gh-people:not(.gh-strip),.gh-wide,.gh-ic-span){flex-basis:100%}
+.gh-factbar.gh-flow :is(.gh-people,.gh-wide,.gh-ic-span){flex-basis:100%}
 .gh-fact{display:flex;align-items:center;gap:9px;white-space:nowrap}
 .gh-fact svg{width:24px;height:24px;color:#eef2f6;flex:none}
 .gh-fact.gh-people{grid-column:1/-1;flex-direction:column;align-items:flex-start;gap:7px;width:0;min-width:100%}
@@ -36,14 +36,6 @@
 .gh-pp span{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#dfe5ec}
 .gh-pp.dead img{opacity:.22;filter:grayscale(1)}.gh-pp.dead span{opacity:.4;text-decoration:line-through}
 .gh-pp-ph{width:58px;height:58px;border-radius:50%;background:rgba(255,255,255,.15)}
-.gh-fact.gh-people.gh-strip{width:fit-content;min-width:0;max-width:100%;padding:9px 14px 8px;gap:6px;border-radius:10px;white-space:normal;
-  background:linear-gradient(180deg,rgba(14,16,20,.62),rgba(8,9,12,.72));border:1px solid rgba(255,255,255,.09);box-shadow:0 6px 22px rgba(0,0,0,.35)}
-.gh-strip .gh-hd{gap:10px}.gh-strip .gh-hd .gh-fl{letter-spacing:.14em}.gh-strip .gh-hd .gh-fv{font-size:13px;opacity:.75}
-.gh-strip .gh-pp-row{gap:6px;align-items:flex-start}
-.gh-strip .gh-pp{width:96px;gap:4px}
-.gh-strip .gh-pp img{width:44px;height:44px;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(0,0,0,.7))}
-.gh-strip .gh-pp.gh-ac img{border-radius:7px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 2px 8px rgba(0,0,0,.5)}
-.gh-strip .gh-pp span{font-size:9px;letter-spacing:.05em;line-height:1.15;text-align:center;overflow-wrap:anywhere;color:#cfd6df}
 .gh-fact.gh-icons{align-items:flex-start}
 .gh-factbar:has(.gh-icons){align-items:start}
 .gh-ic-row{display:flex;align-items:center;gap:9px;margin-top:6px;height:34px}
@@ -90,11 +82,10 @@
 .screen.pc .gh-fl{font:400 9.1px/1.18 Georgia,serif!important;letter-spacing:.12em}
 .screen.pc .gh-fv{font-family:Georgia,serif;font-size:12.65px;line-height:1.24;font-weight:700;letter-spacing:.01em}
 .screen.pc .gh-fact svg.gh-glyph{width:29px;height:29px}
-.screen.pc .gh-fact .gh-icon-img,.screen.pc .gh-fact .gh-icon-raven{width:36px;height:36px}
+.screen.pc .gh-fact .gh-icon-img{width:36px;height:36px}
 .screen.pc .gh-fact{position:relative}
 .screen.pc .gh-fact svg.gh-glyph{color:rgba(215,224,234,.72)}
 .screen.pc .gh-fact .gh-icon-img{flex:none;object-fit:cover;border-radius:4px;filter:drop-shadow(0 2px 8px rgba(0,0,0,.6))}
-.screen.pc .gh-fact .gh-icon-raven{object-fit:contain;border-radius:0}
 .screen.pc .gh-fact .gh-icon-own{object-fit:contain;border-radius:0;filter:drop-shadow(0 2px 8px rgba(0,0,0,.75))}
 .screen.pc .gh-fl{color:rgb(214,224,234)!important}
 .screen.pc .gh-fact:not(.gh-rowstart)::before{content:"";position:absolute;left:-15px;top:50%;width:1px;height:38px;transform:translateY(-50%);

@@ -64,7 +64,6 @@ function fitPanel(el, bar, logo, barWidth, shot, video) {
 
 function fitText(el, bar, logo, barWidth, shot, video) {
   const det = el.querySelector(".gh-detail");
-  const optional = [...el.querySelectorAll(".gh-optional")];
   // With a live background the text stays narrower, smaller and up to four lines, so that the video is seen.
   // Without one (a picture, a game that is not installed) the description is large and whole.
   const narrow = video ? 470 : FIT.width;
@@ -92,19 +91,16 @@ function fitText(el, bar, logo, barWidth, shot, video) {
     }
     avail = barTop - FIT.top - FIT.gap;
     if (det) det.style.webkitLineClamp = video ? "4" : "20";
-    for (const dropOptional of [false, true]) {
-      optional.forEach(o => { o.style.display = dropOptional ? "none" : ""; });
-      for (const sc of sizes) {
-        scale = sc;
-        el.style.width = (width / sc) + "px";
-        el.style.transform = `scale(${sc})`;
-        // Bound the PNG by available space, independently of the text height.
-        // Both image dimensions stay auto so either limit scales it uniformly.
-        el.style.setProperty("--gh-rail-height", Math.max(0, avail / sc - 2) + "px");
-        el.style.setProperty("--gh-rail-room", Math.max(8, el.offsetLeft / sc - 8) + "px");   // a larger text must not push it off the screen
-        setLogo(FIT.logoMin, sc);
-        if (fits()) { grow(sc); return; }
-      }
+    for (const sc of sizes) {
+      scale = sc;
+      el.style.width = (width / sc) + "px";
+      el.style.transform = `scale(${sc})`;
+      // Bound the PNG by available space, independently of the text height.
+      // Both image dimensions stay auto so either limit scales it uniformly.
+      el.style.setProperty("--gh-rail-height", Math.max(0, avail / sc - 2) + "px");
+      el.style.setProperty("--gh-rail-room", Math.max(8, el.offsetLeft / sc - 8) + "px");   // a larger text must not push it off the screen
+      setLogo(FIT.logoMin, sc);
+      if (fits()) { grow(sc); return; }
     }
     if (!bar) break;
   }

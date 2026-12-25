@@ -41,7 +41,6 @@ ${HUB_LOOK_CSS}
 .gh-fact{position:relative}
 .gh-fact svg.gh-glyph{color:rgba(215,224,234,.72)}
 .gh-fact .gh-icon-img{flex:none;object-fit:cover;border-radius:4px;filter:drop-shadow(0 2px 8px rgba(0,0,0,.6))}
-.gh-fact .gh-icon-raven{object-fit:contain;border-radius:0}
 .gh-fact .gh-icon-own{object-fit:contain;border-radius:0;filter:drop-shadow(0 2px 8px rgba(0,0,0,.75))}
 .gh-fl{color:rgb(214,224,234)!important}
 .gh-fact:not(.gh-rowstart)::before{content:"";position:absolute;left:-15px;top:50%;width:1px;height:38px;transform:translateY(-50%);

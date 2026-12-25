@@ -1197,8 +1197,8 @@ Object.assign(I18N["es"], {"group_look": "Interfaz", "group_backgrounds": "Fondo
 Object.assign(I18N["pt-br"], {"group_look": "Interface", "group_backgrounds": "Fundos animados", "group_help": "Perfil e ajuda"});
 Object.assign(I18N["zh-cn"], {"group_look": "界面", "group_backgrounds": "动态背景", "group_help": "配置与帮助"});
 Object.assign(I18N["en"], {"card_layout_title": "Customize card fields", "card_layout_reset": "Reset card fields", "card_layout_show": "Show", "card_layout_up": "Move up", "card_layout_down": "Move down", "card_layout_label": "Label", "card_layout_value": "Value", "card_layout_add": "Add your own field", "card_layout_remove": "Remove", "card_layout_save": "Save", "card_layout_error": "Could not save card fields. Try again.", "card_layout_place": "Where you left off", "card_layout_objective": "Objective", "card_layout_achievements": "Achievements", "card_layout_note": "Resume note & controls", "card_layout_screenshot": "Last screenshot", "card_details": "How much to show", "card_details_desc": "Brief: three facts. Essentials: where you are and how far you got. Everything: all the save has. Any line can be switched on or off on its own.", "card_details_few": "Brief", "card_details_main": "Essentials", "card_details_all": "Everything", "card_details_game": "In this game", "card_details_same": "Same as in all games"});
-Object.assign(I18N["ru"], {"card_layout_title": "Поля на карточке", "card_layout_reset": "Сбросить поля карточки", "card_layout_show": "Показывать", "card_layout_up": "Вверх", "card_layout_down": "Вниз", "card_layout_label": "Название", "card_layout_value": "Значение", "card_layout_add": "Добавить своё поле", "card_layout_remove": "Удалить", "card_layout_save": "Сохранить", "card_layout_error": "Не удалось сохранить поля. Повтори попытку.", "card_layout_place": "Где вы остановились", "card_layout_objective": "Цель", "card_layout_achievements": "Достижения", "card_layout_note": "Заметка и управление", "card_layout_screenshot": "Последний скриншот", "card_details": "Сколько показывать", "card_details_desc": "Коротко: три показателя. Главное: то, что говорит, где вы и сколько прошли. Всё: всё, что есть в сохранении. Любую строку можно включить или выключить отдельно.", "card_details_few": "Коротко", "card_details_main": "Главное", "card_details_all": "Всё", "card_details_game": "В этой игре", "card_details_same": "Как во всех играх"});
-Object.assign(I18N["uk"], {"card_layout_title": "Поля на картці", "card_layout_reset": "Скинути поля картки", "card_layout_show": "Показувати", "card_layout_up": "Вгору", "card_layout_down": "Вниз", "card_layout_label": "Назва", "card_layout_value": "Значення", "card_layout_add": "Додати власне поле", "card_layout_remove": "Видалити", "card_layout_save": "Зберегти", "card_layout_error": "Не вдалося зберегти поля. Спробуй ще раз.", "card_layout_place": "Де ви зупинилися", "card_layout_objective": "Мета", "card_layout_achievements": "Досягнення", "card_layout_note": "Нотатка та керування", "card_layout_screenshot": "Останній знімок екрана", "card_details": "Скільки показувати", "card_details_desc": "Коротко: три показники. Головне: те, що каже, де ви й скільки пройшли. Усе: усе, що є у збереженні. Будь-який рядок можна ввімкнути або вимкнути окремо.", "card_details_few": "Коротко", "card_details_main": "Головне", "card_details_all": "Усе", "card_details_game": "У цій грі", "card_details_same": "Як у всіх іграх"});
+Object.assign(I18N["ru"], {"card_layout_title": "Поля на карточке", "card_layout_reset": "Сбросить поля карточки", "card_layout_show": "Показывать", "card_layout_up": "Вверх", "card_layout_down": "Вниз", "card_layout_label": "Название", "card_layout_value": "Значение", "card_layout_add": "Добавить своё поле", "card_layout_remove": "Удалить", "card_layout_save": "Сохранить", "card_layout_error": "Не удалось сохранить поля. Повтори попытку.", "card_layout_place": "Где вы остановились", "card_layout_objective": "Цель", "card_layout_achievements": "Достижения", "card_layout_note": "Заметка и управление", "card_layout_screenshot": "Последний скриншот", "card_details": "Сколько показывать", "card_details_desc": "Коротко: три показателя. Главное: где ты сейчас и сколько пройдено. Всё: всё, что есть в сохранении. Любую строку можно включить или выключить отдельно.", "card_details_few": "Коротко", "card_details_main": "Главное", "card_details_all": "Всё", "card_details_game": "В этой игре", "card_details_same": "Как во всех играх"});
+Object.assign(I18N["uk"], {"card_layout_title": "Поля на картці", "card_layout_reset": "Скинути поля картки", "card_layout_show": "Показувати", "card_layout_up": "Вгору", "card_layout_down": "Вниз", "card_layout_label": "Назва", "card_layout_value": "Значення", "card_layout_add": "Додати власне поле", "card_layout_remove": "Видалити", "card_layout_save": "Зберегти", "card_layout_error": "Не вдалося зберегти поля. Спробуй ще раз.", "card_layout_place": "Де ви зупинилися", "card_layout_objective": "Мета", "card_layout_achievements": "Досягнення", "card_layout_note": "Нотатка та керування", "card_layout_screenshot": "Останній знімок екрана", "card_details": "Скільки показувати", "card_details_desc": "Коротко: три показники. Головне: де ти зараз і скільки пройдено. Усе: усе, що є у збереженні. Будь-який рядок можна ввімкнути або вимкнути окремо.", "card_details_few": "Коротко", "card_details_main": "Головне", "card_details_all": "Усе", "card_details_game": "У цій грі", "card_details_same": "Як у всіх іграх"});
 Object.assign(I18N["de"], {"card_layout_title": "Kartenfelder anpassen", "card_layout_reset": "Kartenfelder zurücksetzen", "card_layout_show": "Anzeigen", "card_layout_up": "Nach oben", "card_layout_down": "Nach unten", "card_layout_label": "Bezeichnung", "card_layout_value": "Wert", "card_layout_add": "Eigenes Feld hinzufügen", "card_layout_remove": "Entfernen", "card_layout_save": "Speichern", "card_layout_error": "Kartenfelder konnten nicht gespeichert werden. Erneut versuchen.", "card_layout_place": "Wo du aufgehört hast", "card_layout_objective": "Ziel", "card_layout_achievements": "Erfolge", "card_layout_note": "Notiz und Steuerung", "card_layout_screenshot": "Letzter Screenshot", "card_details": "Wie viel anzeigen", "card_details_desc": "Kurz: drei Werte. Das Wichtigste: wo du bist und wie weit du gekommen bist. Alles: alles aus dem Spielstand. Jede Zeile lässt sich einzeln ein- und ausschalten.", "card_details_few": "Kurz", "card_details_main": "Das Wichtigste", "card_details_all": "Alles", "card_details_game": "In diesem Spiel", "card_details_same": "Wie in allen Spielen"});
 Object.assign(I18N["es"], {"card_layout_title": "Personalizar campos de tarjeta", "card_layout_reset": "Restablecer campos", "card_layout_show": "Mostrar", "card_layout_up": "Subir", "card_layout_down": "Bajar", "card_layout_label": "Etiqueta", "card_layout_value": "Valor", "card_layout_add": "Añadir campo propio", "card_layout_remove": "Eliminar", "card_layout_save": "Guardar", "card_layout_error": "No se pudieron guardar los campos. Inténtalo de nuevo.", "card_layout_place": "Donde lo dejaste", "card_layout_objective": "Objetivo", "card_layout_achievements": "Logros", "card_layout_note": "Nota y controles", "card_layout_screenshot": "Última captura", "card_details": "Cuánto mostrar", "card_details_desc": "Breve: tres datos. Lo principal: dónde estás y cuánto llevas. Todo: todo lo que hay en la partida. Cada línea se activa o desactiva por separado.", "card_details_few": "Breve", "card_details_main": "Lo principal", "card_details_all": "Todo", "card_details_game": "En este juego", "card_details_same": "Como en todos los juegos"});
 Object.assign(I18N["pt-br"], {"card_layout_title": "Personalizar campos do cartão", "card_layout_reset": "Redefinir campos", "card_layout_show": "Mostrar", "card_layout_up": "Mover para cima", "card_layout_down": "Mover para baixo", "card_layout_label": "Rótulo", "card_layout_value": "Valor", "card_layout_add": "Adicionar campo próprio", "card_layout_remove": "Remover", "card_layout_save": "Salvar", "card_layout_error": "Não foi possível salvar os campos. Tente novamente.", "card_layout_place": "Onde você parou", "card_layout_objective": "Objetivo", "card_layout_achievements": "Conquistas", "card_layout_note": "Nota e controles", "card_layout_screenshot": "Última captura", "card_details": "Quanto mostrar", "card_details_desc": "Breve: três dados. O principal: onde você está e quanto já avançou. Tudo: tudo o que há no save. Cada linha pode ser ligada ou desligada separadamente.", "card_details_few": "Breve", "card_details_main": "O principal", "card_details_all": "Tudo", "card_details_game": "Neste jogo", "card_details_same": "Como em todos os jogos"});
@@ -1532,9 +1532,7 @@ function gameAdaptiveCss(visual, appid, liveAccent) {
 ${root} .gh-rule:not(.gh-has-rail){width:2px;background:linear-gradient(180deg,${accent} 0%,rgba(${r},${g},${b},.48) 55%,rgba(${r},${g},${b},.06) 100%)!important;box-shadow:0 0 12px rgba(${r},${g},${b},.35)}
 ${root} .gh-rule:not(.gh-has-rail)::before{content:"";position:absolute;left:-2.5px;top:-4px;width:7px;height:7px;background:${accent};transform:rotate(45deg);box-shadow:0 0 10px rgba(${r},${g},${b},.65)}
 ${root} .gh-kicker{color:${accent}!important;text-shadow:0 0 14px rgba(${r},${g},${b},.32),0 1px 6px rgba(0,0,0,.85)}
-${root} .gh-fact svg{color:${accent};filter:drop-shadow(0 1px 6px rgba(0,0,0,.85)) drop-shadow(0 0 8px rgba(${r},${g},${b},.24))}
-${root} .gh-fact.gh-fact-btn{cursor:pointer;pointer-events:auto;border-radius:6px;padding:3px 6px;margin:-3px -6px;transition:background .15s ease}
-${root} .gh-fact.gh-fact-btn:hover,${root} .gh-fact.gh-fact-btn.gh-tr-focused{background:rgba(${r},${g},${b},.16)!important;outline:2px solid rgba(255,255,255,.82);outline-offset:2px}`;
+${root} .gh-fact svg{color:${accent};filter:drop-shadow(0 1px 6px rgba(0,0,0,.85)) drop-shadow(0 0 8px rgba(${r},${g},${b},.24))}`;
 }
 function extractHeroAccent(img) {
   try {
@@ -1610,7 +1608,7 @@ const CSS = (accent, hideSteamLogo) => `
 .gh-factbar{position:absolute;left:36px;bottom:92px;display:grid;column-gap:30px;row-gap:12px;align-items:center;color:#f1f4f7;transform-origin:0 100%;animation:gh-in .5s ease}
 .gh-factbar.gh-flow{display:flex;flex-wrap:wrap}
 .gh-factbar.gh-flow .gh-fact{flex:none}
-.gh-factbar.gh-flow :is(.gh-people:not(.gh-strip),.gh-wide,.gh-ic-span){flex-basis:100%}
+.gh-factbar.gh-flow :is(.gh-people,.gh-wide,.gh-ic-span){flex-basis:100%}
 .gh-fact{display:flex;align-items:center;gap:9px;white-space:nowrap}
 .gh-fact svg{width:24px;height:24px;color:#eef2f6;flex:none}
 .gh-fact.gh-people{grid-column:1/-1;flex-direction:column;align-items:flex-start;gap:7px;width:0;min-width:100%}
@@ -1622,14 +1620,6 @@ const CSS = (accent, hideSteamLogo) => `
 .gh-pp span{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#dfe5ec}
 .gh-pp.dead img{opacity:.22;filter:grayscale(1)}.gh-pp.dead span{opacity:.4;text-decoration:line-through}
 .gh-pp-ph{width:58px;height:58px;border-radius:50%;background:rgba(255,255,255,.15)}
-.gh-fact.gh-people.gh-strip{width:fit-content;min-width:0;max-width:100%;padding:9px 14px 8px;gap:6px;border-radius:10px;white-space:normal;
-  background:linear-gradient(180deg,rgba(14,16,20,.62),rgba(8,9,12,.72));border:1px solid rgba(255,255,255,.09);box-shadow:0 6px 22px rgba(0,0,0,.35)}
-.gh-strip .gh-hd{gap:10px}.gh-strip .gh-hd .gh-fl{letter-spacing:.14em}.gh-strip .gh-hd .gh-fv{font-size:13px;opacity:.75}
-.gh-strip .gh-pp-row{gap:6px;align-items:flex-start}
-.gh-strip .gh-pp{width:96px;gap:4px}
-.gh-strip .gh-pp img{width:44px;height:44px;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(0,0,0,.7))}
-.gh-strip .gh-pp.gh-ac img{border-radius:7px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 2px 8px rgba(0,0,0,.5)}
-.gh-strip .gh-pp span{font-size:9px;letter-spacing:.05em;line-height:1.15;text-align:center;overflow-wrap:anywhere;color:#cfd6df}
 .gh-fact.gh-icons{align-items:flex-start}
 .gh-factbar:has(.gh-icons){align-items:start}
 .gh-ic-row{display:flex;align-items:center;gap:9px;margin-top:6px;height:34px}
@@ -1689,7 +1679,7 @@ ${row} :where(button,button *,[role=button],[role=button] *){text-shadow:none}`;
 // two lines as a grid (icon under icon). Groups of counters would stretch the columns of a grid, tear holes between the
 // facts and push half of a long card out, so those flow from line to line like words, up to FIT.lines of them. Only when
 // even that is not enough, the last and least important fact goes.
-// The text above matters most, the description has to fit whole: first the optional line gives way, then the type gets
+// The text above matters most, the description has to fit whole: first the type gets
 // smaller, then the facts, then the column over a video gets wider and the type once more a little smaller than usual;
 // after that the facts give back a line, and only in the very end the description is cut. The logo takes what is left.
 const FIT = { width: 560, barRight: 826, top: 40, gap: 16, rootH: 534, barBottom: 92, barTop: 442, lines: 3,
@@ -1710,7 +1700,7 @@ const HUB_LOOK_CSS = `
 .gh-fl{font:400 9.1px/1.18 Georgia,serif!important;letter-spacing:.12em}
 .gh-fv{font-family:Georgia,serif;font-size:12.65px;line-height:1.24;font-weight:700;letter-spacing:.01em}
 .gh-fact svg.gh-glyph{width:29px;height:29px}
-.gh-fact .gh-icon-img,.gh-fact .gh-icon-raven{width:36px;height:36px}
+.gh-fact .gh-icon-img{width:36px;height:36px}
 `;
 
 // The visible facts that open a line: the one before them stands further to the right.
@@ -1768,7 +1758,6 @@ function fitPanel(el, bar, logo, barWidth, shot, video) {
 
 function fitText(el, bar, logo, barWidth, shot, video) {
   const det = el.querySelector(".gh-detail");
-  const optional = [...el.querySelectorAll(".gh-optional")];
   // With a live background the text stays narrower, smaller and up to four lines, so that the video is seen.
   // Without one (a picture, a game that is not installed) the description is large and whole.
   const narrow = video ? 470 : FIT.width;
@@ -1796,19 +1785,16 @@ function fitText(el, bar, logo, barWidth, shot, video) {
     }
     avail = barTop - FIT.top - FIT.gap;
     if (det) det.style.webkitLineClamp = video ? "4" : "20";
-    for (const dropOptional of [false, true]) {
-      optional.forEach(o => { o.style.display = dropOptional ? "none" : ""; });
-      for (const sc of sizes) {
-        scale = sc;
-        el.style.width = (width / sc) + "px";
-        el.style.transform = `scale(${sc})`;
-        // Bound the PNG by available space, independently of the text height.
-        // Both image dimensions stay auto so either limit scales it uniformly.
-        el.style.setProperty("--gh-rail-height", Math.max(0, avail / sc - 2) + "px");
-        el.style.setProperty("--gh-rail-room", Math.max(8, el.offsetLeft / sc - 8) + "px");   // a larger text must not push it off the screen
-        setLogo(FIT.logoMin, sc);
-        if (fits()) { grow(sc); return; }
-      }
+    for (const sc of sizes) {
+      scale = sc;
+      el.style.width = (width / sc) + "px";
+      el.style.transform = `scale(${sc})`;
+      // Bound the PNG by available space, independently of the text height.
+      // Both image dimensions stay auto so either limit scales it uniformly.
+      el.style.setProperty("--gh-rail-height", Math.max(0, avail / sc - 2) + "px");
+      el.style.setProperty("--gh-rail-room", Math.max(8, el.offsetLeft / sc - 8) + "px");   // a larger text must not push it off the screen
+      setLogo(FIT.logoMin, sc);
+      if (fits()) { grow(sc); return; }
     }
     if (!bar) break;
   }
@@ -2298,7 +2284,7 @@ function sh2FmtDur(secs) {
   const hrs = Math.floor(secs / 3600), mins = Math.floor((secs % 3600) / 60);
   return hrs + ":" + String(mins).padStart(2, "0");
 }
-const TROPHY_MODAL_CSS = `.gh-tr-pill{cursor:pointer;pointer-events:auto;border-radius:6px}.gh-tr-pill.gh-tr-focused,.gh-tr-focused{outline:2px solid rgba(255,255,255,.82);outline-offset:2px;background:rgba(255,255,255,.14)!important}.gh-tr-grades-mini{display:flex;gap:6px;margin-top:2px;font-size:10px;opacity:.85}.gh-tr-overlay{position:fixed;inset:0;background:rgba(4,7,11,.84);z-index:8950;display:flex;align-items:center;justify-content:center;pointer-events:auto}.gh-tr-box{background:#0d1219;border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:18px 22px;width:min(760px,92vw);max-height:82vh;display:flex;flex-direction:column;color:#e8eef5;font-size:13px;position:relative;box-sizing:border-box}.gh-tr-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;padding-right:28px}.gh-tr-title{font-size:17px;font-weight:700}.gh-tr-pct{font-size:13px;font-weight:600;color:#9fc5f8;white-space:nowrap}.gh-tr-bar{height:5px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin-bottom:12px}.gh-tr-bar>i{display:block;height:100%;background:linear-gradient(90deg,#62a8ff,#ffd27a)}.gh-tr-grades{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.gh-tr-gchip{padding:4px 9px;border-radius:99px;font-size:11px;font-weight:600;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}.gh-tr-tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}.gh-tr-tab{padding:6px 12px;border-radius:6px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#9fb0c2;cursor:pointer;font-size:12px;pointer-events:auto}.gh-tr-tab.active{background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.28)}.gh-tr-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px}.gh-tr-row{display:flex;align-items:center;gap:12px;padding:9px 11px;border-radius:7px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}.gh-tr-row.locked{opacity:.72}.gh-tr-ico{width:38px;height:38px;border-radius:6px;flex:none;object-fit:cover;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center}.gh-tr-txt{flex:1;min-width:0}.gh-tr-name{font-weight:600;color:#f1f5f9;word-break:break-word}.gh-tr-desc{font-size:12px;color:#98a8b8;margin-top:2px;word-break:break-word}.gh-tr-meta{text-align:right;flex:none;font-size:11px;color:#98a8b8}.gh-tr-close{position:absolute;top:12px;right:14px;background:none;border:none;color:#9fb0c2;font-size:22px;cursor:pointer;line-height:1;padding:2px 7px;border-radius:5px}`;
+const TROPHY_MODAL_CSS = `.gh-tr-pill{cursor:pointer;pointer-events:auto;border-radius:6px}.gh-tr-pill.gh-tr-focused,.gh-tr-focused{outline:2px solid rgba(255,255,255,.82);outline-offset:2px;background:rgba(255,255,255,.14)!important}.gh-tr-overlay{position:fixed;inset:0;background:rgba(4,7,11,.84);z-index:8950;display:flex;align-items:center;justify-content:center;pointer-events:auto}.gh-tr-box{background:#0d1219;border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:18px 22px;width:min(760px,92vw);max-height:82vh;display:flex;flex-direction:column;color:#e8eef5;font-size:13px;position:relative;box-sizing:border-box}.gh-tr-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;padding-right:28px}.gh-tr-title{font-size:17px;font-weight:700}.gh-tr-pct{font-size:13px;font-weight:600;color:#9fc5f8;white-space:nowrap}.gh-tr-bar{height:5px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin-bottom:12px}.gh-tr-bar>i{display:block;height:100%;background:linear-gradient(90deg,#62a8ff,#ffd27a)}.gh-tr-grades{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.gh-tr-gchip{padding:4px 9px;border-radius:99px;font-size:11px;font-weight:600;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}.gh-tr-tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}.gh-tr-tab{padding:6px 12px;border-radius:6px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#9fb0c2;cursor:pointer;font-size:12px;pointer-events:auto}.gh-tr-tab.active{background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.28)}.gh-tr-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px}.gh-tr-row{display:flex;align-items:center;gap:12px;padding:9px 11px;border-radius:7px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}.gh-tr-row.locked{opacity:.72}.gh-tr-ico{width:38px;height:38px;border-radius:6px;flex:none;object-fit:cover;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center}.gh-tr-txt{flex:1;min-width:0}.gh-tr-name{font-weight:600;color:#f1f5f9;word-break:break-word}.gh-tr-desc{font-size:12px;color:#98a8b8;margin-top:2px;word-break:break-word}.gh-tr-meta{text-align:right;flex:none;font-size:11px;color:#98a8b8}.gh-tr-close{position:absolute;top:12px;right:14px;background:none;border:none;color:#9fb0c2;font-size:22px;cursor:pointer;line-height:1;padding:2px 7px;border-radius:5px}`;
 const TROPHY_GRADE_COLORS = { platinum: "#b6d8ff", gold: "#ffd27a", silver: "#d5dde8", bronze: "#d99a6c", achievement: "#8fd19e" };
 const TROPHY_GRADE_KEYS = { platinum: "trophy_platinum", gold: "trophy_gold", silver: "trophy_silver", bronze: "trophy_bronze" };
 function TrophyBadgeSvg({ grade }) {

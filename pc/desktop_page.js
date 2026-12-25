@@ -732,7 +732,6 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     failed.hidden = true; failed.setAttribute('role','alert');
     const foot = make('div'), everything = make('button',allText);
     host.className = 'continue-banner-tools';
-    host.setAttribute('data-gh-dp-ui','1');
     const style = make('style',`
 /* Keep Steam's collection badges clickable above the tools. The panel opens to the left. */
 .continue-banner-tools{position:absolute;top:64px;bottom:14px;right:20px;z-index:12;display:flex;flex-direction:row-reverse;align-items:flex-start;gap:8px;max-width:calc(100% - 40px);color:#e4edf6;font:14px/1.35 "Segoe UI",sans-serif;pointer-events:none}
@@ -883,12 +882,12 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
         for (const node of nodes) node.toggleAttribute('data-cb-hidden',!input.checked);
       }
       if (bar) {
-        const items = [...bar.querySelectorAll('.continue-desktop-fact,.gh-dp-fact')];
+        const items = [...bar.querySelectorAll('.continue-desktop-fact')];
         const first = items.find(item => !item.hasAttribute('data-cb-hidden'));
         for (const node of items) node.toggleAttribute('data-cb-first',node === first);
         bar.toggleAttribute('data-cb-hidden',!first);
       }
-      const where = hero.querySelector('.continue-desktop-where,.gh-dp-where');
+      const where = hero.querySelector('.continue-desktop-where');
       if (where) where.toggleAttribute('data-cb-hidden',[...where.children].every(n => n.hasAttribute('data-cb-hidden')));
       refresh();
     }
