@@ -4,7 +4,8 @@
     "css": "body.theme-bleach #cardCopyFrame{ position: relative; border-left: 2px solid transparent;\n  padding-left: 1.4rem; margin-left: -1.4rem; }\nbody.theme-bleach .label{ color: #ff9a3c; text-shadow: 0 0 14px rgba(255,140,40,.35); }\nbody.theme-bleach .fact-sep{ background: linear-gradient(to bottom, transparent, rgba(255,255,255,.35), transparent); }\nbody.theme-bleach .continue{ background: linear-gradient(135deg, #ffffff 0%, #ececec 100%); color: #0b0b0b;\n  box-shadow: 0 .4rem 1.6rem rgba(0,0,0,.6), 0 0 16px rgba(255,138,42,.8); }\nbody.theme-bleach .continue .tri{ color: #0b0b0b; }\nbody.theme-bleach .continue:hover,body.theme-bleach .continue:focus-visible{ background: #ffffff;\n  box-shadow: 0 .4rem 2rem rgba(0,0,0,.6), 0 0 24px rgba(255,138,42,.8); }\nbody.theme-bleach .continue .tri{ color: #d95c0a; }\nbody.theme-bleach #cardCopyFrame{ border-left: 0; }\nbody.theme-bleach #cardCopyFrame::before{ content: \"\"; position: absolute; left: -.3rem; top: -.3rem; bottom: -.3rem; width: .6rem;\n  background: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='400' viewBox='0 0 12 400' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cfilter id='d' x='-50%25' y='0' width='200%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9 .03' numOctaves='2' seed='5'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 3 -1.1'/%3E%3CfeComposite in2='SourceGraphic' operator='in'/%3E%3C/filter%3E%3ClinearGradient id='t' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.2'/%3E%3Cstop offset='.12' stop-color='%23fff'/%3E%3Cstop offset='.85' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M3 0 C2 100 5 200 3.5 300 S4.5 380 5 400 L8.5 400 C9 330 7.5 220 8.8 120 S8 20 9 0 Z' fill='url%28%23t%29' filter='url%28%23d%29'/%3E%3C/svg%3E\") center / 100% 100% no-repeat; opacity: .9; pointer-events: none; }",
     "source": "bleach.css",
     "accent": "#ff9a3c",
-    "fallback": "legacy"
+    "fallback": "legacy",
+    "ornament": "rails/1689620.png"
   },
   "1903340": {
     "cls": "theme-expedition33",
@@ -12,7 +13,8 @@
     "source": "expedition33.css",
     "name": "Clair Obscur Expedition 33",
     "accent": "#e2c47e",
-    "fallback": "legacy"
+    "fallback": "legacy",
+    "ornament": "rails/1903340.png"
   },
   "2322010": {
     "cls": "theme-gow",
@@ -20,7 +22,8 @@
     "source": "gow.css",
     "name": "God of War Ragnarök",
     "accent": "#8eb4e3",
-    "fallback": "legacy"
+    "fallback": "legacy",
+    "ornament": "rails/2322010.png"
   },
   "990080": {
     "cls": "theme-hogwarts",
@@ -28,7 +31,8 @@
     "source": "hogwarts.css",
     "name": "Hogwarts Legacy",
     "accent": "#dcbc76",
-    "fallback": "legacy"
+    "fallback": "legacy",
+    "ornament": "rails/990080.png"
   },
   "1092790": {
     "cls": "theme-inscryption",
@@ -36,7 +40,8 @@
     "source": "inscryption.css",
     "name": "Inscryption",
     "accent": "#e29538",
-    "fallback": "legacy"
+    "fallback": "legacy",
+    "ornament": "rails/1092790.png"
   },
   "2129530": {
     "cls": "theme-reanimal",
@@ -44,7 +49,8 @@
     "source": "reanimal.css",
     "name": "REANIMAL",
     "accent": "#c3161b",
-    "fallback": "legacy"
+    "fallback": "legacy",
+    "ornament": "rails/2129530.png"
   },
   "2124490": {
     "cls": "theme-silenthill2",
@@ -52,7 +58,8 @@
     "source": "silenthill2.css",
     "name": "Silent Hill 2",
     "accent": "#b9b4a5",
-    "fallback": "legacy"
+    "fallback": "legacy",
+    "ornament": "rails/2124490.svg"
   },
   "2651280": {
     "cls": "theme-spiderman2",
@@ -60,7 +67,8 @@
     "source": "spiderman2.css",
     "name": "Spider-Man 2",
     "accent": "#df393f",
-    "fallback": "legacy"
+    "fallback": "legacy",
+    "ornament": "rails/2651280.png"
   },
   "2531310": {
     "cls": "theme-tlou",
@@ -68,7 +76,8 @@
     "source": "tlou.css",
     "name": "The Last of Us Part II",
     "accent": "#a6bc9c",
-    "fallback": "legacy"
+    "fallback": "legacy",
+    "ornament": "rails/2531310.png"
   },
   "108710": {
     "cls": "theme-rail-108710",
@@ -422,6 +431,66 @@
     "name": "SILENT HILL f",
     "accent": "#c93b4b",
     "rail": "rails/2947440.svg",
+    "fallback": "legacy"
+  },
+  "2379780": {
+    "name": "Balatro",
+    "accent": "#ff7a6b",
+    "rail": "rails/2379780.svg",
+    "fallback": "legacy"
+  },
+  "413150": {
+    "name": "Stardew Valley",
+    "accent": "#f4c84e",
+    "rail": "rails/413150.svg",
+    "fallback": "legacy"
+  },
+  "504230": {
+    "name": "Celeste",
+    "accent": "#9bd3fb",
+    "rail": "rails/504230.svg",
+    "fallback": "legacy"
+  },
+  "588650": {
+    "name": "Dead Cells",
+    "accent": "#6fd3f2",
+    "rail": "rails/588650.svg",
+    "fallback": "legacy"
+  },
+  "1091500": {
+    "name": "Cyberpunk 2077",
+    "accent": "#fcee0a",
+    "rail": "rails/1091500.svg",
+    "fallback": "legacy"
+  },
+  "1145360": {
+    "name": "Hades",
+    "accent": "#f0a552",
+    "rail": "rails/1145360.svg",
+    "fallback": "legacy"
+  },
+  "1145350": {
+    "name": "Hades II",
+    "accent": "#a6e3bd",
+    "rail": "rails/1145350.svg",
+    "fallback": "legacy"
+  },
+  "1313140": {
+    "name": "Cult of the Lamb",
+    "accent": "#f2788a",
+    "rail": "rails/1313140.svg",
+    "fallback": "legacy"
+  },
+  "362680": {
+    "name": "Fran Bow",
+    "accent": "#efcf86",
+    "rail": "rails/362680.svg",
+    "fallback": "legacy"
+  },
+  "4358690": {
+    "name": "Graveyard Keeper 2",
+    "accent": "#c3cf9a",
+    "rail": "rails/4358690.svg",
     "fallback": "legacy"
   }
 }

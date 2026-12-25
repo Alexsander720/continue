@@ -115,6 +115,8 @@ An icon is a flat white shape on a transparent background, one subject, no text,
 
 A game with a bright look of its own keeps its colours. Undertale and Balatro have small pixel drawings, Cult of the Lamb has cartoon ones: always drawings of our own, in the few colours of the game. When a value looks different every time, the fact can name its own picture (`sfact(..., picture="b_blue")`): a Blue Deck then has a blue card back.
 
+The thin line beside the card is a drawing from the game as well: a katana for Ghost of Tsushima, a prison chain for Dead Cells, the four suits for Balatro. If you have an idea for it, write it in the README of the game.
+
 You do not have to draw anything. Describe every icon in `icons.json`:
 
 ```json

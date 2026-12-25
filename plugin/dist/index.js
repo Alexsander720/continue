@@ -1502,7 +1502,7 @@ ${root} .gh-shade{background:linear-gradient(92deg,rgba(${shade},.94),rgba(${sha
 }
 const GAME_RAIL_CSS = `
 .gh-rule .gh-rail{display:block;position:static;width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;pointer-events:none;opacity:0}
-.gh-rule.gh-has-rail{left:calc(0px - min(24px,var(--gh-rail-limit,48px)) - 4px)!important;width:min(24px,var(--gh-rail-limit,48px))!important;height:var(--gh-rail-height,384px);bottom:auto;max-width:48px!important;background:none!important;border:0!important;border-radius:0!important}
+.gh-rule.gh-has-rail{--rail:min(24px,var(--gh-rail-limit,48px),var(--gh-rail-room,24px));display:flex;justify-content:center;align-items:flex-start;left:calc(0px - var(--rail) - 4px)!important;width:var(--rail)!important;height:var(--gh-rail-height,384px);bottom:auto;max-width:48px!important;background:none!important;border:0!important;border-radius:0!important}
 .gh-rule.gh-has-rail::before,.gh-rule.gh-has-rail::after{display:none!important}
 .gh-rule.gh-has-rail .gh-rail{opacity:1}`;
 function GameRail({ visual }) {
@@ -1798,6 +1798,7 @@ function fitText(el, bar, logo, barWidth, shot, video) {
         // Bound the PNG by available space, independently of the text height.
         // Both image dimensions stay auto so either limit scales it uniformly.
         el.style.setProperty("--gh-rail-height", Math.max(0, avail / sc - 2) + "px");
+        el.style.setProperty("--gh-rail-room", Math.max(8, el.offsetLeft / sc - 8) + "px");   // a larger text must not push it off the screen
         setLogo(FIT.logoMin, sc);
         if (fits()) { grow(sc); return; }
       }

@@ -3,10 +3,14 @@ import importlib.util
 import json
 import struct
 import subprocess
+import sys
 import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+sys.path.insert(0, str(ROOT / 'plugin/py_modules'))
 
 
 def load_visuals():
@@ -56,7 +60,11 @@ def test_bad_assets_keep_accent_and_explicit_fallback(tmp_path):
     assert 'rail' not in mod.game_visual(root, 108710)
 
 
-def test_missing_xml_etree_skips_svg_rails_and_keeps_png(tmp_path, monkeypatch):
+def test_svg_rails_need_no_xml_package(tmp_path, monkeypatch):
+    """The Python of Decky has no xml.*: with it the lines of two dozen games were silently missing on the Deck."""
+    for name in [name for name in sys.modules if name == 'xml' or name.startswith('xml.')]:
+        monkeypatch.delitem(sys.modules, name)
+    monkeypatch.setitem(sys.modules, 'xml', None)
     mod = load_visuals()
     root = fixture(tmp_path, {'accent': '#d8dfe6', 'rail': 'rails/108710.png'})
     (root / 'rails/999999.svg').write_text(
@@ -67,11 +75,40 @@ def test_missing_xml_etree_skips_svg_rails_and_keeps_png(tmp_path, monkeypatch):
     styles['999999'] = {'accent': '#abcdef', 'rail': 'rails/999999.svg'}
     (root / 'game_styles.json').write_text(json.dumps(styles), encoding='utf-8')
     mod._rail.cache_clear()
-    monkeypatch.setattr(mod, 'ET', None)
-    png_res = mod.game_visual(root, 108710)
-    assert png_res['rail'].startswith('data:image/png;base64,')
-    svg_res = mod.game_visual(root, 999999)
-    assert svg_res == {'accent': '#abcdef', 'fallback': 'legacy'}
+    assert mod.game_visual(root, 108710)['rail'].startswith('data:image/png;base64,')
+    assert mod.game_visual(root, 999999)['rail'].startswith('data:image/svg+xml;base64,')
+
+
+def test_only_plain_shapes_pass_as_a_rail():
+    mod = load_visuals()
+    head = ('<svg xmlns="http://www.w3.org/2000/svg" width="48" height="768" viewBox="0 0 48 768" '
+            'preserveAspectRatio="xMidYMid meet"%s>')
+    good = head % '' + '<defs><linearGradient id="a"><stop offset="0" stop-color="#fff"/></linearGradient></defs><path d="M0 0" fill="url(#a)"/></svg>'
+    assert mod._static_svg(good.encode())
+    for bad in ('<script/>', '<image href="x"/>', '<path onload="x"/>', '<path fill="url(https://bad)"/>', '<path>text</path>',
+                '<svg xmlns="http://www.w3.org/2000/svg"/>', '<path/>' * 128, '<path>'):
+        assert not mod._static_svg((head % '' + bad + '</svg>').encode()), bad
+    assert not mod._static_svg((head % ' onload="x"' + '</svg>').encode())
+    assert not mod._static_svg(good.replace('http://www.w3.org/2000/svg', 'http://bad').encode())
+    assert not mod._static_svg(b'<!DOCTYPE svg [<!ENTITY a "b">]>' + good.encode())
+
+
+def test_every_supported_game_has_a_line_of_its_own():
+    """Without one a game got the colour of a guessed genre: Hades II and Cult of the Lamb a red line like SILENT HILL 2."""
+    import deck_saves
+    mod, assets = load_visuals(), ROOT / 'plugin/assets'
+    styles = json.loads((assets / 'game_styles.json').read_text('utf-8'))
+    lines = {}
+    for appid in deck_saves.READERS:
+        deck = mod.game_visual(assets, appid, ornaments=True)
+        assert deck.get('rail') and deck.get('accent'), f'{appid}: no line on the Deck'
+        lines[str(appid)] = deck['rail_sha256']
+        pc = mod.game_visual(assets, appid, ornaments=False)
+        assert pc.get('rail') or '#cardCopyFrame' in styles[str(appid)]['css'], f'{appid}: no line on the PC'
+    assert lines.pop('2149010') == lines['424840']   # two editions of one game
+    assert len(set(lines.values())) == len(lines)
+    named = {row[key] for row in styles.values() for key in ('rail', 'ornament') if row.get(key)}
+    assert named == {f'rails/{path.name}' for path in (assets / 'rails').iterdir()}, 'a picture nobody shows'
 
 
 def test_shared_native_button_and_image_lifecycle():

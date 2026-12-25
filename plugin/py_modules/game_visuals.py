@@ -3,41 +3,40 @@ import base64
 from functools import lru_cache
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import struct
-try:
-    import xml.etree.ElementTree as ET
-except ImportError:  # Decky's frozen Python ships no ``xml`` package; SVG rails are then skipped, PNG rails still work
-    ET = None
+
+from ddsaves._engines import SaveFormatError
+from ddsaves._xml import parse   # over pyexpat: the Python of Decky has no xml.*
 
 
 def _static_svg(data):
     """Small authored rail vocabulary only: no code, raster, filters or references out."""
-    if ET is None or len(data) > 16384 or b'<!' in data or b'<?' in data:
+    if len(data) > 16384 or b'<!' in data or b'<?' in data:
         return False
     try:
-        root = ET.fromstring(data)
-    except (ET.ParseError, ValueError):
+        root = parse(data, 'svg', max_nodes=128)
+    except (SaveFormatError, ValueError):
         return False
-    ns = '{http://www.w3.org/2000/svg}'
-    if root.tag != ns + 'svg' or any(root.get(k) != v for k, v in {
-        'width': '48', 'height': '768', 'viewBox': '0 0 48 768',
-        'preserveAspectRatio': 'xMidYMid meet',
-    }.items()):
+    size = {'xmlns': 'http://www.w3.org/2000/svg', 'width': '48', 'height': '768',
+            'viewBox': '0 0 48 768', 'preserveAspectRatio': 'xMidYMid meet'}
+    if any(root.attributes.get(key) != value for key, value in size.items()):
         return False
     tags = {'svg', 'defs', 'linearGradient', 'radialGradient', 'stop', 'path', 'rect', 'circle', 'ellipse'}
     attrs = {'width', 'height', 'viewBox', 'preserveAspectRatio', 'id', 'x', 'y', 'x1', 'x2',
              'y1', 'y2', 'cx', 'cy', 'r', 'rx', 'ry', 'd', 'fill', 'stroke', 'stroke-width',
              'opacity', 'fill-opacity', 'offset', 'stop-color', 'stop-opacity', 'gradientUnits',
              'gradientTransform'}
-    nodes = list(root.iter())
-    if len(nodes) > 128:
-        return False
-    for node in nodes:
-        if node.tag not in {ns + tag for tag in tags} or (node.text or '').strip() or (node.tail or '').strip():
+    nodes = [root]
+    for node in nodes:   # the list grows as it is walked
+        nodes.extend(node.children)
+        if node.tag not in tags or node.text.strip():
             return False
-        for key, value in node.attrib.items():
+        for key, value in node.attributes.items():
+            if key == 'xmlns' and node is root:
+                continue
             if key not in attrs or len(value) > 1024:
                 return False
             if key in ('fill', 'stroke', 'stop-color') and not re.fullmatch(
@@ -73,8 +72,11 @@ def _rail(path, modified, size):
             'rail_sha256': hashlib.sha256(data).hexdigest(), 'rail_width': width}
 
 
-def game_visual(assets, appid):
-    """A missing/malformed asset keeps legacy CSS; never prevents a save card."""
+def game_visual(assets, appid, ornaments=os.name != 'nt'):
+    """A missing/malformed asset keeps legacy CSS; never prevents a save card.
+
+    ``ornaments``: a few games have their line in the CSS of the PC's big screen; the Deck draws a picture of it.
+    """
     result = {}
     try:
         if isinstance(appid, bool) or not re.fullmatch(r'[1-9][0-9]{0,9}', str(appid)):
@@ -96,9 +98,10 @@ def game_visual(assets, appid):
         if row.get('palette') in ('courier-blue', 'courier-black'):
             result['palette'] = row['palette']
         result['fallback'] = 'legacy'
-        if row.get('rail') not in (f'rails/{appid}.png', f'rails/{appid}.svg'):
+        rail = row.get('rail') or (row.get('ornament') if ornaments else None)
+        if rail not in (f'rails/{appid}.png', f'rails/{appid}.svg'):
             return result
-        path = root / row['rail']
+        path = root / rail
         if path.is_symlink() or path.parent.is_symlink():
             return result
         stat = path.stat()

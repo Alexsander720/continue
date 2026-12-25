@@ -58,7 +58,7 @@ p.querySelector('.gh-title').textContent='A title '.repeat(words>80?12:1);
 p.querySelector('.gh-detail').textContent='description '.repeat(words);
 fitPanel(p,null,logo,800,null,false);
 const r=im.getBoundingClientRect(),root=document.querySelector('.gh-root').getBoundingClientRect(),style=getComputedStyle(im);
-return {width:r.width,height:r.height,natural:[im.naturalWidth,im.naturalHeight],error:Math.abs((r.width/r.height)/(im.naturalWidth/im.naturalHeight)-1)*100,fit:style.objectFit,visible:r.bottom<=root.bottom+1&&r.top>=root.top-1};
+return {width:r.width,height:r.height,natural:[im.naturalWidth,im.naturalHeight],error:Math.abs((r.width/r.height)/(im.naturalWidth/im.naturalHeight)-1)*100,fit:style.objectFit,visible:r.left>=0&&r.right<=p.getBoundingClientRect().left&&r.bottom<=root.bottom+1&&r.top>=root.top-1};
 }''', [image, words, logo_height])
                         rows.append({'app': app, 'viewport': [width, height], 'words': words, 'logo_height': logo_height, **value})
         finally:

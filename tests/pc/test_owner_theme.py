@@ -215,7 +215,7 @@ def test_reinjection_revision_covers_package_and_asset_bytes(tmp_path):
     (tmp_path / 'pc/bp_owner_theme.js').write_text('// same renderer')
     (tmp_path / 'plugin/assets/game_styles.json').write_text('{"108710":{"rail":"rails/108710.png"}}')
     png = tmp_path / 'plugin/assets/rails/108710.png'
-    png.write_bytes((ROOT / 'plugin/assets/rails/108710.png').read_bytes())
+    png.write_bytes((ROOT / 'plugin/assets/rails/424840.png').read_bytes())
     first = mod.revision(tmp_path, '108710', '0.1.5')
     assert first != mod.revision(tmp_path, '108710', '0.1.6')
     png.write_bytes(png.read_bytes() + b'changed asset')
