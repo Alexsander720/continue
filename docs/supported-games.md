@@ -17,7 +17,7 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 | DEATH STRANDING DIRECTOR'S CUT | 1850570 | Place, delivery and task; order number and status, play time | 6 |
 | Dispatch | 2592160 | Episode, shifts, branch rating, dispatches, hacks | 5 |
 | Fran Bow | 362680 | Chapter and its title; what Fran put into her purse last; the picture of the save | 9 |
-| Ghost of Tsushima DIRECTOR'S CUT | 2215430 | Katana level, charm slots, supplies, flowers | 7 |
+| Ghost of Tsushima DIRECTOR'S CUT | 2215430 | Place, the tracked tale and its objective or the act of the story; title of the legend, stances, Sakai Katana, technique points, supplies, flowers; tales, activities, freed places and collections out of all there are, Iki Island apart | 7 |
 | God of War Ragnarök | 2322010 | Place and quest; Odin's ravens, favours by realm, Nornir chests, hacksilver, play time | 25 |
 | Graveyard Keeper 2 | 4358690 | Day, graveyard and church quality, happiness of the town. By [@Guacam-Ole](https://github.com/Guacam-Ole) | 8 |
 | Hades | 1145360 | How the last escape attempt ended, or the region and chamber of the one that lasts; the closest prophecy with its count or the reward that waits; weapon and aspect, escapes, best time, Heat, Cerberus petted; prophecies, codex, keepsakes, companions, weapons, aspects, Mirror of Night and river denizens "x of y"; seven resources | 7 |

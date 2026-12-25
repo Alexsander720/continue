@@ -41,6 +41,7 @@ from ddsaves import (
     stardew_valley,
 )
 import crash_saves
+from ghost_saves import slot as ghost_slot
 from supergiant_saves import save as supergiant_save
 
 
@@ -67,18 +68,9 @@ def _dispatch_fuzz_seed() -> bytes:
 
 
 def _got_fuzz_seed() -> bytes:
-    body = bytearray(512)
-    body.extend(b"\x04\x00\x00\x00\x07\x00\x00\x00Izuhara\x00\x08\x00\x00\x00Toyotama\x00\x09\x00\x00\x00Kamiagata\x00\x03\x00\x00\x00Iki\x00")
-    body.extend(b"\x00" * 256)
-    for i in range(1, 7):
-        key = f"ArmorAcc{i}".encode("ascii")
-        body.extend(struct.pack("<I", len(key)) + key + b"\x03\x00\x00\x00Nil\x01")
-    body.extend(b"\x0b\x00\x00\x00SwordKatana" + b"\xff" * 8 + struct.pack("<I", 4) + b"\x03\x00\x00\x00Nil\x00\x00")
-    for name, qty in (("Supplies", 450), ("Flowers", 15)):
-        nb = name.encode("ascii")
-        body.extend(struct.pack("<I", len(nb)) + nb + struct.pack("<5I", 1, qty, 0, 0, 0xFFFFFFFF))
-    return struct.pack("<II", 334, 8 + len(body)) + bytes(body)
-
+    tale = "m_li_duel_armor"
+    return ghost_slot(done=[f"{tale}/t_accept", "huptask_stone_stance"], running=[f"{tale}/t_defeat_assassins"], tracked=tale,
+                      point=(-1187, -3288), talent=2, supplies=450, flowers=15)
 
 
 def _shf_fuzz_seed() -> bytes:

@@ -1960,27 +1960,199 @@
   },
   "2215430": {
     "slug": "ghost_of_tsushima",
-    "reader_sha256": "fb92a997dfd581f6528ed8d8bf0355e92ad4ebdbbd0c35ca049065553f589818",
+    "reader_sha256": "1055819b860d95d3842f6d48e87964ac8b31cd31a40b650c229dd8075d5d9576",
     "facts": [
       {
-        "id": "katana_level",
-        "label": "Katana level",
-        "icon": "katana_level"
+        "id": "legend",
+        "label": "Legend",
+        "icon": "badge"
       },
       {
-        "id": "charm_slots",
-        "label": "Charm Slots",
-        "icon": "charm_slots"
+        "id": "stances",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Stances",
+            "people": [
+              {
+                "key": "stone",
+                "name": "Stone Stance"
+              },
+              {
+                "key": "water",
+                "name": "Water Stance"
+              },
+              {
+                "key": "wind",
+                "name": "Wind Stance"
+              },
+              {
+                "key": "moon",
+                "name": "Moon Stance"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "technique_points",
+        "label": "Technique Points",
+        "icon": "bolt"
       },
       {
         "id": "supplies",
         "label": "Supplies",
-        "icon": "supplies"
+        "icon": "bag"
       },
       {
         "id": "flowers",
         "label": "Flowers",
-        "icon": "flowers"
+        "icon": "leaf"
+      },
+      {
+        "id": "story",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Story",
+            "people": [
+              {
+                "key": "journey",
+                "name": "Jin's Journey"
+              },
+              {
+                "key": "tales",
+                "name": "Tales of Tsushima"
+              },
+              {
+                "key": "mythic",
+                "name": "Mythic Tales"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "activities",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Activities",
+            "people": [
+              {
+                "key": "bamboo",
+                "name": "Bamboo Strikes"
+              },
+              {
+                "key": "duels",
+                "name": "Duels"
+              },
+              {
+                "key": "inari",
+                "name": "Inari Shrines"
+              },
+              {
+                "key": "springs",
+                "name": "Hot Springs"
+              },
+              {
+                "key": "haiku",
+                "name": "Haiku"
+              },
+              {
+                "key": "shinto",
+                "name": "Shinto Shrines"
+              },
+              {
+                "key": "lighthouses",
+                "name": "Lighthouses"
+              },
+              {
+                "key": "pillars",
+                "name": "Pillars of Honor"
+              },
+              {
+                "key": "occupied",
+                "name": "Occupied Locations"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "collections",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Collections",
+            "people": [
+              {
+                "key": "artifacts",
+                "name": "Mongol Artifacts"
+              },
+              {
+                "key": "records",
+                "name": "Records"
+              },
+              {
+                "key": "crickets",
+                "name": "Singing Crickets"
+              },
+              {
+                "key": "banners",
+                "name": "Sashimono Banners"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "sakai_katana",
+        "label": "Sakai Katana",
+        "icon": "sword"
+      },
+      {
+        "id": "iki",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Iki Island",
+            "people": [
+              {
+                "key": "iki_journey",
+                "name": "Jin's Journey"
+              },
+              {
+                "key": "iki_tales",
+                "name": "Tales of Iki"
+              },
+              {
+                "key": "iki_occupied",
+                "name": "Occupied Locations"
+              },
+              {
+                "key": "iki_memories",
+                "name": "Memories of Your Father"
+              },
+              {
+                "key": "iki_sanctuaries",
+                "name": "Animal Sanctuaries"
+              },
+              {
+                "key": "iki_archery",
+                "name": "Archery Challenges"
+              },
+              {
+                "key": "iki_records",
+                "name": "Records of Iki"
+              },
+              {
+                "key": "iki_banners",
+                "name": "Sakai Banners"
+              }
+            ]
+          }
+        ]
       }
     ],
     "stages": 7,

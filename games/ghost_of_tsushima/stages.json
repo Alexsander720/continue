@@ -1,12 +1,9 @@
 {
   "appid": 2215430,
+  "proven_by_code": {
+    "objective": "the line the game shows for the step of the tracked tale that is running: given by stages 2, 3, 5 and 6; in 4 and 7 no tale is tracked"
+  },
   "stages": [
-    {
-      "path": "stages/stage_01",
-      "sha256": {
-        "auto.sav": "362b009adb95f6a1977b3478ce90939d55e65724ddcaa0e2b04dd7a96f20bc50"
-      }
-    },
     {
       "path": "stages/stage_02",
       "sha256": {
@@ -41,6 +38,14 @@
       "path": "stages/stage_07",
       "sha256": {
         "auto.sav": "30364abad574fe5235852f2a76c8cccfca1b1474ad526e81e6722b9de6e56aa6"
+      }
+    }
+  ],
+  "cross_checks": [
+    {
+      "path": "stages/stage_01",
+      "sha256": {
+        "auto.sav": "362b009adb95f6a1977b3478ce90939d55e65724ddcaa0e2b04dd7a96f20bc50"
       }
     }
   ]

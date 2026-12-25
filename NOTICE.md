@@ -240,6 +240,20 @@ Cyberpunk 2077 and its text belong to CD PROJEKT S.A. No dialog, real save or ga
 artwork is redistributed; the icons are drawings of our own. No affiliation or
 endorsement by CD PROJEKT RED is implied.
 
+## Ghost of Tsushima DIRECTOR'S CUT names and objectives
+
+`plugin/py_modules/ddsaves/data/ghost_of_tsushima.json` contains texts of Ghost of
+Tsushima DIRECTOR'S CUT in its six languages the card knows: the titles of 276 tales
+and the short lines of their objectives, the names of 293 places, 11 titles of the
+legend, four acts, four stances and 34 words of the interface, together with the names
+of the steps behind every counter and the rounded outlines of the places. They come
+from an installed copy; the generator is `games/ghost_of_tsushima/tables.py`, and
+`_source` names the files with their SHA-256. The game has no Ukrainian: plain words in
+that language are our own. Ghost of Tsushima and its text belong to Sony Interactive
+Entertainment and Sucker Punch Productions. No dialog, real save or game artwork is
+redistributed; the icons are drawings of our own. No affiliation or endorsement is
+implied.
+
 ## Hades and Hades II selected UI terms
 
 `plugin/py_modules/ddsaves/data/hades.json` contains names from Hades in its six

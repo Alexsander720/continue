@@ -63,7 +63,7 @@ def _legacy_mock_stat(mode: int = stat.S_IFDIR | 0o755):
         ("ddsaves.dead_cells", "_unsafe"),
         ("ddsaves.death_stranding_dc", "_unsafe"),
         ("ddsaves.dispatch", "_unsafe"),
-        ("ddsaves.ghost_of_tsushima", "_unsafe"),
+        ("ddsaves.ghost_of_tsushima", "is_unsafe_path"),
         ("ddsaves._supergiant", "is_unsafe_path"),
         ("ddsaves.silent_hill_f", "_unsafe"),
         ("ddsaves.stardew_valley", "_unsafe"),

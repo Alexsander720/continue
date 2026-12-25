@@ -20,6 +20,7 @@ An empty cell means the game has no official text in that language or it could n
 | Cyberpunk 2077 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `onscreens.json` of every language, `cooked_journal.journal`, `tweakdb_ep1.bin` |
 | Expedition 33 | ✓ | ✓ | ✓ | | | | | `Game.locres`, quest and level tables |
 | Fran Bow | ✓ | ✓ | | ✓ | ✓ | ✓ | | `globalgamemanagers`, `resources.assets` |
+| Ghost of Tsushima DIRECTOR'S CUT | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `lang_*_text.xpps`, `game.sprig.xpps`, `tsu.xpps` |
 | God of War Ragnarök, names of the counters | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `r_lang_*.wad` |
 | Hades | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `HelpText.*.sjson`, `Content/Scripts` |
 | Hades II | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `HelpText.*.sjson` and three more, `Content/Scripts` |
@@ -51,6 +52,7 @@ Some games write the place into the save themselves, in the language you play in
 - **Names in capitals.** Games that write their places in capitals (Hades, Hades II, SILENT HILL 2, Until Dawn, the sides of Celeste) are shown in normal letters: "The CROSSROADS" becomes "The Crossroads". The words themselves do not change.
 - **Hollow Knight.** The game keeps its texts packed with the key of its saves. The names of zones and nails are those of the first table, in English and Russian, and no language is added. Our own words on the card use the same nouns as the achievements of the game in Steam.
 - **God of War Ragnarök.** The game has no Ukrainian. The names of its counters in Ukrainian are our own words, and so is the heading above them in every language.
+- **Ghost of Tsushima DIRECTOR'S CUT.** The game has no Ukrainian. The names of its counters in Ukrainian are our own words; the names of places, tales and titles stay in English.
 - **Sally Face.** One goal has Russian text in every language of the game, the English one included, and two achievements with 18 descriptions differ from the game's own texts. Those stay in English.
 - **SILENT HILL 2.** The card joins the name of the building and the name of the save point. Both parts are the game's own.
 

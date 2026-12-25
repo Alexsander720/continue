@@ -1,209 +1,251 @@
-"""Bounded read-only Ghost of Tsushima DIRECTOR'S CUT (appid 2215430) save reader.
+"""Ghost of Tsushima DIRECTOR'S CUT: where Jin stands, the tale that is tracked and what is done on the two islands.
 
-Reads Sucker Punch v334 single-player slot files (auto.sav, manual_*.sav, backup_*.sav).
-Sequential 7-stage playthrough proof: games/ghost_of_tsushima/proof.md.
+A slot is a plain picture of what the game keeps in memory. These parts of it are read:
+  the world Jin is in and the point where he stands; behind it the tale that is tracked and the technique points;
+  the bag with Supplies and Flowers;
+  the state of every step of the story tree. A step is named by its path: numbers that lead to a list of names, and a name
+  is a number too, see _number().
+The words, the steps behind every counter, the objectives and the zones of the map: games/ghost_of_tsushima/tables.py.
 """
-from __future__ import annotations
-
+import math
 import os
-from pathlib import Path
 import re
 import struct
+from pathlib import Path
 
-from ddsaves._common import (
-    LANGUAGES, _is_link_or_reparse, documents_dirs, empty, finish, is_unsafe_path, lang, newest, num, proton_user, table,
-)
+from ddsaves._card import Facts
+from ddsaves._common import documents_dirs, empty, finish, is_unsafe_path, newest, num, proton_user, select, table
 from ddsaves._engines import SaveFormatError, bounded_read_bytes
 
 APPID = 2215430
-SAVE_VERSION = 334
-MIN_BYTES = 1024
 MAX_BYTES = 4 * 1024 * 1024
-
-_SLOT_NAME = re.compile(r"(?:auto|manual_[0-9]{4}|backup_[0-9]{2}|quick_[0-9]{2}|ngp_[A-Za-z0-9_]+)\.sav\Z", re.IGNORECASE)
-_REGION_SIG = b"\x04\x00\x00\x00\x07\x00\x00\x00Izuhara\x00\x08\x00\x00\x00Toyotama\x00\x09\x00\x00\x00Kamiagata\x00\x03\x00\x00\x00Iki\x00"
-_KATANA_SIG = b"\x0b\x00\x00\x00SwordKatana"
-
-
-def _unsafe(path: Path) -> bool:
-    return is_unsafe_path(path)
-
-
-def _default_dirs() -> list[Path]:
-    roots: list[Path] = []
-    for doc in documents_dirs():
-        base = doc / "Ghost of Tsushima DIRECTOR'S CUT"
-        if not _unsafe(base) and base.is_dir():
-            for count, sub in enumerate(base.iterdir()):
-                if count >= 256:
-                    break
-                if not _is_link_or_reparse(sub) and sub.is_dir():
-                    roots.append(sub)
-    for user in proton_user(APPID):
-        base = user / "Documents/Ghost of Tsushima DIRECTOR'S CUT"
-        if not _unsafe(base) and base.is_dir():
-            for count, sub in enumerate(base.iterdir()):
-                if count >= 256:
-                    break
-                if not _is_link_or_reparse(sub) and sub.is_dir():
-                    roots.append(sub)
-    return roots
+MAX_FILES = 4096
+MAX_NAMES = 1 << 16
+FOLDER = "Ghost of Tsushima DIRECTOR'S CUT"
+SLOT = re.compile(r"(?:auto|manual_\d{4}|backup_\d{2}|quick_\d{2}|ngp_\w+)\.sav", re.I)
+WORLD = re.compile(rb"(?s)\x03\0{3}(tsu|iki).(.{12})")      # the length of the name, the name, the point
+NUMBERS = re.compile(rb"(?s).\0{3}\x02\0{3}Xp")             # how many numbers there are, then a name before each of them
+NEAR = 2048                                                 # the numbers follow the point at once
+FIRST_NAME = "t_root_single_player"
+FIRST_STEP = re.compile(rb"(?s)(?=(..)\0\0[\0-\x02\xff].{4}[\0-\x03]\x01\0\0)")
+STEP = struct.Struct("<BIBB")
+RUNNING, DONE = 1, 2
+GROUPS = {"story": ("journey", "tales", "mythic"),
+          "activities": ("inari", "springs", "haiku", "bamboo", "shinto", "lighthouses", "pillars", "duels", "occupied"),
+          "collections": ("banners", "artifacts", "records", "crickets"),
+          "iki": ("iki_journey", "iki_tales", "iki_occupied", "iki_memories", "iki_sanctuaries", "iki_archery", "iki_records",
+                  "iki_banners")}
 
 
-def find(path_or_dir=None) -> Path | None:
+def _folders():
+    for documents in (*documents_dirs(), *(user / "Documents" for user in proton_user(APPID))):
+        folder = documents / FOLDER
+        if not is_unsafe_path(folder) and folder.is_dir():
+            yield from folder.iterdir()                                     # one folder for every player
+
+
+def find(path_or_dir=None):
+    folders = _folders()
     if path_or_dir is not None:
-        raw = Path(path_or_dir)
-        if _unsafe(raw):
+        path = Path(os.path.abspath(path_or_dir))
+        if ".." in Path(path_or_dir).parts or is_unsafe_path(path):
             return None
-        path = Path(os.path.abspath(raw))
         if path.is_file():
-            return path if path.suffix.lower() == ".sav" and path.name.lower() != "user.sav" else None
-        folders = [path]
-    else:
-        folders = _default_dirs()
-
-    candidates: list[Path] = []
+            return path if SLOT.fullmatch(path.name) else None
+        folders = (path,)
+    found = []
     for folder in folders:
-        if _unsafe(folder) or not folder.is_dir():
+        if is_unsafe_path(folder) or not folder.is_dir():
             continue
         for count, item in enumerate(folder.iterdir()):
-            if count >= 4096:
-                raise SaveFormatError("directory entry bound")
-            if _SLOT_NAME.fullmatch(item.name) and not _is_link_or_reparse(item) and item.is_file():
-                candidates.append(item)
-    return newest(candidates)
+            if count > MAX_FILES:
+                raise SaveFormatError("too many files")
+            if SLOT.fullmatch(item.name) and not is_unsafe_path(item) and item.is_file():
+                found.append(item)
+    return newest(found)
 
 
-def _parse_slot(raw: bytes) -> dict[str, int]:
-    if len(raw) < MIN_BYTES or len(raw) > MAX_BYTES:
-        raise SaveFormatError("unexpected Ghost of Tsushima save size")
-    version, declared_size = struct.unpack_from("<II", raw, 0)
-    if version != SAVE_VERSION or declared_size != len(raw):
-        raise SaveFormatError("unexpected Ghost of Tsushima header")
-    if raw.find(_REGION_SIG, 0, 4096) == -1:
-        raise SaveFormatError("missing Tsushima region header table")
-
-    # 1. Sakai Katana upgrade level (<I 11>"SwordKatana"<8B dye hash><I tier 0..7><I 3>"Nil")
-    kat_pos = raw.find(_KATANA_SIG)
-    if kat_pos == -1 or kat_pos + len(_KATANA_SIG) + 19 > len(raw):
-        raise SaveFormatError("missing SwordKatana record")
-    tier_off = kat_pos + len(_KATANA_SIG) + 8
-    raw_tier, nil_len = struct.unpack_from("<II", raw, tier_off)
-    if nil_len != 3 or raw[tier_off + 8 : tier_off + 11] != b"Nil" or not 0 <= raw_tier <= 15:
-        raise SaveFormatError("malformed SwordKatana record")
-    katana_level = raw_tier + 1
-
-    # 2. Unlocked charm slots across all 6 ArmorAcc1..ArmorAcc6 records
-    charm_slots = 0
-    total_slots = 0
-    search_cursor = 0
-    for idx in range(1, 7):
-        key = f"ArmorAcc{idx}".encode("ascii")
-        needle = struct.pack("<I", len(key)) + key
-        pos = raw.find(needle, search_cursor)
-        if pos == -1 or pos + len(needle) + 5 > len(raw):
-            raise SaveFormatError(f"missing ArmorAcc{idx} record")
-        eq_off = pos + len(needle)
-        eq_len = struct.unpack_from("<I", raw, eq_off)[0]
-        if not 1 <= eq_len <= 64 or eq_off + 4 + eq_len + 1 > len(raw):
-            raise SaveFormatError(f"malformed ArmorAcc{idx} item name")
-        eq_bytes = raw[eq_off + 4 : eq_off + 4 + eq_len]
-        if not all(32 <= b < 127 for b in eq_bytes):
-            raise SaveFormatError(f"non-ASCII ArmorAcc{idx} item")
-        unlocked_flag = raw[eq_off + 4 + eq_len]
-        if unlocked_flag not in (0, 1):
-            raise SaveFormatError(f"invalid ArmorAcc{idx} flag")
-        total_slots += 1
-        if unlocked_flag == 1:
-            charm_slots += 1
-        search_cursor = eq_off + 4 + eq_len + 1
-
-    # 3. Supplies & Flowers from the 48-entry inventory table (<I len><name><5I>)
-    inv_values: dict[str, int] = {}
-    for item_name in ("Supplies", "Flowers"):
-        kb = item_name.encode("ascii")
-        needle = struct.pack("<I", len(kb)) + kb
-        pos = raw.find(needle, search_cursor)
-        if pos == -1 or pos + len(needle) + 20 > len(raw):
-            raise SaveFormatError(f"missing {item_name} inventory record")
-        flag, qty, z1, z2, _ = struct.unpack_from("<5I", raw, pos + len(needle))
-        if flag not in (0, 1, 2, 3) or z1 != 0 or z2 != 0 or qty > 10_000_000:
-            raise SaveFormatError(f"malformed {item_name} inventory record")
-        inv_values[item_name] = qty if flag else 0
-
-    return {
-        "katana_level": katana_level,
-        "charm_slots": charm_slots,
-        "charm_slots_total": total_slots,
-        "supplies": inv_values["Supplies"],
-        "flowers": inv_values["Flowers"],
-    }
+def _number(name):
+    """The number the game keeps instead of a name; capitals do not count."""
+    value = 0
+    for byte in name.lower().encode("ascii"):
+        value = (value * 101 + byte) & 0xFFFFFFFFFFFFFFFF
+    return value
 
 
-def _empty(reason: str) -> dict:
-    out = empty(reason)
-    out.update(proven=[], fact_sources={}, field_sources={})
-    return out
+class _Story:
+    """The states of all steps. The list ends where the list of names begins, and nothing says where it starts."""
+
+    def __init__(self, raw):
+        names_at = raw.find(struct.pack("<Q", _number(FIRST_NAME)))
+        end = names_at - 4
+        count = struct.unpack_from("<I", raw, end)[0] if end > 0 else 0
+        if not 0 < count <= MAX_NAMES:
+            raise SaveFormatError("no list of names")
+        self._places = {name: place for place, name in enumerate(struct.unpack_from(f"<{count}Q", raw, names_at))}
+        rows = next(filter(None, (self._list(raw, hit.start(), end) for hit in FIRST_STEP.finditer(raw, 0, end))), None)
+        if not rows:
+            raise SaveFormatError("no list of steps")
+        self._states, self._tales = {}, {}
+        for path, state, value in rows:
+            self._states[path] = state, value
+            self._tales.setdefault(path[:-2], []).append((path[-2:], state))
+
+    @staticmethod
+    def _list(raw, at, end):
+        rows, count = [], struct.unpack_from("<I", raw, at)[0]
+        at += 4
+        for _ in range(count):
+            if at + STEP.size > end:
+                return None
+            state, value, flag, size = STEP.unpack_from(raw, at)
+            at += STEP.size
+            if state > DONE and state != 255 or flag > 3 or not 0 < size <= 8:
+                return None
+            rows.append((raw[at:at + 2 * size], state, value))
+            at += 2 * size
+        return rows if at == end else None
+
+    def path(self, name):
+        """What stands in the list for "a tale/its step", None for a name this version of the game does not have."""
+        places = [self._places.get(_number(part)) for part in name.split("/")]
+        return None if None in places else struct.pack(f"<{len(places)}H", *places)
+
+    def state(self, name):
+        return self._states.get(self.path(name), (0, 0))
+
+    def done(self, name, mark=0):
+        state, value = self.state(name)
+        return bool(value & mark) if mark else state == DONE
+
+    def steps(self, tale):
+        """[(what stands for the name of the step, state)] of one tale."""
+        return self._tales.get(self.path(tale), [])
+
+    def over(self, tale):
+        """The game leaves the steps of the ways not taken alone: a tale is over when something in it is done and nothing runs."""
+        states = {state for _, state in self.steps(tale)}
+        return DONE in states and RUNNING not in states
 
 
-def read(path_or_dir=None, *, language=None) -> dict:
+def _hero(raw):
+    """The world Jin is in, the point in metres, the number of the tracked tale and where his numbers begin.
+
+    The first world with numbers behind it is the one he is in: the save keeps the other island further on.
+    """
+    for hit in WORLD.finditer(raw):
+        numbers = NUMBERS.search(raw, hit.end(), hit.end() + NEAR)
+        point = struct.unpack("<3f", hit[2])
+        if numbers and all(math.isfinite(value) and abs(value) < 1e7 for value in point):
+            tracked = struct.unpack_from("<Q", raw, numbers.start() - 0x18)[0]
+            return hit[1].decode("ascii"), (point[0] / 100, point[1] / 100), tracked, numbers.start()
+    return None, None, None, 0                                              # the night of the landing, before the map opens
+
+
+def _technique_points(raw, at):
+    """How many are left to spend. Before each three numbers stands their name."""
+    count, at = raw[at] if at else 0, at + 4
+    for _ in range(count):
+        size = struct.unpack_from("<I", raw, at)[0]
+        name, at = raw[at + 4:at + 4 + size], at + 4 + size
+        if name == b"Talent":
+            return struct.unpack_from("<3I", raw, at)[2]
+        at += 12
+    return 0
+
+
+def _bag(raw, name, start):
+    key = struct.pack("<I", len(name)) + name.encode("ascii")
+    at = raw.find(key, start)
+    if at < 0:
+        raise SaveFormatError("no such thing in the bag")
+    kept, amount = struct.unpack_from("<2I", raw, at + len(key))
+    if kept > 3 or amount > 10_000_000:
+        raise SaveFormatError("not an amount")
+    return amount if kept else 0
+
+
+def _inside(ring, x, y):
+    odd, points = False, list(zip(ring[::2], ring[1::2]))
+    for (ax, ay), (bx, by) in zip(points, points[1:] + points[:1]):
+        if (ay > y) != (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax:
+            odd = not odd
+    return odd
+
+
+def _place(names, world, point):
+    """The region and the smallest zone around the point, its county when it stands in none."""
+    if not world:
+        return None
+    zone = next((names["names"][name] for name, *rings in names["places"][world] if any(_inside(ring, *point) for ring in rings)),
+                None)
+    for county, region, *rings in names["counties"][world]:
+        if any(_inside(ring, *point) for ring in rings):
+            return f"{select(region)} - {select(zone or county)}"
+    return select(zone)
+
+
+def _now(names, story, tracked):
+    """The tracked tale with the step that waits for the player, or else the act of the story."""
+    for tale, (title, objectives) in names["tales"].items():
+        if _number(tale) == tracked:
+            lines = {story.path(step): line for step, line in objectives.items()}
+            line = next((lines[step] for step, state in story.steps(tale) if state == RUNNING and step in lines), None)
+            return select(title), None if line is None else select(names["lines"][line])
+    begun = [title for step, title in names["acts"] if story.done(step)]
+    return select(begun[-1] if begun else names["word"]["prologue"]), None
+
+
+def _done(names, story):
+    """{counter: (done, all there are)}. Where a tale has two ends, either of them counts."""
+    rows = {"journey": names["journey"]["tsu"], "iki_journey": names["journey"]["iki"]}
+    found = {key: (sum(map(story.over, tales)), len(tales)) for key, tales in rows.items()}
+    for key, counter in names["counters"].items():
+        steps = [[step] if isinstance(step, str) else step for step in counter["steps"]]
+        found[key] = sum(any(story.done(step, counter.get("mark", 0)) for step in row) for row in steps), len(steps)
+    return found
+
+
+def _card(raw, path):
+    names, F, story = table("ghost_of_tsushima"), Facts(), _Story(raw)
+    word, (world, point, tracked, start) = names["word"], _hero(raw)
+    place, (chapter, objective), done = _place(names, world, point), _now(names, story, tracked), _done(names, story)
+    stances = [(key, select(name), int(story.done(step)), 1) for key, (step, name) in names["stances"].items()]
+    katana = names["katana"] if story.state(names["katana"][-1])[0] in (RUNNING, DONE) else names["katana"][:-1]
+    progress = {"legend": sum(map(story.done, names["legends"]["steps"])), "stances": sum(row[2] for row in stances),
+                "sakai_katana": sum(map(story.done, katana)), "technique_points": _technique_points(raw, start),
+                "supplies": _bag(raw, "Supplies", start), "flowers": _bag(raw, "Flowers", start)}
+
+    F.sfact("legend", "badge", select(word["legend"]), select(names["legends"]["names"][progress["legend"]]))
+    F.counters("stances", select(word["stances"]), stances, source="stances", numbers=False)
+    if progress["sakai_katana"]:
+        F.sfact("sakai_katana", "sword", select(word["katana"]), f"{progress['sakai_katana']}/{len(katana)}")
+    titles = {key: select(counter["name"]) for key, counter in names["counters"].items()}
+    titles["journey"] = titles["iki_journey"] = select(names["journey"]["name"])
+    for group, keys in GROUPS.items():
+        if group != "iki" or world == "iki" or story.over(names["journey"]["iki"][0]):      # a record of Iki lies on Tsushima
+            F.counters(group, select(word[group]), [(key, titles[key], *done[key]) for key in keys if done[key][0]])
+    for key, icon in (("technique_points", "bolt"), ("supplies", "bag"), ("flowers", "leaf")):
+        F.sfact(key, icon, select(word[key]), num(progress[key]))
+    progress.update({key: count for key, (count, _) in done.items()})
+    proven = [*progress, *(key for key, value in (("place", place), ("chapter", chapter), ("objective", objective)) if value)]
+    progress.update({key + "_total": total for key, (_, total) in done.items()})
+    if objective:
+        progress["objective_desc"] = objective
+    return finish({"place": place, "chapter": chapter, "objective": objective, "progress": progress, "facts": F.items,
+                   "proven": proven, "unproven": [], "fact_sources": F.sources,
+                   "nonmonotonic": {"technique_points": "points are spent on techniques", "supplies": "spent on gear",
+                                    "flowers": "spent on new colours"}}, path)
+
+
+def read(path_or_dir=None) -> dict:
     try:
         path = find(path_or_dir)
         if path is None:
-            return _empty("ghost_of_tsushima: save slot not found")
-        parsed = _parse_slot(bounded_read_bytes(path, max_bytes=MAX_BYTES))
-        progress = {
-            "katana_level": parsed["katana_level"],
-            "charm_slots": parsed["charm_slots"],
-            "supplies": parsed["supplies"],
-            "flowers": parsed["flowers"],
-        }
-        code = lang() if language is None else (language if language in LANGUAGES else "en")
-        names = table("_labels")["labels"]
-        facts = [
-            {
-                "id": "katana_level",
-                "icon": "katana_level",
-                "label": names["katana_level"][code],
-                "value": str(parsed["katana_level"]),
-            },
-            {
-                "id": "charm_slots",
-                "icon": "charm_slots",
-                "label": names["charm_slots"][code],
-                "value": f"{parsed['charm_slots']} / {parsed['charm_slots_total']}",
-            },
-            {
-                "id": "supplies",
-                "icon": "supplies",
-                "label": names["supplies"][code],
-                "value": num(parsed["supplies"], code),
-            },
-            {
-                "id": "flowers",
-                "icon": "flowers",
-                "label": names["flowers"][code],
-                "value": num(parsed["flowers"], code),
-            },
-        ]
-        out = _empty("")
-        out.update(
-            progress=progress,
-            facts=facts,
-            proven=["katana_level", "charm_slots", "supplies", "flowers"],
-            unproven=["place", "chapter", "objective", "stances", "legend_rank"],
-            fact_sources={k: k for k in progress},
-            field_sources={
-                "katana_level": "SwordKatana.tier",
-                "charm_slots": "ArmorAcc1..6.unlocked",
-                "supplies": "Inventory.Supplies",
-                "flowers": "Inventory.Flowers",
-            },
-            nonmonotonic={
-                "supplies": "spendable upgrade resource",
-                "flowers": "spendable merchant currency",
-            },
-        )
-        return finish(out, path)
-    except (OSError, ValueError, TypeError, KeyError, OverflowError, struct.error):
-        return _empty("ghost_of_tsushima: unreadable save")
+            return empty("ghost_of_tsushima: save not found")
+        raw = bounded_read_bytes(path, max_bytes=MAX_BYTES)
+        if len(raw) < 8 or struct.unpack_from("<I", raw, 4)[0] != len(raw):
+            raise SaveFormatError("not a whole slot")
+        return _card(raw, path)
+    except (OSError, ValueError, TypeError, KeyError, IndexError, OverflowError, struct.error, SaveFormatError):
+        return empty("ghost_of_tsushima: the save could not be read")

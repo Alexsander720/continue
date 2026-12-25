@@ -1,18 +1,118 @@
 {
-  "katana_level": {
-    "subject": "a curved Japanese samurai katana sword",
-    "reference": "Sakai Katana upgrade tier"
+  "legend": {
+    "subject": "the war mask of the Ghost: a grinning half mask with fangs",
+    "reference": "own drawing after the mask Jin wears"
   },
-  "charm_slots": {
-    "subject": "a Japanese omamori charm pouch with ginkgo cutout",
-    "reference": "unlocked Inari charm slots"
+  "stone": {
+    "subject": "two crossed katanas",
+    "reference": "own drawing after the sign of the Stone Stance, made against swordsmen"
+  },
+  "water": {
+    "subject": "a round shield with four spikes",
+    "reference": "own drawing after the sign of the Water Stance, made against shieldmen"
+  },
+  "wind": {
+    "subject": "a spear between two halberds",
+    "reference": "own drawing after the sign of the Wind Stance, made against spearmen"
+  },
+  "moon": {
+    "subject": "a broad brute with his fists on his hips",
+    "reference": "own drawing after the sign of the Moon Stance, made against brutes"
+  },
+  "sakai_katana": {
+    "subject": "a curved Japanese samurai katana",
+    "reference": "the sword of clan Sakai"
+  },
+  "technique_points": {
+    "subject": "a ring with a double arrow up",
+    "reference": "own drawing after the sign of a technique point"
+  },
+  "journey": {
+    "subject": "the crest of clan Sakai as a woven knot",
+    "reference": "own drawing after the crest on Jin's armor and on the sign of his journey"
+  },
+  "tales": {
+    "subject": "four small diamonds around a gap",
+    "reference": "own drawing after the sign of a tale"
+  },
+  "mythic": {
+    "subject": "a star with four long rays",
+    "reference": "own drawing after the sign of a mythic tale"
+  },
+  "inari": {
+    "subject": "the head of a fox",
+    "reference": "own drawing after the sign the game puts on its map"
+  },
+  "springs": {
+    "subject": "a wooden tub with steam",
+    "reference": "own drawing after the sign the game puts on its map"
+  },
+  "haiku": {
+    "subject": "a scroll with a brush",
+    "reference": "own drawing after the sign the game puts on its map"
+  },
+  "bamboo": {
+    "subject": "three stalks of bamboo cut slantwise",
+    "reference": "own drawing after the sign the game puts on its map"
+  },
+  "shinto": {
+    "subject": "a torii gate",
+    "reference": "own drawing after the sign the game puts on its map"
+  },
+  "lighthouses": {
+    "subject": "a Japanese stone lighthouse",
+    "reference": "own drawing after the sign the game puts on its map"
+  },
+  "pillars": {
+    "subject": "a stone pillar with a sword leaning on it",
+    "reference": "own drawing after the sign the game puts on its map"
+  },
+  "duels": {
+    "subject": "a samurai with his sword held forward",
+    "reference": "own drawing after the sign the game puts on its map"
+  },
+  "occupied": {
+    "subject": "a Mongol tent",
+    "reference": "own drawing after the sign the game puts on its map"
+  },
+  "banners": {
+    "subject": "a sashimono, the banner worn on the back",
+    "reference": "own drawing after the sign the game puts on its map"
+  },
+  "artifacts": {
+    "subject": "a plate with a woven Mongol pattern",
+    "reference": "own drawing after the sign the game puts on its map"
+  },
+  "records": {
+    "subject": "a rolled scroll with a ribbon",
+    "reference": "own drawing after the sign the game puts on its map"
+  },
+  "crickets": {
+    "subject": "a cricket",
+    "reference": "own drawing after the sign the game puts on its map"
+  },
+  "iki_memories": {
+    "subject": "a cherry blossom and falling petals",
+    "reference": "own drawing after the sign the game puts on its map"
+  },
+  "iki_sanctuaries": {
+    "subject": "the head of a deer",
+    "reference": "own drawing after the sign the game puts on its map"
+  },
+  "iki_archery": {
+    "subject": "a drawn bow with an arrow",
+    "reference": "own drawing after the sign the game puts on its map"
+  },
+  "iki_banners": {
+    "subject": "a banner of clan Sakai with three stripes",
+    "reference": "own drawing after the sign the game puts on its map"
   },
   "supplies": {
-    "subject": "a rope-tied bundle of rolled cloth supplies",
-    "reference": "Supplies crafting currency"
+    "subject": "a rope-tied bundle of rolled cloth",
+    "reference": "supplies, what the smiths take"
   },
   "flowers": {
-    "subject": "a five-petal sakura cherry blossom",
-    "reference": "Flowers dye merchant currency"
+    "subject": "a cherry blossom with five petals",
+    "reference": "flowers, what the dye merchants take"
   }
 }

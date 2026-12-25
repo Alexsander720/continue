@@ -35,8 +35,8 @@ def test_decorative_games_deliver_identical_static_vectors_on_pc_deck_and_owner(
             # TEKKEN 8 graduated in v0.2.0 with 4 authored opt-in Wavu card icons
             assert {'tekken_rank', 'tekken_power', 'tekken_rating', 'tekken_matches'} <= set(result['icons'])
         elif app == '2215430':
-            # Ghost of Tsushima DIRECTOR'S CUT graduated in v0.2.0 with 4 authored icons
-            assert {'katana_level', 'charm_slots', 'supplies', 'flowers'} <= set(result['icons'])
+            # Ghost of Tsushima DIRECTOR'S CUT: three of the first four and the map signs of v0.3.0
+            assert {'sakai_katana', 'supplies', 'flowers', 'legend', 'inari', 'occupied', 'iki_archery'} <= set(result['icons'])
         elif app == '2592160':
             # Dispatch: the episode is the title of the card, the other four have icons
             assert {'shifts', 'branch_rating', 'dispatches', 'hacks'} <= set(result['icons'])

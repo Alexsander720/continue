@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
 MODULES = ROOT / "plugin" / "py_modules"
 sys.path[:0] = [str(MODULES), str(ROOT / "tests")]
 
+import ghost_saves  # noqa: E402
 import supergiant_saves  # noqa: E402
 
 LANGUAGES = ("en", "ru", "uk", "de", "es", "pt-br", "zh-cn")
@@ -126,24 +127,14 @@ class LabelsParity(unittest.TestCase):
     def test_new_readers_produce_localized_non_cyrillic_labels(self):
         from ddsaves import balatro, celeste, cyberpunk2077, dead_cells, death_stranding_dc, ghost_of_tsushima, hades2
         import base64
-        import struct
-        _got_body = (
-            b'\x00' * 512
-            + b'\x04\x00\x00\x00\x07\x00\x00\x00Izuhara\x00\x08\x00\x00\x00Toyotama\x00\x09\x00\x00\x00Kamiagata\x00\x03\x00\x00\x00Iki\x00'
-            + b'\x00' * 256
-            + b''.join(b'\t\x00\x00\x00ArmorAcc' + str(i).encode() + b'\x03\x00\x00\x00Nil\x01' for i in range(1, 7))
-            + b'\x0b\x00\x00\x00SwordKatana\xff\xff\xff\xff\xff\xff\xff\xff\x04\x00\x00\x00\x03\x00\x00\x00Nil\x00\x00'
-            + b'\x08\x00\x00\x00Supplies\x01\x00\x00\x00d\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff\xff\xff'
-            + b'\x07\x00\x00\x00Flowers\x01\x00\x00\x00\x0c\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff\xff\xff'
-        )
-        _got_sample = struct.pack('<II', 334, 8 + len(_got_body)) + _got_body
         fixtures = [
             (dead_cells, 'user_0.dat', base64.b64decode('3q3OEQHwUpvBenT0iyAdVtULGsyTISl5NTU1NTU1NTU1NTU1NTU1NTU1NTU1MjAyNi0wNi0xNkUBAAB4nO1S3UocMRQ+mclknHG0YPGq0EcoiE/QXbVKXRDHgvQuOzmswfwsSXaLd7nU2vbZfBnvS6JWoeITbC4C5zvnfF/Ol/OxAKCH5z2pvnl0kM9msFZ9+sI17vHAgSRsO2NHAfUEA59ww2fooEiprX+pE2dnDr2HMuFtYuwDDx5ojkfSakwAVCnuJtb48FACLCvHfQIQr98DELo1td6fLgx+HoJc8oCikY/y7eKJmRL26svYs3i8yXSt5tIc4xJVO+Maz6TGnmlr8IrSgsSfqajckC+meDdHp7lBExK5Lxv2/6QNjbe5s06dR6JZGGWHSxQlLeOvlGGVWxi/ma6x1XOFAUU3oFJ+nzuDop4mV3yjH8zwjBDSsGevGvbSp/g7q5VSrDnkw0USIvHPE1hfSqUyRkhRlO1IIYqxk4GU7TEXAt1XvGpHj8bu0I7EewJQVN2Jk96aPnAXuoLV362eSoyuBthdbchqQ4q3NqRe7/EHuv7CugB3t3vx4APkD02f/BcEJjyM'), 7),
             (celeste, '0.celeste', b'<SaveData><TotalStrawberries>7</TotalStrawberries><TotalDeaths>407</TotalDeaths><Time>70622590000</Time><LastArea ID="3" Mode="Normal"/></SaveData>', 2),
             (cyberpunk2077, 'metadata.9.json', b'{"Data":{"metadata":{"level":20,"streetCred":35,"finishedQuests":"q001 sts_wat_kab_02","playTime":73030,'
                                                b'"lifePath":"Nomad","mainQuest":"LocKey#9860","cool":4}}}', 7),
             (balatro, 'profile.jkr', b'return {career_stats={c_wins=5,c_rounds=120},high_scores={furthest_ante={amt=10}}}', 3),
-            (ghost_of_tsushima, 'auto.sav', _got_sample, 4),
+            (ghost_of_tsushima, 'auto.sav', ghost_saves.slot(done=['huptask_stone_stance', 'm_fx_izuhara_komoda_02/t_shrine_komoda_02'],
+                                                             point=(-1187, -3288), supplies=100, flowers=12), 6),
             (hades2, 'Profile1.sav', supergiant_saves.save(18, 'Location_Home', (15, 0, 2, 26, 1833), {
                 'GameState': {'ClearedUnderworldRunsCache': 9, 'FastestUnderworldClearTimeCache': 1018.6, 'FrogPetRunCount': 3,
                               'Resources': {'MetaCurrency': 613}, 'FishCaught': {'FishFCommon': 3}},
