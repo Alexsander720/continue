@@ -70,7 +70,7 @@ function hasText(nodes,text){return nodes.some(n=>n.props.children.includes(text
   Object.assign(context,{NoteEditor(){},NonSteamAndCommunityControls(){},CollectSaveBundle(){},CustomCardFactEditor(){},sourceListeners:new Set(),button,
     toggle:(label,on)=>({type:'toggle',props:{children:[label],on}})});
   const row=(hidden_facts,effective)=>{
-    const state=[{sections:{},hidden_facts,custom_facts:[]},{available_facts:[{id:'people',label:'Alive',people:[{}]}]},false,'','',''];let i=0;
+    const state=[{sections:{},hidden_facts,custom_facts:[]},{available_facts:[{id:'people',label:'Alive',people:[{}],hidden:hidden_facts.includes('people')}]},false,'','',''];let i=0;
     context.useState=()=>[state[i++],()=>{}];context.prefs={effective};
     return walk(vm.runInContext('PcGameCard({appid:42,name:"Fixture",prefs,run(){},toggle,button,choices(){}})',context)).find(n=>n.type==='button'&&n.props.label?.startsWith('Alive: O'));
   };

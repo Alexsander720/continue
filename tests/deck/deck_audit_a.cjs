@@ -72,7 +72,7 @@ async function noteRace() {
 }
 async function hltbIndependent() {
   const calls = [];
-  const c = context({window:{}, useAchievements:noop, useStandaloneMusic:noop, sfwSuppressed:() => false,
+  const c = context({window:{}, useAchievements:noop, useAchievementList:() => ({}), namesAchievements:() => false, useStandaloneMusic:noop, sfwSuppressed:() => false,
     IS_LINUX:false, uiBusy:() => false, cardWithinDeadline:load => load(), activeInterval:() => noop,
     localizedCall:async m => { calls.push(m); return m === 'get_card' ? {standalone:true} : m === 'get_hltb' ? new Promise(noop) : {}; },
     call:async m => m === 'get_power' ? {ac:true} : {standalone:true}, refreshMediaLatest:async () => { calls.push('media'); return {}; }});
