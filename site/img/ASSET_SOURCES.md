@@ -6,13 +6,13 @@ The 53 white SVG glyphs in `plugin/assets/icons/` were created specifically for 
 this provenance on 2026-10-13. These original project glyphs are covered by the project's GPL-3.0-or-later license and
 its notices. No origin or license from Feather, Lucide or another icon library is claimed.
 
-## steam-deck-oled.png
+## steam-deck-oled.webp
 
 - Creator: Valve Corporation.
 - Source page: https://www.steamdeck.com/en/press
 - Original file: https://cdn.akamai.steamstatic.com/steamdeck/images/press/renderings/press_oled_front_english.png
 - Retrieved: 2026-10-07.
-- Format: original RGBA PNG, 2500 x 980. Image bytes have not been modified.
+- Format: RGBA, 2500 x 980, converted from PNG to WebP to make the page ten times lighter. The picture itself is not changed.
 - Use: the body of the console around the demo. CSS crops the transparent padding and lays the demo over the display.
 - Display alignment, in original pixels: body (336, 176, 1828, 725); screen (758, 236, 984, 614).
 

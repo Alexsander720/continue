@@ -142,7 +142,7 @@ def test_every_picture_is_there_and_none_is_left_over(data):
                 if item.get('icon') and item['icon'] not in data['GLYPHS']:
                     used.add('media/' + item['icon'])
     page = text('index.html') + text('style.css') + text('app.js')
-    used |= set(re.findall(r'(?:media|img)/[\w./-]+\.(?:png|jpg|svg|mp4)', page))
+    used |= set(re.findall(r'(?:media|img)/[\w./-]+\.(?:png|jpg|webp|svg|mp4)', page))
     here = {path.relative_to(SITE).as_posix() for path in SITE.rglob('*') if path.suffix in ('.png', '.jpg', '.svg', '.mp4', '.webp')}
     assert not used - here, 'the page asks for pictures that are not there'
     readme = {f'img/{name}' for name in re.findall(r'site/img/([\w.-]+)', (ROOT / 'README.md').read_text(encoding='utf-8'))}
