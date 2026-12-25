@@ -181,6 +181,7 @@ function showBackground() {
   const [old, next] = videos[0].classList.contains("on") ? videos : [...videos].reverse();
   for (const video of videos) { video.oncanplay = null; video.classList.remove("on"); video.pause(); }
   old.removeAttribute("src"); old.load();
+  $("#pause").hidden = !(game in VIDEO);
   if (!(game in VIDEO) || paused) return;
   next.oncanplay = () => { next.oncanplay = null; next.classList.add("on"); if (seen) next.play().catch(() => {}); };
   next.src = `media/${game}/loop.mp4#t=.8`;   // every clip fades in from black

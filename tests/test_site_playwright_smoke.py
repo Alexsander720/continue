@@ -80,7 +80,7 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
                     address = f"http://127.0.0.1:{port}/"
                     heading = {"en": "Your games remember where you stopped", "uk": "Твої ігри пам'ятають, де ти зупинився",
                                "ru": "Твои игры помнят, где ты остановился"}
-                    place = {"en": "Svartalfheim", "uk": "Svartalfheim", "ru": "Свартальвхейм"}   # the game has no Ukrainian
+                    place = {"en": "Little China", "uk": "Малий Китай", "ru": "Маленький Китай"}
                     sideways = "() => document.documentElement.scrollWidth - document.documentElement.clientWidth"
                     for width, height in ((360, 800), (768, 1024), (1280, 800)):
                         page.set_viewport_size({"width": width, "height": height})
@@ -119,7 +119,7 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
                         self.assertEqual(page.locator("#playLabel").inner_text().casefold(), label.casefold())
                     covers = page.locator("#covers button")
                     self.assertEqual(covers.count(), page.evaluate("() => DEMO.length"))
-                    for index in (3, 4, 0):   # portraits, a long row of counters, a long description
+                    for index in (3, 4, 1):   # portraits, a long row of counters, a long description
                         covers.nth(index).click(timeout=3000)
                         page.wait_for_timeout(250)
                         self.assertEqual(page.locator("#gameName").inner_text(), covers.nth(index).get_attribute("aria-label"))
@@ -146,6 +146,8 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
                     self.assertFalse(page.locator("#card").is_visible())
                     page.locator('[data-view="card"]').click(timeout=3000)
                     self.assertTrue(page.locator("#card").is_visible())
+                    self.assertFalse(page.locator("#pause").is_visible(), "this game has a picture and no video")
+                    page.locator('.cover[data-game="2322010"]').click(timeout=3000)
                     page.locator("#pause").click(timeout=3000)
                     self.assertEqual(page.locator("#pause").get_attribute("aria-pressed"), "true")
                     page.locator("#expand").click(timeout=3000)

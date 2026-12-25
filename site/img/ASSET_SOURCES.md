@@ -20,15 +20,14 @@ The render belongs to Valve; the picture on its display is this project's.
 
 ## share-card.png and favicon.svg
 
-- `share-card.png`: 1200 x 630, for link previews: the demo of this website with the owner's save of God of War Ragnarök
-  on the Steam Deck render above. Made on 25 December 2026. `docs/img/social-preview-1280x640.png` is the same picture for
-  GitHub, `docs/img/decky-store-banner.png` (named in `plugin.json`) one with Until Dawn.
+- `share-card.png`: 1200 x 630, for link previews: the demo of this website with Cyberpunk 2077 on the Steam Deck render
+  above. Made on 26 December 2026. `docs/img/social-preview-1280x640.png` is the same picture for GitHub,
+  `docs/img/decky-store-banner.png` the same for `plugin.json`.
 - `favicon.svg`: original pixel question mark in the project's black and gold, 2026-10-07.
 
 ## README banners
 
-`docs/img/banner-<lang>.jpg`, 2560 x 880, made on 25 December 2026 from the same demo: God of War Ragnarök in English and
-Russian, Clair Obscur: Expedition 33 in Ukrainian.
+`docs/img/banner-<lang>.jpg`, 2560 x 880, made on 26 December 2026 from the same demo and the same game in three languages.
 
 ## Pictures of games
 

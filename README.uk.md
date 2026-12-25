@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/img/banner-uk.jpg" alt="Continue? Твої ігри пам'ятають, де ти зупинився. Сторінка Clair Obscur: Expedition 33 на Steam Deck" width="100%">
+<img src="docs/img/banner-uk.jpg" alt="Continue? Твої ігри пам'ятають, де ти зупинився. Сторінка Cyberpunk 2077 на Steam Deck" width="100%">
 
 [English](README.md) · **Українська** · [Русский](README.ru.md)
 
