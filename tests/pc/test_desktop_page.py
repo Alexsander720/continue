@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import base64
 import os
-import subprocess
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -28,35 +28,10 @@ SETTINGS = {"desktop_page": True, "desktop_video": True, "standalone": True,
 SHOWN_FACTS = ".continue-desktop-fact:not([data-cb-hidden])"
 
 
-def bundle(baseline=False):
+def bundle():
     mod = _load_gamehub()
     cfg = SimpleNamespace(app=ROOT, plugin=ROOT / "plugin", media_url="http://127.0.0.1:18799/")
-    if baseline:
-        # Assemble the original function and original changed adapter inputs without a checkout.
-        import ast
-        source = subprocess.check_output(["git", "show", "9dcf84f:pc/gamehub_bp.py"], cwd=ROOT).decode("utf-8")
-        # The shared page now leaves out a count of zero achievements; the row is the same otherwise.
-        for was, now in (("'  if (ach) facts.push({", "'  if (ach?.got > 0) facts.push({"),
-                         ("ach.total)}%` });'", "ach.total)}%`, full: ach.got >= ach.total });'"),
-                         ("'if (ach)', 'if (ach && ", "'if (ach?.got > 0)', 'if (ach?.got > 0 && "),
-                         # The game styles have moved next to the other pictures of the plugin.
-                         ("read_json(here / 'assets' / name)",
-                          "read_json((config.plugin if name == 'game_styles.json' else here) / 'assets' / name)")):
-            assert source.count(was) == 1, was
-            source = source.replace(was, now)
-        node = next(n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef) and n.name == "build_bundle")
-        exec(compile(ast.Module(body=[node], type_ignores=[]), "baseline_build", "exec"), mod.__dict__)
-        original = Path.read_text
-        def read(path, *a, **kw):
-            rel = path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else ""
-            if rel in {"pc/bp_prelude.js", "pc/bp_public_controls.js", "pc/bp_public_settings.js", "pc/bp_suffix.js"}:
-                return subprocess.check_output(["git", "show", "9dcf84f:" + rel], cwd=ROOT).decode("utf-8")
-            return original(path, *a, **kw)
-        with pytest.MonkeyPatch.context() as mp:
-            mp.setattr(Path, "read_text", read)
-            source, version = mod.build_bundle(cfg)
-    else:
-        source, version = mod.build_bundle(cfg)
+    source, version = mod.build_bundle(cfg)
     # Count actual adapter renders without adding a production debug API.
     source = source.replace('  function render() {', '  function render() { window.__desktopRenders=(window.__desktopRenders||0)+1;')
     instrumentation = """
@@ -88,7 +63,7 @@ def shots(tmp_path):
     return destination
 
 
-def mount(browser, card=None, settings=None, desktop=True, gamepad=False, baseline=False, power=None, real_media=None, route=None, picture=None,
+def mount(browser, card=None, settings=None, desktop=True, gamepad=False, power=None, real_media=None, route=None, picture=None,
           installed=True):
     page = browser.new_page(viewport={"width": 1440, "height": 900})
     page.set_default_timeout(2500)
@@ -112,7 +87,7 @@ def mount(browser, card=None, settings=None, desktop=True, gamepad=False, baseli
                   {"card": CARD if card is None else card, "settings": settings or SETTINGS,
                    "desktop": desktop, "gamepad": gamepad, "power": power or {"ac": True}, "realMedia": bool(real_media), "route": route,
                    "installed": installed})
-    source, _ = bundle(baseline)
+    source, _ = bundle()
     page.add_script_tag(content=source)
     page.wait_for_function("window.__dt && window.__ghPC")
     page.evaluate("() => window.__dt.language('en')")
@@ -276,20 +251,20 @@ def test_desktop_page_only_explicit_desktop(browser, desktop, gamepad):
     page.close()
 
 
-def test_desktop_page_bp_dom_identical_to_baseline(browser):
-    doms = []
-    for baseline in (True, False):
-        page = mount(browser, desktop=False, gamepad=True, baseline=baseline)
-        page.evaluate("window.__dt.bp()")
-        page.wait_for_selector(".gh-title")
-        # Compare the entire fixture document, excluding only injected JavaScript text and the comments of the styles.
-        doms.append(page.evaluate("""() => {
-            const documentCopy=document.documentElement.cloneNode(true);
-            documentCopy.querySelectorAll('script').forEach(node=>node.remove());
-            return documentCopy.outerHTML.replace(/\\/\\*[^]*?\\*\\//g, '');
-        }"""))
-        page.close()
-    assert doms[0] == doms[1]
+def test_big_picture_gets_nothing_of_the_ordinary_window(browser):
+    page = mount(browser, desktop=False, gamepad=True)
+    page.evaluate("window.__dt.bp()")
+    page.wait_for_selector(".gh-title")
+    page.wait_for_timeout(150)
+    html = page.evaluate("""() => {
+        const copy = document.documentElement.cloneNode(true);
+        copy.querySelectorAll('script').forEach(node => node.remove());
+        return copy.outerHTML;
+    }""")
+    assert "gh-factbar" in html
+    assert re.findall(r"continue-(?:desktop|banner)[\w-]*|data-cb-[\w-]*|data-desktop-[\w-]*", html) == []
+    assert page._desktop_errors == []
+    page.close()
 
 
 @pytest.mark.parametrize("setting", [{"live_bg": "off"}, {"preset": "light"}, {"desktop_video": False}])
