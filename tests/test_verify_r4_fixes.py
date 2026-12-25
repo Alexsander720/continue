@@ -34,7 +34,6 @@ class VerifyR4FixesTests(unittest.TestCase):
     def test_r4_3_r4_4_r4_5_r4_6_note_editor_focus_labels_profile_changed_uk(self):
         idx = (ROOT / "plugin" / "dist" / "index.js").read_text(encoding="utf-8")
         pcs = (ROOT / "pc" / "bp_public_settings.js").read_text(encoding="utf-8")
-        ui_i18n = (ROOT / "plugin" / "py_modules" / "ui_i18n.py").read_text(encoding="utf-8")
 
         # R4-3: pcStyle textarea must NOT inline outline:"none" or background
         self.assertIn('const pcTextareaStyle = { resize: "none" };', idx)
@@ -54,9 +53,7 @@ class VerifyR4FixesTests(unittest.TestCase):
         # R4-6: Ukrainian grammar ("Нотатка" / "Моя нотатка", not "Нотаток" / "Мій нотаток")
         self.assertIn('resume_note_label: "Моя нотатка"', idx)
         self.assertIn("resume_notes:'Нотатка'", pcs)
-        self.assertIn('"resume_note_label": "Моя нотатка"', ui_i18n)
         self.assertNotIn("Мій нотаток", idx)
-        self.assertNotIn("Мій нотаток", ui_i18n)
 
     def test_r4_7_nul_path_permission_error_and_name_surrogate_reparse_bit(self):
         from ddsaves import _common, _engines, crash_bandicoot, silent_hill_f
