@@ -101,7 +101,7 @@ const byHand = new Map();  // game: {field: on or off}, until the page is closed
 let level = "main";        // for all games
 function fields(card) {
   const names = new Map(), mine = byHand.get(game) || {};
-  for (const { id, label } of card.facts) names.set(id, [...names.get(id) || [], L(label).replace(/\s*[·:]\s*\d+\s*$/, "")]);
+  for (const { id, label } of card.facts) names.set(id, [...names.get(id) || [], L(label).replace(/\s*[·:]\s*\d+(\s*\/\s*\d+)?\s*$/, "")]);
   const saved = [...names.keys()].filter(id => id !== "achievements"), off = new Set(card.facts.filter(fact => fact.off).map(fact => fact.id));
   const usual = level === "all" ? saved : saved.filter(id => !off.has(id)).slice(0, level === "few" ? FEW : undefined);
   const lines = [["place", T("set.place"), card.title], ["objective", T("set.goal"), card.detail]].filter(([, , text]) => text);

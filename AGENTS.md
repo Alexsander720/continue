@@ -25,7 +25,10 @@ So a card answers, in this order:
 2. **What was I doing?** The current quest or goal, if the save has it. If it does not, leave it out. Never guess it from the chapter.
 3. **How far am I?** The few numbers that matter in this game, best as counters "done / total", each with its own icon. The card colours a finished counter by itself.
 
-Put the facts in the order of their importance: about three lines of them fit, and on a small screen the last ones leave first.
+Put the facts in the order of their importance. A card starts with the main ones only: on the Steam Deck they should take two lines, with one row of counters. Mark everything else `"extra": True`. It is not lost: the player finds each line in the settings with its value and switches it on, alone or all together.
+Every line has a switch of its own, so two lines of one game never carry the same name. One fact holds one group of counters.
+A story game without numbers has pictures instead: the things in the pocket and the achievements of the chapter, as in Sally Face and Fran Bow.
+
 Do not spoil the story. A thing that appears later gets its name on the card only after the player has met it.
 
 Leave out the same thing said twice, values that are equal in every save, internal names such as `CH_03_B`, and anything you could not prove.
@@ -63,7 +66,7 @@ def read(path_or_dir=None) -> dict:
         "objective": None,              # the current goal, only if the save names it
         "progress": {...},              # every field you decoded
         "facts": [                      # in the order of the card
-            {"id": "silver", "icon": "silver", "value": "387 502"},
+            {"id": "silver", "icon": "silver", "value": "387 502", "extra": True},   # off until the player wants it
             {"id": "favors", "groups": [{"kind": "fav", "label": "...", "people": [
                 {"key": "ravens", "name": "...", "done": 36, "total": 48, "value": "36/48"},
             ]}]},
@@ -76,6 +79,8 @@ def read(path_or_dir=None) -> dict:
 
 - Ids and keys are short English words that never change. The label of an ordinary fact is `facts.<slug>.<id>` in `i18n/<language>.json`: add English and the languages you know.
 - Names inside values (places, items, people) and names of counters come only from the tables that `tables.py` makes.
+- Read a save by its structure, not by its words: some games write names into it in the language of the player.
+- Take the folder of the save from Steam's own cloud rules (the `ufs` part of the game's entry in `appcache/appinfo`) and write it into `SOURCE.md`: a test compares the folders of all games with these rules. A folder from a forum post is often the one of another edition.
 - The reader has to work on Windows and on the Steam Deck. There a Windows game keeps its files in a Proton prefix, `steamapps/compatdata/<appid>/pfx/drive_c/users/steamuser/…`. Use the helpers in `plugin/py_modules/ddsaves/_common.py` (`proton_user`, `documents_dirs`, `steam_userdata`, `newest`, `num`) and never write a drive letter, a user name or a library path into the code.
 - Standard library only. Decky's Python also lacks `html.parser`, `http.server`, `socketserver` and `xml`; `tests/test_decky_stdlib_guard.py` stops them.
 
@@ -84,7 +89,7 @@ def read(path_or_dir=None) -> dict:
 1. **A field is a fact only if it changes between saves in the right direction.** Take at least two saves of one playthrough, better three to five. What should only grow must never go down. A value that is the same everywhere is unproven, however plausible it looks.
    When none of your saves can show the change, the code of the game can prove a field, if it can be read. Name the place in `stages.json`: `"proven_by_code": {"bishops": "SaveInfoCard draws a cross for every Dungeon1…4Completed"}`. A person checks such a field before it is merged.
    Saves of other players, of an older version of the game or without a run in progress go to `"cross_checks"` in the same file: the gate reads their cards too, but compares only the stages with each other.
-2. **Names only from the files of the game:** its language files, data tables and enums. Not from memory and not from a wiki. If the game has no such text, the card shows nothing.
+2. **Names only from the files of the game:** its language files, data tables and enums. Not from memory, not from a wiki and not from a fan translation or a mod that lies in the same folder. If the game has no such text, the card shows nothing.
 3. **No invented totals.** The 48 in "36 / 48" has to be in the data of the game.
 4. **Encrypted or only compressed?** Look at the first 200 KB. Below about 6 bits of entropy per byte the format is open; above about 7.8 it is compressed or encrypted. Try zlib, zstd, LZ4 and Oodle first. If it is encrypted, stop and report the game as `blocked`.
 

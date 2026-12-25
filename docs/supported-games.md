@@ -2,7 +2,7 @@
 
 **English** · [Українська](supported-games.uk.md) · [Русский](supported-games.ru.md)
 
-Continue? has its own save reader for 38 games. The table says what the card shows and on how many different real saves the reader was checked. The part before the semicolon is the headline of the card, the rest are the facts under it.
+Continue? has its own save reader for 38 games. The table says what the card shows and on how many different real saves the reader was checked. The part before the semicolon is the headline of the card, the rest are the facts under it. A card starts with the main ones, the others wait in the settings: choose **Everything** under **How much to show** or switch on single lines ([how](pc-first-start.md#game-card)).
 
 | Game | Steam AppID | What the card shows | Saves checked |
 |---|--:|---|--:|
@@ -22,7 +22,7 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 | Graveyard Keeper 2 | 4358690 | Day, graveyard and church quality, happiness of the town. By [@Guacam-Ole](https://github.com/Guacam-Ole) | 8 |
 | Hades | 1145360 | How the last escape attempt ended, or the region and chamber of the one that lasts; the closest prophecy with its count or the reward that waits; weapon and aspect, escapes, best time, Heat, Cerberus petted; prophecies, codex, keepsakes, companions, weapons, aspects, Mirror of Night and river denizens "x of y"; seven resources | 7 |
 | Hades II | 1145350 | How the last night or trial ended, or the region and location of the one that lasts; your newest Forget-Me-Not with what is still missing for it, else a prophecy; weapon and aspect, victories and best times on both routes, Fear, Frinos petted; prophecies, incantations, Arcana, Grasp, weapons, aspects, keepsakes, familiars, bonds, Book of Shadows, fish and Chaos Trials "x of y"; eight resources | 7 |
-| Hogwarts Legacy (PC only) | 990080 | Place, tracked quest and its task; level, house; Revelio pages, Merlin Trials, Ancient Magic Hotspots, platforms, balloons and astronomy tables "x of y"; off by default: enemies, beasts, conjurations, traits, wand handles, brooms and ingredients "x of y", gold, Wiggenweld potions | 11 |
+| Hogwarts Legacy (PC only) | 990080 | Place, tracked quest and its task; level, house; Revelio pages, Merlin Trials, Ancient Magic Hotspots, platforms, balloons and astronomy tables "x of y"; enemies, beasts, conjurations, traits, wand handles, brooms and ingredients "x of y", gold, Wiggenweld potions | 11 |
 | Hollow Knight | 367520 | Zone, the Steel Soul mode, where your Shade waits and with how much Geo; completion, masks, soul vessels, nail, Geo; Dreamers, bosses, warrior dreams, charms, grubs, journal, Colosseum, Pantheons, abilities, spells, nail arts and Essence "x of y" | 20 |
 | Horizon Forbidden West | 2420110 | Quest; Aloy's level, time in this save | 14 |
 | Inscryption | 1092790 | Region of a Kaycee's Mod run or the mode itself, challenge level; conquered challenges and starter decks, wins, highest damage in one turn, during a run also deck, teeth and lives | 22 |
@@ -43,7 +43,7 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 | The Last of Us Part II Remastered | 2531310 | Chapter; finds, time in this save | 1 |
 | UNCHARTED: Legacy of Thieves Collection | 1659420 | Chapter; completion, treasures, time in this save | 11 |
 | UNDERTALE | 391540 | Place; LV, G, weapon, armour, kills, the things you carry, HP, time in this save | 21 |
-| Until Dawn | 2172010 | Episode; who is alive, with portraits, clues, totems and butterfly effects "x of y"; off by default: clues by their three lines and totems by kind | 16 |
+| Until Dawn | 2172010 | Episode; who is alive, with portraits, clues, totems and butterfly effects "x of y"; clues by their three lines and totems by kind | 16 |
 
 ## Good to know
 

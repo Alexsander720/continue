@@ -74,6 +74,8 @@ A fact in a JSON, GVAS or MessagePack save can count entries instead of showing 
 - `{"id": "chapters", "label": "Chapters finished", "path": "chapters", "count": {"field": "state", "is": "Finished"}}`
 - `{"id": "side_stories", "label": "Side stories", "path": "$", "count": {"key_prefix": "SideContent.Complete.", "is": "true"}}`
 
+A card starts with the main things only. Give a fact `"extra": true` if the card says enough without it: the line is then off until the player switches it on or chooses **Everything**.
+
 Labels, mapped values, prefixes and suffixes accept either a string or a language dictionary with required `en` fallback and optional `ru`, `uk`, `de`, `es`, `pt-br`, `zh-cn` entries. Each text is limited to 512 characters. The current Continue? language is selected automatically.
 
 `format: "regex"` uses `pattern` instead of extraction `path`, for example `"level\\s*=\\s*(\\d+)"`. It returns capture group 1. Patterns are limited to 128 characters, and UTF-8 input to 256 KiB. The supported subset is concatenation of literals, `.`, character classes, `\d`, `\s`, `\w` (and their uppercase inverses), escaped punctuation, `\n`/`\t`/`\r`/`\f`, anchors `^`/`$`, and `*`/`+`/`?` on single-character atoms. Exactly one non-nested capture is required. Alternation, counted repetition, quantified groups, lookaround, backreferences and lazy/possessive modifiers are rejected. Matching uses a bounded finite-state engine, never Python's backtracking matcher for a full pattern, and selects the leftmost longest match. Anchors refer to the whole file.

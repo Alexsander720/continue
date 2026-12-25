@@ -27,12 +27,14 @@ A change applies at once. **B** or **Esc** closes the settings.
 
 **All games** is the rule for the whole library. **This game** changes only the game whose page is open.
 
-- **Compact**, **Story focus** and **Completionist** are three ready sets for one game.
-- Below them every field has a switch and two arrows: hide it, or move it up or down. Fields from the save are listed under **Details in this save**.
+- **How much to show** has three levels. **Brief** leaves three facts. **Essentials** is what a card starts with: where you are and how far you got. **Everything** shows all the save has.
+- Below the levels, under **Details in this save**, every line of the card has a switch and two arrows: turn it on or off, move it up or down. What is off is listed too, with its value, so you can see what you would get.
 - **Add your own field** puts a line of your own on the card, up to 8 for a game.
 - **Use global settings** puts everything back. The fields you wrote yourself stay.
 
-On the page of a game in Big Picture there is also a button with sliders. It is the short way: a list of the lines on this card, each with a switch. It changes this game only, and only in Big Picture.
+![The settings of the God of War Ragnarök card: the three levels, then a switch and two arrows for every line](img/card-switches-en.png)
+
+On the page of a game in Big Picture there is also a button with sliders. It is the short way: the three levels and a switch for every line. The levels and the lines from the save change everywhere, the other lines only in Big Picture.
 
 The save of the game is never changed.
 

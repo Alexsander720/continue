@@ -27,7 +27,7 @@ The script downloads the ZIP from the latest release, compares its SHA-256 and p
 
 ## Settings
 
-Press `…` and open **Continue** in Decky. When the page of a game is open, **Customize card fields** at the top changes the card of that very game: hide a field, move it, add your own.
+Press `…` and open **Continue** in Decky. When the page of a game is open, **Customize card fields** at the top changes the card of that very game. **How much to show** offers **Brief**, **Essentials** or **Everything**, once for all games and once for this one. Below it every line has a switch and two arrows, and you can add lines of your own.
 
 | Setting | What it does |
 |---|---|

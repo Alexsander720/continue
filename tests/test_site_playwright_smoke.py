@@ -124,6 +124,24 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
                         page.wait_for_timeout(250)
                         self.assertEqual(page.locator("#gameName").inner_text(), covers.nth(index).get_attribute("aria-label"))
                         self.assertGreaterEqual(page.evaluate(apart), 0, "the facts stand in the text")
+                    # Three levels for all games, and a switch for every line of this one
+                    page.goto(f"{address}?lang=en&game=1145350", wait_until="networkidle")
+                    lines = page.locator("#switches button")
+                    on = page.locator('#switches button[aria-pressed="true"]')
+                    seen = []
+                    for level in ("few", "main", "all"):
+                        page.locator(f'[data-level="{level}"]').click(timeout=3000)
+                        page.wait_for_timeout(250)
+                        self.assertEqual(page.locator('[data-level][aria-pressed="true"]').get_attribute("data-level"), level)
+                        seen.append((on.count(), page.locator("#facts > *").count()))
+                    self.assertTrue(seen[0][0] < seen[1][0] < seen[2][0] == lines.count(), seen)
+                    self.assertTrue(seen[0][1] < seen[1][1] < seen[2][1], seen)
+                    for _ in range(2):   # off and on again
+                        before = (on.count(), page.locator("#facts > *").count())
+                        lines.last.click(timeout=3000)
+                        page.wait_for_timeout(250)
+                        self.assertEqual(abs(on.count() - before[0]), 1)
+                        self.assertNotEqual(page.locator("#facts > *").count(), before[1])
                     page.locator('[data-view="stock"]').click(timeout=3000)
                     self.assertFalse(page.locator("#card").is_visible())
                     page.locator('[data-view="card"]').click(timeout=3000)

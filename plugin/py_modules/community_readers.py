@@ -336,7 +336,7 @@ def _schema(spec):
     for field, fact in [(spec.get('place'), False), (spec.get('objective'), False)] + [(f, True) for f in facts]:
         if field is None and not fact:
             continue
-        allowed = {'path', 'pattern', 'map', 'prefix', 'suffix'} | ({'id', 'label', 'count'} if fact else set())
+        allowed = {'path', 'pattern', 'map', 'prefix', 'suffix'} | ({'id', 'label', 'count', 'extra'} if fact else set())
         if not isinstance(field, dict) or set(field) - allowed:
             raise ValueError('invalid field')
         if fact:
@@ -345,6 +345,8 @@ def _schema(spec):
                 raise ValueError('invalid fact id')
             ids.add(ident)
             _text(field.get('label'))
+            if type(field.get('extra', False)) is not bool:
+                raise ValueError('invalid extra')
         for key in ('prefix', 'suffix'):
             _text(field.get(key, ''))
         mapping = field.get('map', {})
@@ -823,7 +825,7 @@ def _card(spec, content, source, observed):
     for field in spec.get('facts', []):
         result = value(field)
         if result is not None:
-            facts.append({'id': field['id'], 'label': _text(field['label']), 'value': result})
+            facts.append({'id': field['id'], 'label': _text(field['label']), 'value': result, **({'extra': True} if field.get('extra') else {})})
     place, objective = value(spec.get('place')), value(spec.get('objective'))
     if not facts and not place and not objective:
         return None

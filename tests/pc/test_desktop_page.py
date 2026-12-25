@@ -786,6 +786,36 @@ def test_found_and_missing_things_need_no_numbers(browser):
     bp.close()
 
 
+def test_achievements_of_the_chapter_are_pictures_of_steam(browser):
+    """An unlocked one is bright, a locked one grey with a lock, and the name of a hidden locked one stays hidden."""
+    people = [{"key": key, "ach_key": key, "name": "", "icon": None} for key in ("DONE", "OPEN", "SECRET", "GONE")]
+    card = {**CARD, "media": {}, "facts": [{"id": "left", "groups": [{"kind": "ach", "label": "Left in the episode", "people": people}]}]}
+    rows = [{"strID": key, "strName": name, "strImage": f"https://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps/2124490/{key}_save.png",
+             "bAchieved": done, "bHidden": hidden} for key, name, done, hidden in
+            (("DONE", "First steps", True, True), ("OPEN", "Collector", False, False), ("SECRET", "The end of the story", False, True))]
+    answer = "rows => { window.SteamClient.Apps = {GetMyAchievementsForApp: async () => ({result: 1, data: {rgAchievements: rows}})}; }"
+
+    page = mount(browser, card, picture=PICTURE)
+    page.evaluate(answer, rows)
+    page.wait_for_selector(".continue-desktop-ic.is-achievement img", timeout=9000)
+    cells = page.locator(".continue-desktop-ic.is-achievement")
+    assert cells.evaluate_all("all => all.map(e => [!!e.querySelector('img'), e.classList.contains('is-locked')])")[:3] == [
+        [True, False], [True, True], [True, True]]
+    said = cells.evaluate_all("all => all.map(e => (e.getAttribute('aria-label') || '') + (e.title || '') + e.textContent)")
+    assert "First steps" in said[0] and "Collector" in said[1] and "story" not in "".join(said)
+    page.close()
+
+    bp = mount(browser, card, desktop=False, gamepad=True, picture=PICTURE)
+    bp.evaluate(answer, rows)
+    bp.evaluate("window.__dt.bp()")
+    bp.wait_for_selector(".gh-ic img", timeout=9000)
+    look = bp.locator(".gh-ic").evaluate_all("""all => all.map(e => [e.className, e.title, e.querySelector('img')?.className ?? null,
+        getComputedStyle(e, '::after').content !== 'none'])""")
+    assert look == [["gh-ic gh-ic-got", "First steps", "", False], ["gh-ic", "Collector", "gh-ic-steam-gray", True],
+                    ["gh-ic", "", "gh-ic-steam-gray", True], ["gh-ic", "", None, True]]
+    bp.close()
+
+
 def test_a_finished_counter_stands_out_on_both_pages(browser):
     facts = [{'id': 'totems', 'icon': 'flag', 'label': 'Totems', 'value': '29 / 36'},
              {'id': 'butterflies', 'icon': 'leaf', 'label': 'Butterfly effects', 'value': '22 / 22', 'full': True}]

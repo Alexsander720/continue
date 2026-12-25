@@ -20,7 +20,7 @@ The first release after 0.1.7. What was prepared as 0.2.0 is part of it.
 - **Every game has a card.** Without a save reader it shows the latest achievement and the next one with its progress, the last screenshot or recording and what the buttons of the controller do.
 - **Every supported game has a look of its own**: a line beside the card (four card suits, a sunflower, a prison chain, a katana, a witch's staff), an accent colour, and icons after the pictures of the game. Games with pixel art or a bright drawing style have coloured icons, realistic ones white silhouettes.
 - **A picture from the save.** Fran Bow and Cyberpunk 2077 store a screenshot next to every save, and the card shows it.
-- **You decide what is on it.** By default a card shows only what matters now; Brief, Essentials or Everything changes how much, for all games or for one. Every line also has its own switch and place, on the card in Big Picture, on the banner of the ordinary Steam window and in the settings, and you can add up to eight lines of your own.
+- **You decide what is on it.** By default a card shows only what matters now; Brief, Essentials or Everything changes how much, for all games or for one. Every line also has its own switch and place, on the card in Big Picture, on the banner of the ordinary Steam window and in the settings, where a line that is off still shows what it holds. You can add up to eight lines of your own.
 - The background is the game's clean library art in double resolution instead of the small store header with the title painted in. Artwork you set yourself in Steam stays.
 - The time to finish the story stands next to Play, together with how far you are: "~11.4 / 18 h (63%)".
 

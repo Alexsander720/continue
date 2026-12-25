@@ -136,6 +136,41 @@ class CardLayoutTests(unittest.TestCase):
                          [('Condition, In your pocket', ''), ('Left in the episode', ''), ('Silver', '0'), ('Gold', ''), ('Alive', '8 / 8'), ('Cast', '')])
         self.assertEqual([r['id'] for r in rows if r['people']], ['alive_count', 'cast'])
 
+    def test_the_settings_say_what_a_panel_holds(self):
+        def inside(*groups, **fact):
+            rows = cl.apply_card_layout({'facts': [{'id': 'a', 'groups': list(groups), **fact}]}, 1, self.root)['available_facts']
+            return rows[0].get('inside')
+        cell = lambda name, done, value='': {'name': name, 'done': done, 'total': 1, 'value': value}
+        self.assertEqual(inside({'kind': 'fav', 'label': 'Finds', 'people': [cell('Ravens', 41, '41/48'), cell('Lore', 0, '0/80')]}),
+                         'Ravens 41/48 \u00b7 Lore 0/80')
+        self.assertEqual(inside({'kind': 'fav', 'label': 'Hats \u00b7 2/9', 'people': [cell('Rain hat', 1), cell('Tin can', 1)]}), 'Rain hat \u00b7 Tin can')
+        self.assertEqual(inside({'kind': 'fav', 'label': 'Level', 'people': [cell('Crystal', 1), cell('Gem', 0)]}), '1 / 2', 'a missing thing is not named')
+        self.assertEqual(inside({'kind': 'items', 'label': 'Pocket', 'people': [{'name': 'key'}, {'name': 'coin', 'value': '\u00d72'}]}), 'key \u00b7 coin \u00d72')
+        self.assertEqual(inside({'kind': 'ach', 'label': 'Left', 'people': [{'ach_key': 'x', 'name': 'Secret'}] * 3}), '3', 'hidden achievements keep their names')
+        long = inside({'kind': 'fav', 'label': 'Many', 'people': [cell('A long name of a thing', n, str(n)) for n in range(1, 40)]})
+        self.assertTrue(long.endswith(' \u2026') and len(long) <= 162, long)
+        for broken in ({'people': None}, {'people': ['x', None]}, {}, None, {'kind': 'fav', 'people': []}):
+            self.assertIsNone(inside(broken))
+        self.assertIsNone(inside({'kind': 'fav', 'label': 'B', 'people': [cell('A', 1, '1')]}, value='5'), 'a value speaks for itself')
+
+    def test_every_extra_line_of_a_reader_exists(self):
+        """A misspelt id in `extra` would leave the line on the card for everybody."""
+        import ast
+        seen = 0
+        for path in sorted((ROOT / 'plugin/py_modules/ddsaves').glob('*.py')):
+            source = path.read_text(encoding='utf-8')
+            if path.name.startswith('_') or 'extra=' not in source:
+                continue
+            tree = ast.parse(source)
+            named = {node.targets[0].id: node.value for node in tree.body if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)}
+            for call in (node for node in ast.walk(tree) if isinstance(node, ast.Call)):
+                for word in (w for w in call.keywords if w.arg == 'extra'):
+                    value = named.get(word.value.id, word.value) if isinstance(word.value, ast.Name) else word.value
+                    for ident in (n.value for n in ast.walk(value) if isinstance(n, ast.Constant) and isinstance(n.value, str)):
+                        seen += 1
+                        self.assertGreaterEqual(len(re.findall(rf"""['"]{re.escape(ident)}['"]""", source)), 2, (path.name, ident))
+        self.assertGreater(seen, 30)
+
     def test_play_time_of_every_reader_can_be_dropped(self):
         """Each reader names the clock of the save in its own way; the switches must know all of them."""
         import ddsaves._common as common

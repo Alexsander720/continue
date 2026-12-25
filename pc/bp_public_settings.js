@@ -287,7 +287,7 @@ function PcGameCard({appid, name, prefs, run, toggle, choices, button:B}) {
   };
   const line=key=>toggle(psText('card_layout_'+key),on(key),v=>setLine(key,v));
   const field=(f,i)=>h(React.Fragment,{key:f.id},h('div',{className:'cps-row'},
-    h('div',{className:'cps-label'},f.label,f.value?h('small',null,f.value):null),
+    h('div',{className:'cps-label'},f.label,f.value||f.inside?h('small',null,f.value||f.inside):null),
     h(DFL.Focusable,{className:'cps-line','flow-children':'row'},
       B(psText(factOn(f)?'on':'off'),()=>setFact(f,!factOn(f)),{selected:factOn(f),label:f.label+': '+psText(factOn(f)?'on':'off')}),
       B('\u2191',()=>change('move',f.id,-1),{disabled:i===0,label:f.label+': '+psText('card_layout_up')}),

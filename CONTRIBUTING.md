@@ -28,6 +28,7 @@ Interface text lives in `I18N` in `plugin/dist/index.js`, in `plugin/py_modules/
 - **Python standard library only.** Decky's Python also lacks `html.parser`, `http.server`, `socketserver` and `xml`; a test stops them.
 - **Saves are read, never written.** No starting games, no restarting Steam, no getting around encryption or DRM.
 - **Nothing unproven on the card.** A field has to change the right way between at least two saves of one playthrough. Names and totals come from the game's own files, not from memory or a wiki. A game that has no translation keeps its English names.
+- **A card starts with the main things.** Everything the card says enough without is marked `extra` in the reader, and every line has a switch with a name of its own.
 - **New network requests** need a reason in [SECURITY.md](docs/SECURITY.md) and a switch that is off by default.
 - **Nothing private in Git:** no saves, account numbers, user names or personal paths, also not in screenshots.
 - AI coding agents are welcome. A person checks the evidence.

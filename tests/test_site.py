@@ -92,6 +92,23 @@ def test_the_card_says_what_the_plugin_says(data):
         assert data['STR'][language]['card.kicker'] == ui_i18n.I18N[language]['where_left_off']
 
 
+def test_the_levels_are_called_as_in_the_settings(data):
+    script = (ROOT / 'plugin/dist/index.js').read_text(encoding='utf-8')
+    for language in LANGUAGES:
+        row = re.search(rf'Object\.assign\(I18N\["{language}"\], (\{{"card_layout_title".*?\}})\);', script)
+        names = json.loads(row[1])
+        for level in ('few', 'main', 'all'):
+            assert data['STR'][language][f'set.{level}'] == names[f'card_details_{level}'], (language, level)
+
+
+def test_a_card_starts_with_the_main_things(data):
+    """The cards were overloaded once. What a card shows of its own accord stays short, the rest is a switch away."""
+    for appid, card in data['CARDS'].items():
+        shown = {fact['id'] for fact in card['facts'] if not fact.get('off')}
+        assert 1 <= len(shown) <= 6, (appid, sorted(shown))
+        assert shown <= {fact['id'] for fact in card['facts']}
+
+
 def test_the_demo_has_a_card_for_every_game(data):
     assert len(data['DEMO']) == len(set(data['DEMO'])) and set(data['DEMO']) == set(data['CARDS'])
     assert set(data['VIDEO']) <= set(data['DEMO']) <= {game['id'] for game in data['CATALOG']}

@@ -208,10 +208,32 @@ def fact_label(fact):
     names = []
     for group in fact.get("groups") or []:
         name = group.get("label") if isinstance(group, dict) else None
-        name = re.sub(r"\s*[\u00b7:]\s*\d+\s*$", "", name).strip() if isinstance(name, str) else ""   # "In your pocket \u00b7 2"
+        name = re.sub(r"\s*[\u00b7:]\s*\d+(\s*/\s*\d+)?\s*$", "", name).strip() if isinstance(name, str) else ""   # "In your pocket \u00b7 2"
         if name and name not in names:
             names.append(name)
     return ", ".join(names)
+
+
+def _inside(fact, limit=160):
+    """What a panel of several things holds, in one line for the settings: its heading alone does not say what you switch on."""
+    parts = []
+    for group in fact.get("groups") or []:
+        cells = group.get("people") if isinstance(group, dict) else None
+        cells = [cell for cell in cells if isinstance(cell, dict)] if isinstance(cells, list) else []
+        if not cells:
+            continue
+        if group.get("kind") == "ach":   # which of them are unlocked, Steam says later, in the page itself
+            parts.append(str(len(cells)))
+        elif group.get("kind") == "fav" and not all(cell.get("value") or cell.get("done") for cell in cells):
+            parts.append(f"{sum(bool(cell.get('done')) for cell in cells)} / {len(cells)}")   # pictures, some still missing
+        else:
+            parts += [" ".join(str(cell[key]) for key in ("name", "value") if cell.get(key)) for cell in cells]
+    line = ""
+    for part in filter(None, parts):
+        if line and len(line) + len(part) + 3 > limit:
+            return line + " \u2026"
+        line += (" \u00b7 " if line else "") + part
+    return line[:limit]
 
 
 def _by_default(facts, details):
@@ -275,6 +297,9 @@ def apply_card_layout(card, appid, data_dir, settings=None):
             label, value = (value, "") if value else (ident, "")
         people = ident in CHARACTER_FACT_IDS or fact.get("has_characters") is True or bool(fact.get("characters") or fact.get("people"))
         available.append({"id": ident, "label": label, "value": value, "hidden": off, "custom": bool(fact.get("custom")), "people": people})
+        inside = "" if value else _inside(fact)
+        if inside:
+            available[-1]["inside"] = inside
         if not off:
             facts.append(fact)
     rank = {ident: i for i, ident in enumerate(layout["fact_order"])}

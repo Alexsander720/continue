@@ -26,7 +26,9 @@ It runs on **Steam Deck** as a Decky plugin and on **Windows** in Big Picture an
 - **Says what changed since last time:** "Last session: +1 h 25 min · +2 achievements · Greenpath → City of Tears".
 - **Helps with the rest of the library.** Other games show your latest achievement and the next one, the last screenshot and what the controller buttons do. The time to finish the story stands next to Play.
 - **Fills the page with the game.** The background is the trailer from Steam, your own Steam recording, a YouTube video if you allow it, or plain artwork. Theme music is optional.
-- **Shows only what you want.** Every field can be hidden or moved, separately for each game.
+- **Shows only what you want.** A card starts with the main things. Choose **Brief**, **Essentials** or **Everything** for all games or for one, and switch any line on or off.
+
+<img src="docs/img/card-levels-en.jpg" alt="Hades II at the three levels: Brief, Essentials and Everything" width="100%">
 
 <img src="docs/img/before-after-steam.png" alt="The Until Dawn page in Steam Big Picture without Continue? and with it" width="100%">
 

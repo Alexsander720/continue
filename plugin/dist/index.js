@@ -5134,6 +5134,7 @@ function CardLayoutEditor({appid, name='', settings={}, update, text=t, heading=
   const small=(title,fn,disabled=false,style=null,label=null)=>rowButton(title,fn,busy||disabled,style,label);
   // The arrows sit beside the switch; without Steam's plain button they fall back to their own line.
   const beside=!!DFL.DialogButton, arrow={flex:'0 0 34px',padding:'8px 0'};
+  const twoLines={display:'-webkit-box',WebkitBoxOrient:'vertical',WebkitLineClamp:2,overflow:'hidden'};
   const levels=['few','main','all'].map(k=>({data:k,label:text('card_details_'+k)}));
   const input=(title,current,onChange,maxLength)=>h(DFL.TextField||'input',{label:title,'aria-label':title,placeholder:title,value:current,maxLength,disabled:busy,onChange:e=>onChange(typeof e==='string'?e:e?.target?.value||'')});
   return h('div',null,heading?h('h3',null,text('card_layout_title')):null,
@@ -5142,7 +5143,7 @@ function CardLayoutEditor({appid, name='', settings={}, update, text=t, heading=
       facts.some(f=>!f.custom)?h(DFL.DropdownItem,{label:text('card_details_game'),selectedOption:layout.details||'same',disabled:busy,
         rgOptions:[{data:'same',label:text('card_details_same')},...levels],onChange:o=>change('details',null,o.data==='same'?null:o.data)}):null,
       ...facts.map((fact,index)=>{
-        const toggle=h(DFL.ToggleField,{label:fact.value?fact.label+': '+fact.value:fact.label,checked:!fact.hidden,disabled:busy,onChange:v=>change('toggle',fact.id,v)});
+        const toggle=h(DFL.ToggleField,{label:fact.value?fact.label+': '+fact.value:fact.label,description:fact.inside?h('div',{style:twoLines},fact.inside):undefined,checked:!fact.hidden,disabled:busy,onChange:v=>change('toggle',fact.id,v)});
         const arrows=[small('\u2191',()=>change('move',fact.id,-1),index===0,arrow,'\u2191 '+text('card_layout_up')),
           small('\u2193',()=>change('move',fact.id,1),index===facts.length-1,arrow,'\u2193 '+text('card_layout_down'))];
         return beside
