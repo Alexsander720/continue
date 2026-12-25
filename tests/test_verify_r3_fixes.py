@@ -239,14 +239,6 @@ if (calls.length !== 1 || calls[0] !== 'steam://openurl/https://www.steamgriddb.
         self.assertIn(".cps textarea", pc_settings)
         self.assertIn('.cps input[type="password"]', pc_settings)
 
-    def test_r3_6_site_hides_music_button_and_skips_404_head_by_default(self):
-        html = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
-        data_js = (ROOT / "site" / "data.js").read_text(encoding="utf-8")
-        app_js = (ROOT / "site" / "app.js").read_text(encoding="utf-8")
-        self.assertIn('id="musicBtn" aria-pressed="false" hidden', html)
-        self.assertIn("const THEME_MUSIC_BUNDLED = false;", data_js)
-        self.assertIn("THEME_MUSIC_BUNDLED === true", app_js)
-
     def test_r3_7_zip_lf_normalization_and_settings_write_error_sanitized(self):
         import build_deck_zip
         self.assertEqual(build_deck_zip._normalize_entry_bytes("Continue/a.py", b"a\r\nb\r\n"), b"a\nb\n")

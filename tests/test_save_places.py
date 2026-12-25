@@ -99,7 +99,9 @@ class Places(Device):
         lost = []
         for slug, places in PLACES.items():
             for place in places:
-                for windows in ((True, False) if place.split(":")[0] in WINDOWS else (False,)):
+                # God of War asks the registry of Windows for the folder, so its Windows half runs on Windows only.
+                both = place.split(":")[0] in WINDOWS and (os.name == "nt" or slug != "god_of_war_ragnarok")
+                for windows in ((True, False) if both else (False,)):
                     if not self.check(slug, place, windows):
                         lost.append((slug, place, "Windows" if windows else "Steam Deck"))
         self.assertEqual(lost, [])
