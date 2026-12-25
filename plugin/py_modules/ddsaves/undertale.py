@@ -1,21 +1,17 @@
-"""Undertale (391540): genuine file0/file9, source-generated EN names.
+"""UNDERTALE (391540): the save point, LV, gold, what is worn and carried, kills.
 
-Line 4 is maxen, not current HP. The save contains maxhp; loading restores hp=maxhp.
-Route/chapter/objective remain absent; a zero kill count does not prove an ending.
+Source: file0, the save the game writes at a save point; file9 is its copy for the last fight and counts only without file0.
+Both are 549 lines in the order of the script gml_Script_scr_save. Line 4 is written from maxen, so the save never says how much
+HP is left: loading a game sets it to the maximum. The names of the rooms and the things come from data.win. The game has no other
+language than English and Japanese. Nothing in the file proves an ending, and no kills yet do not promise one either.
 """
-from __future__ import annotations
-
-import sys
-sys.dont_write_bytecode = True
-import json
+from collections import Counter
 import math
 import os
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-if __package__ != 'ddsaves':
-    sys.path.insert(0, str(HERE.parent))
-from ddsaves._common import localize, deck_home, dur, empty, fact, finish, newest, num, proton_user, read_text
+from ddsaves._card import Facts, dur, empty, finish
+from ddsaves._common import deck_home, is_unsafe_path, listing, newest, num, proton_user, read_text, table, ui
 
 APPID = 391540
 NATIVE_DIRS = (
@@ -24,107 +20,69 @@ NATIVE_DIRS = (
     ".config/UNDERTALE_linux_steamver",
     ".local/share/UNDERTALE",
 )
-T = json.loads((HERE/'data/undertale.json').read_text(encoding='utf-8'))
-# The game has no Russian. The names of the rooms with save points come from the Russian fan translation; the file
-# they were taken from is named in the table.
-_RU_PATH = HERE / 'data/undertale_rooms_ru.json'
-RU_ROOMS = json.loads(_RU_PATH.read_text(encoding='utf-8'))['data']['rooms'] if _RU_PATH.is_file() else {}
+SAVES = ("file0", "file9")
+CARRIED = [f"item{slot}" for slot in range(8)]
+LINES = ["name", "lv", "max_hp", "max_en", "attack", "weapon_strength", "defense", "armor_defense", "sp", "exp", "gold", "kills",
+         *(field for slot in range(8) for field in (f"item{slot}", f"phone{slot}")), "weapon", "armor",
+         *(f"flag{flag}" for flag in range(512)), "plot", "menu0", "menu1", "menu2", "song", "room", "frames"]
+FRAMES_PER_SECOND = 30
+
 
 def default_dirs():
-    dirs = []
-    if os.environ.get('LOCALAPPDATA'):
-        dirs.append(Path(os.environ['LOCALAPPDATA'])/'UNDERTALE')
-    elif os.environ.get('USERPROFILE'):
-        dirs.append(Path(os.environ['USERPROFILE'])/'AppData/Local/UNDERTALE')
-    dirs.extend(p/'AppData/Local/UNDERTALE' for p in proton_user(APPID))
-    dirs.extend(deck_home() / sub for sub in NATIVE_DIRS)
-    return dirs
+    roots = [Path(os.environ["LOCALAPPDATA"])] if os.environ.get("LOCALAPPDATA") else []
+    roots += [user / "AppData/Local" for user in proton_user(APPID)]
+    return [root / "UNDERTALE" for root in roots] + [deck_home() / folder for folder in NATIVE_DIRS]
+
 
 def find(path_or_dir=None):
-    if path_or_dir is not None:
-        p = Path(path_or_dir)
-        if p.is_file():
-            if p.name in ('file0', 'file9'):
-                return p
-            if p.name.lower() == 'undertale.ini':
-                return find(p.parent)
+    if path_or_dir is None:
+        found = [[folder / name for folder in default_dirs()] for name in SAVES]
+    else:
+        path = Path(path_or_dir)
+        if is_unsafe_path(path):
             return None
-        if not p.is_dir():
-            return None
-        return (newest(p.glob('file0')) or newest(p.rglob('file0'))
-                or newest(p.glob('file9')) or newest(p.rglob('file9')))
-    dirs = [d for d in default_dirs() if d.is_dir()]
-    file0 = newest(p for directory in dirs for p in directory.glob('file0'))
-    if file0:
-        return file0
-    return newest(p for directory in dirs for p in directory.glob('file9'))
+        if path.is_file():
+            return path if path.name in SAVES else None
+        found = [path.rglob(name) for name in SAVES] if path.is_dir() else []
+    return next((save for paths in found if (save := newest(paths))), None)
+
+
+def _card(lines, path):
+    if len(lines) != len(LINES):
+        raise ValueError(f"{len(lines)} lines instead of {len(LINES)}")
+    save = {field: float(line) for field, line in zip(LINES[1:], lines[1:])}
+    if not all(map(math.isfinite, save.values())):
+        raise ValueError("a value that is not a number")
+    whole = ["lv", "max_hp", "exp", "gold", "kills", "weapon", "armor", "room", *CARRIED]
+    if not all(save[field].is_integer() for field in whole):
+        raise ValueError("a part of a whole thing")
+    save.update({field: int(save[field]) for field in whole})
+    names, facts = table("undertale"), Facts()
+    place = names["rooms"].get(str(save["room"]))
+    carried = [thing for slot in CARRIED if (thing := names["items"].get(str(save[slot])))]
+    progress = {**{field: save[field] for field in whole[:8]}, "items": carried, "play_seconds": save["frames"] / FRAMES_PER_SECOND}
+    facts.sfact("lv", "level", None, num(save["lv"]))
+    facts.sfact("max_hp", "heart", None, num(save["max_hp"]))
+    facts.sfact("g", "coins", None, num(save["gold"]), source="gold")
+    for field, icon, source in (("weapons", "sword", "weapon"), ("armor", "shield", "armor")):
+        if worn := names["items"].get(str(save[source])):
+            facts.sfact(field, icon, None, worn, source=source)
+    if carried:
+        facts.sfact("items", "bag", ui("in_pocket", n=len(carried)), listing(name if count == 1 else f"{name} ×{count}" for name, count in Counter(carried).items()))
+    if save["kills"]:
+        facts.sfact("kills", "skull", None, num(save["kills"]))
+    if progress["play_seconds"] >= 60:
+        facts.sfact("save_time", "clock", None, dur(progress["play_seconds"]), source="play_seconds")
+    return finish({"place": place, "chapter": None, "objective": None, "progress": progress, "facts": facts.items,
+                   "fact_sources": facts.sources, "unproven": [], "proven": (["place"] if place else []) + list(progress)}, path,
+                  extra=("max_hp", "items", "save_time"))
+
 
 def read(path_or_dir=None):
-    RU_ROOMS = localize(globals()["RU_ROOMS"])
-    T = localize(globals()["T"])
     path = find(path_or_dir)
-    if path is None:
-        return empty('Undertale file0/file9 not found; the INI file does not replace the save')
+    if path is None or not path.is_file():
+        return empty("undertale: no save found")
     try:
-        lines = read_text(path, encoding='utf-8-sig').splitlines()
-        if len(lines) != len(T['save_schema']):
-            return empty(f'Unknown Undertale format: {len(lines)} lines instead of {len(T["save_schema"])}')
-        raw = {field: (lines[i].strip() if i == 0 else float(lines[i].strip()))
-               for i, field in enumerate(T['save_schema'])}
-        if any(not math.isfinite(value) for value in raw.values() if isinstance(value, float)):
-            return empty('Undertale: values that are not finite numbers')
-    except (OSError, UnicodeError, ValueError) as exc:
-        return empty(f'Undertale save could not be read: {type(exc).__name__ if isinstance(exc, OSError) else exc}')
-    integer_fields = ('lv', 'maxhp', 'maxen', 'xp', 'gold', 'kills', 'weapon', 'armor', 'currentroom')
-    if any(not raw[field].is_integer() for field in integer_fields):
-        return empty('Undertale: a fraction in a whole-number field')
-    ints = {key: int(raw[key]) for key in integer_fields}
-    room_id = ints['currentroom']
-    room = T['rooms'].get(str(room_id))
-    weapon = T['items'].get(str(ints['weapon']))
-    armor = T['items'].get(str(ints['armor']))
-    seconds = raw['time']/T['time_frames_per_second']
-    progress = {
-        'player_name': raw['charname'], 'lv': ints['lv'], 'max_hp': ints['maxhp'],
-        'hp': None, 'hp_on_load': ints['maxhp'], 'max_en': ints['maxen'],
-        'exp': ints['xp'], 'gold': ints['gold'], 'kills': ints['kills'],
-        'weapon_id': ints['weapon'], 'armor_id': ints['armor'],
-        'weapon_name': weapon['name'] if weapon else None,
-        'armor_name': armor['name'] if armor else None,
-        'room_id': room_id, 'room_asset': T['room_assets'].get(str(room_id)),
-        'inventory_ids': [int(raw[f'item[{i}]']) for i in range(8)],
-        'phone_ids': [int(raw[f'phone[{i}]']) for i in range(8)],
-        'flags': [raw[f'flag[{i}]'] for i in range(512)],
-        'plot': raw['plot'], 'time_frames': raw['time'], 'play_seconds': seconds,
-        'route': None,
-        'base_attack': raw['at'], 'weapon_strength': raw['wstrength'],
-        'base_defense': raw['df'], 'armor_defense': raw['adef'], 'sp': raw['sp'],
-        'menuchoice': [raw[f'menuchoice[{i}]'] for i in range(3)], 'current_song_id': raw['currentsong'],
-    }
-    proven = ['lv','max_hp','exp','gold','kills','weapon_id','armor_id','room_id','play_seconds']
-    facts = [fact('level', 'LV', ints['lv']), fact('heart', 'Макс. HP', ints['maxhp']),
-             fact('coins', 'G', num(ints['gold']))]
-    if weapon:
-        proven.append('weapon_name')
-        facts.append(fact('sword', 'Оружие', weapon['name'], id='weapons'))
-    if armor:
-        proven.append('armor_name')
-        facts.append(fact('shield', 'Броня', armor['name']))
-    if ints['kills']:
-        facts.append(fact('skull', 'Убийства', ints['kills']))
-    if seconds >= 60:
-        facts.append(fact('clock', 'В этом сейве', dur(seconds)))
-    if room:
-        proven.append('place')
-    unproven = ['hp','route','chapter','objective','player_name','hp_on_load','max_en',
-                'inventory_ids','phone_ids','flags','plot','base_attack','weapon_strength',
-                'base_defense','armor_defense','sp','menuchoice','current_song_id']
-    if not room:
-        unproven.append('place')
-    return finish({'place': (RU_ROOMS.get(str(room_id)) or room['name']) if room else None, 'chapter': None, 'objective': None,
-                   'progress': progress, 'facts': facts, 'proven': proven, 'unproven': unproven,
-                   'play_seconds': seconds}, path, extra=("max_hp",))
-
-if __name__ == '__main__':
-    sys.stdout.reconfigure(encoding='utf-8')
-    print(json.dumps(read(sys.argv[1] if len(sys.argv)>1 else None), ensure_ascii=False, indent=2))
+        return _card(read_text(path, encoding="utf-8-sig").splitlines(), path)
+    except (OSError, ValueError, OverflowError):
+        return empty("undertale: unreadable save")

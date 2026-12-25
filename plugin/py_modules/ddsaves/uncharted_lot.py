@@ -1,15 +1,16 @@
 """UNCHARTED LoT: game-written .save descriptor, verified on four LL stages and U4 owner.
 
-Only known keyed chapters and the localized SAVEINFO descriptor are accepted.
-The binary time is used solely to cross-check displayed hours/minutes; exact
-millisecond semantics, campaign completion flag and icon index stay unproven.
+The game writes three lines into the save, in the language it is played in: the title of the chapter, "NN%
+Complete (H hr M min)" and "Collected N Treasures". A line is accepted by its numbers, never by its words, so a
+save made in any language is read; the hours and minutes must equal the time kept as a number in the same file.
+Exact millisecond semantics, campaign completion flag and icon index stay unproven.
 """
 from __future__ import annotations
 import os
 from pathlib import Path
 import re
 import struct
-from ddsaves._common import empty, finish, own_saves, proton_user, read_prefix, select, table, ui, fact
+from ddsaves._common import dur, empty, finish, own_saves, proton_user, read_prefix, select, table, fact
 
 APPID = 1659420
 
@@ -40,35 +41,23 @@ def decode(path, names):
         if len(raw) < 0xA20 or raw[:4] != bytes.fromhex('91ea0000'):
             return None
         text = raw[0x108:0x508].split(b'\0', 1)[0].decode('utf-8')
-        lines = text.splitlines()
-        if len(lines) != 3:
+        lines = [line.strip() for line in text.splitlines()]
+        if len(lines) != 3 or not lines[0]:
             return None
-        matches = [(key, code) for key, values in names['chapters'].items()
-                   for code in ('en', 'ru') if values.get(code) == lines[0]]
-        keys = {key for key, _ in matches}
-        if len(keys) != 1:
-            return None
-        key, code = matches[0]
-        templates = names['templates'][code]
-        completion = re.fullmatch(r'(\d{1,3})%\s+' + re.escape(templates['SAVEINFO_COMPLETE']) + r'\s+\(([^)]+)\)', lines[1])
-        treasure = next((match for template in ('SAVEINFO_TREASURES', 'SAVEINFO_TREASURE')
-                         if (match := re.fullmatch(re.escape(templates[template]).replace(r'\[A\]', r'(\d+)'), lines[2]))), None)
-        if not completion or not treasure or int(completion[1]) > 100:
-            return None
-        time_pattern = re.escape(templates['TIME_HR_MIN']).replace(r'\[A\]', r'(?P<h>[0-9]+)').replace(r'\[B\]', r'(?P<m>[0-9]{1,2})')
-        display_time = re.fullmatch(time_pattern, completion[2])
-        if display_time is None:
-            return None
-        counts = [int(display_time['h']), int(display_time['m'])]
+        percent = re.findall(r'(\d{1,3})\s*[%٪]|[%٪]\s*(\d{1,3})', lines[1])
+        treasures = re.findall(r'\d+', lines[2])
         minutes = struct.unpack_from('<I', raw, 0x9F0)[0] // 60000
-        hours, minute = divmod(minutes, 60)
-        # Verified fixture format includes both hour and minute components.
-        # Unknown single-component formats stay empty instead of guessing units.
-        if counts[1] >= 60 or counts != [hours, minute]:
+        if len(percent) != 1 or len(treasures) != 1 or not 0 <= int(max(percent[0])) <= 100:
             return None
-        return {'chapter_key': key, 'completion_percent': int(completion[1]),
-                'treasures_collected': int(treasure[1]), 'play_time_minutes': minutes,
-                'descriptor_language': code}
+        shown = [int(number) for number in re.findall(r'\d+', lines[1])]
+        shown.remove(int(max(percent[0])))
+        hours, minute = divmod(minutes, 60)
+        if shown not in ([hours, minute], [hours or minute] if not hours or not minute else None):
+            return None
+        keys = {key for key, title in names['chapters'].items() if lines[0] in title.values()}
+        return {'chapter_key': keys.pop() if len(keys) == 1 else None, 'chapter_title': lines[0],
+                'completion_percent': int(max(percent[0])), 'treasures_collected': int(treasures[0]),
+                'play_time_minutes': minutes}
     except (OSError, UnicodeError, ValueError, IndexError, struct.error):
         return None
 
@@ -86,14 +75,13 @@ def _read(path_or_dir=None):
         progress = decode(path, names)
         if progress is None:
             continue
-        key = progress['chapter_key']
-        title = select(names['chapters'][key])
-        hours, minutes = divmod(progress['play_time_minutes'], 60)
+        known = names['chapters'].get(progress['chapter_key'])
+        title = select(known) if known else progress['chapter_title']   # as the game itself wrote it
         facts = [fact('pie', 'Прохождение', str(progress['completion_percent']) + '%', id='completion_percent'),
                  fact('gem', 'Найдено сокровищ', progress['treasures_collected'], id='treasures_collected'),
-                 fact('clock', 'В этом сейве', ui('hours_minutes', h=hours, m=minutes), id='play_time_minutes')]
+                 fact('clock', 'В этом сейве', dur(progress['play_time_minutes'] * 60), id='play_time_minutes')]
         return finish({'place': None, 'chapter': title, 'objective': None, 'progress': progress, 'facts': facts,
-                       'proven': ['chapter', 'chapter_key', 'completion_percent', 'treasures_collected', 'play_time_minutes'],
+                       'proven': ['chapter', 'chapter_title', 'completion_percent', 'treasures_collected', 'play_time_minutes'],
                        'unproven': ['place', 'objective', 'game_completed', 'icon_index', 'play_time_ms', 'treasures_total'],
                        'fact_sources': {f['label']: f['id'] for f in facts}}, path)
     return empty('No verified UNCHARTED gameplay descriptor found')

@@ -1,0 +1,22 @@
+{
+  "chapter": {
+    "subject": "an open book with a heart",
+    "reference": "the Book of Love, Dr. Hakim"
+  },
+  "minigames": {
+    "subject": "a spinning top",
+    "reference": "the old toys of the minigames"
+  },
+  "may_wins": {
+    "subject": "the head of the wooden doll with a bob of flame-shaped hair",
+    "reference": "May"
+  },
+  "cody_wins": {
+    "subject": "the head of the clay doll with a leafy sprout",
+    "reference": "Cody"
+  },
+  "achievements": {
+    "subject": "the two dolls hand in hand",
+    "reference": "May and Cody"
+  }
+}

@@ -106,6 +106,14 @@ def test_the_demo_has_a_card_for_every_game(data):
         assert not re.search(r'[A-Z]:[\\/]|7656119|[\\/]Users[\\/]', json.dumps(card)), appid
 
 
+def test_every_switch_under_a_card_has_a_name_of_its_own(data):
+    for appid, card in data['CARDS'].items():
+        for language in LANGUAGES:
+            labels = [fact['label'] if isinstance(fact['label'], dict) else {'en': fact['label']} for fact in card['facts']]
+            names = [label.get(language, label['en']) for label in labels]
+            assert len(names) == len(set(names)), (appid, language, names)
+
+
 def test_every_picture_is_there_and_none_is_left_over(data):
     used = {'media/desktop-steam/desktop-sh2.jpg'}
     for game in data['CATALOG']:

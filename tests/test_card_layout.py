@@ -145,10 +145,12 @@ class CardLayoutTests(unittest.TestCase):
             source = path.read_text(encoding='utf-8')
             for label, tail in re.findall(r"""fact\(\s*['"]clock['"]\s*,\s*['"]([^'"]+)['"]([^\n]*)""", source):
                 own = re.search(r"""\bid\s*=\s*['"](\w+)['"]""", tail)
-                ident = own[1] if own else names[label]
-                found.add(ident)
-                self.assertIn(ident, cl.PLAYTIME_FACT_IDS, path.name)
-        self.assertGreaterEqual(len(found), 2)
+                found.add((path.name, own[1] if own else names[label]))
+            found |= {(path.name, ident) for ident in re.findall(r"""sfact\(\s*['"](\w+)['"]\s*,\s*['"]clock['"]""", source)}
+        # A clock is also drawn next to a record and to the run in progress: neither is the time spent in the game.
+        found = {(name, ident) for name, ident in found if ident not in ('best_time', 'run_time')}
+        self.assertGreaterEqual(len(found), 8)
+        self.assertEqual([row for row in sorted(found) if row[1] not in cl.PLAYTIME_FACT_IDS], [])
 
     def test_missing_malformed_and_fallback_ids(self):
         for card in (None, [], {}, {'facts': None}, {'facts': ['bad', None]}):

@@ -1,120 +1,110 @@
-"""Until Dawn Remake: GVAS, direct game tables and genuine alternative stages.
+"""Until Dawn, the 2024 edition (2172010): the hour before dawn, who is alive, clues, totems and butterfly effects.
 
-Discovered tracker entries exclude Locked; counts are NOT tracker length.
-Butterfly CurrentValue is an opaque revision, not an index into cause rows.
+Source: SaveGame<n>.sav, a GVAS file. The game writes down the title of the episode, one switch "is dead" for every one
+of the eight friends, a list of clues and totems with "Locked" for those not found yet, and the butterfly effects that
+already happened. Totals, the line of a clue and the kind of a totem come from the game's own tables:
+games/until_dawn/tables.py. A friend is alive in this save only: a later chapter may still change it.
 """
-from __future__ import annotations
-import json
 import os
 from pathlib import Path
-import sys
-sys.dont_write_bytecode = True
-HERE = Path(__file__).resolve().parent
-if __package__ != 'ddsaves':
-    sys.path.insert(0, str(HERE.parent))
+
 from ddsaves import gvas
-from ddsaves._common import documents_dirs, localize, empty, fact, finish, newest, proton_user, read_bytes
+from ddsaves._card import Facts, empty, finish
+from ddsaves._common import documents_dirs, is_unsafe_path, labels, newest, num, proton_user, read_bytes, select, table
 
 APPID = 2172010
-T = json.loads((HERE/'data/until_dawn.json').read_text(encoding='utf-8'))
-DISCOVERED = {'Unseen', 'Seen', 'UpdatedUnseen', 'UpdatedSeen'}
+FOUND = {"Unseen", "Seen", "UpdatedUnseen", "UpdatedSeen"}
+_ONLY = {"GameSaveVersionData": None, "GlobalStateSaveData": frozenset({"StateBools"}),
+         "GameSaveData": frozenset({"TotemTracker", "ClueTracker", "ButterflyTracker"})}
+_BY_CHOICE = {"alive_count": "a choice can cost a life, and a new game starts with everyone alive"}
+
 
 def default_files():
-    homes = documents_dirs() + [u/'Documents' for u in proton_user(APPID)]
-    roots = [d/'My Games/Bates/Saved/SaveGames' for d in homes]
-    return [f for r in roots if r.is_dir() for f in r.glob('*/SaveGame[0-9]*.sav')]
+    homes = documents_dirs() + [user / "Documents" for user in proton_user(APPID)]
+    roots = [home / "My Games/Bates/Saved/SaveGames" for home in homes]
+    return [file for root in roots if root.is_dir() for file in root.glob("*/SaveGame[0-9]*.sav")]
+
 
 def find(path_or_dir=None):
-    if path_or_dir is None: return newest(default_files())
-    p = Path(path_or_dir)
-    if p.is_file(): return p
-    return newest(p.rglob('SaveGame[0-9]*.sav')) if p.is_dir() else None
+    if path_or_dir is None:
+        return newest(default_files())
+    path = Path(path_or_dir)
+    if is_unsafe_path(path):
+        return None
+    return path if path.is_file() else newest(path.rglob("SaveGame[0-9]*.sav")) if path.is_dir() else None
+
+
+def _found(tracker, known):
+    """The found entries of a list, or None when the game says something these tables do not know."""
+    found = []
+    for key, status in tracker:
+        status = str(status).split("::")[-1]
+        if status in FOUND and key in known:
+            found.append(key)
+        elif status != "Locked":
+            return None
+    return found
+
+
+def _friends(switches, friends):
+    """{key of the switch: alive}, or None unless there is exactly one clear switch for everyone."""
+    states = [(key, value.get("bValue")) for key, value in switches if key in friends and isinstance(value, dict)]
+    if len(states) != len(friends) or len(dict(states)) != len(friends) or any(type(dead) is not bool for _, dead in states):
+        return None
+    return {key: not dict(states)[key] for key in friends}
+
+
+def _kinds(found, groups, names):
+    """One cell for each group with something found in it: the others are not named before they turn up."""
+    cells = []
+    for key, name in names.items():
+        done = sum(groups[item] == key for item in found)
+        if done:
+            cells.append((key, select(name), done, sum(group == key for group in groups.values())))
+    return cells
+
+
+def _card(props, path):
+    game = props.get("GameSaveData") or {}
+    if not all(key in game for key in ("TotemTracker", "ClueTracker", "ButterflyTracker")):
+        return empty("until_dawn: the file holds no story save")
+    names, common, facts = table("until_dawn"), labels()["labels"], Facts()
+    title = names["titles"].get((props.get("GameSaveVersionData") or {}).get("ChapterNameKey"))
+    title = select(title) if title else None
+    progress = {}
+
+    alive = _friends((props.get("GlobalStateSaveData") or {}).get("StateBools") or [], names["characters"])
+    if alive is not None:
+        progress["alive_count"] = sum(alive.values())
+        facts.sfact("alive_count", "heart", None, f"{num(progress['alive_count'])} / {num(len(alive))}")
+        # The card draws a portrait of everyone and dims those who are dead.
+        facts.items[-1]["people"] = [{"key": names["characters"][key]["key"], "name": select(names["characters"][key]["name"]), "alive": lives}
+                                     for key, lives in alive.items()]
+    rows = []
+    for field, icon, tracker, groups, row in (("clues", "book", "ClueTracker", "lines", "clue_lines"),
+                                              ("totems", "eye", "TotemTracker", "kinds", "totem_kinds")):
+        found = _found(game[tracker], names[field])
+        if found is None:
+            continue
+        progress[field] = len(found)
+        facts.sfact(field, icon, None, f"{num(len(found))} / {num(len(names[field]))}")
+        rows.append((row, select(common[row]), _kinds(found, names[field], names[groups]), field))
+    happened = {key for key, _ in game["ButterflyTracker"]}
+    if happened <= set(names["butterflies"]):
+        progress["butterflies"] = len(happened)
+        facts.sfact("butterflies", "leaf", None, f"{num(len(happened))} / {num(len(names['butterflies']))}")
+    for row, label, cells, field in rows:
+        facts.counters(row, label, cells, source=field)
+    return finish({"place": title, "chapter": title, "objective": None, "progress": progress, "facts": facts.items,
+                   "fact_sources": facts.sources, "unproven": [], "nonmonotonic": _BY_CHOICE,
+                   "proven": [*(["place", "chapter"] if title else []), *progress]}, path, extra=("clue_lines", "totem_kinds"))
+
 
 def read(path_or_dir=None):
     try:
-        return _read(path_or_dir)
-    except Exception as e:
-        return empty(f'Until Dawn save could not be read: {type(e).__name__ if isinstance(e, OSError) else e}')
-
-
-_ONLY_PROPS = {
-    'GameSaveVersionData': None,
-    'LevelData': None,
-    'SaveTimeStamp': None,
-    'bHasCompletedGame': None,
-    'GlobalStateSaveData': frozenset({'StateBools'}),
-    'GameSaveData': frozenset({'TotemTracker', 'ClueTracker', 'ButterflyTracker'}),
-}
-
-
-def _read(path_or_dir=None):
-    T = localize(globals()["T"])
-    path = find(path_or_dir)
-    if path is None: return empty('Until Dawn save not found')
-    p = gvas.unwrap(gvas.read(read_bytes(path), only=_ONLY_PROPS)['props'])
-    g = p.get('GameSaveData') or {}; level = p.get('LevelData') or {}
-    if not all(k in g for k in ('TotemTracker','ClueTracker','ButterflyTracker')):
-        return empty('The file holds no Until Dawn story save')
-    key = (p.get('GameSaveVersionData') or {}).get('ChapterNameKey')
-    title = T['titles'].get(key)
-    state_entries = (p.get('GlobalStateSaveData') or {}).get('StateBools', [])
-    states = {k: v.get('bValue') if isinstance(v,dict) else None for k,v in state_entries}
-    progress = {'chapter_key': key, 'chapter_title': title, 'act': level.get('Act'), 'part': level.get('Part'),
-                'completed': p.get('bHasCompletedGame'), 'save_stamp': p.get('SaveTimeStamp'),
-                'state_bools': states}
-    facts = []; proven = []; unproven = ['act','part','completed','butterfly_consequences','objective']
-    if title: proven += ['place','chapter']
-    else: unproven += ['place','chapter']
-    for plural, tracker in [('totems','TotemTracker'), ('clues','ClueTracker')]:
-        raw = {k: str(v).split('::')[-1] for k,v in g.get(tracker, [])}
-        selected = [k for k,v in raw.items() if v in DISCOVERED]
-        table = T[plural]; unmapped = [k for k in selected if k not in table]
-        unknown_status = {k:v for k,v in raw.items() if v not in DISCOVERED | {'Locked'}}
-        singular = 'totem' if plural == 'totems' else 'clue'
-        progress[singular+'_tracker'] = raw
-        progress[plural] = len(selected)
-        progress['unmapped_'+plural] = unmapped
-        progress['unknown_'+singular+'_status'] = unknown_status
-        names = [table[k]['title'] if plural=='clues' else table[k]['group_title']+' — '+table[k]['title']
-                 for k in selected if k in table]
-        progress[singular+'_names'] = names
-        if not unmapped and not unknown_status:
-            facts.append(fact('eye' if plural=='totems' else 'book', 'Тотемы' if plural=='totems' else 'Улики',
-                              f'{len(selected)} / {len(table)}'))
-            proven += [plural,singular+'_names']
-        else: unproven += [plural,singular+'_names']
-    butterflies = dict(g.get('ButterflyTracker', [])); unmapped = [k for k in butterflies if k not in T['butterflies']]
-    progress['butterfly_tracker'] = butterflies
-    progress['butterflies'] = len(butterflies)
-    progress['unmapped_butterflies'] = unmapped
-    progress['butterfly_names'] = [T['butterflies'][k]['title'] for k in butterflies if k in T['butterflies']]
-    if not unmapped:
-        facts.append(fact('leaf', 'Эффекты бабочки', f'{len(butterflies)} / {len(T["butterflies"])}'))
-        proven += ['butterflies','butterfly_names']
-    else: unproven += ['butterflies','butterfly_names']
-    progress['death_flags'] = {k:v for k,v in states.items() if k.endswith('Dead')}
-    roster=T['characters']
-    occurrences={k:sum(1 for key,_ in state_entries if key==k) for k in roster}
-    unknown=[k for k in roster if type(states.get(k)) is not bool or occurrences[k]!=1]
-    alive=[row['title'] for k,row in roster.items() if states.get(k) is False]
-    dead=[row['title'] for k,row in roster.items() if states.get(k) is True]
-    progress.update({'alive':{row['raw_name']:not states[k] for k,row in roster.items()
-                              if type(states.get(k)) is bool and occurrences[k]==1},
-                     'alive_names':alive,'dead_names':dead,'character_total':len(roster),
-                     'alive_count':len(alive) if not unknown else None,
-                     'dead_count':len(dead) if not unknown else None,
-                     'unknown_death_flags':unknown,
-                     'other_death_flags':{k:v for k,v in progress['death_flags'].items() if k not in roster}})
-    if not unknown:
-        # One fact with every character: the card draws their portraits and dims the dead ones.
-        people=[{'key':row['raw_name'],'name':row['title'],'alive':states.get(k) is False} for k,row in roster.items()]
-        facts.append(dict(fact('heart','Живы сейчас',f'{len(alive)} / {len(roster)}'),people=people))
-        proven+=['alive','alive_names','dead_names','alive_count','dead_count','character_total']
-    else:
-        unproven+=['alive','alive_names','dead_names','alive_count','dead_count']
-    return finish({'place': title, 'chapter': title, 'objective': None, 'progress': progress,
-                   'facts': facts, 'proven': proven, 'unproven': unproven}, path)
-
-if __name__ == '__main__':
-    sys.stdout.reconfigure(encoding='utf-8')
-    print(json.dumps(read(sys.argv[1] if len(sys.argv)>1 else None), ensure_ascii=False, indent=2))
+        path = find(path_or_dir)
+        if path is None:
+            return empty("until_dawn: no save found")
+        return _card(gvas.unwrap(gvas.read(read_bytes(path), only=_ONLY)["props"]), path)
+    except Exception as error:
+        return empty(f"until_dawn: the save cannot be read ({type(error).__name__})")

@@ -24,10 +24,10 @@ An empty cell means the game has no official text in that language or it could n
 | God of War Ragnarök | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `r_lang_*.wad`, `quests_main.dcb`, `mapmaster.dcb` |
 | Hades | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `HelpText.*.sjson`, `Content/Scripts` |
 | Hades II | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `HelpText.*.sjson` and three more, `Content/Scripts` |
-| Hogwarts Legacy | ✓ | ✓ | | | | | | `MAIN-*.bin` |
+| Hogwarts Legacy | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `MAIN-*.bin`, `PhoenixShipData.sqlite` |
 | Hollow Knight | ✓ | ✓ | | | | | | `resources.assets` |
 | Inscryption | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `resources.assets` |
-| It Takes Two | ✓ | ✓ | | | | | | `Nuts.locres`, `DefaultChapterSelect.ini` |
+| It Takes Two | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `Nuts.locres`, `DefaultChapterSelect.ini` |
 | Life is Strange 2 | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `.locres` of the five episodes |
 | Life is Strange: Double Exposure | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `Global_Localization` of the game and of the five chapters, `GameData`, `DA_EP*_PlayerChoices` |
 | Little Nightmares | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `Game.locres`, `LocalizedLevelNames` and `CollectiblesList` of the game and of its Enhanced Edition |
@@ -41,10 +41,10 @@ An empty cell means the game has no official text in that language or it could n
 | Marvel's Spider-Man 2 | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `d/localization` |
 | Stardew Valley | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `StringsFromCSFiles.*.xnb` |
 | Uncharted: Legacy of Thieves | ✓ | ✓ | | | | | | `text2.psarc` |
-| Undertale | ✓ | ✓ | | | | | | `data.win` |
-| Until Dawn | ✓ | ✓ | | | | | | `Game.locres`, tables of clues and totems |
+| Undertale | ✓ | | | | | | | `data.win` |
+| Until Dawn | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `Game.locres`, tables of clues and totems |
 
-Some games write the place into the save themselves, in the language you play in, and need no table for it: Horizon Forbidden West, The Last of Us Part II.
+Some games write the place into the save themselves, in the language you play in, and need no table for it: Horizon Forbidden West, The Last of Us Part II. Uncharted does so too; its table only turns a Russian title into an English one and back when Steam speaks the other language.
 
 ## Special cases
 

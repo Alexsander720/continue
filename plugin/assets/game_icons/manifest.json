@@ -136,6 +136,10 @@
   "1426210": {
     "achievements": "1426210/achievements.png",
     "chapter": "1426210/chapter.png",
+    "cody_wins": "1426210/cody_wins.png",
+    "here_left": "1426210/minigames.png",
+    "here_minigames": "1426210/minigames.png",
+    "may_wins": "1426210/may_wins.png",
     "minigames": "1426210/minigames.png"
   },
   "1659420": {
@@ -255,8 +259,16 @@
     "save_time": "2129530/time.png"
   },
   "2172010": {
+    "Danger": "2172010/Danger.png",
+    "Death": "2172010/Death.png",
+    "Fortune": "2172010/Fortune.png",
+    "Guidance": "2172010/Guidance.png",
+    "HannahAndBeth": "2172010/HannahAndBeth.png",
+    "Hunger": "2172010/Hunger.png",
+    "Miners": "2172010/Miners.png",
+    "Psycho": "2172010/Psycho.png",
+    "Tragedy": "2172010/Tragedy.png",
     "achievements": "2172010/achievements.png",
-    "active_time": "2172010/time.png",
     "alive_count": "2172010/alive.png",
     "butterflies": "2172010/butterfly.png",
     "chapter": "2172010/chapter.png",
@@ -269,7 +281,6 @@
     "person:Matt": "2172010/p_matt.png",
     "person:Mike": "2172010/p_mike.png",
     "person:Sam": "2172010/p_sam.png",
-    "save_time": "2172010/time.png",
     "totems": "2172010/totems.png"
   },
   "2215430": {
@@ -451,9 +462,9 @@
   },
   "391540": {
     "achievements": "391540/achievements.png",
-    "active_time": "391540/time.png",
     "armor": "391540/armor.png",
     "g": "391540/gold.png",
+    "items": "391540/items.png",
     "kills": "391540/kills.png",
     "lv": "391540/lv.png",
     "max_hp": "391540/hp.png",
@@ -630,12 +641,27 @@
     "save_time": "860510/time.png"
   },
   "990080": {
+    "Beasts": "990080/Beasts.png",
+    "Brooms": "990080/Brooms.png",
+    "Conjurations": "990080/Conjurations.png",
+    "Enemies": "990080/Enemies.png",
+    "Exploration": "990080/Exploration.png",
+    "Seeds": "990080/Seeds.png",
+    "Traits": "990080/Traits.png",
+    "WandStyle": "990080/WandStyle.png",
     "achievements": "990080/achievements.png",
-    "collections": "990080/collections.png",
+    "ancient_magic": "990080/ancient_magic.png",
+    "astronomy": "990080/astronomy.png",
+    "balloons": "990080/balloons.png",
     "gold": "990080/gold.png",
     "healing_potions": "990080/potion.png",
     "house": "990080/house.png",
+    "house_gryffindor": "990080/house_gryffindor.png",
+    "house_hufflepuff": "990080/house_hufflepuff.png",
+    "house_ravenclaw": "990080/house_ravenclaw.png",
+    "house_slytherin": "990080/house_slytherin.png",
     "level": "990080/level.png",
-    "merlin_trials": "990080/merlin.png"
+    "merlin_trials": "990080/merlin.png",
+    "platforms": "990080/platforms.png"
   }
 }

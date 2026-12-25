@@ -55,6 +55,10 @@ What each card shows is in the [table of games](docs/supported-games.md).
 - **SILENT HILL 2**: a Survival Dossier behind the ECG button, new pictures for Strange Photos and Glimpses, names no longer in capitals.
 - **Little Nightmares**: what is found in this chapter and in the whole game, deaths, names in six languages. The card had looked for the saves in the wrong folder and so never appeared; now it does, for the Enhanced Edition too.
 - **Little Nightmares II**: the remains of the chapter and of the whole game, your hats as pictures, how long Mono has held Six by the hand, deaths. The Enhanced Edition is read as well.
+- **It Takes Two**: the minigames you have found in this chapter and in the whole game, and who has won more of them, May or Cody. Names in six languages.
+- **Hogwarts Legacy**: what to do now in the tracked quest, in the words of the game, the emblem of your house, and pages, Merlin Trials, hotspots, platforms, balloons and astronomy tables out of all there are. Seven pages of the Collections can be switched on. Names in six languages instead of two.
+- **Until Dawn**: clues, totems and butterfly effects out of all there are, and on request the three lines of clues and the six kinds of totems. Names in six languages instead of two.
+- **UNDERTALE**: the things you carry can be switched on. The Russian names of places are gone: they came from a fan translation, and the game itself has none.
 - **Life is Strange 2** names a chapter only when the save points to exactly one. Marvel's Spider-Man 2, NieR:Automata and UNCHARTED show the chapter as the title when the save has no place.
 - Counters look alike in every game, finished ones are coloured, and one that is still at zero does not take a place.
 - Numbers, fractions, percentages and lists are written the way each language does it, and "100%" never appears too early.
@@ -89,6 +93,7 @@ What each card shows is in the [table of games](docs/supported-games.md).
 - After an update the new pictures of the games are really shown. Until now those of the first installed version stayed.
 - No dark strip under the row with Play in Big Picture after Steam's update of 23 December, and the text on the picture has its shadow again.
 - Two dozen lines beside the card were silently missing on the Deck.
+- UNCHARTED showed a card only to those who play in English or Russian, and Horizon Forbidden West the level only in three languages. Both now work in every language of the game.
 - Bazzite and other systems where `/home` is a link, and Steam libraries on a microSD card that are reached through a link: saves and games are found. An unplugged library no longer hides the ones after it.
 - OneDrive: saves that Windows keeps in the cloud no longer count as links and are read.
 - Hollow Knight and Nine Sols work on a clean Windows PC. They needed a program that was not always there.

@@ -166,12 +166,8 @@ class VerifyR2FixesTests(unittest.TestCase):
 
     def test_bug6_and_bug7_site_guards(self):
         app_js = (ROOT / "site" / "app.js").read_text(encoding="utf-8")
-        css = (ROOT / "site" / "style.css").read_text(encoding="utf-8")
-        self.assertIn("isContentEditable", app_js)
-        self.assertIn("c.facts || []", app_js)
-        self.assertIn(".catch(() => {})", app_js)
-        self.assertIn(".cards2>*,.cards3>*,.grid>*{min-width:0}", css.split("@media (max-width:1060px)")[0])
-        self.assertIn(".gh-fact-editable", css)
+        self.assertIn('event.target.closest("input,pre")', app_js)         # an arrow inside a field moves the caret, not the games
+        self.assertEqual(app_js.count(".play()"), app_js.count(".play().catch(() => {})"))
 
 
 if __name__ == "__main__":

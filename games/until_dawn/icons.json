@@ -1,0 +1,62 @@
+{
+  "chapter": {
+    "subject": "an hourglass",
+    "reference": "the hours until dawn"
+  },
+  "alive_count": {
+    "subject": "a burning candle",
+    "reference": "those who still live"
+  },
+  "clues": {
+    "subject": "a photograph under a magnifying glass",
+    "reference": "the clues of the menu"
+  },
+  "totems": {
+    "subject": "a carved totem",
+    "reference": "the totems of the mountain"
+  },
+  "butterflies": {
+    "subject": "a butterfly",
+    "reference": "the Butterfly Effect"
+  },
+  "HannahAndBeth": {
+    "subject": "two profiles, one behind the other",
+    "reference": "Hannah and Beth, the line The Twins"
+  },
+  "Miners": {
+    "subject": "a miner's helmet with a lamp and a pickaxe",
+    "reference": "the line 1952"
+  },
+  "Psycho": {
+    "subject": "a stitched mask",
+    "reference": "the line Mystery Man"
+  },
+  "Danger": {
+    "subject": "a red butterfly",
+    "reference": "the butterfly on a Danger Totem"
+  },
+  "Death": {
+    "subject": "a black butterfly",
+    "reference": "the butterfly on a Death Totem"
+  },
+  "Tragedy": {
+    "subject": "a brown butterfly",
+    "reference": "the butterfly on a Loss Totem"
+  },
+  "Guidance": {
+    "subject": "a yellow butterfly",
+    "reference": "the butterfly on a Guidance Totem"
+  },
+  "Fortune": {
+    "subject": "a white butterfly",
+    "reference": "the butterfly on a Fortune Totem"
+  },
+  "Hunger": {
+    "subject": "a green butterfly",
+    "reference": "the butterfly on a Hunger Totem"
+  },
+  "achievements": {
+    "subject": "a lantern",
+    "reference": "the lamps of the lodge"
+  }
+}

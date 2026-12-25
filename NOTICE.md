@@ -279,6 +279,18 @@ Entertainment and Santa Monica Studio. No dialog, real save or game artwork is
 redistributed; the icons are drawings of our own. No affiliation or endorsement is
 implied.
 
+## Hogwarts Legacy names and tasks
+
+`plugin/py_modules/ddsaves/data/hogwarts_legacy.json` contains texts of Hogwarts Legacy
+in its six languages the card knows: the titles of 166 quests and the 736 short lines that
+name the task of a step, the names of 137 places, five houses and 15 sections of the map
+and the Collections, together with the identifiers of the 519 things those sections count.
+They come from an installed copy; the generator is `tools/hogwarts_tables.py`, and
+`_source` names the files with their SHA-256. The game has no Ukrainian: plain words in
+that language are our own. Hogwarts Legacy and its text belong to Warner Bros. Games,
+Avalanche Software and Portkey Games. No dialog, real save or game artwork is
+redistributed; the icons are drawings of our own. No affiliation or endorsement is implied.
+
 ## Life is Strange: Double Exposure names, hints and choices
 
 `plugin/py_modules/ddsaves/data/life_is_strange_double_exposure.json` contains texts of

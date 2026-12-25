@@ -152,7 +152,7 @@
   },
   "391540": {
     "slug": "undertale",
-    "reader_sha256": "c829f6820f90c562a8f0c52111aa9d791b5cbeaccbf069f04f06bc58cadb27e1",
+    "reader_sha256": "e9c1d8987ff823cee618f395f1764ea32df8c71b415a7a742a19279d3f47843e",
     "facts": [
       {
         "id": "lv",
@@ -171,7 +171,7 @@
       },
       {
         "id": "weapons",
-        "label": "Weapon",
+        "label": "Weapons",
         "icon": "sword"
       },
       {
@@ -183,6 +183,11 @@
         "id": "save_time",
         "label": "In this save",
         "icon": "clock"
+      },
+      {
+        "id": "items",
+        "label": "In pocket · 8",
+        "icon": "bag"
       },
       {
         "id": "kills",
@@ -513,7 +518,7 @@
   },
   "990080": {
     "slug": "hogwarts_legacy",
-    "reader_sha256": "6988182e26504af396323f8d79fd298f9dc44bc6bc290f9fed18ffc321512ad1",
+    "reader_sha256": "1f2099f5c34939e511ca3f0e9d95e0bc34df681df58e8c3354086bf824f9fa25",
     "facts": [
       {
         "id": "level",
@@ -526,14 +531,88 @@
         "icon": "shield"
       },
       {
-        "id": "merlin_trials",
-        "label": "Merlin trials",
-        "icon": "puzzle"
+        "id": "exploration",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Exploration",
+            "people": [
+              {
+                "key": "Exploration",
+                "name": "Revelio Pages"
+              },
+              {
+                "key": "merlin_trials",
+                "name": "Merlin Trials"
+              },
+              {
+                "key": "ancient_magic",
+                "name": "Ancient Magic Hotspots"
+              },
+              {
+                "key": "platforms",
+                "name": "Landing Platforms"
+              },
+              {
+                "key": "balloons",
+                "name": "Balloons"
+              },
+              {
+                "key": "astronomy",
+                "name": "Astronomy"
+              }
+            ]
+          },
+          {
+            "kind": "fav",
+            "label": "Revelio Pages",
+            "people": [
+              {
+                "key": "Exploration",
+                "name": "Revelio Pages"
+              }
+            ]
+          }
+        ]
       },
       {
         "id": "collections",
-        "label": "Collections",
-        "icon": "book"
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Collections",
+            "people": [
+              {
+                "key": "Enemies",
+                "name": "Enemies"
+              },
+              {
+                "key": "Beasts",
+                "name": "Beasts"
+              },
+              {
+                "key": "Conjurations",
+                "name": "Conjurations"
+              },
+              {
+                "key": "Traits",
+                "name": "Traits"
+              },
+              {
+                "key": "WandStyle",
+                "name": "Wand Handles"
+              },
+              {
+                "key": "Brooms",
+                "name": "Brooms"
+              },
+              {
+                "key": "Seeds",
+                "name": "Ingredients"
+              }
+            ]
+          }
+        ]
       },
       {
         "id": "gold",
@@ -594,7 +673,7 @@
   },
   "1426210": {
     "slug": "it_takes_two",
-    "reader_sha256": "24a775ab9ec9eaba6f0bae5939fdc3cbe121311aff43854095062b45a9fa31ad",
+    "reader_sha256": "81df2516e31b2058e3b0c600c325624f8aa3da00ff61c05ec3ff364f8e63a414",
     "facts": [
       {
         "id": "chapter",
@@ -602,9 +681,38 @@
         "icon": "flag"
       },
       {
+        "id": "here_minigames",
+        "label": "Minigames of this chapter",
+        "icon": "gamepad"
+      },
+      {
         "id": "minigames",
         "label": "Minigames",
-        "icon": "trophy"
+        "icon": "gamepad"
+      },
+      {
+        "id": "wins",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Total Wins",
+            "people": [
+              {
+                "key": "may_wins",
+                "name": "May"
+              },
+              {
+                "key": "cody_wins",
+                "name": "Cody"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "here_left",
+        "label": "Left in this chapter",
+        "icon": "gamepad"
       }
     ],
     "stages": 8,
@@ -612,7 +720,7 @@
   },
   "1659420": {
     "slug": "uncharted_lot",
-    "reader_sha256": "e978aaa039f084f5b9ceb7f1f5143a77a3f15a2c9cf9ed8be3711c6d0cce4962",
+    "reader_sha256": "47d8490b2eb1a04a84a20266befd5fbedb5c552e3d04cf6dd2703c64e9c81b24",
     "facts": [
       {
         "id": "completion_percent",
@@ -1185,7 +1293,7 @@
   },
   "2129530": {
     "slug": "reanimal",
-    "reader_sha256": "89bc056a25050004f2e307a2c3eea2771606fb1f8a0b731474a3eca88abd99f4",
+    "reader_sha256": "a526c8bd83d2b240c5b3473f5dca1c90cdb4b1a7d0c112c11692032334e8523d",
     "facts": [
       {
         "id": "chapter_num",
@@ -1282,23 +1390,8 @@
   },
   "2172010": {
     "slug": "until_dawn",
-    "reader_sha256": "91ef0ef5586a2e072142bd4640e3a6c3acd520861407a984970c8ca099ca0715",
+    "reader_sha256": "a27f170f9adfff0aa824a238dbb5a79a222413b639cbaee5c1ae3131a3db6f96",
     "facts": [
-      {
-        "id": "totems",
-        "label": "Totems",
-        "icon": "eye"
-      },
-      {
-        "id": "clues",
-        "label": "Clues",
-        "icon": "book"
-      },
-      {
-        "id": "butterflies",
-        "label": "Butterfly effects",
-        "icon": "leaf"
-      },
       {
         "id": "alive_count",
         "label": "Currently alive",
@@ -1335,6 +1428,79 @@
           {
             "key": "Josh",
             "name": "Josh"
+          }
+        ]
+      },
+      {
+        "id": "clues",
+        "label": "Clues",
+        "icon": "book"
+      },
+      {
+        "id": "totems",
+        "label": "Totems",
+        "icon": "eye"
+      },
+      {
+        "id": "butterflies",
+        "label": "Butterfly effects",
+        "icon": "leaf"
+      },
+      {
+        "id": "clue_lines",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Clues by line",
+            "people": [
+              {
+                "key": "HannahAndBeth",
+                "name": "The Twins"
+              },
+              {
+                "key": "Miners",
+                "name": "1952"
+              },
+              {
+                "key": "Psycho",
+                "name": "Mystery Man"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "totem_kinds",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Totems by kind",
+            "people": [
+              {
+                "key": "Danger",
+                "name": "Danger Totem"
+              },
+              {
+                "key": "Death",
+                "name": "Death Totem"
+              },
+              {
+                "key": "Tragedy",
+                "name": "Loss Totem"
+              },
+              {
+                "key": "Guidance",
+                "name": "Guidance Totem"
+              },
+              {
+                "key": "Fortune",
+                "name": "Fortune Totem"
+              },
+              {
+                "key": "Hunger",
+                "name": "Hunger Totem"
+              }
+            ]
           }
         ]
       }
@@ -1506,7 +1672,7 @@
   },
   "2420110": {
     "slug": "horizon_forbidden_west",
-    "reader_sha256": "70fb460fdec6008f51211d03d917669e283c646b5ff6237407f2feef4fc2dbf1",
+    "reader_sha256": "5676118962209cba83bc913f3fd6d894d339d3683a0f77420b34ce7a3061d944",
     "facts": [
       {
         "id": "aloy_level",

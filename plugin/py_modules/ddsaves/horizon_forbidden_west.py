@@ -60,18 +60,9 @@ def _text(raw: bytes, start: int, end: int) -> Optional[str]:
 
 
 def _level(value: str) -> Optional[int]:
-    patterns = (
-        r"(?i)^level\s+(\d+)$",
-        r"(?i)^(\d+)(?:st|nd|rd|th)\s+level$",
-        r"^(\d+)-(?:й|я|е)\s+уровень$",
-        r"^(\d+)-(?:й|ша|ге)\s+рівень$",
-        r"^Рівень\s+(\d+)$",
-    )
-    for pattern in patterns:
-        match = re.fullmatch(pattern, value.strip())
-        if match:
-            return int(match.group(1))
-    return None
+    """The middle part of the caption is the level, worded in the language of the game: "Level 12", "Stufe 12"."""
+    numbers = re.findall(r"\d+", value)
+    return int(numbers[0]) if len(numbers) == 1 else None
 
 
 def _play_time(value: str) -> Optional[int]:

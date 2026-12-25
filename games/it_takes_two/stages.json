@@ -1,0 +1,31 @@
+{
+  "appid": 1426210,
+  "stages": [
+    {
+      "path": "stages/stage_01_roses_room",
+      "sha256": {
+        "SaveData.Nuts": "89c6f7626f592a3fdce315fb8db9554b20f893b26f3b744a9a3a64141701c2e4"
+      }
+    },
+    {
+      "path": "stages/stage_02_cuckoo_clock",
+      "sha256": {
+        "SaveData.Nuts": "6b2480f36542c23c7821a1372cb68e8617c4e3ec7b8f1a54fab60ae7422e9e3f"
+      }
+    }
+  ],
+  "proven_by_code": {
+    "here_minigames": "MinigameComp.as calls Save::UnlockMinigame(MinigameID), and the page Chapter Select counts the unlocked rows of one group; it starts again with every chapter",
+    "here_left": "the rows of the same group that are not unlocked",
+    "may_wins": "the same counter as Cody's, written by the same script; May won nothing between the two stages, the cross check has another number"
+  },
+  "cross_checks": [
+    {
+      "path": "stages/crosscheck_everything",
+      "sha256": {
+        "SaveData.Nuts": "e9362732b4233af68ebfbb90579d78d7beb21654dd7ddd1c8b1b625c9f693739"
+      },
+      "note": "another player with every minigame found: 25 of 25, 5 of 5 in the last chapter, May 2 wins, Cody 6"
+    }
+  ]
+}

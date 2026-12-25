@@ -43,7 +43,7 @@ def _make_sgl(entries: list[tuple[str, bool, str, str]]) -> bytes:
     return b"".join(chunks)
 
 
-def _make_hl_save(path: Path, focus_mission: str | None = "COM_05") -> None:
+def _make_hl_save(path: Path, focus_mission: str | None = "COM_05", step: str = "Get_Items", points=(), items=()) -> None:
     db_path = path.with_suffix(".sqlite.tmp")
     con = sqlite3.connect(db_path)
     con.executescript(
@@ -52,7 +52,6 @@ def _make_hl_save(path: Path, focus_mission: str | None = "COM_05") -> None:
         CREATE TABLE InventoryDynamic (CharacterID TEXT, ItemID TEXT, HolderID TEXT, Count INTEGER);
         CREATE TABLE LocksDynamic (LockID TEXT);
         CREATE TABLE MissionDynamic (Type TEXT, MissionID TEXT, Text1 TEXT);
-        CREATE TABLE SphinxPuzzleDynamic (SphinxPuzzleGUID TEXT, EInteractiveState INTEGER);
         CREATE TABLE CollectionDynamic (CategoryID TEXT, SubcategoryID TEXT, ItemID TEXT, ItemState TEXT);
         CREATE TABLE MapLocationDataDynamic (MapLocationID TEXT, State INTEGER);
         """
@@ -61,11 +60,12 @@ def _make_hl_save(path: Path, focus_mission: str | None = "COM_05") -> None:
     con.execute("INSERT INTO MiscDataDynamic VALUES ('Player', 'World', 'Overland')")
     con.execute("INSERT INTO LocksDynamic VALUES ('Progression_PlayerLevel12')")
     con.execute("INSERT INTO InventoryDynamic VALUES ('Player0', 'Knuts', 'ResourceInventory', 450)")
-    con.execute("INSERT INTO InventoryDynamic VALUES ('Player0', 'WoundCleaning', 'HealthItemStorage', 6)")
-    con.execute("INSERT INTO SphinxPuzzleDynamic VALUES ('guid_1', 34)")
-    con.execute("INSERT INTO CollectionDynamic VALUES ('Cat', 'Sub', 'Item1', 'Obtained')")
+    con.execute("INSERT INTO InventoryDynamic VALUES ('Player0', 'WoundCleaning', 'HealthPotionStorage', 6)")
+    con.executemany("INSERT INTO MapLocationDataDynamic VALUES (?, ?)", points)
+    con.executemany("INSERT INTO CollectionDynamic VALUES ('', '', ?, ?)", items)
     if focus_mission:
         con.execute("INSERT INTO MissionDynamic VALUES ('FocusMission', '', ?)", (focus_mission,))
+        con.execute("INSERT INTO MissionDynamic VALUES ('Main', ?, ?)", (focus_mission, step))
     con.commit()
     con.close()
     raw_sqlite = db_path.read_bytes()
@@ -132,16 +132,17 @@ def _make_inscryption_save(
 
 
 @pytest.mark.parametrize(
-    ("lang_code", "expected_map", "expected_obj"),
+    ("lang_code", "expected_map", "expected_quest", "expected_obj"),
     [
-        ("en", "Transfiguration Courtyard", "The Daedalian Keys"),
-        ("ru", "Двор трансфигурации", "Хитроумные ключи"),
+        ("en", "Transfiguration Courtyard", "Gobs of Gobstones", "Find Zenobia's Gobstones"),
+        ("ru", "Двор трансфигурации", "Целая куча плюй-камней", "Найдите плюй-камни Зенобии"),
+        ("de", "Verwandlungshof", "Jede Menge Koboldsteine", "Finde Zenobias Koboldsteine"),
     ],
 )
-def test_hogwarts_legacy_reads_sgl_place_and_focus_objective(tmp_path, monkeypatch, lang_code, expected_map, expected_obj):
+def test_hogwarts_legacy_reads_place_quest_and_task(tmp_path, monkeypatch, lang_code, expected_map, expected_quest, expected_obj):
     monkeypatch.setenv("CONTINUE_LANG", lang_code)
     sav = tmp_path / "HL-00-12.sav"
-    _make_hl_save(sav, focus_mission="COM_19")
+    _make_hl_save(sav)
     (tmp_path / "SaveGameList.sav").write_bytes(
         _make_sgl(
             [
@@ -153,20 +154,29 @@ def test_hogwarts_legacy_reads_sgl_place_and_focus_objective(tmp_path, monkeypat
 
     card = hogwarts_legacy.read(sav)
     assert card["place"] == expected_map
-    assert card["objective"] == expected_obj
-    assert "place" in card["proven"]
-    assert "place" not in card["unproven"]
-    assert "objective" in card["proven"]
-    assert "objective" not in card["unproven"]
+    assert (card["chapter"], card["objective"]) == (expected_quest, expected_obj)
+    assert {"place", "chapter", "objective"} <= set(card["proven"])
 
     prog = dict(card["progress"])
     prog["objective_desc"] = card["objective"]
     block = hubcard.block_from_save(
-        {"place": card["place"], "observed_at": card["observed_at"], "progress": prog, "unproven": card["unproven"]}
+        {"place": card["place"], "observed_at": card["observed_at"], "progress": prog, "chapter": card["chapter"], "unproven": card["unproven"]}
     )
-    assert block is not None
-    assert block["title"] == expected_map
-    assert block["detail"] == expected_obj
+    assert (block["title"], block["sub"], block["detail"]) == (expected_map, expected_quest, expected_obj)
+
+
+def test_hogwarts_legacy_counts_only_what_is_done(tmp_path, monkeypatch):
+    monkeypatch.setenv("CONTINUE_LANG", "en")
+    sav = tmp_path / "HL-00-12.sav"
+    _make_hl_save(sav, step="Somewhere else", points=[("SphinxPuzzle_A", 11), ("SphinxPuzzle_B", 3), ("FlyingBroom_Balloon_A", 11), ("Vault_A", 11)],
+                  items=[("BeechWood", "Obtained"), ("ailsatravers", "Obtained"), ("Ashwinder_Scout", "Known")])
+    card = hogwarts_legacy.read(sav)
+    assert (card["chapter"], card["objective"]) == ("Gobs of Gobstones", None)       # a step the tables do not name
+    facts = {fact["id"]: fact for fact in card["facts"]}
+    cells = {row: [(cell["name"], cell["value"]) for cell in facts[row]["groups"][0]["people"]] for row in ("exploration", "collections")}
+    assert cells == {"exploration": [("Merlin Trials", "1/95"), ("Balloons", "1/32")], "collections": [("Enemies", "1/69")]}
+    assert [name for name in facts if facts[name].get("extra")] == ["collections", "gold", "healing_potions"]
+    assert (facts["level"]["value"], facts["gold"]["value"], facts["healing_potions"]["value"]) == ("12", "450", "6")
 
 
 def test_hogwarts_legacy_hides_place_without_sgl_or_with_unknown_or_corrupt_sgl(tmp_path, monkeypatch):
@@ -174,12 +184,10 @@ def test_hogwarts_legacy_hides_place_without_sgl_or_with_unknown_or_corrupt_sgl(
     sav = tmp_path / "HL-00-10.sav"
     _make_hl_save(sav, focus_mission=None)
 
-    # No SaveGameList.sav and no FocusMission -> both stay None and unproven
+    # No SaveGameList.sav and no FocusMission: nothing is claimed
     card = hogwarts_legacy.read(sav)
-    assert card["place"] is None
-    assert card["objective"] is None
-    assert "place" in card["unproven"]
-    assert "objective" in card["unproven"]
+    assert (card["place"], card["chapter"], card["objective"]) == (None, None, None)
+    assert not {"place", "chapter", "objective"} & set(card["proven"])
 
     # Corrupt SaveGameList.sav must not crash and leaves place=None
     (tmp_path / "SaveGameList.sav").write_bytes(b"NOT_GVAS_GARBAGE")

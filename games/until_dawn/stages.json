@@ -1,0 +1,55 @@
+{
+  "appid": 2172010,
+  "stages": [
+    {
+      "path": "stages/stage_01_prey",
+      "sha256": {
+        "SaveGame2.sav": "6be7dfcd08d974dbb8cbaa7a86400d729125b6c659964c85a6fe96ae28265717"
+      }
+    },
+    {
+      "path": "stages/stage_02_psychosis",
+      "sha256": {
+        "SaveGame2.sav": "376886d58825db780931dc0b4572fa0f3cf6e40b6a3dcdc7e8a3cae5528806e2"
+      }
+    },
+    {
+      "path": "stages/stage_03_revelation",
+      "sha256": {
+        "SaveGame2.sav": "1af8c085ffe11f52f4e40cb438962c5c32b07a9d8f12296b21c7564e8b2774dc"
+      }
+    },
+    {
+      "path": "stages/stage_04_despair",
+      "sha256": {
+        "SaveGame2.sav": "3619f22bb20dd18563e7ee3a87097832fb249559f8a3852c6e518a5f22abfcaa"
+      }
+    }
+  ],
+  "proven_by_code": {
+    "alive_count": "the save keeps one switch for every friend, Callforward<Name>Dead; nobody has died in these stages, in the cross check of Resolution four switches are on"
+  },
+  "cross_checks": [
+    {
+      "path": "stages/crosscheck_haunted",
+      "sha256": {
+        "SaveGame0.sav": "91e35f15d43dfc32a417f4119f81e629373e8962df124da33d9d2a9e4d3fc5d3"
+      },
+      "note": "another player in the third chapter: 13 clues, 10 totems, 6 events, everyone alive"
+    },
+    {
+      "path": "stages/crosscheck_four_alive",
+      "sha256": {
+        "SaveGame0.sav": "afd7cd4ca2a47fb21602fc509e52745f8dacf943cdc4c85bb1318f726a1e0aed"
+      },
+      "note": "another player before the last scene: four friends are dead, every clue and totem found"
+    },
+    {
+      "path": "stages/crosscheck_everything",
+      "sha256": {
+        "SaveGame0.sav": "028522784453a74834a4cf1745547359ed4afec48f904d6f7b7234c50d97bb09"
+      },
+      "note": "another player, the story finished with everyone alive: 79 clues, 36 totems, 22 events"
+    }
+  ]
+}

@@ -317,7 +317,7 @@ class Package:
         cooked = head.take("I")
         older = struct.unpack_from("<Q", data, 52)[0] == HASHES         # before Unreal 5.3: no list of the packages it needs
         _hashes, imports, exports, bundles, _graph, *rest = head.take("5i" if older else "7i")
-        self._lead = 0 if older else 4                              # zero bytes before the fields of an object
+        self._older = older
         self.names = self.words(head)
         self._imports = struct.unpack_from(f"<{(exports - imports) // 8}Q", data, imports)
         self._sources = self.words(Bytes(data, rest[1])) if rest else None
@@ -371,12 +371,18 @@ class Package:
                 return Bytes(self.data[:place + size], place)
         raise KeyError(name)
 
+    def _object(self):
+        """The fields of the object the file is named after; from Unreal 5.3 on four zero bytes stand before them."""
+        file = self.body()
+        if not self._older and file.data[file.at:file.at + 4] == bytes(4):
+            file.raw(4)
+        return file
+
     # ------------------------------------------------ structures
 
     def structure(self):
         """[(name, kind)] of a structure made in the editor. The suffix the editor adds to a name is cut off."""
-        file = self.body()
-        file.raw(self._lead)
+        file = self._object()
         if [number for number, given in self.header(file).items() if given] != [1]:
             raise ValueError(f"{self.path}: not a structure made in the editor")
         file.raw(16)
@@ -510,8 +516,7 @@ class Package:
 
     def table(self, row=None):
         """{name of the row: its values} of a DataTable. `row`: see Files.table()."""
-        file = self.body()
-        file.raw(self._lead)
+        file = self._object()
         shape = None
         for number, given in self.header(file).items():
             value = file.take("i") if number == 0 and given else None
@@ -530,8 +535,7 @@ class Package:
 
     def enumeration(self):
         """{number: (name in the save, text shown in the editor)} of an enumeration made in the editor."""
-        file = self.body()
-        file.raw(self._lead)
+        file = self._object()
         shown = {}
         for number, given in self.header(file).items():
             if number:

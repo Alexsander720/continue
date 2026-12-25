@@ -156,7 +156,7 @@ def read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
         "proven": proven,
         "unproven": unproven,
         "play_seconds": play,
-    }, source_file)
+    }, source_file, extra=("collected",))
 
 
 if __name__ == "__main__":

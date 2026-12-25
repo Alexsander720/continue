@@ -1,73 +1,71 @@
-"""Read actual LastSaveChapter; catalog totals generated from game INI rows."""
-from __future__ import annotations
+"""It Takes Two (1426210): the chapter, the minigames found in it and in the whole game, who won more of them.
+
+Source: SaveData.Nuts, one JSON object of names and texts. LastSaveChapter is the row of the game's own list of chapters
+where the last checkpoint was reached, Minigame.<id> says that a minigame is unlocked, MinigameCounter.<id>_MayWinsData and
+_CodyWinsData count the wins of the two players. Which minigame belongs to which chapter, and what the game calls them,
+comes from its files: games/it_takes_two/tables.py. A profile without a checkpoint holds only settings and shows nothing.
+"""
 import json
 import os
 from pathlib import Path
-import sys
 
-sys.dont_write_bytecode = True
-HERE = Path(__file__).resolve().parent
-if __package__ != "ddsaves":
-    sys.path.insert(0, str(HERE.parent))
-from ddsaves._common import localize, empty, fact, finish, newest, proton_user, read_text
+from ddsaves._card import Facts, empty, finish
+from ddsaves._common import is_unsafe_path, labels, listing, newest, num, proton_user, read_text, select, table
 
 APPID = 1426210
-TABLE = HERE / "data/it_takes_two.json"
-
-
-def tables():
-    return localize(json.loads(TABLE.read_text(encoding="utf-8")))
-
-
-def default_files():
-    roots = [Path(os.environ["LOCALAPPDATA"]) / "ItTakesTwo"] if os.environ.get("LOCALAPPDATA") else []
-    roots += [user / "AppData/Local/ItTakesTwo" for user in proton_user(APPID)]
-    return [root / "SaveData.Nuts" for root in roots]
+SAVE = "SaveData.Nuts"
+PLAYERS = ("may", "cody")
+_ONE_CHAPTER = {"here_minigames": "belongs to one chapter", "here_left": "belongs to one chapter"}
 
 
 def find(path_or_dir=None):
     if path_or_dir is None:
-        return newest(default_files())
+        roots = [Path(os.environ["LOCALAPPDATA"])] if os.environ.get("LOCALAPPDATA") else []
+        roots += [user / "AppData/Local" for user in proton_user(APPID)]
+        return newest(root / "ItTakesTwo" / SAVE for root in roots)
     path = Path(path_or_dir)
-    if path.is_file():
-        return path
-    return newest(path.rglob("SaveData.Nuts")) if path.is_dir() else None
+    if is_unsafe_path(path):
+        return None
+    return path if path.is_file() else newest(path.rglob(SAVE)) if path.is_dir() else None
+
+
+def _wins(save, player):
+    """All minigames together; the save writes every number as text."""
+    end = f"_{player.capitalize()}WinsData"
+    return sum(int(value) for key, value in save.items() if key.startswith("MinigameCounter.") and key.endswith(end))
+
+
+def _card(save, path):
+    names = table("it_takes_two")
+    where = names["places"].get(str(save.get("LastSaveChapter")))
+    if where is None:
+        return empty("it_takes_two: no checkpoint yet")
+    words, common, facts = names["words"], labels()["labels"], Facts()
+    found = [key for key in names["minigames"] if str(save.get(f"Minigame.{key}")).lower() == "true"]
+    here = [key for key, game in names["minigames"].items() if game["chapter"] == where["chapter"]]
+    left = [key for key in here if key not in found]
+    progress = {"chapter_num": where["chapter"], "here_minigames": len(here) - len(left), "minigames": len(found), "here_left": left,
+                **{f"{player}_wins": _wins(save, player) for player in PLAYERS}}
+    facts.sfact("chapter", "flag", None, f"{num(where['chapter'])} / {num(len(names['chapters']))}", source="chapter_num")
+    if here:
+        facts.sfact("here_minigames", "gamepad", select(words["here"]), f"{num(progress['here_minigames'])} / {num(len(here))}")
+    facts.sfact("minigames", "gamepad", select(common["minigames"]), f"{num(len(found))} / {num(len(names['minigames']))}")
+    if any(progress[f"{player}_wins"] for player in PLAYERS):
+        facts.counters("wins", select(words["wins"]),
+                       [(f"{player}_wins", select(words[player]), progress[f"{player}_wins"]) for player in PLAYERS])
+    if left:
+        facts.sfact("here_left", "gamepad", select(words["left"]), listing(select(names["minigames"][key]["name"]) for key in left))
+    return finish({"place": select(where["name"]), "chapter": select(names["chapters"][where["chapter"] - 1]), "objective": None,
+                   "progress": progress, "facts": facts.items, "fact_sources": facts.sources, "unproven": [],
+                   "proven": ["place", "chapter", *progress], "nonmonotonic": _ONE_CHAPTER}, path, extra=("here_left",))
 
 
 def read(path_or_dir=None):
     path = find(path_or_dir)
-    if path is None:
-        return empty("It Takes Two save not found")
+    if path is None or not path.is_file():
+        return empty("it_takes_two: no save found")
     try:
-        raw = json.loads(read_text(path, encoding="utf-8-sig"))
-        if not isinstance(raw, dict):
-            raise ValueError("Expected save JSON object")
-        data = tables()
-        current_key = raw.get("LastSaveChapter")
-        if current_key is not None and not isinstance(current_key, str):
-            raise ValueError("Invalid LastSaveChapter type")
-        current = data["by_key"].get(current_key)
-        if current is None:
-            out = empty("Profile has no recognized saved chapter; EULA/settings do not prove gameplay progress")
-            out["progress"] = {"last_save_chapter": current_key, "furthest_unlocked_chapter": raw.get("FurthestUnlockedChapter")}
-            out["unproven"] = ["chapter_num", "minigames_unlocked", "place", "chapter", "objective"]
-            return finish(out, path)
-        mini_values = {key.split(".", 1)[1]: value for key, value in raw.items() if key.startswith("Minigame.")}
-        unlocked = sorted(key for key in data["minigames"] if mini_values.get(key) is True or mini_values.get(key) == "true")
-        unknown = sorted(key for key in mini_values if key not in data["minigames"])
-        progress = {"chapter_num": current["chapter_num"], "chapters_total": len(data["playable_groups"]),
-                    "minigames_unlocked": len(unlocked), "minigames_total": len(data["minigames"]), "minigames_list": unlocked,
-                    "last_save_chapter": current_key, "last_save_progress_point": raw.get("LastSaveProgressPoint"),
-                    "furthest_unlocked_chapter": raw.get("FurthestUnlockedChapter"), "unknown_minigame_ids": unknown}
-        return finish({"place": current["text"], "chapter": current["chapter_text"], "objective": None,
-                       "progress": progress, "facts": [fact("flag", "Глава", f"{current['chapter_num']} / {len(data['playable_groups'])}"),
-                                                      fact("trophy", "Мини-игры", f"{len(unlocked)} / {len(data['minigames'])}")],
-                       "proven": ["place", "chapter", "chapter_num", "chapters_total", "minigames_unlocked", "minigames_total", "minigames_list"],
-                       "unproven": ["objective", "last_save_progress_point", "unknown_minigame_ids"],
-                       "place_semantics": "Title stored in LastSaveChapter; LastSaveProgressPoint is a separate saved field"}, path)
-    except (OSError, ValueError, KeyError) as error:
-        return finish(empty(type(error).__name__ if isinstance(error, OSError) else str(error)), path)
-
-
-if __name__ == "__main__":
-    print(json.dumps(read(sys.argv[1] if len(sys.argv) > 1 else None), ensure_ascii=False, indent=2))
+        save = json.loads(read_text(path, encoding="utf-8-sig"))
+        return _card(save, path)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return empty("it_takes_two: unreadable save")
