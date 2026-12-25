@@ -32,7 +32,7 @@ MEASURE = """([hub, zoom, words]) => {
   return {all: facts.length, shown: shown.map(f => f.id), lines: lineStarts(bar).size, flow: bar.classList.contains('gh-flow'),
     scale: Number(/scale\\(([\\d.]+)/.exec(bar.style.transform)[1]), starts: facts.filter(f => f.classList.contains('gh-rowstart')).map(f => f.id),
     gap: (box(bar).top - box(panel).bottom) / unit, type: Number(/scale\\(([\\d.]+)/.exec(panel.style.transform)[1]), right: Math.max(...shown.map(f => box(f).right)) / unit,
-    top: FIT.barTop, realTop: (box(bar).top - box(root).top) / unit, shade: root.style.getPropertyValue('--gh-tall-facts')};
+    width: Math.round(box(panel).width / unit), top: FIT.barTop, realTop: (box(bar).top - box(root).top) / unit, shade: root.style.getPropertyValue('--gh-tall-facts')};
 }"""
 
 
@@ -109,6 +109,13 @@ def test_the_type_gets_a_little_smaller_before_a_line_of_facts_goes(fitted):
     assert 0.88 <= long['type'] < 1 and long['shown'] == short['shown'] and long['gap'] >= 0
     assert longer['type'] >= 1 and longer['lines'] == 2      # not even that would help: the usual size and a line less
     assert longer['shown'][:2] == ['here', 'favors'], 'two wide rows of counters take a line each'
+
+
+def test_the_text_over_a_video_gets_wider_before_a_line_of_facts_goes(fitted):
+    facts = [group('here', 5), group('favors', 7), group('found', 7), fact('silver'), fact('time')]
+    usual, wide = fitted(facts, words=10), fitted(facts, words=14)
+    assert usual['width'] == 470 and wide['width'] == 560
+    assert wide['shown'] == usual['shown'] and wide['type'] >= 1 and wide['gap'] >= 0
 
 
 def test_a_card_of_three_lines_gets_a_taller_shade(fitted):

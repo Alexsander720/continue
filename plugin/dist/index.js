@@ -1691,8 +1691,8 @@ ${row} :where(button,button *,[role=button],[role=button] *){text-shadow:none}`;
 // facts and push half of a long card out, so those flow from line to line like words, up to FIT.lines of them. Only when
 // even that is not enough, the last and least important fact goes.
 // The text above matters most, the description has to fit whole: first the optional line gives way, then the type gets
-// smaller, then the facts, then the type once more, a little below its usual size; after that the facts give back a line,
-// and only in the very end the description is cut. The logo takes what is left.
+// smaller, then the facts, then the column over a video gets wider and the type once more a little smaller than usual;
+// after that the facts give back a line, and only in the very end the description is cut. The logo takes what is left.
 const FIT = { width: 560, barRight: 826, top: 40, gap: 16, rootH: 534, barBottom: 92, barTop: 442, lines: 3,
   scales: [1.45, 1.35, 1.25, 1.15, 1.07, 1.0], tight: [0.94, 0.88], oneRow: [1.45, 1.35, 1.25, 1.15, 1.07, 1.0], twoRows: [1.25, 1.15, 1.07, 1.0],
   flow: [1.25, 1.15, 1.07, 1.0], logoH: [130, 112, 96, 84], logoMin: 66, logoW: 480 };
@@ -1771,7 +1771,7 @@ function fitText(el, bar, logo, barWidth, shot, video) {
   const optional = [...el.querySelectorAll(".gh-optional")];
   // With a live background the text stays narrower, smaller and up to four lines, so that the video is seen.
   // Without one (a picture, a game that is not installed) the description is large and whole.
-  const width = video ? 470 : FIT.width;
+  const narrow = video ? 470 : FIT.width;
   const scales = video ? FIT.scales.filter(x => x <= 1.15) : FIT.scales;
   let avail = 0, scale = 1;
   // Under CSS zoom getBoundingClientRect() counts in the units of the panel up to Chrome 127 and in those of the screen
@@ -1782,9 +1782,11 @@ function fitText(el, bar, logo, barWidth, shot, video) {
     for (const hv of FIT.logoH) { setLogo(hv, sc); if (fits()) return; }
     setLogo(FIT.logoMin, sc);
   };
-  // Smaller facts first, then smaller type, then one line less.
-  const steps = [...FIT.flow.map(size => [FIT.lines, size, scales]), [FIT.lines, FIT.flow.at(-1), FIT.tight], [FIT.lines - 1, FIT.flow[0], scales]];
-  for (const [lines, largest, sizes] of steps) {
+  // Smaller facts first, then the text over a video takes its full width, then smaller type, then one line less.
+  const least = FIT.flow.at(-1);
+  const steps = [...FIT.flow.map(size => [FIT.lines, size, scales, narrow]), [FIT.lines, least, video ? scales : [], FIT.width],
+    [FIT.lines, least, FIT.tight, FIT.width], [FIT.lines - 1, FIT.flow[0], scales, narrow]];
+  for (const [lines, largest, sizes, width] of steps) {
     if (!sizes.length) continue;
     const barTop = fitBar(bar, barWidth, lines, largest);
     if (shot) {   // the picture of the save stands in line with the facts; below 100 a place can't be recognised on a Deck
@@ -1809,6 +1811,7 @@ function fitText(el, bar, logo, barWidth, shot, video) {
     }
     if (!bar || !bar.classList.contains("gh-flow")) break;   // nothing to give back
   }
+  el.style.width = FIT.width / scale + "px";
   for (const clamp of [6, 5, 4, 3, 2]) {   // the last resort: the description doesn't fit even in the smallest type
     if (det) det.style.webkitLineClamp = String(clamp);
     if (fits()) return;

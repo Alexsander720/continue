@@ -604,7 +604,7 @@
   },
   "1874000": {
     "slug": "life_is_strange_double_exposure",
-    "reader_sha256": "ad7a94b54568b5e9cdb6a8b2eae774f5f8477c79e6b5f69ac3bd8c69b0847902",
+    "reader_sha256": "5fd1c7f1ad6f43664088f5aa397d95acaff6825161f34c55048403a8caf575e3",
     "facts": [
       {
         "id": "story",
@@ -668,7 +668,7 @@
   },
   "1903340": {
     "slug": "expedition_33",
-    "reader_sha256": "cfcadf2d3f4196b68bcc5a3b6cd41a9e5c6da4f123c500c154d7a69bcb44c1a5",
+    "reader_sha256": "3b4f19df860d64e8b28e8fc2e403c23c9c0cb241b91d84c0787e0123c0a1c851",
     "facts": [
       {
         "id": "levels",
@@ -1171,7 +1171,7 @@
   },
   "2322010": {
     "slug": "god_of_war_ragnarok",
-    "reader_sha256": "06234fd1a9315e6b4045cad0a4d23fe121a728f21b5abb8de1b0820b3a1d9841",
+    "reader_sha256": "843c285672f733b4f9bbd313bfc499aa39c66e6bded1863710e5d46d4dacb652",
     "facts": [
       {
         "id": "here",

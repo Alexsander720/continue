@@ -104,7 +104,7 @@ class Story(Case):
             with self.subTest(line=line):
                 ends = {name: "Completed" if name == step else "NotStarted" for name in ("EpilogueMaelle", "EpilogueVerso")}
                 card = self.card(QuestStatuses=[story(17), quest("MainPath_Epîlogue", "Started", **ends)])
-                self.assertEqual((card["chapter"], card["objective"], self.shown(card)["story"]), (line, None, "Story completed"))
+                self.assertEqual((card["chapter"], card["objective"], self.shown(card)["story"]), (line, None, "completed"))
 
     def test_other_steps_are_not_guessed(self):
         quests = story(3, 4)

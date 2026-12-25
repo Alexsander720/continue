@@ -31,7 +31,7 @@ def title(**save):
     (dict(place='Мёртвый штиль', chapter='мёртвый  штиль'), ('Мёртвый штиль', '', '')),
     (dict(place='Episode 5 · Memories and Dreams', chapter='Memories and Dreams'), ('Episode 5', 'Memories and Dreams', '')),
     # The game's own "realm - area - quest" line is still split at the last dash.
-    (dict(place='Альвхейм - Запретные пески - После Рагнарёка'), ('Альвхейм - Запретные пески', 'После Рагнарёка', '')),
+    (dict(place='Альвхейм - Запретные пески - После Рагнарёка'), ('Альвхейм – Запретные пески', 'После Рагнарёка', '')),
     (dict(place='ROAD TO SILENT HILL — Trail', chapter=None), ('ROAD TO SILENT HILL', 'Trail', '')),
 ])
 def test_title(save, expected):
@@ -45,6 +45,13 @@ def test_title(save, expected):
 ])
 def test_nothing_proven_means_no_title(save):
     assert title(**save) is None
+
+
+@pytest.mark.parametrize('language, dash', [('en', '–'), ('de', '–'), ('ru', '—'), ('uk', '—')])
+def test_a_hyphen_between_names_is_printed_as_a_dash(monkeypatch, language, dash):
+    monkeypatch.setattr(hubcard, 'lang', lambda: language)
+    assert title(place='Realm - Half-Light', chapter='The Silent - Floor 7') == (
+        f'Realm {dash} Half-Light', f'The Silent {dash} Floor 7', '')
 
 
 def test_an_unproven_field_never_reaches_the_title():

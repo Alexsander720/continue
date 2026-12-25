@@ -203,7 +203,7 @@ def _card(data: bytes, h: Dict[str, Any], path: Path) -> Dict[str, Any]:
         if quests is not None:
             story, total = sum(quests.get(quest_hash) == QUEST_DONE for quest_hash in names["story"]), len(names["story"])
             progress["story"] = story
-            F.sfact("story", "scroll", None, ui("story_completed") if story == total else ui("story_stage", n=story + 1, total=total))
+            F.sfact("story", "scroll", None, ui("story_over") if story == total else ui("story_stage", n=story + 1, total=total))
         favors = {kind: [min(values.get(key, 0), total), total] for kind, (key, total) in names["favors"].items()}
         found = {kind: world[kind] for kind in FOUND if world[kind][0]}
         F.counters("gow_favors", select(word["favors"]), cells(favors))

@@ -136,7 +136,7 @@ def _card(path):
     progress = {"story": story, "photos": len(found), "choices": len(made)}
 
     over = order[-2:] == [code, THE_END]
-    F.sfact("story", "scroll", None, ui("story_completed") if over else ui("story_stage", n=story, total=len(scenes)))
+    F.sfact("story", "scroll", None, ui("story_over") if over else ui("story_stage", n=story, total=len(scenes)))
     cells = []
     for number, chapter_id in enumerate(names["chapters"], 1):
         photos = [photo for name, row in scenes.items() if name.startswith(chapter_id) for photo in row["photos"]]

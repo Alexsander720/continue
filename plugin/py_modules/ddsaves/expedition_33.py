@@ -133,7 +133,7 @@ def _card(save, path):
     if party:
         F.counters("levels", select(word["level"]), party, source="levels")
     total = len(names["objectives"])
-    F.sfact("story", "scroll", None, ui("story_completed") if steps == total else ui("story_stage", n=min(steps + 1, total), total=total))
+    F.sfact("story", "scroll", None, ui("story_over") if steps == total else ui("story_stage", n=min(steps + 1, total), total=total))
     F.counters("collections", select(labels()["labels"]["collections"]), [(key, select(word[key]), *done[key]) for key in COUNTERS if done[key][0]])
     F.counters("friends", select(word["friends"]), [(f"{who.lower()}_friend", select(names["characters"].get(who) or word["esquie"]), level, most)
                                                     for who, level, most in friends if level], source="friends")

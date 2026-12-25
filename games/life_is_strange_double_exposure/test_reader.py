@@ -111,7 +111,7 @@ class Card(Case):
     def test_the_end(self):
         way = [*WAY, "EP5_S4_A", "EP5_S4_B", "EP5_S5_B", "End_Episode_5"]
         card = self.card("EP5_S5_B", way)
-        self.assertEqual((card["place"], self.shown(card)["story"]), ("Back Together Again", "Story completed"))
+        self.assertEqual((card["place"], self.shown(card)["story"]), ("Back Together Again", "completed"))
         again = self.card("EP1_S2_A", way)                          # an older scene is played once more
         self.assertEqual(self.shown(again)["story"], "stage 2 of 29")
 

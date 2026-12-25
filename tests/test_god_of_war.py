@@ -148,7 +148,7 @@ class Counters(Case):
     def test_the_story(self):
         self.assertEqual(self.cells(self.card(), "story"), "stage 1 of 17")
         self.assertEqual(self.cells(self.card(done=12), "story"), "stage 13 of 17")
-        self.assertEqual(self.cells(self.card(done=17), "story"), "Story completed")
+        self.assertEqual(self.cells(self.card(done=17), "story"), "completed")
 
     def test_silver_and_time(self):
         card = self.card(silver=612180, seconds=53 * 3600 + 17 * 60)

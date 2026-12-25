@@ -1,7 +1,7 @@
 """The first lines of the card, "Where you left off", made of what a reader found in the save."""
 import re
 
-from ui_i18n import t
+from ui_i18n import lang, t
 
 SAVE_SLOT_PLACE = re.compile(r"^\s*(?:слот сохранения|saveslot_)", re.I)
 
@@ -18,6 +18,11 @@ def split_place(text):
     """
     m = re.match(r"^(.*\S) +[-—–·]\s+(\S.*)$", str(text or ""))
     return (m.group(1), m.group(2)) if m else (text, "")
+
+
+def _dashed(text):
+    """Games join a realm and an area with a hyphen between spaces; in print that is a dash."""
+    return re.sub(r" -(?= )", " —" if lang() in ("ru", "uk") else " –", text or "")
 
 
 def _proven(save, field):
@@ -47,5 +52,5 @@ def block_from_save(save):
         title, sub = split_place(place) if place else (chapter, "")
     detail = "" if "objective" in (save.get("unproven") or ()) else clean((save.get("progress") or {}).get("objective_desc"))
     detail = detail[:1].upper() + detail[1:]   # some games keep it as a piece of a sentence: "остановить культ"
-    return {"kicker": t("where_left_off"), "title": title, "sub": sub, "detail": detail,
+    return {"kicker": t("where_left_off"), "title": _dashed(title), "sub": _dashed(sub), "detail": detail,
             "observed_at": float(save.get("observed_at") or 0) or None, "source": "save"}
