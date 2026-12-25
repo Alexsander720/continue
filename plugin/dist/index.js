@@ -1645,6 +1645,9 @@ const CSS = (accent, hideSteamLogo) => `
 .gh-ic-ach .gh-ic img.gh-ic-steam-gray{filter:grayscale(1) brightness(.75)}
 .gh-ic-ach .gh-ic::after{content:"";position:absolute;right:-3px;bottom:-3px;width:12px;height:12px;border-radius:50%;
   background:#1d1e21 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23e6d6b4'%3E%3Cpath d='M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V8a3 3 0 0 0-6 0z'/%3E%3C/svg%3E") center/7px no-repeat;box-shadow:0 0 0 1px rgba(201,168,118,.75)}
+.gh-wrap{--gh-icg:6px}   /* a row wider than the screen: closer first, then on two lines */
+.gh-wrap .gh-fact{max-width:100%}
+.gh-wrap .gh-ic-row{flex-wrap:wrap;height:auto;row-gap:5px}
 .gh-ic-ph{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.12)}
 .gh-fact.gh-ic-span{grid-column:1/-1}
 .gh-fact.gh-ic-span::before{display:none!important}
@@ -1728,13 +1731,13 @@ function fitBar(bar, width, lines = FIT.lines, largest = FIT.flow[0]) {
   let count = facts.length;
   const tooWide = scale => bar.scrollWidth * scale > width + 1;
   const grid = (columns, scale) => {
-    bar.classList.remove("gh-flow"); bar.style.width = "";
+    bar.classList.remove("gh-flow", "gh-wrap"); bar.style.width = "";
     bar.style.gridTemplateColumns = `repeat(${columns}, max-content)`;
     bar.style.transform = `scale(${scale})`;
     return !tooWide(scale);
   };
-  const flow = (most, scale) => {
-    bar.classList.add("gh-flow"); bar.style.width = `${width / scale}px`;
+  const flow = (most, scale, wrap = false) => {
+    bar.classList.add("gh-flow"); bar.classList.toggle("gh-wrap", wrap); bar.style.width = `${width / scale}px`;
     bar.style.gridTemplateColumns = "";
     bar.style.transform = `scale(${scale})`;
     return !tooWide(scale) && lineStarts(bar).size <= most;
@@ -1754,6 +1757,7 @@ function fitBar(bar, width, lines = FIT.lines, largest = FIT.flow[0]) {
     if (!groups) for (const scale of FIT.twoRows) if (grid(Math.ceil(count / 2), scale)) return done(scale, 2);
     for (let line = 2; line <= lines; line++)
       for (const scale of FIT.flow) if (scale <= largest && flow(line, scale)) return done(scale, line);
+    if (groups && flow(lines, FIT.flow.at(-1), true)) return done(FIT.flow.at(-1), lines);   // a group wider than the screen
   }
   show();
   return done(FIT.oneRow.find(scale => grid(1, scale)) || FIT.oneRow.at(-1), 1);

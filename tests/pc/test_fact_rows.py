@@ -32,7 +32,7 @@ MEASURE = """([hub, zoom, words]) => {
   return {all: facts.length, shown: shown.map(f => f.id), lines: lineStarts(bar).size, flow: bar.classList.contains('gh-flow'),
     scale: Number(/scale\\(([\\d.]+)/.exec(bar.style.transform)[1]), starts: facts.filter(f => f.classList.contains('gh-rowstart')).map(f => f.id),
     gap: (box(bar).top - box(panel).bottom) / unit, type: Number(/scale\\(([\\d.]+)/.exec(panel.style.transform)[1]), right: Math.max(...shown.map(f => box(f).right)) / unit,
-    width: Math.round(box(panel).width / unit), top: FIT.barTop, realTop: (box(bar).top - box(root).top) / unit, shade: root.style.getPropertyValue('--gh-tall-facts')};
+    width: Math.round(box(panel).width / unit), height: bar.offsetHeight, top: FIT.barTop, realTop: (box(bar).top - box(root).top) / unit, shade: root.style.getPropertyValue('--gh-tall-facts')};
 }"""
 
 
@@ -109,6 +109,13 @@ def test_the_type_gets_a_little_smaller_before_a_line_of_facts_goes(fitted):
     assert 0.88 <= long['type'] < 1 and long['shown'] == short['shown'] and long['gap'] >= 0
     assert longer['type'] >= 1 and longer['lines'] == 2      # not even that would help: the usual size and a line less
     assert longer['shown'][:2] == ['here', 'favors'], 'two wide rows of counters take a line each'
+
+
+def test_a_row_wider_than_the_screen_is_kept(fitted):
+    closer, folded = (fitted([fact('weapon'), group('found', cells), fact('silver')]) for cells in (11, 15))
+    for card in (closer, folded):
+        assert card['shown'] == ['weapon', 'found', 'silver'] and card['lines'] == 3 and card['right'] <= 827
+    assert 30 < folded['height'] - closer['height'] < 40, 'the first one only moves its pictures closer together'
 
 
 def test_the_text_over_a_video_gets_wider_before_a_line_of_facts_goes(fitted):
