@@ -4,6 +4,7 @@ import base64
 import io
 import os
 import random
+import shutil
 import struct
 import subprocess
 from unittest.mock import Mock
@@ -217,6 +218,7 @@ def synthetic_png(seed=42):
             + chunk(b'IDAT', zlib.compress(pixels)) + chunk(b'IEND', b''))
 
 
+@pytest.mark.skipif(not shutil.which('ffmpeg'), reason='the preview is made by ffmpeg')
 def test_preview_is_small_cached_by_path_mtime_and_size(tmp_path, monkeypatch):
     import steam_local_facts as slf
     ud = tmp_path / 'userdata'

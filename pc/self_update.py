@@ -101,6 +101,7 @@ def _claim_artifact(path, kind):
 def _preserve_user_data(source, destination):
     # Normal releases keep data beside app/. Also preserve legacy/portable data
     # stored inside app/. Release defaults must never overwrite existing values.
+    kept = set()
     for item in source.iterdir():
         key = item.name.casefold()
         if key not in {'data', 'cache', 'resume_notes.json', 'card_layout.json', 'settings', 'settings.json',
@@ -109,7 +110,7 @@ def _preserve_user_data(source, destination):
         output = destination / item.name
         # Windows names are case insensitive; handle the same collision on Linux.
         for old in list(destination.iterdir()):
-            if old.name.casefold() == key:
+            if old.name.casefold() == key and old.name not in kept:
                 if old.is_dir():
                     shutil.rmtree(old)
                 else:
@@ -118,6 +119,7 @@ def _preserve_user_data(source, destination):
             shutil.copytree(item, output)
         else:
             shutil.copy2(item, output)
+        kept.add(item.name)
 
 
 def _inspect(zip_path, target):

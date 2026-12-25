@@ -97,7 +97,7 @@ def _read(data_dir):
     path = Path(data_dir) / FILE
     try:
         info = os.stat(path)
-        key = (str(path), info.st_mtime_ns, info.st_size)
+        key = (str(path), info.st_ino, info.st_mtime_ns, info.st_size)
         with _lock:
             if _cache[0] == key:
                 return _cache[1:]
@@ -121,6 +121,7 @@ def _load(data_dir):
 
 
 def _save(data_dir, state):
+    global _cache
     path = Path(data_dir) / FILE
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, name = tempfile.mkstemp(prefix="." + FILE + ".", suffix=".tmp", dir=path.parent)
@@ -138,6 +139,8 @@ def _save(data_dir, state):
     finally:
         if os.path.exists(name):
             os.unlink(name)
+    with _lock:   # two lists written within one tick of the clock look the same from outside
+        _cache = (None, {}, {})
 
 
 def _time(state, key):
