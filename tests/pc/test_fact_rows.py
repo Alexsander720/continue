@@ -47,6 +47,12 @@ def group(name, cells):
             f'<div class="gh-ic-row">{row}</div></div></div>')
 
 
+def people(name, count):
+    row = f'<div class="gh-pp"><img src="{PIXEL}"><span>Somebody</span></div>' * count
+    return (f'<div class="gh-fact gh-people" id="{name}"><div class="gh-hd"><div class="gh-fl">Alive</div></div>'
+            f'<div class="gh-pp-row">{row}</div></div>')
+
+
 @pytest.fixture(scope='module')
 def fitted():
     code = json.loads(subprocess.check_output(['node', '-e', SCRIPT], cwd=ROOT, text=True, encoding='utf-8'))
@@ -109,6 +115,12 @@ def test_the_type_gets_a_little_smaller_before_a_line_of_facts_goes(fitted):
     assert 0.88 <= long['type'] < 1 and long['shown'] == short['shown'] and long['gap'] >= 0
     assert longer['type'] >= 1 and longer['lines'] == 2      # not even that would help: the usual size and a line less
     assert longer['shown'][:2] == ['here', 'favors'], 'two wide rows of counters take a line each'
+
+
+@pytest.mark.parametrize('hub', [False, True], ids=['deck', 'pc'])
+def test_tall_portraits_do_not_push_into_the_text(fitted, hub):
+    card = fitted([fact('totems'), fact('clues'), fact('effects'), people('alive', 8), fact('trophies')], hub=hub, words=30)
+    assert card['shown'] == ['totems', 'clues', 'effects', 'alive', 'trophies'] and card['gap'] >= 0
 
 
 def test_a_row_wider_than_the_screen_is_kept(fitted):

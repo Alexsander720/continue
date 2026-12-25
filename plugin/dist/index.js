@@ -1723,7 +1723,7 @@ function lineStarts(bar) {
   return new Set(shown.filter((f, i) => !i || f.offsetLeft <= shown[i - 1].offsetLeft));
 }
 
-function fitBar(bar, width, lines = FIT.lines, largest = FIT.flow[0]) {
+function fitBar(bar, width, lines = FIT.lines, largest = Infinity) {
   const bottom = FIT.rootH - FIT.barBottom;
   if (!bar) return FIT.barTop = bottom;
   const facts = [...bar.querySelectorAll(".gh-fact")];
@@ -1752,9 +1752,9 @@ function fitBar(bar, width, lines = FIT.lines, largest = FIT.flow[0]) {
   const show = () => facts.forEach((f, i) => { f.style.display = i < count ? "" : "none"; });
   for (; count > 1; count--) {
     show();
-    for (const scale of FIT.oneRow) if (grid(count, scale)) return done(scale, 1);
+    for (const scale of FIT.oneRow) if (scale <= largest && grid(count, scale)) return done(scale, 1);
     if (count < 3 && !groups) continue;
-    if (!groups) for (const scale of FIT.twoRows) if (grid(Math.ceil(count / 2), scale)) return done(scale, 2);
+    if (!groups) for (const scale of FIT.twoRows) if (scale <= largest && grid(Math.ceil(count / 2), scale)) return done(scale, 2);
     for (let line = 2; line <= lines; line++)
       for (const scale of FIT.flow) if (scale <= largest && flow(line, scale)) return done(scale, line);
     if (groups && flow(lines, FIT.flow.at(-1), true)) return done(FIT.flow.at(-1), lines);   // a group wider than the screen
@@ -1788,10 +1788,11 @@ function fitText(el, bar, logo, barWidth, shot, video) {
   };
   // Smaller facts first, then the text over a video takes its full width, then smaller type, then one line less.
   const least = FIT.flow.at(-1);
-  const steps = [...FIT.flow.map(size => [FIT.lines, size, scales, narrow]), [FIT.lines, least, video ? scales : [], FIT.width],
-    [FIT.lines, least, FIT.tight, FIT.width], [FIT.lines - 1, FIT.flow[0], scales, narrow]];
+  const steps = [...FIT.flow.map((size, i) => [FIT.lines, i ? size : Infinity, scales, narrow]), [FIT.lines, least, video ? scales : [], FIT.width],
+    [FIT.lines, least, FIT.tight, FIT.width], [FIT.lines - 1, Infinity, scales, narrow]];
   for (const [lines, largest, sizes, width] of steps) {
     if (!sizes.length) continue;
+    if (lines < FIT.lines && !bar.classList.contains("gh-flow")) break;   // no line to give back
     const barTop = fitBar(bar, barWidth, lines, largest);
     if (shot) {   // the picture of the save stands in line with the facts; below 100 a place can't be recognised on a Deck
       const hgt = bar ? Math.max(100, Math.min(130, FIT.rootH - FIT.barBottom - barTop)) : 118;
@@ -1813,7 +1814,7 @@ function fitText(el, bar, logo, barWidth, shot, video) {
         if (fits()) { grow(sc); return; }
       }
     }
-    if (!bar || !bar.classList.contains("gh-flow")) break;   // nothing to give back
+    if (!bar) break;
   }
   el.style.width = FIT.width / scale + "px";
   for (const clamp of [6, 5, 4, 3, 2]) {   // the last resort: the description doesn't fit even in the smallest type
