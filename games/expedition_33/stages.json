@@ -1,0 +1,91 @@
+{
+  "appid": 1903340,
+  "proven_by_code": {
+    "records": "the achievement AllSongs asks for 33 things of kind 3/12, and the cross checks go from 5 to 6 and from 13 to 16",
+    "gestrals": "the achievement LostGestrals asks for nine of the thing LostGestral in the bag",
+    "nevrons": "the achievement NevronQuests asks for ten quests that are completed or failed, and the cross checks go from 2 to 3",
+    "beach": "the achievement GestralBeach asks for a prize of each of the five games in the bag"
+  },
+  "stages": [
+    {
+      "path": "stages/stage_01_a1_1_1_spring_meadows_start",
+      "sha256": {
+        "EXPEDITION_1.sav": "b139c80c21bd104c98aa2be9528f936902a9d15876ed7469c4a16fa0e371e6af"
+      }
+    },
+    {
+      "path": "stages/stage_02_a1_2_1_flying_waters_start",
+      "sha256": {
+        "EXPEDITION_1.sav": "f68da2c1b67f516dafb75df3d1dea81920d0becf8253ecbea2265695c2d2b5be"
+      }
+    },
+    {
+      "path": "stages/stage_03_a1_3_3_post_arena_menu",
+      "sha256": {
+        "EXPEDITION_1.sav": "16704fda31bd374e521263405638ac45d735d13ce702649d42af498d057c2305"
+      }
+    },
+    {
+      "path": "stages/stage_04_a1_5_3_lampmaster_boss",
+      "sha256": {
+        "EXPEDITION_1.sav": "7da78c3d9e24155a8c83f37b7bf4b8b8e5aa3374dacd6dc81ff8decc27d99fe0"
+      }
+    },
+    {
+      "path": "stages/stage_05_a2_2_2_post_monoco_menu",
+      "sha256": {
+        "EXPEDITION_1.sav": "13921fd4f0d225a8eb2f67a47559b6f30ab5ad9236197d71ebb762f0d1089106"
+      }
+    },
+    {
+      "path": "stages/stage_06_a2_3_1_old_lumiere_start",
+      "sha256": {
+        "EXPEDITION_1.sav": "85a11809efc5563fe0c4b4fcf6a7645bcf38c82a4e11e480a8d0407f5fe98dfd"
+      }
+    },
+    {
+      "path": "stages/stage_07_a2_6_4_pre_paintress_menu",
+      "sha256": {
+        "EXPEDITION_1.sav": "d735c6084bdf70d29e21d627bb539b7fdd765884606cc0144217c74a65575a83"
+      }
+    },
+    {
+      "path": "stages/stage_08_a3_1_3_renoir_3_boss",
+      "sha256": {
+        "EXPEDITION_1.sav": "4d14b1a44d11dba376059952247a63bc8a9bc5f6718234a8695124d88849f142"
+      }
+    }
+  ],
+  "cross_checks": [
+    {
+      "path": "stages/platapoop_1",
+      "sha256": {
+        "EXPEDITION_0_2025_4_29_5_44_32.sav": "75ada5f078965fd8bde5730ae79e461ad542cf763e0d636e010cc7dcdb3e49a0"
+      }
+    },
+    {
+      "path": "stages/platapoop_2",
+      "sha256": {
+        "EXPEDITION_0.sav": "9e07b1f8dcfc9be25aecfc94da7706fd357d0bb0bf8f3ed77d9f9ee999158693"
+      }
+    },
+    {
+      "path": "stages/axapyc_1",
+      "sha256": {
+        "EXPEDITION_0_2025_5_19_21_38_0.sav": "dff8218a157d1d80985abea546f18e863a8b135993a94bef3311dae802afc871"
+      }
+    },
+    {
+      "path": "stages/axapyc_2",
+      "sha256": {
+        "EXPEDITION_0_2025_5_19_23_24_16.sav": "2a34958d760c3a0be31c802be836d76a8c1b31fc13c2fd7d1275a0dc891b15c6"
+      }
+    },
+    {
+      "path": "stages/axapyc_3",
+      "sha256": {
+        "EXPEDITION_0.sav": "35b3a21c31f2c21a98f01ac1a2080602e79fc9ef2ccf2a986c5cbbaa5be2f28c"
+      }
+    }
+  ]
+}

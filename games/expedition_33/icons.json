@@ -1,0 +1,86 @@
+{
+  "frey": {
+    "subject": "the head of a man with short wavy hair, a beard and a high collar",
+    "reference": "own drawing after the portrait of Gustave in the HUD (Frey is his name in the save)"
+  },
+  "lune": {
+    "subject": "the head of a woman with long wavy hair",
+    "reference": "own drawing after the portrait of Lune in the HUD"
+  },
+  "maelle": {
+    "subject": "the head of a girl with a full ponytail and a high collar",
+    "reference": "own drawing after the portrait of Maelle in the HUD"
+  },
+  "sciel": {
+    "subject": "the head of a woman with a straight fringe and a laced choker",
+    "reference": "own drawing after the portrait of Sciel in the HUD"
+  },
+  "verso": {
+    "subject": "the head of a man with hair combed back and a short beard",
+    "reference": "own drawing after the portrait of Verso in the HUD"
+  },
+  "monoco": {
+    "subject": "a mop of white fur around a tall wooden mask",
+    "reference": "own drawing after the portrait of Monoco in the HUD"
+  },
+  "esquie_friend": {
+    "subject": "a calm round mask in a crown of rays",
+    "reference": "own drawing after the mask of Esquie"
+  },
+  "chroma": {
+    "subject": "a rhombus of thin triangles",
+    "reference": "own drawing after the sign of the currency"
+  },
+  "journals": {
+    "subject": "a travel diary with a strap",
+    "reference": "own drawing after the sign of the journals"
+  },
+  "records": {
+    "subject": "a gramophone record",
+    "reference": "own drawing after the sign of the music records"
+  },
+  "gestrals": {
+    "subject": "a wooden puppet whose hair is a paint brush",
+    "reference": "own drawing after the portrait of a small Gestral"
+  },
+  "nevrons": {
+    "subject": "a creature of cracked stone with long claws",
+    "reference": "own drawing after the Nevrons of the Continent"
+  },
+  "beach": {
+    "subject": "a ball that bounces over a wave",
+    "reference": "own drawing: the games on the Gestral beaches"
+  },
+  "feet": {
+    "subject": "a clawed foot",
+    "reference": "own drawing after the sign of the feet Monoco takes from Nevrons"
+  },
+  "pictos": {
+    "subject": "a ring whose tail crosses it",
+    "reference": "own drawing after the sign of the Pictos"
+  },
+  "weapons": {
+    "subject": "two crossed blades with ornate guards",
+    "reference": "own drawing after the weapons of Maelle and Verso"
+  },
+  "swim": {
+    "subject": "a round back between two waves",
+    "reference": "own drawing: Esquie swims"
+  },
+  "coral": {
+    "subject": "a branch of coral over a wave",
+    "reference": "own drawing: Esquie breaks the coral"
+  },
+  "fly": {
+    "subject": "a pair of wings",
+    "reference": "own drawing: Esquie flies"
+  },
+  "dive": {
+    "subject": "a round body that goes under the water, with two bubbles",
+    "reference": "own drawing: Esquie dives"
+  },
+  "new_game": {
+    "subject": "an arrow that makes a turn around a plus",
+    "reference": "own drawing: New Game+"
+  }
+}

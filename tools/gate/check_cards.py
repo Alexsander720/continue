@@ -164,7 +164,7 @@ def worker(reader: Path, stage: Path, root: Path) -> int:
             module = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(module)
             output = module.read(stage)
-        print(json.dumps({"card": output, "implementation": inspect.getsourcefile(module.read)}, ensure_ascii=False, allow_nan=False))
+        print(json.dumps({"card": output, "implementation": inspect.getsourcefile(module.read)}, allow_nan=False))
     except Exception as error:
         print(json.dumps({"error": f"{type(error).__name__}: {error}"}))
     return 0

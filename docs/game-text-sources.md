@@ -15,10 +15,10 @@ An empty cell means the game has no official text in that language or it could n
 |---|---|---|---|---|---|---|---|---|
 | Alan Wake | ✓ | ✓ | | ✓ | ✓ | | | `string_table.bin` in the `ep999` archives |
 | Celeste | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `Content/Dialog` |
+| Clair Obscur: Expedition 33 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `Game.locres` of every language, tables of maps, quests and things, rules of the achievements |
 | Crash Bandicoot N. Sane Trilogy | ✓ | | | ✓ | ✓ | | | `permanent_pc.pak`, `L100_Hub.pak`, `L200_Hub.pak`, `L300_Hub.pak` |
 | Cult of the Lamb | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `resources.assets` |
 | Cyberpunk 2077 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `onscreens.json` of every language, `cooked_journal.journal`, `tweakdb_ep1.bin` |
-| Expedition 33 | ✓ | ✓ | ✓ | | | | | `Game.locres`, quest and level tables |
 | Fran Bow | ✓ | ✓ | | ✓ | ✓ | ✓ | | `globalgamemanagers`, `resources.assets` |
 | Ghost of Tsushima DIRECTOR'S CUT | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `lang_*_text.xpps`, `game.sprig.xpps`, `tsu.xpps` |
 | God of War Ragnarök, names of the counters | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `r_lang_*.wad` |
@@ -51,6 +51,7 @@ Some games write the place into the save themselves, in the language you play in
 
 - **Names in capitals.** Games that write their places in capitals (Hades, Hades II, SILENT HILL 2, Until Dawn, the sides of Celeste) are shown in normal letters: "The CROSSROADS" becomes "The Crossroads". The words themselves do not change.
 - **Hollow Knight.** The game keeps its texts packed with the key of its saves. The names of zones and nails are those of the first table, in English and Russian, and no language is added. Our own words on the card use the same nouns as the achievements of the game in Steam.
+- **Clair Obscur: Expedition 33.** The files have no Chinese names of the achievements: three of them come from the achievements on Steam. The names of three counters are our own words in every language.
 - **God of War Ragnarök.** The game has no Ukrainian. The names of its counters in Ukrainian are our own words, and so is the heading above them in every language.
 - **Ghost of Tsushima DIRECTOR'S CUT.** The game has no Ukrainian. The names of its counters in Ukrainian are our own words; the names of places, tales and titles stay in English.
 - **Sally Face.** One goal has Russian text in every language of the game, the English one included, and two achievements with 18 descriptions differ from the game's own texts. Those stay in English.

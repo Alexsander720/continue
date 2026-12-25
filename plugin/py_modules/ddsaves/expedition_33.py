@@ -1,173 +1,170 @@
-"""Stdlib-only read() for Expedition 33; exact cooked DataTable mappings.
+"""Clair Obscur: Expedition 33: the last rest point, the act and the task of the story, what is found on the Continent.
 
-Validation: 38 real author-labelled Kelsh Act1/2/3 stages and two independent
-backup sequences. Currency, difficulty and NG+ remain unproven.
+A slot is EXPEDITION_<number>.sav, a plain GVAS file. The story is the quest Main_GoldenPath: its steps go one after another,
+and an act begins when the step before it is done. The words and the totals: games/expedition_33/tables.py.
 """
-from __future__ import annotations
-
-import json
 import os
-import sys
+import re
 from pathlib import Path
 
-sys.dont_write_bytecode = True
-_HERE = Path(__file__).resolve().parent
-if __package__ != "ddsaves":
-    sys.path.insert(0, str(_HERE.parent))
 from ddsaves import gvas
-from ddsaves._common import localize, ui, dur, empty, fact, finish, listing, newest, proton_user, read_bytes
+from ddsaves._card import Facts
+from ddsaves._common import dur, empty, finish, is_unsafe_path, labels, newest, num, proton_user, select, table, ui
+from ddsaves._engines import SaveFormatError, bounded_read_bytes
 
 APPID = 1903340
-_TABLE_PATH = _HERE / "data/expedition_33.json"
-T = json.loads(_TABLE_PATH.read_text(encoding="utf-8"))
+MAX_BYTES = 32 * 1024 * 1024
+MAX_FILES = 4096
+FOLDER = "Sandfall/Saved/SaveGames"
+SLOT = re.compile(r"EXPEDITION_\d{1,3}(?:_\d{1,4}){0,6}\.sav", re.I)     # the copies the game makes have the date in the name
+FIELDS = {"MapToLoad", "LastUsedSavePoint", "QuestStatuses", "CharactersCollection", "CurrentParty", "InventoryItems",
+          "Relationship_Level", "ExplorationProgression", "Gold", "TimePlayed", "FinishedGameCount"}
+STORY, EPILOGUE = "Main_GoldenPath", "MainPath_Epîlogue"
+COUNTERS = ("journals", "records", "gestrals", "nevrons", "beach", "feet")
+SPAWN = "Level.SpawnPoint."
 
 
-def default_files():
-    roots = []
-    if os.environ.get("LOCALAPPDATA"):
-        roots.append(Path(os.environ["LOCALAPPDATA"]) / "Sandfall/Saved/SaveGames")
-    roots += [user / "AppData/Local/Sandfall/Saved/SaveGames" for user in proton_user(APPID)]
-    return [path for root in roots for pattern in ["EXPEDITION_*.sav", "*/EXPEDITION_*.sav"]
-            for path in root.glob(pattern)]
+def _folders():
+    roots = [os.environ["LOCALAPPDATA"]] if os.environ.get("LOCALAPPDATA") else []
+    for root in (*roots, *(user / "AppData/Local" for user in proton_user(APPID))):
+        folder = Path(root) / FOLDER
+        if not is_unsafe_path(folder) and folder.is_dir():
+            yield folder
+            yield from (item for item in folder.iterdir() if item.is_dir())     # one folder for every player
 
 
 def find(path_or_dir=None):
-    if path_or_dir is None:
-        return newest(default_files())
-    path = Path(path_or_dir)
-    if path.is_file():
-        return path
-    if path.is_dir():
-        return newest(path.glob("EXPEDITION_*.sav")) or newest(path.rglob("EXPEDITION_*.sav"))
-    return None
-
-
-def level_candidates(asset):
-    T = localize(globals()["T"])
-    return [{"row": row, **entry} for row, entry in T["level_rows"].items() if entry["asset"] == asset]
-
-
-def level_name(asset):
-    values = {entry["text"] for entry in level_candidates(asset) if entry["text"]}
-    return next(iter(values)) if len(values) == 1 else None
-
-
-def _status(value):
-    T = localize(globals()["T"])
-    allowed = {entry["enum_name"]: entry["source"] for entry in T["quest_status_enum"].values()}
-    return allowed.get(value)
-
-
-def story_state(stages):
-    """Latest Started ahead of latest Completed; older Started may persist.
-
-    BP_FL_MainQuestHelper requests the last objective with a given status.
-    DT_MainQuestData records act/step to apply on completion. A completed
-    higher step supersedes old Started entries, without inventing a new goal.
-    """
-    T = localize(globals()["T"])
-    order = T["objective_order"]
-    valid = len(stages) == len(order) and {row for row, _ in stages} == set(order)
-    states = dict(stages) if valid else {}
-    names = {row: _status(states[row]) for row in order} if valid else {}
-    valid = valid and all(value in {"NotStarted", "Started", "Completed"} for value in names.values())
-    completed = [row for row in order if names.get(row) == "Completed"] if valid else []
-    started = [row for row in order if names.get(row) == "Started"] if valid else []
-    last_done = completed[-1] if completed else None
-    frontier = order.index(last_done) if last_done else -1
-    ahead = [row for row in started if order.index(row) > frontier]
-    active = ahead[-1] if ahead else None
-    # No observed frontier: do not turn an all-NotStarted snapshot into Act I.
-    valid = valid and bool(last_done or active)
-    act_value = T["main_quest_rows"][last_done]["act_on_completed"] if last_done else 0
-    act = T["act_enum"].get(str(act_value), {}) if valid else {}
-    chapter = T["act_texts"].get(str(act_value), {}).get("text") if valid else None
-    return {"valid": valid, "active": active, "last_completed": last_done,
-            "completed": len(completed) if valid else None,
-            "current_step_on_completed": T["main_quest_rows"][last_done]["step_on_completed"] if valid and last_done else 1 if valid else None,
-            "stage": T["main_quest_rows"][active or last_done]["step_on_completed"] if valid and (active or last_done) else None,
-            "stale_started": [row for row in started if row != active],
-            "act_value": act_value if valid else None, "act_id": act.get("source"), "chapter": chapter}
-
-
-def read(path_or_dir=None):
-    T = localize(globals()["T"])
-    path = find(path_or_dir)
-    if path is None:
-        return empty("Expedition 33 save (EXPEDITION_*.sav) not found")
-    try:
-        props = gvas.unwrap(gvas.read(read_bytes(path))["props"])
-    except (ValueError, KeyError, IndexError, OSError):
-        return finish(empty("Expedition 33 save not understood"), path)
-
-    asset = props.get("MapToLoad") or ""
-    place = level_name(asset)
-    stages = next((quest.get("ObjectivesStatus") or [] for key, quest in props.get("QuestStatuses", [])
-                   if key == "Main_GoldenPath" and isinstance(quest, dict)), [])
-    known = set(T["objectives"])
-    story = story_state(stages)
-    story_valid, active = story["valid"], story["active"]
-    objective = T["objectives"].get(active, {}).get("text")
-    done, stage, chapter = story["completed"], story["stage"], story["chapter"]
-
-    roster, character_levels, unknown = [], {}, []
-    for key, data in props.get("CharactersCollection", []):
-        if not isinstance(data, dict):
+    folders = _folders()
+    if path_or_dir is not None:
+        path = Path(os.path.abspath(path_or_dir))
+        if ".." in Path(path_or_dir).parts or is_unsafe_path(path):
+            return None
+        if path.is_file():
+            return path if SLOT.fullmatch(path.name) else None
+        folders = (path,)
+    found = []
+    for folder in folders:
+        if is_unsafe_path(folder) or not folder.is_dir():
             continue
-        identifier = data.get("CharacterHardcodedName") or key
-        entry = T["characters"].get(identifier)
-        level = data.get("CurrentLevel")
-        if not entry or not entry["text"] or not isinstance(level, int) or level < 1:
-            unknown.append({"identifier": identifier, "level": level})
-            continue
-        roster.append({"id": identifier, "name": entry["text"], "level": level,
-                       "excluded": data.get("IsExcluded")})
-        character_levels[entry["text"]] = level
-    play = props.get("TimePlayed")
-    progress = {
-        "map_asset": asset, "place_candidates": level_candidates(asset),
-        "active_objective_id": active, "objective_desc": objective,
-        "story_statuses": stages, "story_stage": stage, "story_completed": done,
-        "story_stages_total": len(known), "story_pattern_valid": story_valid,
-        "last_completed_objective_id": story["last_completed"],
-        "stale_started_objective_ids": story["stale_started"],
-        "act_value": story["act_value"], "act_id": story["act_id"],
-        "current_step_on_completed": story["current_step_on_completed"],
-        "character_levels": character_levels, "characters": roster, "unknown_characters": unknown,
-        "current_party": props.get("CurrentParty"),
-        "active_gameplay_seconds": play, "gold": props.get("Gold"),
-        "new_game_plus": props.get("FinishedGameCount"), "difficulty_raw": props.get("GameDifficultyData"),
-    }
-    facts, proven = [], []
-    if place:
-        proven.append("place")
+        for count, item in enumerate(folder.iterdir()):
+            if count > MAX_FILES:
+                raise SaveFormatError("too many files")
+            if SLOT.fullmatch(item.name) and not is_unsafe_path(item) and item.is_file():
+                found.append(item)
+    return newest(found)
+
+
+def _amount(value):
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 2_000_000_000:
+        raise SaveFormatError("not an amount")
+    return value
+
+
+def _place(names, save):
+    """The map with the rest point where the journey goes on; the last one used may still be on the map before."""
+    level, points = names["levels"].get(save.get("MapToLoad"), (None, {}))
+    last = save.get("LastUsedSavePoint") or {}
+    point = None
+    if level and last.get("LevelAssetName") == save["MapToLoad"]:
+        point = points.get(last["SpawnPointTag"]["TagName"].removeprefix(SPAWN))
+    return " - ".join(dict.fromkeys(select(name) for name in (level, point) if name)) or None     # a station may bear one name twice
+
+
+def _story(names, quests):
+    """(steps done, the title of the act, the task). An older step may stay started for ever: only one after the last done counts."""
+    status, steps = names["status"], dict(quests.get(STORY, {}).get("ObjectivesStatus") or ())
+    if set(steps) != {step for step, _, _ in names["objectives"]}:
+        raise SaveFormatError("other steps of the story")
+    done, act, task = 0, 0, None
+    for number, (step, text, next_act) in enumerate(names["objectives"], 1):
+        if steps[step] == status["Completed"]:
+            done, act, task = number, next_act, None
+        elif steps[step] == status["Started"]:
+            task = text
+    if act < len(names["acts"]):
+        begun = done or status["Started"] in steps.values()
+        return done, select(names["acts"][act]) if begun else None, select(task)
+    ends = dict(quests.get(EPILOGUE, {}).get("ObjectivesStatus") or ())
+    ending = next((select(title) for end, title in names["endings"].items() if ends.get(end) == status["Completed"]), None)
+    return done, ": ".join(filter(None, (select(names["epilogue"]), ending))), select(task)
+
+
+def _party(names, save):
+    """[(who, name, level)], those who walk with the player first. The one who has left the party for good is left out."""
+    rows = {}
+    for key, person in save.get("CharactersCollection") or ():
+        who = person.get("CharacterHardcodedName") or key
+        if who in names["characters"] and not person.get("IsExcluded"):
+            rows[who] = _amount(person["CurrentLevel"])
+    now = [row["CharacterHardcodedName"] for row in save.get("CurrentParty") or ()]
+    order = [who for who in now if who in rows] + [who for who in rows if who not in now]
+    return [(who.lower(), select(names["characters"][who]), rows[who]) for who in order]
+
+
+def _done(names, save, quests, bag):
+    """{counter: (done, all there are)}, counted the way the game's own achievements do it."""
+    counters = names["counters"]
+    skills = next((person.get("UnlockedSkills") or () for key, person in save.get("CharactersCollection") or () if key == "Monoco"), ())
+    found = {key: sum(bag.get(item, 0) > 0 for item in counters[key]["items"]) for key in ("journals", "records")}
+    found["gestrals"] = bag.get(counters["gestrals"]["item"], 0)
+    over, tasks = counters["nevrons"]["over"], counters["nevrons"]["quests"]
+    found["nevrons"] = sum(quests.get(quest, {}).get("QuestStatus") in over for quest in tasks)
+    found["beach"] = sum(any(bag.get(prize, 0) > 0 for prize in ways) for ways in counters["beach"]["prizes"])
+    found["feet"] = len(set(skills))
+    return {key: (min(found[key], counters[key]["total"]), counters[key]["total"]) for key in COUNTERS}
+
+
+def _card(save, path):
+    names, F = table("expedition_33"), Facts()
+    word, quests = names["word"], dict(save.get("QuestStatuses") or ())
+    bag = {item: _amount(amount) for item, amount in save.get("InventoryItems") or ()}
+    place, (steps, chapter, objective) = _place(names, save), _story(names, quests)
+    party, done = _party(names, save), _done(names, save, quests, bag)
+    closeness = dict(save.get("Relationship_Level") or ())
+    friends = [(who, _amount(closeness.get(key, 0)), total) for key, (who, total) in names["friends"].items()]
+    abilities, esquie = names["esquie"], next(level for who, level, _ in friends if who == "Esquie")
+    learnt = set((save.get("ExplorationProgression") or {}).get("WorldMapCapacities") or ())
+    skills = [(key, select(word[key]), int(esquie >= rule if isinstance(rule, int) else rule in learnt), 1)
+              for key, rule in abilities.items()]
+    progress = {"story": steps, "levels": sum(level for *_, level in party), "friends": sum(level for _, level, _ in friends),
+                "esquie": sum(row[2] for row in skills), "chroma": _amount(save.get("Gold", 0)),
+                **{key: sum(bag.get(item, 0) > 0 for item in items) for key, items in names["owned"].items()}}
+
+    if party:
+        F.counters("levels", select(word["level"]), party, source="levels")
+    total = len(names["objectives"])
+    F.sfact("story", "scroll", None, ui("story_completed") if steps == total else ui("story_stage", n=min(steps + 1, total), total=total))
+    F.counters("collections", select(labels()["labels"]["collections"]), [(key, select(word[key]), *done[key]) for key in COUNTERS if done[key][0]])
+    F.counters("friends", select(word["friends"]), [(f"{who.lower()}_friend", select(names["characters"].get(who) or word["esquie"]), level, most)
+                                                    for who, level, most in friends if level], source="friends")
+    if progress["esquie"]:
+        F.counters("esquie", select(word["esquie"]), skills, source="esquie", numbers=False)
+    F.sfact("chroma", "gem", select(word["chroma"]), num(progress["chroma"]))
+    for key, icon in (("pictos", "puzzle"), ("weapons", "sword")):
+        F.sfact(key, icon, select(word[key]), num(progress[key]))
+    if save.get("FinishedGameCount"):
+        progress["new_game"] = _amount(save["FinishedGameCount"])
+        F.sfact("new_game", "trend", select(word["new_game"]), num(progress["new_game"]))
+    seconds = save.get("TimePlayed")
+    if isinstance(seconds, (int, float)) and 60 <= seconds < 1e8:
+        progress["play_time"] = seconds
+        F.sfact("play_time", "clock", None, dur(seconds))
+    progress.update({key: count for key, (count, _) in done.items()})
+    proven = [*progress, *(key for key, value in (("place", place), ("chapter", chapter), ("objective", objective)) if value)]
+    progress.update({key + "_total": total for key, (_, total) in done.items()})
     if objective:
-        proven.append("objective")
-    if story_valid and isinstance(stage, int):
-        proven.append("story_stage")
-        facts.append(fact("scroll", "Сюжет", ui("story_stage", n=stage, total=len(known))))
-    if chapter:
-        proven.append("chapter")
-    if character_levels:
-        proven.append("character_levels")
-        facts.append(fact("level", "Уровни", listing(f'{entry["name"]} {entry["level"]}' for entry in roster)))
-    if isinstance(play, (int, float)) and play >= 60:
-        proven.append("active_gameplay_seconds")
-        facts.append(fact("clock", "В этом сейве", dur(play)))
-    unproven = ["gold", "new_game_plus", "difficulty_raw", "current_party"]
-    if not chapter:
-        unproven.append("chapter")
-    if unknown:
-        unproven.append("unknown_characters")
-    if not place:
-        unproven.append("place")
-    if not story_valid or stage is None:
-        unproven.extend(["story_stage", "objective"])
-    return finish({"place": place, "chapter": chapter, "objective": objective,
-                   "progress": progress, "facts": facts, "proven": proven,
-                   "unproven": unproven}, path)
+        progress["objective_desc"] = objective
+    return finish({"place": place, "chapter": chapter, "objective": objective, "progress": progress, "facts": F.items,
+                   "proven": proven, "unproven": [], "fact_sources": F.sources,
+                   "nonmonotonic": {"chroma": "spent on weapons and Lumina", "levels": "one of the party leaves the story"}}, path)
 
 
-if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")
-    print(json.dumps(read(sys.argv[1] if len(sys.argv) > 1 else None), ensure_ascii=False, indent=2))
+def read(path_or_dir=None) -> dict:
+    try:
+        path = find(path_or_dir)
+        if path is None:
+            return empty("expedition_33: save not found")
+        save = gvas.unwrap(gvas.read(bounded_read_bytes(path, max_bytes=MAX_BYTES), only=FIELDS)["props"])
+        return _card(save, path)
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError, SaveFormatError):
+        return empty("expedition_33: the save could not be read")

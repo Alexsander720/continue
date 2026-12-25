@@ -228,6 +228,18 @@ Activision Publishing, Inc. The other words of the card are our own. No dialog, 
 save or game artwork is redistributed; the icons are drawings of our own in the
 colours of the game. No affiliation is implied.
 
+## Clair Obscur: Expedition 33 names and objectives
+
+`plugin/py_modules/ddsaves/data/expedition_33.json` contains texts of Clair Obscur:
+Expedition 33 in the seven languages of Continue?: the names of 66 maps and 132 rest
+points, the 16 short lines of the main story, the three acts, the epilogue with its two
+endings, six characters and 14 words of the interface, together with the identifiers of
+the things and quests its counters use. They come from an installed copy; the generator
+is `games/expedition_33/tables.py`, and `_source` names the files with their SHA-256.
+Clair Obscur: Expedition 33 and its text belong to Sandfall Interactive and Kepler
+Interactive. No dialog, real save or game artwork is redistributed; the icons are
+drawings of our own. No affiliation or endorsement is implied.
+
 ## Cyberpunk 2077 names and objectives
 
 `plugin/py_modules/ddsaves/data/cyberpunk2077.json` contains texts of Cyberpunk 2077

@@ -196,6 +196,14 @@ def read(path):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("2 stage runs", result.stdout)
 
+    def test_gate_reads_letters_the_console_does_not_know(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.make_game(root)
+            (root / "data/demo.en.json").write_text(json.dumps({"place": "Lumi\u00e8re \u5149"}))
+            result = self.run_gate(root)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_gate_rejects_unknown_slug_and_no_games(self):
         with tempfile.TemporaryDirectory() as temporary:
             result = self.run_gate(Path(temporary), "missing")

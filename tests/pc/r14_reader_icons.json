@@ -622,22 +622,165 @@
   },
   "1903340": {
     "slug": "expedition_33",
-    "reader_sha256": "90c42a81703e4f7ce6a6c853c609e5efc26c15c4326c9e6866fe5d47a747cdbc",
+    "reader_sha256": "cfcadf2d3f4196b68bcc5a3b6cd41a9e5c6da4f123c500c154d7a69bcb44c1a5",
     "facts": [
+      {
+        "id": "levels",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Level",
+            "people": [
+              {
+                "key": "maelle",
+                "name": "Maelle"
+              },
+              {
+                "key": "frey",
+                "name": "Gustave"
+              },
+              {
+                "key": "lune",
+                "name": "Lune"
+              },
+              {
+                "key": "sciel",
+                "name": "Sciel"
+              },
+              {
+                "key": "monoco",
+                "name": "Monoco"
+              },
+              {
+                "key": "verso",
+                "name": "Verso"
+              }
+            ]
+          }
+        ]
+      },
       {
         "id": "story",
         "label": "Story",
         "icon": "scroll"
       },
       {
-        "id": "levels",
-        "label": "Levels",
-        "icon": "level"
+        "id": "collections",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Collections",
+            "people": [
+              {
+                "key": "journals",
+                "name": "Journals"
+              },
+              {
+                "key": "records",
+                "name": "Music records"
+              },
+              {
+                "key": "beach",
+                "name": "Gestral Games"
+              },
+              {
+                "key": "feet",
+                "name": "Feet Collection"
+              },
+              {
+                "key": "gestrals",
+                "name": "Lost Gestrals"
+              },
+              {
+                "key": "nevrons",
+                "name": "Nevron quests"
+              }
+            ]
+          }
+        ]
       },
       {
-        "id": "save_time",
-        "label": "In this save",
+        "id": "chroma",
+        "label": "Chroma",
+        "icon": "gem"
+      },
+      {
+        "id": "pictos",
+        "label": "Pictos",
+        "icon": "puzzle"
+      },
+      {
+        "id": "weapons",
+        "label": "Weapons",
+        "icon": "sword"
+      },
+      {
+        "id": "new_game",
+        "label": "New Game+",
+        "icon": "trend"
+      },
+      {
+        "id": "play_time",
+        "label": "Play time",
         "icon": "clock"
+      },
+      {
+        "id": "friends",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Relationships",
+            "people": [
+              {
+                "key": "lune_friend",
+                "name": "Lune"
+              },
+              {
+                "key": "maelle_friend",
+                "name": "Maelle"
+              },
+              {
+                "key": "sciel_friend",
+                "name": "Sciel"
+              },
+              {
+                "key": "monoco_friend",
+                "name": "Monoco"
+              },
+              {
+                "key": "esquie_friend",
+                "name": "Esquie"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "esquie",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Esquie",
+            "people": [
+              {
+                "key": "swim",
+                "name": "Swim"
+              },
+              {
+                "key": "coral",
+                "name": "Swim Through Coral Reefs"
+              },
+              {
+                "key": "fly",
+                "name": "Fly"
+              },
+              {
+                "key": "dive",
+                "name": "Underwater Diving"
+              }
+            ]
+          }
+        ]
       }
     ],
     "stages": 89,
