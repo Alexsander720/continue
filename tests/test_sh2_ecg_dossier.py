@@ -131,12 +131,14 @@ class Sh2EcgDossierTests(unittest.TestCase):
                 "stats": {"kills_total": 14, "distance_km": 1.4},
             }
             fake_local = {
-                "appid": 2124490,
-                "block": {"kicker": "Where you left off", "title": "Wood Side Apartments", "sub": "", "detail": ""},
                 "facts": [],
-                "save": {"progress": {"sh2_dossier": sample_dossier}},
+                "save": {"place": "Wood Side Apartments", "progress": {"sh2_dossier": sample_dossier}},
             }
-            plugin._local_card = lambda appid, name="": fake_local if int(appid) == 2124490 else None
+
+            async def _save(appid, places=None):   # never the save of the person who runs the tests
+                return fake_local if int(appid) == 2124490 else None
+
+            plugin._read_card_save = _save
             plugin._hub_card = lambda appid, name="": None
 
             async def _settings_default():
