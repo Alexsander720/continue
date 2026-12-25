@@ -58,15 +58,11 @@ def localize(value):
 
 _LABELS = None
 _TABLE_CACHE: Dict[str, tuple] = {}
-_MP_U16 = struct.Struct(">H").unpack_from
-_MP_U32 = struct.Struct(">I").unpack_from
-_MP_U64 = struct.Struct(">Q").unpack_from
-_MP_I8 = struct.Struct(">b").unpack_from
-_MP_I16 = struct.Struct(">h").unpack_from
-_MP_I32 = struct.Struct(">i").unpack_from
-_MP_I64 = struct.Struct(">q").unpack_from
-_MP_F32 = struct.Struct(">f").unpack_from
-_MP_F64 = struct.Struct(">d").unpack_from
+# MessagePack: numbers of a fixed size by their type byte, and how many bytes hold the size of the other values.
+_MP_NUMBERS = {kind: (struct.Struct(">" + letter).unpack_from, struct.calcsize(letter))
+               for kind, letter in zip(range(0xCA, 0xD4), "fdBHIQbhiq")}
+_MP_SIZES = {0xC4: 1, 0xC5: 2, 0xC6: 4, 0xC7: 1, 0xC8: 2, 0xC9: 4, 0xD9: 1, 0xDA: 2, 0xDB: 4, 0xDC: 2, 0xDD: 4,
+             0xDE: 2, 0xDF: 4}
 
 
 def labels():
@@ -313,277 +309,81 @@ def dur(sec) -> str:
 
 
 def msgpack_unpack(b: bytes) -> Any:
-    """A minimal MessagePack decoder in place of the msgpack package; extension types are skipped."""
+    """A minimal MessagePack decoder in place of the msgpack package; an extension type is its bare bytes.
+
+    A save has some hundred thousand values, so the numbers inside a list are read in one loop, without a call for each.
+    """
     if not isinstance(b, (bytes, bytearray)):
         raise ValueError("msgpack: bytes expected")
-    data = bytes(b)
-    data_len = len(data)
-    pos = 0
-    max_depth = _MSGPACK_MAX_DEPTH
-    max_items = _MSGPACK_MAX_ITEMS
-    max_save = MAX_SAVE_BYTES
-    u16, u32, u64 = _MP_U16, _MP_U32, _MP_U64
-    i8, i16, i32, i64 = _MP_I8, _MP_I16, _MP_I32, _MP_I64
-    f32, f64 = _MP_F32, _MP_F64
+    data, end, pos = bytes(b), len(b), 0
+    float32 = _MP_NUMBERS[0xCA][0]
 
-    def _read_map(n: int, d: int):
+    def values(count: int, depth: int) -> list:
         nonlocal pos
-        if d > max_depth:
+        if depth > _MSGPACK_MAX_DEPTH:
             raise ValueError("msgpack: nested too deep")
-        out = {}
-        for _ in range(n):
-            if pos >= data_len:
-                raise ValueError("msgpack: data cut short")
-            tk = data[pos]
-            if 0xA0 <= tk <= 0xBF:
-                ln = tk & 0x1F
-                end = pos + 1 + ln
-                if end > data_len:
-                    raise ValueError("msgpack: data cut short")
-                k = data[pos + 1:end].decode("utf-8", "replace")
-                pos = end
-            elif tk == 0xD9:
-                if pos + 1 >= data_len:
-                    raise ValueError("msgpack: data cut short")
-                ln = data[pos + 1]
-                end = pos + 2 + ln
-                if end > data_len:
-                    raise ValueError("msgpack: invalid size of str")
-                k = data[pos + 2:end].decode("utf-8", "replace")
-                pos = end
+        if count > 2 * _MSGPACK_MAX_ITEMS or count > end - pos:      # a value takes at least one byte
+            raise ValueError("msgpack: invalid size of array or map")
+        found = []
+        add = found.append
+        for _ in range(count):
+            kind = data[pos]
+            pos += 1
+            if kind <= 0x7F:
+                add(kind)
+            elif kind == 0xCA:
+                add(float32(data, pos)[0])
+                pos += 4
+            elif 0x90 <= kind <= 0x9F:
+                add(values(kind & 15, depth + 1))
+            elif kind <= 0x8F:
+                add(pairs(kind & 15, depth + 1))
+            elif kind <= 0xBF:
+                add(piece(kind & 31).decode("utf-8", "replace"))
+            elif kind >= 0xE0:
+                add(kind - 0x100)
+            elif kind in _MP_NUMBERS:
+                unpack, size = _MP_NUMBERS[kind]
+                add(unpack(data, pos)[0])
+                pos += size
+            elif kind == 0xC2 or kind == 0xC3:
+                add(kind == 0xC3)
+            elif kind == 0xC0:
+                add(None)
+            elif kind in _MP_SIZES:
+                size = int.from_bytes(piece(_MP_SIZES[kind]), "big")
+                if kind >= 0xDE:
+                    add(pairs(size, depth + 1))
+                elif kind >= 0xDC:
+                    add(values(size, depth + 1))
+                elif kind >= 0xD9:
+                    add(piece(size).decode("utf-8", "replace"))
+                else:
+                    pos += kind >= 0xC7                              # an extension names its type first
+                    add(piece(size))
+            elif 0xD4 <= kind <= 0xD8:
+                pos += 1
+                add(piece(1 << kind - 0xD4))
             else:
-                k = obj(d)
-                if type(k) is list or type(k) is dict:
-                    k = json.dumps(k)
-            if pos >= data_len:
-                raise ValueError("msgpack: data cut short")
-            tv = data[pos]
-            if tv <= 0x7F:
-                pos += 1
-                out[k] = tv
-            elif tv == 0xC3:
-                pos += 1
-                out[k] = True
-            elif tv == 0xC2:
-                pos += 1
-                out[k] = False
-            elif tv == 0xC0:
-                pos += 1
-                out[k] = None
-            elif tv >= 0xE0:
-                pos += 1
-                out[k] = tv - 0x100
-            elif 0xA0 <= tv <= 0xBF:
-                ln = tv & 0x1F
-                end = pos + 1 + ln
-                if end > data_len:
-                    raise ValueError("msgpack: data cut short")
-                out[k] = data[pos + 1:end].decode("utf-8", "replace")
-                pos = end
-            elif tv == 0xD9:
-                if pos + 1 >= data_len:
-                    raise ValueError("msgpack: data cut short")
-                ln = data[pos + 1]
-                end = pos + 2 + ln
-                if end > data_len:
-                    raise ValueError("msgpack: invalid size of str")
-                out[k] = data[pos + 2:end].decode("utf-8", "replace")
-                pos = end
-            else:
-                out[k] = obj(d)
-        return out
+                raise ValueError(f"msgpack: unknown type 0x{kind:02x}")
+        return found
 
-    def obj(depth: int = 0):
+    def pairs(count: int, depth: int) -> dict:
+        flat = values(2 * count, depth)
+        keys = (json.dumps(key, default=repr) if isinstance(key, (list, dict)) else key for key in flat[::2])
+        return dict(zip(keys, flat[1::2]))
+
+    def piece(size: int) -> bytes:
         nonlocal pos
-        if depth > max_depth:
-            raise ValueError("msgpack: nested too deep")
-        if pos >= data_len:
+        start, pos = pos, pos + size
+        if pos > end:
             raise ValueError("msgpack: data cut short")
-        t = data[pos]
-        pos += 1
-        if t <= 0x7F:
-            return t
-        if t >= 0xE0:
-            return t - 0x100
-        if 0xA0 <= t <= 0xBF:
-            n = t & 0x1F
-            end = pos + n
-            if end > data_len:
-                raise ValueError("msgpack: data cut short")
-            s = data[pos:end].decode("utf-8", "replace")
-            pos = end
-            return s
-        if 0x80 <= t <= 0x8F:
-            return _read_map(t & 0x0F, depth + 1)
-        if 0x90 <= t <= 0x9F:
-            d = depth + 1
-            return [obj(d) for _ in range(t & 0x0F)]
-        if t == 0xC0:
-            return None
-        if t == 0xC2:
-            return False
-        if t == 0xC3:
-            return True
-        if t == 0xD9:
-            if pos >= data_len:
-                raise ValueError("msgpack: data cut short")
-            n = data[pos]
-            pos += 1
-            end = pos + n
-            if n > max_save or end > data_len:
-                raise ValueError("msgpack: invalid size of str")
-            s = data[pos:end].decode("utf-8", "replace")
-            pos = end
-            return s
-        if t == 0xDA:
-            if pos + 2 > data_len:
-                raise ValueError("msgpack: data cut short")
-            n = u16(data, pos)[0]
-            pos += 2
-            end = pos + n
-            if n > max_save or end > data_len:
-                raise ValueError("msgpack: invalid size of str")
-            s = data[pos:end].decode("utf-8", "replace")
-            pos = end
-            return s
-        if t == 0xDB:
-            if pos + 4 > data_len:
-                raise ValueError("msgpack: data cut short")
-            n = u32(data, pos)[0]
-            pos += 4
-            end = pos + n
-            if n > max_save or end > data_len:
-                raise ValueError("msgpack: invalid size of str")
-            s = data[pos:end].decode("utf-8", "replace")
-            pos = end
-            return s
-        if t == 0xCA:
-            if pos + 4 > data_len:
-                raise ValueError("msgpack: data cut short")
-            v = f32(data, pos)[0]
-            pos += 4
-            return v
-        if t == 0xCB:
-            if pos + 8 > data_len:
-                raise ValueError("msgpack: data cut short")
-            v = f64(data, pos)[0]
-            pos += 8
-            return v
-        if t == 0xCC:
-            if pos >= data_len:
-                raise ValueError("msgpack: data cut short")
-            v = data[pos]
-            pos += 1
-            return v
-        if t == 0xCD:
-            if pos + 2 > data_len:
-                raise ValueError("msgpack: data cut short")
-            v = u16(data, pos)[0]
-            pos += 2
-            return v
-        if t == 0xCE:
-            if pos + 4 > data_len:
-                raise ValueError("msgpack: data cut short")
-            v = u32(data, pos)[0]
-            pos += 4
-            return v
-        if t == 0xCF:
-            if pos + 8 > data_len:
-                raise ValueError("msgpack: data cut short")
-            v = u64(data, pos)[0]
-            pos += 8
-            return v
-        if t == 0xD0:
-            if pos >= data_len:
-                raise ValueError("msgpack: data cut short")
-            v = i8(data, pos)[0]
-            pos += 1
-            return v
-        if t == 0xD1:
-            if pos + 2 > data_len:
-                raise ValueError("msgpack: data cut short")
-            v = i16(data, pos)[0]
-            pos += 2
-            return v
-        if t == 0xD2:
-            if pos + 4 > data_len:
-                raise ValueError("msgpack: data cut short")
-            v = i32(data, pos)[0]
-            pos += 4
-            return v
-        if t == 0xD3:
-            if pos + 8 > data_len:
-                raise ValueError("msgpack: data cut short")
-            v = i64(data, pos)[0]
-            pos += 8
-            return v
-        if t in (0xDC, 0xDD):
-            if t == 0xDC:
-                if pos + 2 > data_len:
-                    raise ValueError("msgpack: data cut short")
-                n = u16(data, pos)[0]
-                pos += 2
-            else:
-                if pos + 4 > data_len:
-                    raise ValueError("msgpack: data cut short")
-                n = u32(data, pos)[0]
-                pos += 4
-            if n > max_items or n > data_len - pos:
-                raise ValueError("msgpack: invalid size of array")
-            d = depth + 1
-            return [obj(d) for _ in range(n)]
-        if t in (0xDE, 0xDF):
-            if t == 0xDE:
-                if pos + 2 > data_len:
-                    raise ValueError("msgpack: data cut short")
-                n = u16(data, pos)[0]
-                pos += 2
-            else:
-                if pos + 4 > data_len:
-                    raise ValueError("msgpack: data cut short")
-                n = u32(data, pos)[0]
-                pos += 4
-            if n > max_items or n > data_len - pos:
-                raise ValueError("msgpack: invalid size of map")
-            return _read_map(n, depth + 1)
-        if t in (0xC4, 0xC5, 0xC6):
-            sz = 1 << (t - 0xC4)
-            if pos + sz > data_len:
-                raise ValueError("msgpack: data cut short")
-            n = data[pos] if sz == 1 else (u16(data, pos)[0] if sz == 2 else u32(data, pos)[0])
-            pos += sz
-            end = pos + n
-            if n > max_save or end > data_len:
-                raise ValueError("msgpack: invalid size of bin")
-            v = data[pos:end]
-            pos = end
-            return v
-        if t in (0xC7, 0xC8, 0xC9):
-            sz = 1 << (t - 0xC7)
-            if pos + sz + 1 > data_len:
-                raise ValueError("msgpack: data cut short")
-            n = data[pos] if sz == 1 else (u16(data, pos)[0] if sz == 2 else u32(data, pos)[0])
-            pos += sz + 1
-            end = pos + n
-            if n > max_save or end > data_len:
-                raise ValueError("msgpack: invalid size of ext")
-            v = data[pos:end]
-            pos = end
-            return v
-        if 0xD4 <= t <= 0xD8:
-            sz = 1 << (t - 0xD4)
-            if pos + 1 + sz > data_len:
-                raise ValueError("msgpack: data cut short")
-            pos += 1
-            v = data[pos:pos + sz]
-            pos += sz
-            return v
-        raise ValueError(f"msgpack: unknown type 0x{t:02x}")
+        return data[start:pos]
 
     try:
-        return obj()
-    except (IndexError, struct.error) as e:
-        raise ValueError(f"msgpack: data cut short ({e})")
+        return values(1, 0)[0]
+    except (IndexError, struct.error) as error:
+        raise ValueError("msgpack: data cut short") from error
 
 
 def dotnet_b64_string(raw: bytes) -> bytes:

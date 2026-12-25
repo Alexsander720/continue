@@ -1,17 +1,16 @@
 """AES decryption for saves whose key is stored in the game's own files. Standard library only.
 
 A save has thousands of blocks of 16 bytes and every block goes through the same steps, so all blocks are done at once:
-byte 0 of every block is one string, byte 1 the next one. A table lookup is then `bytes.translate`, an exclusive or is
-one operation on two large numbers. A save of 400 KB takes a few hundredths of a second on any computer, and there is no
-need for a crypto package or for the openssl program.
+byte 0 of every block is one large number, byte 1 the next one. A table lookup is then `bytes.translate`, an exclusive or
+and a multiplication by two are a few operations on large numbers. A save of 400 KB takes a few hundredths of a second on
+any computer, and there is no need for a crypto package or for the openssl program.
 """
 from __future__ import annotations
 
 from functools import lru_cache
 
-MIX = (14, 11, 13, 9)   # the inverse mixing step: a byte is made of the four bytes of its column, times these numbers
-# Where those four bytes were before the rows were shifted.
-SOURCES = [[4 * ((at // 4 - (at + step) % 4) % 4) + (at + step) % 4 for step in range(4)] for at in range(16)]
+# Where a byte was before the rows were shifted.
+SOURCES = [4 * ((at // 4 - at % 4) % 4) + at % 4 for at in range(16)]
 
 
 def _times(a: int, b: int) -> int:
@@ -27,7 +26,7 @@ def _times(a: int, b: int) -> int:
 
 @lru_cache(maxsize=None)
 def _tables():
-    """The S-box, the way back through it, the products with MIX, and the last two in one lookup."""
+    """The S-box and the way back through it."""
     powers = [1]                                        # the powers of 3 are all the bytes except zero
     while len(powers) < 255:
         powers.append(_times(powers[-1], 3))
@@ -40,8 +39,7 @@ def _tables():
     back = bytearray(256)
     for x, y in enumerate(box):
         back[y] = x
-    products = [bytes(_times(x, number) for x in range(256)) for number in MIX]
-    return bytes(box), bytes(back), products, [bytes(back).translate(table) for table in products]
+    return bytes(box), bytes(back)
 
 
 def _round_keys(key: bytes) -> list:
@@ -64,27 +62,35 @@ def ecb_decrypt(key: bytes, data: bytes) -> bytes:
     """Whole blocks, a key of 16, 24 or 32 bytes. The padding stays."""
     if len(key) not in (16, 24, 32) or not data or len(data) % 16:
         raise ValueError("AES: size of the key or of the data")
-    _, back, products, mixed = _tables()
+    back = _tables()[1]
     first, *middle, last = _round_keys(bytes(key))
     count = len(data) // 16
     ones = int.from_bytes(b"\1" * count, "little")      # times a byte: this byte once for every block
+    high = ones * 0x80
 
-    def column(number: int) -> bytes:
-        return number.to_bytes(count, "little")
+    def double(number: int) -> int:
+        """Every byte times 2 in the field of AES."""
+        top = number & high
+        return (number ^ top) << 1 ^ (top >> 7) * 0x1B
 
-    state = [column(int.from_bytes(data[at::16], "little") ^ ones * last[at]) for at in range(16)]
+    def unboxed(state: list, round_key: bytes) -> list:
+        """The rows shifted back, every byte back through the S-box, then the key of the round."""
+        return [int.from_bytes(state[source].to_bytes(count, "little").translate(back), "little") ^ ones * round_key[at]
+                for at, source in enumerate(SOURCES)]
+
+    state = [int.from_bytes(data[at::16], "little") ^ ones * last[at] for at in range(16)]
     for round_key in reversed(middle):
-        after = []
-        for at, sources in enumerate(SOURCES):
-            number = 0
-            for step, source in enumerate(sources):
-                number ^= int.from_bytes(state[source].translate(mixed[step]), "little")
-                number ^= ones * products[step][round_key[at // 4 * 4 + (at + step) % 4]]
-            after.append(column(number))
-        state = after
+        state = unboxed(state, round_key)
+        for at in range(0, 16, 4):                      # the inverse mixing of a column: times 14, 11, 13 and 9
+            a, b, c, d = state[at:at + 4]
+            even, odd = double(double(a ^ c)), double(double(b ^ d))
+            a, b, c, d = a ^ even, b ^ odd, c ^ even, d ^ odd
+            whole = a ^ b ^ c ^ d
+            state[at:at + 4] = (a ^ whole ^ double(a ^ b), b ^ whole ^ double(b ^ c),
+                                c ^ whole ^ double(c ^ d), d ^ whole ^ double(d ^ a))
     result = bytearray(len(data))
-    for at, sources in enumerate(SOURCES):
-        result[at::16] = column(int.from_bytes(state[sources[0]].translate(back), "little") ^ ones * first[at])
+    for at, number in enumerate(unboxed(state, first)):
+        result[at::16] = number.to_bytes(count, "little")
     return bytes(result)
 
 

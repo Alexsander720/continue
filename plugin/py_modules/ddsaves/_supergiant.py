@@ -29,60 +29,62 @@ MAX_ENTRIES = 4096
 PROFILE = re.compile(r"Profile[0-9]+(_Temp)?\.sav\Z")
 
 
-class _Lua:
-    """A reader of luabins: "-" nil, "0" and "1" booleans, "N" a double, "S" a string, "T" a table."""
-
-    def __init__(self, data: bytes):
-        self.data, self.at, self.values = data, 0, 0
-
-    def _take(self, layout: str):
-        value = struct.unpack_from(layout, self.data, self.at)[0]
-        self.at += struct.calcsize(layout)
-        return value
-
-    def value(self, depth: int = 0, wanted=None):
-        self.values += 1
-        if self.values > MAX_VALUES or depth > MAX_DEPTH:
-            raise SaveFormatError("Lua: too many values or too deep")
-        kind = self._take("<B")
-        if kind == 0x53:
-            size = self._take("<I")
-            text = self.data[self.at:self.at + size]
-            if len(text) != size:
-                raise SaveFormatError("Lua: truncated string")
-            self.at += size
-            return text.decode("utf-8", "replace")
-        if kind == 0x4E:
-            number = self._take("<d")
-            return int(number) if number.is_integer() else number
-        if kind == 0x54:
-            count = self._take("<I") + self._take("<I")
-            table = {}
-            for _ in range(count):
-                key = self.value(depth + 1)
-                item = self.value(depth + 1)
-                if wanted is None or key in wanted:
-                    table[key] = item
-            return table
-        if kind in (0x30, 0x31):
-            return kind == 0x31
-        if kind == 0x2D:
-            return None
-        raise SaveFormatError("Lua: unknown type of a value")
+_SIZE, _SIZES, _DOUBLE = struct.Struct("<I").unpack_from, struct.Struct("<II").unpack_from, struct.Struct("<d").unpack_from
 
 
 def read_lua(data: bytes, wanted) -> dict:
-    """The one table of the state, with only the `wanted` keys of its first level."""
-    lua = _Lua(data)
+    """The one table of the state, with only the `wanted` keys of its first level.
+
+    The format is luabins: "-" nil, "0" and "1" booleans, "N" a double, "S" a string, "T" a table. A state has some
+    hundred thousand values, so keys and values are read in one loop without a call for each of them.
+    """
+    at, values = 1, 0
+
+    def table(depth: int, wanted=None) -> dict:
+        nonlocal at, values
+        first, second = _SIZES(data, at)
+        at += 8
+        values += 2 * (first + second)
+        if values > MAX_VALUES or depth >= MAX_DEPTH:
+            raise SaveFormatError("Lua: too many values or too deep")
+        found, key, is_key = {}, None, True
+        for _ in range(2 * (first + second)):
+            kind = data[at]
+            at += 1
+            if kind == 0x53:
+                start = at + 4
+                at = start + _SIZE(data, at)[0]
+                value = str(data[start:at], "utf-8", "replace")
+            elif kind == 0x4E:
+                value = _DOUBLE(data, at)[0]
+                at += 8
+                if value.is_integer():
+                    value = int(value)
+            elif kind == 0x54:
+                value = table(depth + 1)
+            elif kind == 0x31 or kind == 0x30:
+                value = kind == 0x31
+            elif kind == 0x2D:
+                value = None
+            else:
+                raise SaveFormatError("Lua: unknown type of a value")
+            if is_key:
+                key = value
+            elif wanted is None or key in wanted:
+                found[key] = value
+            is_key = not is_key
+        return found
+
     try:
-        if lua._take("<B") != 1:
+        if data[:1] != b"\1":
             raise SaveFormatError("Lua: one table expected")
-        table = lua.value(0, frozenset(wanted))
-    except (struct.error, OverflowError, ValueError) as error:
+        at += 1
+        state = table(0, frozenset(wanted)) if data[1] == 0x54 else None
+    except (struct.error, IndexError, OverflowError, TypeError, ValueError) as error:
         raise SaveFormatError("Lua: truncated or broken table") from error
-    if not isinstance(table, dict) or lua.at != len(data):
+    if state is None or at != len(data):
         raise SaveFormatError("Lua: one whole table expected")
-    return table
+    return state
 
 
 def header(raw: bytes, version: int, counters: int) -> dict:
