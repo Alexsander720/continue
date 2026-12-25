@@ -506,51 +506,9 @@ def alan_wake(root, write):
     col_table.finish(write)
 
 
-# Counter of the card -> (string of the game, the words taken from it). None: the whole string.
-# A string such as "Berserker Souls defeated: %d of %d" gives only its noun, and the extraction stops
-# if a new version of the game says it in other words.
-GOD_OF_WAR_NAMES = {
-    "odin_ravens": (47524, None),        # Odin's Ravens
-    "draugr_holes": (16739, None),       # Draugr Holes
-    "hel_tears": (64165, None),          # Hel Tears
-    "lindwyrms_caught": (8692, None),    # The Lost Lindwyrms
-    "stags": (16740, None),              # Seasonal Stags
-    "flowers": (43062, None),            # Nine Realms in Bloom
-    "nornir": (4958, None),              # Nornir Chests
-    "berserkers": (22394, {"en": "Berserker Souls", "ru": "души берсерков", "de": "Berserkerseelen",
-                           "es": "Almas berserker", "pt-br": "Almas dos Berserkers", "zh-cn": "狂战士之魂"}),
-    "chests": (63238, {"en": "Nornir Chests Opened", "ru": "Открытые сундуки норн", "de": "Geöffnete Nornentruhen",
-                       "es": "Cofres de las nornas abiertos", "pt-br": "Baús Nornir abertos", "zh-cn": "已打开诺伦三女神宝箱"}),
-    "apples": (43156, {"en": "Apples of Iðunn", "ru": "яблоки Идунн", "de": "Iðunn-Äpfel",
-                       "es": "manzanas de Iðunn", "pt-br": "Maçãs de Iðunn", "zh-cn": "伊登的苹果"}),
-    "horns": (43156, {"en": "Horns of Blood Mead", "ru": "рога мёда крови", "de": "Hörner mit Blutmet",
-                      "es": "cuernos de hidromiel sangrienta", "pt-br": "Frascos de Hidromel Sangrento", "zh-cn": "血蜜酒号角"}),
-}
-GOD_OF_WAR_LANGUAGES = {"en": "en", "ru": "ru", "de": "de", "es": "es", "pt-br": "bp", "zh-cn": "chs"}
-
-
-def god_of_war_ragnarok(root, write):
-    """The language files are plain LZ4 frames with "*<id>*<line break><text>"."""
-    import lz4.frame
-    table = Table("god_of_war_ragnarok")
-    for code, name in GOD_OF_WAR_LANGUAGES.items():
-        relative = f"exec/wad/pc_le/r_lang_{name}.wad"
-        text = lz4.frame.decompress((root / relative).read_bytes()).decode("utf-8", errors="ignore")
-        strings = {int(number): body.strip() for number, body in re.findall(r"\*(\d+)\*\r?\n(.*?)(?=\*\d+\*|\Z)", text, re.S)}
-        resource = table.resource(file=relative, sha256=file_sha256(root / relative))
-        for key, (number, words) in GOD_OF_WAR_NAMES.items():
-            value = strings[number]
-            if words:
-                if words[code] not in value:
-                    raise ValueError(f"String {number} ({code}) changed: {value!r}")
-                value = words[code][0].upper() + words[code][1:]
-            table.add(f"/names/{key}", table.doc["names"][key], code, value, resource, str(number))
-    table.finish(write)
-
-
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("game", choices=("inscryption", "sally_face", "silent_hill_2", "spider_man_2", "life_is_strange_2", "alan_wake", "god_of_war_ragnarok"))
+    parser.add_argument("game", choices=("inscryption", "sally_face", "silent_hill_2", "spider_man_2", "life_is_strange_2", "alan_wake"))
     parser.add_argument("--game-root", type=Path, required=True)
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()

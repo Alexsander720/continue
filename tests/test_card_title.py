@@ -52,12 +52,6 @@ def test_an_unproven_field_never_reaches_the_title():
     assert title(place='Alfheim', chapter='Guess', unproven=['chapter']) == ('Alfheim', '', '')
 
 
-def test_an_older_save_does_not_replace_a_newer_recording():
-    save = dict(place=None, chapter='Act I', observed_at=100)
-    assert hubcard.block_from_save(save, last_known={'observed_at': 200}) is None
-    assert hubcard.block_from_save(save, last_known={'observed_at': 50})['title'] == 'Act I'
-
-
 def test_reader_chapter_reaches_the_card():
     sample = {'place': None, 'chapter': 'Не пугайся', 'objective': 'Пройти в "Озкорп"', 'progress': {}, 'facts': [],
               'proven': ['chapter', 'objective'], 'unproven': [], 'observed_at': 1700000000.0, 'source_path': 'slot0.save'}

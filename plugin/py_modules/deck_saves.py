@@ -1,7 +1,7 @@
 """Where the player stopped, read from the saves on this device. Offline and read-only.
 
-A reader (ddsaves/<slug>.py) returns {place, chapter, objective, progress, facts, ...}; hubcard.block_from_save and
-save_facts draw the card from it. A field is a fact only when it was read from the file, never when it was guessed.
+A reader (ddsaves/<slug>.py) returns {place, chapter, objective, progress, facts, ...}; hubcard.block_from_save makes
+the first lines of the card from it. A field is a fact only when it was read from the file, never when it was guessed.
 """
 import hashlib
 import logging

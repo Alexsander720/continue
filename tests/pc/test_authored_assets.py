@@ -32,8 +32,8 @@ def test_the_shipped_pack():
     assert all(key.isascii() for rows in pictures.values() for key in rows), "a key is the id of a fact, not a label"
     for name in ("Sam", "Mike", "Jessica", "Emily", "Matt", "Ashley", "Chris", "Josh"):
         assert "person:" + name in pictures["2172010"]
-    raven = PACK / pictures["2322010"]["raven"]
-    assert hashlib.sha256(raven.read_bytes()).hexdigest() == "70a4e5f7005c1c3684f228ea5c75171e67ef2933de8f37bdb9fccdedf1eb2750"
+    raven = PACK / pictures["2322010"]["odin_ravens"]
+    assert hashlib.sha256(raven.read_bytes()).hexdigest() == "b963b178ed70d0e445d70a08c78308bd6b7b861c9266ffc37dd77fcd799d60ff"
     for copy in ("game_icons", "rails", "game_styles.json"):
         assert not (ROOT / "pc/assets" / copy).exists(), f"pc/assets/{copy} repeats plugin/assets/{copy}"
 

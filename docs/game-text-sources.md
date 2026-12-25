@@ -21,7 +21,7 @@ An empty cell means the game has no official text in that language or it could n
 | Cyberpunk 2077 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `onscreens.json` of every language, `cooked_journal.journal`, `tweakdb_ep1.bin` |
 | Fran Bow | ✓ | ✓ | | ✓ | ✓ | ✓ | | `globalgamemanagers`, `resources.assets` |
 | Ghost of Tsushima DIRECTOR'S CUT | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `lang_*_text.xpps`, `game.sprig.xpps`, `tsu.xpps` |
-| God of War Ragnarök, names of the counters | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `r_lang_*.wad` |
+| God of War Ragnarök | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `r_lang_*.wad`, `quests_main.dcb`, `mapmaster.dcb` |
 | Hades | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `HelpText.*.sjson`, `Content/Scripts` |
 | Hades II | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `HelpText.*.sjson` and three more, `Content/Scripts` |
 | Hogwarts Legacy | ✓ | ✓ | | | | | | `MAIN-*.bin` |
@@ -45,14 +45,14 @@ An empty cell means the game has no official text in that language or it could n
 | Undertale | ✓ | ✓ | | | | | | `data.win` |
 | Until Dawn | ✓ | ✓ | | | | | | `Game.locres`, tables of clues and totems |
 
-Some games write the place into the save themselves, in the language you play in, and need no table for it: God of War Ragnarök, Horizon Forbidden West, The Last of Us Part II.
+Some games write the place into the save themselves, in the language you play in, and need no table for it: Horizon Forbidden West, The Last of Us Part II.
 
 ## Special cases
 
 - **Names in capitals.** Games that write their places in capitals (Hades, Hades II, SILENT HILL 2, Until Dawn, the sides of Celeste) are shown in normal letters: "The CROSSROADS" becomes "The Crossroads". The words themselves do not change.
 - **Hollow Knight.** The game keeps its texts packed with the key of its saves. The names of zones and nails are those of the first table, in English and Russian, and no language is added. Our own words on the card use the same nouns as the achievements of the game in Steam.
 - **Clair Obscur: Expedition 33.** The files have no Chinese names of the achievements: three of them come from the achievements on Steam. The names of three counters are our own words in every language.
-- **God of War Ragnarök.** The game has no Ukrainian. The names of its counters in Ukrainian are our own words, and so is the heading above them in every language.
+- **God of War Ragnarök.** The game has no Ukrainian. The names of its counters in Ukrainian are our own words, and so are "Left here" and the heading above the favors in every language; places, quests and goals stay in English. The Russian "Legendary Chests" are written out in full: the map of the game cuts the word short.
 - **Ghost of Tsushima DIRECTOR'S CUT.** The game has no Ukrainian. The names of its counters in Ukrainian are our own words; the names of places, tales and titles stay in English.
 - **Sally Face.** One goal has Russian text in every language of the game, the English one included, and two achievements with 18 descriptions differ from the game's own texts. Those stay in English.
 - **SILENT HILL 2.** The card joins the name of the building and the name of the save point. Both parts are the game's own.
@@ -65,4 +65,4 @@ You need your own installed copy of the game and three libraries that Continue? 
 python tools/refresh_reader_i18n.py silent_hill_2 --game-root <game folder>
 ```
 
-Without `--write` the tool only compares and changes nothing. `--help` lists the games it knows. Newer readers keep their generator beside the proof, in `games/<slug>/tables.py`.
+Without `--write` the tool only compares and changes nothing. `--help` lists the games it knows. God of War Ragnarök has a tool of its own, `tools/god_of_war_tables.py`; newer readers keep their generator beside the proof, in `games/<slug>/tables.py`.

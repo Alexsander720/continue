@@ -1691,15 +1691,16 @@ ${row} :where(button,button *,[role=button],[role=button] *){text-shadow:none}`;
 // facts and push half of a long card out, so those flow from line to line like words, up to FIT.lines of them. Only when
 // even that is not enough, the last and least important fact goes.
 // The text above matters most, the description has to fit whole: first the optional line gives way, then the type gets
-// smaller, then the facts give back a line, and only in the very end the description is cut. The logo takes what is left.
+// smaller, then the facts, then the type once more, a little below its usual size; after that the facts give back a line,
+// and only in the very end the description is cut. The logo takes what is left.
 const FIT = { width: 560, barRight: 826, top: 40, gap: 16, rootH: 534, barBottom: 92, barTop: 442, lines: 3,
-  scales: [1.45, 1.35, 1.25, 1.15, 1.07, 1.0], oneRow: [1.45, 1.35, 1.25, 1.15, 1.07, 1.0], twoRows: [1.25, 1.15, 1.07, 1.0],
+  scales: [1.45, 1.35, 1.25, 1.15, 1.07, 1.0], tight: [0.94, 0.88], oneRow: [1.45, 1.35, 1.25, 1.15, 1.07, 1.0], twoRows: [1.25, 1.15, 1.07, 1.0],
   flow: [1.25, 1.15, 1.07, 1.0], logoH: [130, 112, 96, 84], logoMin: 66, logoW: 480 };
 
 // The look for a big screen (PC, TV, a monitor at the Deck), in the units of the panel (x534/720 of the screen). There is
 // room enough on it, so the type is never enlarged, only made smaller when something does not fit.
-const FIT_DECK = { scales: FIT.scales, oneRow: FIT.oneRow, twoRows: FIT.twoRows, flow: FIT.flow, logoH: FIT.logoH, logoMin: FIT.logoMin, logoW: FIT.logoW };
-const FIT_HUB = { scales: [1.0, 0.94, 0.88, 0.82], oneRow: [1.0, 0.94, 0.88], twoRows: [1.0, 0.94], flow: [1.0, 0.94, 0.88], logoH: [85, 76, 68], logoMin: 52, logoW: 342 };
+const FIT_DECK = { scales: FIT.scales, tight: FIT.tight, oneRow: FIT.oneRow, twoRows: FIT.twoRows, flow: FIT.flow, logoH: FIT.logoH, logoMin: FIT.logoMin, logoW: FIT.logoW };
+const FIT_HUB = { scales: [1.0, 0.94, 0.88, 0.82], tight: [], oneRow: [1.0, 0.94, 0.88], twoRows: [1.0, 0.94], flow: [1.0, 0.94, 0.88], logoH: [85, 76, 68], logoMin: 52, logoW: 342 };
 function useHubLook(on) { Object.assign(FIT, on ? FIT_HUB : FIT_DECK); }
 const HUB_LOOK_CSS = `
 .gh-kicker{font:400 12px/1.3 Georgia,"Times New Roman",serif!important;letter-spacing:.16em}
@@ -1749,7 +1750,7 @@ function fitBar(bar, width, lines = FIT.lines, largest = FIT.flow[0]) {
   for (; count > 1; count--) {
     show();
     for (const scale of FIT.oneRow) if (grid(count, scale)) return done(scale, 1);
-    if (count < 3) continue;
+    if (count < 3 && !groups) continue;
     if (!groups) for (const scale of FIT.twoRows) if (grid(Math.ceil(count / 2), scale)) return done(scale, 2);
     for (let line = 2; line <= lines; line++)
       for (const scale of FIT.flow) if (scale <= largest && flow(line, scale)) return done(scale, line);
@@ -1781,8 +1782,10 @@ function fitText(el, bar, logo, barWidth, shot, video) {
     for (const hv of FIT.logoH) { setLogo(hv, sc); if (fits()) return; }
     setLogo(FIT.logoMin, sc);
   };
-  // Smaller facts first, then one line less.
-  for (const [lines, largest] of [...FIT.flow.map(size => [FIT.lines, size]), [FIT.lines - 1]]) {
+  // Smaller facts first, then smaller type, then one line less.
+  const steps = [...FIT.flow.map(size => [FIT.lines, size, scales]), [FIT.lines, FIT.flow.at(-1), FIT.tight], [FIT.lines - 1, FIT.flow[0], scales]];
+  for (const [lines, largest, sizes] of steps) {
+    if (!sizes.length) continue;
     const barTop = fitBar(bar, barWidth, lines, largest);
     if (shot) {   // the picture of the save stands in line with the facts; below 100 a place can't be recognised on a Deck
       const hgt = bar ? Math.max(100, Math.min(130, FIT.rootH - FIT.barBottom - barTop)) : 118;
@@ -1792,7 +1795,7 @@ function fitText(el, bar, logo, barWidth, shot, video) {
     if (det) det.style.webkitLineClamp = video ? "4" : "20";
     for (const dropOptional of [false, true]) {
       optional.forEach(o => { o.style.display = dropOptional ? "none" : ""; });
-      for (const sc of scales) {
+      for (const sc of sizes) {
         scale = sc;
         el.style.width = (width / sc) + "px";
         el.style.transform = `scale(${sc})`;

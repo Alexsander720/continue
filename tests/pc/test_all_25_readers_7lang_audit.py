@@ -9,8 +9,7 @@ Verifies:
   4. Each reader's read() returns a dict with the standard keys when called
      with a nonexistent path (no crash, no exception leaking as an error).
   5. Fact labels produced by read() contain no Cyrillic for non-RU/UK
-     languages, tested using cult_of_the_lamb with mocked valid metadata and
-     god_of_war_ragnarok panel_row / favor_row helpers directly.
+     languages, tested using cult_of_the_lamb with mocked valid metadata.
 """
 from __future__ import annotations
 
@@ -234,58 +233,6 @@ class CultOfTheLambLabels(unittest.TestCase):
                                 CYRILLIC.search(label),
                                 f"Cyrillic in cult_of_the_lamb label for {lang}: {label!r}"
                             )
-
-
-class GodOfWarRagnarokFallback(unittest.TestCase):
-    def test_every_counter_has_its_own_name_in_all_languages(self):
-        from ddsaves._common import LANGUAGES, table
-        from ddsaves.god_of_war_ragnarok import panel_row, FAVOR_ROW
-        doc = table("god_of_war_ragnarok")
-        self.assertEqual(set(doc["names"]), {*FAVOR_ROW, "nornir", "chests", "apples", "horns"})
-        for leaf in (doc["heading"], *doc["names"].values()):
-            self.assertEqual({key for key in leaf if key != "_i18n"}, set(LANGUAGES))
-        for lang in LANGUAGES:
-            with self.subTest(language=lang):
-                row = panel_row({"stags": {"done": 4, "total": 4}}, {"chests": 1, "apples": 1, "horns": 0}, lang)
-                self.assertEqual([group["label"] for group in row["groups"]], [doc["names"]["nornir"][lang], doc["heading"][lang]])
-                names = [person["name"] for group in row["groups"] for person in group["people"]]
-                self.assertEqual(len(names), len(set(names)), names)
-                if lang != "en":
-                    self.assertFalse({names["en"] for names in doc["names"].values()} & set(names), "an English name is left")
-
-    def test_favor_row_no_cyrillic_for_western_languages(self):
-        from ddsaves.god_of_war_ragnarok import favor_row, JOURNAL_COUNTERS
-        fake_journal = {key: {"done": 5, "total": total}
-                        for key, (_, total) in JOURNAL_COUNTERS.items()}
-        for lang in NON_CYRILLIC:
-            with self.subTest(language=lang):
-                row = favor_row(fake_journal, lang=lang)
-                self.assertIsNotNone(row)
-                label = row.get("label", "")
-                self.assertIsNone(CYRILLIC.search(label),
-                                  f"Cyrillic in favor_row label for {lang}: {label!r}")
-                for person in row.get("people", []):
-                    name = person.get("name", "")
-                    self.assertIsNone(CYRILLIC.search(name),
-                                      f"Cyrillic in favor_row person name for {lang}: {name!r}")
-
-    def test_panel_row_no_cyrillic_for_western_languages(self):
-        from ddsaves.god_of_war_ragnarok import panel_row, JOURNAL_COUNTERS
-        fake_journal = {key: {"done": 3, "total": total}
-                        for key, (_, total) in JOURNAL_COUNTERS.items()}
-        fake_nornir = {"chests": 10, "apples": 7, "horns": 3}
-        for lang in NON_CYRILLIC:
-            with self.subTest(language=lang):
-                row = panel_row(fake_journal, fake_nornir, lang=lang)
-                self.assertIsNotNone(row)
-                for group in row.get("groups", []):
-                    label = group.get("label", "")
-                    self.assertIsNone(CYRILLIC.search(label),
-                                      f"Cyrillic in panel_row group label for {lang}: {label!r}")
-                    for person in group.get("people", []):
-                        name = person.get("name", "")
-                        self.assertIsNone(CYRILLIC.search(name),
-                                          f"Cyrillic in panel_row person name for {lang}: {name!r}")
 
 
 class FactLabelsNoLeaks(unittest.TestCase):

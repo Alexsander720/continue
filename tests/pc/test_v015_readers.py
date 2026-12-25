@@ -39,19 +39,8 @@ def test_sally_face_registered_and_assets_complete():
     assert res.get("source_path") is None
 
 
-def test_sh2_and_gow_readers_and_icon_packs_complete():
-    from ddsaves import god_of_war_ragnarok as gow
+def test_sh2_icon_pack_complete():
     from ddsaves import silent_hill_2 as sh2
-
-    # GoW panel_row produces expected favor + nornir groups
-    j = {"odin_ravens": {"done": 31, "total": 48}, "draugr_holes": {"done": 4, "total": 6}}
-    n = {"chests": 12, "apples": 6, "horns": 6}
-    row = gow.panel_row(j, n, "en")
-    assert row and row["id"] == "gow_favors"
-    assert len(row["groups"]) == 2
-    assert row["groups"][0]["people"][0]["key"] == "nornir:chests"
-    assert row["groups"][1]["people"][0]["key"] == "fav:odin_ravens"
-    assert row["groups"][1]["people"][0]["value"] == "31/48"
 
     # SH2 icon pack completeness
     icons_dir = MODULES / "ddsaves" / "data" / "silent_hill_2_icons"
@@ -80,9 +69,9 @@ def test_apply_icons_resolves_groups_and_ddsaves_icon_rel_safely(tmp_path):
                 "kind": "fav",
                 "label": "Nine Realms favors",
                 "people": [
-                    {"key": "fav:odin_ravens", "name": "Odin's Ravens", "value": "31/48"},
-                    {"key": "fav:draugr_holes", "name": "Draugr Holes", "value": "4/6"},
-                    {"key": "nornir:chests", "name": "Nornir Chests", "value": "12"},
+                    {"key": "odin_ravens", "name": "Odin's Ravens", "value": "31/48"},
+                    {"key": "draugr_holes", "name": "Draugr Holes", "value": "4/6"},
+                    {"key": "nornir_chests", "name": "Nornir Chests", "value": "12"},
                 ],
             }],
         }]

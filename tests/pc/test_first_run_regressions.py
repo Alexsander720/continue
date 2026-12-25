@@ -35,7 +35,7 @@ def test_seed_maps_all_eight_portraits_and_owner_raven(tmp_path):
     roster=['Sam','Mike','Jessica','Emily','Matt','Ashley','Chris','Josh']
     for name in roster:
         assert (tmp_path/'icons'/manifest['2172010']['person:'+name]).is_file()
-    assert hashlib.sha256((tmp_path/'icons'/manifest['2322010']['raven']).read_bytes()).hexdigest()=='70a4e5f7005c1c3684f228ea5c75171e67ef2933de8f37bdb9fccdedf1eb2750'
+    assert hashlib.sha256((tmp_path/'icons'/manifest['2322010']['odin_ravens']).read_bytes()).hexdigest()=='b963b178ed70d0e445d70a08c78308bd6b7b861c9266ffc37dd77fcd799d60ff'
 
 
 def test_corrupt_preferences_write_keeps_existing_file(tmp_path):

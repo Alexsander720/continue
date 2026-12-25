@@ -23,7 +23,8 @@ import reader_sandbox  # noqa: E402
 import session_delta  # noqa: E402
 import steam_account  # noqa: E402
 import steam_local_facts  # noqa: E402
-from ddsaves import _common  # noqa: E402
+from ddsaves import (_common, god_of_war_ragnarok, horizon_forbidden_west, life_is_strange_2,  # noqa: E402
+                     the_last_of_us_part_ii, uncharted_lot)
 
 FIRST = 0x0110000100000000
 ANN, BOB = 100001, 200002
@@ -233,19 +234,19 @@ class SaveTests(Device):
         user = "pfx/drive_c/users/steamuser"
         both = {FIRST + ANN: 500, FIRST + BOB: 0}
         games = {
-            "god_of_war_ragnarok": (2322010, "Saved Games/God of War Ragnarok/{id}/GOWRSAVE00", "default_dirs"),
-            "horizon_forbidden_west": (2420110, "Documents/Horizon Forbidden West Complete Edition/{id}/slot.dat", "default_dirs"),
-            "the_last_of_us_part_ii": (2531310, "Documents/The Last of Us Part II/{id}/savedata/SAVEFILE00A/USR-DATA", "default_dirs"),
-            "life_is_strange_2": (532210, "AppData/Local/Dontnod/{id}/LIS2/Saved/SaveGames/GameSave_Slot0.sav", "default_dirs"),
-            "uncharted_lot": (1659420, "Saved Games/Uncharted Legacy of Thieves Collection/users/{id}/1/saves/a.save", "default_dirs"),
+            god_of_war_ragnarok: (2322010, "Saved Games/God of War Ragnarok/{id}/GOWRSAVE00", "default_dirs"),
+            horizon_forbidden_west: (2420110, "Documents/Horizon Forbidden West Complete Edition/{id}/slot.dat", "default_dirs"),
+            the_last_of_us_part_ii: (2531310, "Documents/The Last of Us Part II/{id}/savedata/SAVEFILE00A/USR-DATA", "default_dirs"),
+            life_is_strange_2: (532210, "AppData/Local/Dontnod/{id}/LIS2/Saved/SaveGames/GameSave_Slot0.sav", "default_dirs"),
+            uncharted_lot: (1659420, "Saved Games/Uncharted Legacy of Thieves Collection/users/{id}/1/saves/a.save", "default_dirs"),
         }
-        for slug, (appid, path, lister) in games.items():
+        for module, (appid, path, lister) in games.items():
             for account, age in both.items():
                 self.write(self.prefix / str(appid) / user / path.format(id=account), age=age)
-            module = __import__(f"ddsaves.{slug}", fromlist=[slug])
-            found = getattr(module, lister)()
-            self.assertTrue(found, slug)
-            self.assertTrue(all(str(FIRST + ANN) in str(p) for p in found), (slug, found))
+            with mock.patch.object(module, "documents_dirs", lambda: [], create=True):    # not the Documents of whoever runs the test
+                found = getattr(module, lister)()
+            self.assertTrue(found, module.__name__)
+            self.assertTrue(all(str(FIRST + ANN) in str(p) for p in found), (module.__name__, found))
 
     def test_a_reader_that_forgets_is_stopped_at_the_door(self):
         theirs = self.write(self.top / "game" / str(FIRST + BOB) / "a.sav")

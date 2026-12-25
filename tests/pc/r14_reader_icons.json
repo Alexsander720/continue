@@ -1171,17 +1171,73 @@
   },
   "2322010": {
     "slug": "god_of_war_ragnarok",
-    "reader_sha256": "f90f1f4fdb81612ebabca80422d4f52eb7326409f883cb755ac5f031f4615131",
+    "reader_sha256": "06234fd1a9315e6b4045cad0a4d23fe121a728f21b5abb8de1b0820b3a1d9841",
     "facts": [
       {
-        "id": "silver",
-        "label": "Hacksilver",
-        "icon": "coins"
+        "id": "here",
+        "label": "This area",
+        "icon": "check",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Left here",
+            "people": [
+              {
+                "key": "nornir_chests",
+                "name": "Nornir Chests"
+              },
+              {
+                "key": "legendary_chests",
+                "name": "Legendary Chests"
+              },
+              {
+                "key": "lore",
+                "name": "Lore"
+              },
+              {
+                "key": "treasure",
+                "name": "Buried Treasure"
+              },
+              {
+                "key": "artifacts",
+                "name": "Artifacts"
+              },
+              {
+                "key": "odin_ravens",
+                "name": "Odin’s Ravens"
+              },
+              {
+                "key": "draugr_holes",
+                "name": "Draugr Holes"
+              },
+              {
+                "key": "favor",
+                "name": "Favors"
+              },
+              {
+                "key": "stags",
+                "name": "Seasonal Stags"
+              },
+              {
+                "key": "flowers",
+                "name": "Nine Realms in Bloom"
+              },
+              {
+                "key": "gravestones",
+                "name": "Berserker Gravestones"
+              },
+              {
+                "key": "remnants",
+                "name": "Remnants of Asgard"
+              }
+            ]
+          }
+        ]
       },
       {
-        "id": "play_time",
-        "label": "Play time",
-        "icon": "clock"
+        "id": "story",
+        "label": "Story",
+        "icon": "scroll"
       },
       {
         "id": "gow_favors",
@@ -1191,54 +1247,85 @@
             "label": "Favors of the Nine Realms",
             "people": [
               {
-                "key": "fav:odin_ravens",
-                "name": "Odin's Ravens"
+                "key": "odin_ravens",
+                "name": "Odin’s Ravens"
               },
               {
-                "key": "fav:draugr_holes",
+                "key": "draugr_holes",
                 "name": "Draugr Holes"
               },
               {
-                "key": "fav:hel_tears",
+                "key": "hel_tears",
                 "name": "Hel Tears"
               },
               {
-                "key": "fav:lindwyrms_caught",
+                "key": "lindwyrms_caught",
                 "name": "The Lost Lindwyrms"
               },
               {
-                "key": "fav:stags",
+                "key": "stags",
                 "name": "Seasonal Stags"
               },
               {
-                "key": "fav:berserkers",
+                "key": "berserkers",
                 "name": "Berserker Souls"
               },
               {
-                "key": "fav:flowers",
+                "key": "flowers",
                 "name": "Nine Realms in Bloom"
-              }
-            ]
-          },
-          {
-            "kind": "fav",
-            "label": "Nornir Chests",
-            "people": [
-              {
-                "key": "nornir:chests",
-                "name": "Nornir Chests Opened"
-              },
-              {
-                "key": "nornir:apples",
-                "name": "Apples of Iðunn"
-              },
-              {
-                "key": "nornir:horns",
-                "name": "Horns of Blood Mead"
               }
             ]
           }
         ]
+      },
+      {
+        "id": "found",
+        "groups": [
+          {
+            "kind": "fav",
+            "label": "Collections",
+            "people": [
+              {
+                "key": "nornir_chests",
+                "name": "Nornir Chests"
+              },
+              {
+                "key": "legendary_chests",
+                "name": "Legendary Chests"
+              },
+              {
+                "key": "lore",
+                "name": "Lore"
+              },
+              {
+                "key": "artifacts",
+                "name": "Artifacts"
+              },
+              {
+                "key": "treasure",
+                "name": "Buried Treasure"
+              },
+              {
+                "key": "rifts",
+                "name": "Yggdrasil Rifts"
+              },
+              {
+                "key": "remnants",
+                "name": "Remnants of Asgard"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "silver",
+        "label": "Hacksilver",
+        "icon": "coins"
+      },
+      {
+        "id": "play_time",
+        "label": "Play time",
+        "icon": "clock"
       }
     ],
     "stages": 25,

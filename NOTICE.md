@@ -43,7 +43,7 @@ game owners' rights; the program license does not grant rights in the underlying
   rights holders, outside the code license; removal requests can be submitted through the project issue tracker.
   Every table names in `_source` the files of the installed game it was made from, with their SHA-256. All games and
   languages are listed in [Where the names inside the games come from](https://github.com/Alexsander720/continue/blob/main/docs/game-text-sources.md);
-  `tools/refresh_reader_i18n.py` and `games/<game>/tables.py` make the tables again.
+  `tools/refresh_reader_i18n.py`, `tools/god_of_war_tables.py` and `games/<game>/tables.py` make the tables again.
   Personal saves and complete text archives are not distributed.
 - Steam, Steam Deck and Big Picture are trademarks of Valve Corporation. Continue? is not affiliated with Valve.
 - Per-game icons and character portraits in `assets/game_icons/` (PC: `plugin/assets/game_icons/`) and item icon sets
@@ -263,6 +263,19 @@ from an installed copy; the generator is `games/ghost_of_tsushima/tables.py`, an
 `_source` names the files with their SHA-256. The game has no Ukrainian: plain words in
 that language are our own. Ghost of Tsushima and its text belong to Sony Interactive
 Entertainment and Sucker Punch Productions. No dialog, real save or game artwork is
+redistributed; the icons are drawings of our own. No affiliation or endorsement is
+implied.
+
+## God of War Ragnarök names and goals
+
+`plugin/py_modules/ddsaves/data/god_of_war_ragnarok.json` contains texts of God of War
+Ragnarök in its six languages the card knows: the names of 128 places, the titles of 68
+quests of the story and of Valhalla with the 202 lines the journal says about them, and
+16 words for what can be found, together with the keys and totals of the counters behind
+them. They come from an installed copy; the generator is `tools/god_of_war_tables.py`,
+and `_source` names the files with their SHA-256. The game has no Ukrainian: plain words
+in that language are our own. God of War Ragnarök and its text belong to Sony Interactive
+Entertainment and Santa Monica Studio. No dialog, real save or game artwork is
 redistributed; the icons are drawings of our own. No affiliation or endorsement is
 implied.
 
