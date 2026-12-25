@@ -1,6 +1,4 @@
-// Continue? для Steam Deck — фронтенд. Без сборщика: SP_REACT и DFL — глобальные объекты Decky.
-// «Где остановился» на странице игры (как в Continue? на ПК), главная с установленными играми,
-// темы хаба в Game Theme Music. Живой фон — только на зарядке (Дек — для игр без света).
+// Continue? for Steam Deck: the page of a game, the home screen, the "…" panel. No bundler: SP_REACT and DFL are globals of Decky.
 
 const manifest = { "name": "Continue", "author": "Doctor_Nerd", "flags": [], "api_version": 1 };
 const API_VERSION = 2;
@@ -16,11 +14,11 @@ const React = window.SP_REACT;
 const DFL = window.DFL;
 const h = React.createElement;
 const { useState, useEffect, useRef, useLayoutEffect } = React;
-// имя плагина меняется при сборке Continue? — адрес данных берём из манифеста (ПК подменяет эту строку целиком)
+// the plugin is renamed when Continue? is packed, so the address of its data comes from the manifest (the PC build replaces this line)
 const DATA = "http://127.0.0.1:1337/plugins/" + encodeURIComponent(manifest.name) + "/data/";
 const log = (...a) => console.log("%c Continue? ", "background:#c8a96a;color:#111", ...a);
 
-// ───────────── мелочи ─────────────
+// ───────────── small helpers ─────────────
 
 const I18N = {
   "ru": {
@@ -1378,7 +1376,7 @@ async function refreshMediaLatest(appid, name, source = null, alive = () => true
   return result;
 }
 
-// ───────────── иконки (линейные, 24×24) ─────────────
+// ───────────── icons (line drawings, 24×24) ─────────────
 
 const ICONS = {
   trophy: ["M8 21h8", "M12 17v4", "M7 4h10v5a5 5 0 0 1-10 0V4z", "M17 5h3v2a3 3 0 0 1-3 3", "M7 5H4v2a3 3 0 0 0 3 3"],
@@ -1429,7 +1427,7 @@ Object.assign(ICONS, {
 });
 const BUILTIN_ICONS = {"flag":"M3 2h2v20H3z M5 3h15l-4 5 4 5H5z","gem":"M5 3h14l4 6-11 14L1 9z","clock":"M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22z M11 5h2v6l4 2-1 2-5-3z","trophy":"M6 2h12v3h4v4c0 4-3 6-6 6l-2 2v3h5v2H5v-2h5v-3l-2-2c-4 0-6-3-6-6V5h4z M4 7v2c0 2 1 3 3 4L6 7z M18 7l-1 6c2-1 3-2 3-4V7z","sword":"M20 1l3 1-2 7-10 9 3 3-2 2-4-4-4 4-3-3 4-4-3-3 2-2 3 3 9-10z","star":"M12 1l3.4 7 7.6 1-5.5 5.5 1.3 7.5-6.8-3.5-6.8 3.5 1.3-7.5L1 9l7.6-1z","shield":"M12 1l10 4v6c0 6-5 10-10 12C7 21 2 17 2 11V5z","level":"M2 17h5v6H2z M9 11h5v12H9z M16 3h6v20h-6z","sun":"M11 0h2v4h-2z M11 20h2v4h-2z M0 11h4v2H0z M20 11h4v2h-4z M3 2l3 3-1 2-3-3z M18 5l3-3 1 2-3 3z M2 21l3-3 2 1-3 3z M18 19l1-1 3 3-2 1z M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z","scroll":"M5 1h14a3 3 0 0 1 3 3v3h-5v13a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-3h5V4a3 3 0 0 0-2-3z M17 4v1h3V4z M4 19v1a1 1 0 0 0 2 0v-1z","pie":"M13 1v10h10A11 11 0 0 0 13 1z M11 3A10 10 0 1 0 21 13H11z","moon":"M16 1A11 11 0 1 0 23 17 10 10 0 0 1 16 1z","heart":"M12 22L2 12C-4 5 6-3 12 4c6-7 16 1 10 8z","eye":"M1 12c5-10 17-10 22 0-5 10-17 10-22 0z M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z","book":"M2 2h8l2 2 2-2h8v19h-8l-2 2-2-2H2z M11 5v14h2V5z","wheel":"M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22z M11 3v6L7 5a8 8 0 0 1 4-2z M13 3a8 8 0 0 1 4 2l-4 4z M19 7a8 8 0 0 1 2 4h-6z M21 13a8 8 0 0 1-2 4l-4-4z M17 19a8 8 0 0 1-4 2v-6z M11 21a8 8 0 0 1-4-2l4-4z M5 17a8 8 0 0 1-2-4h6z M3 11a8 8 0 0 1 2-4l4 4z","coins":"M11 2a8 4 0 1 0 0 8 8 4 0 0 0 0-8z M3 8v4c3 4 13 4 16 0V8c-4 4-12 4-16 0z M3 14v4c3 4 13 4 16 0v-4c-4 4-12 4-16 0z","raven":"M2 20l6-8-5-7 9 4 2-5 4-2 3 4-3 2-1 6-4 3-2 6-2-1 1-5z","check":"M2 11l4-3 4 5L19 2l4 3-13 17z","coin":"M11 2a8 4 0 1 0 0 8 8 4 0 0 0 0-8z M3 8v4c3 4 13 4 16 0V8c-4 4-12 4-16 0z M3 14v4c3 4 13 4 16 0v-4c-4 4-12 4-16 0z","orb":"M5 3h14l4 6-11 14L1 9z","trend":"M2 17h5v6H2z M9 11h5v12H9z M16 3h6v20h-6z","activity":"M2 17h5v6H2z M9 11h5v12H9z M16 3h6v20h-6z","award":"M6 2h12v3h4v4c0 4-3 6-6 6l-2 2v3h5v2H5v-2h5v-3l-2-2c-4 0-6-3-6-6V5h4z M4 7v2c0 2 1 3 3 4L6 7z M18 7l-1 6c2-1 3-2 3-4V7z","badge":"M12 1l10 4v6c0 6-5 10-10 12C7 21 2 17 2 11V5z","bookmark":"M2 2h8l2 2 2-2h8v19h-8l-2 2-2-2H2z M11 5v14h2V5z","check-circle":"M2 11l4-3 4 5L19 2l4 3-13 17z","target":"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 5a7 7 0 1 1 0 14 7 7 0 0 1 0-14z M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M12 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z","camera":"M9 4l-2 2H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3l-2-2H9z M12 9a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z","bolt":"M11 0h2v4h-2z M11 20h2v4h-2z M0 11h4v2H0z M20 11h4v2h-4z M3 2l3 3-1 2-3-3z M18 5l3-3 1 2-3 3z M2 21l3-3 2 1-3 3z M18 19l1-1 3 3-2 1z M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z","zap":"M11 0h2v4h-2z M11 20h2v4h-2z M0 11h4v2H0z M20 11h4v2h-4z M3 2l3 3-1 2-3-3z M18 5l3-3 1 2-3 3z M2 21l3-3 2 1-3 3z M18 19l1-1 3 3-2 1z M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z"};
 function Icon({ name }) {
-  // свой значок игры (icons/<appid>/<id>.png, ставит бэкенд _apply_icons) — как на ПК (bp_suffix: «img:»)
+  // a picture of the game's own (icons/<appid>/<id>.png, put there by _apply_icons), as on the PC: "img:"
   if (typeof name === "string" && name.startsWith("img:")) return h("img", { className: "gh-icon-img gh-icon-own", src: DATA + name.slice(4) });
   if (standaloneIcons) return h("svg", { viewBox: "0 0 24 24", fill: "currentColor" }, h("path", { fillRule: "evenodd", d: BUILTIN_ICONS[name] || 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 5a7 7 0 1 1 0 14 7 7 0 0 1 0-14z' }));
   const d = ICONS[name] || ICONS.check;
@@ -1437,9 +1435,9 @@ function Icon({ name }) {
     ...d.map((p, i) => h("path", { key: i, d: p })));
 }
 
-// ───────────── выбор фона: общее состояние панели страницы и меню «…» ─────────────
-// Меню «…» живёт в другом окне, но JS-модуль один: панель страницы сообщает, какая игра открыта,
-// меню меняет режим её фона, панель перерисовывается.
+// ───────────── choice of the background: shared by the page and the "…" menu ─────────────
+// The menu lives in another window but in the same JS module: the page tells which game is open, the menu changes the mode of its background, the
+// page redraws.
 
 let viewing = null;                       // { appid, name, media, mode, source, standalone }
 const viewListeners = new Set();
@@ -1456,11 +1454,9 @@ function useViewing() {
 const BG_LABELS = Object.fromEntries(["auto", "trailer", "gameplay", "image", "steam"].map(key => [key, { get label() { return t(`bg_${key}`); } }]));
 const SOURCE_LABELS = Object.fromEntries(["steam", "youtube", "recording"].map(key => [key, { get label() { return t(`source_${key}`); } }]));
 
-// ───────────── стиль ─────────────
-// Блок рисуется в «базовом» размере и растягивается scale() под свободное место (см. fitPanel).
-// Размеры — в CSS-px: экран Steam на Деке 854×534 при DPR 1,5 (скриншот 1280×800).
-// С 02.10 нижней полосы Steam («Выбрать / Назад», 40px) нет — тема No-Whats-New + Clean Gameview «Ignore Footer»:
-// блок на всю высоту 534, строка «Играть» у самого низа.
+// ───────────── look ─────────────
+// The card is drawn at a base size and scaled to the free space (see fitPanel). Sizes are CSS px: Steam's page on the Deck is 854×534
+// at DPR 1.5 (a screenshot has 1280×800). The bar at the bottom (40 px) is not counted: themes hide it, and the row with Play stands at the edge.
 
 // Shared game visuals start
 function gameColorContrast(first, second) {
@@ -1619,7 +1615,7 @@ const CSS = (accent, hideSteamLogo) => `
 .gh-fact svg{width:24px;height:24px;color:#eef2f6;flex:none}
 .gh-fact.gh-people{grid-column:1/-1;flex-direction:column;align-items:flex-start;gap:7px;width:0;min-width:100%}
 .gh-people .gh-hd{display:flex;gap:14px;align-items:baseline}
-.gh-fact.gh-wide{grid-column:1/-1;width:0;min-width:100%}   /* длинная строка — своим рядом, колонки не раздвигает */   /* свой ряд; ширину колонок остальных не раздвигает */
+.gh-fact.gh-wide{grid-column:1/-1;width:0;min-width:100%}   /* a long line has a row of its own and does not widen the columns */   /* a row of its own; the columns of the others keep their width */
 .gh-pp-row{display:flex;gap:16px;align-items:flex-end}
 .gh-pp{display:flex;flex-direction:column;align-items:center;gap:3px;position:relative}
 .gh-pp img{width:58px;height:58px;object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.8))}
@@ -1823,16 +1819,15 @@ function fitText(el, bar, logo, barWidth, shot, video) {
   }
 }
 
-// ───────────── строка Steam внизу: время прохождения рядом с «Запуск» / «Наиграно» ─────────────
-// Строку рисует Steam; добавляем к ней пункты-клоны её же пунктов (тот же вид). Длинные подписи Steam
-// укорачиваем («Последний запуск» → «Запуск», «Вы играли» → «Наиграно»), чтобы всё влезло до кнопок справа.
+// ───────────── Steam's own row: story time beside the last session and the play time ─────────────
+// Steam draws the row; we add clones of its own items, so they look the same, and shorten its long labels to make room before the buttons.
 
 const PB_LABELS = new RegExp("^(" + [...new Set(Object.values(I18N).flatMap(d => d.steam_stats))].join("|") + ")$", "i");
 const PB_SHORT = Object.fromEntries(Object.values(I18N).flatMap(d => d.steam_stats.slice(0, 3).map((label, i) => [label, { get label() { return t(["played", "last_played", "space"][i]); } }])));
 function playBarStat(doc) {
   const labels = [...doc.querySelectorAll("div")].filter(d => d.childElementCount === 0 && PB_LABELS.test(d.textContent.trim()));
   const items = labels.map(l => l.parentElement?.parentElement).filter(Boolean);
-  if (!items.length) {   // не-Steam игры: Steam оставляет пустой блок статистики — заполняем его сами
+  if (!items.length) {  // non-Steam games: Steam leaves the block of statistics empty, so we fill it ourselves
     const cls = DFL.playSectionClasses || {};
     const row = cls.GameStatsSection && doc.querySelector("." + cls.GameStatsSection);
     return row ? { row, template: null, labels: [] } : null;
@@ -1841,7 +1836,7 @@ function playBarStat(doc) {
   const outer = it => wrapped(it) ? it.parentElement : it;
   return { row: outer(items[0]).parentElement, template: items.find(it => !wrapped(it)) || items[items.length - 1], labels };
 }
-function makeStat(doc, label, value) {   // пункт строки по классам самого Steam (когда клонировать нечего)
+function makeStat(doc, label, value) {  // an item of the row by Steam's own classes, when there is nothing to clone
   const cls = DFL.playSectionClasses || {};
   const el = (c, t) => { const d = doc.createElement("div"); d.className = c || ""; if (t != null) d.textContent = t; return d; };
   const stat = el(cls.GameStat), right = el(cls.GameStatRight);
@@ -1849,8 +1844,7 @@ function makeStat(doc, label, value) {   // пункт строки по кла�
   stat.append(right);
   return stat;
 }
-// Правило владельца (02.10): время прохождения — только в строке Steam. Что не влезает до кнопок справа,
-// не показываем вовсе (в ряд значков игры не переносим и не ужимаем).
+// The story time stands in Steam's row only. What does not fit before the buttons is left out, not moved into the facts and not squeezed.
 function usePlayBarHltb(rootRef, items) {
   const key = JSON.stringify(items);
   useEffect(() => {
@@ -1888,7 +1882,7 @@ function usePlayBarHltb(rootRef, items) {
       const mine = [...row.querySelectorAll("[data-gh-hltb]")];
       const first = row.firstElementChild?.getBoundingClientRect().top ?? mine[0].getBoundingClientRect().top;
       const bad = n => { const r = n.getBoundingClientRect(); return r.right > limit || Math.abs(r.top - first) > 6; };
-      while (mine.length && bad(mine[mine.length - 1])) mine.pop().remove();   // сначала уходит «На 100%», потом «Сюжет»
+      while (mine.length && bad(mine[mine.length - 1])) mine.pop().remove();  // the completionist time leaves first, then the story time
       row.dataset.ghHltbDone = key;
       rows.add(row);
     };
@@ -1902,11 +1896,11 @@ function usePlayBarHltb(rootRef, items) {
   }, [key]);
 }
 
-// ───────────── кнопки в ряду Steam справа: магазин (и трансляция с ПК для ярлыков не из Steam) ─────────────
-// Вставляем в сам ряд кнопок Steam (рядом с геймпадом и настройками), поэтому крестовина ходит по ним
-// как по родным: перехват SP_JSX для элемента с классом AppButtons.
+// ───────────── buttons in Steam's row on the right: the store, and streaming from the PC for non-Steam shortcuts ─────────────
+// They go into Steam's own row next to the controller and the settings, so the D-pad walks over them like over the others: SP_JSX is caught for the
+// element with the class AppButtons.
 
-let aliasMap = {};   // свой ярлык → копия той же игры с ПК (трансляция)
+let aliasMap = {};  // our shortcut → the copy of the same game on the PC (streaming)
 const STORE_SVG = h("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", style: { width: "26px", height: "26px" } },
   h("path", { d: "M3 4h2.2l2.3 11h10.6l2-8H6.4" }), h("circle", { cx: 9.5, cy: 19.5, r: 1.4 }), h("circle", { cx: 17, cy: 19.5, r: 1.4 }));
 const STREAM_SVG = h("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", style: { width: "26px", height: "26px" } },
@@ -1969,10 +1963,9 @@ function logoIsDark(src) {   // "invert", "halo" or ""
   });
 }
 
-// ───────────── ProtonDB (04.10, вместо плагина ProtonDB Badges, который ронял страницу игры) ─────────────
-// Оценка совместимости с Linux: кнопка в ряду справа (нажатие — отзывы на protondb.com) и значок на обложке
-// в библиотеке рядом с родным значком Деки. На ПК (Big Picture под Windows) не показываем — там это не нужно.
-// Выключается в панели «…» (pdb_button / pdb_tiles).
+// ───────────── ProtonDB ─────────────
+// How well a game runs on Linux: a button on the right (opens the reports on protondb.com) and a mark on the cover in the library beside the Deck
+// badge. Not on Windows, where it says nothing. Switched off with pdb_button / pdb_tiles.
 const IS_LINUX = /linux/i.test(navigator.userAgent || "") && !/windows/i.test(navigator.userAgent || "");
 const PDB = {
   native: { c: "#62c462", get ru() { return t("pdb_native"); } }, platinum: { c: "#b4c7dc", get ru() { return t("pdb_platinum"); } },
@@ -2006,8 +1999,8 @@ function pdbGet(appid) {
   return pdbCache.get(appid);
 }
 function pdbKey(v) { return v ? (PDB[v.tier] ? v.tier : (v.tier ? "pending" : "none")) : null; }
-// Атом ProtonDB в цвете оценки; форма-пометка у особых состояний: платина — искра, нативная — галочка,
-// «не работает» — перечёркнут, мало/нет отчётов — пунктир.
+// The ProtonDB atom in the colour of the rating. Special states have a shape of their own: platinum a spark, native a tick, borked is crossed out,
+// few or no reports are dashed.
 function pdbSvg(tier, px) {
   const c = (PDB[tier] || PDB.none).c, dash = tier === "pending" || tier === "none" ? ' stroke-dasharray="2.2 2"' : "";
   const orb = a => `<ellipse cx="12" cy="12" rx="9.5" ry="3.6" transform="rotate(${a} 12 12)" fill="none" stroke="${c}" stroke-width="1.6"${dash}/>`;
@@ -2024,7 +2017,7 @@ function pdbOpen(appid) {
 
 function patchLibraryPdb() {
   if (!IS_LINUX || !DFL.findClassModule) return () => {};
-  // классы в разных модулях Steam: значок совместимости отдельно, плитка библиотеки отдельно
+  // the classes sit in different modules of Steam: the compatibility mark in one, the tile of the library in another
   const m = DFL.findClassModule(x => x.SteamDeckCompatInfo && x.SteamDeckCompatLogo);
   // Vite-based Steam (12.2026) keeps no readable class names: the badge is the only element made of exactly two 20×20 icons
   const PAIR = 'svg[viewBox="0 0 20 20"]:first-child + svg[viewBox="0 0 20 20"]:last-child';
@@ -2032,8 +2025,8 @@ function patchLibraryPdb() {
   const info = m ? String(m.SteamDeckCompatInfo).split(" ")[0] : null, box = mb.LibraryItemBox ? String(mb.LibraryItemBox).split(" ")[0] : null;
   let obs = null, doc = null, w = null, raf = 0, langReady = false;
   languageReady.then(() => { langReady = true; scan(); });
-  const appidOf = el => {   // appid плитки — из пропсов React вверх по дереву
-    const tile = (box && el.closest("." + box)) || el;   // на главной своя плитка — идём от самого значка
+  const appidOf = el => {  // the appid of a tile comes from the React props, going up the tree
+    const tile = (box && el.closest("." + box)) || el;  // the home screen has a tile of its own: start from the mark itself
     const k = Object.keys(tile).find(x => x.startsWith("__reactFiber"));
     let f = k ? tile[k] : null;
     for (let i = 0; f && i < 40; i++, f = f.return) {
@@ -2087,7 +2080,7 @@ function HubAppButtons() {
   useEffect(() => { setPdb(null); if (showPdb) pdbGet(appid).then(setPdb); }, [appid, showPdb]);
   if (!appid || !DFL.Focusable) return null;
   const cls = DFL.playSectionClasses?.MenuButton || "";
-  // отступ — как у родных кнопок между собой (раньше «Магазин» стоял дальше от геймпада на лишние 10px)
+  // the same gap as between Steam's own buttons
   const btn = (key, label, svg, go) => h(DFL.Focusable, { key, className: cls, role: "button", "aria-label": label,
     onActivate: go, onClick: go }, svg);
   const out = [];
@@ -2096,7 +2089,7 @@ function HubAppButtons() {
     h("span", { style: { display: "flex" }, dangerouslySetInnerHTML: { __html: pdbSvg(tier, 26) } }), () => pdbOpen(appid)));
   const pc = aliasMap[String(appid)];
   if (pc) out.push(btn("gh-stream", t("stream"), STREAM_SVG, () => {
-    // сразу поток с ПК (как «Транслировать» у игр Steam); нет ПК в сети — страница копии с её кнопкой
+    // stream from the PC at once, like Stream for Steam games; with no PC in the network open the page of the copy with its button
     try {
       const cd = (window.appStore?.GetAppOverviewByAppID?.(pc)?.per_client_data || []).find(c => c.clientid && c.clientid !== "0" && c.installed);
       if (cd) SteamClient.Apps.StreamGame(pc, cd.clientid, -1);
@@ -2115,13 +2108,13 @@ function patchAppButtons() {
   return keepJsxLayer("buttons", function (fn, type, props, key) {
     if (!props || typeof props.className !== "string" || !props.className.split(" ").includes(cls)) return undefined;
     const kids = Array.isArray(props.children) ? props.children : [props.children];
-    // элемент с этим классом создаётся дважды (обёртка и вложенный Panel) — вставляем один раз
+    // an element with this class is created twice, the wrapper and the Panel inside: insert once
     if (kids.some(k => k && k.key === "gh-buttons")) return undefined;
     return fn.call(this, type, { ...props, children: [h(HubAppButtons, { key: "gh-buttons" }), ...kids] }, key);
   });
 }
 
-// ───────────── панель «Где остановился» ─────────────
+// ───────────── the panel "Where you left off" ─────────────
 
 function useAchievements(appid) {
   const [a, setA] = useState(null);
@@ -2140,7 +2133,7 @@ function useAchievements(appid) {
       return false;
     };
     if (!read()) {
-      const t = setInterval(() => { if (read() || ++tries > 45) clearInterval(t); }, 700);   // Steam грузит достижения до ~30 с
+      const t = setInterval(() => { if (read() || ++tries > 45) clearInterval(t); }, 700);  // Steam may need half a minute to load the achievements
       return () => { alive = false; clearInterval(t); };
     }
     return () => { alive = false; };
@@ -2174,7 +2167,7 @@ function useAchievementList(appid, wanted) {
 }
 
 function usePlaybackGate(videoRef, enabled) {
-  // видео не крутится, пока запущена игра или окно Steam скрыто/экран погас — батарею не жжём
+  // no video while a game runs, the Steam window is hidden or the screen is off: it would only cost battery
   useEffect(() => {
     if (!enabled) return;
     const tick = () => {
@@ -2224,7 +2217,7 @@ function sceneFile(scene, wide) {
 }
 // END SCENE PACKS
 
-// Какое видео играть: явный выбор владельца для этой игры сильнее общего переключателя.
+// Which video to play: what the player chose for this game comes before the general switch.
 function pickVideo(media, mode, liveBg, ac, standalone = false, wide = undefined) {
   const m = media || {};
   if (standalone && (liveBg === "off" || (liveBg === "ac" && !ac))) return null;
@@ -3057,7 +3050,7 @@ function GameHubPanel({ appid }) {
     return () => { alive = false; stop(); };
   }, [appid, name, language]);
 
-  useEffect(() => {  // режим фона поменяли в меню «…»
+  useEffect(() => {  // the background mode was changed in the "…" menu
     const f = (id, mode) => { if (id === appid) setCard(c => c && ({ ...c, bg_mode: mode })); };
     bgListeners.add(f);
     return () => bgListeners.delete(f);
@@ -3080,7 +3073,7 @@ function GameHubPanel({ appid }) {
     return watchMediaContext();
   }, [settings.standalone]);
 
-  useEffect(() => {  // автономный источник поменяли в меню «…»
+  useEffect(() => {  // the source was changed in the "…" menu
     let alive = true, generation = 0;
     const f = async (id) => {
       if (!alive || (id != null && id !== appid)) return;
@@ -3091,14 +3084,14 @@ function GameHubPanel({ appid }) {
     return () => { alive = false; sourceListeners.delete(f); };
   }, [appid, name, language]);
 
-  useEffect(() => {  // меню «…» должно знать, какая игра открыта
+  useEffect(() => {  // the "…" menu has to know which game is open
     if (!card) return;
     setViewing({ appid, name, media: card.media || {}, mode: card.bg_mode || "auto",
       source: card.bg_source || "steam", standalone: !!card.standalone });
     return () => { if (viewing?.appid === appid) setViewing(null); };
   }, [appid, card]);
 
-  useEffect(() => {  // логотип Steam (если у хаба нет своего) — из шапки страницы, когда Steam его выставит
+  useEffect(() => {  // Steam's logo, when we have none of our own: from the header of the page once Steam puts it there
     setSteamLogo(null);
     setLogoFailed(false);
     let tries = 0;
@@ -3127,7 +3120,7 @@ function GameHubPanel({ appid }) {
     return () => clearInterval(t);
   }, [appid]);
 
-  // время прохождения — в строку Steam внизу (+ живой темп прохождения по наигранному времени)
+  // story time goes into Steam's row (and the pace of this playthrough by the time played)
   const pbItems = [];
   const playedMins = typeof resolveCardPlaytime === "function" ? resolveCardPlaytime(ov, card) : (ov?.minutes_playtime_forever || card?.universal?.playtime_minutes || 0);
   const playedH = playedMins / 60;
@@ -3152,7 +3145,7 @@ function GameHubPanel({ appid }) {
   const hasShot = !!card?.media?.shot && shotFailed !== card.media.shot;
   const barWidth = FIT.barRight - 36 - (hasShot ? 250 : 0);
   usePlaybackGate(videoRef, !!videoRel);
-  useEffect(() => {  // то же видео, что на главной, — без перезапуска
+  useEffect(() => {  // the same video as on the home screen goes on without a restart
     const v = videoRef.current;
     if (!v || !videoRel) return;
     const src = DATA + videoRel;
@@ -3160,10 +3153,10 @@ function GameHubPanel({ appid }) {
     const stop = activeInterval(() => { if (!v.paused) notePos(src, v.currentTime); }, 400, () => v.ownerDocument);
     return () => { if (!v.paused) notePos(src, v.currentTime); stop(); };
   }, [videoRel, !!card]);
-  useLayoutEffect(() => {  // подогнать размер блока под экран (после каждой смены содержимого)
+  useLayoutEffect(() => {  // fit the block to the screen after every change of its content
     const run = () => { if (!uiBusy(rootRef.current?.ownerDocument)) fitPanel(panelRef.current, barRef.current, logoRef.current, barWidth, shotRef.current, !!videoRel); };
     run();
-    const t = setTimeout(run, 500);   // шрифты/логотип доехали
+    const t = setTimeout(run, 500);  // fonts and the logo have arrived
     return () => clearTimeout(t);
   });
   useEffect(() => {  // Detached CORS accent probe (like logoIsDark) — never breaks visible <img> on Decky :1337
@@ -3187,13 +3180,13 @@ function GameHubPanel({ appid }) {
 
   const accent = (card.visual?.adaptive && liveAccent) || card.visual?.accent || card.accent || "#c8a96a";
   const mins = playedMins;
-  // Где остановился — только если это действительно известно. Сейв без разобранного места («Есть сохранение»)
-  // и игры без данных хаба: крупной надписи нет, место — под описание игры.
+  // "Where you left off" only when it is known. A save without a readable place and games without data have no big line: the room goes to the
+  // description.
   let block = card.block;
   if (block && !block.title && !(card.facts || []).length) block = null;
   if (!block) block = { kicker: "", title: "", sub: "", detail: "" };
   const norm = t => String(t || "").toLowerCase().replace(/[«»"().,:·—-]/g, " ").replace(/\s+/g, " ").trim();
-  if (block.sub && block.title && norm(block.title).includes(norm(block.sub))) block = { ...block, sub: "" };   // «Хогвартс (Год 1…)» + «Год 1…»
+  if (block.sub && block.title && norm(block.title).includes(norm(block.sub))) block = { ...block, sub: "" };  // "Hogwarts (Year 1…)" + "Year 1…"
   const saveDate = SAVE_DATE.test(block.detail || "") ? block.detail : (SAVE_DATE.test(card.block?.detail || "") ? card.block.detail : "");
   const originalMark = about?.original_language ? ` · ${t("original_description")}` : "";
   const lead = block.title ? (SAVE_DATE.test(block.detail || "") ? "" : block.detail) : ((about?.short || "") + originalMark);
@@ -3203,8 +3196,8 @@ function GameHubPanel({ appid }) {
     : "";
   if (universalKicker) block = { ...block, kicker: universalKicker };
 
-  // порядок = важность: сначала то, что рассказал сейв, счётчик достижений Steam после него (узкий ряд прячет
-  // последние); для игр без ридера — живые иконные плитки из Steam
+  // The order is the importance: what the save says comes first, Steam's count of achievements after it (a narrow row hides the last ones). Games
+  // without a reader get live tiles from Steam.
   const isUniversalCard = !block.title && !(card.facts || []).length;
   const facts = [];
   let promotedNextAch = false, promotedRecMarker = false;
@@ -3233,10 +3226,10 @@ function GameHubPanel({ appid }) {
   if (card.sh2_dossier) saved.push({ id: "sh2_ecg", kind: "sh2_ecg", dossier: card.sh2_dossier });
   facts.unshift(...saved);
 
-  // логотип, выбранный владельцем в Steam (SteamGridDB → customimages), важнее логотипа хаба
+  // a logo the player chose in Steam (customimages) comes before ours
   const logo = logoFailed ? null : (steamLogo && steamLogo.includes("customimages") ? steamLogo
     : (card.media?.logo ? DATA + card.media.logo : steamLogo));
-  const onLogo = e => {  // обложка вместо логотипа (высокая картинка) — не логотип: пишем название текстом
+  const onLogo = e => {  // a cover instead of a logo (a tall picture) is no logo: the title is written as text
     const im = e.currentTarget;
     if (im.naturalHeight > im.naturalWidth * 0.85) { setLogoFailed(true); return; }
     setTick(t => t + 1);
@@ -3315,10 +3308,9 @@ function GameHubPanel({ appid }) {
             h("div", null, h("div", { className: "gh-fl" }, f.label), h("div", { className: "gh-fv" + (f.full ? " gh-full" : "") }, f.value))))) : null);
 }
 
-// Внешний монитор / док (02.10: CFORCE 1920×1080 → Steam рисует 1500×844 CSS при DPR 1.28). Панель посчитана в CSS-px
-// экрана Деки (854×534) и стояла фиксированной высоты 534 — на мониторе занимала верх, ниже торчала картинка Steam.
-// Как на ПК (bp_suffix pcGeometry): .gh-root растягивается zoom-ом по высоте окна, полоса «Играть» Steam (80 CSS-px) в
-// единицах панели — 80/zoom. На своём экране Деки zoom = 1 и всё как было.
+// An external monitor or a dock (1920×1080: Steam draws 1500×844 CSS px at DPR 1.28). The panel is measured in the CSS px of the Deck's own
+// screen (854×534), so .gh-root is zoomed to the height of the window, as on the PC, and the row with Play (80 CSS px) is 80/zoom units of the
+// panel. On the Deck's own screen zoom = 1.
 const DECK_H = 534, PLAY_BAR = 80, BAR_GAP = 12;
 // Desktop Big Picture (26.11.2026, Linux Mint, 1920×1080 at DPR 1.42 → 1353×761 CSS): Steam draws the hero as only the
 // first ~351 CSS-px of the page and puts the Play row *below* it, so scaling to the window height stretched .gh-root over
@@ -3406,7 +3398,7 @@ function DeckPanel({ appid }) {
       setG(p => p && p.s === n.s && p.rootH === n.rootH && p.barBottom === n.barBottom && p.barRight === n.barRight ? p : n));
   }, []);
   if (g) { FIT.rootH = g.rootH; FIT.barBottom = g.barBottom; FIT.barRight = g.barRight; useHubLook(g.s !== 1); }
-  // монитор/ТВ — вид и размеры хаба; свой экран Деки — как было (крупно, с подбором масштаба вверх)
+  // a monitor or a TV: the sizes of the big screen; the Deck's own screen: large, scaled up when there is room
   const parts = [];
   if (g && g.s !== 1) parts.push(`.gh-root{zoom:${g.s};--gh-rail-limit:${48 / g.s}px}`);
   if (g && g.rootH !== DECK_H) parts.push(`.gh-root{height:${g.rootH}px!important}`);   // the base rule is injected later and would win otherwise
@@ -3445,23 +3437,22 @@ function patchAppPage() {
   });
 }
 
-// ───────────── библиотека: открывать с ПЕРВОЙ вкладки ─────────────
-// Steam помнит последнюю вкладку библиотеки (SteamUIStore.m_LastLibraryTab) и открывает её — владелец ждёт первую
-// («Установлено»), а получал «Все игры». Первую вкладку узнаём по самим вкладкам (их может подменить TabMaster или
-// версия для ПК) и сбрасываем запомненную при уходе из библиотеки на главную. Из страницы игры назад — та же вкладка.
+// ───────────── the library opens on its FIRST tab ─────────────
+// Steam remembers the last tab (SteamUIStore.m_LastLibraryTab) and opens it. We read the first tab from the tabs themselves (TabMaster or the PC
+// build may replace them) and forget the remembered one when the library is left for the home screen. Back from the page of a game: the same tab.
 let firstLibraryTab = null;
 
-// Копии ярлыков не из Steam с ПК (ярлык ПК виден на Деке отдельной игрой) — прячем: на родной карточке есть кнопка трансляции.
-// Вкладку «С ПК» не трогаем — там они по смыслу.
+// Copies of non-Steam shortcuts from the PC are games of their own on the Deck. They are hidden: the card of the local one has a button for
+// streaming. The tab with the games of the PC keeps them.
 const PC_TAB = new RegExp("^(" + Object.values(I18N).map(d => d.pc_tab).join("|") + ")$", "i");
 function pcCopies() { return new Set(Object.values(aliasMap).map(Number)); }
 function withoutCopies(coll, hide) {
   if (!coll?.allApps || !coll.allApps.some(a => hide.has(a.appid))) return null;
   const apps = coll.allApps.filter(a => !hide.has(a.appid)), vis = (coll.visibleApps || coll.allApps).filter(a => !hide.has(a.appid));
-  const c = Object.create(coll);   // методы коллекции Steam/TabMaster остаются, подменяем только списки
+  const c = Object.create(coll);  // the methods of the collection stay, only the lists are replaced
   const own = { allApps: apps, visibleApps: vis, apps: new Map(apps.map(a => [a.appid, a])),
     GetAppCountWithToolsFilter: f => vis.filter(a => f.Matches(a)).length };
-  // defineProperty, а не присваивание: у коллекций Steam allApps — геттер прототипа, присваивание его не перекроет
+  // defineProperty, not an assignment: allApps of Steam's collections is a getter of the prototype
   for (const k in own) Object.defineProperty(c, k, { value: own[k], writable: true, configurable: true, enumerable: true });
   return c;
 }
@@ -3472,7 +3463,7 @@ function hideCopiesInTab(tab, hide) {
   if (!c) return tab;
   const content = direct ? React.cloneElement(tab.content, { collection: c })
     : React.cloneElement(tab.content, {}, React.cloneElement(tab.content.props.children, { collection: c }));
-  // счётчик у вкладки: у вкладок Steam — элемент с collection/count (пересчитываем), у TabMaster — свой, не трогаем
+  // the number on a tab: Steam's tabs have collection/count (counted again), TabMaster has its own (left alone)
   const addon = tab.renderTabAddon;
   const renderTabAddon = addon && (() => { const el = addon(); return el?.props && "collection" in el.props
     ? React.cloneElement(el, { collection: c, count: c.visibleApps.length }) : el; });
@@ -3571,14 +3562,12 @@ function patchLibraryDefaultTab() {
   };
 }
 
-// ───────────── главная: сначала установленные ─────────────
-// Главная Steam собирает «Недавние» из сыгранного на этом Деке, покупок и установленного, а с 15-го места
-// подмешивает недавнее с других устройств (Jackbox и т.п. с ПК). Коллекции Steam защищены от записи (mobx),
-// поэтому перехватываем создание элементов карусели и фона главной: у обоих есть props.games (массив appid)
-// и колбэк фокуса. Оставляем установленное в порядке Steam, добираем остальные установленные по свежести.
+// ───────────── home screen: installed games first ─────────────
+// Steam builds Recent games from what was played here, bought and installed, and from the 15th place on adds games of other devices. Its
+// collections cannot be written to (mobx), so we catch the elements of the carousel and of the background: both have props.games (appids) and a
+// callback for the focus. Installed games keep Steam's order, the other installed ones follow by date.
 
-// Установлено именно на ЭТОМ Деке: ярлыки и игры с ПК (трансляция) тоже приходят с installed=true,
-// но без local_per_client_data — их на главной не показываем (для них вкладка «С ПК» в библиотеке).
+// Installed on THIS device: shortcuts and games of the PC (streaming) also come with installed=true, but without local_per_client_data.
 function isInstalledGame(ov) {
   if (!ov || !(ov.app_type === 1 || ov.app_type === 1073741824)) return false;
   if (/^Proton|Steam Linux Runtime|Steamworks/i.test(ov.display_name || "")) return false;
@@ -3590,12 +3579,12 @@ function installedFirst(games) {
   const as = window.appStore;
   const out = [], seen = new Set(pcCopies());
   for (const id of games) {
-    if (id === 0) { out.push(id); continue; }                 // заглушка «текущая игра» — как есть
+    if (id === 0) { out.push(id); continue; }  // the placeholder for the current game stays as it is
     const ov = as.GetAppOverviewByAppID(id);
     if (isInstalledGame(ov) && !seen.has(id)) { out.push(id); seen.add(id); }
   }
   const cs = window.collectionStore;
-  // «Игры на этом устройстве» не включает ярлыки не из Steam (эмуляторы, другие лаунчеры) — берём их отдельно
+  // the collection of games on this device leaves out non-Steam shortcuts (emulators, other launchers): they are taken separately
   const shortcuts = (cs?.deckDesktopApps?.visibleApps || cs?.deckDesktopApps?.allApps || [])
     .filter(ov => ov.app_type === 1073741824 && !/EmulationStation|Steam ROM Manager|EmuDeck|Decky|Heroic|Lutris/i.test(ov.display_name || ""));
   const favs = new Set((cs?.GetCollection?.("favorite")?.allApps || []).map(ov => ov.appid));
@@ -3612,9 +3601,9 @@ function isHomeGamesProps(p) {
     ("onItemFocus" in p || "refOnItemFocus" in p);
 }
 
-// Слой поверх SP_JSX: видит каждый элемент, который создаёт Steam. Подменять саму функцию нельзя: Decky 4 на время своих
-// проверок ставит вместо неё заглушку, а потом возвращает ту, что запомнил до загрузки плагинов, — слой пропадал через секунду
-// после старта. Поэтому jsx/jsxs — свойства: чужая запись меняет только основу, наши слои всегда накладываются при чтении.
+// A layer over SP_JSX that sees every element Steam creates. The function itself must not be replaced: Decky 4 puts a stub in its place for its own
+// checks and then brings back the one it remembered from before the plugins, and a layer was gone a second after the start. So jsx and jsxs are
+// properties: a foreign write changes only the base, our layers are applied on every read.
 const jsxLayers = [];
 let jsxChains = new WeakMap(), jsxInside = false, unhookJsx = null;
 const jsxBase = new WeakMap();   // our function -> the one it was built on
@@ -3675,23 +3664,23 @@ function patchHome() {
     if (isHomeGamesProps(props)) {
       try { return fn.call(null, type, { ...props, games: installedFirst(props.games) }, key); } catch (e) {}
     } else if (!pluginSettings.standalone && props && Array.isArray(props.tabs) && props.tabs.some(t => t && t.id === "WhatsNew")) {
-      return null;   // «Что нового / Друзья / Рекомендации»: тема прятала блок, а крестовина проваливалась в него
+      return null;  // What's New, Friends, Recommended: a theme hid the block, but the D-pad still fell into it
     }
   });
 }
 
 
 
-// ───────────── бесшовное продолжение видео и музыки между главной и страницей игры ─────────────
-// Позиции пишутся каждые ~0,4 с; новый элемент с тем же файлом, если прошло меньше 8 с, стартует с того же места
-// (с поправкой на прошедшее время и зацикливанием по длине).
-// Приложения-«утилиты» в Steam (DSX — DualSense X, запущен вечно): их запуск НЕ значит «экран занят игрой»
+// ───────────── video and music go on between the home screen and the page of a game ─────────────
+// Positions are written every 0.4 s; a new element with the same file starts at the same place if less than 8 s have passed (plus that time, looped
+// by the length).
+// Tools in Steam that run all the time (DSX, DualSenseX): their start does NOT mean that a game holds the screen.
 const UTIL_APPS = new Set([1812620]);
 function gameRunning() {
   const a = window.SteamUIStore?.MainRunningApp;
   return !!a && !UTIL_APPS.has(Number(a.appid));
 }
-const mediaPos = new Map();   // ключ (имя файла) -> {t, at}
+const mediaPos = new Map();  // key (file name) -> {t, at}
 window.__ghMediaPos = mediaPos;
 const mediaKey = src => String(src || "").startsWith("music:") ? src : decodeURIComponent(String(src || "").split("?")[0].split("/").pop() || "");
 function notePos(src, t) { const k = mediaKey(src); if (k && t > 0) mediaPos.set(k, { t, at: Date.now() }); }
@@ -3699,13 +3688,13 @@ function resumePos(src) {
   const p = mediaPos.get(mediaKey(src));
   return p && Date.now() - p.at < 8000 ? p.t + (Date.now() - p.at) / 1000 : null;
 }
-function seekResume(el, src) {   // выставить позицию, когда известна длительность
+function seekResume(el, src) {  // set the position once the length is known
   const t = resumePos(src);
   if (t == null) return;
   const go = () => { try { const d = el.duration; el.currentTime = d && isFinite(d) ? t % d : t; } catch (e) {} };
   if (el.readyState >= 1) go(); else el.addEventListener("loadedmetadata", go, { once: true });
 }
-// Game Theme Music создаёт свой Audio в этом же контексте: перед play() подставляем позицию и пишем её, пока играет
+// Game Theme Music creates its Audio in this same context: put the position in before play() and write it down while it plays
 function patchMediaResume() {
   const proto = window.HTMLMediaElement?.prototype;
   if (!proto || proto.__ghPlay) return () => {};
@@ -3739,10 +3728,9 @@ function patchMediaResume() {
 }
 let unpatchMediaResume = null;
 
-// ───────────── главная: живой фон и описание выбранной игры (переключатель «Главная: живой фон игры») ─────────────
-// Steam рисует на главной полноэкранную library_hero.jpg под каруселью. Ставим поверх неё (в тот же родитель, сразу после картинки)
-// слой: видео-петля игры из хаба + логотип + короткое описание. Карусель остаётся выше. Видео подчиняется общему «Живому фону»
-// (на зарядке/всегда/выкл) и выбору фона у игры; не крутится, пока запущена игра.
+// ───────────── home screen: live background and description of the selected game ─────────────
+// Steam draws a full-screen library_hero.jpg under the carousel. Right after that picture, in the same parent, goes our layer: the video of the
+// game, its logo and a short description. It follows the Live background setting and the choice made for the game, and stops while a game runs.
 const homeLiveCache = new Map();   // appid -> {card, about, t}
 async function homeLiveInfo(appid, name, alive = () => true) {
   const c = homeLiveCache.get(appid);
@@ -3782,7 +3770,7 @@ function patchHomeLive() {
     } catch (e) {}
   };
   const remove = () => { for (const e of [vwrap, panel]) { try { e && e.remove(); } catch (x) {} } vwrap = null; panel = null; cur = null; };
-  // активный фон главной: картинка library_hero с наибольшей прозрачностью (соседняя игра при перелистывании гаснет рядом)
+  // the active background: the library_hero picture with the highest opacity (the neighbour fades out beside it)
   const findHero = () => {
     const vw = doc.documentElement.clientWidth;
     let best = null, bo = 0.5;
@@ -3796,13 +3784,13 @@ function patchHomeLive() {
     return best;
   };
   const build = (hero) => {
-    // видео — рядом с картинкой в том же слое (повторяет её масштаб/параллакс Steam)
+    // the video goes next to the picture in the same layer, so it follows Steam's scale and parallax
     const v = doc.createElement("div");
     v.id = "gh-homelive";
     v.style.cssText = "position:absolute;pointer-events:none;overflow:hidden;opacity:0;transition:opacity .5s";
     v.innerHTML = '<video muted loop playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .6s"></video>';
     hero.after(v);
-    // текст и затемнение — в слое выше без масштаба, чтобы не ехали вместе с параллаксом
+    // text and shade go into the layer above, which has no scale, so they do not move with the parallax
     const host = hero.parentElement?.parentElement || hero.parentElement;
     const t = doc.createElement("div");
     t.id = "gh-homelive-text";
@@ -3818,7 +3806,7 @@ function patchHomeLive() {
   const place = (hero) => {
     vwrap.style.left = hero.offsetLeft + "px"; vwrap.style.top = hero.offsetTop + "px";
     vwrap.style.width = hero.offsetWidth + "px"; vwrap.style.height = hero.offsetHeight + "px";
-    const k = Math.max(1, Math.min(2.2, doc.documentElement.clientWidth / 854));   // экран Деки = 854 px; на ПК (≈1348) крупнее
+    const k = Math.max(1, Math.min(2.2, doc.documentElement.clientWidth / 854));  // the Deck's screen is 854 px wide; on the PC (about 1348) everything is larger
     if (panel && panel.children[1]) panel.children[1].style.zoom = String(k);
   };
   const hide = () => { if (vwrap) vwrap.style.opacity = "0"; if (panel) panel.style.opacity = "0"; };
@@ -3834,7 +3822,7 @@ function patchHomeLive() {
     const v = vwrap.querySelector("video"), logo = panel.querySelector(".gh-hl-logo"), nm = panel.querySelector(".gh-hl-name");
     const rel = card ? pickVideo(card.media, card.bg_mode || "auto", livePolicy(settings, power, true), power.ac, !!card.standalone) : null;
     const lg = card?.media?.logo ? DATA + card.media.logo : null;
-    if (!card || (!rel && !lg)) { hide(); v.removeAttribute("src"); v.removeAttribute("data-src"); return; }   // нет ни видео, ни лого — обычная картинка Steam
+    if (!card || (!rel && !lg)) { hide(); v.removeAttribute("src"); v.removeAttribute("data-src"); return; }  // no video and no logo: Steam's own picture
     if (rel) {
       const src = DATA + rel;
       v.ontimeupdate = () => limitVideoWindow(v, card.media, rel, !!card.standalone);
@@ -3854,7 +3842,8 @@ function patchHomeLive() {
     else { logo.style.display = "none"; nm.style.display = "block"; nm.textContent = name; }
     panel.style.opacity = "1";
   };
-  // музыка игры на главной: файл темы из Game Theme Music (data/…/music), плавно входит/выходит, сама не мешает странице игры
+  // music of the game on the home screen: the theme file of Game Theme Music (data/…/music); it fades in and out and stays out of the way of the page
+  // of a game
   const MUSIC = "http://127.0.0.1:1337/plugins/Game%20Theme%20Music/data/music/";
   const fadeTo = (a, target, done) => {
     clearInterval(a._ghFade);
@@ -3878,12 +3867,12 @@ function patchHomeLive() {
     stopMusic();
     audioFor = appid;
     const generation = musicGeneration;
-    musicTimer = setTimeout(async () => {   // при быстром листании не дёргаем музыку на каждой игре
+    musicTimer = setTimeout(async () => {  // no music for every game while somebody scrolls fast
       try {
         const targetDoc = doc;
         if (!alive || cur !== appid || uiBusy(doc) || !continueMusicAllowed(settings)) return;
         let url = null;
-        if (typeof pcBusy === "function") {   // ПК: тема из хаба — как на странице игры
+        if (typeof pcBusy === "function") {  // PC: the theme from the media folder, as on the page of a game
           const rel = await call("get_theme", Number(appid), window.appStore?.GetAppOverviewByAppID?.(Number(appid))?.display_name || "");
           url = rel ? DATA + rel : null;
         } else {
@@ -3915,7 +3904,7 @@ function patchHomeLive() {
   const tick = () => {
     try {
       if (!alive) { remove(); stopMusic(true); return; }
-      // окно Big Picture Steam пересоздаёт (открыли/закрыли BP) — документ берём заново на каждом шаге
+      // Steam rebuilds the Big Picture window (closed and opened), so the document is looked up at every step
       const d2 = window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow?.document;
       if (!d2?.body) { remove(); stopMusic(true); return; }
       if (d2 !== doc) { remove(); stopMusic(true); doc = d2; }
@@ -3975,11 +3964,11 @@ function applyHomeLiveSetting(on) {
   if (on && !unpatchHomeLive) unpatchHomeLive = patchHomeLive();
   else if (!on && unpatchHomeLive) { unpatchHomeLive(); unpatchHomeLive = null; }
 }
-function homeLiveRefresh() { homeLiveCache.clear(); if (unpatchHomeLive) { unpatchHomeLive(); unpatchHomeLive = patchHomeLive(); } }   // новые настройки читаются сразу
+function homeLiveRefresh() { homeLiveCache.clear(); if (unpatchHomeLive) { unpatchHomeLive(); unpatchHomeLive = patchHomeLive(); } }  // new settings are read at once
 
-// ───────────── темы хаба -> Game Theme Music ─────────────
-// GTM хранит выбор трека в IndexedDB «game-theme-music-cache» (localforage, ключ = appid). Ставим трек хаба,
-// если записи нет, если её ставили мы, или это автоподбор (audioUrl пустой) — ручной выбор не трогаем.
+// ───────────── themes -> Game Theme Music ─────────────
+// It keeps the chosen track in IndexedDB "game-theme-music-cache" (localforage, key = appid). We put a track in when there is no entry, when the
+// entry is ours or was found automatically (empty audioUrl). A choice made by hand stays.
 
 async function applyHubMusic() {
   try {
@@ -3991,7 +3980,7 @@ async function applyHubMusic() {
     let n = 0;
     for (const appid of ids) {
       const cur = await new Promise(r => { const g = db.transaction("keyvaluepairs").objectStore("keyvaluepairs").get(appid); g.onsuccess = () => r(g.result); g.onerror = () => r(null); });
-      if (cur && cur.by !== "gamehub" && cur.audioUrl) continue;  // выбрано вручную
+      if (cur && cur.by !== "gamehub" && cur.audioUrl) continue;  // chosen by hand
       if (cur && cur.videoId === map[appid]) continue;
       await new Promise(r => { const tx = db.transaction("keyvaluepairs", "readwrite"); tx.objectStore("keyvaluepairs").put({ videoId: map[appid], audioUrl: "", by: "gamehub" }, appid); tx.oncomplete = r; tx.onerror = r; });
       n++;
@@ -4001,10 +3990,9 @@ async function applyHubMusic() {
   } catch (e) { log("music", e); return 0; }
 }
 
-// ───────────── меню «…» ─────────────
+// ───────────── the "…" menu ─────────────
 
-// Карточка текущей игры в меню «…»: посреди игры вспомнить, где остановился и что дальше,
-// не выходя на страницу игры. Те же данные, что на странице (сейв на Деке / хаб).
+// The card of the current game in the "…" menu: to remember in the middle of a game where you are and what comes next. The same data as on the page.
 function NowPlaying() {
   useLanguage();
   const [cur, setCur] = useState(null);
@@ -4079,7 +4067,7 @@ function ScenePacks({ appid, media, Button }) {
     state.text ? h("div", { role: state.error ? "alert" : "status", style: { fontSize: "12px", marginTop: "6px", color: state.error ? "#f0a890" : "#b8d0e8" } }, state.text) : null);
 }
 
-// Фон страницы открытой игры: авто / трейлер / мой геймплей / картинка. Выбор хранится для каждой игры отдельно.
+// Background of the open page: automatic, trailer, own recording or picture. The choice is kept for every game.
 function GameBgPicker() {
   useLanguage();
   const v = useViewing();
@@ -4431,7 +4419,7 @@ function ProfileSyncControls({ pcStyle = false } = {}) {
 }
 // END PROFILE SYNC UX
 
-// Заметка «где остановился» (universal card): редактор в QAP (Deck) и в PcSettings (PC).
+// The note "where I stopped": an editor in the Quick Access panel (Deck) and in PcSettings (PC).
 function NoteEditor({ appid: explicitAppid = null, pcStyle = false, text = t } = {}) {
   useLanguage();
   const v = useViewing();
@@ -4563,7 +4551,7 @@ function NoteEditor({ appid: explicitAppid = null, pcStyle = false, text = t } =
         (note || controls) ? rowButton(t("resume_note_clear"), clear, busy) : null))));
 }
 
-// Обновления (08.10): бэкенд раз в сутки смотрит GitHub Releases; ставит сам Decky — свой диалог и проверка sha256.
+// Updates: the backend looks at GitHub Releases once a day; Decky itself installs them, with its own dialog and a check of the SHA-256.
 const firstLine = t => (String(t).split(String.fromCharCode(10)).find(x => x.trim()) || "").trim();
 function UpdateRow() {
   useLanguage();
@@ -4595,7 +4583,7 @@ function UpdateRow() {
     }).catch(() => {});
     return () => { mounted.current = false; clearInterval(timer); };
   }, []);
-  if (!u || u.dev) return null;   // рабочая копия владельца: обновлений нет
+  if (!u || u.dev) return null;  // a working copy of the owner: no updates
   const install = async () => {
     if (busy || prepared) return;
     setBusy(true);
@@ -4638,11 +4626,11 @@ function UpdateRow() {
     notice || resultNotice ? h("div", { role: "status", style: { fontSize: "12px", lineHeight: "1.4" } }, notice || resultNotice) : null);
 }
 
-// ───────────── полоса яркости (08.10, просьба друга): как громкость, но для яркости ─────────────
-// Идея и разметка — по decky-brightness-bar (Raşit Ayaz, BSD-3-Clause; см. NOTICE). Свой код: без настроек цвета,
-// включается в «…» плагина. Если стоит сам Brightness Bar — молчим, чтобы не было двух полос.
+// ───────────── brightness bar: like the one for the volume ─────────────
+// Idea and markup after decky-brightness-bar (Raşit Ayaz, BSD-3-Clause; see NOTICE). Our own code, without colour settings. When Brightness Bar
+// itself is installed we stay silent, so there are never two bars.
 let brightBarOn = true;
-let brightQuietUntil = 0;   // сон/пробуждение Steam меняет яркость сам — полоску в это время не показываем
+let brightQuietUntil = 0;  // around sleep and wake Steam changes the brightness by itself: no bar then
 function otherBrightnessBar() {
   try { return (window.DeckyPluginLoader?.plugins || []).some(p => p?.name === "Brightness Bar"); } catch { return false; }
 }
@@ -4670,7 +4658,7 @@ function compositionHook() {
   } catch (e) { log("brightness: composition", e); }
   return useComposition;
 }
-function CompositionRequest() { const f = compositionHook(); if (f) f(1); return null; }   // 1 = поверх игры, как уведомление
+function CompositionRequest() { const f = compositionHook(); if (f) f(1); return null; }  // 1 = over the game, like a notification
 function SunIcon() {
   return h("svg", { viewBox: "0 0 24 24", width: 20, height: 20, fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" },
     h("circle", { cx: 12, cy: 12, r: 4.5 }),
@@ -4684,8 +4672,8 @@ function BrightnessBar() {
     const t0 = Date.now();
     const reg = window.SteamClient?.System?.Display?.RegisterForBrightnessChanges?.(d => {
       setPct(Math.round((d?.flBrightness || 0) * 100));
-      // 10.10: Steam вызывает колбэк сразу при подписке (через ~20 мс) с ТЕКУЩЕЙ яркостью — полоска «включалась сама»
-      // при каждой перевыкатке плагина и пересборке окна
+      // Steam calls back right after the subscription (about 20 ms) with the CURRENT brightness: without this the bar appeared by itself on every
+      // start and every new window
       if (!brightBarOn || otherBrightnessBar() || Date.now() - t0 < 600 || Date.now() < brightQuietUntil) { setVisible(false); return; }
       setVisible(true);
       clearTimeout(hideTimer);
@@ -4694,7 +4682,7 @@ function BrightnessBar() {
     return () => { clearTimeout(hideTimer); try { reg?.unregister(); } catch {} };
   }, []);
   return h("div", { style: {
-      position: "fixed", left: 8, top: 8, width: 236, zIndex: 7001,   // полоса громкости Steam — 7000
+      position: "fixed", left: 8, top: 8, width: 236, zIndex: 7001,  // Steam's volume bar has 7000
       display: "flex", alignItems: "center", gap: 12, padding: "7px 16px", borderRadius: 10,
       background: "#0e141b", color: "#dfe3e6", boxShadow: visible ? "0 0 10px rgb(0 0 0 / 50%)" : "none",
       transform: `translateY(${visible ? 0 : -150}%)`, transition: "transform .22s cubic-bezier(0,.73,.48,1)" } },
@@ -5343,10 +5331,9 @@ function applyHomeSetting(on) {
   } else if (!on && unpatchHome) { unpatchHome(); unpatchHome = null; }
 }
 
-// ───────────── заряд геймпада числом в шапке Steam (просьба владельца 02.10; Дека и ПК) ─────────────
-// Steam рисует у значка контроллера только полоску (компонент с batteryLevel 0..1). Рядом — проценты.
-// Значок системной батареи Деки тот же компонент — его не трогаем: у значка контроллера Steam явно задаёт
-// batteryCriticalThreshold 0.1, и в ControllerStore есть беспроводной геймпад с тем же уровнем заряда.
+// ───────────── battery of the controller in per cent in Steam's header ─────────────
+// Steam draws only a bar next to the controller (a component with batteryLevel 0..1). The system battery of the Deck is the same component and is
+// left alone: Steam gives the controller a batteryCriticalThreshold of 0.1, and ControllerStore has a wireless controller with the same charge.
 function padBatteryInfo(level) {
   const pads = (window.ControllerStore?.m_controllerList || []).filter(c => c && c.eControllerType !== 4 && (c.bBluetooth || c.bWireless));
   const pct = Math.round(level * 100);
@@ -5360,8 +5347,8 @@ function patchPadBattery() {
         const pad = padBatteryInfo(props.batteryLevel);
         if (pad) {
           const pct = Math.round(props.batteryLevel * 100);
-          // блок значка узкий и фиксированный (батарейка лежит в нём абсолютно) — число справа от него, а сам блок
-          // раздвигаем на ширину числа, чтобы не наехать на соседние значки шапки
+          // the block of the icon is narrow and fixed (the battery is absolute inside): the number stands to its right, and the block grows by its
+          // width so that it does not cover the next icon
           return h(React.Fragment, { key }, fn.call(null, type, props),
             h("span", { className: "gh-padpct", style: { position: "absolute", left: "100%", top: "50%", transform: "translateY(-50%)",
               marginLeft: "4px", font: "600 14px/1 \"Motiva Sans\",Arial,sans-serif", whiteSpace: "nowrap",
@@ -5373,10 +5360,10 @@ function patchPadBattery() {
   });
 }
 
-// ───────────── видеозаставка Steam вкл/выкл (просьба владельца 03.10; Дека и ПК) ─────────────
-// Своего выключателя у Steam нет (только выбор ролика / «перемешать» / «при выходе из сна»). «Выкл» = локальная заставка
-// из 0,2 с чёрного (assets/gh_no_startup.webm кладёт бэкенд в config/uioverrides/movies), прежний выбор запоминаем
-// в настройках плагина и возвращаем при «Вкл». Настройка — самого Steam, поэтому действует и при включении Деки.
+// ───────────── Steam's startup movie on/off ─────────────
+// Steam has no switch of its own, only a choice of movies. "Off" is a local movie of 0.2 s of black (the backend puts assets/gh_no_startup.webm into
+// config/uioverrides/movies); the earlier choice is remembered in our settings and comes back with "On". The setting is Steam's own, so it also works
+// when the Deck starts.
 const NO_MOVIE = "/uioverrides/movies/gh_no_startup.webm";
 let __ghSettingsApi = null;
 // Vite-based Steam (12.2026) has no module registry and does not export its settings store. The same client settings
@@ -5486,10 +5473,9 @@ function StartupMovieToggle() {
     checked: on, onChange: v => setStartupMovie(v).then(setOn).catch(e => log("startup movie", e)) });
 }
 
-// ───────────── заставка запуска игры без раскладки и разрешения (просьба владельца 03.10; Дека и ПК) ─────────────
-// При запуске Steam показывает поверх страницы анимацию контроллера + «В этой игре будет использоваться … раскладка» и
-// «Максимальное разрешение игры» — налезает на нашу панель. Скрываем только эти два блока; логотип, статус запуска и
-// кнопка «пропустить обработку шейдеров» (Дека) остаются. Классы — из модуля стилей заставки (у ПК и Деки сборки разные).
+// ───────────── launch screen without the controller layout and the resolution ─────────────
+// When a game starts, Steam draws the controller, the name of the layout and the maximum resolution over the page, on top of our panel. Only these
+// two blocks are hidden: the logo, the status and the button that skips shader processing stay. The classes come from Steam's own style module.
 function launchNoticeCss() {
   // Vite-based Steam keeps no readable class names; the overlay is the only node that sets this variable. Its direct child
   // without focus is the layout preview, and the resolution notice is the middle one of three rows above the status.
@@ -5543,7 +5529,7 @@ var index = DFL.definePlugin(() => {
   const stopTrophyPoller = startTrophyToastPoller();
   let unBright = () => {};
   call("get_aliases").then(m => { if (mounted) aliasMap = m || {}; }).catch(() => {});
-  // язык названий из игр = язык Steam (ddsaves: нет строки на нём — английский, потом русский)
+  // names out of the games follow Steam's language (ddsaves: without a line in it English, then Russian)
   languageReady.catch(e => log("language", e));
   call("get_settings").then(s => {
     if (!mounted) return;

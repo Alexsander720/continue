@@ -1,7 +1,7 @@
 """Helper for readers: facts that remember which proven field they show.
 
     F = Facts()
-    F.sfact("max_health", "mask", "Маски", masks)      # the label is looked up in data/_labels.json
+    F.sfact("max_health", "mask", None, masks)         # the label is looked up in data/_labels.json
     F.counters("found", "Collectibles", [("thermos", "Coffee thermoses", 41, 100)])   # one row of small pictures
     return finish({... "facts": F.items, "fact_sources": F.sources, ...}, path)
 """

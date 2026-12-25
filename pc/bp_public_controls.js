@@ -131,9 +131,9 @@ function translateHubTheme(cls, css, winH) {
       const rest = sel.slice(prefix.length).trim();
       const hit = MAP.find(([re]) => re.test(rest));
       if (!hit) continue;
-      const [, targets, kind, textTargets] = hit;   // textTargets — подпись кнопки: только шрифт и цвет, без фона
+      const [, targets, kind, textTargets] = hit;  // textTargets: the caption of a button gets only the font and the colour, no background
       let d = decl;
-      if (kind === "rail") {   // полоска хаба — border-left у колонки; у нас — отдельная линия .gh-rule: берём только цвет
+      if (kind === "rail") {  // the theme has the line as border-left of the column; here it is an element of its own, .gh-rule: only the colour is taken
         const c = /border-left(?:-color)?\s*:\s*(?:[\d.]+(?:px|rem)\s+solid\s+)?([^;]+)/.exec(d);
         if (!c) continue;
         d = `background:${c[1].trim()}`;
@@ -234,11 +234,11 @@ async function resolveCustomizationJob(value, alive=()=>true) {
   }
   throw new Error('Timed out waiting for media');
 }
-const ART_TABS = [   // вкладка, подпись, тип Steam (SetCustomArtworkForApp), превью ш×в, в ряд
+const ART_TABS = [  // tab, caption, Steam's type (SetCustomArtworkForApp), preview w×h, per row
   ["grid", "pc_grid", 0, 116, 174, 7], ["hero", "pc_hero", 1, 330, 106, 3], ["logo", "pc_logo", 2, 240, 110, 4], ["wide", "pc_wide", 3, 240, 112, 4]];
 const ART_SVG = h("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", style: { width: "26px", height: "26px" } },
   h("rect", { x: 3, y: 4, width: 18, height: 16, rx: 2, style: { fill: "none" } }), h("circle", { cx: 8.5, cy: 9.5, r: 1.6 }),
-  h("path", { d: "M21 16l-5-5-8 8", style: { fill: "none" } }));   // Steam заливает фигуры в кнопках — рамку держим контуром
+  h("path", { d: "M21 16l-5-5-8 8", style: { fill: "none" } }));  // Steam fills the shapes inside buttons, so the frame is an outline
 
 function fmtCustomizationErr(raw) {
   const code = String(raw || "").trim();
@@ -358,7 +358,7 @@ function openArtPicker(appid) {
   showPcDialog(h(ArtPicker, { appid, name }), t('pc_art'));
 }
 
-// ───────────── выбор фоновой музыки (на Деке — Game Theme Music, на ПК — своё окно) ─────────────
+// ───────────── choice of the background music (Game Theme Music on the Deck, a window of our own on the PC) ─────────────
 const MUSIC_SVG = h("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", style: { width: "26px", height: "26px" } },
   h("path", { d: "M9 18V5l11-2v13", style: { fill: "none" } }), h("circle", { cx: 6, cy: 18, r: 3 }), h("circle", { cx: 17, cy: 16, r: 3 }));
 const MUSIC_KINDS = [["theme", "Theme Music"], ["ost", "OST"], ["menu", "pc_menu_music"]];
@@ -368,7 +368,7 @@ function MusicPicker({ appid, name, closeModal }) {
   useLanguage();
   const [gate, setGate] = useState(null);
   const [kind, setKind] = useState("theme");
-  const [q, setQ] = useState("");        // свой запрос: конкретная песня («Bleach Number One»)
+  const [q, setQ] = useState("");  // a search of the player's own: one particular song
   const [qGo, setQGo] = useState(0);
   const inRef = useRef(null);
   const [list, setList] = useState(null);
@@ -457,7 +457,7 @@ function openMusicPicker(appid) {
   showPcDialog(h(MusicPicker, { appid, name }), t('pc_music'));
 }
 
-// Кнопка «Картинки» — в тот же ряд, что «Магазин» (кнопки Деки рисует HubAppButtons из index.js).
+// The Artwork button goes into the same row as the store (HubAppButtons of index.js draws the buttons of the Deck).
 const __deckAppButtons = HubAppButtons;
 HubAppButtons = function () {
   const deck = __deckAppButtons();
@@ -472,9 +472,9 @@ HubAppButtons = function () {
   return h(React.Fragment, null, deck, art, mus);
 };
 
-// ───────────── темы CSS Loader на ПК (на Деке — сам CSS Loader в быстром меню) ─────────────
-// Пункт «Темы» в главном меню Steam (после «Настроек») → окно: тема вкл/выкл, у включённой — её варианты
-// (A — следующее значение). CSS в окна Steam вставляет служба (themes_pc.py + ThemeInjector), как CSS Loader.
+// ───────────── CSS Loader themes on the PC (on the Deck CSS Loader itself has them in the Quick Access menu) ─────────────
+// An item Themes in Steam's main menu, after Settings, opens a window: a theme on or off, and the variants of one that is on (A takes the next
+// value). The service puts the CSS into Steam's windows (themes_pc.py + ThemeInjector), as CSS Loader does.
 const THEMES_SVG = h("svg", { viewBox: "0 0 24 24", fill: "currentColor", style: { width: "20px", height: "20px" } },
   h("path", { d: "M12 3a9 9 0 0 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3zm-5.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z" }));
 
@@ -486,7 +486,7 @@ function ThemePicker({ closeModal }) {
   useEffect(() => { call("themes_list").then(setList).catch(e => setErr(String(e.message || e))); }, []);
   const set = (name, patch, value) => call("themes_set", name, patch, value).then(setList).catch(e => setErr(String(e.message || e)));
   const F = DFL.Focusable;
-  const [movie, setMovie] = useState(startupMovieOn());   // видеозаставка Steam (index.js: setStartupMovie)
+  const [movie, setMovie] = useState(startupMovieOn());  // Steam's startup movie (index.js: setStartupMovie)
   const toggleMovie = () => setStartupMovie(!movie).then(setMovie).catch(e => setErr(String(e.message || e)));
   const rows = [h(F, { key: "gh-movie", className: "gh-th-row", "flow-children": "row" },
     h(F, { className: "gh-th-btn gh-th-on" + (movie ? " on" : ""), onActivate: toggleMovie, onClick: toggleMovie }, movie ? t('pc_on') : t('pc_off')),
@@ -533,17 +533,17 @@ function ThemePicker({ closeModal }) {
 
 function openThemes() {
   try { window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.MenuStore?.CloseSideMenus?.(); } catch (e) {}
-  // меню закрывается анимацией и уносит с собой окно, открытое в тот же миг — открываем чуть позже
+  // the menu closes with an animation and takes a window opened at the same moment with it: open it a little later
   setTimeout(() => showPcDialog(h(ThemePicker, {}), t('pc_themes')), 350);
 }
 
-// Пункты главного меню — элементы с key (home, library, …, settings, power) одним массивом; добавляем «Темы» после «Настроек»
-// компонентом пункта «Друзья и чат»: он принимает action (компонент «Настроек» превращает пункт в переход по route).
+// The items of the main menu are elements with a key (home, library, …, settings, power) in one array. Themes goes after Settings and uses the
+// component of Friends & Chat: that one takes an action (the component of Settings would turn the item into a route).
 function withThemesItem(arr) {
   const i = arr.findIndex(e => e && e.key === "settings" && e.props?.route === "/settings");
   if (i < 0 || arr.some(e => e && e.key === "continue-themes")) return null;
   const s = arr[i];
-  const chat = arr.find(e => e && e.key === "chat" && typeof e.props?.action === "function");   // пункт с action (у «Настроек» — route)
+  const chat = arr.find(e => e && e.key === "chat" && typeof e.props?.action === "function");  // an item with an action (Settings has a route)
   if (!chat) return null;
   const item = h(chat.type, { key: "continue-themes", label: 'Continue?', icon: THEMES_SVG, action: () => {
     try {window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.MenuStore?.CloseSideMenus?.();} catch (_) {}

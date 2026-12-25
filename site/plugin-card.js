@@ -115,9 +115,8 @@ function fitText(el, bar, logo, barWidth, shot, video) {
   }
 }
 
-// ───────────── строка Steam внизу: время прохождения рядом с «Запуск» / «Наиграно» ─────────────
-// Строку рисует Steam; добавляем к ней пункты-клоны её же пунктов (тот же вид). Длинные подписи Steam
-// укорачиваем («Последний запуск» → «Запуск», «Вы играли» → «Наиграно»), чтобы всё влезло до кнопок справа.
+// ───────────── Steam's own row: story time beside the last session and the play time ─────────────
+// Steam draws the row; we add clones of its own items, so they look the same, and shorten its long labels to make room before the buttons.
 
 // A dark logo is lost on the dark shade. Black ones are shown in light colours (the hue stays); a logo of which only
 // some parts are black (Ghost of Tsushima, Forza Horizon) too, unless its light parts would be lost then: it gets a light edge.

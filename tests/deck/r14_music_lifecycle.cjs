@@ -32,7 +32,7 @@ setInterval=(fn,ms)=>nativeInterval(fn,1);
 eval(section(music,'function createDeckMusicPlayer','\nif(IS_LINUX)useStandaloneMusic=useDeckMusic;'));
 eval(section(controls,'useStandaloneMusic = function','\nfunction '));
 eval(section(settingsSource,'async function resolvePcMediaJob','\nfunction PcSettings'));
-const start=bundle.indexOf('useEffect(() => {  // автономный источник');
+const start=bundle.indexOf('useEffect(() => {  // the source was changed');
 assert(start>=0,'real card listener');
 eval(bundle.slice(start,bundle.indexOf('\n\n',start)));
 useStandaloneMusic(appid,settings,{});

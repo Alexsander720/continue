@@ -1,8 +1,7 @@
-"""Continue? для Steam Deck — бэкенд.
+"""Continue? for Steam Deck: the backend.
 
-Карточка игры = данные из хаба на ПК (hub_cards.json, кладёт deck_sync.py) + разбор сейвов на самом
-Деке (deck_saves) + HLTB. Всё читается с диска, поэтому работает без ПК и без интернета;
-сеть нужна только чтобы один раз узнать HLTB новой игры.
+A card is what the saves on this device say (deck_saves) with the story time of HowLongToBeat and Steam's own local
+files. Everything is read from disk, so it works offline; the network is needed once per game for the story time.
 """
 import asyncio, glob, hashlib, html, json, math, os, re, ssl, time, urllib.request
 import tempfile
@@ -140,9 +139,8 @@ class Plugin:
         self._hub = None
         self._hub_mtime = 0
         self._resume_notes = ResumeNotes(os.path.join(DATA, "resume_notes.json"))
-        # Разовая миграция 01.10.2026: живой фон стоит ~0,4 Вт и только на странице игры (замер:
-        # 3,1 против 2,7 Вт APU; на время игры видео на паузе) — владелец разрешил «всегда».
-        # Свой выбор владельца после этого не трогаем.
+        # Once, on 01.10.2026: a live background costs about 0.4 W and only on the page of a game (measured 3.1 against 2.7 W; it pauses
+        # while a game runs), so the default became "always". A choice made by the player after that is left alone.
         with _settings_io_lock:
             s = await self.get_settings()
             if getattr(self, "_settings_read_err", None) is None and not self._is_standalone() and not s.get("schema"):
@@ -277,7 +275,7 @@ class Plugin:
         if hasattr(self, "_sfw_refresh_tasks"):
             self._sfw_refresh_tasks.clear()
 
-    # ───── настройки ─────
+    # ───── settings ─────
     def _settings_path(self):
         return os.path.join(DATA, "settings.json")
 
@@ -374,7 +372,7 @@ class Plugin:
             settings.pop("standalone", None)
         return settings
 
-    # ───── «без видеозаставки» (03.10): своего выключателя у Steam нет — подставляем пустой ролик как локальную заставку ─────
+    # ───── no startup movie: Steam has no switch of its own, so an empty local movie is put in its place ─────
     def _steam_root(self):
         from ddsaves._common import deck_home
         return str(deck_home() / ".local/share/Steam")
@@ -385,8 +383,8 @@ class Plugin:
         return str(deck_home() / "homebrew/data/SDH-GameThemeMusic/music")
 
     async def ensure_blank_movie(self):
-        """Положить assets/gh_no_startup.webm (0,2 с чёрного) в config/uioverrides/movies Steam; путь для настройки —
-        /uioverrides/movies/gh_no_startup.webm (так его видит SteamClient.Customization.GetLocalStartupMovies)."""
+        """Puts assets/gh_no_startup.webm (0.2 s of black) into config/uioverrides/movies of Steam. The setting wants
+        /uioverrides/movies/gh_no_startup.webm, the way SteamClient.Customization.GetLocalStartupMovies names it."""
         import shutil
         src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "gh_no_startup.webm")
         dst_dir = os.path.join(self._steam_root(), "config", "uioverrides", "movies")
@@ -479,7 +477,7 @@ class Plugin:
         return False
 
     async def set_game_bg(self, appid, mode):
-        """Фон одной игры: auto | trailer | gameplay | image (картинка хаба) | steam (родная обложка) | scene:<набор>[/<сцена>] (auto = как решил хаб + общий переключатель)."""
+        """Background of one game: auto | trailer | gameplay | image | steam (Steam's own cover) | scene:<pack>[/<scene>]. auto follows the general setting."""
         appid = _appid(appid)
         if appid is None or not (mode in BG_MODES or scene_packs.valid_mode(mode)):
             return None
@@ -530,7 +528,7 @@ class Plugin:
                 return None
         return source
 
-    # ───── о чём игра (Steam Store, кэш на диске: работает офлайн) ─────
+    # ───── what the game is about (Steam store, kept on disk: works offline) ─────
     def _about_path(self):
         return os.path.join(DATA, "about.json")
 
@@ -589,7 +587,7 @@ class Plugin:
 
     @staticmethod
     def _ssl():
-        try:  # у Python внутри Decky нет системных сертификатов — берём certifi, иначе системный бандл/хранилище ОС
+        try:  # Decky's Python has no system certificates: take certifi, else the bundle or the store of the system
             import certifi
             return ssl.create_default_context(cafile=certifi.where())
         except Exception:
@@ -625,12 +623,12 @@ class Plugin:
                 "content_descriptors": x.get("content_descriptors") or {},
                 "is_adult": is_adult_game(appid, x, {})}
 
-    # ───── ProtonDB (04.10, вместо плагина ProtonDB Badges): оценка совместимости с Linux, кэш 3 дня ─────
+    # ───── ProtonDB: how well a game runs on Linux, kept for 3 days ─────
     _pdb, _pdb_lock = None, None
 
     async def get_protondb(self, appid):
         """{"tier": platinum|gold|silver|bronze|borked|pending|native|None, "trending", "best", "total", "confidence"}.
-        tier=None — отчётов нет. Не-Steam ярлыки (appid ≥ 2^31) — None."""
+        tier=None: no reports. None for non-Steam shortcuts (appid ≥ 2^31)."""
         appid = _appid(appid)
         if appid is None or appid >= 0x80000000:
             return None
@@ -651,7 +649,7 @@ class Plugin:
             v = await asyncio.get_running_loop().run_in_executor(None, self._fetch_protondb, appid)
         except Exception as e:
             decky.logger.info("ProtonDB %s: %s", appid, e)
-            return c.get("v") if c else None   # сеть упала — старое лучше пустого
+            return c.get("v") if c else None  # no network: an old answer is better than none
         if self._pdb_lock is None:
             self._pdb_lock = asyncio.Lock()
         async with self._pdb_lock:
@@ -671,15 +669,15 @@ class Plugin:
             with urllib.request.urlopen(req, timeout=8, context=ctx) as response:
                 d = json.loads(response.read(1024 * 1024 + 1).decode("utf-8"))
         except urllib.error.HTTPError as e:
-            if e.code == 404:   # отчётов нет
+            if e.code == 404:  # no reports
                 return {"tier": None}
             raise
         return {"tier": d.get("tier"), "trending": d.get("trendingTier"), "best": d.get("bestReportedTier"),
                 "total": d.get("total"), "confidence": d.get("confidence")}
 
-    # ───── перевод английских описаний (03.10): Gemini есть только на ПК (steamdeck/about_ru.py) ─────
-    # Дека помечает непереведённое в about_need.json, deck_sync переводит на ПК и кладёт about_ru.json; служба ПК
-    # переопределяет _translate и переводит сразу.
+    # ───── translation of English descriptions: only a PC of the owner can do it ─────
+    # The Deck writes down in about_need.json what has no translation; the PC translates it and brings about_ru.json back. The service of
+    # the PC overrides _translate and translates at once.
     @staticmethod
     def _is_english(text):
         letters = [c for c in text or "" if c.isalpha()]
@@ -688,7 +686,7 @@ class Plugin:
         return sum(1 for c in letters if "а" <= c.lower() <= "я" or c in "ёЁ") < 0.3 * len(letters)
 
     def _translate(self, appid, text):
-        """Перевод из about_ru.json (готовит ПК); нет — пометить для ПК и вернуть None."""
+        """The translation out of about_ru.json; without one, note it for the PC and return None."""
         src = hashlib.sha1(text.encode("utf-8")).hexdigest()[:12]
         try:
             got = _read_json(os.path.join(DATA, "about_ru.json")).get(appid)
@@ -756,7 +754,7 @@ class Plugin:
             return None
         appid = str(parsed_appid)
         hub = {} if self._is_standalone() else (self._hub_index().get("cards") or {}).get(appid) or {}
-        if hub.get("about"):   # не-Steam игры: описание из своей карточки (магазин Steam о них не знает)
+        if hub.get("about"):  # non-Steam games: the description comes from the card, the Steam store does not know them
             return {"short": hub["about"]}
         if int(appid) >= 0x80000000:
             return None
@@ -786,7 +784,7 @@ class Plugin:
             pass
         return None if got.get("none") else got
 
-    # ───── хаб ─────
+    # ───── data prepared on the PC ─────
     def _hub_index(self):
         p = os.path.join(DATA, "hub_cards.json")
         try:
@@ -819,7 +817,7 @@ class Plugin:
         return base
 
     async def get_aliases(self):
-        """Свой ярлык → копия той же игры с ПК (для кнопки «Играть с ПК» в ряду Steam)."""
+        """A shortcut of this device → the copy of the same game on the PC (for the streaming button)."""
         out = {}
         if self._is_standalone():
             return out
@@ -829,7 +827,7 @@ class Plugin:
         return out
 
     async def get_music_map(self):
-        """appid -> id трека хаба (для Game Theme Music)."""
+        """appid -> id of the track (for Game Theme Music)."""
         if self._is_standalone():
             return {}
         out = {}
@@ -841,7 +839,7 @@ class Plugin:
         return self._filter_sfw_music(out, await self.get_settings())
 
     async def get_music_files(self):
-        """appid -> файл темы в data/SDH-GameThemeMusic/music (главная проигрывает его сама, без Game Theme Music)."""
+        """appid -> theme file in data/SDH-GameThemeMusic/music (the home screen plays it without Game Theme Music)."""
         if self._is_standalone():
             files = await asyncio.get_running_loop().run_in_executor(None, self._media().music_files)
             return self._filter_sfw_music(files, await self.get_settings())
@@ -852,7 +850,7 @@ class Plugin:
                 out[appid] = os.path.basename(f[0])
         return out
 
-    # ───── карточка ─────
+    # ───── the card ─────
     _icons, _icons_mt = {}, 0.0
 
     def _icon_map(self):
@@ -938,7 +936,7 @@ class Plugin:
         if ach:
             card["ach_icon"] = ach
 
-    # ───── язык названий из игр (08.10): ddsaves берёт CONTINUE_LANG (ru|en|uk), нет строки — en, потом ru ─────
+    # ───── language of the names out of the games: ddsaves reads CONTINUE_LANG; without a line in it English, then Russian ─────
     STEAM_LANGS = {
         "russian": "ru", "ukrainian": "uk", "english": "en",
         "german": "de", "deutsch": "de",
@@ -948,7 +946,7 @@ class Plugin:
     }
 
     async def set_lang(self, steam_lang):
-        """Фронт присылает язык интерфейса Steam («russian», «german», …) или код вида «pt-BR»."""
+        """The frontend sends the language of Steam ("russian", "german", …) or a code like "pt-BR"."""
         v = str(steam_lang or "").strip().lower().replace("_", "-")
         code = (
             self.STEAM_LANGS.get(v)
@@ -1058,7 +1056,7 @@ class Plugin:
                     "sfw_pending": not adult, "bg_mode": "steam",
                     "standalone": self._is_standalone()}
         hub = None if self._is_standalone() else (self._hub_index().get("cards") or {}).get(str(appid))
-        save_id = int((hub or {}).get("alias_of") or appid)   # копия с ПК — сейв тот же, что у своего ярлыка
+        save_id = int((hub or {}).get("alias_of") or appid)  # a copy from the PC has the same save as the shortcut of its own
         shortcut_info = None
         user_link = None
         try:
@@ -1150,18 +1148,18 @@ class Plugin:
                 local_block["source"] = "deck"
             if local.get("shot"):
                 card["media"]["shot"] = local["shot"]
-        # чей блок главнее: сейв на Деке, если он свежее того, что видел хаб
+        # whose block comes first: the save on the Deck when it is newer than the one the PC saw
         hub_t = float((hub_block or {}).get("observed_at") or 0)
         loc_t = float((local or {}).get("save", {}).get("observed_at") or 0) if local and not local.get("error") else 0
         if local_block and (not hub_block or loc_t >= hub_t):
             card["block"], card["facts"], card["source"] = local_block, local.get("facts") or [], "deck"
             if hub_block and hub_block.get("title") == local_block.get("title") and not local_block.get("detail"):
-                local_block["detail"] = hub_block.get("detail")   # то же место — пояснение хаба не терять
+                local_block["detail"] = hub_block.get("detail")  # the same place: do not lose the explanation from the PC
         elif hub_block:
             card["block"], card["facts"], card["source"] = hub_block, (local.get("facts") if local and local.get("facts") else hub.get("facts")) or [], "hub"
         elif local and not local.get("error") and (local.get("facts") or local.get("detail")):
             card["facts"], card["source"] = local.get("facts") or [], "deck"
-            if local.get("detail"):   # сейв есть, а место в нём не разобрано — не «Ещё не начата»
+            if local.get("detail"):  # there is a save, but its place is not known: that is not "Not started yet"
                 card["block"] = {"kicker": ui_i18n.t("has_save"), "title": "", "sub": local.get("sub") or "", "detail": local["detail"], "source": "deck"}
         if local and local.get("error"):
             card["deck_error"] = local["error"]
@@ -1508,7 +1506,7 @@ class Plugin:
         except Exception:
             return {"ok": False, "error": "invalid_spec"}
 
-    # ───── поддержка игр от сообщества: один общий список с GitHub, выключен по умолчанию ─────
+    # ───── games added by the community: one shared list on GitHub, off by default ─────
     def _refresh_catalog(self):
         """One download at a time; whoever asks meanwhile waits for the same one."""
         import community_catalog
@@ -2067,7 +2065,7 @@ class Plugin:
             decky.logger.warning("HLTB %s: %s", appid, e)
             return None
 
-    # ───── обновления (08.10): GitHub Releases раз в сутки; ставит сам Decky (диалог + проверка sha256) ─────
+    # ───── updates: GitHub Releases once a day; Decky itself installs them (dialog + check of the SHA-256) ─────
     REPO = "Alexsander720/continue"
 
     @staticmethod
@@ -2133,9 +2131,9 @@ class Plugin:
             response.close()
 
     async def check_update(self, force=False):
-        """{"current", "latest", "available", "url", "sha256", "notes"}; сеть раз в сутки (кэш в update.json).
-        Только в собранном релизе (RELEASE.json кладёт build_deck_zip.py). Рабочая копия владельца шире публичной
-        — публичный zip поверх неё снёс бы дополнительные возможности, поэтому здесь обновления выключены."""
+        """{"current", "latest", "available", "url", "sha256", "notes"}; asks once a day (kept in update.json).
+        Only in a packed release (build_deck_zip.py adds RELEASE.json): a public ZIP over a working copy would remove
+        what the copy has on top, so there are no updates there."""
         if not self._is_standalone():
             return {"current": "dev", "available": False, "dev": True}
         path = os.path.join(DATA, "update.json")
@@ -2167,7 +2165,7 @@ class Plugin:
                 "sha256": rel.get("sha256"), "notes": rel.get("notes"), "page": rel.get("page"), "checked_at": c.get("at"),
                 "error": bool(c.get("error")), "retry_after": max(0, min(900, c.get("retry_after", 0) - time.time()))}
 
-    # ───── питание: живой фон только на зарядке ─────
+    # ───── power: live background only on AC ─────
     async def get_power(self):
         return self._power_sync()
 

@@ -1,9 +1,8 @@
-// Continue? для Big Picture на ПК — прослойка вместо Decky. Собирается вместе с фронтендом плагина Деки
-// (plugin/GameHubDeck/dist/index.js) службой gamehub_bp.py и вливается в SharedJSContext Steam через его
-// отладочный порт. Decky под Windows нет, поэтому то, что он даёт плагину, делаем здесь сами:
-//   SP_REACT / SP_JSX — модули React из webpack Steam (как это делает загрузчик Decky);
-//   DFL — только то, что использует плагин: классы Steam, Focusable, Navigation;
-//   call() — мост к Python через Runtime.addBinding (CSP Steam не пускает fetch к своим серверам).
+// Continue? for Big Picture on the PC: the layer that stands in for Decky. gamehub_bp.py joins it with the frontend of the Deck plugin and puts both
+// into Steam's SharedJSContext through its debugging port. There is no Decky on Windows, so what it gives to a plugin is made here:
+//   SP_REACT / SP_JSX: the React modules out of Steam's own bundle, as Decky's loader does it;
+//   DFL: only what the plugin uses, that is Steam's classes, Focusable, Navigation;
+//   call(): the bridge to Python through Runtime.addBinding (Steam's CSP lets no fetch out to servers of our own).
 
 const __ghBoot = (() => {
   const win = () => { try { return window.SteamUIStore.GetFocusedWindowInstance() || window.SteamUIStore.WindowStore.GamepadUIMainWindowInstance; } catch (e) { return null; } };
@@ -64,10 +63,10 @@ const __ghBoot = (() => {
   const focusableRe = propList(["flow-children", "onActivate", "onCancel", "focusClassName", "focusWithinClassName"]);
   const Focusable = findExport(e => (typeof e == "function" && focusableRe.test(e.toString())) || (e?.render?.toString && focusableRe.test(e.render.toString())));
   if (!window.SP_REACT || !window.SP_JSX || !Focusable) throw new Error('Steam UI components are not ready');
-  // Поиск значка кнопки в таблице Steam (тип контроллера → картинка): нужен, чтобы подменять значки на DualSense
-  // только там, где у DualSense такой значок есть (трекпады Steam Controller и т.п. остаются как были).
+  // Finds the picture of a button in Steam's table (type of controller → picture). Only pictures that exist for the chosen controller are replaced;
+  // the trackpads of a Steam Controller and the like stay.
   const glyphFind = findExport(e => typeof e == "function" && e.length === 5 && /bKnockout/.test(e.toString()) && /eControllerStyle/.test(e.toString()));
-  // Модальные окна Steam (как showModal/ModalRoot у Decky): окно выбора картинок SteamGridDB на ПК.
+  // Steam's modal windows (as showModal/ModalRoot of Decky): the picker of SteamGridDB pictures on the PC.
   const src = e => { try { return e.toString(); } catch (x) { return ""; } };
   const showModalRaw = findExport(e => typeof e == "function" && !e.prototype?.setState && /bHideMainWindowForPopouts/.test(src(e)) && /fnOnClose/.test(src(e)));
   const ModalRoot = findExport(e => typeof e == "function" && /Either closeModal or onCancel/.test(src(e)));
@@ -89,7 +88,7 @@ const __ghBoot = (() => {
 })();
 window.DFL = __ghBoot.DFL;
 
-// мост к службе: window.__ghBridge — привязка CDP, ответ приходит в __ghPC.reply(id, ok, value)
+// the bridge to the service: window.__ghBridge is a CDP binding, the answer comes into __ghPC.reply(id, ok, value)
 const __ghPending = new Map();
 const __ghGeneration = window.crypto?.randomUUID?.() || (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2));
 let __ghSeq = 0;
@@ -100,4 +99,4 @@ const call = (method, ...args) => new Promise((resolve, reject) => {
   setTimeout(() => { if (__ghPending.delete(id)) reject(new Error("таймаут " + method)); }, 60000);
   window.__ghBridge(JSON.stringify({ id, generation: __ghGeneration, method, args }));
 });
-const routerHook = null;   // на ПК страницу игры подменяем через SP_JSX (bp_suffix.js), не через роутер Decky
+const routerHook = null;  // on the PC the page of a game is replaced through SP_JSX (bp_suffix.js), not through Decky's router

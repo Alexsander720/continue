@@ -23,7 +23,7 @@ function pcCss(g) {
   const hd = DFL.appDetailsHeaderClasses || {}, bs = DFL.basicAppDetailsSectionStylerClasses || {};
   const c = k => "." + (hd[k] || "gh-none");
   const play = `${PC.playBar}px`, foot = `${PC.footer}px`;
-  // «Clean Gameview» (SuchMeme, как на Деке: прозрачная строка, логотип закреплён) — шапка игры на весь экран
+  // Clean Gameview (SuchMeme, as on the Deck: a transparent row, the logo stays in place): the header of the game fills the screen
   let css = `
 .BasicUI ${c("TopCapsule")}{height:calc(100vh - ${play} - ${foot})}
 ${c("HeaderBackgroundImage")}{height:calc(100vh - ${foot})}
@@ -37,7 +37,7 @@ ${c("TitleSection")}{background:rgba(14,20,27,.33)}
 ${c("BoxSizer")}{--logo-max-height:120px;top:calc(100vh - var(--logo-max-height) * 1.3 - ${play} - ${foot})!important;max-height:var(--logo-max-height)}
 .${DFL.playSectionClasses?.MenuButton || "gh-none"}{border-radius:10px}
 ${HUB_LOOK_CSS}
-/* полоса фактов как в хабе: залитые значки, подписи светлее, тонкие разделители между ячейками */
+/* the row of facts on the big screen: filled icons, lighter captions, thin lines between the cells */
 .gh-fact{position:relative}
 .gh-fact svg.gh-glyph{color:rgba(215,224,234,.72)}
 .gh-fact .gh-icon-img{flex:none;object-fit:cover;border-radius:4px;filter:drop-shadow(0 2px 8px rgba(0,0,0,.6))}
@@ -451,7 +451,7 @@ function pcRestoreVisualSettings() {
   pcVisualSubscribers.clear();
 }
 function isPadFeature(c) { return c && c.props && typeof c.props.feature === "number" && "minimode" in c.props && "overview" in c.props; }
-function padShown(c) {   // компонент Steam сам решает, поддерживает ли игра признак: render() → null, если нет
+function padShown(c) {  // Steam's component decides by itself whether the game supports a feature: render() → null when it does not
   try { return c.type?.prototype?.render ? c.type.prototype.render.call({ props: c.props }) != null : true; } catch (e) { return true; }
 }
 function pcPadIcons(kids,family=pluginSettings.pc_pads) {
@@ -466,9 +466,8 @@ function PcSupportFeatures({kids}) {
   return h(React.Fragment,null,...pcPadIcons(kids,settings.pc_pads));
 }
 
-// Страница игры открывается сверху. Steam помнит прокрутку каждой страницы: один раз ушли вниз (к «Активности»,
-// которой на ПК почти нет) — игра потом всегда открывается на пустом месте. Первые 1,5 с после открытия
-// возвращаем наверх, если фокус на кнопках шапки (владелец сам ещё никуда не ушёл).
+// The page of a game opens at its top. Steam remembers how far every page was scrolled: once somebody went down, the game always opened in an empty
+// place. For the first 1.5 s the page goes back up while the focus is on the buttons of the header, that is, while the player has not gone anywhere.
 function useScrollTop(appid, anchorRef) {
   useEffect(() => {
     const el = anchorRef.current;

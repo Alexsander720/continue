@@ -1,8 +1,8 @@
-"""HowLongToBeat: сколько идёт сюжет / сюжет+доп. / 100%. Кэш на диске — офлайн берём оттуда.
+"""HowLongToBeat: how long the story, the story with extras and 100% take. Kept on disk, so it also works offline.
 
-С 09.2026 /api/search/site/init отдаёт только {"token"} — поиск принимает один x-auth-token
-(проверено 01.10.2026). Русские названия из библиотеки HLTB не находит, поэтому для них
-берём английское имя из Steam Store (appdetails?l=english).
+Since September 2026 /api/search/site/init answers with a {"token"} only, and the search takes nothing but that
+x-auth-token (checked on 01.10.2026). HLTB does not find Russian titles, so for those the English name is asked
+from the Steam store (appdetails?l=english).
 """
 import difflib, json, os, re, ssl, time, tempfile
 
@@ -64,7 +64,7 @@ class HLTB:
                 os.unlink(tmp)
 
     async def _english_name(self, session, appid):
-        if int(appid) > 2**31:  # ярлык не из Steam
+        if int(appid) > 2**31:  # a shortcut that is not from Steam
             return None
         try:
             async with session.get(f"https://store.steampowered.com/api/appdetails?appids={appid}&l=english&filters=basic",
@@ -114,7 +114,7 @@ class HLTB:
                 try:
                     score, g = self._best(await self._search(s, q), q)
                 except Exception:
-                    return e if e and e.get("main") else None  # нет сети — отдаём что было
+                    return e if e and e.get("main") else None  # no network: give what was there
                 if g:
                     h = lambda sec: round(sec / 3600, 1) if sec else None
                     e = {"main": h(g.get("comp_main")), "extra": h(g.get("comp_plus")), "complete": h(g.get("comp_100")),

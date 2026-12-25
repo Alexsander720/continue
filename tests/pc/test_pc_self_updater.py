@@ -303,7 +303,7 @@ def test_update_row_displays_persisted_outcomes_and_polls_after_reconnect(tmp_pa
     script = r'''
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const src=fs.readFileSync(process.argv[1],'utf8');
-const row=src.slice(src.indexOf('function UpdateRow()'),src.indexOf('// ───────────── полоса яркости'));
+const row=src.slice(src.indexOf('function UpdateRow()'),src.indexOf('// ───────────── brightness bar'));
 (async()=>{
 for(const outcome of ['updated','rolled_back','failed']) {
   const states=[],effects=[],timers=[];let cursor=0,result=null,requests=0;
