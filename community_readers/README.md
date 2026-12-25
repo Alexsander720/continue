@@ -13,6 +13,14 @@ Players get these games by switching on **Games added by the community** in Cont
    - **with a pull request:** save it here as `<appid>.json`, run `python tools/build_community_catalog.py`, and commit both files;
    - **without Git:** paste it into a [community reader issue](https://github.com/Alexsander720/continue/issues/new?template=community_reader.yml).
 
+## What is in the list
+
+| Game | On the card | How it was checked |
+|---|---|---|
+| Mixtape | The chapter you are in, by the title the game gives it; chapters finished out of 34 | The save keeps the chapters in the order they were played: 30 finished ones and the one just started |
+| Split Fiction | Side stories out of 12, benches out of 6, jumps; trick points of Mio and Zoe if you switch them on | Steam's achievements agree: "all side stories" is unlocked at 12, "all 6 benches" still locked at 4 |
+| Lost and Found Co. | The level played last; levels at 100% out of 27 | Two levels of one save, before and after, and the achievement of the finished one |
+
 ## What gets in
 
 - **Every field is proven on your own saves.** Compare at least two moments of one playthrough. The value has to change the way the game shows it: a chapter that goes from 3 to 4, a counter that grew by the two items you picked up. A number that looks right once is not enough.

@@ -61,7 +61,7 @@ Continue? умеет читать сохранения 38 игр. В табли�
 
 Как получить больше:
 
-1. Включи [список игр от сообщества](../community_readers/README.md).
+1. Включи [список игр от сообщества](../community_readers/README.md): Mixtape, Split Fiction, Lost and Found Co. и то, что пришлют другие.
 2. [Опиши сохранение сам](community-readers.md) в одном JSON-файле, программировать не нужно.
 3. Пришли от двух до четырёх сохранений одного прохождения в [Discussions](https://github.com/Alexsander720/continue/discussions).
 

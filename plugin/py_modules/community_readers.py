@@ -819,6 +819,8 @@ def _card(spec, content, source, observed):
             if key not in field['map']:
                 return None  # unmapped enums are unknown, not invented labels
             raw = _text(field['map'][key])
+        elif re.fullmatch(r'[1-9]\d{4,17}', raw):   # shorter ones stay: 2077 may be a year
+            raw = _common.num(int(raw))
         return _text(field.get('prefix', '')) + raw + _text(field.get('suffix', ''))
 
     facts = []

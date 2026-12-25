@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "name": "Mixtape",
+  "author": "Doctor_Nerd",
+  "format": "gvas",
+  "root": "localappdata",
+  "path": "NewMoon/Saved/SaveGames/Steam/YOUR_STEAM_ID/DefaultSaveGame.sav",
+  "account_dir_wildcard": true,
+  "place": {
+    "path": "CurrentCompletedIds.-1.ChapterId.PrimaryAssetName",
+    "map": {
+      "CH_DinoPark": {"en": "Bodacious Cretaceous", "ru": "«Лихой мезозой»", "de": "Giganten der Kreidezeit", "es": "Dinofantástico del Cretácico", "pt-br": "Cretáceo Fabuláceo", "zh-cn": "狂野白垩纪"},
+      "CH_CassandraBedroom": {"en": "Cassandra's House", "ru": "Дома у Кассандры", "de": "Cassandras Haus", "es": "La casa de Cassandra", "pt-br": "Casa da Cassandra", "zh-cn": "卡珊德拉的家"},
+      "CH_CassandraBedroomRooftop": {"en": "Cassandra's Rooftop", "ru": "На крыше у Кассандры", "de": "Cassandras Dach", "es": "El tejado de Cassandra", "pt-br": "Terraço da Cassandra", "zh-cn": "卡珊德拉家的屋顶"},
+      "CH_CruiseAroundCoast": {"en": "Coastal Cruise", "ru": "Проезд по берегу", "de": "Küstenfahrt", "es": "Paseo por la costa", "pt-br": "Passeio Costeiro", "zh-cn": "沿海岸线兜风"},
+      "CH_CouchMoving": {"en": "Couch Moving", "ru": "Переноска дивана", "de": "Sofa schleppen", "es": "A mover el sofá", "pt-br": "Carregando Sofá", "zh-cn": "搬沙发"},
+      "CH_DebbieBedroom": {"en": "Debbie's Bedroom", "ru": "В спальне у Дебби", "de": "Debbies Zimmer", "es": "El cuarto de Debbie", "pt-br": "Quarto da Debbie", "zh-cn": "黛比的房间"},
+      "CH_Painting": {"en": "Door Painting", "ru": "Покраска двери", "de": "Tür anmalen", "es": "A pintar la puerta", "pt-br": "Pintando a Porta", "zh-cn": "帮门上漆"},
+      "CH_Finale": {"en": "Finale", "ru": "Финал", "es": "Final", "zh-cn": "终章"},
+      "CH_SadFloat": {"en": "Floating on Sadness", "ru": "Дрейф на волнах печали", "de": "Im Sog der Traurigkeit", "es": "Pender de la pena", "pt-br": "À Deriva na Tristeza", "zh-cn": "浮于哀愁之上"},
+      "CH_Headbang": {"en": "Headbanging", "ru": "Отрыв в машине", "de": "Headbangen", "es": "Dándolo todo", "pt-br": "Batendo cabeça", "zh-cn": "甩头"},
+      "CH_LeafSweeping": {"en": "Leaf Sweeping", "ru": "Уборка листьев", "de": "Laub fegen", "es": "Barriendo hojas", "pt-br": "Varrendo Folhas", "zh-cn": "扫落叶"},
+      "CH_ShittyRitzParty": {"en": "Party at the Ritz", "ru": "Тусовка в «Ритце»", "de": "Party beim Ritz", "es": "Fiesta en el Ritz", "pt-br": "Festa no Ritz", "zh-cn": "在丽兹小屋办派对"},
+      "CH_PhotoBooth": {"en": "Photobooth", "ru": "В фотобудке", "de": "Fotoautomat", "es": "Fotomatón", "pt-br": "Cabine de Fotos", "zh-cn": "大头贴机"},
+      "CH_Headphones": {"en": "Rockford's Headphones", "ru": "Наушники Рокфорд", "de": "Rockfords Kopfhörer", "es": "Los auriculares de Rockford", "pt-br": "Fones da Rockford", "zh-cn": "洛克福德的耳机"},
+      "CH_RockfordBedroom": {"en": "Rockford's House", "ru": "Дома у Рокфорд", "de": "Rockfords Haus", "es": "Casa de Rockford", "pt-br": "Casa da Rockford", "zh-cn": "洛克福德的家"},
+      "CH_Trolley": {"en": "Shopping Cart Bomb", "ru": "Езда на тележке", "de": "Einkaufswagentour", "es": "El carro de la compra", "pt-br": "Carrinho-bomba", "zh-cn": "手推车炸弹"},
+      "CH_SkateToRiver": {"en": "Skate to Cassandra's", "ru": "На скейте к Кассандре", "de": "Zu Cassandra skaten", "es": "Patinando hasta casa de Cassandra", "pt-br": "Skate até a Cassandra", "zh-cn": "滑去卡珊德拉家"},
+      "CH_SkateIntro": {"en": "Skate to Rockford's", "ru": "На скейте к Рокфорд", "de": "Zu Rockford skaten", "es": "Patinando hasta casa de Rockford", "pt-br": "Skate até a Rockford", "zh-cn": "滑去洛克福德家"},
+      "CH_SkateToShack": {"en": "Skateboard Explosion", "ru": "На скейте под взрывы", "de": "Lass knallen", "es": "Monopatín y explosiones", "pt-br": "Explosão de Skate", "zh-cn": "爆裂滑板"},
+      "CH_SkippingStones": {"en": "Skipping Stones", "ru": "Блинчики", "de": "Steine werfen", "es": "Lanzando piedras", "pt-br": "Quicando Pedras", "zh-cn": "打水漂"},
+      "CH_SlaterBedroom": {"en": "Slater's House", "ru": "У Слейтера", "de": "Slaters Haus", "es": "La casa de Slater", "pt-br": "Casa do Slater", "zh-cn": "斯莱特的家"},
+      "CH_Slingshot": {"en": "Slingshot", "ru": "Рогатка", "de": "Schleuder", "es": "Tirachinas", "pt-br": "Estilingue", "zh-cn": "弹弓"},
+      "CH_SoftballMemory": {"en": "Softball", "ru": "Софтбол", "es": "Sóftbol", "pt-br": "Softbol", "zh-cn": "垒球"},
+      "CH_VideoStore": {"en": "Starlight Video", "ru": "Прокат «Старлайт»", "es": "Videoclub Starlight", "pt-br": "Vídeo Estelar", "zh-cn": "星光录像店"},
+      "CH_Kiss": {"en": "The Kiss", "ru": "Первый поцелуй", "de": "Der Kuss", "es": "El beso", "pt-br": "O Beijo", "zh-cn": "吻"},
+      "CH_RitzDiscovery": {"en": "The Ritz Discovery", "ru": "Открытие «Ритца»", "de": "Entdeckung des Ritz", "es": "Descubriendo el Ritz", "pt-br": "Descoberta do Ritz", "zh-cn": "丽兹小屋大发现"},
+      "CH_TheRun": {"en": "The Run", "ru": "Пробежка", "de": "Der Sprint", "es": "A la carrera", "pt-br": "A Corrida", "zh-cn": "撒丫子跑"},
+      "CH_ShittyRitz": {"en": "The Shitty Ritz", "ru": "Говноритц", "de": "Das abgefuckte Ritz", "es": "El puto Ritz", "pt-br": "Ritz de Merda", "zh-cn": "破烂丽兹"},
+      "CH_ToiletPaperThrow": {"en": "Toilet Paper Attack", "ru": "Атака туалетной бумагой", "de": "Klopapierattacke", "es": "Ataque con papel higiénico", "pt-br": "Ataque Higiênico", "zh-cn": "厕纸猛攻"},
+      "CH_Slushie": {"en": "Ultimate Slushie", "ru": "Грандмастерский слаш", "de": "Super-Slushie", "es": "El granizado definitivo", "pt-br": "Raspadinha Suprema", "zh-cn": "终极吸乐冰"}
+    }
+  },
+  "facts": [
+    {
+      "id": "chapters",
+      "label": {"en": "Chapters finished", "ru": "Пройдено глав", "uk": "Пройдено розділів", "de": "Kapitel abgeschlossen", "es": "Capítulos completados", "pt-br": "Capítulos concluídos", "zh-cn": "已完成章节"},
+      "path": "CurrentCompletedIds",
+      "count": {"field": "Progress", "is": "EProgressionState::Finished"},
+      "suffix": " / 34"
+    }
+  ]
+}

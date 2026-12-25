@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "name": "Split Fiction",
+  "author": "Doctor_Nerd",
+  "format": "json",
+  "root": "localappdata",
+  "path": "SplitFiction/SaveData.Split",
+  "facts": [
+    {
+      "id": "side_stories",
+      "label": {"en": "Side stories completed", "ru": "Пройдено побочных историй", "uk": "Пройдено побічних історій", "de": "Nebengeschichten abgeschlossen", "es": "Historias secundarias completadas", "pt-br": "Histórias paralelas concluídas", "zh-cn": "已完成支线故事"},
+      "path": "$",
+      "count": {"key_prefix": "SideContent.Complete.", "is": "true"},
+      "suffix": " / 12"
+    },
+    {
+      "id": "benches",
+      "label": {"en": "Benches sat on", "ru": "Скамейки для двоих", "uk": "Лавки для двох", "de": "Bänke gefunden", "es": "Bancos encontrados", "pt-br": "Bancos encontrados", "zh-cn": "坐过的长椅"},
+      "path": "$",
+      "count": {"key_prefix": "Bench.", "is": "true"},
+      "suffix": " / 6"
+    },
+    {
+      "id": "jumps",
+      "label": {"en": "Jumps together", "ru": "Прыжков на двоих", "uk": "Стрибків на двох", "de": "Sprünge zusammen", "es": "Saltos entre los dos", "pt-br": "Pulos dos dois", "zh-cn": "两人跳跃次数"},
+      "path": "ProfileCounter.TotalJumps"
+    },
+    {
+      "id": "tricks_mio",
+      "extra": true,
+      "label": {"en": "Trick points: Mio", "ru": "Очки за трюки: Мио", "uk": "Очки за трюки: Міо", "de": "Trickpunkte: Mio", "es": "Puntos por trucos: Mio", "pt-br": "Pontos de manobras: Mio", "zh-cn": "特技得分：Mio"},
+      "path": "ProfileCounter.TrickPointsMio"
+    },
+    {
+      "id": "tricks_zoe",
+      "extra": true,
+      "label": {"en": "Trick points: Zoe", "ru": "Очки за трюки: Зои", "uk": "Очки за трюки: Зої", "de": "Trickpunkte: Zoe", "es": "Puntos por trucos: Zoe", "pt-br": "Pontos de manobras: Zoe", "zh-cn": "特技得分：Zoe"},
+      "path": "ProfileCounter.TrickPointsZoe"
+    }
+  ]
+}

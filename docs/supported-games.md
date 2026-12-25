@@ -61,7 +61,7 @@ Games without a reader get the common card: your latest achievement and the next
 
 Three ways to get more:
 
-1. Switch on the [list of games added by the community](../community_readers/README.md).
+1. Switch on the [list of games added by the community](../community_readers/README.md): Mixtape, Split Fiction, Lost and Found Co. and what others send in.
 2. [Describe the save yourself](community-readers.md) in one JSON file, no programming needed.
 3. Send two to four saves of one playthrough in [Discussions](https://github.com/Alexsander720/continue/discussions).
 

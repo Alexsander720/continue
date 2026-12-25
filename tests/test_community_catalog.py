@@ -415,6 +415,11 @@ LEVELS = {"levels": [{"id": 1, "state": {"done": True}}, {"id": 2, "state": {"do
     ({"path": "levels.-9.id"}, LEVELS, None),
     ({"path": "levels.0.state.done", "map": {"true": "Yes", "false": "No"}}, LEVELS, "Yes"),
     ({"path": "levels.1.state.done", "map": {"True": "Yes", "False": "No"}}, LEVELS, "No"),
+    ({"path": "a", "suffix": " m"}, {"a": 1234567}, "1,234,567 m"),                    # written as the language does
+    ({"path": "a"}, {"a": "31225"}, "31,225"),
+    ({"path": "a"}, {"a": 2077}, "2077"),                                              # may be a year
+    ({"path": "a", "map": {"31225": "Den"}}, {"a": 31225}, "Den"),
+    ({"path": "a"}, {"a": "007007"}, "007007"),
 ])
 def test_dotted_keys_counts_and_booleans(data, field, content, shown):
     assert extract(data, field, content) == shown
@@ -438,6 +443,18 @@ def test_name_and_author_are_short_plain_text(key, bad):
         readers._schema(definition(**{key: bad}))
 
 
+def test_a_line_can_wait_for_the_player(data):
+    import card_layout
+    facts = [{"id": key, "label": key, "path": key, **({"extra": True} if key in "cd" else {})} for key in "abcd"]
+    (_common.deck_home() / "Documents/Indie/save.json").write_text('{"a": 1, "b": 2, "c": 3, "d": 4}', encoding="utf-8")
+    (data / "community_readers").mkdir(parents=True, exist_ok=True)
+    (data / "community_readers/777777.json").write_text(json.dumps(definition(facts=facts)), encoding="utf-8")
+    shown = card_layout.apply_card_layout({"facts": readers.read(777777, str(data))["facts"]}, 777777, data)
+    assert [fact["id"] for fact in shown["facts"]] == ["a", "b"] and len(shown["available_facts"]) == 4
+    with pytest.raises(ValueError):
+        readers._schema(definition(facts=[{"id": "x", "label": "X", "path": "a", "extra": 1}]))
+
+
 def test_place_cannot_be_a_count():
     with pytest.raises(ValueError):
         readers._schema(definition(place={"path": "a", "count": True}))
@@ -448,6 +465,30 @@ def test_the_list_in_the_repository_is_built_from_its_definitions():
     done = subprocess.run([sys.executable, "-I", str(ROOT / "tools/build_community_catalog.py"), "--check"],
                           capture_output=True, text=True, encoding="utf-8")
     assert done.returncode == 0, done.stdout + done.stderr
+
+
+SHIPPED = {
+    2001120: ({"LastSaveChapter": "x", "SideContent.Unlock.A": "true", "SideContent.Complete.A": "true", "Bench.0": "true", "Bench.4": "true",
+               "ProfileCounter.TotalJumps": "8121", "ProfileCounter.TrickPointsZoe": "31225"},
+              None, {"side_stories": "1 / 12", "benches": "2 / 6", "jumps": "8121", "tricks_zoe": "31,225"}),
+    2101390: ({"RecentPlayedScene": "S002", "StageDatas": [{"id": "S001", "isComplete": True}, {"id": "S002", "isComplete": False}]},
+              "The Sus Fox", {"levels": "1 / 27"}),
+    2582320: ({"CurrentCompletedIds": [{"Progress": "EProgressionState::Finished", "ChapterId": {"PrimaryAssetName": "CH_Kiss"}},
+                                       {"Progress": "EProgressionState::Started", "ChapterId": {"PrimaryAssetName": "CH_TheRun"}}]},
+              "The Run", {"chapters": "1 / 34"}),
+}
+
+
+@pytest.mark.parametrize("appid", sorted(int(path.stem) for path in (ROOT / "community_readers").glob("[0-9]*.json")))
+def test_every_shared_description_reads_a_save_of_its_game(appid, monkeypatch):
+    monkeypatch.setenv("CONTINUE_LANG", "en")
+    spec = json.loads((ROOT / f"community_readers/{appid}.json").read_text(encoding="utf-8"))
+    readers._schema(spec)
+    if appid not in SHIPPED:
+        pytest.skip("a small example of its save would be welcome in SHIPPED")
+    content, place, facts = SHIPPED[appid]
+    card = readers._card({**spec, "format": "json"}, json.dumps(content).encode(), "save", None)
+    assert (card.get("place"), {fact["id"]: fact["value"] for fact in card["facts"]}) == (place, facts)
 
 
 def test_settings_controls_run():

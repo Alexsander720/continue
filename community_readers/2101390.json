@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "name": "Lost and Found Co.",
+  "author": "Doctor_Nerd",
+  "format": "json",
+  "root": "locallow",
+  "path": "BitEggInc/LostAndFoundCo/save.json",
+  "place": {
+    "path": "RecentPlayedScene",
+    "map": {
+      "S001": {"en": "Unlucky Ducky", "zh-cn": "倒霉鸭"},
+      "S002": {"en": "The Sus Fox", "zh-cn": "狡猾的狐狸"},
+      "S003": {"en": "Going Viral", "zh-cn": "流量密码"},
+      "S004": {"en": "An Important Meeting", "zh-cn": "重要会面"},
+      "S005": {"en": "The First Request", "zh-cn": "第一个请求"},
+      "S006": {"en": "Toy Time Panic", "zh-cn": "玩具时光大危机"},
+      "S007": {"en": "What An Unlucky Day", "zh-cn": "倒霉的一天"},
+      "S008": {"en": "The Muddy Situation", "zh-cn": "一团糟！"},
+      "S009": {"en": "Smoothie Showdown", "zh-cn": "果昔大作战"},
+      "S010": {"en": "Divine Comeback", "zh-cn": "东山再起"},
+      "S011": {"en": "Party", "zh-cn": "派对"},
+      "R022": {"en": "Waiting for a Bite", "zh-cn": "愿者上钩"},
+      "R004": {"en": "Tea Time Troubles", "zh-cn": "茶馆风波"},
+      "R041": {"en": "Play Time at Kenta's", "zh-cn": "肯塔家的玩乐时光"},
+      "R040": {"en": "Bargain Bonanza", "zh-cn": "特卖狂欢"},
+      "R011": {"en": "The Missing Captain", "zh-cn": "失踪的船长"},
+      "R016": {"en": "The Morning Madness", "zh-cn": "疯狂的早晨"},
+      "R039": {"en": "The Goddess is a Part-timer", "zh-cn": "女神打零工！"},
+      "R008": {"en": "The Accursed Antique Shop", "zh-cn": "被诅咒的古玩店"},
+      "R038": {"en": "The Cursed Memento", "zh-cn": "被诅咒的纪念品"},
+      "R007": {"en": "Problem in Paradise", "zh-cn": "乐园风波"},
+      "R005": {"en": "Missing Meow", "zh-cn": "失踪的猫"},
+      "R009": {"en": "Apartment Apocalypse", "zh-cn": "公寓浩劫"},
+      "R019_1": {"en": "My Summer Memories", "zh-cn": "仲夏回忆"},
+      "R013": {"en": "Allergy Season", "zh-cn": "过敏季"},
+      "R002": {"en": "Runaway Foxes", "zh-cn": "逃跑的狐狸"},
+      "R006": {"en": "Mysterious Bouquet", "zh-cn": "神秘花束"}
+    }
+  },
+  "facts": [
+    {
+      "id": "levels",
+      "label": {"en": "Levels at 100%", "ru": "Уровней на 100%", "uk": "Рівнів на 100%", "de": "Level mit 100 %", "es": "Niveles al 100 %", "pt-br": "Fases com 100%", "zh-cn": "100%完成的关卡"},
+      "path": "StageDatas",
+      "count": {"field": "isComplete", "is": "true"},
+      "suffix": " / 27"
+    }
+  ]
+}

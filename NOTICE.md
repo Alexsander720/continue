@@ -351,3 +351,12 @@ English there (`_source.fallbacks`). A few connecting words are our own. No game
 artwork or real save is redistributed; the icons are drawings of our own in the
 colours of the games. No affiliation or endorsement by the game creators is
 implied.
+
+## Titles in the descriptions of the community
+
+The files in `community_readers/` name chapters and levels the way their games
+do. `2582320.json` has the 30 chapter titles of Mixtape in six languages, from
+the open localization files of the game (`Chapter.Title` in `Game.locres`).
+`2101390.json` has the 27 level titles of Lost and Found Co. in English and
+Chinese, from the list of achievements Steam keeps on every computer that has
+the game. They belong to their rights holders. No affiliation is implied.
