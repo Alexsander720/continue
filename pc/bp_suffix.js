@@ -113,9 +113,9 @@ fitPanel = function (el, bar, logo, width, shot, video) {
   __deckFitPanel(el, bar, logo, width, shot, video);
   const detail = el && video ? el.querySelector('.gh-detail') : null;
   if (!detail || detail.scrollHeight <= detail.clientHeight + 1) return;
-  const available = fitBar(bar, width) - FIT.top - FIT.gap;
-  const fits = () => el.getBoundingClientRect().height <= available;
+  const available = FIT.barTop - FIT.top - FIT.gap;
   const scale = Number((el.style.transform.match(/scale\(([\d.]+)\)/) || [])[1]) || 1;
+  const fits = () => el.offsetHeight * scale <= available;
   const setLogo = height => { if (logo) { logo.style.maxHeight = height / scale + 'px'; logo.style.maxWidth = FIT.logoW / scale + 'px'; } };
   setLogo(FIT.logoMin);
   let lines = Number(detail.style.webkitLineClamp) || 4;

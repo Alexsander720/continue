@@ -1595,6 +1595,9 @@ const CSS = (accent, hideSteamLogo) => `
 .gh-shade{position:absolute;inset:0;background:
  linear-gradient(90deg,rgba(6,8,12,.92) 0%,rgba(6,8,12,.8) 36%,rgba(6,8,12,.38) 62%,rgba(6,8,12,0) 80%),
  linear-gradient(180deg,rgba(6,8,12,.45) 0%,rgba(6,8,12,0) 18%,rgba(6,8,12,.15) 60%,rgba(6,8,12,.85) 100%)}
+/* the shade above is made for one line of facts: more of them reach up to where a bright picture would drown them */
+.gh-shade::before{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--gh-tall-facts,0);
+ background:linear-gradient(180deg,rgba(6,8,12,0),rgba(6,8,12,.42) 64px)}
 .gh-panel{position:absolute;left:36px;top:40px;width:440px;color:#f1f4f7;transform-origin:0 0;animation:gh-in .5s ease}
 .gh-root:has(~div[style*="--controls-overview-height"]) .gh-panel,div[style*="--controls-overview-height"]~.gh-root .gh-panel{opacity:0;transition:opacity .2s}
 @keyframes gh-in{from{opacity:0}to{opacity:1}}
@@ -1608,6 +1611,9 @@ const CSS = (accent, hideSteamLogo) => `
 .gh-detail{font-family:"Noto Serif","DejaVu Serif","Liberation Serif",Georgia,serif;font-style:italic;font-size:14px;line-height:1.42;color:#d6dde6;margin-top:7px;display:-webkit-box;-webkit-line-clamp:20;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 8px rgba(0,0,0,.8)}
 .gh-lead{font-size:16px;line-height:1.45;margin-top:4px;color:#e4e9ef}
 .gh-factbar{position:absolute;left:36px;bottom:92px;display:grid;column-gap:30px;row-gap:12px;align-items:center;color:#f1f4f7;transform-origin:0 100%;animation:gh-in .5s ease}
+.gh-factbar.gh-flow{display:flex;flex-wrap:wrap}
+.gh-factbar.gh-flow .gh-fact{flex:none}
+.gh-factbar.gh-flow :is(.gh-people:not(.gh-strip),.gh-wide,.gh-ic-span){flex-basis:100%}
 .gh-fact{display:flex;align-items:center;gap:9px;white-space:nowrap}
 .gh-fact svg{width:24px;height:24px;color:#eef2f6;flex:none}
 .gh-fact.gh-people{grid-column:1/-1;flex-direction:column;align-items:flex-start;gap:7px;width:0;min-width:100%}
@@ -1679,21 +1685,20 @@ ${row} *{text-shadow:0 1px 6px rgba(0,0,0,.9),0 0 18px rgba(0,0,0,.6)}
 ${row} :where(button,button *,[role=button],[role=button] *){text-shadow:none}`;
 }
 
-// Подбор размеров. Полоса фактов — сетка (значок под значком), прижата книзу над кнопкой «Играть»:
-// крупнее всего в ОДИН ряд, иначе в два ряда столбцами; не влезает — отпадает последний факт.
-// Текст над полосой: важнее всего, чтобы описание поместилось ЦЕЛИКОМ; при нехватке места сначала
-// убирается необязательная строка («Сохранение от …»), затем мельчает шрифт, и только в самом конце
-// описание обрезается. Логотип растёт лишь на оставшееся место.
-const FIT = { width: 560, barRight: 826, top: 40, gap: 16, rootH: 534, barBottom: 92,
+// Fitting. The facts stand right above the row with Play and grow upwards: one line in the largest size that fits, else
+// two lines as a grid (icon under icon). Groups of counters would stretch the columns of a grid, tear holes between the
+// facts and push half of a long card out, so those flow from line to line like words, up to FIT.lines of them. Only when
+// even that is not enough, the last and least important fact goes.
+// The text above matters most, the description has to fit whole: first the optional line gives way, then the type gets
+// smaller, then the facts give back a line, and only in the very end the description is cut. The logo takes what is left.
+const FIT = { width: 560, barRight: 826, top: 40, gap: 16, rootH: 534, barBottom: 92, barTop: 442, lines: 3,
   scales: [1.45, 1.35, 1.25, 1.15, 1.07, 1.0], oneRow: [1.45, 1.35, 1.25, 1.15, 1.07, 1.0], twoRows: [1.25, 1.15, 1.07, 1.0],
-  logoH: [130, 112, 96, 84], logoMin: 66, logoW: 480 };
+  flow: [1.25, 1.15, 1.07, 1.0], logoH: [130, 112, 96, 84], logoMin: 66, logoW: 480 };
 
-// Вид «как в хабе» для большого экрана (ПК/телевизор, внешний монитор Деки). Хаб — эталон владельца (02.10: «в хабе
-// размеры лучше, меньше»). Размеры сняты с хаба на ТВ (1280×720 CSS, research/hub_measure.py) и переведены в единицы
-// панели (×534/720). Подбор масштаба не раздувает текст (на большом экране места много, и ×1.45 делало всё крупным,
-// а факты GoW уходили в два ряда) — только ужимает, если не влезает.
-const FIT_DECK = { scales: FIT.scales, oneRow: FIT.oneRow, twoRows: FIT.twoRows, logoH: FIT.logoH, logoMin: FIT.logoMin, logoW: FIT.logoW };
-const FIT_HUB = { scales: [1.0, 0.94, 0.88, 0.82], oneRow: [1.0, 0.94, 0.88], twoRows: [1.0, 0.94], logoH: [85, 76, 68], logoMin: 52, logoW: 342 };
+// The look for a big screen (PC, TV, a monitor at the Deck), in the units of the panel (x534/720 of the screen). There is
+// room enough on it, so the type is never enlarged, only made smaller when something does not fit.
+const FIT_DECK = { scales: FIT.scales, oneRow: FIT.oneRow, twoRows: FIT.twoRows, flow: FIT.flow, logoH: FIT.logoH, logoMin: FIT.logoMin, logoW: FIT.logoW };
+const FIT_HUB = { scales: [1.0, 0.94, 0.88, 0.82], oneRow: [1.0, 0.94, 0.88], twoRows: [1.0, 0.94], flow: [1.0, 0.94, 0.88], logoH: [85, 76, 68], logoMin: 52, logoW: 342 };
 function useHubLook(on) { Object.assign(FIT, on ? FIT_HUB : FIT_DECK); }
 const HUB_LOOK_CSS = `
 .gh-kicker{font:400 12px/1.3 Georgia,"Times New Roman",serif!important;letter-spacing:.16em}
@@ -1707,57 +1712,99 @@ const HUB_LOOK_CSS = `
 .gh-fact .gh-icon-img,.gh-fact .gh-icon-raven{width:36px;height:36px}
 `;
 
-function fitBar(bar, width) {
-  if (!bar) return FIT.rootH - FIT.barBottom;
+// The visible facts that open a line: the one before them stands further to the right.
+function lineStarts(bar) {
+  const shown = [...bar.querySelectorAll(".gh-fact")].filter(f => f.style.display !== "none");
+  return new Set(shown.filter((f, i) => !i || f.offsetLeft <= shown[i - 1].offsetLeft));
+}
+
+function fitBar(bar, width, lines = FIT.lines, largest = FIT.flow[0]) {
+  const bottom = FIT.rootH - FIT.barBottom;
+  if (!bar) return FIT.barTop = bottom;
   const facts = [...bar.querySelectorAll(".gh-fact")];
-  const place = (cols, sc) => {
-    bar.style.gridTemplateColumns = `repeat(${cols}, max-content)`;
-    bar.style.transform = `scale(${sc})`;
-    return bar.scrollWidth * sc <= width;
+  const groups = bar.querySelector(".gh-icons");
+  let count = facts.length;
+  const tooWide = scale => bar.scrollWidth * scale > width + 1;
+  const grid = (columns, scale) => {
+    bar.classList.remove("gh-flow"); bar.style.width = "";
+    bar.style.gridTemplateColumns = `repeat(${columns}, max-content)`;
+    bar.style.transform = `scale(${scale})`;
+    return !tooWide(scale);
   };
-  for (let hide = 0; hide < Math.max(1, facts.length); hide++) {
-    facts.forEach((f, i) => { f.style.display = i >= facts.length - hide ? "none" : ""; });
-    const n = facts.length - hide;
-    for (const sc of FIT.oneRow) if (place(n, sc)) return FIT.rootH - FIT.barBottom - bar.offsetHeight * sc;
-    if (n > 2) for (const sc of FIT.twoRows) if (place(Math.ceil(n / 2), sc)) return FIT.rootH - FIT.barBottom - bar.offsetHeight * sc;
+  const flow = (most, scale) => {
+    bar.classList.add("gh-flow"); bar.style.width = `${width / scale}px`;
+    bar.style.gridTemplateColumns = "";
+    bar.style.transform = `scale(${scale})`;
+    return !tooWide(scale) && lineStarts(bar).size <= most;
+  };
+  const done = (scale, most) => {   // a narrow fact may still find room where the wide one before it did not
+    for (const fact of facts.slice(count)) {
+      fact.style.display = "";
+      if (tooWide(scale) || lineStarts(bar).size > most) fact.style.display = "none";
+    }
+    return FIT.barTop = bottom - bar.offsetHeight * scale;
+  };
+  const show = () => facts.forEach((f, i) => { f.style.display = i < count ? "" : "none"; });
+  for (; count > 1; count--) {
+    show();
+    for (const scale of FIT.oneRow) if (grid(count, scale)) return done(scale, 1);
+    if (count < 3) continue;
+    if (!groups) for (const scale of FIT.twoRows) if (grid(Math.ceil(count / 2), scale)) return done(scale, 2);
+    for (let line = 2; line <= lines; line++)
+      for (const scale of FIT.flow) if (scale <= largest && flow(line, scale)) return done(scale, line);
   }
-  return FIT.rootH - FIT.barBottom - bar.offsetHeight;
+  show();
+  return done(FIT.oneRow.find(scale => grid(1, scale)) || FIT.oneRow.at(-1), 1);
 }
 
 function fitPanel(el, bar, logo, barWidth, shot, video) {
   if (!el) return;
-  const barTop = fitBar(bar, barWidth);
-  if (shot) {   // кадр сохранения стоит на линии фактов; ниже 100 на экране Деки место уже не узнать
-    const hgt = bar ? Math.max(100, Math.min(130, FIT.rootH - FIT.barBottom - barTop)) : 118;
-    shot.style.height = hgt + "px"; shot.style.width = Math.round(hgt * 16 / 9) + "px";
-  }
-  const avail = barTop - FIT.top - FIT.gap;
+  fitText(el, bar, logo, barWidth, shot, video);
+  const facts = FIT.rootH - FIT.barTop;   // from the edge of the window, 92 of it is the row with Play
+  el.parentElement?.style.setProperty("--gh-tall-facts", bar && facts > 240 ? facts + 40 + "px" : "0px");
+}
+
+function fitText(el, bar, logo, barWidth, shot, video) {
   const det = el.querySelector(".gh-detail");
   const optional = [...el.querySelectorAll(".gh-optional")];
-  const fits = () => el.getBoundingClientRect().height <= avail;
+  // With a live background the text stays narrower, smaller and up to four lines, so that the video is seen.
+  // Without one (a picture, a game that is not installed) the description is large and whole.
+  const width = video ? 470 : FIT.width;
+  const scales = video ? FIT.scales.filter(x => x <= 1.15) : FIT.scales;
+  let avail = 0, scale = 1;
+  // Under CSS zoom getBoundingClientRect() counts in the units of the panel up to Chrome 127 and in those of the screen
+  // later; offsetHeight is the same in both.
+  const fits = () => el.offsetHeight * scale <= avail;
   const setLogo = (hv, sc) => { if (logo) { logo.style.maxHeight = (hv / sc) + "px"; logo.style.maxWidth = (FIT.logoW / sc) + "px"; } };
-  const grow = sc => {   // уместилось — даём логотипу остаток места
+  const grow = sc => {   // everything fits: the logo gets the rest of the room
     for (const hv of FIT.logoH) { setLogo(hv, sc); if (fits()) return; }
     setLogo(FIT.logoMin, sc);
   };
-  // Живой фон играет — описание скромнее (уже, мельче, до 4 строк), чтобы видео было видно.
-  // Нет видео (картинка, игра не скачана) — описание крупное и целиком: так удобнее читать.
-  const width = video ? 470 : FIT.width;
-  const scales = video ? FIT.scales.filter(x => x <= 1.15) : FIT.scales;
-  if (det) det.style.webkitLineClamp = video ? "4" : "20";
-  for (const dropOptional of [false, true]) {
-    optional.forEach(o => { o.style.display = dropOptional ? "none" : ""; });
-    for (const sc of scales) {
-      el.style.width = (width / sc) + "px";
-      el.style.transform = `scale(${sc})`;
-      // Bound the PNG by available space, independently of the text height.
-      // Both image dimensions stay auto so either limit scales it uniformly.
-      el.style.setProperty("--gh-rail-height", Math.max(0, avail / sc - 2) + "px");
-      setLogo(FIT.logoMin, sc);
-      if (fits()) { grow(sc); return; }
+  // Smaller facts first, then one line less.
+  for (const [lines, largest] of [...FIT.flow.map(size => [FIT.lines, size]), [FIT.lines - 1]]) {
+    const barTop = fitBar(bar, barWidth, lines, largest);
+    if (shot) {   // the picture of the save stands in line with the facts; below 100 a place can't be recognised on a Deck
+      const hgt = bar ? Math.max(100, Math.min(130, FIT.rootH - FIT.barBottom - barTop)) : 118;
+      shot.style.height = hgt + "px"; shot.style.width = Math.round(hgt * 16 / 9) + "px";
     }
+    avail = barTop - FIT.top - FIT.gap;
+    if (det) det.style.webkitLineClamp = video ? "4" : "20";
+    for (const dropOptional of [false, true]) {
+      optional.forEach(o => { o.style.display = dropOptional ? "none" : ""; });
+      for (const sc of scales) {
+        scale = sc;
+        el.style.width = (width / sc) + "px";
+        el.style.transform = `scale(${sc})`;
+        // Bound the PNG by available space, independently of the text height.
+        // Both image dimensions stay auto so either limit scales it uniformly.
+        el.style.setProperty("--gh-rail-height", Math.max(0, avail / sc - 2) + "px");
+        setLogo(FIT.logoMin, sc);
+        if (fits()) { grow(sc); return; }
+      }
+    }
+    if (!bar || !bar.classList.contains("gh-flow")) break;   // nothing to give back
   }
-  for (const clamp of [6, 5, 4, 3, 2]) {   // крайний случай: описание не влезает и в мелком шрифте
+  for (const clamp of [6, 5, 4, 3, 2]) {   // the last resort: the description doesn't fit even in the smallest type
     if (det) det.style.webkitLineClamp = String(clamp);
     if (fits()) return;
   }

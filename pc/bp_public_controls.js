@@ -91,16 +91,15 @@ useAchievements = function(appid) {
   return summary ? {...summary, latest} : null;
 };
 
-// Разделители рисуются слева от ячейки, кроме первой в ряду (в два ряда — у каждого ряда своя первая).
+// A thin line stands to the left of every fact except the first one of each line.
 const __deckFitBar = fitBar;
-fitBar = function (bar, width) {
-  const r = __deckFitBar(bar, width);
+fitBar = function (bar, ...room) {
+  const top = __deckFitBar(bar, ...room);
   if (bar) {
-    const cols = Number((/repeat\((\d+)/.exec(bar.style.gridTemplateColumns) || [])[1]) || 1;
-    [...bar.querySelectorAll(".gh-fact")].filter(f => f.style.display !== "none")
-      .forEach((f, i) => f.classList.toggle("gh-rowstart", i % cols === 0));
+    const first = lineStarts(bar);
+    bar.querySelectorAll(".gh-fact").forEach(f => f.classList.toggle("gh-rowstart", first.has(f)));
   }
-  return r;
+  return top;
 };
 
 function translateHubTheme(cls, css, winH) {
