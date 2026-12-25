@@ -31,11 +31,8 @@ fixtures/**/external/
 # Local preview leftovers
 _*.jpg
 
-# Музыка тем игр — не публикуем (права); локально для предпросмотра можно
+# Music of the games is not published (rights); a local preview may have it
 site/media/*/theme.m4a
-
-# Ролики тура кладутся в сайт при сборке (Pages) — в git только docs/img/tour-*
-site/media/tour-*.mp4
 
 # Local release artifacts
 /dist/

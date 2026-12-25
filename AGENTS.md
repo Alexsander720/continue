@@ -12,16 +12,21 @@ The God of War Ragnarök card is the measure:
 
 | Line | On the card | Where it comes from |
 |---|---|---|
-| Place | Alfheim – The Forbidden Sands | the save |
-| Quest | After Ragnarök | the save |
-| Number | Hacksilver 387,502 | the hero's wallet in the save |
-| Counters with icons | **Favors of the Nine Realms:** ravens 36/48, draugr holes 6/6, Hel tears 4/6, lindwyrms 5/6, stags 4/4, berserkers 4/12, flowers 7/9 | done: the save; total and name: the files of the game |
+| Place | Svartalfheim – Jarnsmida Pitmines | the save |
+| Quest | Beyond Ragnarök | the save |
+| What to do | The realms are safe. For now. But there is much to do… | the save has a number, the words are in the game's journal |
+| This place | everything found, or what is still left here | the save and the lists of the game's own map |
+| Counters with icons | **Favors of the Nine Realms:** ravens 41/48, draugr holes 6/6, Hel tears 5/6, lindwyrms 6/6, stags 4/4, berserkers 10/12, flowers 7/9 | done: the save; total and name: the files of the game |
+| Number | Hacksilver 612,180 | the hero's wallet in the save |
 
 So a card answers, in this order:
 
 1. **Where am I?** The place, chapter or level, in the words of the game.
 2. **What was I doing?** The current quest or goal, if the save has it. If it does not, leave it out. Never guess it from the chapter.
 3. **How far am I?** The few numbers that matter in this game, best as counters "done / total", each with its own icon. The card colours a finished counter by itself.
+
+Put the facts in the order of their importance: about three lines of them fit, and on a small screen the last ones leave first.
+Do not spoil the story. A thing that appears later gets its name on the card only after the player has met it.
 
 Leave out the same thing said twice, values that are equal in every save, internal names such as `CH_03_B`, and anything you could not prove.
 Three facts that are right are better than ten that may be.

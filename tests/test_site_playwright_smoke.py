@@ -1,4 +1,4 @@
-"""Headless Chromium Playwright smoke tests for site/ showcase and PcSettings CSS/focus."""
+"""The website and the look of the PC settings in a real browser."""
 from __future__ import annotations
 
 import re
@@ -22,7 +22,7 @@ def _extract_js_template_const(path: Path, const_name: str) -> str:
 
 
 class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
-    def test_site_presets_3langs_3viewports_and_pc_settings_focus_layout(self):
+    def test_the_website_and_the_pc_settings(self):
         try:
             from playwright.sync_api import sync_playwright
         except ImportError:
@@ -76,101 +76,81 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
                         else None,
                     )
 
-                    # 1. Site layout, RU/UK/EN #presetSeg clickability (R4 Bug 2), music hidden, images, XSS
-                    preset_clicks = 0
-                    for vp in ((360, 800), (768, 1024), (1280, 800)):
-                        page.set_viewport_size({"width": vp[0], "height": vp[1]})
+                    # 1. The page: three languages, a phone, a tablet and a monitor
+                    address = f"http://127.0.0.1:{port}/"
+                    heading = {"en": "Your games remember where you stopped", "uk": "Твої ігри пам'ятають, де ти зупинився",
+                               "ru": "Твои игры помнят, где ты остановился"}
+                    place = {"en": "Svartalfheim", "uk": "Svartalfheim", "ru": "Свартальвхейм"}   # the game has no Ukrainian
+                    sideways = "() => document.documentElement.scrollWidth - document.documentElement.clientWidth"
+                    for width, height in ((360, 800), (768, 1024), (1280, 800)):
+                        page.set_viewport_size({"width": width, "height": height})
                         for lang in ("en", "uk", "ru"):
-                            page.mouse.move(0, 0)
-                            page.goto(f"http://127.0.0.1:{port}/?lang={lang}", wait_until="networkidle")
-                            actual_lang = page.evaluate("() => document.documentElement.lang")
-                            self.assertEqual(actual_lang, lang, f"?lang={lang} did not activate language (got {actual_lang!r})")
-                            expected_readers = {"en": "38 readers", "uk": "38 рідерів", "ru": "38 ридеров"}[lang]
-                            self.assertEqual(page.locator("#v020EmuReaders").inner_text().strip(), expected_readers)
-                            # VERIFY-R10 #7: tiles #1, #5 & #tourClose aria-label localized in all 3 languages
-                            exp_boss = {"en": "Boss attempts", "uk": "Спроби на боса", "ru": "Попытки на босса"}[lang]
-                            exp_trailer = {"en": "store trailer", "uk": "трейлер із магазину", "ru": "трейлер из магазина"}[lang]
-                            exp_close = {"en": "Close demo", "uk": "Закрити демо", "ru": "Закрыть демо"}[lang]
-                            self.assertEqual(page.locator('[data-i18n="v020.f1.boss"]').inner_text().strip(), exp_boss)
-                            self.assertEqual(page.locator('[data-i18n="v020.f5.trailer"]').inner_text().strip(), exp_trailer)
-                            self.assertEqual(page.locator("#tourClose").get_attribute("aria-label"), exp_close)
-                            music_hidden = page.evaluate("() => document.getElementById('musicBtn')?.hidden === true")
-                            self.assertTrue(music_hidden, f"#musicBtn not hidden on {lang} {vp}")
-
-                            overflow = page.evaluate(
-                                "() => document.documentElement.scrollWidth - document.documentElement.clientWidth"
-                            )
-                            self.assertLessEqual(overflow, 1, f"Horizontal overflow {overflow}px on {lang} {vp}")
-
-                            broken_imgs = page.evaluate(
-                                """async () => {
-                                    const imgs = [...document.images].filter(i => i.getAttribute('src'));
-                                    // Covers are loading="lazy": ask for them now, or a busy machine reports "not started" as broken.
-                                    imgs.forEach(i => { i.loading = 'eager'; });
-                                    await Promise.all(imgs.map(i => i.complete ? Promise.resolve() : new Promise(res => {
-                                        i.addEventListener('load', res, { once: true });
-                                        i.addEventListener('error', res, { once: true });
-                                        setTimeout(res, 15000);
-                                    })));
-                                    return imgs.filter(i => i.naturalWidth === 0).map(i => i.src);
-                                }"""
-                            )
-                            self.assertEqual(broken_imgs, [], f"Broken images on {lang} {vp}: {broken_imgs}")
-
-                            btns = page.locator("#presetSeg button")
-                            self.assertEqual(btns.count(), 3, f"Expected 3 preset buttons on {lang} {vp}")
-                            for idx in range(3):
-                                btn = btns.nth(idx)
-                                btn.scroll_into_view_if_needed()
-                                hit_ok = page.evaluate(
-                                    """(i) => {
-                                        const b = document.querySelectorAll('#presetSeg button')[i];
-                                        const r = b.getBoundingClientRect();
-                                        const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-                                        return b === el || b.contains(el);
-                                    }""",
-                                    idx,
+                            with self.subTest(width=width, lang=lang):
+                                page.goto(f"{address}?lang={lang}", wait_until="networkidle")
+                                self.assertEqual(page.evaluate("() => document.documentElement.lang"), lang)
+                                self.assertEqual(page.locator("h1").inner_text().replace("\n", " "), heading[lang])
+                                self.assertIn(place[lang], page.locator("#title").inner_text())
+                                self.assertLessEqual(page.evaluate(sideways), 1, "the page can be moved sideways")
+                                broken = page.evaluate(
+                                    """async () => {
+                                        const all = [...document.images].filter(i => i.getAttribute('src'));
+                                        // Covers are loading="lazy": ask for them now, or a busy machine reports "not started" as broken.
+                                        all.forEach(i => { i.loading = 'eager'; });
+                                        await Promise.all(all.map(i => i.complete ? 0 : new Promise(done => {
+                                            i.addEventListener('load', done, { once: true });
+                                            i.addEventListener('error', done, { once: true });
+                                            setTimeout(done, 15000);
+                                        })));
+                                        return all.filter(i => i.naturalWidth === 0).map(i => i.src);
+                                    }"""
                                 )
-                                self.assertTrue(hit_ok, f"Preset button #{idx} occluded on {lang} {vp}")
-                                btn.click(timeout=3000)
-                                preset_clicks += 1
+                                self.assertEqual(broken, [])
 
-                    self.assertEqual(preset_clicks, 27)
+                    # 1b. The demo: every control does what it says and nothing is drawn over the text
+                    apart = """() => {
+                        const box = id => document.getElementById(id).getBoundingClientRect();
+                        return box('facts').top - box('panel').bottom;
+                    }"""
+                    page.goto(f"{address}?lang=en", wait_until="networkidle")
+                    for device, label in (("pc", "Continue"), ("deck", "Play")):
+                        button = page.locator(f'[data-device="{device}"]')
+                        button.click(timeout=3000)
+                        self.assertEqual(button.get_attribute("aria-pressed"), "true")
+                        self.assertEqual(page.locator("#playLabel").inner_text().casefold(), label.casefold())
+                    covers = page.locator("#covers button")
+                    self.assertEqual(covers.count(), page.evaluate("() => DEMO.length"))
+                    for index in (3, 4, 0):   # portraits, a long row of counters, a long description
+                        covers.nth(index).click(timeout=3000)
+                        page.wait_for_timeout(250)
+                        self.assertEqual(page.locator("#gameName").inner_text(), covers.nth(index).get_attribute("aria-label"))
+                        self.assertGreaterEqual(page.evaluate(apart), 0, "the facts stand in the text")
+                    page.locator('[data-view="stock"]').click(timeout=3000)
+                    self.assertFalse(page.locator("#card").is_visible())
+                    page.locator('[data-view="card"]').click(timeout=3000)
+                    self.assertTrue(page.locator("#card").is_visible())
+                    page.locator("#pause").click(timeout=3000)
+                    self.assertEqual(page.locator("#pause").get_attribute("aria-pressed"), "true")
+                    page.locator("#expand").click(timeout=3000)
+                    self.assertTrue(page.evaluate("() => document.getElementById('big').open"))
+                    page.keyboard.press("Escape")
+                    page.locator("#deviceMount #device").wait_for(state="visible", timeout=3000)
 
-                    # 1b. 4K viewport + real Deck/PC & Stock/Continue toggles + real #catalogSearch XSS + Range/NUL HTTP checks
-                    page.set_viewport_size({"width": 3840, "height": 2160})
-                    page.goto(f"http://127.0.0.1:{port}/?lang=en", wait_until="networkidle")
-                    ov4k = page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
-                    self.assertLessEqual(ov4k, 1, f"4K horizontal overflow {ov4k}px")
-                    for sel in ("#viewStock", "#viewContinue", 'button[data-dev="pc"]', 'button[data-dev="deck"]'):
-                        loc = page.locator(sel)
-                        self.assertEqual(loc.count(), 1, f"Expected live selector {sel} in site/index.html")
-                        loc.click(timeout=3000)
-                        self.assertEqual(loc.get_attribute("aria-pressed"), "true", f"{sel} did not toggle aria-pressed")
-
-                    # Real #catalogSearch XSS smoke check (R6-Bug 5)
-                    search = page.locator("#catalogSearch")
-                    self.assertEqual(search.count(), 1, "#catalogSearch missing from site/index.html")
-                    search.fill('<img src=x onerror="window.__xss=1">')
+                    # 1c. The table of games; what is typed never becomes markup
+                    rows = page.locator("#catalog > li")
+                    self.assertLess(rows.count(), page.evaluate("() => CATALOG.length"))
+                    page.locator("#search").fill("silent")
+                    self.assertEqual(rows.locator("h3").all_inner_texts(), ["SILENT HILL 2", "SILENT HILL f"])
+                    page.locator("#search").fill('<img src=x onerror="window.__xss=1">')
                     self.assertIsNone(page.evaluate("() => window.__xss ?? null"))
                     self.assertTrue(page.locator("#catalogEmpty").is_visible())
-
-                    # Interactive v0.2.0 Live Trophy Toast tile click + localized grade check across EN/UK/RU
-                    tbtn = page.locator("#v020TrophyBtn")
-                    self.assertEqual(tbtn.count(), 1, "#v020TrophyBtn missing from site/index.html")
-                    tbtn.scroll_into_view_if_needed()
-                    before_cnt = page.locator("#v020TrophyCount").inner_text()
-                    tbtn.click(timeout=3000)
-                    after_cnt = page.locator("#v020TrophyCount").inner_text()
-                    self.assertNotEqual(before_cnt, after_cnt, "#v020TrophyBtn did not increment trophy count")
-                    self.assertEqual(page.locator("#v020TrophyGrade").inner_text().strip(), "SILVER")
-                    page.locator('.lang button[data-lang="uk"]').click(timeout=3000)
+                    page.locator("#search").fill("")
+                    page.locator("#catalogMore").click(timeout=3000)
+                    self.assertEqual(rows.count(), page.evaluate("() => CATALOG.length"))
+                    page.locator('[data-lang="uk"]').click(timeout=3000)
                     self.assertEqual(page.evaluate("() => document.documentElement.lang"), "uk")
-                    self.assertEqual(page.locator("#v020TrophyGrade").inner_text().strip(), "СРІБЛО")
-                    self.assertEqual(page.locator("#v020TrophyName").inner_text().strip(), "Бездоганний забіг")
-                    page.locator('.lang button[data-lang="ru"]').click(timeout=3000)
-                    self.assertEqual(page.locator("#v020TrophyGrade").inner_text().strip(), "СЕРЕБРО")
-                    self.assertEqual(page.locator("#v020TrophyName").inner_text().strip(), "Без единого урона")
+                    page.set_viewport_size({"width": 3840, "height": 2160})
+                    page.goto(f"{address}?lang=en", wait_until="networkidle")
+                    self.assertLessEqual(page.evaluate(sideways), 1)
 
                     # Byte-range HTTP 206 / 416 + NUL URL HTTP 400 smoke check on PreviewHandler (R6-Item 7)
                     import urllib.error

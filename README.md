@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/img/banner-en.jpg" alt="Continue? Remember the adventure. Pick up where you left off." width="100%">
+<img src="docs/img/banner-en.jpg" alt="Continue? Your games remember where you stopped. The page of God of War Ragnarök on a Steam Deck" width="100%">
 
 **English** · [Українська](README.uk.md) · [Русский](README.ru.md)
 

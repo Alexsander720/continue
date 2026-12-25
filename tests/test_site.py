@@ -1,0 +1,161 @@
+"""The website: its texts, its cards, its pictures and the parts that are cut out of the plugin."""
+import importlib.util
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+SITE = ROOT / 'site'
+sys.path[:0] = [str(ROOT / 'plugin/py_modules'), str(ROOT / 'tools')]
+
+import ui_i18n  # noqa: E402
+from validate_community_reader import validate_definition  # noqa: E402
+
+pytestmark = pytest.mark.skipif(not shutil.which('node'), reason='node is not installed')
+CONSTANTS = ('AUTHOR', 'REPO', 'DONATE', 'RELEASE', 'LANGS', 'DEMO', 'NO_COVER', 'VIDEO', 'POWER', 'BATTERY', 'EXAMPLE',
+             'STR', 'POINTS', 'NEWS', 'FAQ', 'CARDS', 'GLYPHS', 'CATALOG')
+LANGUAGES = ['en', 'uk', 'ru']
+
+
+def text(name):
+    return (SITE / name).read_text(encoding='utf-8')
+
+
+@pytest.fixture(scope='module')
+def data():
+    files = [str(SITE / name) for name in ('data.js', 'cards.js', 'catalog.js')]
+    script = ("const code = process.argv.slice(1).map(file => require('fs').readFileSync(file, 'utf8')).join('\\n');"
+              "process.stdout.write(JSON.stringify(require('vm').runInThisContext(code + ';({" + ','.join(CONSTANTS) + "})')))")
+    done = subprocess.run(['node', '-e', script, *files], capture_output=True, check=True)
+    return json.loads(done.stdout.decode('utf-8'))
+
+
+@pytest.fixture(scope='module')
+def tool():
+    spec = importlib.util.spec_from_file_location('build_site_cards', ROOT / 'tools/build_site_cards.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def words(value):
+    """Every text of a card in its own languages, however deep it stands."""
+    if isinstance(value, dict):
+        if set(value) == set(LANGUAGES):
+            yield value
+        else:
+            for item in value.values():
+                yield from words(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from words(item)
+
+
+def test_every_language_has_every_text(data):
+    assert data['LANGS'] == LANGUAGES == list(data['STR'])
+    for name in ('uk', 'ru'):
+        assert list(data['STR'][name]) == list(data['STR']['en'])
+        for key, english in data['STR']['en'].items():
+            assert data['STR'][name][key].strip(), (name, key)
+            assert set(re.findall(r'\{\w+\}', data['STR'][name][key])) == set(re.findall(r'\{\w+\}', english)), (name, key)
+        for part in ('POINTS', 'NEWS', 'FAQ'):
+            assert len(data[part][name]) == len(data[part]['en']), (name, part)
+    assert not re.search('[А-Яа-яЁёЇїІіЄєҐґ]', json.dumps([data[part]['en'] for part in ('STR', 'POINTS', 'NEWS', 'FAQ')], ensure_ascii=False))
+
+
+def test_the_page_asks_only_for_texts_that_exist(data):
+    known, page, code = set(data['STR']['en']), text('index.html'), text('app.js')
+    asked = set(re.findall(r'data-i18n(?:-\w+)?="([^"]+)"', page)) | set(re.findall(r'T\("([\w.]+)"', code)) | {row[0] for row in data['POWER']}
+    asked |= set(re.findall(r'"((?:card|demo|games|src)\.[\w.]+)"', code)) | {'bg.art', *('bg.' + kind for kind in data['VIDEO'].values())}
+    assert asked <= known, sorted(asked - known)
+    assert not known - asked, f'texts nobody shows: {sorted(known - asked)}'
+
+
+def test_numbers_and_addresses_belong_to_this_release(data):
+    version = json.loads((ROOT / 'plugin/package.json').read_text(encoding='utf-8'))['version']
+    assert data['RELEASE']['version'] == version
+    for name, address in data['RELEASE'].items():
+        assert name == 'version' or address.count(version) == 2 and address.startswith(f'{data["REPO"]}/releases/download/v{version}/continue-')
+    for language in LANGUAGES:   # numbers of games are counted, never typed
+        assert '{games}' in data['STR'][language]['games.p'] and '{demo}' in data['STR'][language]['games.p']
+        assert str(len(data['CATALOG'])) not in json.dumps([data[part][language] for part in ('STR', 'POINTS', 'FAQ')], ensure_ascii=False)
+        assert version in data['STR'][language]['news.h3'] or '{version}' in data['STR'][language]['news.h3']
+
+
+def test_the_card_says_what_the_plugin_says(data):
+    for language in LANGUAGES:
+        assert data['STR'][language]['card.kicker'] == ui_i18n.I18N[language]['where_left_off']
+
+
+def test_the_demo_has_a_card_for_every_game(data):
+    assert len(data['DEMO']) == len(set(data['DEMO'])) and set(data['DEMO']) == set(data['CARDS'])
+    assert set(data['VIDEO']) <= set(data['DEMO']) <= {game['id'] for game in data['CATALOG']}
+    for appid, card in data['CARDS'].items():
+        assert card['title'] and card['facts'] and len(card['hours']) == 2, appid
+        assert re.fullmatch('#[0-9a-f]{6}', card['accent']), appid
+        source = card['source']
+        assert ('url' in source) == ('author' in source) and (source.get('author') or source.get('date') or source.get('made')), appid
+        assert source.get('url', 'https://').startswith('https://'), appid
+        for value in words(card):
+            assert all(value.values()) and not re.search('[А-Яа-яЁё]', value['en']), (appid, value)
+        assert not re.search(r'[A-Z]:[\\/]|7656119|[\\/]Users[\\/]', json.dumps(card)), appid
+
+
+def test_every_picture_is_there_and_none_is_left_over(data):
+    used = {'media/desktop-steam/desktop-sh2.jpg'}
+    for game in data['CATALOG']:
+        used |= set() if game['id'] in data['NO_COVER'] else {f'media/{game["id"]}/cover.jpg'}
+    for appid, card in data['CARDS'].items():
+        used |= {f'media/{appid}/{name}' for name in ('logo.png', 'poster.jpg', card['rail'], *(['loop.mp4'] if appid in data['VIDEO'] else []))}
+        for fact in card['facts']:
+            for item in [fact, *fact.get('cells', []), *fact.get('people', [])]:
+                if item.get('icon') and item['icon'] not in data['GLYPHS']:
+                    used.add('media/' + item['icon'])
+    page = text('index.html') + text('style.css') + text('app.js')
+    used |= set(re.findall(r'(?:media|img)/[\w./-]+\.(?:png|jpg|svg|mp4)', page))
+    here = {path.relative_to(SITE).as_posix() for path in SITE.rglob('*') if path.suffix in ('.png', '.jpg', '.svg', '.mp4', '.webp')}
+    assert not used - here, 'the page asks for pictures that are not there'
+    readme = {f'img/{name}' for name in re.findall(r'site/img/([\w.-]+)', (ROOT / 'README.md').read_text(encoding='utf-8'))}
+    assert not here - used - readme, 'nobody shows these files'
+
+
+def test_the_drawing_of_the_card_is_the_one_of_the_plugin(tool):
+    css, script = tool.plugin_look()
+    hint = 'run python tools/build_site_cards.py'
+    assert text('plugin-card.css') == css, hint
+    assert text('plugin-card.js') == script, hint
+
+
+def test_the_table_of_games_is_the_one_of_the_documents(tool, data):
+    assert data['CATALOG'] == tool.catalogue(), 'run python tools/build_site_cards.py'
+
+
+def test_a_card_out_of_a_save(tool, tmp_path):
+    """The whole way from a save to a card of the site, on a save made here."""
+    save = tmp_path / 'saves'
+    save.mkdir()
+    (save / 'SaveGame.txt').write_text('{"$type":"SaveFile","currentRun":null}', encoding='utf-8')
+    with pytest.raises(SystemExit, match='1092790'):
+        tool.build({'1092790': {'save': str(save)}}, tmp_path / 'media')
+    merged = tool.merged([{'a': '1', 'b': ['x', 'y']}, {'a': '1', 'b': ['x', 'z']}, {'a': '1', 'b': ['x', 'y']}])
+    assert merged == {'a': '1', 'b': ['x', {'en': 'y', 'uk': 'z', 'ru': 'y'}]}
+    with pytest.raises(SystemExit):
+        tool.merged([['one'], ['one', 'two'], ['one']])
+
+
+def test_the_example_is_a_working_description(data, tmp_path):
+    path, save = tmp_path / '999999.json', tmp_path / 'save.json'
+    path.write_text(data['EXAMPLE'], encoding='utf-8')
+    save.write_text('{"player": {"area": "forest_01", "level": 7}, "inventory": {"gold": 120}}', encoding='utf-8')
+    card = validate_definition(path, save_sample=save)['card']
+    assert card['place'] == 'Old Forest' and [fact['value'] for fact in card['facts']] == ['7', '120']
+
+
+@pytest.mark.parametrize('name', ['app.js', 'data.js', 'cards.js', 'catalog.js', 'plugin-card.js'])
+def test_syntax(name):
+    assert subprocess.run(['node', '--check', str(SITE / name)], capture_output=True).returncode == 0

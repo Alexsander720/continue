@@ -6,16 +6,16 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 
 | Game | Steam AppID | What the card shows | Saves checked |
 |---|--:|---|--:|
-| Alan Wake | 108710 | Episode and level; coffee thermoses, chests, can pyramids, TV and radio shows, signs | 12 |
-| Balatro | 2379780 | Ante, blind and the score to beat; deck, stake, money, jokers, hands, wins, collection, challenges, joker stickers, deck stake wins | 25 |
+| Alan Wake | 108710 | Episode and level; coffee thermoses, chests, can pyramids, TV and radio shows and signs "x of y" | 12 |
+| Balatro | 2379780 | Ante, blind and the score to beat; deck, stake, money, jokers, hands, between runs also wins, best ante and rounds; collection, challenges, joker stickers and deck stake wins "x of y" | 25 |
 | Celeste | 504230 | Chapter, side and last checkpoint; strawberries of the chapter, deaths; strawberries, golden berries, cassettes and crystal hearts of every side out of all there are | 5 |
 | Clair Obscur: Expedition 33 | 1903340 | Map and rest point, act and objective, the ending; levels of the party, stage of the story; journals, music records, Lost Gestrals, Nevron quests, Gestral Games and Monoco's skills out of all there are; relationships, Esquie's abilities, Chroma, Pictos, weapons, New Game+ | 89 |
 | Crash Bandicoot N. Sane Trilogy | 731490 | Last level or boss, which game of the trilogy, the game's hint while its gem or crystal is missing; completion, next boss, lives, best time and the time for the next relic; what is found on the last level; levels, crystals, gems, relics, keys and bosses "x of y", colored gems; how far the other two games are | 10 |
-| Cult of the Lamb | 1313140 | Day and the open quest; completion, Woolhaven, followers, play time, bishops, tarot cards, relics, follower forms, fleeces, doctrines, robes, lore | 6 |
+| Cult of the Lamb | 1313140 | Day and the quest pinned to the screen; completion, Woolhaven, followers, play time; bishops, tarot cards, relics, follower forms, fleeces, doctrines, robes and lore "x of y" | 6 |
 | Cyberpunk 2077 | 1091500 | Place, tracked job and its objective; level, Street Cred, main job, lifepath, attributes; gigs, assaults, reported crimes, organized crime and cyberpsychos "x of y"; gigs and scanner hustles of every district "x of y"; the picture of the save | 9 |
 | Dead Cells | 588650 | Biome of the run and the boss cells switched on; runs, wins, time and gold of the run, enemies killed, cells; runes, boss cells, biomes, weapons, skills, mutations and outfits "x of y" | 7 |
 | DEATH STRANDING DIRECTOR'S CUT | 1850570 | Place, delivery and task; order number and status, play time | 6 |
-| Dispatch | 2592160 | Episode, shifts, branch rating, dispatches, hacks | 5 |
+| Dispatch | 2592160 | Episode; shifts, branch rating, dispatches, hacks | 5 |
 | Fran Bow | 362680 | Chapter and its title; what Fran put into her purse last; the picture of the save | 9 |
 | Ghost of Tsushima DIRECTOR'S CUT | 2215430 | Place, the tracked tale and its objective or the act of the story; title of the legend, stances, Sakai Katana, technique points, supplies, flowers; tales, activities, freed places and collections out of all there are, Iki Island apart | 7 |
 | God of War Ragnarök | 2322010 | Place, quest and what to do now in the words of the game; what is still left to find in this area, or that everything is found; stage of the story; Odin's ravens and six more favors, chests, lore, artifacts, treasure, rifts and remnants of Asgard out of all there are; hacksilver, play time | 25 |

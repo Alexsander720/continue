@@ -51,6 +51,8 @@ node --check plugin/dist/index.js
 
 Say in the pull request what you tried on a real device and what you could not. A new reader in `games/` is moved into the plugin by the maintainer after a review.
 
+The website draws the card with the code of the plugin and takes its table of games from the documents. After a change of the card or of `docs/supported-games*.md` run `python tools/build_site_cards.py`.
+
 New examples for the website need their source in [DEMO_SOURCES.md](site/DEMO_SOURCES.md), pictures in [ASSET_SOURCES.md](site/img/ASSET_SOURCES.md).
 
 ## License

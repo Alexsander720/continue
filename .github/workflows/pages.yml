@@ -1,9 +1,9 @@
-# Лендинг: папка site/ → GitHub Pages при каждом push в main.
+# The website: the folder site/ goes to GitHub Pages with every push to main.
 name: Website
 on:
   push:
     branches: [main]
-    paths: ["site/**", "docs/img/tour-*", ".github/workflows/pages.yml"]
+    paths: ["site/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,8 +19,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Tour videos into the site
-        run: cp docs/img/tour-*.mp4 site/media/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

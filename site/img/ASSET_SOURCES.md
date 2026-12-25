@@ -13,24 +13,23 @@ its notices. No origin or license from Feather, Lucide or another icon library i
 - Original file: https://cdn.akamai.steamstatic.com/steamdeck/images/press/renderings/press_oled_front_english.png
 - Retrieved: 2026-10-07.
 - Format: original RGBA PNG, 2500 x 980. Image bytes have not been modified.
-- Use: Steam Deck OLED body around the interactive Continue? demo. CSS crops the transparent padding and overlays the existing live interface on the display.
+- Use: the body of the console around the demo. CSS crops the transparent padding and lays the demo over the display.
 - Display alignment, in original pixels: body (336, 176, 1828, 725); screen (758, 236, 984, 614).
 
-The hardware render belongs to Valve. The displayed Continue? interface is a composite for this independent project.
+The render belongs to Valve; the picture on its display is this project's.
 
 ## share-card.png and favicon.svg
 
-- `share-card.png`: 1200 x 630 browser capture composed from this project's existing interface, typography and the official Steam Deck render above. Generated 2026-10-07 for link previews; it shows the project name and identifies the v1 preview.
-- `favicon.svg`: original pixel question-mark artwork in the project's black/gold palette, generated 2026-10-07.
+- `share-card.png`: 1200 x 630, for link previews: the demo of this website with the owner's save of God of War Ragnarök
+  on the Steam Deck render above. Made on 25 December 2026. `docs/img/social-preview-1280x640.png` is the same picture for
+  GitHub, `docs/img/decky-store-banner.png` (named in `plugin.json`) one with Until Dawn.
+- `favicon.svg`: original pixel question mark in the project's black and gold, 2026-10-07.
 
-## Additional game presentation assets
+## README banners
 
-The thirteen added demo games reuse cached library art and local trailer loops. Individual background sources and save provenance are recorded in [DEMO_SOURCES.md](../DEMO_SOURCES.md). No game save or extracted localization archive is included.
+`docs/img/banner-<lang>.jpg`, 2560 x 880, made on 25 December 2026 from the same demo: God of War Ragnarök in English and
+Russian, Clair Obscur: Expedition 33 in Ukrainian.
 
-## README banners, tours and screenshots
+## Pictures of games
 
-The three `docs/img/banner-<lang>.jpg` headers were refreshed on 2026-10-13 with the public alpha 0.1 status, as 1280 x 440 browser-rendered compositions
-of the project's interface and the original Valve Steam Deck OLED body above. EN/RU show Until Dawn; UK shows Nine Sols
-with its verified Ukrainian localization. The three tours and nine highlight captures were refreshed on 2026-10-07
-with the same original device rendering. These compositions illustrate the interface; the hardware rendering and
-game presentation media retain their respective owners' rights.
+The sources of saves and background videos are in [DEMO_SOURCES.md](../DEMO_SOURCES.md).

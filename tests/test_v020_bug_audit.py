@@ -371,24 +371,13 @@ def shipped_readers():
     ('docs/quick-install.md', 1), ('docs/quick-install.ru.md', 1), ('docs/quick-install.uk.md', 1),
     ('docs/supported-games.md', 1), ('docs/supported-games.ru.md', 1), ('docs/supported-games.uk.md', 1),
     ('docs/non-steam-and-trophies.md', 1), ('docs/non-steam-and-trophies.ru.md', 1), ('docs/non-steam-and-trophies.uk.md', 1),
-    ('pc/bp_public_settings.js', 7), ('site/data.js', 15)])
+    ('pc/bp_public_settings.js', 7)])
 def test_every_text_gives_the_real_number_of_games(name, places):
     text = (ROOT / name).read_text(encoding='utf-8')
     words = (r'(?:games\b|Spiele\b|juegos\b|jogos\b|款|игр\b|ігор\b|deep |public |shipped |built-in |supported |readers'
              r'|встроенн|поддержив|публичн|читател|ридер|вбудован|підтримув|публічн|читач|рідер)')
     told = re.findall(r'(?<![\w.,#])(\d{2})(?=[ \u00a0]' + words + ')', text)
-    history = {'site/data.js': {'22', '24'}}.get(name, ())   # notes about older releases
-    told = [n for n in told if n not in history]
     assert told == [str(shipped_readers())] * places, (name, told)
-
-
-def test_site_catalog_lists_every_reader():
-    source = (ROOT / 'site/data.js').read_text(encoding='utf-8')
-    catalog = source.split('const CATALOG = [', 1)[1].split('];', 1)[0]
-    ids = re.findall(r'id: "(\d+)"', catalog)
-    assert len(ids) == len(set(ids)) == shipped_readers()
-    for appid in ('588650', '1145360', '1145350', '2379780', '2215430', '2592160', '413150', '504230', '1091500', '1313140', '2947440', '731490', '1850570', '362680'):
-        assert appid in ids
 
 
 @pytest.mark.parametrize('lang', ['', '.ru', '.uk'])
