@@ -152,7 +152,7 @@
   },
   "391540": {
     "slug": "undertale",
-    "reader_sha256": "505a72e233cf3a33d3c69f04214e2cada66e546dbcb32f227f5c4e8ba86e1366",
+    "reader_sha256": "1776c3bd0f1463f5bc398cbbd7659380fa1b0d610a380f4211a50042df2e7243",
     "facts": [
       {
         "id": "lv",
@@ -171,7 +171,7 @@
       },
       {
         "id": "weapons",
-        "label": "Weapons",
+        "label": "Weapon",
         "icon": "sword"
       },
       {
@@ -247,7 +247,7 @@
       },
       {
         "id": "weapons_owned",
-        "label": "Weapons",
+        "label": "Weapon",
         "icon": "crosshair"
       },
       {

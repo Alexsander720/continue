@@ -106,7 +106,7 @@ def read(path_or_dir=None):
              fact('coins', 'G', num(ints['gold']))]
     if weapon:
         proven.append('weapon_name')
-        facts.append(fact('sword', 'Оружие', weapon['name']))
+        facts.append(fact('sword', 'Оружие', weapon['name'], id='weapons'))
     if armor:
         proven.append('armor_name')
         facts.append(fact('shield', 'Броня', armor['name']))
