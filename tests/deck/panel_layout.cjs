@@ -14,7 +14,7 @@ const slots=[];let cursor=0;const effects=[];
 const h=(type,props,...children)=>({type,props:props||{},children:children.flat(Infinity)});
 const DFL={PanelSection:'section',PanelSectionRow:'row',ButtonItem:'button',DialogButton:'dialogbutton',ToggleField:'toggle',DropdownItem:'dropdown',Focusable:'focusable'};
 const noop=()=>null,settings={standalone:true};
-const c={h,DFL,React:{Fragment:'fragment'},t:k=>k,intlLocale:()=>'ru-RU',useLanguage:noop,useViewing:()=>({appid:42,name:'Fixture'}),viewing:{appid:42,name:'Fixture'},IS_LINUX:true,
+const c={h,DFL,React:{Fragment:'fragment'},t:k=>k,withUnit:(n, unit) => Number(n).toLocaleString('ru-RU', { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: 1 }),useLanguage:noop,useViewing:()=>({appid:42,name:'Fixture'}),viewing:{appid:42,name:'Fixture'},IS_LINUX:true,
   otherTabMaster:()=>false,otherBrightnessBar:()=>false,settingsListeners:new Set(),sourceListeners:new Set(),homeLiveRefresh:noop,applyHomeLiveSetting:noop,
   useState(v){const i=cursor++;if(!(i in slots))slots[i]=v;return [slots[i],x=>slots[i]=typeof x==='function'?x(slots[i]):x];},
   useRef(v){const i=cursor++;return slots[i]??={current:v};},useEffect(fn){const i=cursor++;if(!effects[i]){effects[i]=1;fn();}},

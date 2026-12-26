@@ -26,6 +26,7 @@ const ctx = {
   useEffect: (fn) => { fn(); },
   h: (tag, props, ...children) => ({ tag, props: props || {}, children: children.flat().filter(Boolean) }),
   t: (k) => k,
+  withUnit: (n, unit) => Number(n).toLocaleString('ru-RU', { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: 1 }),
   window: {
     addEventListener: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },
     removeEventListener: (ev, fn) => { listeners[ev] = (listeners[ev] || []).filter(f => f !== fn); },
@@ -42,7 +43,8 @@ assert.strictEqual(sh2VitalMeta(55).key, "sh2_vital_caution");
 assert.strictEqual(sh2VitalMeta(25).key, "sh2_vital_danger");
 assert.strictEqual(sh2VitalMeta(10).key, "sh2_vital_critical");
 assert.strictEqual(sh2VitalMeta(null).key, "sh2_vital_unknown");
-assert.strictEqual(sh2FmtDur(3665), "1:01");
+assert.strictEqual(sh2FmtDur(3665).replace(/\s/g, " "), "1 ч 1 мин");
+assert.strictEqual(sh2FmtDur(0).replace(/\s/g, " "), "0 мин");
 assert(SH2_ECG_CSS.includes("@keyframes sh2EcgPulse"));
 
 // 2. Sh2EcgSvg renders pure inline SVG (no copyrighted bitmap img tags)
