@@ -16,8 +16,8 @@ def writes(monkeypatch):
     """Answer set_game_bg in the offline bridge and expose the Big Picture parts."""
     original = test_desktop_page.bundle
 
-    def bundle(baseline=False):
-        source, version = original(baseline)
+    def bundle():
+        source, version = original()
         extra = """
 window.__writes=[];const __native=window.__ghBridge;
 window.__ghBridge=raw=>{const r=JSON.parse(raw);if(r.method!=='set_game_bg')return __native(raw);
