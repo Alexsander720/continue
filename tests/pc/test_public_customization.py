@@ -235,6 +235,32 @@ def test_no_owner_fallback(test_env, monkeypatch):
     assert "owner_personal_secret" not in str(lst)
 
 
+@pytest.mark.parametrize("status, code, asks_for_key", [
+    (401, "sgdb_key_rejected", True), (403, "sgdb_key_rejected", True),
+    (404, "nothing_found", False), (500, "sgdb_unavailable", False), (None, "sgdb_unavailable", False)])
+def test_sgdb_problem_is_a_code_the_window_can_translate(test_env, monkeypatch, status, code, asks_for_key):
+    backend = test_env["backend"]
+    backend.call("sgdb_set_key", ["fixture_key"])
+
+    def fail(req, *args, **kwargs):
+        if status is None:
+            raise urllib.error.URLError("no network")
+        raise urllib.error.HTTPError("https://www.steamgriddb.com/api/v2/x", status, "no", {}, None)
+
+    patch_network(monkeypatch, fail)
+    res = backend.call("sgdb_list", [400, "Portal", "grid"])
+    assert res["items"] == [] and res["error"] == code
+    assert bool(res.get("setup_required")) is asks_for_key  # a wrong key can be replaced where it was found
+
+
+def test_no_pictures_is_not_a_failure(test_env, monkeypatch):
+    backend = test_env["backend"]
+    backend.call("sgdb_set_key", ["fixture_key"])
+    patch_network(monkeypatch, lambda req, *a, **k: MockResponse(
+        json.dumps({"success": True, "data": []}), url=getattr(req, "full_url", str(req))))
+    assert backend.call("sgdb_list", [400, "Portal", "grid"]) == {"items": [], "error": "nothing_found"}
+
+
 def test_sgdb_list_and_thumb_cache(test_env, monkeypatch):
     """sgdb_list requests official API and caches thumbs from verified CDN."""
     backend = test_env["backend"]

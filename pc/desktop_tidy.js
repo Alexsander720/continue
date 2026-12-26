@@ -446,7 +446,7 @@ function installDesktopTidy() {
     return button;
   }
   function renderActivity(feed,info) {
-    // Mirrors the owner's layout: one toolbar at the top of the feed instead of Steam's own heading.
+    // One toolbar at the top of the feed instead of Steam's own heading.
     if(!feed || (!info.me && !info.news)){actbar?.remove();actbar=null;actSignature='';return;}
     const sig=JSON.stringify([LANGUAGE,info.me?activityFilter():'',info.news,settings.desktop_show_news===true]);
     if(actbar?.parentElement===feed && feed.firstElementChild===actbar && sig===actSignature)return;
@@ -499,7 +499,7 @@ function installDesktopTidy() {
     const focused=doc.activeElement,focusKind=pills?.contains(focused)?focused.getAttribute('data-continue-tidy-pill'):null;
     pills?.remove();pillSignature=sig;pills=own(el('div','continue-tidy-pills'));
     const labels={news:t('tidy_news'),community:t('tidy_community'),dlc:t('tidy_dlc'),review:t('tidy_review')};
-    // Same order as the owner's layout; news lives in the activity toolbar whenever the feed has one.
+    // News lives in the activity toolbar whenever the feed has one.
     for(const kind of ['community','review','dlc','news']){
       if(!counts[kind] || (kind==='news' && newsInFeed))continue;
       const on=settings['desktop_show_'+kind]===true;
@@ -542,7 +542,7 @@ function installDesktopTidy() {
         if(count){counts.dlc+=count;tag(child,'data-continue-tidy-hidden',settings.desktop_show_dlc===true?'0':'1');}
       }
       if(kind==='review'){counts.review++;tag(child,'data-continue-tidy-hidden',settings.desktop_show_review===true?'0':'1');}
-      // The controller card repeats the play bar's controller button; the owner's layout drops it.
+      // The controller card repeats the play bar's controller button, so it is left out.
       if(kind==='ctrl')tag(child,'data-continue-tidy-hidden','1');
       // An empty notes card is only a "new note" button; existing notes stay visible.
       if(kind==='notes'){

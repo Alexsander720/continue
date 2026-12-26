@@ -1,5 +1,5 @@
 // Desktop Steam adapter. Runs in SharedJSContext; all DOM belongs to an explicitly desktop window.
-// Look follows the owner's desktop prototype: sharp edge-to-edge hero art, one bottom-left stack
+// Look: sharp edge-to-edge hero art, one bottom-left stack
 // (logo -> where you left off -> save facts), a game-tinted accent and native-looking play bar stats.
 // No page re-layout, remote lookups, audio, or changes to what Steam buttons do.
 
@@ -86,7 +86,7 @@ function installDesktopPage() {
   function factsFor(c) {
     // get_card already comes without the fields that are off; `saved` marks what the player switches in the card layout.
     // What the save says comes first. Steam's play bar and achievements block show its count and the latest one on this
-    // same page (owner prototype), so beside a reader's own facts the count stays off until the player switches it on.
+    // same page, so beside a reader's own facts the count stays off until the player switches it on.
     const facts = [], u = c.universal || {}, display = c.display || {}, sections = c.layout_sections || {};
     const universal = !c.block?.title && !(c.facts || []).length;
     const native=guard(()=>window.appDetailsStore?.GetAchievements?.(appid));
@@ -386,7 +386,7 @@ function installDesktopPage() {
       host.append(strip); view.stats.push(strip);
     }
   }
-  // Game-tinted accent sampled from Steam's own hero art (same-origin images only), like the owner prototype.
+  // Game-tinted accent sampled from Steam's own hero art (same-origin images only).
   const paletteCache = new Map();
   const rgbToHsl = (r, g, b) => {
     r /= 255; g /= 255; b /= 255;
@@ -975,7 +975,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
       if (motion) view.controls = bannerControls(doc,hero,appid,LANGUAGE,[],null,()=>{},motion);
       return;
     }
-    // One stack, bottom-left: logo -> where you left off -> facts (owner prototype "Hybrid A").
+    // One stack, bottom-left: logo -> where you left off -> facts.
     if (logoSrc) {
       const logo = element('img','continue-desktop-logo'); logo.alt = appName; view.ownLogo = logo;
       // Preserve crop/dark-logo analysis when CORS is available; retry Steam's

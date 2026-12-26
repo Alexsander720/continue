@@ -31,7 +31,7 @@ KINDS = ("bp", "menu", "qam")
 METHODS = frozenset({"themes_list", "themes_set", "themes_css"})
 
 PC_OFF = frozenset({"Clean Gameview", "No What's New"})
-PC_NOTE = "на ПК это уже делает Continue?"
+PC_NOTE = "Continue? does this itself on a PC"   # such a theme is left out of the list
 FIXES = (("calc(100vh - 80px - 14px", "calc(100vh - 40px - 14px"),)
 
 DEFAULT_MAPPINGS = {

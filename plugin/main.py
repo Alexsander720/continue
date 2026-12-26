@@ -148,7 +148,7 @@ class Plugin:
                     s["live_bg"] = "always"
                 s["schema"] = 1
                 self._write_settings(s)
-        decky.logger.info("Continue?: старт, данные в %s", DATA)
+        decky.logger.info("Continue?: started, data in %s", DATA)
         import reader_sandbox
         decky.logger.info("Continue?: reader sandbox %s", reader_sandbox.status())
         self._trophy_watcher = None

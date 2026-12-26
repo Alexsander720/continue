@@ -103,6 +103,7 @@ What each card shows is in the [table of games](docs/supported-games.md).
 - Switching the automatic music off no longer stops the background videos.
 - Notes made in earlier versions are kept and can be read, edited and removed. New ones are not offered any more.
 - Removing Continue? also removes the copies kept for updates and works when Steam has been moved or removed.
+- The picker of covers and logos on the PC speaks your language when something goes wrong, and a SteamGridDB key that is not accepted can be replaced right there.
 - Setup, status and removal on Windows say in plain words what they do and what went wrong.
 
 ### For contributors

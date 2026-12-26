@@ -32,6 +32,7 @@ from __future__ import annotations
 import base64
 import concurrent.futures
 import json
+import logging
 import os
 import re
 import secrets
@@ -59,6 +60,16 @@ def _safe_err(exc: BaseException, limit: int = 200) -> str:
     if isinstance(exc, OSError):
         return (exc.strerror or type(exc).__name__)[:limit]
     return _PATH_TOKEN_RE.sub("<PATH>", str(exc))[:limit]
+
+
+log = logging.getLogger("continue_pc")
+
+
+class SgdbHttpError(RuntimeError):
+    def __init__(self, status):
+        super().__init__(f"SteamGridDB HTTP {status}")
+        self.status = status
+
 
 ALLOWED_CDN_HOSTS = {
     "cdn2.steamgriddb.com",
@@ -776,7 +787,7 @@ class PublicCustomization:
         try:
             resp = opener.open(req, timeout=SGDB_API_TIMEOUT)
         except urllib.error.HTTPError as err:
-            raise RuntimeError(f"SteamGridDB HTTP {err.code}") from None
+            raise SgdbHttpError(err.code) from None
         except Exception as err:
             msg = _redact(_safe_err(err), key)
             raise RuntimeError(f"SteamGridDB request failed: {msg[:200]}") from None
@@ -885,7 +896,7 @@ class PublicCustomization:
 
         key = self._get_key()
         if not key:
-            return {"items": [], "error": "SteamGridDB key not configured", "setup_required": True}
+            return {"items": [], "error": "sgdb_key_missing", "setup_required": True}
 
         _, ep, dims = SGDB_KINDS[kind]
         q = f"?{dims}types=static&nsfw=false&humor=false"
@@ -895,12 +906,12 @@ class PublicCustomization:
                 game_target = f"steam/{appid_int}"
             else:
                 if not clean_name:
-                    return {"items": [], "error": "Name required for non-Steam shortcut"}
+                    return {"items": [], "error": "nothing_found"}
                 search_path = f"/search/autocomplete/{urllib.parse.quote(clean_name)}"
                 res = self._sgdb_api_get(search_path, key)
                 found = res.get("data") if isinstance(res, dict) else []
                 if not found or not isinstance(found, list):
-                    return {"items": [], "error": "SteamGridDB game not found"}
+                    return {"items": [], "error": "nothing_found"}
                 first = found[0] if isinstance(found[0], dict) else {}
                 game_id = first.get("id")
                 try:
@@ -908,23 +919,24 @@ class PublicCustomization:
                         raise ValueError()
                     game_id_int = int(game_id)
                 except (ValueError, TypeError):
-                    return {"items": [], "error": "SteamGridDB game ID not found"}
+                    game_id_int = 0
                 if game_id_int <= 0:
-                    return {"items": [], "error": "SteamGridDB game ID not found"}
+                    return {"items": [], "error": "nothing_found"}
                 game_target = f"game/{game_id_int}"
 
             data = self._sgdb_api_get(f"/{ep}/{game_target}{q}", key)
+        except SgdbHttpError as err:
+            log.info("SteamGridDB answered HTTP %s", err.status)
+            if err.status in (401, 403):
+                return {"items": [], "error": "sgdb_key_rejected", "setup_required": True}
+            return {"items": [], "error": "nothing_found" if err.status == 404 else "sgdb_unavailable"}
         except Exception as err:
-            msg = _redact(_safe_err(err), key)
-            # Never include key material; truncate.
-            safe = msg[:200]
-            if "REDACTED" not in safe and key and key[:8] in safe:
-                safe = "SteamGridDB request failed"
-            return {"items": [], "error": safe}
+            log.info("SteamGridDB request failed (%s)", type(err).__name__)
+            return {"items": [], "error": "sgdb_unavailable"}
 
         raw_list = data.get("data") if isinstance(data, dict) else None
         if not isinstance(raw_list, list):
-            return {"items": [], "error": "SteamGridDB malformed response"}
+            return {"items": [], "error": "sgdb_unavailable"}
         raw_items = [
             x for x in raw_list
             if isinstance(x, dict) and x.get("url") and x.get("thumb") and x.get("mime") != "video/webm"
@@ -935,7 +947,7 @@ class PublicCustomization:
         try:
             sgdb_dir.mkdir(parents=True, exist_ok=True)
         except OSError:
-            return {"items": [], "error": "Cache unavailable"}
+            return {"items": [], "error": "sgdb_unavailable"}
 
         def fetch_thumb(item: dict) -> dict | None:
             if self._is_closed():
@@ -1026,7 +1038,7 @@ class PublicCustomization:
             for fut in futures:
                 if not fut.done():
                     fut.cancel()
-        return {"items": out_items, "error": None if out_items else "Картинок нет"}
+        return {"items": out_items, "error": None if out_items else "sgdb_unavailable" if raw_items else "nothing_found"}
 
     def sgdb_image(self, image_id: int | str) -> dict:
         iid = _strict_image_id(image_id)

@@ -576,6 +576,38 @@ if (E.I18N.uk.resume_note_label !== 'Моя нотатка') throw new Error('UK
   if (apRow.length !== 1 || apInWrap.length !== 1 || apInput.length !== 1) {
     throw new Error(`ArtPicker setup_required structure mismatch: row=${apRow.length} wrap=${apInWrap.length} input=${apInput.length}`);
   }
+  if (textOf(apTree).includes('sgdb_key') || findAll(apTree, n => n.props?.role === 'alert').length) {
+    throw new Error('A missing key is not an error, the row for it is enough');
+  }
+  unmountHooks();
+
+  // A key SteamGridDB does not accept: said in words, and the row to replace it is right there.
+  // Anything the program says for itself (an HTTP status, an exception) never reaches the player.
+  for (const [answer, words, keyRow] of [
+    [{ items: [], error: 'sgdb_key_rejected', setup_required: true }, 'pc_key_rejected', 1],
+    [{ items: [], error: 'nothing_found' }, 'pc_empty', 0],
+    [{ items: [], error: 'sgdb_unavailable' }, 'pc_try_again', 0],
+    [{ items: [], error: 'RuntimeError: SteamGridDB HTTP 500' }, 'error', 0]]) {
+    rpcHandler = method => method === 'sgdb_list' ? answer : {};
+    resetHooks();
+    renderTree(E.ArtPicker, { appid: 413150, name: 'Stardew Valley', closeModal() {} });
+    await flush();
+    const tree = renderTree(E.ArtPicker, { appid: 413150, name: 'Stardew Valley', closeModal() {} });
+    const said = findAll(tree, n => n.props?.role === 'alert').map(textOf).join('');
+    if (said !== (E.I18N.en[words] || E.PC_SETTINGS_TEXT.en[words])) throw new Error(`ArtPicker for ${answer.error} says: ${said}`);
+    if (findAll(tree, n => n.props?.className === 'gh-art-key-row').length !== keyRow) throw new Error('key row for ' + answer.error);
+    unmountHooks();
+  }
+  rpcHandler = method => { if (method === 'sgdb_set_key') throw new Error('ValueError: request failed'); return { setup_required: true, items: [], error: 'sgdb_key_missing' }; };
+  resetHooks();
+  renderTree(E.ArtPicker, { appid: 413150, name: 'Stardew Valley', closeModal() {} });
+  await flush();
+  const badKeyTree = renderTree(E.ArtPicker, { appid: 413150, name: 'Stardew Valley', closeModal() {} });
+  findAll(badKeyTree, n => n.props?.className === 'gh-art-reset' && textOf(n) === E.I18N.en.pc_key_save)[0].props.onClick();
+  await flush();
+  if (!textOf(renderTree(E.ArtPicker, { appid: 413150, name: 'Stardew Valley', closeModal() {} })).includes(E.I18N.en.pc_key_rejected)) {
+    throw new Error('A key that cannot be saved must not fail silently');
+  }
   unmountHooks();
 
   // 10. VERIFY-R10 #5 & VERIFY-R11 #5: NonSteamAndCommunityControls preserves reader_appid on Save link,

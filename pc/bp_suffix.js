@@ -103,7 +103,7 @@ function ensureGlobalStyle() {
     const css = pcGlobalCss() + viteHomeCss(d);
     if (st.textContent !== css) st.textContent = css;
     __ghGlobalStyle = st;
-  } catch (e) { log("стиль", e); }
+  } catch (e) { log("page style", e); }
 }
 
 

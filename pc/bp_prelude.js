@@ -93,10 +93,10 @@ const __ghPending = new Map();
 const __ghGeneration = window.crypto?.randomUUID?.() || (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2));
 let __ghSeq = 0;
 const call = (method, ...args) => new Promise((resolve, reject) => {
-  if (typeof window.__ghBridge !== "function") return reject(new Error("служба Continue? не подключена"));
+  if (typeof window.__ghBridge !== "function") return reject(new Error("the service of Continue? is not connected"));
   const id = ++__ghSeq;
   __ghPending.set(id, { resolve, reject });
-  setTimeout(() => { if (__ghPending.delete(id)) reject(new Error("таймаут " + method)); }, 60000);
+  setTimeout(() => { if (__ghPending.delete(id)) reject(new Error("no answer in time: " + method)); }, 60000);
   window.__ghBridge(JSON.stringify({ id, generation: __ghGeneration, method, args }));
 });
 const routerHook = null;  // on the PC the page of a game is replaced through SP_JSX (bp_suffix.js), not through Decky's router
