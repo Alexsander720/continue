@@ -146,7 +146,7 @@ const I18N = {
     "source_recording": "Записи моей игры",
     "youtube_optin": "Искать видео на YouTube",
     "youtube_desc": "Скачивает программу yt-dlp. Надёжнее работает после настройки музыки: она добавляет недостающие инструменты.",
-    "recording_optin": "Использовать Steam Background Recording",
+    "recording_optin": "Брать видео из фоновой записи Steam",
     "recording_desc": "Записи обрабатываются только на зарядке и никогда во время игры.",
     "disk_limit": "Место для фонов",
     "clear_cache": "Очистить кеш фонов",
@@ -408,7 +408,7 @@ const I18N = {
     "source_recording": "Записи моєї гри",
     "youtube_optin": "Шукати відео на YouTube",
     "youtube_desc": "Завантажує програму yt-dlp. Надійніше працює після налаштування музики: воно додає потрібні інструменти.",
-    "recording_optin": "Використовувати Steam Background Recording",
+    "recording_optin": "Брати відео з фонового запису Steam",
     "recording_desc": "Записи обробляються лише на зарядці й ніколи під час гри.",
     "disk_limit": "Місце для тла",
     "clear_cache": "Очистити кеш тла",
@@ -1004,13 +1004,13 @@ Object.assign(I18N["zh-cn"], {
   consent_youtube: "Continue? 会下载 yt-dlp 程序并核对校验和，然后在 YouTube 上查找你打开的游戏的预告片。可在同一菜单中关闭。",
 });
 // Universal card + resume notes i18n
-Object.assign(I18N.ru, { resume_note_label: "Моя заметка", resume_note_placeholder: "На чём остановился…", resume_note_add: "Добавить заметку", resume_note_edit: "Изменить", resume_note_save: "Сохранить", resume_note_clear: "Удалить", controls_label: "Управление / подсказки", controls_placeholder: "LT/RT — прицел/выстрел…", universal_playtime: "Наиграно", universal_facts_toggle: "Данные Steam", universal_screenshot_label: "Скриншоты Steam" });
-Object.assign(I18N.en, { resume_note_label: "My note", resume_note_placeholder: "Where I left off…", resume_note_add: "Add note", resume_note_edit: "Edit", resume_note_save: "Save", resume_note_clear: "Clear", controls_label: "Controls / keybinds", controls_placeholder: "LT/RT — aim/fire…", universal_playtime: "Playtime", universal_facts_toggle: "Data from Steam", universal_screenshot_label: "Steam screenshots" });
-Object.assign(I18N.uk, { resume_note_label: "Моя нотатка", resume_note_placeholder: "На чому зупинився…", resume_note_add: "Додати нотатку", resume_note_edit: "Змінити", resume_note_save: "Зберегти", resume_note_clear: "Видалити", controls_label: "Керування / підказки", controls_placeholder: "LT/RT — приціл/постріл…", universal_playtime: "Зіграно", universal_facts_toggle: "Дані Steam", universal_screenshot_label: "Знімки екрана Steam" });
-Object.assign(I18N.de, { resume_note_label: "Meine Notiz", resume_note_placeholder: "Wo ich aufgehört habe…", resume_note_add: "Notiz hinzufügen", resume_note_edit: "Bearbeiten", resume_note_save: "Speichern", resume_note_clear: "Löschen", controls_label: "Steuerung / Tasten", controls_placeholder: "LT/RT — Zielen/Schießen…", universal_playtime: "Spielzeit", universal_facts_toggle: "Daten aus Steam", universal_screenshot_label: "Steam-Screenshots" });
-Object.assign(I18N.es, { resume_note_label: "Mi nota", resume_note_placeholder: "Donde lo dejé…", resume_note_add: "Añadir nota", resume_note_edit: "Editar", resume_note_save: "Guardar", resume_note_clear: "Borrar", controls_label: "Controles / teclas", controls_placeholder: "LT/RT — apuntar/disparar…", universal_playtime: "Tiempo jugado", universal_facts_toggle: "Datos de Steam", universal_screenshot_label: "Capturas de Steam" });
-Object.assign(I18N["pt-br"], { resume_note_label: "Minha nota", resume_note_placeholder: "Onde eu parei…", resume_note_add: "Adicionar nota", resume_note_edit: "Editar", resume_note_save: "Salvar", resume_note_clear: "Limpar", controls_label: "Controles / teclas", controls_placeholder: "LT/RT — mirar/atirar…", universal_playtime: "Tempo jogado", universal_facts_toggle: "Dados do Steam", universal_screenshot_label: "Capturas do Steam" });
-Object.assign(I18N["zh-cn"], { resume_note_label: "我的备注", resume_note_placeholder: "上次停在哪里…", resume_note_add: "添加备注", resume_note_edit: "编辑", resume_note_save: "保存", resume_note_clear: "清除", controls_label: "操控 / 按键", controls_placeholder: "LT/RT — 瞄准/射击…", universal_playtime: "游玩时长", universal_facts_toggle: "Steam 数据", universal_screenshot_label: "Steam 截图" });
+Object.assign(I18N.ru, { resume_note_label: "Моя заметка", resume_note_placeholder: "На чём остановился…", resume_note_add: "Добавить заметку", resume_note_edit: "Изменить", resume_note_save: "Сохранить", resume_note_clear: "Удалить", controls_label: "Управление / подсказки", controls_placeholder: "LT/RT — прицел/выстрел…", universal_playtime: "Наиграно", universal_facts_toggle: "Данные Steam", universal_facts_desc: "Последнее и следующее достижение, последний скриншот, кнопки контроллера и время в игре.", universal_screenshot_label: "Скриншоты Steam" });
+Object.assign(I18N.en, { resume_note_label: "My note", resume_note_placeholder: "Where I left off…", resume_note_add: "Add note", resume_note_edit: "Edit", resume_note_save: "Save", resume_note_clear: "Clear", controls_label: "Controls / keybinds", controls_placeholder: "LT/RT — aim/fire…", universal_playtime: "Playtime", universal_facts_toggle: "Data from Steam", universal_facts_desc: "The latest and the next achievement, the last screenshot, controls and playtime.", universal_screenshot_label: "Steam screenshots" });
+Object.assign(I18N.uk, { resume_note_label: "Моя нотатка", resume_note_placeholder: "На чому зупинився…", resume_note_add: "Додати нотатку", resume_note_edit: "Змінити", resume_note_save: "Зберегти", resume_note_clear: "Видалити", controls_label: "Керування / підказки", controls_placeholder: "LT/RT — приціл/постріл…", universal_playtime: "Зіграно", universal_facts_toggle: "Дані Steam", universal_facts_desc: "Останнє й наступне досягнення, останній знімок екрана, кнопки контролера й час у грі.", universal_screenshot_label: "Знімки екрана Steam" });
+Object.assign(I18N.de, { resume_note_label: "Meine Notiz", resume_note_placeholder: "Wo ich aufgehört habe…", resume_note_add: "Notiz hinzufügen", resume_note_edit: "Bearbeiten", resume_note_save: "Speichern", resume_note_clear: "Löschen", controls_label: "Steuerung / Tasten", controls_placeholder: "LT/RT — Zielen/Schießen…", universal_playtime: "Spielzeit", universal_facts_toggle: "Daten aus Steam", universal_facts_desc: "Die letzte und die nächste Errungenschaft, der letzte Screenshot, die Steuerung und die Spielzeit.", universal_screenshot_label: "Steam-Screenshots" });
+Object.assign(I18N.es, { resume_note_label: "Mi nota", resume_note_placeholder: "Donde lo dejé…", resume_note_add: "Añadir nota", resume_note_edit: "Editar", resume_note_save: "Guardar", resume_note_clear: "Borrar", controls_label: "Controles / teclas", controls_placeholder: "LT/RT — apuntar/disparar…", universal_playtime: "Tiempo jugado", universal_facts_toggle: "Datos de Steam", universal_facts_desc: "El último logro y el siguiente, la última captura, los controles y el tiempo de juego.", universal_screenshot_label: "Capturas de Steam" });
+Object.assign(I18N["pt-br"], { resume_note_label: "Minha nota", resume_note_placeholder: "Onde eu parei…", resume_note_add: "Adicionar nota", resume_note_edit: "Editar", resume_note_save: "Salvar", resume_note_clear: "Limpar", controls_label: "Controles / teclas", controls_placeholder: "LT/RT — mirar/atirar…", universal_playtime: "Tempo jogado", universal_facts_toggle: "Dados do Steam", universal_facts_desc: "A última conquista e a próxima, a última captura, os controles e o tempo de jogo.", universal_screenshot_label: "Capturas do Steam" });
+Object.assign(I18N["zh-cn"], { resume_note_label: "我的备注", resume_note_placeholder: "上次停在哪里…", resume_note_add: "添加备注", resume_note_edit: "编辑", resume_note_save: "保存", resume_note_clear: "清除", controls_label: "操控 / 按键", controls_placeholder: "LT/RT — 瞄准/射击…", universal_playtime: "游玩时长", universal_facts_toggle: "Steam 数据", universal_facts_desc: "最新与下一个成就、最近截图、手柄按键和游戏时间。", universal_screenshot_label: "Steam 截图" });
 // Explicit local export and PC updates. All status output uses React text nodes.
 Object.assign(I18N.en, {resume_note_placeholder:"Where you left off, next objective, or controls (e.g. RB = parry)...",collect_save:"Collect save for game request",bundle_collecting:"Collecting local saves…",bundle_saved:"Saved {0} · {1} files. Review it, then share in GitHub Discussions #6.",bundle_no_saves:"No saves found. Save in the game once and try again.",bundle_failed:"Could not collect saves. Check output permissions and whether a bundle already exists.",install_update:"Install update",update_installing:"Downloading and verifying update…",update_failed:"Update could not be installed. Your previous installation is kept; try again.",update_restart:"Update prepared. Continue? is restarting…"});
 Object.assign(I18N.ru, {resume_note_placeholder:"Где остановился, следующая цель или управление (например, RB = парирование)...",collect_save:"Собрать сохранение для заявки на игру",bundle_collecting:"Собираем локальные сохранения…",bundle_saved:"Сохранён {0} · файлов: {1}. Проверь архив и поделись в GitHub Discussions #6.",bundle_no_saves:"Сохранения не найдены. Сохранись в игре и попробуй ещё раз.",bundle_failed:"Не удалось собрать сохранения. Проверь права на запись и нет ли уже такого архива.",install_update:"Установить обновление",update_installing:"Загружаем и проверяем обновление…",update_failed:"Не удалось установить обновление. Прежняя установка сохранена; попробуй ещё раз.",update_restart:"Обновление подготовлено. Continue? перезапускается…"});
@@ -1066,7 +1066,8 @@ function ago(ts) {
   if (days < 365) return shown(Math.round(days / 30), "months_ago");
   return shown(Math.round(days / 365), "years");
 }
-const hours = v => (Math.round(v * 10) / 10).toLocaleString({ ru: "ru-RU", en: "en-US", uk: "uk-UA", de: "de-DE", es: "es-ES", "pt-br": "pt-BR", "zh-cn": "zh-CN" }[LANGUAGE] || "en-US");
+const intlLocale = () => ({ ru: "ru-RU", en: "en-US", uk: "uk-UA", de: "de-DE", es: "es-ES", "pt-br": "pt-BR", "zh-cn": "zh-CN" }[LANGUAGE] || "en-US");
+const hours = v => (Math.round(v * 10) / 10).toLocaleString(intlLocale());
 Object.assign(I18N["en"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "TEKKEN 8 ranked card (Wavu Wank)", "tekken_wavu_id": "Tekken ID", "tekken_wavu_privacy": "Your Tekken ID is sent to the public site wank.wavu.wiki, at most every 30 minutes.", "tekken_wavu_refresh": "Refresh ranked card", "tekken_wavu_source": "Wavu Wank (ranked replays)", "tekken_wavu_stale": "Cached data; refresh unavailable", "tekken_wavu_unavailable": "Ranked replay data is unavailable"});
 Object.assign(I18N["ru"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "Рейтинговая карточка TEKKEN 8 (Wavu Wank)", "tekken_wavu_id": "Tekken ID", "tekken_wavu_privacy": "Твой Tekken ID отправляется на открытый сайт wank.wavu.wiki, не чаще раза в 30 минут.", "tekken_wavu_refresh": "Обновить рейтинговую карточку", "tekken_wavu_source": "Wavu Wank (рейтинговые повторы)", "tekken_wavu_stale": "Данные из кеша; обновление недоступно", "tekken_wavu_unavailable": "Данные рейтинговых повторов недоступны"});
 Object.assign(I18N["uk"], {"tekken_wavu_title": "TEKKEN 8 (Wavu)", "tekken_wavu_enabled": "Рейтингова картка TEKKEN 8 (Wavu Wank)", "tekken_wavu_id": "Tekken ID", "tekken_wavu_privacy": "Твій Tekken ID надсилається на відкритий сайт wank.wavu.wiki, не частіше ніж раз на 30 хвилин.", "tekken_wavu_refresh": "Оновити рейтингову картку", "tekken_wavu_source": "Wavu Wank (рейтингові повтори)", "tekken_wavu_stale": "Дані з кешу; оновлення недоступне", "tekken_wavu_unavailable": "Дані рейтингових повторів недоступні"});
@@ -1189,13 +1190,13 @@ function useLanguage() {
 async function localizedCall(...args) { await languageReady; return call(...args); }
 
 let pluginSettings = {};
-Object.assign(I18N["en"], {"group_look": "Interface", "group_backgrounds": "Live backgrounds", "group_help": "Profile and help"});
-Object.assign(I18N["ru"], {"group_look": "Интерфейс", "group_backgrounds": "Живые фоны", "group_help": "Профиль и помощь"});
-Object.assign(I18N["uk"], {"group_look": "Інтерфейс", "group_backgrounds": "Живе тло", "group_help": "Профіль і допомога"});
-Object.assign(I18N["de"], {"group_look": "Oberfläche", "group_backgrounds": "Live-Hintergründe", "group_help": "Profil und Hilfe"});
-Object.assign(I18N["es"], {"group_look": "Interfaz", "group_backgrounds": "Fondos animados", "group_help": "Perfil y ayuda"});
-Object.assign(I18N["pt-br"], {"group_look": "Interface", "group_backgrounds": "Fundos animados", "group_help": "Perfil e ajuda"});
-Object.assign(I18N["zh-cn"], {"group_look": "界面", "group_backgrounds": "动态背景", "group_help": "配置与帮助"});
+Object.assign(I18N["en"], {"close": "Close", "group_look": "Interface", "group_backgrounds": "Live backgrounds", "group_help": "Profile and help"});
+Object.assign(I18N["ru"], {"close": "Закрыть", "group_look": "Интерфейс", "group_backgrounds": "Живые фоны", "group_help": "Профиль и помощь"});
+Object.assign(I18N["uk"], {"close": "Закрити", "group_look": "Інтерфейс", "group_backgrounds": "Живе тло", "group_help": "Профіль і допомога"});
+Object.assign(I18N["de"], {"close": "Schließen", "group_look": "Oberfläche", "group_backgrounds": "Live-Hintergründe", "group_help": "Profil und Hilfe"});
+Object.assign(I18N["es"], {"close": "Cerrar", "group_look": "Interfaz", "group_backgrounds": "Fondos animados", "group_help": "Perfil y ayuda"});
+Object.assign(I18N["pt-br"], {"close": "Fechar", "group_look": "Interface", "group_backgrounds": "Fundos animados", "group_help": "Perfil e ajuda"});
+Object.assign(I18N["zh-cn"], {"close": "关闭", "group_look": "界面", "group_backgrounds": "动态背景", "group_help": "配置与帮助"});
 Object.assign(I18N["en"], {"card_layout_title": "Customize card fields", "card_layout_reset": "Reset card fields", "card_layout_show": "Show", "card_layout_up": "Move up", "card_layout_down": "Move down", "card_layout_label": "Label", "card_layout_value": "Value", "card_layout_add": "Add your own field", "card_layout_remove": "Remove", "card_layout_save": "Save", "card_layout_error": "Could not save card fields. Try again.", "card_layout_place": "Where you left off", "card_layout_objective": "Objective", "card_layout_achievements": "Achievements", "card_layout_note": "Resume note & controls", "card_layout_screenshot": "Last screenshot", "card_details": "How much to show", "card_details_desc": "Brief: three facts. Essentials: where you are and how far you got. Everything: all the save has. Any line can be switched on or off on its own.", "card_details_few": "Brief", "card_details_main": "Essentials", "card_details_all": "Everything", "card_details_game": "In this game", "card_details_same": "Same as in all games"});
 Object.assign(I18N["ru"], {"card_layout_title": "Поля на карточке", "card_layout_reset": "Сбросить поля карточки", "card_layout_show": "Показывать", "card_layout_up": "Вверх", "card_layout_down": "Вниз", "card_layout_label": "Название", "card_layout_value": "Значение", "card_layout_add": "Добавить своё поле", "card_layout_remove": "Удалить", "card_layout_save": "Сохранить", "card_layout_error": "Не удалось сохранить поля. Повтори попытку.", "card_layout_place": "Где вы остановились", "card_layout_objective": "Цель", "card_layout_achievements": "Достижения", "card_layout_note": "Заметка и управление", "card_layout_screenshot": "Последний скриншот", "card_details": "Сколько показывать", "card_details_desc": "Коротко: три показателя. Главное: где ты сейчас и сколько пройдено. Всё: всё, что есть в сохранении. Любую строку можно включить или выключить отдельно.", "card_details_few": "Коротко", "card_details_main": "Главное", "card_details_all": "Всё", "card_details_game": "В этой игре", "card_details_same": "Как во всех играх"});
 Object.assign(I18N["uk"], {"card_layout_title": "Поля на картці", "card_layout_reset": "Скинути поля картки", "card_layout_show": "Показувати", "card_layout_up": "Вгору", "card_layout_down": "Вниз", "card_layout_label": "Назва", "card_layout_value": "Значення", "card_layout_add": "Додати власне поле", "card_layout_remove": "Видалити", "card_layout_save": "Зберегти", "card_layout_error": "Не вдалося зберегти поля. Спробуй ще раз.", "card_layout_place": "Де ви зупинилися", "card_layout_objective": "Мета", "card_layout_achievements": "Досягнення", "card_layout_note": "Нотатка та керування", "card_layout_screenshot": "Останній знімок екрана", "card_details": "Скільки показувати", "card_details_desc": "Коротко: три показники. Головне: де ти зараз і скільки пройдено. Усе: усе, що є у збереженні. Будь-який рядок можна ввімкнути або вимкнути окремо.", "card_details_few": "Коротко", "card_details_main": "Головне", "card_details_all": "Усе", "card_details_game": "У цій грі", "card_details_same": "Як у всіх іграх"});
@@ -2326,12 +2327,12 @@ function TrophyModal({ appid, name, summary, onClose }) {
   const scrollInto = e => { try { (e.currentTarget || e.target)?.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (_) {} };
   const fmtDate = ts => {
     if (!ts) return "";
-    try { return new Date(ts * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); } catch (_) { return ""; }
+    try { return new Date(ts * 1000).toLocaleDateString(intlLocale(), { day: "numeric", month: "short", year: "numeric" }); } catch (_) { return ""; }
   };
   return h("div", { className: "gh-tr-overlay", onClick: onClose },
     h(FocusEl, { className: "gh-tr-box", "flow-children": "column", onCancel: onClose, onClick: e => e.stopPropagation() },
       h(FocusEl, { className: "gh-tr-close", role: "button", tabIndex: 0, focusClassName: "gh-tr-focused",
-        onActivate: onClose, onCancel: onClose, onClick: onClose, "aria-label": "Close" }, "×"),
+        onActivate: onClose, onCancel: onClose, onClick: onClose, "aria-label": t("close") }, "×"),
       h("div", { className: "gh-tr-head" },
         h("div", { className: "gh-tr-title" }, (data?.title || summary?.title || name || t("trophies_label"))),
         h("div", { className: "gh-tr-pct" }, `${shownUnlocked} / ${shownTotal} · ${pct}%`)),
@@ -2862,7 +2863,7 @@ function Sh2DossierModal({ dossier, onClose }) {
   return h("div", { className: "sh2-dos-overlay", onClick: onClose },
     h(FocusEl, { className: "sh2-dos-box", "flow-children": "column", onCancel: onClose, onClick: e => e.stopPropagation() },
       h(FocusEl, { className: "sh2-dos-close", role: "button", tabIndex: 0, focusClassName: "sh2-dos-focused",
-        onActivate: onClose, onCancel: onClose, onClick: onClose, "aria-label": "Close" }, "×"),
+        onActivate: onClose, onCancel: onClose, onClick: onClose, "aria-label": t("close") }, "×"),
       h("div", { className: "sh2-dos-title" }, t("sh2_dossier_label")),
       h(FocusEl, { className: "sh2-dos-tabs", "flow-children": "row" },
         h(FocusEl, { className: "sh2-dos-tab" + (tab === 0 ? " sh2-active" : ""), role: "tab", tabIndex: 0,
@@ -5214,7 +5215,7 @@ function QamContent() {
   const opts = [{ data: "ac", label: t("charging") }, { data: "always", label: t("always") }, { data: "off", label: t("off") }];
   const presets = ["light", "balanced", "maximum"].map(x => ({ data: x, label: t(`preset_${x}`) }));
   const sources = ["steam", "youtube", "recording"].map(x => ({ data: x, label: t(`source_${x}`) }));
-  const limits = [1, 2, 4, 8].map(x => ({ data: x, label: `${x} GB` }));
+  const limits = [1, 2, 4, 8].map(x => ({ data: x, label: x.toLocaleString(intlLocale(), { style: "unit", unit: "gigabyte" }) }));
   const musicProviders = ["auto", "theme", "continue"].map(x => ({ data: x, label: t(`music_${x}`) }));
   const youtubeConsent = async v => {
     if (v) { const r = await call("install_ytdlp", true, true).catch(() => null); if (!mounted.current) return; setNotice(r?.ok ? "" : t(r?.deferred ? "media_deferred" : "media_setup_failed"), "media");
@@ -5278,7 +5279,7 @@ function QamContent() {
           { description: t(otherTabMaster() ? "library_tabs_conflict" : "library_tabs_desc"), disabled: otherTabMaster() }),
         toggle("home_installed_first", "installed_first", !!s.home_installed_first),
         toggle("sfw_mode", "sfw_mode", s.sfw_mode === true),
-        toggle("universal_steam_facts", "universal_facts_toggle", s.universal_steam_facts !== false),
+        toggle("universal_steam_facts", "universal_facts_toggle", s.universal_steam_facts !== false, { description: t("universal_facts_desc") }),
         row(h(CommunityCatalogControls, { settings: s, update: upd })),
         IS_LINUX ? toggle("pdb_button", "pdb_page", s.pdb_button !== false, { description: t("pdb_page_desc") }) : null,
         IS_LINUX ? toggle("pdb_tiles", "pdb_tiles", s.pdb_tiles !== false, { description: t("pdb_tiles_desc") }) : null) : null,

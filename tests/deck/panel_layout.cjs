@@ -14,7 +14,7 @@ const slots=[];let cursor=0;const effects=[];
 const h=(type,props,...children)=>({type,props:props||{},children:children.flat(Infinity)});
 const DFL={PanelSection:'section',PanelSectionRow:'row',ButtonItem:'button',DialogButton:'dialogbutton',ToggleField:'toggle',DropdownItem:'dropdown',Focusable:'focusable'};
 const noop=()=>null,settings={standalone:true};
-const c={h,DFL,React:{Fragment:'fragment'},t:k=>k,useLanguage:noop,useViewing:()=>({appid:42,name:'Fixture'}),viewing:{appid:42,name:'Fixture'},IS_LINUX:true,
+const c={h,DFL,React:{Fragment:'fragment'},t:k=>k,intlLocale:()=>'ru-RU',useLanguage:noop,useViewing:()=>({appid:42,name:'Fixture'}),viewing:{appid:42,name:'Fixture'},IS_LINUX:true,
   otherTabMaster:()=>false,otherBrightnessBar:()=>false,settingsListeners:new Set(),sourceListeners:new Set(),homeLiveRefresh:noop,applyHomeLiveSetting:noop,
   useState(v){const i=cursor++;if(!(i in slots))slots[i]=v;return [slots[i],x=>slots[i]=typeof x==='function'?x(slots[i]):x];},
   useRef(v){const i=cursor++;return slots[i]??={current:v};},useEffect(fn){const i=cursor++;if(!effects[i]){effects[i]=1;fn();}},
@@ -27,6 +27,7 @@ const render=()=>{cursor=0;return c.QamContent();},tick=()=>new Promise(r=>setIm
   render();await tick();let tree=render();
   const titles=all(tree).filter(n=>n.type==='section'||n.type===c.DeckMusicSection).map(n=>n.type===c.DeckMusicSection?'music':n.props.title).filter(Boolean);
   assert.deepEqual(titles,['group_look','group_backgrounds','music','trophy_alerts_title','group_help']);
+  assert(all(tree).some(n=>n.props.rgOptions?.some(o=>/^2\sГБ$/.test(o.label))),'sizes are written the way the language writes them');
   const fold=all(tree).find(n=>n.type===c.PanelFold);assert.equal(fold.props.title,'card_layout_title');assert.equal(fold.children[0].type,c.CardLayoutEditor);
   const at=where=>all(all(tree).find(n=>n.type==='section'&&n.props.title===where)).some(n=>n.props.role==='status');
   const press=async label=>{await all(tree).find(n=>n.type==='button'&&n.children.includes(label)).props.onClick();await tick();tree=render();};
