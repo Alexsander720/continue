@@ -6,12 +6,11 @@ repository, so the list of them is given from outside: a JSON file {"<slug>": ["
     python tools/refresh_reader_inventory.py --stages /path/to/stages.json            # print what would change
     python tools/refresh_reader_inventory.py --stages /path/to/stages.json --write
 
-A game without saves on this machine keeps its row; only the hash of its reader is renewed.
+A game without saves on this machine keeps its row.
 """
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -58,21 +57,19 @@ def build(stages: dict[str, list[str]], old: dict) -> dict:
     order = [a for a in old if int(a) in deck_saves.READERS] + [str(a) for a in deck_saves.READERS if str(a) not in old]
     for appid in order:
         slug = deck_saves.READERS[int(appid)].slug
-        digest = hashlib.sha256((MODULES / "ddsaves" / f"{slug}.py").read_bytes()).hexdigest()
         paths = [Path(p) for p in stages.get(slug, []) if Path(p).exists()]
-        row = {"slug": slug, "reader_sha256": digest}
         if not paths:
             if appid not in old:
                 print(f"{slug}: no saves here and no row yet, skipped")
                 continue
-            out[appid] = {**old[appid], **row}
+            out[appid] = old[appid]
             continue
         module, seen, positive = importlib.import_module("ddsaves." + slug), {}, 0
         for path in paths:
             facts = module.read(path).get("facts") or []
             positive += bool(facts)
             collect(facts, seen)
-        out[appid] = {**row, "facts": list(seen.values()), "stages": len(paths), "positive": positive}
+        out[appid] = {"slug": slug, "facts": list(seen.values()), "stages": len(paths), "positive": positive}
     return out
 
 

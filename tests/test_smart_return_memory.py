@@ -231,7 +231,7 @@ class SmartReturnMemoryTests(unittest.TestCase):
         import public_preferences as pp
 
         words = {"ru": ("достижение", "достижения", "достижений"), "uk": ("досягнення", "досягнення", "досягнень"),
-                 "en": ("achievement", "achievements", "achievements"), "de": ("Erfolg", "Erfolge", "Erfolge"),
+                 "en": ("achievement", "achievements", "achievements"), "de": ("Errungenschaft", "Errungenschaften", "Errungenschaften"),
                  "es": ("logro", "logros", "logros"), "pt-br": ("conquista", "conquistas", "conquistas"),
                  "zh-cn": ("成就", "成就", "成就")}
         slavic = {1: 0, 2: 1, 4: 1, 5: 2, 11: 2, 12: 2, 21: 0, 22: 1, 25: 2, 111: 2}
@@ -305,15 +305,15 @@ class SmartReturnMemoryTests(unittest.TestCase):
             self.assertNotIn("достиж", ach_off["session_recap"])
             self.assertIn("Greenpath → City of Tears", ach_off["session_recap"])
 
-            # German and Simplified Chinese recap segments filter cleanly too (incl. singular +1 Erfolg / logro / conquista)
-            de_card = {"session_recap": "Letzte Sitzung: +1 Std. 20 Min. · +3 Erfolge · A → B"}
+            # German and Simplified Chinese recap segments filter cleanly too (incl. singular +1 Errungenschaft / logro / conquista)
+            de_card = {"session_recap": "Letzte Sitzung: +1 Std. 20 Min. · +3 Errungenschaften · A → B"}
             self.assertEqual(pp.filter_card(de_card, {"playtime": False, "achievements": False})["session_recap"], "Letzte Sitzung: A → B")
-            de_one = {"session_recap": "Letzte Sitzung: +1 Erfolg · A → B"}
+            de_one = {"session_recap": "Letzte Sitzung: +1 Errungenschaft · A → B"}
             self.assertEqual(pp.filter_card(de_one, {"achievements": False})["session_recap"], "Letzte Sitzung: A → B")
             with mock.patch.dict(os.environ, {"CONTINUE_LANG": "de"}):
-                self.assertIn("+1 Erfolg", sd.format_recap({"delta_ach": 1}))
-                self.assertNotIn("+1 Erfolge", sd.format_recap({"delta_ach": 1}))
-                self.assertIn("+2 Erfolge", sd.format_recap({"delta_ach": 2}))
+                self.assertIn("+1 Errungenschaft", sd.format_recap({"delta_ach": 1}))
+                self.assertNotIn("+1 Errungenschaften", sd.format_recap({"delta_ach": 1}))
+                self.assertIn("+2 Errungenschaften", sd.format_recap({"delta_ach": 2}))
             zh_card = {"session_recap": "上次游玩：+1 小时 20 分钟 · +3 成就 · A → B"}
             self.assertEqual(pp.filter_card(zh_card, {"story": False, "playtime": False})["session_recap"], "上次游玩：+3 成就")
 

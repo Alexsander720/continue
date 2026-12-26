@@ -501,7 +501,7 @@ function installDesktopPage() {
 .continue-desktop-where:before{left:3px;width:1px;background:linear-gradient(transparent,#f4d387 16% 84%,transparent);box-shadow:none}
 .continue-desktop-where:after{content:"";position:absolute;left:0;top:calc(50% - 10px);width:7px;height:20px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);background:#f9e2ad}
 .continue-desktop-title{font:400 clamp(26px,2.85cqw,43px)/1.1 "Constantia",Georgia,serif;color:#fff5df;letter-spacing:.025em}
-.continue-desktop-kicker,.continue-desktop-fact-label{font-family:"Constantia",Georgia,serif;color:#ebcf93;font-weight:600;letter-spacing:.17em}
+.continue-desktop-kicker,.continue-desktop-fact-label{color:#ebcf93;font-weight:600;letter-spacing:.17em}
 .continue-desktop-subtitle{font:italic 400 clamp(16px,1.35cqw,20px)/1.2 "Constantia",Georgia,serif;color:#f1e6d1}
 .continue-desktop-fact-value{font-family:"Constantia",Georgia,serif;font-variant-numeric:lining-nums tabular-nums;color:#fff8e9}
 .continue-desktop-fact+.continue-desktop-fact:before{width:5px;height:5px;background:#d5b77b;transform:translate(-2px,-50%) rotate(45deg)}

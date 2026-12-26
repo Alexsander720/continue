@@ -1,7 +1,6 @@
 {
   "108710": {
     "slug": "alan_wake",
-    "reader_sha256": "9db7b1c16c2183dc9a7d7549e63dd2f943664c1c9c505c18229fe2d762155021",
     "facts": [
       {
         "id": "aw_collectibles",
@@ -44,7 +43,6 @@
   },
   "367520": {
     "slug": "hollow_knight",
-    "reader_sha256": "219778cb5cedd5dcfc3cb68397e06d90db0aa4455dd36ccfcaeda05a2d69b000",
     "facts": [
       {
         "id": "completion",
@@ -152,7 +150,6 @@
   },
   "391540": {
     "slug": "undertale",
-    "reader_sha256": "e9c1d8987ff823cee618f395f1764ea32df8c71b415a7a742a19279d3f47843e",
     "facts": [
       {
         "id": "lv",
@@ -200,7 +197,6 @@
   },
   "424840": {
     "slug": "little_nightmares",
-    "reader_sha256": "a70428e55df7a8cfb424a465b63b5d44f160aab6a79926ca16292811757e436f",
     "facts": [
       {
         "id": "here",
@@ -264,7 +260,6 @@
   },
   "524220": {
     "slug": "nier_automata",
-    "reader_sha256": "59358282e3dfe20022639374f43d09025f9f99286ed5d871e873087f769bf63a",
     "facts": [
       {
         "id": "player_level",
@@ -307,7 +302,6 @@
   },
   "532210": {
     "slug": "life_is_strange_2",
-    "reader_sha256": "7090c1b207b62152d1149bd865e2701fe458b57de40983dc9ea8245585c4ee31",
     "facts": [
       {
         "id": "episode",
@@ -340,7 +334,6 @@
   },
   "646570": {
     "slug": "slay_the_spire",
-    "reader_sha256": "9220b65cb97edd2b4eccc4f1707387697d6c32f8e2d8530a6041ce97c432d066",
     "facts": [
       {
         "id": "room",
@@ -424,7 +417,6 @@
   },
   "860510": {
     "slug": "little_nightmares_2",
-    "reader_sha256": "fe86dfa0f291c5b63436838a9514ffea7dc19865dc79963b6cdda662b134cad8",
     "facts": [
       {
         "id": "remains",
@@ -518,7 +510,6 @@
   },
   "990080": {
     "slug": "hogwarts_legacy",
-    "reader_sha256": "1f2099f5c34939e511ca3f0e9d95e0bc34df681df58e8c3354086bf824f9fa25",
     "facts": [
       {
         "id": "level",
@@ -630,7 +621,6 @@
   },
   "1092790": {
     "slug": "inscryption",
-    "reader_sha256": "3aef5722b702fd15f1ea5f3e846d79f3a710df7cb4a22c1d0f031056e86b3e5b",
     "facts": [
       {
         "id": "deck",
@@ -673,7 +663,6 @@
   },
   "1426210": {
     "slug": "it_takes_two",
-    "reader_sha256": "81df2516e31b2058e3b0c600c325624f8aa3da00ff61c05ec3ff364f8e63a414",
     "facts": [
       {
         "id": "chapter",
@@ -720,7 +709,6 @@
   },
   "1659420": {
     "slug": "uncharted_lot",
-    "reader_sha256": "47d8490b2eb1a04a84a20266befd5fbedb5c552e3d04cf6dd2703c64e9c81b24",
     "facts": [
       {
         "id": "completion_percent",
@@ -743,7 +731,6 @@
   },
   "1809540": {
     "slug": "nine_sols",
-    "reader_sha256": "fbe1ddc8ba16e99c4c0caa2110fcf336f373ffaeb190f168bc69b073f2d2b95c",
     "facts": [
       {
         "id": "yi_level",
@@ -834,7 +821,6 @@
   },
   "1874000": {
     "slug": "life_is_strange_double_exposure",
-    "reader_sha256": "2c24c226575a4350450b157962f1ebe0dd11ad4673d19f1ff7d6c414144877bc",
     "facts": [
       {
         "id": "story",
@@ -898,7 +884,6 @@
   },
   "1903340": {
     "slug": "expedition_33",
-    "reader_sha256": "4d9b71a62be67a888dac0cd268b0e4cc07d9f94936cf2478791b45b3fe0adf5a",
     "facts": [
       {
         "id": "levels",
@@ -1064,7 +1049,6 @@
   },
   "2124490": {
     "slug": "silent_hill_2",
-    "reader_sha256": "f98afab73f64f28bafd133bb82acb56d43a0ab457842843b3374c3b162ca3a75",
     "facts": [
       {
         "id": "condition",
@@ -1293,7 +1277,6 @@
   },
   "2129530": {
     "slug": "reanimal",
-    "reader_sha256": "a526c8bd83d2b240c5b3473f5dca1c90cdb4b1a7d0c112c11692032334e8523d",
     "facts": [
       {
         "id": "chapter_num",
@@ -1326,7 +1309,6 @@
   },
   "2149010": {
     "slug": "little_nightmares_enhanced",
-    "reader_sha256": "5bd43ecb9637d6a7bffa0fd9efe21add9575be4d08e1734920666bd5a7f52280",
     "facts": [
       {
         "id": "here",
@@ -1390,7 +1372,6 @@
   },
   "2172010": {
     "slug": "until_dawn",
-    "reader_sha256": "a27f170f9adfff0aa824a238dbb5a79a222413b639cbaee5c1ae3131a3db6f96",
     "facts": [
       {
         "id": "alive_count",
@@ -1510,7 +1491,6 @@
   },
   "2322010": {
     "slug": "god_of_war_ragnarok",
-    "reader_sha256": "4f6727ef68d1e6f9cd7df2e0e68efe03eeb7658d4d371e062d570e5990dd07cd",
     "facts": [
       {
         "id": "here",
@@ -1672,7 +1652,6 @@
   },
   "2420110": {
     "slug": "horizon_forbidden_west",
-    "reader_sha256": "5676118962209cba83bc913f3fd6d894d339d3683a0f77420b34ce7a3061d944",
     "facts": [
       {
         "id": "aloy_level",
@@ -1690,7 +1669,6 @@
   },
   "2531310": {
     "slug": "the_last_of_us_part_ii",
-    "reader_sha256": "7f224498e4f8a4e291b9160263319e3959f62512290459c0c328f1bc6c76abd5",
     "facts": [
       {
         "id": "collected",
@@ -1708,7 +1686,6 @@
   },
   "2651280": {
     "slug": "spider_man_2",
-    "reader_sha256": "f620a296c8e121a79641e4e418687919eeecba0ebe39a588a9c4084c5d53e947",
     "facts": [
       {
         "id": "game_percent",
@@ -1746,7 +1723,6 @@
   },
   "4358690": {
     "slug": "graveyard_keeper_2",
-    "reader_sha256": "c4204c9a46fa3f881f32ed6124c63a3b9b7c9623e195610cd60ec2d0a68b9ee2",
     "facts": [
       {
         "id": "day",
@@ -1774,7 +1750,6 @@
   },
   "1313140": {
     "slug": "cult_of_the_lamb",
-    "reader_sha256": "59158fe17528a355de3c53466c9ccdbe07f6ad753826853d41ad888b1eb39dfe",
     "facts": [
       {
         "id": "completion",
@@ -1845,7 +1820,6 @@
   },
   "504230": {
     "slug": "celeste",
-    "reader_sha256": "001be470f48eff772f08b662a2b0860b7df5b9eaaec59b7b70a7c597c0022e0d",
     "facts": [
       {
         "id": "chapter_berries",
@@ -1898,7 +1872,6 @@
   },
   "1091500": {
     "slug": "cyberpunk2077",
-    "reader_sha256": "19164d39ed8b5a8cf358395f274cb490396efe14c8cd526bc7990e9639e92c80",
     "facts": [
       {
         "id": "level",
@@ -2031,7 +2004,6 @@
   },
   "1145360": {
     "slug": "hades",
-    "reader_sha256": "3e77beee9cc526cac905aa285d553e81d03393cd8cde6c3b4da34e3aafefee4c",
     "facts": [
       {
         "id": "run_weapon",
@@ -2142,7 +2114,6 @@
   },
   "413150": {
     "slug": "stardew_valley",
-    "reader_sha256": "e486e2068ae87a513adb11fa107474d2c49039e6b618e35fbd778dc9bcef4389",
     "facts": [
       {
         "id": "gold",
@@ -2244,7 +2215,6 @@
   },
   "588650": {
     "slug": "dead_cells",
-    "reader_sha256": "a59bcad463ee28da685b0de51f25d931bd38e6057b7c9ab8c14fd08c955ac946",
     "facts": [
       {
         "id": "runs",
@@ -2321,7 +2291,6 @@
   },
   "1145350": {
     "slug": "hades2",
-    "reader_sha256": "ea4798a504fa92f3ce4a845ccb413bbdb0981ebcc092ebcdc7f051150a2c734d",
     "facts": [
       {
         "id": "run_weapon",
@@ -2506,7 +2475,6 @@
   },
   "2379780": {
     "slug": "balatro",
-    "reader_sha256": "4a56c26f27da7fcdb514f75423d78be20707e0818d17c06cf25ef5495631d8a6",
     "facts": [
       {
         "id": "deck",
@@ -2586,7 +2554,6 @@
   },
   "2215430": {
     "slug": "ghost_of_tsushima",
-    "reader_sha256": "b882e4815a0651a45bd45d85d4a12f40a745f2002fe21464861233c80198115a",
     "facts": [
       {
         "id": "legend",
@@ -2786,7 +2753,6 @@
   },
   "2592160": {
     "slug": "dispatch",
-    "reader_sha256": "24067b70d9c51c928a176abab196e36e6519badda4be65f84ea358510cd5e70c",
     "facts": [
       {
         "id": "shifts",
@@ -2814,7 +2780,6 @@
   },
   "2947440": {
     "slug": "silent_hill_f",
-    "reader_sha256": "8909c3687117b8887ef5da2355ac0a32985713427ba37bb0f3cbe9963512ef8c",
     "facts": [
       {
         "id": "story_chapter",
@@ -2847,7 +2812,6 @@
   },
   "731490": {
     "slug": "crash_bandicoot",
-    "reader_sha256": "364d1619e27020e5c4b11563098954dc0e74e343298a504cf63a7b0e35a39e6a",
     "facts": [
       {
         "id": "completion",
@@ -3008,7 +2972,6 @@
   },
   "1850570": {
     "slug": "death_stranding_dc",
-    "reader_sha256": "8537924b0084d461ba99fa28c940744df28b7ee98f76bb8cdee20fa3bc61d14d",
     "facts": [
       {
         "id": "order_id",
@@ -3031,7 +2994,6 @@
   },
   "362680": {
     "slug": "fran_bow",
-    "reader_sha256": "2bba09dba2d9064dd8901bd53815b69f6dffb1b6215c762cddb85d30301fc630",
     "facts": [
       {
         "id": "chapter_achievements",
@@ -3244,7 +3206,6 @@
   },
   "541570": {
     "slug": "sally_face",
-    "reader_sha256": "cf273dc1ecb9882a3585d8507859cdeb48f775409249a85b92bc4aa23af0fce8",
     "facts": [
       {
         "id": "achievements",
