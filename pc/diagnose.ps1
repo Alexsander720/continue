@@ -87,9 +87,14 @@ function Protect-ContinueDiagnosticText {
     $out = [regex]::Replace($out, '\b(?:192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b', '<LAN_IP>')
     # Scrub MAC addresses
     $out = [regex]::Replace($out, '\b[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}\b', '<MAC>')
-    # Scrub known token prefixes and key=value secrets (never eat closing JSON quotes)
+    # Consume complete HTTP credentials before generic key/value redaction.
+    $out = [regex]::Replace($out, '(?i)(\b(?:Bearer|Basic)\s+)[A-Za-z0-9._~+/=-]+', '$1<REDACTED>')
+    # Keep quoted values quoted so a diagnostic JSON document remains valid.
     $out = [regex]::Replace($out, '\b(?:gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{20,}|\d{8,10}:[A-Za-z0-9_-]{30,})\b', '<REDACTED_TOKEN>')
-    $out = [regex]::Replace($out, '(?i)(\b(?:token|nonce|api[_-]?key|secret|password|authorization)\b\s*[:=]\s*)(?:"[^"\r\n]*"|''[^''\r\n]*''|[^\s"''`,;}\]]+)', '$1<REDACTED>')
+    $secretKey = '(?i)(\b(?:token|nonce|api[_-]?key|secret|password|authorization)\b"?\s*[:=]\s*)'
+    $out = [regex]::Replace($out, $secretKey + '"[^"\r\n]*"', '$1"<REDACTED>"')
+    $out = [regex]::Replace($out, $secretKey + '''[^''\r\n]*''', '$1''<REDACTED>''')
+    $out = [regex]::Replace($out, $secretKey + '[^\s"''`,;}\]]+', '$1<REDACTED>')
     # Scrub email addresses
     $out = [regex]::Replace($out, '\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b', '<EMAIL>')
 
@@ -104,6 +109,8 @@ function Test-ContinueRedactionClean([string]$Text, $ContextSecrets) {
     if ([regex]::IsMatch($Text, '\b(?:192\.168|10\.|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b')) { $issues.Add('lan-ip') }
     if ([regex]::IsMatch($Text, '\b[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}\b')) { $issues.Add('mac-address') }
     if ([regex]::IsMatch($Text, '\b(?:gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{20,}|\d{8,10}:[A-Za-z0-9_-]{30,})\b')) { $issues.Add('token') }
+    if ([regex]::IsMatch($Text, '(?i)\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+')) { $issues.Add('authorization') }
+    if ([regex]::IsMatch($Text, '(?i)\bauthorization\b"?\s*[:=]\s*<REDACTED>\s+[A-Za-z0-9._~+/=-]+')) { $issues.Add('authorization-tail') }
     if ([regex]::IsMatch($Text, '\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b')) { $issues.Add('email') }
     if ($ContextSecrets) {
         foreach ($field in @('username', 'computer_name')) {

@@ -48,6 +48,73 @@ def test_secret_dacl_does_not_inherit_wide_permissions(test_env):
 
 
 PNG_BYTES = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\nIDATx\x9cc\x00\x01\x00\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
+
+
+@pytest.mark.parametrize('linked_parent', ['data', 'data/sgdb'])
+def test_cache_refuses_linked_ancestors_before_writes(test_env, monkeypatch, tmp_path, linked_parent):
+    backend = test_env['backend']
+    backend.sgdb_set_key('fixture_key')
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    link = test_env['root'] / linked_parent
+    if link.exists():
+        link.rename(outside / 'original')
+    link.parent.mkdir(parents=True, exist_ok=True)
+    if os.name == 'nt':
+        result = subprocess.run(['cmd', '/c', 'mklink', '/J', str(link), str(outside)], capture_output=True)
+        assert result.returncode == 0
+    else:
+        link.symlink_to(outside, target_is_directory=True)
+    before = sorted(str(p.relative_to(outside)) for p in outside.rglob('*'))
+    item = {'id': 777, 'url': 'https://cdn2.steamgriddb.com/grid/777.png',
+            'thumb': 'https://cdn2.steamgriddb.com/thumb/777.png', 'mime': 'image/png'}
+    def network(req, **kwargs):
+        url = req.full_url
+        return MockResponse(json.dumps({'data': [item]}) if 'api/v2' in url else PNG_BYTES, url=url)
+    patch_network(monkeypatch, network)
+    assert backend.sgdb_list(400, 'Fixture', 'grid')['items'] == []
+    assert sorted(str(p.relative_to(outside)) for p in outside.rglob('*')) == before
+
+
+def test_sgdb_deadline_includes_api_and_closed_state(test_env, monkeypatch):
+    backend = test_env['backend']
+    backend.sgdb_set_key('fixture_key')
+    monkeypatch.setattr(pc_mod, 'SGDB_LIST_DEADLINE_SEC', 0.15)
+    entered = threading.Event()
+    release = threading.Event()
+    def network(req, **kwargs):
+        entered.set()
+        release.wait(2)
+        return MockResponse('{"data": []}', url=req.full_url)
+    patch_network(monkeypatch, network)
+    started = time.monotonic()
+    try:
+        backend.sgdb_list(400, 'Fixture', 'grid')
+        assert time.monotonic() - started < 0.8
+    finally:
+        release.set()
+    backend.close()
+    entered.clear()
+    result = backend.sgdb_list(400, 'Fixture', 'grid')
+    assert result['items'] == [] and not entered.is_set()
+
+
+def test_thumbnail_exclusive_temp_collision_preserves_existing_file(test_env, monkeypatch):
+    backend = test_env['backend']
+    backend.sgdb_set_key('fixture_key')
+    folder = test_env['root'] / 'data/sgdb'
+    folder.mkdir()
+    collision = folder / ('.thumb-' + 'a' * 32)
+    collision.write_bytes(b'pre-existing file')
+    monkeypatch.setattr(pc_mod.secrets, 'token_hex', lambda *a: 'a' * 32)
+    item = {'id': 999, 'url': 'https://cdn2.steamgriddb.com/grid/999.png',
+            'thumb': 'https://cdn2.steamgriddb.com/thumb/999.png', 'mime': 'image/png'}
+    def network(req, **kwargs):
+        url = req.full_url
+        return MockResponse(json.dumps({'data': [item]}) if 'api/v2' in url else PNG_BYTES, url=url)
+    patch_network(monkeypatch, network)
+    assert backend.sgdb_list(400, 'Fixture', 'grid')['items'] == []
+    assert collision.read_bytes() == b'pre-existing file'
 JPEG_BYTES = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x01\x00`\x00`\x00\x00\xff\xdb\x00C\x00\x08\x06\x06\x07\x06\x05\x08\x07\x07\x07\t\t\x08\n\x0c\x14\r\x0c\x0b\x0b\x0c\x19\x12\x13\x0f\x14\x1d\x1a\x1f\x1e\x1d\x1a\x1c\x1c $.' \",#\x1c\x1c(7),01444\x1f'9=82<.342\xff\xc0\x00\x0b\x08\x00\x01\x00\x01\x01\x01\x11\x00\xff\xc4\x00\x1f\x00\x00\x01\x05\x01\x01\x01\x01\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x01\x02\x03\x04\x05\x06\x07\x08\t\n\x0b\xff\xda\x00\x08\x01\x01\x00\x00?\x00\xbf\x00\xff\xd9"
 
 
@@ -106,6 +173,8 @@ class DummyMediaManager:
 class MockResponse:
     def __init__(self, data, code=200, headers=None, url="https://cdn2.steamgriddb.com/thumb/default.png"):
         self._data = data if isinstance(data, bytes) else data.encode("utf-8")
+        import io
+        self._stream = io.BytesIO(self._data)
         self.code = code
         self.headers = headers or {}
         self.url = url
@@ -114,9 +183,7 @@ class MockResponse:
         return self.url
 
     def read(self, limit=-1):
-        if limit == -1 or limit >= len(self._data):
-            return self._data
-        return self._data[:limit]
+        return self._stream.read(limit)
 
     def close(self):
         pass
@@ -600,7 +667,7 @@ def test_symlink_cache_guard(test_env, monkeypatch):
     if made:
         assert pc_mod._is_valid_cached_thumb(link) is False
         with pytest.raises(ValueError, match="escapes"):
-            pc_mod._sgdb_target_path(sgdb_dir, 401, ".png")
+            pc_mod._sgdb_target_path(sgdb_dir, 401, ".png", root=test_env["root"])
         assert outside.read_text(encoding="utf-8") == "secret"
         link.unlink()
     else:
@@ -611,8 +678,8 @@ def test_symlink_cache_guard(test_env, monkeypatch):
             assert pc_mod._is_valid_cached_thumb(link) is False
         link.unlink()
     with pytest.raises(ValueError):
-        pc_mod._sgdb_target_path(sgdb_dir, 401, ".exe")
-    safe = pc_mod._sgdb_target_path(sgdb_dir, 401, ".png")
+        pc_mod._sgdb_target_path(sgdb_dir, 401, ".exe", root=test_env["root"])
+    safe = pc_mod._sgdb_target_path(sgdb_dir, 401, ".png", root=test_env["root"])
     assert safe.parent == sgdb_dir and safe.name == "401.png"
 
 
@@ -1216,3 +1283,81 @@ def test_delete_theme_files_retries_and_cleans_locked_custom_track(test_env, mon
     assert json.loads((root / "themes_root" / "themes.json").read_text(encoding="utf-8")) == {"saved": True}
 
 
+
+
+
+def test_manual_music_cancels_stale_auto_and_promotes_under_shared_lock(test_env, monkeypatch):
+    backend, media = test_env['backend'], test_env['media']
+    media.music_lock = threading.RLock()
+    revision = [0]
+    release_auto = threading.Event()
+    automatic = []
+    def invalidate(appid):
+        revision[0] += 1
+        if revision[0] >= 2:
+            release_auto.set()
+    media.invalidate_theme = invalidate
+    original_download = media._download_youtube
+    original_write = pc_mod._write_json
+    def write(path, value):
+        result = original_write(path, value)
+        if (value.get('music_choices') or {}).get('400') == 'vid12345678':
+            release_auto.set()
+        return result
+    monkeypatch.setattr(pc_mod, '_write_json', write)
+    def download(*args, **kwargs):
+        stage = original_download(*args, **kwargs)
+        captured = revision[0]
+        entered = threading.Event()
+        def auto():
+            with media.music_lock:
+                entered.set()
+                assert release_auto.wait(3)
+                with backend._settings_lock:
+                    if captured == revision[0]:
+                        (media.media / '400_theme.m4a').write_bytes(b'obsolete automatic audio')
+        worker = threading.Thread(target=auto)
+        automatic.append(worker)
+        worker.start()
+        assert entered.wait(3)
+        return stage
+    monkeypatch.setattr(media, '_download_youtube', download)
+    backend._authorized_music.add('vid12345678')
+    selected = backend.music_choose(400, 'vid12345678')
+    until = time.monotonic() + 5
+    while not backend.customization_job(selected['job']).get('done') and time.monotonic() < until:
+        time.sleep(0.01)
+    assert backend.customization_job(selected['job']).get('error') is None
+    for worker in automatic:
+        worker.join(4)
+        assert not worker.is_alive()
+    assert (media.media / '400_theme.m4a').read_bytes() == b'FAKE_M4A_AUDIO_TRACK_CONTENT'
+    assert revision[0] >= 2
+
+
+def test_thumbnail_trickle_obeys_entry_deadline_and_never_promotes_late(test_env, monkeypatch):
+    import io
+    backend = test_env['backend']
+    backend.sgdb_set_key('fixture_key')
+    monkeypatch.setattr(pc_mod, 'SGDB_LIST_DEADLINE_SEC', 0.15)
+    item = {'id': 888, 'url': 'https://cdn2.steamgriddb.com/grid/888.png',
+            'thumb': 'https://cdn2.steamgriddb.com/thumb/888.png', 'mime': 'image/png'}
+    class Trickle(MockResponse):
+        def read(self, limit=-1):
+            # HTTPResponse.read(n) can wait for n bytes despite a trickling peer.
+            time.sleep(0.6)
+            return self._stream.read(limit)
+        def read1(self, limit=-1):
+            time.sleep(0.07)
+            return self._stream.read(1)
+    def network(req, **kwargs):
+        url = req.full_url
+        if 'api/v2' in url:
+            return MockResponse(json.dumps({'data': [item]}), url=url)
+        return Trickle(PNG_BYTES, url=url)
+    patch_network(monkeypatch, network)
+    started = time.monotonic()
+    assert backend.sgdb_list(400, 'Fixture', 'grid')['items'] == []
+    assert time.monotonic() - started < 0.8
+    time.sleep(0.2)
+    assert not (test_env['root'] / 'data/sgdb/888.png').exists()

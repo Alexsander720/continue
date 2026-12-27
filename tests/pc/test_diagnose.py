@@ -344,3 +344,32 @@ if __name__ == "__main__":
     runner = unittest.TextTestRunner(verbosity=2)
     result = runner.run(suite)
     raise SystemExit(0 if result.wasSuccessful() else 1)
+
+
+def test_authorization_redaction_preserves_json_and_leak_check():
+    import base64
+    quoted = str(SCRIPT).replace("'", "''")
+    credential = 'fixture' + 'Credential_123/+=.abc'
+    payload = json.dumps({'Authorization': 'Bearer ' + credential, 'token': 'arbitrary fixture value',
+                          'nested': ['Authorization: Basic ' + credential]})
+    encoded = base64.b64encode(payload.encode()).decode()
+    code = (
+        "$t=$null; $e=$null; "
+        f"$ast=[System.Management.Automation.Language.Parser]::ParseFile('{quoted}',[ref]$t,[ref]$e); "
+        "$ast.FindAll({param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and "
+        "$n.Name -in @('Protect-ContinueDiagnosticText','Test-ContinueRedactionClean')},$true) | "
+        "ForEach-Object { Invoke-Expression $_.Extent.Text }; "
+        f"$raw=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{encoded}')); "
+        "$clean=Protect-ContinueDiagnosticText $raw; "
+        "[pscustomobject]@{clean=$clean; residual=(Test-ContinueRedactionClean $raw $null); "
+        "tail=(Test-ContinueRedactionClean 'Authorization: <REDACTED> fixtureCredential' $null); "
+        "leaks=(Test-ContinueRedactionClean $clean $null)} | ConvertTo-Json -Compress -Depth 5"
+    )
+    result = _run_ps(['-Command', code])
+    assert result.returncode == 0, result.stderr
+    data = json.loads(result.stdout)
+    assert credential not in data['clean']
+    assert json.loads(data['clean'])['token'] == '<REDACTED>'
+    assert 'authorization' in data['residual']
+    assert 'authorization-tail' in data['tail']
+    assert data['leaks'] == []

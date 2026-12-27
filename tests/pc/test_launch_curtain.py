@@ -24,6 +24,32 @@ import gamehub_bp  # noqa: E402
 import launch_curtain  # noqa: E402
 
 
+def test_concurrent_curtains_cancel_every_previous_generation(monkeypatch):
+    import types
+    real_thread = threading.Thread
+    barrier = threading.Barrier(2)
+    events = []
+    class Worker:
+        def __init__(self, *, target, args, **kwargs):
+            events.append(args[-1])
+            barrier.wait(timeout=3)
+        def start(self):
+            pass
+    launch_curtain.dismiss()
+    monkeypatch.setattr(launch_curtain, 'os', types.SimpleNamespace(name='nt', environ={}))
+    monkeypatch.setattr(launch_curtain.threading, 'Thread', Worker)
+    callers = [real_thread(target=launch_curtain.start_curtain) for _ in range(2)]
+    for th in callers:
+        th.start()
+    for th in callers:
+        th.join(5)
+        assert not th.is_alive()
+    assert len(events) == 2
+    assert sum(not ev.is_set() for ev in events) == 1
+    launch_curtain.dismiss()
+    assert all(ev.is_set() for ev in events)
+
+
 def _make_bmp24(w: int = 32, h: int = 24, bgr: tuple[int, int, int] = (40, 80, 120)) -> bytes:
     stride = ((w * 3 + 3) // 4) * 4
     img_size = stride * h

@@ -1008,11 +1008,14 @@ class Backend:
                     from public_media_policy import PCMediaManager
                     from public_media_runtime import MediaRuntime
                     manager = PCMediaManager(config.data, config.plugin, allowed=self._media_work_allowed)
-                    manager.runtime = MediaRuntime(config.data, config.app / 'pc/assets/media_runtime.json', allowed=self._media_work_allowed)
+                    if is_windows():
+                        manager.runtime = MediaRuntime(config.data, config.app / 'pc/assets/media_runtime.json', allowed=self._media_work_allowed)
                     self._standalone_media = manager
                 return manager
 
             async def install_ytdlp(self, consent=False, force=False, purpose='youtube'):
+                if not is_windows():
+                    return {'ok': False, 'unsupported': True, 'platform': 'linux'}
                 if consent is not True or type(force) is not bool or purpose not in ('youtube','theme'):
                     return {'ok': False, 'consent_required': True}
                 jobs = getattr(self, '_pc_media_jobs', {})
@@ -1113,7 +1116,7 @@ class Backend:
                 manager = self._media()
                 settings = await self.get_settings()
                 result = {'bytes': manager._cache_bytes(), 'capabilities': get_media_capabilities(settings, tool_lookup=manager.tool)}
-                result['runtime'] = manager.runtime.status()
+                result['runtime'] = manager.runtime.status() if manager.runtime else {'supported': False, 'platform': 'linux'}
                 loader = manager._state()
                 result['loader'] = {key: value for key, value in (loader.get('yt_dlp') or {}).items() if key in ('version', 'checked_at')}
                 result['rollback_available'] = bool(loader.get('yt_dlp_previous'))
@@ -1565,14 +1568,18 @@ class ViteModules:
         self.ui = config.steam / 'steamui'
         self.cache = config.data / 'steam_vite_classes.json'
         self.classes = None
+        self.retry_at = 0
 
     def __call__(self, session):
         import steam_vite
         if not session.evaluate(steam_vite.PENDING_JS):
             return True
         stamp = steam_vite.read_clstamp(self.ui)
-        if self.classes is None or self.classes.get('clstamp') != stamp:
+        now = time.monotonic()
+        if (self.classes is None or self.classes.get('clstamp') != stamp
+                or (not self.classes.get('ok') and now >= self.retry_at)):
             self.classes = steam_vite.extract(self.ui, self.cache)
+            self.retry_at = now + 30
             lost = steam_vite.missing(self.classes)
             if lost:
                 log.warning('Steam build %s: class names not found: %s', stamp or 'unknown', ', '.join(lost)[:900])

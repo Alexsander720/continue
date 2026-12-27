@@ -3,13 +3,13 @@
 // Desktop window only; Big Picture filters (gamepad/VR collections) are never touched. Fully undone by dispose().
 
 if (typeof I18N !== "undefined") {
-  Object.assign(I18N["en"] ||= {}, {"drive_all": "All", "drive_tip_all": "Show games from every drive", "drive_tip": "Drive {0}", "drive_free": "{0} free of {1}", "drive_items": "{0} games"});
-  Object.assign(I18N["ru"] ||= {}, {"drive_all": "Все", "drive_tip_all": "Показать игры со всех дисков", "drive_tip": "Диск {0}", "drive_free": "свободно {0} из {1}", "drive_items": "игр: {0}"});
-  Object.assign(I18N["uk"] ||= {}, {"drive_all": "Усі", "drive_tip_all": "Показати ігри з усіх дисків", "drive_tip": "Диск {0}", "drive_free": "вільно {0} з {1}", "drive_items": "ігор: {0}"});
-  Object.assign(I18N["de"] ||= {}, {"drive_all": "Alle", "drive_tip_all": "Spiele von allen Laufwerken anzeigen", "drive_tip": "Laufwerk {0}", "drive_free": "{0} von {1} frei", "drive_items": "{0} Spiele"});
-  Object.assign(I18N["es"] ||= {}, {"drive_all": "Todos", "drive_tip_all": "Mostrar juegos de todos los discos", "drive_tip": "Disco {0}", "drive_free": "{0} libres de {1}", "drive_items": "{0} juegos"});
-  Object.assign(I18N["pt-br"] ||= {}, {"drive_all": "Todos", "drive_tip_all": "Mostrar jogos de todos os discos", "drive_tip": "Disco {0}", "drive_free": "{0} livres de {1}", "drive_items": "{0} jogos"});
-  Object.assign(I18N["zh-cn"] ||= {}, {"drive_all": "全部", "drive_tip_all": "显示所有磁盘上的游戏", "drive_tip": "磁盘 {0}", "drive_free": "可用 {0}，共 {1}", "drive_items": "{0} 个游戏"});
+  Object.assign(I18N["en"] ||= {}, {"drive_all": "All", "drive_tip_all": "Show games from every drive", "drive_tip": "Drive {0}", "drive_free": "{0} free of {1}", "drive_item": "{0} game", "drive_items": "{0} games"});
+  Object.assign(I18N["ru"] ||= {}, {"drive_all": "Все", "drive_tip_all": "Показать игры со всех дисков", "drive_tip": "Диск {0}", "drive_free": "свободно {0} из {1}", "drive_item": "игр: {0}", "drive_items": "игр: {0}"});
+  Object.assign(I18N["uk"] ||= {}, {"drive_all": "Усі", "drive_tip_all": "Показати ігри з усіх дисків", "drive_tip": "Диск {0}", "drive_free": "вільно {0} з {1}", "drive_item": "ігор: {0}", "drive_items": "ігор: {0}"});
+  Object.assign(I18N["de"] ||= {}, {"drive_all": "Alle", "drive_tip_all": "Spiele von allen Laufwerken anzeigen", "drive_tip": "Laufwerk {0}", "drive_free": "{0} von {1} frei", "drive_item": "{0} Spiel", "drive_items": "{0} Spiele"});
+  Object.assign(I18N["es"] ||= {}, {"drive_all": "Todos", "drive_tip_all": "Mostrar juegos de todos los discos", "drive_tip": "Disco {0}", "drive_free": "{0} libres de {1}", "drive_item": "{0} juego", "drive_items": "{0} juegos"});
+  Object.assign(I18N["pt-br"] ||= {}, {"drive_all": "Todos", "drive_tip_all": "Mostrar jogos de todos os discos", "drive_tip": "Disco {0}", "drive_free": "{0} livres de {1}", "drive_item": "{0} jogo", "drive_items": "{0} jogos"});
+  Object.assign(I18N["zh-cn"] ||= {}, {"drive_all": "全部", "drive_tip_all": "显示所有磁盘上的游戏", "drive_tip": "磁盘 {0}", "drive_free": "可用 {0}，共 {1}", "drive_item": "{0} 个游戏", "drive_items": "{0} 个游戏"});
 }
 
 const CONTINUE_DRIVE_CSS = `
@@ -196,13 +196,26 @@ function installDesktopDriveFilter() {
     }};
   }
 
+  let pendingSave, saving = false;
+  async function persistChoice(value) {
+    pendingSave = value;
+    if (saving) return;
+    saving = true;
+    try {
+      while (pendingSave !== undefined) {
+        const next = pendingSave; pendingSave = undefined;
+        try { await call('set_setting', 'desktop_drive', next); } catch (_) {}
+      }
+    } finally { saving = false; }
+  }
+
   function choose(drive, quiet) {
     const next = drive ? normDrive(drive) : null;
     if (next === active) return;
     active = next; saved = next || '';
     if (pluginSettings) pluginSettings.desktop_drive = saved;
     // Persist without publishing settings: a drive click must not re-render the rest of Continue?.
-    guard(() => call('set_setting', 'desktop_drive', saved)?.catch?.(() => {}));
+    persistChoice(saved);
     patch?.notify();
     if (!quiet) renderUI(); else scheduleRender();
   }
@@ -222,7 +235,7 @@ function installDesktopDriveFilter() {
     const parts = [t('drive_tip', drive) + (label ? ` (${label})` : '')];
     if (fm?.path) parts.push(fm.path);
     if (free && total) parts.push(t('drive_free', free, total));
-    parts.push(t('drive_items', count));
+    parts.push(t(count === 1 ? 'drive_item' : 'drive_items', count));
     return parts.join(' · ');
   };
   const icon = doc => {
@@ -282,8 +295,9 @@ function installDesktopDriveFilter() {
     const current = effective();
     const sig = [LANGUAGE, current || '*', ...drives.map(d => `${d}${counts[d] || 0}`)].join('|');
     if (container.dataset.sig === sig) return;
-    container.dataset.sig = sig; container.textContent = '';
     const doc = container.ownerDocument;
+    const focused = container.contains(doc.activeElement) ? doc.activeElement?.dataset.drive : undefined;
+    container.dataset.sig = sig; container.textContent = '';
     for (const drive of [null, ...drives]) {
       const btn = doc.createElement('button');
       btn.type = 'button'; btn.dataset.drive = drive || '';
@@ -295,6 +309,7 @@ function installDesktopDriveFilter() {
       btn.addEventListener('mousedown', e => e.stopPropagation());
       btn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); choose(drive); });
       container.append(btn);
+      if (focused !== undefined && btn.dataset.drive === focused) btn.focus({preventScroll:true});
     }
   };
   const removeUI = doc => guard(() => doc?.querySelectorAll(`[${UI}]`).forEach(n => n.remove()));

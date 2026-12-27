@@ -327,6 +327,7 @@ class VerifiedUpdater(PublicUpdater):
             _inspect(archive, self.app)
             nonce = uuid.uuid4().hex
             try:
+                stop()
                 result = stage_update_zip(archive, checksum, self.app, _journal=self.journal)
                 start(self.app, nonce, result['version'])
                 if not health(nonce, result['version']):

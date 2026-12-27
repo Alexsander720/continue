@@ -322,7 +322,7 @@ def _run_curtain_win32(
     preview_only: bool,
     stop_ev: threading.Event,
 ) -> None:
-    if os.name != "nt":
+    if os.name != "nt" or stop_ev.is_set():
         return
     try:
         user32, _gdi32, kernel32 = _get_win32()
@@ -407,9 +407,13 @@ def _run_curtain_win32(
             pass
 
 
+_GENERATION = 0
+
+
 def dismiss() -> None:
-    global _ACTIVE_STOP, _ACTIVE_THREAD
+    global _ACTIVE_STOP, _ACTIVE_THREAD, _GENERATION
     with _LOCK:
+        _GENERATION += 1
         if _ACTIVE_STOP is not None:
             _ACTIVE_STOP.set()
         _ACTIVE_STOP = None
@@ -433,7 +437,6 @@ def start_curtain(
     mw = max(0.8, min(14.0, float(max_wait_s)))
     st = max(0.4, min(4.0, float(settle_s)))
     fd = max(0.2, min(1.5, float(fade_s)))
-    dismiss()
     stop_ev = threading.Event()
     th = threading.Thread(
         target=_run_curtain_win32,
@@ -442,8 +445,16 @@ def start_curtain(
         daemon=True,
     )
     with _LOCK:
-        global _ACTIVE_STOP, _ACTIVE_THREAD
+        global _ACTIVE_STOP, _ACTIVE_THREAD, _GENERATION
+        _GENERATION += 1
+        generation = _GENERATION
+        if _ACTIVE_STOP is not None:
+            _ACTIVE_STOP.set()
         _ACTIVE_STOP = stop_ev
         _ACTIVE_THREAD = th
+    # A delayed start from an older generation must remain cancelled.
+    with _LOCK:
+        if generation != _GENERATION:
+            stop_ev.set()
     th.start()
     return {"ok": True, "supported": True, "started": True, "has_frame": bmp is not None}

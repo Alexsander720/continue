@@ -21,6 +21,32 @@ if str(PC_BP) not in sys.path:
 from public_media_runtime import MediaRuntime
 
 
+def test_linux_backend_never_constructs_windows_runtime_or_prefers_exe(tmp_path, monkeypatch):
+    import ast
+    import asyncio
+    import types
+    import gamehub_bp
+    sys.path.insert(0, str(PC_BP.parent / 'plugin/py_modules'))
+    import public_media_policy
+    import public_media_runtime
+    source = ast.parse((PC_BP / 'gamehub_bp.py').read_text(encoding='utf-8'))
+    plugin = next(n for n in ast.walk(source) if isinstance(n, ast.ClassDef) and n.name == 'PCPlugin')
+    methods = [n for n in plugin.body if getattr(n, 'name', '') in ('_media', 'install_ytdlp')]
+    isolated = ast.Module(body=[ast.ClassDef(name='Isolated', bases=[], keywords=[], body=methods, decorator_list=[])], type_ignores=[])
+    config = types.SimpleNamespace(data=tmp_path, app=PC_BP.parent, plugin=PC_BP.parent / 'plugin')
+    namespace = {'config': config, 'is_windows': lambda: False}
+    exec(compile(ast.fix_missing_locations(isolated), 'actual PCPlugin methods', 'exec'), namespace)
+    monkeypatch.setattr(public_media_runtime, 'MediaRuntime', lambda *a, **k: pytest.fail('Windows runtime constructed on Linux'))
+    monkeypatch.setattr(public_media_policy.shutil, 'which', lambda name: '/usr/bin/' + name)
+    instance = namespace['Isolated']()
+    instance._media_work_allowed = lambda: True
+    manager = instance._media()
+    assert manager.runtime is None
+    assert manager.tool('ffmpeg') == '/usr/bin/ffmpeg'
+    assert manager.tool('node') == '/usr/bin/node'
+    assert asyncio.run(instance.install_ytdlp(True))['unsupported'] is True
+
+
 def _make_zip_bytes(entries: dict[str, bytes | str]) -> bytes:
     """Create in-memory zip bytes with specified entries."""
     bio = io.BytesIO()

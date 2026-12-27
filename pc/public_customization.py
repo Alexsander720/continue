@@ -290,35 +290,28 @@ def _open_image_url(url: str, timeout: int = SGDB_THUMB_OPEN_TIMEOUT):
     return resp
 
 
-def _sgdb_target_path(sgdb_dir: Path, iid: int, ext: str) -> Path:
+def _safe_cache_path(root: Path, path: Path) -> Path:
+    """Validate against the original trusted root, including every ancestor."""
+    root, path = root.absolute(), path.absolute()
+    if not path.is_relative_to(root):
+        raise ValueError("Cache path escapes trusted root")
+    for part in (path, *path.parents):
+        if (part.is_symlink() or getattr(part, "is_junction", lambda: False)()
+                or (part.exists() and getattr(part.lstat(), "st_reparse_tag", 0)
+                    in (0xA0000003, 0xA000000C))):
+            raise ValueError("Linked cache ancestor refused")
+    if not path.resolve().is_relative_to(root):
+        raise ValueError("Cache path escapes trusted root")
+    return path
+
+
+def _sgdb_target_path(sgdb_dir: Path, iid: int, ext: str, *, root: Path) -> Path:
     if ext not in (".jpg", ".png"):
         raise ValueError("Invalid thumb extension")
     filename = f"{iid}{ext}"
     if not re.fullmatch(r"[1-9][0-9]{0,18}\.(jpg|png)", filename):
         raise ValueError("Invalid thumb filename")
-    candidate = sgdb_dir / filename
-    # Cache path guard: resolved path must stay inside sgdb_dir.
-    try:
-        base = sgdb_dir.resolve()
-        # Do not resolve symlink target yet if file does not exist; check parent.
-        cand_resolved = (base / filename).resolve()
-        if os.path.commonpath((str(base), str(cand_resolved))) != str(base):
-            raise ValueError("Cache path escapes sgdb dir")
-    except ValueError:
-        raise
-    except Exception:
-        raise ValueError("Invalid cache path")
-    # If an existing symlink/file points outside, reject.
-    try:
-        if candidate.is_symlink():
-            target = candidate.resolve()
-            if os.path.commonpath((str(base), str(target))) != str(base):
-                raise ValueError("Cached thumb symlink escapes cache")
-    except ValueError:
-        raise
-    except Exception:
-        pass
-    return candidate
+    return _safe_cache_path(root, sgdb_dir / filename)
 
 
 def _is_valid_cached_thumb(path: Path, max_bytes: int = MAX_THUMB_BYTES) -> bool:
@@ -549,7 +542,7 @@ class PublicCustomization:
         sfw_hidden_fn: Callable[[int], bool] | None = None,
     ):
         # No network or subprocess at import or construction
-        self.root = Path(root).resolve()
+        self.root = Path(root).absolute()
         self.media_factory = media_factory
         self.work_allowed = work_allowed
         self._sfw_hidden_fn = sfw_hidden_fn
@@ -560,10 +553,12 @@ class PublicCustomization:
         self._authorized_images: dict[int, str] = {}
         self._authorized_music: set[str] = set()
         self._music_generation: dict[int, int] = {}
+        self._music_lock = threading.RLock()
         self._jobs: dict[str, dict] = {}
         self._pending_custom_deletes: set[int] = set()
         self._closed = False
         self._job_pool = concurrent.futures.ThreadPoolExecutor(max_workers=4, thread_name_prefix="cust_job")
+        self._api_pool = concurrent.futures.ThreadPoolExecutor(max_workers=2, thread_name_prefix="cust_api")
         self._thumb_pool = concurrent.futures.ThreadPoolExecutor(max_workers=4, thread_name_prefix="cust_thumb")
 
     def call(self, method: str, args: list | tuple) -> Any:
@@ -592,6 +587,7 @@ class PublicCustomization:
                     continue
         self._job_pool.shutdown(wait=False, cancel_futures=True)
         self._thumb_pool.shutdown(wait=False, cancel_futures=True)
+        self._api_pool.shutdown(wait=False, cancel_futures=True)
 
     # ─────────────────────────────────────────────────────────────
     # Settings & Secrets Helpers (settings_lock only, never nested)
@@ -760,7 +756,7 @@ class PublicCustomization:
         finally:
             kernel32.LocalFree(sd)
 
-    def _sgdb_api_get(self, endpoint_path: str, key: str) -> dict:
+    def _sgdb_api_get(self, endpoint_path: str, key: str, *, deadline=None) -> dict:
         if not isinstance(endpoint_path, str) or not endpoint_path.startswith("/"):
             raise RuntimeError("SteamGridDB request failed: bad endpoint")
         if ".." in endpoint_path or "\\" in endpoint_path or "\x00" in endpoint_path:
@@ -785,7 +781,7 @@ class PublicCustomization:
             pass
         opener = _build_api_opener()
         try:
-            resp = opener.open(req, timeout=SGDB_API_TIMEOUT)
+            resp = opener.open(req, timeout=min(SGDB_API_TIMEOUT, self._remaining(deadline)))
         except urllib.error.HTTPError as err:
             raise SgdbHttpError(err.code) from None
         except Exception as err:
@@ -804,7 +800,7 @@ class PublicCustomization:
                 except Exception:
                     pass
                 raise RuntimeError("SteamGridDB request failed: redirect blocked")
-            data = _read_bounded(resp, MAX_JSON_BYTES)
+            data = self._read_deadline(resp, MAX_JSON_BYTES, deadline)
             try:
                 close = getattr(resp, "close", None)
                 if close:
@@ -880,7 +876,44 @@ class PublicCustomization:
                 continue
         return not verified
 
+    def _remaining(self, deadline):
+        if self._is_closed():
+            raise RuntimeError("closed")
+        left = SGDB_LIST_DEADLINE_SEC if deadline is None else deadline - time.monotonic()
+        if left <= 0:
+            raise TimeoutError("SteamGridDB deadline exceeded")
+        return left
+
+    def _read_deadline(self, resp, limit, deadline):
+        parts, size = [], 0
+        # read1 performs at most one underlying read, so trickling bytes cannot
+        # reset a large read's timeout indefinitely. Reapply the remaining budget.
+        read = getattr(resp, "read1", resp.read)
+        while True:
+            left = self._remaining(deadline)
+            sock = getattr(getattr(getattr(resp, "fp", None), "raw", None), "_sock", None)
+            if sock is not None:
+                sock.settimeout(left)
+            part = read(min(65536, limit + 1 - size)) or b""
+            self._remaining(deadline)
+            if not part:
+                return b"".join(parts)
+            size += len(part)
+            if size > limit:
+                raise ValueError("Response exceeds size limit")
+            parts.append(part)
+
     def sgdb_list(self, appid: int, name: str, kind: str) -> dict:
+        deadline = time.monotonic() + SGDB_LIST_DEADLINE_SEC
+        if self._is_closed():
+            return {"items": [], "error": "sgdb_unavailable"}
+
+        def api_get(path, key):
+            future = self._api_pool.submit(self._sgdb_api_get, path, key, deadline=deadline)
+            try:
+                return future.result(timeout=self._remaining(deadline))
+            finally:
+                future.cancel()
         # Strict AppID but return-error semantics for list.
         try:
             appid_int = _strict_appid(appid)
@@ -908,7 +941,7 @@ class PublicCustomization:
                 if not clean_name:
                     return {"items": [], "error": "nothing_found"}
                 search_path = f"/search/autocomplete/{urllib.parse.quote(clean_name)}"
-                res = self._sgdb_api_get(search_path, key)
+                res = api_get(search_path, key)
                 found = res.get("data") if isinstance(res, dict) else []
                 if not found or not isinstance(found, list):
                     return {"items": [], "error": "nothing_found"}
@@ -924,7 +957,7 @@ class PublicCustomization:
                     return {"items": [], "error": "nothing_found"}
                 game_target = f"game/{game_id_int}"
 
-            data = self._sgdb_api_get(f"/{ep}/{game_target}{q}", key)
+            data = api_get(f"/{ep}/{game_target}{q}", key)
         except SgdbHttpError as err:
             log.info("SteamGridDB answered HTTP %s", err.status)
             if err.status in (401, 403):
@@ -945,8 +978,11 @@ class PublicCustomization:
         data_dir = self.root / "data"
         sgdb_dir = data_dir / "sgdb"
         try:
+            self._remaining(deadline)
+            _safe_cache_path(self.root, sgdb_dir)
             sgdb_dir.mkdir(parents=True, exist_ok=True)
-        except OSError:
+            _safe_cache_path(self.root, sgdb_dir)
+        except (OSError, ValueError, RuntimeError, TimeoutError):
             return {"items": [], "error": "sgdb_unavailable"}
 
         def fetch_thumb(item: dict) -> dict | None:
@@ -964,19 +1000,22 @@ class PublicCustomization:
 
             ext = ".png" if item.get("mime") == "image/png" else ".jpg"
             try:
-                target_path = _sgdb_target_path(sgdb_dir, iid, ext)
+                target_path = _sgdb_target_path(sgdb_dir, iid, ext, root=self.root)
             except ValueError:
                 return None
+            _safe_cache_path(self.root, target_path)
             if target_path.exists():
-                if _is_valid_cached_thumb(target_path, MAX_THUMB_BYTES):
+                if _is_valid_cached_thumb(_safe_cache_path(self.root, target_path), MAX_THUMB_BYTES):
                     pass
                 else:
                     try:
-                        target_path.unlink()
+                        _safe_cache_path(self.root, target_path).unlink()
                     except OSError:
                         return None
                     # Fall through to re-download.
                 if target_path.exists():
+                    self._remaining(deadline)
+                    _safe_cache_path(self.root, target_path)
                     self._bounded_authorize_image(iid, raw_url)
                     rel_thumb = f"sgdb/{target_path.name}"
                     w = item.get("width")
@@ -988,23 +1027,38 @@ class PublicCustomization:
                         w, h = None, None
                     return {"id": iid, "thumb": rel_thumb, "w": w, "h": h}
             try:
-                with _open_image_url(raw_thumb, timeout=SGDB_THUMB_OPEN_TIMEOUT) as resp:
-                    content = _read_bounded(resp, MAX_THUMB_BYTES)
+                with _open_image_url(raw_thumb, timeout=min(SGDB_THUMB_OPEN_TIMEOUT, self._remaining(deadline))) as resp:
+                    content = self._read_deadline(resp, MAX_THUMB_BYTES, deadline)
                 if not (content.startswith(PNG_SIGNATURE) or content.startswith(JPEG_SIGNATURE)):
                     return None
+                temporary = sgdb_dir / (".thumb-" + secrets.token_hex(16))
+                created = False
                 try:
-                    target_path.write_bytes(content)
-                except OSError:
-                    return None
-                if not _is_valid_cached_thumb(target_path, MAX_THUMB_BYTES):
+                    self._remaining(deadline)
+                    _safe_cache_path(self.root, temporary)
+                    with temporary.open("xb") as output:
+                        created = True
+                        output.write(content)
+                    self._remaining(deadline)
+                    _safe_cache_path(self.root, temporary)
+                    _safe_cache_path(self.root, target_path)
+                    os.replace(temporary, target_path)
+                finally:
+                    # A replaced ancestor never grants cleanup authority outside root.
+                    if created:
+                        _safe_cache_path(self.root, temporary)
+                        temporary.unlink(missing_ok=True)
+                if not _is_valid_cached_thumb(_safe_cache_path(self.root, target_path), MAX_THUMB_BYTES):
                     try:
-                        target_path.unlink()
+                        _safe_cache_path(self.root, target_path).unlink()
                     except OSError:
                         pass
                     return None
             except Exception:
                 return None
 
+            self._remaining(deadline)
+            _safe_cache_path(self.root, target_path)
             self._bounded_authorize_image(iid, raw_url)
             rel_thumb = f"sgdb/{target_path.name}"
             w = item.get("width")
@@ -1017,13 +1071,12 @@ class PublicCustomization:
             return {"id": iid, "thumb": rel_thumb, "w": w, "h": h}
 
         # Bounded overall deadline within bridge 55s.
-        deadline = time.monotonic() + SGDB_LIST_DEADLINE_SEC
         futures = [self._thumb_pool.submit(fetch_thumb, it) for it in raw_items]
         out_items = []
         try:
             for fut in futures:
                 remaining = deadline - time.monotonic()
-                if remaining <= 0:
+                if remaining <= 0 or self._is_closed():
                     break
                 try:
                     res = fut.result(timeout=min(remaining, SGDB_THUMB_OPEN_TIMEOUT + 2))
@@ -1374,6 +1427,19 @@ class PublicCustomization:
                     pass
 
     def music_choose(self, appid: int, choice: str) -> dict:
+        appid = _strict_appid(appid)
+        media = self.media_factory()
+        # Cancel the auto worker before waiting for its lock; its checkpoints
+        # reject its old per-game revision rather than promoting obsolete audio.
+        invalidate = getattr(media, "invalidate_theme", None)
+        if callable(invalidate):
+            invalidate(appid)
+        if str(choice or "").strip() in ("auto", "none"):
+            with getattr(media, "music_lock", self._music_lock):
+                return self._music_choose(appid, choice)
+        return self._music_choose(appid, choice)
+
+    def _music_choose(self, appid: int, choice: str) -> dict:
         appid_int = _strict_appid(appid)
         if self._is_sfw_hidden(appid_int, strict_io=True):
             job_id = secrets.token_hex(16)
@@ -1596,7 +1662,11 @@ class PublicCustomization:
                 return
             ext = staged_path.suffix if staged_path.suffix else ".m4a"
             final_dest = staged_path.with_name(f"{appid}_theme{ext}")
-            with self._settings_lock:
+            invalidate = getattr(media, "invalidate_theme", None)
+            if callable(invalidate):
+                invalidate(appid)
+            # Match automatic downloads: music_lock always precedes settings_lock.
+            with getattr(media, "music_lock", self._music_lock), self._settings_lock:
                 with self._job_lock:
                     if generation is not None and self._music_generation.get(appid) != generation:
                         raise RuntimeError('Music choice changed')

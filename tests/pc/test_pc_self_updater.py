@@ -477,3 +477,51 @@ def test_release_assets_cdn_redirect_allowed_and_foreign_rejected():
             mod._url(bad)
         with pytest.raises(ValueError):
             redir.redirect_request(req, None, 302, 'Found', {}, bad)
+
+
+@pytest.mark.parametrize('verified', [False, True])
+@pytest.mark.parametrize('foreign', [False, True])
+def test_cold_recovery_stops_authenticated_survivor_before_restore(tmp_path, monkeypatch, verified, foreign):
+    import io
+    import public_update
+    import gamehub_bp
+    target = install(tmp_path)
+    backup = tmp_path / ('app.previous-' + 'a' * 32)
+    target.rename(backup)
+    target.mkdir()
+    (target / 'RELEASE.json').write_text(json.dumps({'channel': 'public', 'version': '0.2.0'}))
+    journal = tmp_path / 'update-journal.json'
+    journal.write_text(json.dumps({'state': 'swapped', 'stage': 'app.next-' + 'b' * 32,
+        'backup': backup.name, 'current': '0.1.0', 'next': '0.2.0', 'nonce': 'fixture-nonce'}))
+    token = 'fixture-' + 'credential' * 3
+    (tmp_path / 'service_ready.json').write_text(json.dumps({'pid': 4242, 'version': '0.2.0',
+        'media_port': 18793, 'token': token}))
+    lock = gamehub_bp.ServiceLock(tmp_path)
+    assert lock.acquire()
+    calls = []
+    class Response(io.BytesIO):
+        status = 204
+    class Opener:
+        def open(self, req, **kwargs):
+            url = req.full_url if hasattr(req, 'full_url') else req
+            calls.append(url)
+            assert backup.exists() and (target / 'RELEASE.json').exists()
+            if url.endswith('/__continue_health'):
+                return Response(json.dumps({'service': 'other' if foreign else 'ContinueBigPicture',
+                    'pid': 4242, 'version': '0.2.0'}).encode())
+            assert req.get_header('X-continue-token') == token
+            threading.Timer(0.1, lock.close).start()
+            return Response(b'')
+    monkeypatch.setattr(public_update.urllib.request, 'build_opener', lambda *a: Opener())
+    instance = updater().VerifiedUpdater(tmp_path) if verified else public_update.PublicUpdater(tmp_path)
+    try:
+        if foreign:
+            with pytest.raises(public_update.UpdateError):
+                instance.recover(start=lambda *a: None, health=lambda *a: True)
+            assert backup.exists() and journal.exists()
+        else:
+            assert instance.recover(start=lambda *a: None, health=lambda *a: True)['rolled_back']
+            assert calls[-1].endswith('/__continue_stop')
+            assert (target / 'old.txt').exists()
+    finally:
+        lock.close()

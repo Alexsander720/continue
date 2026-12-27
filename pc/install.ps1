@@ -135,24 +135,28 @@ try {
         Write-ContinueJson $context.Manifest $manifest
         $manifestWritten = $true
         Register-ContinueTask ([pscustomobject]$manifest)
-        $transaction.state = 'committed'
+        $transaction.state = 'started'
         Write-ContinueJson $transactionPath $transaction
         # Clear stale health/error records; only this start can satisfy readiness.
         Remove-ContinuePath (Join-Path $context.Root 'service_ready.json')
         Remove-ContinuePath (Join-Path $context.Root 'service-error.json')
         $startedAt = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()/1000.0
-        # The stable task runs recovery first while a journal exists, and recovery needs our lock.
-        Remove-ContinuePath $transactionPath
-        Start-ContinueTask ([pscustomobject]$manifest)
-        if (Test-Path -LiteralPath $backup) {
-            # A repair keeps the previous release until the new service has proved itself.
-            try { Wait-ContinueServiceReady ([pscustomobject]$manifest) $startedAt }
-            catch { throw "$($_.Exception.Message) The previous version was restored." }
-            Remove-ContinueOrphanBackups
+        # Start the owned entry directly: bootstrap recovery requires our lifecycle
+        # lock. Keep the journal and previous app durable until fresh health passes.
+        Start-ContinueTask ([pscustomobject]$manifest) -InstallTrial
+        try { Wait-ContinueServiceReady ([pscustomobject]$manifest) $startedAt }
+        catch {
+            if ($old) { throw "$($_.Exception.Message) The previous version was restored." }
+            throw
         }
+        $transaction.state = 'committed'
+        Write-ContinueJson $transactionPath $transaction
+        Remove-ContinuePath $transactionPath
+        Remove-ContinueOrphanBackups
         if ($recovery -and -not $recovery.startup_movie) { Remove-ContinuePath $context.Recovery }
     } catch {
         $failure = $_
+        if ($transaction.state -eq 'committed') { throw $failure }
         if ($manifestWritten) {
             try { Stop-ContinueService ([pscustomobject]$manifest); Stop-ContinueTask ([pscustomobject]$manifest); Unregister-ContinueTask ([pscustomobject]$manifest) } catch { }
         }
@@ -170,7 +174,6 @@ try {
     # Recovery/bootstrap can now acquire the lock, even if a prompt stays open.
     Exit-ContinueLifecycleLock $lifecycleLock
     $lifecycleLock = $null
-    Wait-ContinueServiceReady ([pscustomobject]$manifest) $startedAt
     Write-Host "Continue? $($release.version) is installed. It works in the background, without a window."
     Write-Host 'Steam has to restart once. After that Continue? is on game pages, in Big Picture and in the ordinary window.'
     if ($RestartSteam -or (Confirm-ContinueChoice 'Restart Steam now? Close your games first.' $false -NonInteractive:$NonInteractive)) { Restart-ContinueSteam $steam }

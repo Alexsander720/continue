@@ -118,6 +118,11 @@ def test_install_waits_for_fresh_owned_health_before_success(layout, failure, re
     assert reason in result.stderr.lower()
     assert 'diagnose.ps1' in result.stderr
     assert 'is installed' not in result.stdout
+    assert not (layout['root'] / 'app').exists()
+    assert not (layout['root'] / 'install.json').exists()
+    assert not (layout['root'] / 'install-transaction.json').exists()
+    assert not (layout['steam'] / '.cef-enable-remote-debugging').exists()
+    assert read_json(layout['profile'] / 'fixture_state.json')['task'] is None
 
 
 def test_install_releases_lifecycle_lock_before_restart_prompt(layout):
@@ -1051,3 +1056,59 @@ def test_retained_recovery_rejects_reparse_data_without_touching_target(layout, 
     assert result.returncode == 1
     assert "Linked" in (result.stdout + result.stderr)
     assert protected.read_bytes() == b"foreign target"
+
+
+@pytest.mark.parametrize('repair', [False, True])
+@pytest.mark.parametrize('boundary', ['registered', 'trial'])
+def test_trial_crash_keeps_journal_and_recovers_before_health(layout, repair, boundary):
+    if repair:
+        install(layout)
+        (layout['root'] / 'app/old-release.txt').write_text('previous')
+    script = layout['package'] / 'pc/install.ps1'
+    original = script.read_text(encoding='utf-8')
+    anchor = ('        Register-ContinueTask ([pscustomobject]$manifest)' if boundary == 'registered' else
+              '        $startedAt = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()/1000.0')
+    script.write_text(original.replace(anchor, anchor + '\n        [Environment]::Exit(86)'), encoding='utf-8')
+    result = run_script(layout, 'install.ps1', '-AcceptDebugPort')
+    assert result.returncode == 86, result.stderr
+    assert read_json(layout['root'] / 'install-transaction.json')['state'] == ('prepared' if boundary == 'registered' else 'started')
+    if repair:
+        assert list(layout['root'].glob('app-backup-*'))
+    result = common_snippet(layout, '$lock=Enter-ContinueLifecycleLock; try { Restore-ContinueInstallTransaction } finally { Exit-ContinueLifecycleLock $lock }')
+    assert result.returncode == 0, result.stderr
+    if repair:
+        assert (layout['root'] / 'app/old-release.txt').read_text() == 'previous'
+    else:
+        assert not (layout['root'] / 'app').exists()
+        assert not (layout['root'] / 'install.json').exists()
+        assert read_json(layout['profile'] / 'fixture_state.json')['task'] is None
+        assert not (layout['steam'] / '.cef-enable-remote-debugging').exists()
+
+
+def test_uninstall_removes_orphaned_installer_backups(layout):
+    install(layout)
+    backup = layout['root'] / ('app-backup-' + 'a' * 32)
+    backup.mkdir()
+    (backup / 'old.txt').write_text('old bytes')
+    result = run_script(layout, 'uninstall.ps1', '-KeepData')
+    assert result.returncode == 0, result.stderr
+    assert not backup.exists()
+
+
+def test_python_capture_roundtrips_cyrillic_under_ansi_defaults(layout):
+    import base64
+    expected = chr(67) + ':/fixture/Олександр/python.exe'
+    code = base64.b64encode(('print(' + repr(expected) + ')').encode()).decode()
+    exe = str(Path(sys.executable)).replace("'", "''")
+    expression = (
+        "$script:ContinueContext.Fixture=$false; "
+        "$env:PYTHONIOENCODING='cp1251'; $env:PYTHONUTF8='0'; "
+        f"$r=Invoke-ContinueCaptured '{exe}' '-X utf8 -I -S -c \"import base64; exec(base64.b64decode(''{code}''))\"'; "
+        "if ($r.Code -ne 0) { throw $r.Error }; "
+        "[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($r.Out.Trim()))"
+    )
+    result = common_snippet(layout, expression)
+    assert result.returncode == 0, result.stderr
+    assert base64.b64decode(result.stdout.strip()).decode() == expected
+    source = (PC / 'windows_common.ps1').read_text(encoding='utf-8')
+    assert "'-3 -X utf8 -I -S" in source

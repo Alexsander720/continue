@@ -416,6 +416,64 @@ class PublicUpdater:
             except subprocess.TimeoutExpired:
                 self._child.kill()
                 self._child.wait(timeout=5)
+        # A cold helper has no Popen handle. Never restore files underneath a
+        # surviving service: authenticate the root's endpoint and await its lock.
+        if self._service_idle():
+            return
+        path = self.root / 'service_ready.json'
+        if _is_link(path):
+            raise UpdateError('Unsafe service readiness record')
+        ready = _json(path)
+        port, token = ready.get('media_port'), ready.get('token')
+        if (type(port) is not int or not 1024 <= port <= 65535
+                or not isinstance(token, str) or not 16 <= len(token) <= 512):
+            raise UpdateError('Running service ownership cannot be verified; rollback preserved')
+
+        class NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *args, **kwargs):
+                return None
+
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+        base = f'http://127.0.0.1:{port}'
+        try:
+            with opener.open(base + '/__continue_health', timeout=3) as response:
+                health = json.loads(response.read(8192))
+            if (health.get('service') != 'ContinueBigPicture' or type(ready.get('pid')) is not int
+                    or health.get('pid') != ready['pid'] or health.get('version') != ready.get('version')):
+                raise UpdateError('Running service identity differs; rollback preserved')
+            request = urllib.request.Request(base + '/__continue_stop', data=b'', headers={'X-Continue-Token': token})
+            with opener.open(request, timeout=3) as response:
+                if response.status != 204:
+                    raise UpdateError('Running service refused authenticated stop')
+        except UpdateError:
+            raise
+        except Exception:
+            raise UpdateError('Cannot stop owned service; rollback preserved') from None
+        until = time.monotonic() + 15
+        while not self._service_idle():
+            if time.monotonic() >= until:
+                raise UpdateError('Service lock was not released; rollback preserved')
+            time.sleep(0.1)
+
+    def _service_idle(self):
+        path = self.root / 'service.lock'
+        if _is_link(path):
+            raise UpdateError('Unsafe service lock')
+        if not path.exists():
+            return True
+        with path.open('r+b', buffering=0) as stream:
+            try:
+                if os.name == 'nt':
+                    import msvcrt
+                    msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+                    msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+                return True
+            except OSError:
+                return False
 
     def _pythonw(self):
         manifest = _json(self.root / "install.json")

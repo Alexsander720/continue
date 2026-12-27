@@ -131,7 +131,7 @@ function Restore-ContinueInstallTransaction([switch]$FromBootstrap, [switch]$Pas
     if (-not (Test-Path -LiteralPath $path)) { return }
     if ((Get-Item -LiteralPath $path).Length -gt 65536) { throw 'Invalid install transaction.' }
     $journal = Read-ContinueJson $path
-    if ($journal.schema -ne 1 -or $journal.state -notin @('prepared','committed') -or
+    if ($journal.schema -ne 1 -or $journal.state -notin @('prepared','started','committed') -or
         $journal.stage -notmatch '^app-stage-[a-f0-9]{32}$' -or $journal.backup -notmatch '^app-backup-[a-f0-9]{32}$') { throw 'Invalid install transaction.' }
     Assert-ContinueManifest $journal.old -ProfileOnly:$ProfileOnly
     Assert-ContinueManifest $journal.next -ProfileOnly:$ProfileOnly
@@ -158,9 +158,11 @@ function Restore-ContinueInstallTransaction([switch]$FromBootstrap, [switch]$Pas
         # A prepared transaction never started its replacement service. When
         # invoked by the stable task, stopping that task would kill the very
         # recovery process holding this lock before it can restore the app.
-        if (-not $FromBootstrap) {
-            if ($journal.next -and (Test-ContinueOwnedTask $task $journal.next)) { Stop-ContinueService $journal.next; Stop-ContinueTask $journal.next }
-            elseif ($journal.old) { Stop-ContinueService $journal.old; Stop-ContinueTask $journal.old }
+        if ($journal.next -and (Test-ContinueOwnedTask $task $journal.next)) {
+            if ($journal.state -eq 'started' -or -not $FromBootstrap) { Stop-ContinueService $journal.next -DirectOnly:$FromBootstrap }
+            if (-not $FromBootstrap) { Stop-ContinueTask $journal.next }
+        } elseif ($journal.old -and -not $FromBootstrap) {
+            Stop-ContinueService $journal.old; Stop-ContinueTask $journal.old
         }
         Remove-ContinuePath $ctx.App
         Move-Item -LiteralPath $backup -Destination $ctx.App
@@ -170,20 +172,23 @@ function Restore-ContinueInstallTransaction([switch]$FromBootstrap, [switch]$Pas
         if (-not (Test-Path -LiteralPath $ctx.App)) { throw 'Previous app and backup are both missing; recovery files preserved.' }
         Write-ContinueJson $ctx.Manifest $journal.old
     } else {
-        # First install can be interrupted after task registration. Retain an
-        # already complete, owned app so the stable task can finish starting it.
+        # A trial without proven readiness rolls back even if registration finished.
         $current = Read-ContinueJson $ctx.Manifest
         Assert-ContinueManifest $current -ProfileOnly:$ProfileOnly
-        if (-not $current -or -not (Test-Path -LiteralPath (Join-Path $ctx.App 'pc\gamehub_bp.py'))) {
+        if ($journal.state -ne 'committed') {
             # Persist removal authority before clearing the sole install journal.
             if ($journal.next) {
                 Write-ContinueJson $ctx.Recovery (New-ContinueRecovery $journal.next 'retained' $null)
+                Stop-ContinueService $journal.next -DirectOnly:$FromBootstrap
+                if (-not $FromBootstrap) { Stop-ContinueTask $journal.next }
+                Unregister-ContinueTask $journal.next
                 Remove-ContinueOwnedDebugFlag $journal.next
             }
             Remove-ContinuePath $ctx.App
+            Remove-ContinuePath $ctx.Manifest
         }
     }
-    if ($journal.state -eq 'prepared' -and $journal.old -and $journal.flag_stage) {
+    if ($journal.state -ne 'committed' -and $journal.old -and $journal.flag_stage) {
         # A repair can recreate a missing flag. Its new identity must not be
         # left behind with the restored previous manifest's older receipt.
         Remove-ContinueOwnedDebugFlag $journal.next
@@ -315,6 +320,10 @@ function Invoke-ContinueCaptured([string]$Executable, [string]$Arguments, [int]$
     $info.FileName = $Executable; $info.Arguments = $Arguments
     $info.UseShellExecute = $false; $info.CreateNoWindow = $true
     $info.RedirectStandardOutput = $true; $info.RedirectStandardError = $true
+    $info.StandardOutputEncoding = New-Object Text.UTF8Encoding $false
+    $info.StandardErrorEncoding = New-Object Text.UTF8Encoding $false
+    $info.EnvironmentVariables['PYTHONIOENCODING'] = 'utf-8'
+    $info.EnvironmentVariables['PYTHONUTF8'] = '1'
     $info.EnvironmentVariables['PYTHON_MANAGER_AUTOMATIC_INSTALL'] = '0'
     $process = New-Object Diagnostics.Process
     $process.StartInfo = $info
@@ -350,7 +359,7 @@ function Test-ContinuePython([string]$Pythonw) {
         return [pscustomobject]@{ Pythonw = $Pythonw; Console = $console; Version = '3.14.8'; Owned = $false }
     }
     try {
-        $result = Invoke-ContinueCaptured $console '-I -S -c "import sys; print(''{}.{}.{}''.format(*sys.version_info[:3])); raise SystemExit(sys.version_info < (3, 10))"'
+        $result = Invoke-ContinueCaptured $console '-X utf8 -I -S -c "import sys; print(''{}.{}.{}''.format(*sys.version_info[:3])); raise SystemExit(sys.version_info < (3, 10))"'
         if ($result.Code -ne 0 -or $result.Out.Trim() -notmatch '^3\.\d+\.\d+$') { return $null }
         $owned = ([IO.Path]::GetDirectoryName($Pythonw) -eq (Join-Path $script:ContinueContext.Root 'python')) -and (Test-ContinueRuntimeOwnership)
         return [pscustomobject]@{ Pythonw = $Pythonw; Console = $console; Version = $result.Out.Trim(); Owned = $owned }
@@ -504,7 +513,7 @@ function Find-ContinuePython([string]$SourceRoot) {
     $launcher = Get-Command py.exe -ErrorAction SilentlyContinue
     if ($launcher) {
         try {
-            $probe = Invoke-ContinueCaptured $launcher.Source '-3 -I -S -c "import sys; print(sys.executable)"'
+            $probe = Invoke-ContinueCaptured $launcher.Source '-3 -X utf8 -I -S -c "import sys; print(sys.executable)"'
             if ($probe.Code -eq 0) {
                 $candidate = Test-ContinuePython (Join-Path ([IO.Path]::GetDirectoryName($probe.Out.Trim())) 'pythonw.exe')
                 if ($candidate) { return $candidate }
@@ -530,7 +539,7 @@ function Find-ContinuePython([string]$SourceRoot) {
     return (Install-ContinueEmbeddedPython $SourceRoot)
 }
 
-function Get-ContinueService($Manifest) {
+function Get-ContinueService($Manifest, [switch]$DirectOnly) {
     if (-not $Manifest) { return @() }
     if ($script:ContinueContext.Fixture) {
         if ((Get-ContinueFixtureState).service_running) { return @([pscustomobject]@{ ProcessId = 4242 }) }
@@ -540,11 +549,12 @@ function Get-ContinueService($Manifest) {
     $entry = [regex]::Escape((Join-Path $script:ContinueContext.App 'pc\gamehub_bp.py'))
     $bootstrap = [regex]::Escape((Join-Path $script:ContinueContext.Root 'bootstrap.py'))
     $pattern = '^\s*(?:"' + $exe + '"|' + $exe + ')\s+(?:"' + $entry + '"|' + $entry + '|"' + $bootstrap + '"|' + $bootstrap + ')\s+run\s*$'
+    if ($DirectOnly) { $pattern = '^\s*(?:"' + $exe + '"|' + $exe + ')\s+(?:"' + $entry + '"|' + $entry + ')\s+run\s*$' }
     return @(Get-CimInstance -ClassName Win32_Process -Filter "Name='pythonw.exe'" -ErrorAction SilentlyContinue |
         Where-Object { $_.ExecutablePath -eq $Manifest.pythonw -and $_.CommandLine -match $pattern })
 }
 
-function Stop-ContinueService($Manifest) {
+function Stop-ContinueService($Manifest, [switch]$DirectOnly) {
     if (-not $Manifest) { return }
     if ($script:ContinueContext.Fixture) {
         Add-ContinueFixtureOperation 'stop_service' @{ entry = (Join-Path $Manifest.app 'pc\gamehub_bp.py'); python = $Manifest.python_console }
@@ -552,20 +562,20 @@ function Stop-ContinueService($Manifest) {
         Write-ContinueJson $script:ContinueContext.StatePath $state
         return
     }
-    if (@(Get-ContinueService $Manifest).Count -eq 0) { return }
+    if (@(Get-ContinueService $Manifest -DirectOnly:$DirectOnly).Count -eq 0) { return }
     $command = '"' + (Join-Path $Manifest.app 'pc\gamehub_bp.py') + '" stop'
     $result = Invoke-ContinueCaptured $Manifest.python_console $command 15
     $deadline = (Get-Date).AddSeconds(15)
-    while (@(Get-ContinueService $Manifest).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
-    if (@(Get-ContinueService $Manifest).Count -gt 0) {
+    while (@(Get-ContinueService $Manifest -DirectOnly:$DirectOnly).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
+    if (@(Get-ContinueService $Manifest -DirectOnly:$DirectOnly).Count -gt 0) {
         # Network workers can outlive the graceful stop. Task ownership is
         # checked again before ending exactly this installation's task tree.
         Write-Host 'Continue network work is still closing; stopping its owned task.'
-        Stop-ContinueTask $Manifest
+        if (-not $DirectOnly) { Stop-ContinueTask $Manifest }
         $deadline = (Get-Date).AddSeconds(5)
-        while (@(Get-ContinueService $Manifest).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
+        while (@(Get-ContinueService $Manifest -DirectOnly:$DirectOnly).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
     }
-    if (@(Get-ContinueService $Manifest).Count -gt 0) { throw 'Continue is still running. Installation was left unchanged.' }
+    if (@(Get-ContinueService $Manifest -DirectOnly:$DirectOnly).Count -gt 0) { throw 'Continue is still running. Installation was left unchanged.' }
 }
 
 function Stop-ContinueTask($Manifest) {
@@ -602,7 +612,7 @@ function Register-ContinueTask($Manifest) {
     Register-ScheduledTask -TaskName $script:ContinueContext.TaskName -TaskPath '\' -Action $action -Trigger @($logon, $repeat) -Settings $settings -Principal $principal -Description 'Continue for Steam Big Picture, installed in this user profile.' -Force | Out-Null
 }
 
-function Start-ContinueTask($Manifest) {
+function Start-ContinueTask($Manifest, [switch]$InstallTrial) {
     if (-not (Test-ContinueOwnedTask (Get-ContinueTask) $Manifest)) { throw 'ContinueBigPicture does not match this installation.' }
     if ($script:ContinueContext.Fixture) {
         $state = Get-ContinueFixtureState
@@ -618,7 +628,12 @@ function Start-ContinueTask($Manifest) {
         Add-ContinueFixtureOperation 'start_service' @{ task_name = $script:ContinueContext.TaskName }
         return
     }
-    Start-ScheduledTask -TaskName $script:ContinueContext.TaskName -TaskPath '\'
+    if ($InstallTrial) {
+        $entry = Join-Path $Manifest.app 'pc\gamehub_bp.py'
+        Start-Process -FilePath $Manifest.pythonw -ArgumentList ('"' + $entry + '" run') -WorkingDirectory $Manifest.root -WindowStyle Hidden | Out-Null
+    } else {
+        Start-ScheduledTask -TaskName $script:ContinueContext.TaskName -TaskPath '\'
+    }
 }
 
 function Unregister-ContinueTask($Manifest) {
@@ -635,6 +650,7 @@ function Unregister-ContinueTask($Manifest) {
 }
 
 function Remove-ContinueUpdateArtifacts($Manifest) {
+    Remove-ContinueOrphanBackups
     foreach ($folder in @(Get-ChildItem -LiteralPath $script:ContinueContext.Root -Directory -Force)) {
         $kind = if ($folder.Name -eq 'app.prev') { 'backup' } elseif ($folder.Name -match '^self-update-[a-z0-9_-]+$') { 'helper' } else { $null }
         if (-not $kind) { continue }

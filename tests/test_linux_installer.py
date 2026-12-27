@@ -39,7 +39,7 @@ class LinuxInstallerTests(unittest.TestCase):
         self.assertNotIn(b'\r', raw)
         text = raw.decode()
         for word in ('set -euo pipefail', '--port', '--no-systemd', '--dry-run',
-                     'install)', 'status)', 'uninstall)', 'continue-bp.service',
+                     "if action == 'status':", "if action == 'uninstall':", 'continue-bp.service',
                      'steam -cef-enable-debugging'):
             self.assertIn(word, text)
         self.assertNotIn('sudo ', text)
@@ -51,52 +51,10 @@ class LinuxInstallerTests(unittest.TestCase):
 
     def test_embedded_installer_python_is_valid(self):
         import ast
-        blocks = re.findall(r"python3 - <<'PY'\n(.*?)\nPY", SCRIPT.read_text(), re.S)
+        blocks = [m[1] for m in re.findall(r"python3 - <<'(PY(?:_LIFECYCLE)?)'\n(.*?)\n\1", SCRIPT.read_text(), re.S)]
         self.assertGreaterEqual(len(blocks), 2)
         for block in blocks:
             ast.parse(block)
-
-    def test_embedded_install_unit_uninstall_and_retained_data(self):
-        """Exercise actual installer file operations even on Windows, in a fake home."""
-        blocks = re.findall(r"python3 - <<'PY'\n(.*?)\nPY", SCRIPT.read_text(), re.S)
-        with tempfile.TemporaryDirectory() as temporary:
-            base = Path(temporary)
-            source = base / 'distribution'
-            for name, content in {'plugin/main.py': '# fixture', 'plugin/dist/index.js': '// fixture',
-                                  'pc/gamehub_bp.py': '# fixture',
-                                  'plugin/package.json': '{"version":"0.1.7"}'}.items():
-                path = source / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(content)
-            root = base / 'profile with spaces/continue-bp'
-            unit = base / 'config/systemd/user/continue-bp.service'
-            env = {**os.environ, 'CONTINUE_LINUX_SOURCE': str(source), 'CONTINUE_LINUX_ROOT': str(root),
-                   'CONTINUE_LINUX_UNIT': str(unit), 'CONTINUE_LINUX_ACTION': 'install',
-                   'CONTINUE_LINUX_PORT': '8888', 'CONTINUE_LINUX_NO_SYSTEMD': '0'}
-            def run(block, expected=0):
-                proc = subprocess.run([sys.executable, '-c', block], env=env, capture_output=True, text=True)
-                self.assertEqual(proc.returncode, expected, proc.stdout + proc.stderr)
-            run(blocks[0])
-            run(blocks[1])
-            self.assertEqual(json.loads((root / 'app/RELEASE.json').read_text())['platform'], 'linux')
-            self.assertIn('ExecStart="', unit.read_text())
-            self.assertIn('8888', (root / 'run.sh').read_text())
-            (root / 'data').mkdir()
-            (root / 'data/retained.json').write_text('{}')
-            env['CONTINUE_LINUX_ACTION'] = 'uninstall'
-            run(blocks[0])
-            run(blocks[1])
-            self.assertFalse((root / 'app').exists())
-            self.assertFalse(unit.exists())
-            self.assertTrue((root / 'data/retained.json').is_file())
-            self.assertTrue((root / 'install-linux.json').is_file())
-            env['CONTINUE_LINUX_ACTION'] = 'install'
-            run(blocks[0])
-            run(blocks[1])
-            # A service with the same name but different ownership must survive.
-            unit.write_text('unrelated service')
-            run(blocks[0], expected=1)
-            self.assertEqual(unit.read_text(), 'unrelated service')
 
     def test_linux_default_config_does_not_import_winreg(self):
         mod = service()
@@ -164,5 +122,170 @@ finally:
             self.assertFalse((destination / 'app').exists())
 
 
-if __name__ == '__main__':
-    unittest.main()
+
+import pytest
+
+WSL = shutil.which('wsl.exe') if os.name == 'nt' else None
+
+
+
+def linux(path):
+    text = str(Path(path).absolute()).replace('\\', '/')
+    return '/mnt/' + text[0].lower() + text[2:] if os.name == 'nt' else text
+
+
+def command(args, env=None, timeout=60):
+    values = {'PYTHONIOENCODING': 'utf-8', 'PYTHONUTF8': '1', 'PYTHONDONTWRITEBYTECODE': '1', **(env or {})}
+    if WSL:
+        args = [WSL, '--exec', '/usr/bin/env', *(k + '=' + v for k, v in values.items()), *args]
+        values = os.environ.copy()
+    else:
+        values = {**os.environ, **values}
+    return subprocess.run(args, env=values, capture_output=True, text=True, encoding='utf-8', timeout=timeout)
+
+
+SERVICE = r'''
+import fcntl, http.server, json, os, pathlib, sys, threading, time, urllib.request
+root = pathlib.Path(sys.argv[sys.argv.index('--root') + 1])
+if sys.argv[1] == 'stop':
+    try:
+        ready = json.loads((root / 'service_ready.json').read_text())
+        req = urllib.request.Request('http://127.0.0.1:%s/stop' % ready['media_port'], data=b'')
+        urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=2).close()
+    except OSError:
+        pass
+    sys.exit(0)
+if (pathlib.Path(__file__).parent / 'fail-start').exists():
+    sys.exit(7)
+(root / 'had-backup-at-start').write_text(str((root / 'app-previous').exists()))
+version = json.loads((pathlib.Path(__file__).parents[1] / 'RELEASE.json').read_text())['version']
+lock = (root / 'service.lock').open('a+b')
+fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+stopping = threading.Event()
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = json.dumps({'service': 'ContinueBigPicture', 'pid': os.getpid(), 'version': version}).encode()
+        self.send_response(200); self.end_headers(); self.wfile.write(body)
+    def do_POST(self):
+        self.send_response(204); self.end_headers(); stopping.set()
+    def log_message(self, *args):
+        pass
+server = http.server.HTTPServer(('127.0.0.1', 0), Handler)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+(root / 'service_ready.json').write_text(json.dumps({'pid': os.getpid(), 'at': time.time(),
+    'media_port': server.server_port, 'version': version}))
+stopping.wait(90)
+server.shutdown(); server.server_close()
+lock.close()
+'''
+
+
+@pytest.fixture
+def installation(tmp_path):
+    if os.name == 'nt' and not WSL:
+        pytest.skip('Linux or WSL required')
+    package = tmp_path / 'package'
+    for folder in ('pc', 'plugin/dist'):
+        (package / folder).mkdir(parents=True)
+    shutil.copyfile(ROOT / 'pc/install_linux.sh', package / 'pc/install_linux.sh')
+    (package / 'pc/gamehub_bp.py').write_text(SERVICE, encoding='utf-8')
+    (package / 'plugin/main.py').write_text('# synthetic plugin\n')
+    (package / 'plugin/dist/index.js').write_text('// synthetic frontend\n')
+    (package / 'plugin/package.json').write_text('{"version":"0.1.0"}')
+    root = tmp_path / 'data/continue-bp'
+    bindir = tmp_path / 'bin'
+    bindir.mkdir()
+    ctl = bindir / 'systemctl'
+    ctl.write_text('#!/usr/bin/python3\n' + r'''
+import os, pathlib, subprocess, sys
+root = pathlib.Path(os.environ['XDG_DATA_HOME']) / 'continue-bp'
+if 'enable' in sys.argv:
+    subprocess.Popen(['bash', str(root / 'run.sh')], stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+elif 'stop' in sys.argv or 'disable' in sys.argv:
+    subprocess.run([sys.executable, str(root / 'app/pc/gamehub_bp.py'), 'stop', '--root', str(root)], check=True)
+''', encoding='utf-8', newline='\n')
+    env = {'XDG_DATA_HOME': linux(tmp_path / 'data'), 'XDG_CONFIG_HOME': linux(tmp_path / 'config'),
+           'PATH': linux(bindir) + ':/usr/bin:/bin'}
+    result = command(['chmod', '+x', linux(ctl)])
+    assert result.returncode == 0, result.stderr
+    def invoke(*args):
+        return command(['bash', linux(package / 'pc/install_linux.sh'), *args], env)
+    yield package, root, env, invoke
+    if (root / 'app/pc/gamehub_bp.py').exists():
+        result = command(['/usr/bin/python3', linux(root / 'app/pc/gamehub_bp.py'), 'stop', '--root', linux(root)], env)
+        assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize('systemd', [False, True])
+def test_failed_start_restores_previous_app_receipt_and_running_service(installation, systemd):
+    package, root, env, invoke = installation
+    mode = [] if systemd else ['--no-systemd']
+    result = invoke('install', *mode)
+    assert result.returncode == 0, result.stdout + result.stderr
+    receipt = (root / 'install-linux.json').read_bytes()
+    (root / 'settings.json').write_text('{"language":"uk"}')
+    (root / 'app/previous.txt').write_text('old release')
+    old_pid = json.loads((root / 'service_ready.json').read_text())['pid']
+    (package / 'plugin/package.json').write_text('{"version":"0.2.0"}')
+    (package / 'pc/fail-start').touch()
+    result = invoke('install', *mode)
+    assert result.returncode != 0
+    assert (root / 'app/previous.txt').read_text() == 'old release'
+    assert (root / 'install-linux.json').read_bytes() == receipt
+    ready = json.loads((root / 'service_ready.json').read_text())
+    assert ready['version'] == '0.1.0' and ready['pid'] != old_pid
+    assert json.loads((root / 'settings.json').read_text()) == {'language': 'uk'}
+    assert not (root / 'app-previous').exists()
+
+
+def test_manual_instance_stops_before_migration_to_systemd(installation):
+    package, root, env, invoke = installation
+    first = invoke('install', '--no-systemd')
+    assert first.returncode == 0, first.stdout + first.stderr
+    old_pid = json.loads((root / 'service_ready.json').read_text())['pid']
+    (package / 'plugin/package.json').write_text('{"version":"0.2.0"}')
+    result = invoke('install')
+    assert result.returncode == 0, result.stdout + result.stderr
+    ready = json.loads((root / 'service_ready.json').read_text())
+    assert ready['version'] == '0.2.0' and ready['pid'] != old_pid
+    assert (root / 'had-backup-at-start').read_text() == 'True'
+    assert not (root / 'app-previous').exists()
+
+
+@pytest.mark.parametrize('action', ['install', 'uninstall', 'status'])
+def test_lifecycle_lock_refuses_concurrent_install_without_mutation(installation, action):
+    package, root, env, invoke = installation
+    root.parent.mkdir(parents=True)
+    code = ('import fcntl,pathlib,subprocess,sys; p=pathlib.Path(sys.argv[1]); '
+            'f=p.open("a+b"); fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB); '
+            'r=subprocess.run(["bash",sys.argv[2],sys.argv[3],"--no-systemd"],capture_output=True,text=True); '
+            'print(r.stdout+r.stderr); sys.exit(r.returncode)')
+    result = command(['/usr/bin/python3', '-c', code, linux(root.with_name(root.name + '.lifecycle.lock')),
+                      linux(package / 'pc/install_linux.sh'), action], env)
+    assert result.returncode != 0 and 'lifecycle operation' in result.stdout
+    assert not root.exists()
+
+
+def test_embedded_install_unit_uninstall_and_retained_data(installation):
+    package, root, env, invoke = installation
+    result = invoke('install', '--port', '8888')
+    assert result.returncode == 0, result.stdout + result.stderr
+    unit = Path(env['XDG_CONFIG_HOME']) / 'systemd/user/continue-bp.service'
+    if os.name == 'nt':
+        unit = package.parent / 'config/systemd/user/continue-bp.service'
+    assert 'ExecStart="' in unit.read_text()
+    assert '8888' in (root / 'run.sh').read_text()
+    assert json.loads((root / 'app/RELEASE.json').read_text())['platform'] == 'linux'
+    (root / 'data').mkdir(exist_ok=True)
+    (root / 'data/retained.json').write_text('{}')
+    result = invoke('uninstall')
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not (root / 'app').exists() and not unit.exists()
+    assert (root / 'data/retained.json').is_file()
+    assert (root / 'install-linux.json').is_file()
+    result = invoke('install')
+    assert result.returncode == 0, result.stdout + result.stderr
+    unit.write_text('unrelated service')
+    result = invoke('install')
+    assert result.returncode != 0 and unit.read_text() == 'unrelated service'

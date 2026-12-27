@@ -14,7 +14,59 @@ from test_pc_bundle_playwright_e2e import _load_gamehub, _mini_react_harness_js
 SETTINGS = {"desktop_page": True, "desktop_video": True, "desktop_drive_filter": True, "desktop_drive": "",
             "standalone": True, "preset": "balanced", "live_bg": "always"}
 LANGS = ["en", "ru", "uk", "de", "es", "pt-br", "zh-cn"]
-KEYS = ["drive_filter", "drive_filter_desc", "drive_all", "drive_tip_all", "drive_tip", "drive_free", "drive_items", "desktop_disk"]
+KEYS = ["drive_filter", "drive_filter_desc", "drive_all", "drive_tip_all", "drive_tip", "drive_free", "drive_item", "drive_items", "desktop_disk"]
+
+
+@pytest.mark.parametrize('container', ['.continue-drv-sidebar', '.continue-drv-shelf'])
+def test_keyboard_focus_survives_selection_render(browser, container):
+    page = mount(browser)
+    button = page.locator(container + ' [data-drive="E:"]')
+    button.focus()
+    page.keyboard.press('Enter')
+    assert page.evaluate('document.activeElement.dataset.drive') == 'E:'
+    assert page.locator(container).evaluate('(el) => el.contains(document.activeElement)')
+    page.close()
+
+
+def test_drive_saves_are_serial_and_latest_choice_wins(browser):
+    page = mount(browser, pre=r"""() => {
+      const original = window.__ghBridge;
+      window.__pendingSaves = []; window.__savedDrive = null;
+      window.__ghBridge = raw => {
+        const req = JSON.parse(raw);
+        if (req.method !== 'set_setting' || req.args[0] !== 'desktop_drive') return original(raw);
+        window.__pendingSaves.push(() => {
+          window.__savedDrive = req.args[1];
+          window.__ghPC.reply(req.id, true, {}, req.generation);
+        });
+      };
+    }""")
+    page.wait_for_selector('.continue-drv-sidebar [data-drive="E:"]')
+    page.evaluate('window.__continueDriveFilter.set("E:"); window.__continueDriveFilter.set("C:"); window.__continueDriveFilter.set(null)')
+    assert page.evaluate('window.__pendingSaves.length') == 1
+    page.evaluate('window.__pendingSaves.shift()()')
+    page.wait_for_function('window.__pendingSaves.length === 1')
+    page.evaluate('window.__pendingSaves.shift()()')
+    page.wait_for_timeout(50)
+    assert page.evaluate('window.__savedDrive') == ''
+    assert page.evaluate('window.__pendingSaves.length') == 0
+    page.close()
+
+
+@pytest.mark.parametrize('lang,single,plural', [('en', '1 game', '2 games'), ('de', '1 Spiel', '2 Spiele'),
+    ('es', '1 juego', '2 juegos'), ('pt-br', '1 jogo', '2 jogos'), ('ru', 'игр: 1', 'игр: 2'),
+    ('uk', 'ігор: 1', 'ігор: 2'), ('zh-cn', '1 个游戏', '2 个游戏')])
+def test_tooltip_counts_all_languages(browser, lang, single, plural):
+    page = mount(browser)
+    page.wait_for_selector('.continue-drv-sidebar [data-drive="C:"]')
+    page.evaluate('(lang) => window.__dt.language(lang)', lang)
+    title = page.locator('.continue-drv-sidebar [data-drive="C:"]').get_attribute('title')
+    assert title.endswith(single)
+    page.evaluate('window.__filters.current.search = "Beta"; window.__continueDriveFilter.set("E:")')
+    assert page.locator('.continue-drv-sidebar [data-drive="C:"]').get_attribute('title').endswith(plural.replace('2', '0'))
+    page.evaluate('window.__filters.current.search = ""; window.collectionStore.allAppsCollection.visibleApps = window.__apps.slice(0,3); window.__continueDriveFilter.set(null)')
+    assert plural in page.locator('.continue-drv-sidebar [data-drive="E:"]').get_attribute('title')
+    page.close()
 
 
 def mount(browser, settings=None, pre=None, **config):
@@ -529,3 +581,13 @@ def test_filter_stays_in_the_library_while_a_game_overlay_exists(browser):
     assert page.locator('.continue-drv-sidebar').count() == 1
     assert page.evaluate("document.querySelector('iframe').contentDocument.querySelectorAll('[data-continue-drive-ui]').length") == 0
     page.close()
+
+
+
+def test_release_requires_working_bubblewrap_before_local_ci():
+    ci = (ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8')
+    release = (ROOT / '.github/workflows/release.yml').read_text(encoding='utf-8')
+    install = ci[ci.index('      - name: Install bubblewrap'):ci.index('      - name: Install Python test dependencies')]
+    verify = ci[ci.index('      - name: Verify Linux bubblewrap'):ci.index('      - name: Check local Markdown')]
+    assert install in release and verify in release
+    assert release.index('assert t.HAVE_BWRAP') < release.index('python tools/local_ci.py')

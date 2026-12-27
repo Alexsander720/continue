@@ -166,6 +166,32 @@ def test_webpack_clients_never_read_steamui(tmp_path):
     assert prepare(session) is True and prepare.classes is None and session.calls == [steam_vite.PENDING_JS]
 
 
+def test_failed_extraction_retries_same_stamp_after_backoff(tmp_path, monkeypatch):
+    steamui(tmp_path)
+    now = [100.0]
+    monkeypatch.setattr(gamehub_bp.time, 'monotonic', lambda: now[0])
+    calls = []
+    def extract(*args):
+        calls.append(args)
+        return {'clstamp': '1', 'ok': len(calls) > 1}
+    monkeypatch.setattr(steam_vite, 'extract', extract)
+    monkeypatch.setattr(steam_vite, 'missing', lambda row: [] if row['ok'] else ['fixture'])
+    monkeypatch.setattr(steam_vite, 'boot_js', lambda row: 'boot')
+    class Session:
+        def evaluate(self, expression, **kwargs):
+            return True
+    prepare = gamehub_bp.ViteModules(FakeConfig(tmp_path))
+    prepare(Session())
+    prepare(Session())
+    assert len(calls) == 1
+    now[0] += 61
+    prepare(Session())
+    assert len(calls) == 2
+    now[0] += 61
+    prepare(Session())
+    assert len(calls) == 2
+
+
 @pytest.mark.skipif(not NODE, reason='node is required')
 @pytest.mark.parametrize('ready', [True, False])
 def test_prelude_uses_collected_modules(tmp_path, ready):
