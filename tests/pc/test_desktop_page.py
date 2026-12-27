@@ -39,6 +39,7 @@ window.__dt = {publish: publishPcSettings, text: t, i18n: I18N,
   listeners: () => [settingsListeners.size, languageListeners.size, sourceListeners.size],
   language(code) { LANGUAGE=code; languageListeners.forEach(f=>f(code)); },
   settings() { window.__PW_MOUNT__('bp', PcSettings, {initialSection:'backgrounds'}); },
+  cardSettings() { window.__PW_MOUNT__('bp', PcSettings, {initialSection:'card',page:2124490}); },
   source() { sourceListeners.forEach(f=>f(2124490)); },
   bp() { window.__PW_MOUNT__('bp', PcPage, {appid:2124490}); },
   bpMenu() { DFL.ModalRoot = p => h('div', {id:'bpMenu'}, p.children);
@@ -967,7 +968,7 @@ def test_desktop_banner_menu_switches_the_fields_of_the_save(browser):
     toggle.click()
     rows = page.evaluate(MENU_ROWS)
     assert rows[rows.index(["How much to show", "main"]):] == [["How much to show", "main"], ["Health: 100%", True], ["Items: 3 / 10", True],
-                                                              ["Hours at the campfire: 47 h", False], ["Favors", False], ["Achievements", False]]
+                                                              ["Hours at the campfire: 47 h", False], ["Favors", False]]
     # What is off is one press away, and the menu stays where it was.
     field("fact.night").check()
     shown("Health", "Items", "Hours at the campfire")
@@ -983,7 +984,7 @@ def test_desktop_banner_menu_switches_the_fields_of_the_save(browser):
     for name in ("fact.health", "fact.items", "fact.night", "fact.favors"):
         field(name).uncheck()
     shown()
-    menu.get_by_text("Reset", exact=True).click()
+    menu.locator('[data-field="reset-fields"]').click()
     shown("Health", "Items")
     page.evaluate("window.__failLayout = true")
     field("fact.items").click()
@@ -1027,7 +1028,7 @@ def test_both_quick_menus_offer_the_same_lines(browser, language, names):
     page.locator('.continue-banner-tools>button').click()
     rows = page.evaluate(MENU_ROWS)
     start = rows.index([names[0], True])
-    assert rows[start:start + 3] == [[name, True] for name in names] and rows[start + 3][1] == 'main' and rows[start + 4:start + 8] == facts
+    assert rows[start:start + 3] == [[name, True] for name in names] and rows[-5][1] == 'main' and rows[-4:] == facts
     assert not page._desktop_errors
     page.close()
 
@@ -1043,19 +1044,21 @@ def test_both_quick_menus_offer_the_same_lines(browser, language, names):
     listed = lambda: bp.evaluate("""() => [...document.querySelectorAll('#bpMenu .cb-list [role=checkbox]')].map(n =>
         [n.firstChild.textContent, n.getAttribute('aria-checked') === 'true'])""")
     chosen = lambda: menu.locator('.cb-details [aria-checked=true]').all_text_contents()
-    assert listed()[:7] == [[name, True] for name in names] + facts
+    assert listed()[:7] == facts + [[name, True] for name in names]
     assert menu.locator('.cb-details [role=radio]').evaluate_all("n => n.map(x => x.getAttribute('aria-checked') === 'true')") == [False, True, False]
     menu.get_by_text('Hours at the campfire: 47 h').click()
     bp.wait_for_function("document.querySelectorAll('.gh-factbar [data-fact]').length === 3")
     assert '47 h' in values.all_text_contents() and [facts[2][0], True] in listed()
     menu.locator('.cb-details [role=radio]').nth(2).click()
     bp.wait_for_function("document.querySelectorAll('.gh-factbar [data-fact]').length === 4")
-    assert [on for _, on in listed()[3:7]] == [True] * 4 and len(chosen()) == 1
-    # The other lines belong to Big Picture alone; "Reset" brings back both kinds.
-    menu.locator('.cb-list .cb-field').first.click()
+    assert [on for _, on in listed()[:4]] == [True] * 4 and len(chosen()) == 1
+    # View reset and saved-field reset affect separate preference layers.
+    menu.locator('[data-field="part.1"]').click()
     bp.wait_for_function("!document.querySelector('.gh-title')")
-    menu.locator('.cb-options > .cb-field').click()
-    bp.wait_for_function("document.querySelector('.gh-title') && document.querySelectorAll('.gh-factbar [data-fact]').length === 2")
+    menu.locator('[data-field="reset-view"]').click()
+    bp.wait_for_function("document.querySelector('.gh-title') && document.querySelectorAll('.gh-factbar [data-fact]').length === 4")
+    menu.locator('[data-field="reset-fields"]').click()
+    bp.wait_for_function("document.querySelectorAll('.gh-factbar [data-fact]').length === 2")
     assert bp.evaluate('window.__layout.details') is None and not bp._desktop_errors
     bp.close()
 
@@ -1074,7 +1077,8 @@ def test_banner_menu_opens_all_settings_in_the_ordinary_window(browser):
     assert page.evaluate("() => [__modal.rest.length, __modal.rest[0] === window, __modal.node.props.page]") == [1, True, 2124490]
     nav, content = page.locator(".cps-nav .cps-btn"), page.locator(".cps-content")
     assert nav.all_inner_texts() == ["Start here", "Library", "Game card", "Backgrounds", "Connections"]
-    content.get_by_text("are set in Big Picture itself").wait_for()
+    assert page.evaluate('__modal.node.props.initialSection') == 'card'
+    content.locator('[data-card-status]').wait_for()
     nav.filter(has_text="Backgrounds").focus()
     page.keyboard.press("Enter")   # the ordinary window has no gamepad navigation to press "OK" for the player
     content.get_by_text("Tidy game page").wait_for()
@@ -1084,6 +1088,100 @@ def test_banner_menu_opens_all_settings_in_the_ordinary_window(browser):
     nav.filter(has_text="Library").click()
     content.get_by_text("No card or video in adult games").wait_for()
     assert "library tabs" not in content.inner_text() and "Treat this game as adult" in content.inner_text()
+    assert not page._desktop_errors
+    page.close()
+
+
+@pytest.mark.parametrize('state,installed,expected', [
+    ('ready', True, 'ready'), ('no_save', True, 'play'), ('no_save', False, 'no_save'),
+    ('reader_error', True, 'reader_error'), ('unsupported', True, 'unsupported'),
+    ('hidden', True, 'hidden'), ('sfw_hidden', True, 'sfw'), ('sfw_pending', True, 'sfw'),
+    ('unavailable', True, 'unavailable'), ('settings_unavailable', True, 'unavailable'),
+])
+def test_per_game_settings_explains_card_without_sfw_leaks(browser, state, installed, expected):
+    card = {**FIELDS, 'progress_state': 'ready' if state in ['hidden', 'sfw_hidden', 'sfw_pending'] else state}
+    if state == 'hidden':
+        card['display'] = {'story': False, 'facts': False}
+    if state.startswith('sfw_'):
+        card = {**card, state: True, 'block': {'title': 'PRIVATE PLACE', 'sub': 'PRIVATE QUEST'},
+                'facts': [{'id': 'private', 'label': 'PRIVATE FACT', 'value': 'PRIVATE FILE'}],
+                'media': {'wall': 'PRIVATE ART'}, 'note': 'PRIVATE NOTE'}
+    page = mount(browser, card, installed=installed)
+    if state == 'sfw_pending':
+        page.evaluate("""() => {const old=window.__ghBridge;window.__ghBridge=raw=>{
+          const r=JSON.parse(raw);if(r.method==='get_card_layout')window.__ghPC.reply(r.id,false,'layout offline',r.generation);else old(raw);
+        };}""")
+    if state in ['unavailable', 'settings_unavailable']:
+        page.evaluate("""method => {
+          const old=window.__ghBridge;window.__ghBridge=raw=>{
+            const r=JSON.parse(raw);if(r.method===method)window.__ghPC.reply(r.id,false,'offline',r.generation);else old(raw);
+          };window.__restoreBridge=()=>{window.__ghBridge=old;};
+        }""", 'get_settings' if state == 'settings_unavailable' else 'get_card')
+    page.evaluate('window.__dt.cardSettings()')
+    status = page.locator(f'.cps-content [data-card-status="{expected}"]')
+    status.wait_for()
+    assert status.get_attribute('role') == 'status'
+    if expected == 'sfw':
+        assert 'PRIVATE' not in page.locator('.cps-content').inner_text()
+        assert page.locator('.cps-content img,.cps-content video').count() == 0
+        assert status.get_by_role('button').count() == 0
+    if expected in ['no_save', 'unsupported']:
+        assert 'Play and save once' not in status.inner_text()
+    if expected == 'play':
+        assert 'Play and save once' in status.inner_text()
+    if expected in ['reader_error', 'unavailable']:
+        if state in ['unavailable', 'settings_unavailable']:
+            page.evaluate('window.__restoreBridge()')
+        page.evaluate('window.__fixture.card.progress_state="ready"')
+        status.get_by_text('Retry / Refresh', exact=True).click()
+        page.locator('.cps-content [data-card-status="ready"]').wait_for()
+    if expected == 'hidden':
+        status.get_by_text('Show field controls', exact=True).click()
+        assert page.evaluate('!!document.activeElement.closest("[data-card-fields]")')
+    assert not page._desktop_errors
+    page.close()
+
+
+def test_banner_groups_focus_reset_scope_pending_and_outside_click(browser):
+    media = {**FIELDS['media'], 'scene_packs': [{'name': 'Fixture scene', 'scenes': [
+        {'name': 'Day', 'mode': 'scene:fixture:day', 'files': {'tv': 'fixture-scene.webm'}}]}]}
+    page = mount(browser, {**FIELDS, 'media': media})
+    menu = page.locator('.continue-banner-tools')
+    page.wait_for_function('document.querySelector("video") && !document.querySelector("video").paused')
+    page.evaluate('window.__film=document.querySelector("video")')
+    opener = menu.locator(':scope > button')
+    opener.click()
+    assert menu.get_by_text('Appearance — this view', exact=True).is_visible()
+    assert menu.get_by_text('Save fields — this game', exact=True).is_visible()
+    assert page.evaluate('document.activeElement.dataset.field') == 'scene'
+    assert menu.get_by_text('Changing this preset resets custom per-field toggles.', exact=True).is_visible()
+    page.locator('[data-field="fact.health"]').uncheck()
+    page.wait_for_function('__layout.hidden_facts.includes("health")')
+    page.locator('[data-field="reset-view"]').click()
+    assert page.evaluate('__layout.hidden_facts') == ['health'], 'view reset must preserve saved-field choices'
+    # Hold a real bridge write and verify the inline feedback does not restart the video.
+    page.evaluate("""() => {const old=window.__ghBridge;window.__ghBridge=raw=>{
+      const r=JSON.parse(raw);if(r.method==='set_card_layout')window.__finishFields=()=>{window.__ghBridge=old;old(raw);};else old(raw);
+    };}""")
+    preset = menu.locator('[data-field="details"]')
+    preset.focus()
+    preset.select_option('all')
+    menu.get_by_text('Saving…', exact=True).wait_for()
+    page.evaluate('window.__finishFields()')
+    page.wait_for_function('__layout.details==="all" && document.activeElement.dataset.field==="details"')
+    assert page.evaluate('__layout.hidden_facts.length===0 && __layout.shown_facts.length===0')
+    assert page.evaluate('document.querySelector("video")===__film && !__film.paused')
+    # Scene choice gets its own stable ID and survives the source-triggered refresh.
+    scene = menu.locator('[data-field="scene"]')
+    scene.focus()
+    page.evaluate('window.__oldScene=document.activeElement;window.__fixture.card.block.sub="New fixture chapter";window.__dt.source()')
+    page.wait_for_function('document.activeElement.dataset.field==="scene" && document.activeElement!==window.__oldScene')
+    page.keyboard.press('Escape')
+    assert opener.evaluate('n=>n===document.activeElement')
+    opener.click()
+    page.locator('#play').click()
+    assert page.evaluate('document.activeElement.id') == 'play', 'outside close must leave Steam focus alone'
+    assert not menu.locator(':scope > div').is_visible()
     assert not page._desktop_errors
     page.close()
 
@@ -1231,7 +1329,7 @@ def test_save_picture_can_be_switched_off(browser):
     toggle.uncheck()
     assert not picture.is_visible()
     assert page.evaluate("getComputedStyle(document.querySelector('.continue-desktop-where')).maxWidth") != wide
-    page.locator(".continue-banner-tools").get_by_text("Reset", exact=True).click()
+    page.locator('.continue-banner-tools [data-field="reset-view"]').click()
     assert picture.is_visible()
     assert page._desktop_errors == []
     page.close()

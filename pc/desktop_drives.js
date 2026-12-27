@@ -3,6 +3,14 @@
 // Desktop window only; Big Picture filters (gamepad/VR collections) are never touched. Fully undone by dispose().
 
 if (typeof I18N !== "undefined") {
+  Object.assign(I18N["en"] ||= {}, {"drive_not_saved": "Not saved", "drive_retry": "Retry"});
+  Object.assign(I18N["ru"] ||= {}, {"drive_not_saved": "Не сохранено", "drive_retry": "Повторить"});
+  Object.assign(I18N["uk"] ||= {}, {"drive_not_saved": "Не збережено", "drive_retry": "Повторити"});
+  Object.assign(I18N["de"] ||= {}, {"drive_not_saved": "Nicht gespeichert", "drive_retry": "Erneut versuchen"});
+  Object.assign(I18N["es"] ||= {}, {"drive_not_saved": "No guardado", "drive_retry": "Reintentar"});
+  Object.assign(I18N["pt-br"] ||= {}, {"drive_not_saved": "Não salvo", "drive_retry": "Tentar de novo"});
+  Object.assign(I18N["zh-cn"] ||= {}, {"drive_not_saved": "未保存", "drive_retry": "重试"});
+
   Object.assign(I18N["en"] ||= {}, {"drive_all": "All", "drive_tip_all": "Show games from every drive", "drive_tip": "Drive {0}", "drive_free": "{0} free of {1}", "drive_item": "{0} game", "drive_items": "{0} games"});
   Object.assign(I18N["ru"] ||= {}, {"drive_all": "Все", "drive_tip_all": "Показать игры со всех дисков", "drive_tip": "Диск {0}", "drive_free": "свободно {0} из {1}", "drive_item": "игр: {0}", "drive_items": "игр: {0}"});
   Object.assign(I18N["uk"] ||= {}, {"drive_all": "Усі", "drive_tip_all": "Показати ігри з усіх дисків", "drive_tip": "Диск {0}", "drive_free": "вільно {0} з {1}", "drive_item": "ігор: {0}", "drive_items": "ігор: {0}"});
@@ -23,8 +31,11 @@ const CONTINUE_DRIVE_CSS = `
 .continue-drv-btn.is-drive.is-active{background:linear-gradient(90deg,#1a9fff 0%,#0b86e3 100%);color:#fff;font-weight:600;box-shadow:0 1px 6px rgba(26,159,255,.38)}
 .continue-drv-cnt{font-size:10.5px;font-weight:500;opacity:.68;font-variant-numeric:tabular-nums}
 .continue-drv-btn.is-active .continue-drv-cnt{opacity:.92}
-.continue-drv-sidebar{display:flex;align-items:center;gap:2px;margin:0 6px 6px 6px;padding:2px;border-radius:3px;background:rgba(14,20,27,.58);border:1px solid rgba(255,255,255,.07);box-sizing:border-box;user-select:none;flex:0 0 auto}
+.continue-drv-status{display:inline-flex;align-items:center;gap:4px;font-size:11px;white-space:nowrap;color:#ffc9b8}
+.continue-drv-sidebar{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:0 6px 6px 6px;padding:2px;border-radius:3px;background:rgba(14,20,27,.58);border:1px solid rgba(255,255,255,.07);box-sizing:border-box;user-select:none;flex:0 0 auto}
 .continue-drv-sidebar .continue-drv-btn{flex:1 1 0;min-width:0;height:21px;padding:0 5px}
+.continue-drv-sidebar .continue-drv-status{flex:1 1 100%;justify-content:center}
+.continue-drv-sidebar .continue-drv-status .continue-drv-btn{flex:0 1 auto}
 `;
 
 function installDesktopDriveFilter() {
@@ -209,17 +220,24 @@ function installDesktopDriveFilter() {
     }};
   }
 
-  let pendingSave, saving = false;
+  let pendingSave, saving = false, saveFailed = false, choiceSequence = 0;
   async function persistChoice(value) {
-    pendingSave = value;
+    pendingSave = {value, ticket:++choiceSequence};
+    scheduleRender();
     if (saving) return;
     saving = true;
     try {
-      while (pendingSave !== undefined) {
+      while (!disposed && pendingSave !== undefined) {
         const next = pendingSave; pendingSave = undefined;
-        try { await call('set_setting', 'desktop_drive', next); } catch (_) {}
+        let failed = false;
+        try {
+          const response = await call('set_setting', 'desktop_drive', next.value);
+          // Older bridges acknowledge success without echoing the saved value.
+          failed = !!response?.write_error || (response && Object.hasOwn(response,'desktop_drive') && response.desktop_drive !== next.value);
+        } catch (_) { failed = true; }
+        if (!disposed && next.ticket === choiceSequence) { saveFailed = failed; scheduleRender(); }
       }
-    } finally { saving = false; }
+    } finally { saving = false; if (!disposed) scheduleRender(); }
   }
 
   function choose(drive, quiet) {
@@ -306,10 +324,10 @@ function installDesktopDriveFilter() {
   };
   const fill = (container, drives, counts) => {
     const current = effective();
-    const sig = [LANGUAGE, current || '*', ...drives.map(d => `${d}${counts[d] || 0}`)].join('|');
+    const sig = [LANGUAGE, current || '*', saveFailed, saveFailed && saving, ...drives.map(d => `${d}${counts[d] || 0}`)].join('|');
     if (container.dataset.sig === sig) return;
     const doc = container.ownerDocument;
-    const focused = container.contains(doc.activeElement) ? doc.activeElement?.dataset.drive : undefined;
+    const focused = container.contains(doc.activeElement) ? (doc.activeElement?.dataset.retry ? 'retry' : doc.activeElement?.dataset.drive) : undefined;
     container.dataset.sig = sig; container.textContent = '';
     for (const drive of [null, ...drives]) {
       const btn = doc.createElement('button');
@@ -322,7 +340,18 @@ function installDesktopDriveFilter() {
       btn.addEventListener('mousedown', e => e.stopPropagation());
       btn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); choose(drive); });
       container.append(btn);
-      if (focused !== undefined && btn.dataset.drive === focused) btn.focus({preventScroll:true});
+      if ((focused !== undefined && btn.dataset.drive === focused) || (focused === 'retry' && !saveFailed && current === drive)) btn.focus({preventScroll:true});
+    }
+    if (saveFailed) {
+      const status = doc.createElement('span'); status.className = 'continue-drv-status';
+      status.setAttribute('role','status'); status.setAttribute('aria-live','polite');
+      const label = doc.createElement('span'); label.textContent = t('drive_not_saved');
+      const retry = doc.createElement('button'); retry.type = 'button'; retry.className = 'continue-drv-btn'; retry.dataset.retry = '1';
+      retry.textContent = t('drive_retry'); retry.setAttribute('aria-label',t('drive_not_saved') + ' — ' + t('drive_retry'));
+      retry.disabled = saving;
+      retry.onclick = e => { e.preventDefault(); e.stopPropagation(); persistChoice(saved); };
+      status.append(label,retry); container.append(status);
+      if (focused === 'retry') retry.focus({preventScroll:true});
     }
   };
   const removeUI = doc => guard(() => doc?.querySelectorAll(`[${UI}]`).forEach(n => n.remove()));

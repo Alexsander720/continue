@@ -641,16 +641,28 @@ function cardFieldRows(card) {   // what is off for all games has no switch in t
     .map(f => ({id:f.id, on:!f.hidden && !gone.includes(f.id), label:f.value ? f.label + ': ' + f.value : f.label}));
 }
 let cardFieldChanges = Promise.resolve();
+const cardFieldFeedback = new Map(), cardFieldFeedbackListeners = new Set();
+function publishCardFieldFeedback(appid, value) {
+  cardFieldFeedback.set(String(appid),value);
+  cardFieldFeedbackListeners.forEach(f=>f(String(appid)));
+}
 function changeCardFields(...change) {   // one after another: each starts from the layout the one before it has left
+  const appid=String(change[0]), previous=cardFieldFeedback.get(appid)||{pending:0,sequence:0};
+  const sequence=previous.sequence+1;
+  publishCardFieldFeedback(appid,{pending:previous.pending+1,sequence,error:false});
+  const finish=error=>{
+    const current=cardFieldFeedback.get(appid);
+    publishCardFieldFeedback(appid,{...current,pending:Math.max(0,current.pending-1),error:current.sequence===sequence?error:current.error});
+  };
   const done = cardFieldChanges.then(() => changeCardField(...change));
   cardFieldChanges = done.catch(() => {});
-  return done;
+  return done.then(value=>{finish(false);return value;},error=>{finish(true);throw error;});
 }
 async function changeCardField(appid, action, id, value) {
   const layout = await call('get_card_layout', appid);
   if (!layout?.sections) throw new Error(layout?.error || 'unavailable');
   const saved = await call('set_card_layout', appid, cardLayoutChange(layout, action, id, value));
-  if (!saved?.sections) throw new Error(saved?.error || 'write_failed');
+  if (!saved?.sections || saved.error || saved.write_error) throw new Error(saved?.error || 'write_failed');
   if (action === 'toggle' && value) {   // hidden in an older version, which kept its own list
     const gone = (await call('get_card_preferences', appid))?.effective?.hidden_fact_ids || [];
     if (gone.includes(id)) await call('set_card_preference', appid, 'hidden_fact_ids', gone.filter(x => x !== id));

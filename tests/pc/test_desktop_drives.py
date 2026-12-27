@@ -14,7 +14,7 @@ from test_pc_bundle_playwright_e2e import _load_gamehub, _mini_react_harness_js
 SETTINGS = {"desktop_page": True, "desktop_video": True, "desktop_drive_filter": True, "desktop_drive": "",
             "standalone": True, "preset": "balanced", "live_bg": "always"}
 LANGS = ["en", "ru", "uk", "de", "es", "pt-br", "zh-cn"]
-KEYS = ["drive_filter", "drive_filter_desc", "drive_all", "drive_tip_all", "drive_tip", "drive_free", "drive_item", "drive_items", "desktop_disk"]
+KEYS = ["drive_filter", "drive_filter_desc", "drive_all", "drive_tip_all", "drive_tip", "drive_free", "drive_item", "drive_items", "desktop_disk", "drive_not_saved", "drive_retry"]
 
 
 @pytest.mark.parametrize('name', ['MatchesImpl', 'MatchesScoredImpl', 'hash', 'bIsEmpty', 'Reset', 'ClearFilter'])
@@ -85,6 +85,46 @@ def test_drive_saves_are_serial_and_latest_choice_wins(browser):
     page.wait_for_timeout(50)
     assert page.evaluate('window.__savedDrive') == ''
     assert page.evaluate('window.__pendingSaves.length') == 0
+    page.close()
+
+
+@pytest.mark.parametrize('failure', ['reject', 'write_error'])
+def test_drive_failure_is_inline_and_retries_only_latest_choice(browser, failure):
+    page = mount(browser, pre=r"""() => {
+      const original=window.__ghBridge;window.__writes=[];window.__acks=[];
+      window.__ghBridge=raw=>{
+        const r=JSON.parse(raw);
+        if(r.method!=='set_setting'||r.args[0]!=='desktop_drive')return original(raw);
+        window.__writes.push(r.args[1]);window.__acks.push((mode)=>
+          window.__ghPC.reply(r.id,mode!=='reject',mode==='write_error'?{write_error:'fixture'}:{},r.generation));
+      };
+    }""")
+    page.evaluate('window.__continueDriveFilter.set("E:");window.__continueDriveFilter.set("C:");window.__continueDriveFilter.set(null)')
+    page.evaluate('(mode)=>window.__acks.shift()(mode)', failure)
+    page.wait_for_function('window.__writes.length===2')
+    assert page.evaluate('window.__writes') == ['E:', '']
+    assert page.locator('.continue-drv-status').count() == 0, 'old refusal must not replace latest choice'
+    page.evaluate('(mode)=>window.__acks.shift()(mode)', failure)
+    status = page.locator('.continue-drv-sidebar .continue-drv-status')
+    status.wait_for()
+    assert 'Not saved' in status.inner_text() and status.get_attribute('role') == 'status'
+    assert page.evaluate('window.__continueDriveFilter.active') is None
+    assert matches(page) == [True] * 5
+    status.get_by_role('button', name='Not saved — Retry').click()
+    page.wait_for_function('window.__writes.length===3')
+    assert page.evaluate('window.__writes') == ['E:', '', '']
+    page.wait_for_function('document.querySelector(".continue-drv-sidebar .continue-drv-status button")?.disabled')
+    assert status.is_visible() and status.get_by_role('button').is_disabled()
+    page.evaluate('window.__acks.shift()("success")')  # legacy acknowledgement with no echo
+    page.wait_for_function('!document.querySelector(".continue-drv-status")')
+    page.evaluate('window.__continueDriveFilter.set("C:")')
+    page.evaluate('(mode)=>window.__acks.shift()(mode)', failure)
+    status.wait_for()
+    assert page.evaluate('window.__continueDriveFilter.active') == 'C:', 'session filtering remains available'
+    assert matches(page) == [True, False, False, False, False]
+    page.evaluate('window.__continueDriveFilter.dispose()')
+    assert page.locator('[data-continue-drive-ui]').count() == 0
+    assert not page._errors
     page.close()
 
 

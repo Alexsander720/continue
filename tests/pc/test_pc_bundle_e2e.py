@@ -215,12 +215,20 @@ sandbox.window.webpackChunksteamui.push = ([, , fn]) => fn(reqFn);
 const tailIdx = bundleCode.lastIndexOf('})();');
 if (tailIdx < 0) throw new Error('Expected IIFE closing })();');
 const instrumented = bundleCode.slice(0, tailIdx)
-  + '\n;window.__E2E__ = { I18N, PC_SETTINGS_TEXT, PC_SETTINGS_CSS, PcSettingsButton, DM_TEXT, psText, t, NoteEditor, ProfileSyncControls, UpdateRow, CardLayoutEditor, CustomCardFactEditor, TekkenWavuSettings, ArtPicker, MusicPicker, HubAppButtons, fmtCustomizationErr, HERO_RE, patchHomeLive, NonSteamAndCommunityControls, TrophySettingsControls, PcSettings, PcSettingsButton, QamContent, DeckMusicSection, GameBgPicker, setViewing, enablePcMusic, bgListeners, settingsListeners, pdbPrefs, pdbGet, pdbCache, hero4k, pcHeroCache, pcHeroOriginals, pcResetHeroCacheForSfw, sfwSuppressed, sfwRememberMetadata, setPluginSettings: s => { pluginSettings = s; }, getBrightBarOn: () => brightBarOn, dispatchLiveTrophyToast, sourceListeners, LANGUAGE };\n'
+  + '\n;window.__E2E__ = { I18N, PC_SETTINGS_TEXT, PC_SETTINGS_CSS, cardSettingsStatus, CardSettingsStatus, PcSettingsButton, DM_TEXT, psText, t, NoteEditor, ProfileSyncControls, UpdateRow, CardLayoutEditor, CustomCardFactEditor, TekkenWavuSettings, ArtPicker, MusicPicker, HubAppButtons, fmtCustomizationErr, HERO_RE, patchHomeLive, NonSteamAndCommunityControls, TrophySettingsControls, PcSettings, PcSettingsButton, QamContent, DeckMusicSection, GameBgPicker, setViewing, enablePcMusic, bgListeners, settingsListeners, pdbPrefs, pdbGet, pdbCache, hero4k, pcHeroCache, pcHeroOriginals, pcResetHeroCacheForSfw, sfwSuppressed, sfwRememberMetadata, setPluginSettings: s => { pluginSettings = s; }, getBrightBarOn: () => brightBarOn, dispatchLiveTrophyToast, sourceListeners, LANGUAGE };\n'
   + bundleCode.slice(tailIdx);
 vm.runInNewContext(instrumented, sandbox);
 
 const E = sandbox.window.__E2E__;
 if (!E) throw new Error('E2E export missing');
+// The generated bundle carries the shared Deck evidence mapper and all quick-menu copy.
+for (const lang of ['en','ru','uk','de','es','pt-br','zh-cn']) {
+  for (const key of ['card_status_unavailable','card_status_sfw','quick_saved_scope','quick_view_scope','quick_reset_view','quick_reset_fields','quick_preset_hint','quick_saving'])
+    if (!E.I18N[lang][key]) throw new Error('Missing polish localization: '+lang+' '+key);
+}
+if (E.cardSettingsStatus({appid:1,progress_state:'no_save'},{sections:{}},{},false)!=='no_save') throw new Error('Uninstalled no-save advice');
+if (E.cardSettingsStatus({appid:1,progress_state:'ready',sfw_pending:true},{sections:{}},{},true,true)!=='sfw') throw new Error('Pending SFW precedence');
+if (E.cardSettingsStatus(null,null,{},true,true)!=='unavailable') throw new Error('Bridge must differ from no-save');
 
 // 1. NavigateToExternalWeb allows https:// only
 sandbox.window.DFL.Navigation.NavigateToExternalWeb('https://www.steamgriddb.com/profile/preferences/api');

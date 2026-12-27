@@ -13,8 +13,9 @@ function hooks(extra) {
 function nodes(tree) { const out=[];function walk(n){if(Array.isArray(n))n.forEach(walk);else if(n&&typeof n==='object'){out.push(n);(n.children||[]).forEach(walk);}}walk(tree);return out; }
 async function layout() {
   const jobs=[], writes=[], events=[];
-  const ui=hooks({call:(method,id,arg)=>new Promise(resolve=>{jobs.push({method,id,arg,resolve});if(method==='set_card_layout')writes.push({id,arg});})});
+  const ui=hooks({I18N:Object.fromEntries(['en','ru','uk','de','es','pt-br','zh-cn'].map(k=>[k,{}])),window:{},call:(method,id,arg)=>new Promise(resolve=>{jobs.push({method,id,arg,resolve});if(method==='set_card_layout')writes.push({id,arg});})});
   ui.ctx.sourceListeners.add(id=>events.push(id));
+  vm.runInContext(deck.slice(deck.indexOf('// BEGIN CARD SETTINGS STATUS'),deck.indexOf('// END CARD SETTINGS STATUS')),ui.ctx);
   vm.runInContext(part(deck,'cardLayoutChange','rowButton')+'\n'+part(deck,'CardLayoutEditor','CustomCardFactEditor'),ui.ctx);
   const render=id=>ui.render(()=>ui.ctx.CardLayoutEditor({appid:id}));
   const settle=(id,method,value)=>{const j=jobs.find(j=>j.id===id&&j.method===method&&!j.settled);assert.ok(j,method);j.settled=true;j.resolve(value);};

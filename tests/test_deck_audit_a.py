@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / 'plugin/py_modules'))
 
 @pytest.mark.parametrize('case', [
     'noteRace', 'hltbIndependent', 'playbackReplacement', 'homePower',
-    'cacheFeedback', 'lanExpiry', 'lanPendingExpiry', 'unsupported', 'trophyIdle',
+    'cacheFeedback', 'lanExpiry', 'lanPendingExpiry', 'unsupported', 'trophyIdle', 'cardSettings',
 ])
 def test_frontend(case):
     result = subprocess.run(['node', str(ROOT / 'tests/deck/deck_audit_a.cjs'),

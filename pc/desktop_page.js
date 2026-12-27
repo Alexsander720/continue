@@ -734,7 +734,12 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     const host = make('div'), button = make('button'), panel = make('div'), reset = make('button',resetText);
     const LINES = new Set(['place','objective','detail']), failed = make('small',t('card_layout_error'));
     failed.hidden = true; failed.setAttribute('role','alert');
-    const foot = make('div'), everything = make('button',allText);
+    const foot = make('div'), everything = make('button',allText), pending = make('small',t('quick_saving'));
+    pending.setAttribute('role','status'); pending.hidden = true;
+    reset.textContent = t('quick_reset_view');
+    const appearance = make('div'), savedControls = make('div');
+    appearance.append(make('strong',t('quick_view_scope')));
+    savedControls.append(make('strong',t('quick_saved_scope')));
     host.className = 'continue-banner-tools';
     const style = make('style',`
 /* Keep Steam's collection badges clickable above the tools. The panel opens to the left. */
@@ -749,7 +754,8 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
 .continue-banner-tools label{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:3px 8px;border-radius:3px;cursor:pointer;overflow-wrap:anywhere}
 .continue-banner-tools label:hover{background:#314356}
 .continue-banner-tools select{font:inherit;color:inherit;background:#253442;border:1px solid #abc8df40;border-radius:3px;padding:3px;min-width:0;max-width:150px}
-.continue-banner-tools small{display:block;padding:4px 8px;color:#ffc9b8}
+.continue-banner-tools small{display:block;padding:4px 8px;color:#b5c3d0}
+.continue-banner-tools [role=alert]{color:#ffc9b8}
 .continue-banner-tools input{margin:0;flex:none;width:17px;height:17px;accent-color:#75c4fa;cursor:pointer}
 .continue-banner-foot{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .continue-banner-foot button{flex:1 1 auto;padding:4px 8px}
@@ -771,7 +777,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     panel.hidden = true;
     panel.setAttribute('role','group');
     panel.setAttribute('aria-label',title);
-    panel.append(make('strong',title));
+    panel.append(make('strong',title),appearance,savedControls);
     const rows = [];
     const libKey = 'continue.desktop.libraryMotion.v1';
     const reduced = win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
@@ -788,11 +794,11 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
       'pt-br':['Padrão da biblioteca','Luz ambiente'],
       'zh-cn':['库默认设置','柔和光效']
     })[language] || ['Library default','Soft lighting'];
-    function add(id, label, initial, nodes) {
+    function add(id, label, initial, nodes, target = appearance) {
       const row = make('label',label), input = make('input');
       input.type = 'checkbox'; input.dataset.field = id;
       input.onchange = () => { prefs[id] = input.checked; update(true); };
-      row.append(input); panel.append(row);
+      row.append(input); target.append(row);
       rows.push({id, input, initial, nodes});
     }
     let framing;
@@ -802,13 +808,13 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     const choices = motion ? sceneOptions(card?.media) : [];
     if (choices.length) {
       const row = make('label',live), select = make('select');
-      select.setAttribute('aria-label',live);
+      select.setAttribute('aria-label',live); select.dataset.field = 'scene';
       for (const {data, label} of [{data:'auto',label:BG_LABELS.auto.label},...choices]) {
         const option = make('option',label); option.value = data; select.append(option);
       }
       select.value = choices.some(o => o.data === card.bg_mode) ? card.bg_mode : 'auto';
       select.onchange = async () => { if (!await setGameBackground(appid,select.value)) select.value = card?.bg_mode || 'auto'; };
-      row.append(select); panel.append(row);
+      row.append(select); appearance.append(row,make('small',t('quick_scene_scope')));
     }
     if (motion) {
       add('live',motion.light ? light : live,false,[]);
@@ -817,7 +823,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
           'pt-br':'Enquadramento','zh-cn':'垂直位置'})[language] || 'Vertical position';
         const row = make('label',name);
         framing = make('input');
-        framing.type = 'range'; framing.min = '0'; framing.max = '100'; framing.step = '1';
+        framing.dataset.field = 'framing'; framing.type = 'range'; framing.min = '0'; framing.max = '100'; framing.step = '1';
         framing.setAttribute('aria-label',name);
         framing.style.cssText = 'width:96px;height:16px';
         framing.oninput = () => {
@@ -826,9 +832,10 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
           if (video) video.style.objectPosition = 'center ' + framing.value + '%';
         };
         framing.onchange = () => update(true);
-        row.append(framing); panel.append(row);
+        row.append(framing); appearance.append(row);
       }
       add('library',scope,library,[]);
+      appearance.append(make('small',t('quick_library_scope')));
       const global = rows[1].input;
       global.onchange = () => {
         library = global.checked;
@@ -839,8 +846,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     }
     const saved = cardFieldRows(card);
     function change(action, id, value) {   // the banner is drawn again with the new card, this menu included
-      failed.hidden = true;
-      changeCardFields(appid,action,id,value).catch(() => { failed.hidden = false; update(false); });
+      changeCardFields(appid,action,id,value).catch(() => update(false));
     }
     function addSaved() {
       if (!saved.length) return;
@@ -850,9 +856,9 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
         const option = make('option',name); option.value = level; select.append(option);
       }
       select.value = card.card_details; select.onchange = () => change('details',null,select.value);
-      row.title = t('card_details_desc'); row.append(select); panel.append(row);
+      row.title = t('card_details_desc'); row.append(select); savedControls.append(row,make('small',t('quick_preset_hint')));
       for (const {id, on, label} of saved) {
-        add('fact.' + id,label,on,[]);
+        add('fact.' + id,label,on,[],savedControls);
         const input = rows[rows.length - 1].input;
         input.onchange = () => change('toggle',id,input.checked);
       }
@@ -898,7 +904,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     function open(value) {
       panel.hidden = !value;
       button.setAttribute('aria-expanded',String(value));
-      if (value) panel.querySelector('input')?.focus({preventScroll:true});
+      if (value) [...panel.querySelectorAll('select:not(:disabled), input:not(:disabled), button:not(:disabled)')].find(n => n.getClientRects().length)?.focus({preventScroll:true});
     }
     const outside = e => { if (!panel.hidden && !host.contains(e.target)) open(false); };
     const escape = e => {
@@ -906,12 +912,23 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
       e.stopPropagation(); e.preventDefault(); open(false); button.focus({preventScroll:true});
     };
     button.onclick = () => open(panel.hidden);
-    reset.onclick = () => { prefs = {}; update(true); if (saved.length) change('details',null,null); };
-    everything.onclick = () => { open(false); openPcSettings('start',appid); };
+    reset.dataset.field = 'reset-view';
+    reset.onclick = () => { prefs = {}; update(true); };
+    if (saved.length) {
+      const resetFields = make('button',t('quick_reset_fields')); resetFields.type = 'button'; resetFields.dataset.field = 'reset-fields';
+      resetFields.onclick = () => change('details',null,null); savedControls.append(resetFields);
+    } else savedControls.hidden = true;
+    everything.onclick = () => { open(false); openPcSettings('card',appid); };
     host.addEventListener('click',e => e.stopPropagation());
     doc.addEventListener('pointerdown',outside,true);
     doc.addEventListener('keydown',escape,true);
-    foot.append(reset,everything); panel.append(failed,foot); host.append(style,button,panel); hero.append(host);
+    const feedback = id => {
+      if (String(id) !== String(appid)) return;
+      const state = cardFieldFeedback.get(String(appid));
+      pending.hidden = !state?.pending; failed.hidden = !state?.error;
+    };
+    cardFieldFeedbackListeners.add(feedback); feedback(appid);
+    foot.append(reset,everything); panel.append(pending,failed,foot); host.append(style,button,panel); hero.append(host);
     update(false);
     if (menu) {   // the banner was drawn again under an open menu: the player stays on the same row
       const {scroll, field} = menu;
@@ -920,6 +937,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     }
     return () => {
       menu = panel.hidden ? null : {scroll:panel.scrollTop,field:win.CSS.escape(doc.activeElement?.dataset?.field || '')};
+      cardFieldFeedbackListeners.delete(feedback);
       doc.removeEventListener('pointerdown',outside,true);
       doc.removeEventListener('keydown',escape,true);
       host.remove();

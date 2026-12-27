@@ -324,8 +324,10 @@ function BpFieldDialog({appid,closeModal}) {
   const id = String(appid), text = bpFieldText();
   useBpChanges(id);
   const prefs = bpPreferences(id), fields = bpFieldCatalog.get(id) || [];
-  const [card,setCard] = useState(null), [failed,setFailed] = useState(false);
+  const [card,setCard] = useState(null), [failed,setFailed] = useState(false), [feedback,setFeedback] = useState({});
   const last = useRef({});
+  useEffect(()=>{const sync=changed=>{if(String(changed)===id)setFeedback(cardFieldFeedback.get(id)||{});};
+    sync(id);cardFieldFeedbackListeners.add(sync);return()=>cardFieldFeedbackListeners.delete(sync);},[id]);
   useEffect(() => {
     let alive = true;
     const name = window.appStore?.GetAppOverviewByAppID?.(Number(id))?.display_name || '';
@@ -351,7 +353,7 @@ function BpFieldDialog({appid,closeModal}) {
   };
   const change = (action,key,value) => changeCardFields(Number(id),action,key,value).then(() => setFailed(false),() => setFailed(true));
   const row = (key,label,work,checked,role = 'checkbox') => h(DFL.Focusable,{
-    key,className:'cb-field',role:checked == null ? 'button' : role,'aria-checked':checked,
+    key,'data-field':key,className:'cb-field',role:checked == null ? 'button' : role,'aria-checked':checked,
     onClick:once(key,work),onActivate:once(key,work),onGamepadFocus:e => e?.currentTarget?.scrollIntoView?.({block:'nearest'})
   },label,checked == null || role === 'radio' ? null : h('span',{'aria-hidden':true},checked ? '✓' : ''));
   const lines = own => fields.filter(({key}) => own === /^part\.[1-4]$/.test(key)).map(({key,label}) => {
@@ -362,13 +364,17 @@ function BpFieldDialog({appid,closeModal}) {
   return h(DFL.ModalRoot,{closeModal,onCancel:closeModal,bAllowFullSize:true},
     h(DFL.Focusable,{className:'cb-options','flow-children':'column'},
       h('style',null,BP_DIALOG_CSS),
-      h('h2',null,text.title),
-      facts.length ? h('div',{className:'cb-details'},h('small',null,t('card_details')),
+      h('h2',null,text.title),h('h3',null,t('quick_saved_scope')),
+      facts.length ? h('div',{className:'cb-details'},h('small',null,t('card_details')),h('small',null,t('quick_preset_hint')),
         h(DFL.Focusable,{'flow-children':'row',role:'radiogroup','aria-label':t('card_details')},...cardDetailChoices().map(([level,label]) =>
           row('details.' + level,label,() => change('details',null,level),card.card_details === level,'radio')))) : null,
-      h(DFL.Focusable,{className:'cb-list','flow-children':'column'},...lines(true),
-        ...facts.map(f => row('fact.' + f.id,f.label,() => change('toggle',f.id,!f.on),f.on)),...lines(false)),
-      row('reset',text.reset,() => { save(null); if (facts.length) change('details',null,null); }),failed ? h('small',null,text.failed) : null));
+      h(DFL.Focusable,{className:'cb-list','flow-children':'column'},
+        ...facts.map(f => row('fact.' + f.id,f.label,() => change('toggle',f.id,!f.on),f.on)),
+        facts.length?row('reset-fields',t('quick_reset_fields'),() => change('details',null,null)):null,
+        h('h3',null,t('quick_view_scope')),...lines(true),...lines(false),
+        row('reset-view',t('quick_reset_view'),() => save(null))),
+      feedback.pending?h('small',{role:'status'},t('quick_saving')):null,
+      failed || feedback.error ? h('small',{role:'alert'},text.failed) : null));
 }
 let bpFieldOpenAt = 0;
 function BpFieldButton({appid}) {
@@ -392,10 +398,10 @@ function BpSceneDialog({appid,closeModal}) {
   const v = useViewing(), options = v?.appid === appid ? bpSceneChoices(v.media) : [];
   return h(DFL.ModalRoot,{closeModal,onCancel:closeModal,bAllowFullSize:true},
     h(DFL.Focusable,{className:'cb-options','flow-children':'column'},
-      h('style',null,BP_DIALOG_CSS),h('h2',null,t('scene_change')),
+      h('style',null,BP_DIALOG_CSS),h('h2',null,t('scene_change')),h('small',null,t('quick_scene_scope')),
       h(DFL.Focusable,{className:'cb-list','flow-children':'column'},options.map(({data,label}) => {
         const pick = () => bpPickScene(appid,data);
-        return h(DFL.Focusable,{key:data,className:'cb-field',role:'radio','aria-checked':v.mode === data,onClick:pick,onActivate:pick,
+        return h(DFL.Focusable,{key:data,'data-field':'scene.'+data,className:'cb-field',role:'radio','aria-checked':v.mode === data,onClick:pick,onActivate:pick,
           onGamepadFocus:e => e?.currentTarget?.scrollIntoView?.({block:'nearest'})},label,h('span',{'aria-hidden':true},v.mode === data ? '✓' : ''));
       }))));
 }

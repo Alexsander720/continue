@@ -3,6 +3,76 @@ import subprocess
 from pathlib import Path
 import pytest
 
+
+def test_saved_fields_feedback_preserves_serial_latest_changes():
+    source = r"""
+const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
+const source=fs.readFileSync('pc/bp_public_controls.js','utf8');
+let release,calls=[],layout={sections:{},details:'main',hidden_facts:[],shown_facts:[]};
+const c=vm.createContext({Promise,Map,Set,Error,String,Math,sourceListeners:new Set(),
+ cardLayoutChange:(old,action,id,value)=>({...old,details:value}),
+ call:async(method,appid,value)=>{
+   if(method==='get_card_layout')return layout;
+   if(method==='set_card_layout'){calls.push(value.details);return new Promise(resolve=>release=v=>{if(v.sections)layout=v;resolve(v);});}
+ }});
+vm.runInContext(source.slice(source.indexOf('let cardFieldChanges ='),source.indexOf('// Desktop Steam interface strings'))+
+ ';this.feedback=cardFieldFeedback;this.listeners=cardFieldFeedbackListeners;',c);
+const flush=async()=>{for(let i=0;i<25;i++)await Promise.resolve();};
+(async()=>{
+ let notices=0;c.listeners.add(()=>notices++);
+ const first=c.changeCardFields(1,'details',null,'few').catch(()=>false);
+ const last=c.changeCardFields(1,'details',null,'all');await flush();
+ assert.deepEqual(calls,['few']);assert.equal(c.feedback.get('1').pending,2);
+ release({write_error:'fixture'});await first;await flush();
+ assert.deepEqual(calls,['few','all']);assert.equal(c.feedback.get('1').pending,1);
+ release({sections:{},details:'all'});await last;
+ assert.equal(c.feedback.get('1').pending,0);assert.equal(c.feedback.get('1').error,false);
+ const failed=c.changeCardFields(1,'details',null,'main').catch(()=>false);await flush();
+ release({error:'fixture'});await failed;
+ assert.equal(c.feedback.get('1').error,true);assert.equal(c.feedback.get('1').pending,0);
+ assert(notices>=6);
+})().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+    result = subprocess.run(['node', '-e', source], cwd=Path(__file__).resolve().parents[2], capture_output=True, text=True, encoding='utf-8')
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_bp_quick_menu_grouping_reset_scope_and_pad_dedupe():
+    script = r"""
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const source=fs.readFileSync('pc/bp_suffix.js','utf8');
+let slot=0,writes=[],viewResets=0,closed=0;
+const closeModal=()=>closed++;
+const c=vm.createContext({String,Number,Date,Promise,Map,Set,JSON,
+ React:{Fragment:'fragment'},DFL:{ModalRoot:'modal',Focusable:'focusable'},
+ h:(type,props,...children)=>({type,props:props||{},children:children.flat(Infinity)}),
+ t:k=>k,bpFieldText:()=>({title:'title',failed:'failed'}),useBpChanges(){},
+ bpPreferences:()=>({}),bpFieldCatalog:new Map([['1',[{key:'part.1',label:'Place'}]]]),
+ useState:initial=>[slot++===0?{card_details:'main'}:slot===3?{pending:1,error:true}:initial,()=>{}],
+ useRef:initial=>({current:initial}),useEffect(){},cardFieldFeedback:new Map(),cardFieldFeedbackListeners:new Set(),
+ bpGamepadWindow:()=>({BrowserWindow:{localStorage:{removeItem:()=>viewResets++}}}),bpStorageKey:id=>id,bpBroadcast(){},
+ cardFieldRows:()=>[{id:'x',label:'Fixture fact',on:true}],cardDetailChoices:()=>[['few','Few'],['main','Main']],
+ changeCardFields:(...args)=>{writes.push(args);return Promise.resolve();}
+});
+vm.runInContext(source.slice(source.indexOf('const BP_DIALOG_CSS'),source.indexOf('let bpFieldOpenAt')),c);
+const tree=c.BpFieldDialog({appid:1,closeModal});
+const nodes=[];const walk=n=>{if(n&&typeof n==='object'){nodes.push(n);n.children?.forEach(walk);}};walk(tree);
+const field=id=>nodes.find(n=>n.props['data-field']===id);
+assert(nodes.some(n=>n.children?.includes('quick_saved_scope')));
+assert(nodes.some(n=>n.children?.includes('quick_view_scope')));
+assert(nodes.some(n=>n.children?.includes('quick_preset_hint')));
+assert(nodes.some(n=>n.props.role==='status'));
+assert(nodes.some(n=>n.props.role==='alert'));
+field('fact.x').props.onClick();field('fact.x').props.onActivate();
+assert.equal(writes.length,1,'one pad activation must write once');
+field('reset-view').props.onClick();assert.equal(viewResets,1);assert.equal(writes.length,1);
+field('reset-fields').props.onClick();assert.deepEqual(writes[1],[1,'details',null,null]);
+assert(field('details.few')&&field('details.main'),'presets keep stable focus IDs');
+tree.props.onCancel();assert.equal(closed,1,'B uses the Steam modal close route');
+"""
+    result = subprocess.run(['node', '-e', script], cwd=Path(__file__).resolve().parents[2], capture_output=True, text=True, encoding='utf-8')
+    assert result.returncode == 0, result.stdout + result.stderr
+
 def test_native_pc_controls_and_achievement_history():
     node=shutil.which('node')
     if not node:

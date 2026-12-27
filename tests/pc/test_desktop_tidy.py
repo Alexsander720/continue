@@ -458,6 +458,18 @@ def test_only_confirmed_pill_settings_are_published(browser, failure):
     assert page.locator('#news-day').is_visible()
     saved = page.evaluate('window.__tidyConfig.settings')
     assert saved['desktop_show_news'] is True and saved.get('desktop_show_dlc', False) is False
+    feedback = page.locator('.continue-tidy-save-status')
+    assert feedback.get_attribute('role') == 'status'
+    assert 'Not saved' in feedback.inner_text()
+    page.evaluate('window.__tidyConfig.failSettings=[];window.__tidyConfig.refuseSettings=[]')
+    feedback.get_by_role('button', name='Not saved — Retry').click()
+    page.wait_for_function('window.__settingResolvers.length===3')
+    assert feedback.is_visible() and feedback.get_by_role('button').is_disabled()
+    page.evaluate('window.__settingResolvers[2].resolve()')
+    feedback.wait_for(state='detached')
+    assert page.locator('#dlc').is_visible()
+    assert page.evaluate('window.__tidyConfig.settings.desktop_show_dlc') is True
+    assert page.evaluate('window.__tidyCalls')[-1] == ['desktop_show_dlc', True]
     page.close()
     page = mount(browser, settings=saved)
     assert page.locator('[data-continue-tidy-pill=news]').get_attribute('aria-expanded') == 'true'

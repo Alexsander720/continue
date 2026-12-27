@@ -1,6 +1,14 @@
 // Opt-in desktop game-page tidy. Native nodes are only tagged, never moved or removed.
 // Class discovery deliberately follows Steam's modules; unfamiliar content stays native.
 if (typeof I18N !== "undefined") {
+  Object.assign(I18N["en"] ||= {}, {"tidy_not_saved": "Not saved", "tidy_retry": "Retry"});
+  Object.assign(I18N["ru"] ||= {}, {"tidy_not_saved": "Не сохранено", "tidy_retry": "Повторить"});
+  Object.assign(I18N["uk"] ||= {}, {"tidy_not_saved": "Не збережено", "tidy_retry": "Повторити"});
+  Object.assign(I18N["de"] ||= {}, {"tidy_not_saved": "Nicht gespeichert", "tidy_retry": "Erneut versuchen"});
+  Object.assign(I18N["es"] ||= {}, {"tidy_not_saved": "No guardado", "tidy_retry": "Reintentar"});
+  Object.assign(I18N["pt-br"] ||= {}, {"tidy_not_saved": "Não salvo", "tidy_retry": "Tentar de novo"});
+  Object.assign(I18N["zh-cn"] ||= {}, {"tidy_not_saved": "未保存", "tidy_retry": "重试"});
+
   Object.assign(I18N["en"] ||= {}, {"tidy_achievements":"Achievements", "tidy_count":"{0} of {1} ({2})", "tidy_perfect":"All unlocked", "tidy_locked":"Unachieved ({0})", "tidy_hidden":"Hidden achievements ({0})", "tidy_hidden_desc":"Details appear after unlocking or in Steam's achievement list.", "tidy_more":"{0} more", "tidy_open":"Open all achievements", "tidy_rare":"Rare · {0}", "tidy_news":"News", "tidy_community":"Community", "tidy_dlc":"DLC", "tidy_review":"Review", "tidy_activity":"Activity", "tidy_all":"All events", "tidy_mine":"Only mine", "tidy_friends":"Friends", "tidy_news_hidden":"News: hidden ({0})", "tidy_news_shown":"News: shown ({0})", "tidy_empty_news":"Developer news hidden: {0}. No player activity yet.", "tidy_empty_mine":"None of your activity in the loaded feed yet.", "tidy_empty_friends":"No friends’ activity in the loaded feed yet.", "tidy_show_all":"Show all events", "tidy_show_news":"Show news", "tidy_comm_hidden":"Community content hidden", "tidy_comm_shown":"Community content shown", "tidy_show":"Show", "tidy_hide":"Hide"});
   Object.assign(I18N["ru"] ||= {}, {"tidy_achievements":"Достижения", "tidy_count":"{0} из {1} ({2})", "tidy_perfect":"Все получены", "tidy_locked":"Неполученные ({0})", "tidy_hidden":"Скрытые достижения ({0})", "tidy_hidden_desc":"Подробности откроются после получения или в списке достижений Steam.", "tidy_more":"Ещё {0}", "tidy_open":"Открыть все достижения", "tidy_rare":"Редкое · {0}", "tidy_news":"Новости", "tidy_community":"Сообщество", "tidy_dlc":"DLC", "tidy_review":"Обзор", "tidy_activity":"Активность", "tidy_all":"Все события", "tidy_mine":"Только мои", "tidy_friends":"Друзья", "tidy_news_hidden":"Новости: скрыты ({0})", "tidy_news_shown":"Новости: показаны ({0})", "tidy_empty_news":"Скрыто новостей разработчиков: {0}. Событий игроков пока нет.", "tidy_empty_mine":"В загруженной ленте пока нет твоих событий.", "tidy_empty_friends":"В загруженной ленте пока нет событий друзей.", "tidy_show_all":"Показать все события", "tidy_show_news":"Показать новости", "tidy_comm_hidden":"Контент сообщества скрыт", "tidy_comm_shown":"Контент сообщества показан", "tidy_show":"Показать", "tidy_hide":"Скрыть"});
   Object.assign(I18N["uk"] ||= {}, {"tidy_achievements":"Досягнення", "tidy_count":"{0} із {1} ({2})", "tidy_perfect":"Усі отримано", "tidy_locked":"Неотримані ({0})", "tidy_hidden":"Приховані досягнення ({0})", "tidy_hidden_desc":"Подробиці відкриються після отримання або в списку досягнень Steam.", "tidy_more":"Ще {0}", "tidy_open":"Відкрити всі досягнення", "tidy_rare":"Рідкісне · {0}", "tidy_news":"Новини", "tidy_community":"Спільнота", "tidy_dlc":"DLC", "tidy_review":"Огляд", "tidy_activity":"Активність", "tidy_all":"Усі події", "tidy_mine":"Лише мої", "tidy_friends":"Друзі", "tidy_news_hidden":"Новини: приховано ({0})", "tidy_news_shown":"Новини: показано ({0})", "tidy_empty_news":"Приховано новин розробників: {0}. Подій гравців поки немає.", "tidy_empty_mine":"У завантаженій стрічці поки немає твоїх подій.", "tidy_empty_friends":"У завантаженій стрічці поки немає подій друзів.", "tidy_show_all":"Показати всі події", "tidy_show_news":"Показати новини", "tidy_comm_hidden":"Вміст спільноти приховано", "tidy_comm_shown":"Вміст спільноти показано", "tidy_show":"Показати", "tidy_hide":"Приховати"});
@@ -55,6 +63,8 @@ function installDesktopTidy() {
   const achievementRequests=oldRequests?.cache instanceof Map && oldRequests.inflight instanceof Map && oldRequests.listeners instanceof Set
     ? oldRequests : {cache:new Map(),inflight:new Map(),listeners:new Set()};
   const {cache,inflight}=achievementRequests;
+  const failures=new Map(), latestChoices=new Map();
+  let saveStatus=null;
   const choices=new Map(), iconCache=new Map(), iconInflight=new Set();
   let choiceSequence=0;
   let disposed=false, target=null, doc=null, root=null, observer=null, routeStop=null;
@@ -111,7 +121,7 @@ function installDesktopTidy() {
     tipOwner=null;if(tip)tip.hidden=true;
   }
   function clearPage() {
-    hideTip();clearPulse();
+    hideTip();clearPulse();saveStatus?.remove();saveStatus=null;
     card?.remove();pills?.remove();style?.remove();tip?.remove();actbar?.remove();commbar?.remove();emptyNote?.remove();
     card=pills=style=tip=actbar=commbar=emptyNote=null;signature=pillSignature=actSignature=commSignature=emptySignature='';restore();root=null;
   }
@@ -429,15 +439,18 @@ function installDesktopTidy() {
   }
   function persist(key,next) {
     if(!enabled() || !root?.isConnected || windowId()!==appid || !first(root,C.links.LinksSectionBody)){clearPage();appid=windowId();return false;}
-    const ticket=++choiceSequence;choices.set(key,{value:next,ticket});
+    const ticket=++choiceSequence;choices.set(key,{value:next,ticket});latestChoices.set(key,ticket);
+    if(failures.has(key))failures.set(key,next);
     settings=withChoices(pluginSettings);sync();
     writeQueue.tail=writeQueue.tail.then(async()=>{
       try{const saved=await writeQueue.send(key,next);
         if(!saved || typeof saved!=='object' || saved.write_error || saved[key]!==next)throw Error('setting-save');
+        if(latestChoices.get(key)===ticket)failures.delete(key);
         if(choices.get(key)?.ticket===ticket)choices.delete(key);
         // The latest instance publishes acknowledgements, keeping its newer pending choices private.
         await writeQueue.publish?.(key,next);
       }catch(_){if(!disposed){
+        if(latestChoices.get(key)===ticket)failures.set(key,next);
         if(choices.get(key)?.ticket===ticket)choices.delete(key);
         settings=withChoices(pluginSettings);guard(sync);warn('setting-save-unavailable');
       }}
@@ -624,6 +637,19 @@ function installDesktopTidy() {
     renderCommunity(firstCommunity);
     renderPills(links,counts,!!actbar);
     for(const node of [card,pills,tip,actbar,commbar,emptyNote])if(node){if(accent)node.style.setProperty('--cd-accent',accent);else node.style.removeProperty('--cd-accent');}
+    if(failures.size){
+      if(!saveStatus){
+        saveStatus=own(el('div','continue-tidy-save-status'));saveStatus.setAttribute('role','status');saveStatus.setAttribute('aria-live','polite');
+        saveStatus.style.cssText='display:flex;gap:8px;align-items:center;font-size:12px;padding:4px 0';
+        const label=el('span',''),retry=el('button','continue-tidy-pill');retry.type='button';retry.setAttribute('data-continue-tidy-retry','1');
+        retry.onclick=event=>{event.preventDefault();for(const [key,value] of [...failures])persist(key,value);};
+        saveStatus.append(label,retry);
+      }
+      saveStatus.firstChild.textContent=t('tidy_not_saved');saveStatus.lastChild.textContent=t('tidy_retry');
+      saveStatus.lastChild.setAttribute('aria-label',t('tidy_not_saved')+' — '+t('tidy_retry'));
+      saveStatus.lastChild.disabled=[...failures.keys()].some(key=>choices.has(key));
+      if(saveStatus.parentElement!==links)links.append(saveStatus);
+    }else{saveStatus?.remove();saveStatus=null;}
     refreshIcons();
     loadAchievements(appid);
   }
@@ -688,7 +714,7 @@ function installDesktopTidy() {
   achievementRequests.listeners.add(onAchievements);
   settingsListeners.add(onSettings);languageListeners.add(onLanguage);onSettings(settings);
   return {writeQueue,achievementRequests,available,get active(){return !!observer;},dispose(){
-    if(disposed)return;disposed=true;clearInterval(timer);timer=0;detach();choices.clear();iconCache.clear();iconInflight.clear();
+    if(disposed)return;disposed=true;clearInterval(timer);timer=0;detach();choices.clear();failures.clear();latestChoices.clear();iconCache.clear();iconInflight.clear();
     achievementRequests.listeners.delete(onAchievements);
     if(achievementRequests.active===canConsume)achievementRequests.active=null;
     if(writeQueue.publish===publishConfirmed)writeQueue.publish=null;

@@ -195,5 +195,41 @@ async function trophyIdle() {
   assert.equal(calls, 40, 'in-game RPC cadence changed'); stop();
   console.log('in-game RPC/min=' + calls);
 }
-const cases = {noteRace, hltbIndependent, playbackReplacement, homePower, cacheFeedback, lanExpiry, lanPendingExpiry, unsupported, trophyIdle};
+async function cardSettings() {
+  for (const state of ['ready','no_save','unsupported','reader_error','hidden','sfw_hidden','sfw_pending','unavailable']) {
+    let reads=0, reject=state==='unavailable';
+    let card={appid:1,progress_state:state==='hidden'?'ready':state,block:{title:'SECRET PLACE',sub:'SECRET QUEST'},
+      available_facts:[{id:'x',label:'SECRET FACT',value:'SECRET FILE'}],media:{wall:'SECRET ART'},note:'SECRET NOTE'};
+    if(state.startsWith('sfw_'))card={...card,progress_state:'ready',[state]:true};
+    if(state==='hidden')card={...card,display:{story:false,facts:false}};
+    const c=context({window:{appStore:{GetAppOverviewByAppID:()=>({local_per_client_data:{installed:true}})}},
+      I18N:Object.fromEntries(['en','ru','uk','de','es','pt-br','zh-cn'].map(k=>[k,{}])),
+      call:async method=>{if(reject||(state==='sfw_pending'&&method==='get_card_layout'))throw Error('bridge');if(method==='get_card'){reads++;return card;}
+        return {sections:{},custom_facts:[],hidden_facts:[],shown_facts:[],fact_order:[]};}});
+    vm.runInContext(section('// BEGIN SFW POLICY','// END SFW POLICY'),c);
+    vm.runInContext(section('// BEGIN CARD SETTINGS STATUS','// END CARD SETTINGS STATUS'),c);
+    vm.runInContext(section('function CardLayoutEditor(','function CustomCardFactEditor('),c);
+    const o=new Host(()=>c.CardLayoutEditor({appid:1,settings:{}}));o.render();await flush();o.render();
+    const status=find(o.tree,n=>n.type===c.CardSettingsStatus);
+    const expected=state.startsWith('sfw_')?'sfw':state==='no_save'?'play':state;
+    assert.equal(status.props.state,expected);
+    if(expected==='sfw') {
+      assert(!JSON.stringify(o.tree).includes('SECRET'),'SFW leaked fields or artwork');
+      assert.equal(o.tree.type,c.CardSettingsStatus,'SFW must show only generic status');
+    }
+    if(['reader_error','unavailable'].includes(state)) {
+      reject=false;card={...card,progress_state:'ready'};
+      status.props.retry();await flush();o.render();
+      assert.equal(find(o.tree,n=>n.type===c.CardSettingsStatus).props.state,'ready');
+      assert(reads>0);
+    }
+    if(expected==='ready') {
+      assert(find(o.tree,n=>n.props['data-field']==='details'),'preset has stable focus ID');
+      assert(find(o.tree,n=>n.props.description==='quick_preset_hint'),'preset warns about clearing custom toggles');
+      assert(button(o,'quick_reset_fields'),'reset names saved fields');
+    }
+    o.unmount();assert.equal(c.sourceListeners.size,0);
+  }
+}
+const cases = {noteRace, hltbIndependent, playbackReplacement, homePower, cacheFeedback, lanExpiry, lanPendingExpiry, unsupported, trophyIdle, cardSettings};
 cases[process.argv[3]]().then(() => console.log(process.argv[3] + ' PASS')).catch(e => { console.error(e); process.exitCode = 1; });

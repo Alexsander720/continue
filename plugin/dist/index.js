@@ -1205,6 +1205,48 @@ Object.assign(I18N["de"], {"card_layout_title": "Kartenfelder anpassen", "card_l
 Object.assign(I18N["es"], {"card_layout_title": "Personalizar campos de tarjeta", "card_layout_reset": "Restablecer campos", "card_layout_show": "Mostrar", "card_layout_up": "Subir", "card_layout_down": "Bajar", "card_layout_label": "Etiqueta", "card_layout_value": "Valor", "card_layout_add": "Añadir campo propio", "card_layout_remove": "Eliminar", "card_layout_save": "Guardar", "card_layout_error": "No se pudieron guardar los campos. Inténtalo de nuevo.", "card_layout_place": "Donde lo dejaste", "card_layout_objective": "Objetivo", "card_layout_achievements": "Logros", "card_layout_note": "Nota y controles", "card_layout_screenshot": "Última captura", "card_details": "Cuánto mostrar", "card_details_desc": "Breve: tres datos. Lo principal: dónde estás y cuánto llevas. Todo: todo lo que hay en la partida. Cada línea se activa o desactiva por separado.", "card_details_few": "Breve", "card_details_main": "Lo principal", "card_details_all": "Todo", "card_details_game": "En este juego", "card_details_same": "Como en todos los juegos"});
 Object.assign(I18N["pt-br"], {"card_layout_title": "Personalizar campos do cartão", "card_layout_reset": "Redefinir campos", "card_layout_show": "Mostrar", "card_layout_up": "Mover para cima", "card_layout_down": "Mover para baixo", "card_layout_label": "Rótulo", "card_layout_value": "Valor", "card_layout_add": "Adicionar campo próprio", "card_layout_remove": "Remover", "card_layout_save": "Salvar", "card_layout_error": "Não foi possível salvar os campos. Tente novamente.", "card_layout_place": "Onde você parou", "card_layout_objective": "Objetivo", "card_layout_achievements": "Conquistas", "card_layout_note": "Nota e controles", "card_layout_screenshot": "Última captura", "card_details": "Quanto mostrar", "card_details_desc": "Breve: três dados. O principal: onde você está e quanto já avançou. Tudo: tudo o que há no save. Cada linha pode ser ligada ou desligada separadamente.", "card_details_few": "Breve", "card_details_main": "O principal", "card_details_all": "Tudo", "card_details_game": "Neste jogo", "card_details_same": "Como em todos os jogos"});
 Object.assign(I18N["zh-cn"], {"card_layout_title": "自定义卡片字段", "card_layout_reset": "重置卡片字段", "card_layout_show": "显示", "card_layout_up": "上移", "card_layout_down": "下移", "card_layout_label": "标签", "card_layout_value": "数值", "card_layout_add": "添加自定义字段", "card_layout_remove": "移除", "card_layout_save": "保存", "card_layout_error": "无法保存字段，请重试。", "card_layout_place": "上次游玩位置", "card_layout_objective": "目标", "card_layout_achievements": "成就", "card_layout_note": "继续游戏备注与操作", "card_layout_screenshot": "最新截图", "card_details": "显示多少内容", "card_details_desc": "精简：三项数据。重点：你在哪里、进度如何。全部：存档里的所有内容。每一行都可以单独开关。", "card_details_few": "精简", "card_details_main": "重点", "card_details_all": "全部", "card_details_game": "在这个游戏中", "card_details_same": "与所有游戏相同"});
+// BEGIN CARD SETTINGS STATUS - shared evidence and copy for Deck and PC.
+Object.assign(I18N["en"], {"card_status_title": "Card status", "card_status_ready": "Ready — card active", "card_status_no_save": "No local save found yet.", "card_status_play": "Play and save once to create a local save.", "card_status_reader_error": "Save read failed.", "card_status_unsupported": "No built-in or local save reader for this game yet.", "card_status_hidden": "Card fields are hidden by current settings.", "card_status_unavailable": "Card service unavailable. Refresh to check again.", "card_status_sfw": "Hidden by SFW settings or pending SFW verification.", "card_status_retry": "Retry / Refresh", "card_status_fields": "Show field controls", "quick_saved_scope": "Save fields — this game", "quick_view_scope": "Appearance — this view", "quick_library_scope": "Library default affects other games.", "quick_preset_hint": "Changing this preset resets custom per-field toggles.", "quick_reset_view": "Reset view overrides", "quick_reset_fields": "Use default saved-card fields", "quick_saving": "Saving…", "card_status_loading": "Checking card…", "quick_scene_scope": "Scene choice applies to this game in all views."});
+Object.assign(I18N["ru"], {"card_status_title": "Статус карточки", "card_status_ready": "Готово — карточка активна", "card_status_no_save": "Локальное сохранение пока не найдено.", "card_status_play": "Поиграй и сохранись один раз, чтобы создать локальный сейв.", "card_status_reader_error": "Не удалось прочитать сохранение.", "card_status_unsupported": "Для этой игры пока нет встроенного или локального ридера.", "card_status_hidden": "Поля карточки скрыты текущими настройками.", "card_status_unavailable": "Сервис карточек недоступен. Обнови, чтобы проверить снова.", "card_status_sfw": "Скрыто настройками SFW или до завершения проверки SFW.", "card_status_retry": "Повторить / Обновить", "card_status_fields": "Перейти к полям", "quick_saved_scope": "Поля сохранения — эта игра", "quick_view_scope": "Оформление — этот вид", "quick_library_scope": "Настройка по умолчанию влияет и на другие игры библиотеки.", "quick_preset_hint": "Смена пресета сбрасывает выбор отдельных полей.", "quick_reset_view": "Сбросить оформление вида", "quick_reset_fields": "Вернуть поля карточки по умолчанию", "quick_saving": "Сохраняется…", "card_status_loading": "Проверяем карточку…", "quick_scene_scope": "Выбор сцены действует для этой игры во всех видах."});
+Object.assign(I18N["uk"], {"card_status_title": "Стан картки", "card_status_ready": "Готово — картка активна", "card_status_no_save": "Локальне збереження ще не знайдено.", "card_status_play": "Пограй і збережися один раз, щоб створити локальний сейв.", "card_status_reader_error": "Не вдалося прочитати збереження.", "card_status_unsupported": "Для цієї гри ще немає вбудованого або локального рідера.", "card_status_hidden": "Поля картки приховано поточними налаштуваннями.", "card_status_unavailable": "Сервіс карток недоступний. Онови, щоб перевірити знову.", "card_status_sfw": "Приховано налаштуваннями SFW або до завершення перевірки SFW.", "card_status_retry": "Повторити / Оновити", "card_status_fields": "Перейти до полів", "quick_saved_scope": "Поля збереження — ця гра", "quick_view_scope": "Оформлення — цей вигляд", "quick_library_scope": "Типове налаштування впливає й на інші ігри бібліотеки.", "quick_preset_hint": "Зміна пресета скидає вибір окремих полів.", "quick_reset_view": "Скинути оформлення вигляду", "quick_reset_fields": "Повернути типові поля картки", "quick_saving": "Зберігається…", "card_status_loading": "Перевіряємо картку…", "quick_scene_scope": "Вибір сцени діє для цієї гри в усіх виглядах."});
+Object.assign(I18N["de"], {"card_status_title": "Kartenstatus", "card_status_ready": "Bereit — Karte aktiv", "card_status_no_save": "Noch kein lokaler Spielstand gefunden.", "card_status_play": "Spiele und speichere einmal für einen lokalen Spielstand.", "card_status_reader_error": "Spielstand konnte nicht gelesen werden.", "card_status_unsupported": "Noch kein integrierter oder lokaler Reader für dieses Spiel.", "card_status_hidden": "Kartenfelder sind durch die aktuellen Einstellungen verborgen.", "card_status_unavailable": "Kartendienst nicht verfügbar. Aktualisiere zur erneuten Prüfung.", "card_status_sfw": "Durch SFW-Einstellungen oder ausstehende SFW-Prüfung verborgen.", "card_status_retry": "Erneut versuchen / Aktualisieren", "card_status_fields": "Feldschalter anzeigen", "quick_saved_scope": "Spielstandsfelder — dieses Spiel", "quick_view_scope": "Aussehen — diese Ansicht", "quick_library_scope": "Der Bibliotheksstandard gilt auch für andere Spiele.", "quick_preset_hint": "Ein neues Preset setzt die einzelnen Feldschalter zurück.", "quick_reset_view": "Ansichtsanpassungen zurücksetzen", "quick_reset_fields": "Standardfelder der Karte verwenden", "quick_saving": "Wird gespeichert…", "card_status_loading": "Karte wird geprüft…", "quick_scene_scope": "Die Szenenauswahl gilt für dieses Spiel in allen Ansichten."});
+Object.assign(I18N["es"], {"card_status_title": "Estado de la tarjeta", "card_status_ready": "Lista — tarjeta activa", "card_status_no_save": "Aún no se encontró un guardado local.", "card_status_play": "Juega y guarda una vez para crear un guardado local.", "card_status_reader_error": "No se pudo leer el guardado.", "card_status_unsupported": "Este juego aún no tiene lector integrado o local.", "card_status_hidden": "Los ajustes actuales ocultan los campos de la tarjeta.", "card_status_unavailable": "Servicio de tarjetas no disponible. Actualiza para comprobarlo.", "card_status_sfw": "Oculto por SFW o pendiente de verificación SFW.", "card_status_retry": "Reintentar / Actualizar", "card_status_fields": "Ver controles de campos", "quick_saved_scope": "Campos del guardado — este juego", "quick_view_scope": "Aspecto — esta vista", "quick_library_scope": "El valor de biblioteca afecta a otros juegos.", "quick_preset_hint": "Cambiar el preajuste restablece los controles de cada campo.", "quick_reset_view": "Restablecer ajustes de vista", "quick_reset_fields": "Usar campos de tarjeta predeterminados", "quick_saving": "Guardando…", "card_status_loading": "Comprobando tarjeta…", "quick_scene_scope": "La escena se aplica a este juego en todas las vistas."});
+Object.assign(I18N["pt-br"], {"card_status_title": "Status do cartão", "card_status_ready": "Pronto — cartão ativo", "card_status_no_save": "Nenhum save local encontrado ainda.", "card_status_play": "Jogue e salve uma vez para criar um save local.", "card_status_reader_error": "Não foi possível ler o save.", "card_status_unsupported": "Este jogo ainda não tem leitor integrado ou local.", "card_status_hidden": "Os ajustes atuais ocultam os campos do cartão.", "card_status_unavailable": "Serviço de cartões indisponível. Atualize para verificar.", "card_status_sfw": "Oculto por SFW ou aguardando verificação SFW.", "card_status_retry": "Tentar de novo / Atualizar", "card_status_fields": "Ver controles dos campos", "quick_saved_scope": "Campos do save — este jogo", "quick_view_scope": "Aparência — esta visualização", "quick_library_scope": "O padrão da biblioteca afeta outros jogos.", "quick_preset_hint": "Mudar a predefinição redefine os controles de cada campo.", "quick_reset_view": "Redefinir ajustes da visualização", "quick_reset_fields": "Usar campos padrão do cartão", "quick_saving": "Salvando…", "card_status_loading": "Verificando cartão…", "quick_scene_scope": "A cena se aplica a este jogo em todas as visualizações."});
+Object.assign(I18N["zh-cn"], {"card_status_title": "卡片状态", "card_status_ready": "已就绪 — 卡片已启用", "card_status_no_save": "尚未找到本地存档。", "card_status_play": "游玩并保存一次以创建本地存档。", "card_status_reader_error": "读取存档失败。", "card_status_unsupported": "此游戏尚无内置或本地存档读取器。", "card_status_hidden": "当前设置隐藏了卡片字段。", "card_status_unavailable": "卡片服务不可用，请刷新后重试。", "card_status_sfw": "已被 SFW 设置隐藏或正在等待 SFW 验证。", "card_status_retry": "重试 / 刷新", "card_status_fields": "查看字段开关", "quick_saved_scope": "存档字段 — 当前游戏", "quick_view_scope": "外观 — 当前视图", "quick_library_scope": "库默认设置也会影响其他游戏。", "quick_preset_hint": "更改预设会重置各字段的自定义开关。", "quick_reset_view": "重置视图覆盖设置", "quick_reset_fields": "使用默认存档卡片字段", "quick_saving": "正在保存…", "card_status_loading": "正在检查卡片…", "quick_scene_scope": "场景选择适用于此游戏的所有视图。"});
+function cardSettingsStatus(card, layout, settings, installed=false, unavailable=false) {
+  // Privacy first, even when a failed refresh leaves an older card in memory.
+  if (card?.sfw_pending || card?.sfw_hidden || card?.sfw_suppressed || settings?.sfw_suppressed ||
+      (typeof sfwSuppressed === 'function' && sfwSuppressed(card?.appid,card,settings))) return 'sfw';
+  if (unavailable || !card || !layout || !settings || !card.progress_state) return 'unavailable';
+  const state=card.progress_state;
+  if (state==='no_save' || state==='save_not_found') return installed===true ? 'play' : 'no_save';
+  if (state==='reader_error') return 'reader_error';
+  if (state==='unsupported') return 'unsupported';
+  if (state!=='ready') return 'unavailable';
+  const display=card.display||{}, sections=layout.sections||{}, block=card.block||{};
+  const story=display.story!==false && ((sections.place!==false && (block.title || block.sub)) ||
+    (sections.objective!==false && (block.objective || block.objective_detail || block.detail)));
+  const facts=display.facts!==false && (card.available_facts||card.facts||[]).some(f=>!f.hidden &&
+    !(layout.hidden_facts||[]).includes(f.id) && !(display.hidden_fact_ids||[]).includes(f.id) && !(f.people && display.characters===false));
+  const hidden=display.story===false || display.facts===false || sections.place===false || sections.objective===false ||
+    (layout.hidden_facts||[]).length || (display.hidden_fact_ids||[]).length || (card.available_facts||[]).some(f=>f.hidden);
+  return !story && !facts && hidden ? 'hidden' : 'ready';
+}
+function cardSettingsInstalled(appid) {
+  try {
+    const app=window.appStore?.GetAppOverviewByAppID?.(Number(appid));
+    return app?.local_per_client_data?.installed===true || app?.BIsInstalled?.()===true;
+  } catch (_) { return false; }
+}
+function CardSettingsStatus({state, retry, fields, text=t}) {
+  return h('div',{className:'continue-card-status','data-card-status':state,role:'status','aria-live':'polite'},
+    h('strong',null,text('card_status_title')+': '),text('card_status_'+(state==='play'?'no_save':state)),
+    state==='play'?h('small',{style:{display:'block'}},text('card_status_play')):null,
+    ['reader_error','unavailable'].includes(state)&&retry?h(DFL.ButtonItem,{layout:'below',onClick:retry},text('card_status_retry')):null,
+    state==='hidden'&&fields?h(DFL.ButtonItem,{layout:'below',onClick:fields},text('card_status_fields')):null);
+}
+// END CARD SETTINGS STATUS
+
 function continueMusicAllowed(settings) {
   const provider = settings?.music_provider || (settings?.standalone ? "auto" : "continue");
   const present = (window.DeckyPluginLoader?.plugins || []).some(p => p?.name === "Game Theme Music" || p?.name === "SDH-GameThemeMusic");
@@ -5145,23 +5187,26 @@ function PanelFold({title,children}) {
 function CardLayoutEditor({appid, name='', settings={}, update, text=t, heading=true}) {
   const [layout,setLayout]=useState(null),[facts,putFacts]=useState([]),[hasNote,setHasNote]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [label,setLabel]=useState(''),[value,setValue]=useState('');
+  const [statusCard,setStatusCard]=useState(null),[readFailed,setReadFailed]=useState(false);
+  const reload=useRef(null),fieldControls=useRef(null);
   const pending=useRef(false),request=useRef(null),generation=useRef(0);
   if(request.current?.appid!==appid)request.current={appid,alive:false,loaded:false};
   const owner=request.current, current=()=>request.current===owner&&owner.alive;
-  const setCard=c=>{putFacts(c?.available_facts||[]);setHasNote(!!(c?.note||c?.controls));};
+  const setCard=c=>{setStatusCard(c);putFacts(c?.available_facts||[]);setHasNote(!!(c?.note||c?.controls));};
   useEffect(()=>{
     let cancelled=false;
     owner.alive=true;pending.current=false;setBusy(false);
-    setLayout(null);setCard(null);setError('');setLabel('');setValue('');
+    setLayout(null);setCard(null);setReadFailed(false);setError('');setLabel('');setValue('');
     const loadLayout=()=>{
       const id=++generation.current;
-      if(appid)Promise.all([call('get_card_layout',appid),call('get_card',appid,name)]).then(([l,c])=>{
+      if(appid)Promise.allSettled([call('get_card_layout',appid),call('get_card',appid,name)]).then(([saved,fresh])=>{
         if(cancelled||!current()||id!==generation.current)return;
-        owner.loaded=!!(l&&typeof l==='object'&&!l.error);
-        setLayout(owner.loaded?l:null);setCard(owner.loaded?c:null);
-      }).catch(()=>{if(!cancelled&&current()&&id===generation.current)setError(text('card_layout_error'));});
+        const l=saved.status==='fulfilled'?saved.value:null,c=fresh.status==='fulfilled'?fresh.value:null;
+        owner.loaded=!!(l?.sections&&c&&typeof c==='object');
+        setLayout(owner.loaded?l:null);if(c)setCard(c);setReadFailed(!owner.loaded);
+      }).catch(()=>{if(!cancelled&&current()&&id===generation.current)setReadFailed(true);});
     };
-    loadLayout();
+    reload.current=loadLayout;loadLayout();
     const onSource=id=>{if(!cancelled&&current()&&id==null)loadLayout();};
     if(typeof sourceListeners!=='undefined')sourceListeners.add(onSource);
     return ()=>{cancelled=true;owner.alive=false;++generation.current;if(typeof sourceListeners!=='undefined')sourceListeners.delete(onSource);};
@@ -5175,7 +5220,7 @@ function CardLayoutEditor({appid, name='', settings={}, update, text=t, heading=
       if(!stored||typeof stored!=='object'||stored.error)throw new Error(stored?.error||'write_failed');
       const card=await call('get_card',appid,name);
       if(!valid())return false;
-      setLayout(stored);setCard(card);
+      setLayout(stored);setCard(card);setReadFailed(false);
       if(typeof sourceListeners!=='undefined')sourceListeners.forEach(f=>f(appid));
       return true;
     }catch{if(valid())setError(text('card_layout_error'));return false;}
@@ -5193,24 +5238,36 @@ function CardLayoutEditor({appid, name='', settings={}, update, text=t, heading=
   const twoLines={display:'-webkit-box',WebkitBoxOrient:'vertical',WebkitLineClamp:2,overflow:'hidden'};
   const levels=['few','main','all'].map(k=>({data:k,label:text('card_details_'+k)}));
   const input=(title,current,onChange,maxLength)=>h(DFL.TextField||'input',{label:title,'aria-label':title,placeholder:title,value:current,maxLength,disabled:busy,onChange:e=>onChange(typeof e==='string'?e:e?.target?.value||'')});
-  return h('div',null,heading?h('h3',null,text('card_layout_title')):null,
-    update?h(DFL.DropdownItem,{label:text('card_details'),description:text('card_details_desc'),selectedOption:settings.card_details||'main',rgOptions:levels,onChange:o=>changeSetting('card_details',o.data)}):null,
-    current()&&owner.loaded&&layout?h(React.Fragment,null,
-      facts.some(f=>!f.custom)?h(DFL.DropdownItem,{label:text('card_details_game'),selectedOption:layout.details||'same',disabled:busy,
+  const evidence=cardSettingsStatus({...statusCard,appid},layout,settings,cardSettingsInstalled(appid),readFailed);
+  const status=evidence!=='sfw'&&!readFailed&&!layout?'loading':evidence;
+  const statusRow=h(CardSettingsStatus,{state:status,retry:()=>reload.current?.(),fields:()=>{
+    const hidden=facts.find(f=>f.hidden),key=layout?.sections.place===false?'section.place'
+      :layout?.sections.objective===false?'section.objective':hidden?'fact.'+hidden.id:'details';
+    const group=fieldControls.current?.querySelector?.('.continue-card-fields');
+    const node=[...(group?.querySelectorAll?.('[data-field]')||[])].find(n=>n.dataset.field===key)||group;
+    node?.scrollIntoView?.({block:'nearest'});
+    node?.querySelector?.('button:not(:disabled),input:not(:disabled),select:not(:disabled),[tabindex="0"]')?.focus?.();
+  },text});
+  if(status==='sfw'||readFailed)return statusRow;
+  return h('div',{ref:fieldControls,'data-field':'saved-fields'},heading?h('h3',null,text('quick_saved_scope')):null,
+    statusRow,busy?h('div',{role:'status'},text('quick_saving')):null,
+    update?h(DFL.DropdownItem,{label:text('card_details'),description:text('quick_library_scope'),selectedOption:settings.card_details||'main',rgOptions:levels,onChange:o=>changeSetting('card_details',o.data)}):null,
+    current()&&owner.loaded&&layout?h('div',{className:'continue-card-fields'},
+      facts.some(f=>!f.custom)?h(DFL.DropdownItem,{label:text('card_details_game'),'data-field':'details',description:text('quick_preset_hint'),selectedOption:layout.details||'same',disabled:busy,
         rgOptions:[{data:'same',label:text('card_details_same')},...levels],onChange:o=>change('details',null,o.data==='same'?null:o.data)}):null,
       ...facts.map((fact,index)=>{
-        const toggle=h(DFL.ToggleField,{label:fact.value?fact.label+': '+fact.value:fact.label,description:fact.inside?h('div',{style:twoLines},fact.inside):undefined,checked:!fact.hidden,disabled:busy,onChange:v=>change('toggle',fact.id,v)});
+        const toggle=h(DFL.ToggleField,{'data-field':'fact.'+fact.id,label:fact.value?fact.label+': '+fact.value:fact.label,description:fact.inside?h('div',{style:twoLines},fact.inside):undefined,checked:!fact.hidden,disabled:busy,onChange:v=>change('toggle',fact.id,v)});
         const arrows=[small('\u2191',()=>change('move',fact.id,-1),index===0,arrow,'\u2191 '+text('card_layout_up')),
           small('\u2193',()=>change('move',fact.id,1),index===facts.length-1,arrow,'\u2193 '+text('card_layout_down'))];
         return beside
-          ? h(DFL.Focusable,{key:fact.id,'flow-children':'row',style:{display:'flex',alignItems:'center',gap:4}},h('div',{style:{flex:'1 1 0',minWidth:0,paddingRight:16}},toggle),...arrows)
-          : h('div',{key:fact.id},toggle,h(DFL.Focusable||'div',{'flow-children':'row',style:{display:'flex',gap:4}},...arrows));
+          ? h(DFL.Focusable,{key:fact.id,'data-field':'fact.'+fact.id,'flow-children':'row',style:{display:'flex',alignItems:'center',gap:4}},h('div',{style:{flex:'1 1 0',minWidth:0,paddingRight:16}},toggle),...arrows)
+          : h('div',{key:fact.id,'data-field':'fact.'+fact.id},toggle,h(DFL.Focusable||'div',{'flow-children':'row',style:{display:'flex',gap:4}},...arrows));
       }),
-      ...['place','objective','achievements','note','screenshot'].filter(k=>k!=='note'||hasNote||layout.sections.note===false).map(k=>h(DFL.ToggleField,{key:k,label:text('card_layout_'+k),checked:layout.sections[k]!==false,disabled:busy,onChange:v=>change('section',k,v)})),
+      ...['place','objective','achievements','note','screenshot'].filter(k=>k!=='note'||hasNote||layout.sections.note===false).map(k=>h('div',{key:k,'data-field':'section.'+k},h(DFL.ToggleField,{label:text('card_layout_'+k),checked:layout.sections[k]!==false,disabled:busy,onChange:v=>change('section',k,v)}))),
       ...layout.custom_facts.map(f=>h(CustomCardFactEditor,{key:f.id,fact:f,busy,text,save:v=>change('edit',f.id,v),remove:()=>change('remove',f.id),increment:n=>change('increment',f.id,n)})),
       input(text('card_layout_label'),label,setLabel,40),input(text('card_layout_value'),value,setValue,60),
       button(text('card_layout_add'),async()=>{if(await change('add',null,{label:label.trim(),value})){if(current()){setLabel('');setValue('');}}},!label.trim()||layout.custom_facts.length>=8),
-      button(text('card_layout_reset'),()=>run(null,true))):null,
+      button(text('quick_reset_fields'),()=>run(null,true))):null,
     error?h('div',{role:'alert'},error):null);
 }
 function CustomCardFactEditor({fact,busy,text,save,remove,increment}) {
@@ -5339,7 +5396,7 @@ function QamContent() {
     selectedOption: s.music_provider || (alone ? "auto" : "continue"), onChange: o => upd("music_provider", o.data) }) : null;
   return h(React.Fragment, null, h(NowPlaying), h(GameBgPicker), h(NoteEditor),
     h(DFL.PanelSection, null,
-      h(PanelFold, { title: t("card_layout_title") },
+      h(PanelFold, { title: t("quick_saved_scope") },
         h(CardLayoutEditor, { key: cardGame?.appid || 0, appid: cardGame?.appid, name: cardGame?.name, settings: s || {}, update: upd, heading: false })),
       cardGame?.appid ? h(NonSteamAndCommunityControls, { key: "ns-" + cardGame.appid, appid: cardGame.appid, name: cardGame.name }) : null),
     s && Number(viewing?.appid) === 1778820 ? h(DFL.PanelSection, { title: t("tekken_wavu_title") }, row(h(TekkenWavuSettings, { settings: s, update: upd }))) : null,

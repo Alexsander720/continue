@@ -16,6 +16,7 @@ import public_preferences  # noqa: E402
 
 
 import types
+import pytest
 
 
 def _build_real_pc_bundle() -> str:
@@ -26,6 +27,56 @@ def _build_real_pc_bundle() -> str:
     )
     bundle, _version = gamehub_bp.build_bundle(cfg)
     return bundle
+
+
+@pytest.mark.parametrize('platform', ['deck', 'pc'])
+def test_card_settings_evidence_matrix_and_sfw_precedence(platform):
+    source = (ROOT / 'plugin/dist/index.js').read_text(encoding='utf-8') if platform == 'deck' else _build_real_pc_bundle()
+    script = r"""
+const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
+const source=fs.readFileSync(0,'utf8'),languages=['en','ru','uk','de','es','pt-br','zh-cn'];
+const I18N=Object.fromEntries(languages.map(l=>[l,{}]));
+const c=vm.createContext({I18N,Set,window:{},DFL:{ButtonItem:'button'},t:k=>I18N.en[k],
+ h:(type,props,...children)=>({type,props,children})});
+vm.runInContext(source.slice(source.indexOf('// BEGIN SFW POLICY'),source.indexOf('// END SFW POLICY')),c);
+vm.runInContext(source.slice(source.indexOf('// BEGIN CARD SETTINGS STATUS'),source.indexOf('// END CARD SETTINGS STATUS')),c);
+const layout={sections:{},hidden_facts:[]}, settings={};
+const ready={appid:1,progress_state:'ready',block:{title:'SECRET PLACE',sub:'SECRET QUEST'},available_facts:[{id:'x',value:'SECRET FACT'}]};
+for(const installed of [false,true]) {
+ for(const [progress_state,expected] of [['ready','ready'],['no_save',installed?'play':'no_save'],['save_not_found',installed?'play':'no_save'],['reader_error','reader_error'],['unsupported','unsupported']])
+  assert.equal(c.cardSettingsStatus({...ready,progress_state},layout,settings,installed),expected);
+}
+assert.equal(c.cardSettingsStatus(null,layout,settings,true,true),'unavailable');
+assert.equal(c.cardSettingsStatus(ready,null,settings,true),'unavailable');
+assert.equal(c.cardSettingsStatus(ready,layout,null,true),'unavailable');
+assert.equal(c.cardSettingsStatus({...ready,progress_state:undefined},layout,settings,true),'unavailable');
+assert.equal(c.cardSettingsStatus({...ready,display:{story:false,facts:false}},layout,settings,true),'hidden');
+assert.equal(c.cardSettingsStatus({...ready,available_facts:[{id:'x',hidden:true}]},{sections:{place:false,objective:false}},settings),'hidden');
+assert.equal(c.cardSettingsStatus(ready,{sections:{place:false}},settings),'ready','visible fact still makes an active card');
+for(const flag of ['sfw_hidden','sfw_pending','sfw_suppressed']) {
+ const state=c.cardSettingsStatus({...ready,[flag]:true},layout,settings,true,true);
+ assert.equal(state,'sfw');
+ const row=c.CardSettingsStatus({state,retry(){throw Error('must stay hidden');},fields(){throw Error('must stay hidden');}});
+ assert(!JSON.stringify(row).includes('SECRET'));
+ assert(!row.children.some(n=>n?.type==='button'));
+}
+assert.equal(c.cardSettingsStatus(ready,layout,{sfw_mode:true,sfw_hidden_appids:[1]},true,true),'sfw');
+for(const state of ['ready','play','no_save','unsupported','reader_error','hidden','unavailable','sfw']) {
+ let retried=0,visited=0;
+ const row=c.CardSettingsStatus({state,retry:()=>retried++,fields:()=>visited++});
+ assert.equal(row.props.role,'status');
+ for(const button of row.children.filter(n=>n?.type==='button'))button.props.onClick();
+ assert.equal(retried,['reader_error','unavailable'].includes(state)?1:0);
+ assert.equal(visited,state==='hidden'?1:0);
+}
+for(const lang of languages)for(const key of Object.keys(I18N.en)) {
+ assert.equal(typeof I18N[lang][key],'string',lang+': '+key);assert(I18N[lang][key].length>0);
+ assert(!I18N[lang][key].includes('?'),lang+': damaged Unicode in '+key);
+}
+console.log('Card settings evidence / SFW / actions / seven languages PASS');
+"""
+    proc = subprocess.run(['node', '-e', script], input=source, capture_output=True, text=True, encoding='utf-8', timeout=20)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
 def test_real_pc_bundle_defines_card_within_deadline_before_use():

@@ -255,23 +255,37 @@ function PcCommunityCatalog({settings,update,toggle,button}) {
 // Lines that "All games" can hide for every game at once.
 const PC_CARD_RULES = { place:'story', objective:'story', achievements:'achievements' };
 // The card of one game: every line is a row with its own toggle, and the details of the save also move up and down.
-function PcGameCard({appid, name, prefs, run, toggle, choices, button:B}) {
+function PcGameCard({appid, name, prefs, settings, run, toggle, choices, button:B}) {
   const [layout,setLayout]=useState(null),[card,setCard]=useState({}),[failed,setFailed]=useState(false),[editing,setEditing]=useState('');
   const [label,setLabel]=useState(''),[value,setValue]=useState('');
+  const fieldsRef=useRef(null),readGeneration=useRef(0);
   const mounted=useRef(true);
   const load=async()=>{
-    const [saved,fresh]=await Promise.all([call('get_card_layout',appid),localizedCall('get_card',appid,name)]);
-    if(!saved?.sections)throw new Error(psText('error'));
-    if(mounted.current){setLayout(saved);setCard(fresh||{});setFailed(false);}
+    const generation=++readGeneration.current;
+    const [saved,fresh]=await Promise.allSettled([call('get_card_layout',appid),localizedCall('get_card',appid,name)]);
+    if(!mounted.current||generation!==readGeneration.current)return;
+    const layout=saved.status==='fulfilled'?saved.value:null,card=fresh.status==='fulfilled'?fresh.value:null;
+    if(card)setCard(card);
+    if(!layout?.sections||!card||typeof card!=='object'){setFailed(true);return;}
+    setLayout(layout);setFailed(false);
   };
   useEffect(()=>{
     const read=()=>load().catch(()=>{if(mounted.current)setFailed(true);});
     const changed=id=>{if(id==null)read();};   // settings of the other device have arrived
-    mounted.current=true;read();sourceListeners.add(changed);
-    return()=>{mounted.current=false;sourceListeners.delete(changed);};
+    mounted.current=true;setLayout(null);setCard({});setFailed(false);read();sourceListeners.add(changed);
+    return()=>{mounted.current=false;++readGeneration.current;sourceListeners.delete(changed);};
   },[appid]);
-  if(card.sfw_hidden)return h('p',null,psText('sfw_hidden'));
-  if(!layout)return h('p',{role:failed?'alert':'status'},failed?psText('error'):t('pc_loading'));
+  const evidence=cardSettingsStatus({...card,appid},layout,settings,cardSettingsInstalled(appid),failed);
+  const state=evidence!=='sfw'&&!failed&&!layout?'loading':evidence;
+  const statusRow=h(CardSettingsStatus,{state,retry:()=>load().catch(()=>{if(mounted.current)setFailed(true);}),fields:()=>{
+    const hidden=(card.available_facts||[]).find(f=>f.hidden||(card.display?.hidden_fact_ids||[]).includes(f.id));
+    const key=card.display?.facts===false?'facts':card.display?.story===false||layout?.sections.place===false?'place'
+      :layout?.sections.objective===false?'objective':hidden?'fact.'+hidden.id:'place';
+    const node=[...(fieldsRef.current?.querySelectorAll?.('[data-card-fields]')||[])].find(n=>n.dataset.cardFields===key);
+    node?.scrollIntoView?.({block:'nearest'});
+    node?.querySelector?.('button:not(:disabled),[tabindex="0"]')?.focus?.();
+  }});
+  if(state==='sfw'||failed||!layout)return statusRow;
   const all=prefs?.effective||{},gone=all.hidden_fact_ids||[];
   // A line is on only when neither this game nor "All games" hides it.
   const on=key=>layout.sections[key]!==false&&all[PC_CARD_RULES[key]]!==false;
@@ -298,8 +312,8 @@ function PcGameCard({appid, name, prefs, run, toggle, choices, button:B}) {
     if(v&&f.people&&all.characters===false)lift.characters=true;
     return store(cardLayoutChange(layout,'toggle',f.id,v),lift);
   };
-  const line=key=>toggle(psText('card_layout_'+key),on(key),v=>setLine(key,v));
-  const field=(f,i)=>h(React.Fragment,{key:f.id},h('div',{className:'cps-row'},
+  const line=key=>h('div',{'data-card-fields':key},toggle(psText('card_layout_'+key),on(key),v=>setLine(key,v)));
+  const field=(f,i)=>h(React.Fragment,{key:f.id},h('div',{className:'cps-row','data-card-fields':'fact.'+f.id},
     h('div',{className:'cps-label'},f.label,f.value||f.inside?h('small',null,f.value||f.inside):null),
     h(DFL.Focusable,{className:'cps-line','flow-children':'row'},
       B(psText(factOn(f)?'on':'off'),()=>setFact(f,!factOn(f)),{selected:factOn(f),label:f.label+': '+psText(factOn(f)?'on':'off')}),
@@ -310,7 +324,7 @@ function PcGameCard({appid, name, prefs, run, toggle, choices, button:B}) {
   // Place and goal exist only where a save can be read.
   const known=!!(facts.some(f=>!f.custom)||card.block||!on('place')||!on('objective'));
   const typed=set=>e=>set(typeof e==='string'?e:e?.target?.value||'');
-  return h(React.Fragment,null,
+  return h('div',{ref:fieldsRef,'data-field':'saved-fields'},statusRow,
     h(NoteEditor,{key:'note-'+appid,appid,pcStyle:true,text:psText}),
     known?line('place'):null,known?line('objective'):null,line('achievements'),
     on('achievements')?toggle(psText('latest_achievement'),all.latest_achievement!==false,v=>own('latest_achievement',v)):null,
@@ -318,14 +332,14 @@ function PcGameCard({appid, name, prefs, run, toggle, choices, button:B}) {
     toggle(psText('description'),all.description!==false,v=>own('description',v)),
     line('screenshot'),card.note||card.controls||layout.sections.note===false?line('note'):null,
     h('h3',null,psText('individual')),
-    facts.length?h(React.Fragment,null,toggle(psText('facts'),all.facts!==false,v=>own('facts',v)),all.facts===false?null:h(React.Fragment,null,
-      facts.some(f=>!f.custom)?choices(t('card_details'),card.card_details,cardDetailChoices(),v=>change('details',null,v),t('card_details_desc')):null,facts.map(field))):h('p',null,psText('no_facts')),
+    facts.length?h(React.Fragment,null,h('div',{'data-card-fields':'facts'},toggle(psText('facts'),all.facts!==false,v=>own('facts',v))),all.facts===false?null:h(React.Fragment,null,
+      facts.some(f=>!f.custom)?choices(t('card_details'),card.card_details,cardDetailChoices(),v=>change('details',null,v),t('quick_preset_hint')):null,facts.map(field))):h('p',null,psText('no_facts')),
     layout.custom_facts.length<8?h(React.Fragment,null,h('h3',null,psText('card_layout_add')),
       h(DFL.TextField,{label:psText('card_layout_label'),value:label,maxLength:40,onChange:typed(setLabel)}),
       h(DFL.TextField,{label:psText('card_layout_value'),value,maxLength:60,onChange:typed(setValue)}),
       B(psText('card_layout_save'),async()=>{if(await change('add',null,{label:label.trim(),value})&&mounted.current){setLabel('');setValue('');}},label.trim()?{}:{disabled:true})):null,
     h(NonSteamAndCommunityControls,{key:'ns-'+appid,appid,name,pcStyle:true}),h(CollectSaveBundle,{appid}),
-    h('div',{className:'cps-choices'},B(psText('inherit'),()=>save(async()=>{await call('reset_card_preferences',appid);return call('reset_card_layout',appid);}))));
+    h('div',{className:'cps-choices'},B(t('quick_reset_fields'),()=>save(async()=>{await call('reset_card_preferences',appid);return call('reset_card_layout',appid);}))));
 }
 function PcSettings({closeModal, initialSection='start', page=0}) {
   useLanguage(); useViewing();
@@ -371,7 +385,9 @@ function PcSettings({closeModal, initialSection='start', page=0}) {
     if(purpose==='music')return enablePcMusic();
     const r=await resolvePcMediaJob(await call('install_ytdlp',true,false,'youtube'),()=>mounted.current);if(r?.ok){const mf=await call('set_setting','media_fallback',true);if(mf?.write_error)return {ok:false,error:mf.write_error};await publishPcSettings(mf);}return r;
   }),{primary:true}),B(psText('cancel'),()=>setConsent(null))));
-  else if(!s)content=note(t('pc_loading'));
+  else if(!s)content=section==='card'&&appid?h(CardSettingsStatus,{
+    state:sfwSuppressed(appid,null,pluginSettings)?'sfw':notice?'unavailable':'loading',
+    retry:()=>{setNotice('');refresh();}}):note(t('pc_loading'));
   else if(report)content=h(React.Fragment,null,h('h2',null,t('report_title')),note(t('report_privacy')),h(ReviewText,{text:report.preview}),
     h(DFL.Focusable,{className:'cps-choices','flow-children':'row'},B(t('report_save'),saveReport,{primary:true}),B(psText('cancel'),()=>setReport(null))));
   else if(section==='start')content=h(React.Fragment,null,h('h2',null,psText('intro')),note(psText('intro_detail')),
@@ -383,7 +399,7 @@ function PcSettings({closeModal, initialSection='start', page=0}) {
     h('div',{className:'cps-row'},h('div',{className:'cps-label',role:'status'},h('small',null,reportSaved||t('report_description'))),B(t('report_collect'),collectReport)),
     desktop?note(psText('desktop_rest')):null);
   else if(section==='card')content=h(React.Fragment,null,h('h2',null,psText('card')),scopePicker(),
-    scope==='game'&&appid?h(PcGameCard,{key:appid,appid,name,prefs,run,toggle,choices,button:B}):h(React.Fragment,null,
+    scope==='game'&&appid?h(PcGameCard,{key:appid,appid,name,prefs,settings:s,run,toggle,choices,button:B}):h(React.Fragment,null,
       choices(t('card_details'),s.card_details||'main',cardDetailChoices(),v=>update('card_details',v),t('card_details_desc')),
       ...['story','facts','characters','achievements','latest_achievement','playtime','description'].map(k=>toggle(psText(k),prefs?.global?.[k]!==false,v=>pref(k,v),null,k==='latest_achievement'&&prefs?.global?.achievements===false)),
       h('div',{className:'cps-choices'},B(psText('reset'),()=>run(async()=>{
