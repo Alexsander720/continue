@@ -311,6 +311,15 @@ function installDesktopTidy() {
     tipData.set(n,data);return n;
   }
   function renderCard(host,data) {
+    // Reserve the full card before the request completes, also for empty/error fallbacks.
+    // Keep the native subtree byte-identical when it supplies the fallback content.
+    if(host && style && !style.dataset.achievementSpace){
+      const anchors=[C.ach.RightAchievementSection,C.ach.UnlockedSection,C.ach.UnachievedSection].filter(Boolean).map(selector);
+      if(anchors.length){
+        style.sheet.insertRule(`[${ROOT}] [data-continue-tidy-column="1"]>:is(${anchors.map(s=>`:has(${s})`).join(',')}){box-sizing:border-box;min-height:360px!important;order:-1}`);
+        style.dataset.achievementSpace='1';
+      }
+    }
     // Full width of the native right-column row, matching both supplied owner references.
     if(!host || !data){hideTip();card?.remove();card=null;signature='';return;}
     const padding=guard(()=>{const s=doc.defaultView.getComputedStyle(host);return (parseFloat(s.paddingLeft)||0)+(parseFloat(s.paddingRight)||0);},0);
@@ -321,12 +330,12 @@ function installDesktopTidy() {
     hideTip();card?.remove();signature=sig;
     card=own(el('section','continue-tidy-ach'));card.dataset.appid=String(appid);card.tabIndex=0;
     card.setAttribute('role','button');card.setAttribute('aria-label',t('tidy_open'));
-    const pct=Math.round(data.count*100/data.total),head=el('div','continue-tidy-head');
+    const ratio=data.count*100/data.total,pct=data.count===data.total?100:Math.min(99,Math.floor(ratio)),head=el('div','continue-tidy-head');
     head.append(el('span','continue-tidy-title',t('tidy_achievements')),
       el('span','continue-tidy-count',t('tidy_count',num(data.count),num(data.total),percent(pct))));
     if(data.count===data.total)head.append(el('span','continue-tidy-perfect',t('tidy_perfect')));
     head.append(el('span','continue-tidy-open',t('tidy_open')+' ↗'));card.append(head);
-    const bar=el('div','continue-tidy-bar'),fill=el('i','');fill.style.width=pct+'%';bar.append(fill);card.append(bar);
+    const bar=el('div','continue-tidy-bar'),fill=el('i','');fill.style.width=ratio+'%';bar.append(fill);card.append(bar);
     if(data.got.length){
       const a=data.got[0],latest=el('div','continue-tidy-latest'+(rare(a)?' continue-tidy-rare':''));
       latest.append(image(a));
@@ -536,7 +545,7 @@ function installDesktopTidy() {
       const child=promoteSection(confirmed?candidate:content,right);
       if(kind==='ach' && !confirmed && child!==candidate){if(data)warn('achievement-section-unavailable');continue;}
       if(kind!=='ach' || data)tag(child,'data-continue-tidy-section',kind);
-      if(kind==='ach' && data){achHost ||= child;tag(child,'data-continue-tidy-replaced','1');}
+      if(kind==='ach'){achHost ||= child;if(data)tag(child,'data-continue-tidy-replaced','1');}
       if(kind==='dlc'){
         const count=all(candidate,C.dlc.Item).length || all(candidate,C.dlc.DLCArt).length || (titleKind(candidate)==='dlc'?1:0);
         if(count){counts.dlc+=count;tag(child,'data-continue-tidy-hidden',settings.desktop_show_dlc===true?'0':'1');}

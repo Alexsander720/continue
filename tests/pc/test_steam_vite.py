@@ -35,6 +35,24 @@ def test_unknown_layout_is_reported_without_guessing(tmp_path):
     assert not any(result['playSectionClasses'].values())
 
 
+@pytest.mark.parametrize('quote', ['"', "'", '`'])
+@pytest.mark.parametrize('identifier', ['aa', 'longHeaderClassIdentifier'])
+def test_header_resolves_bounded_css_literals(tmp_path, quote, identifier):
+    source = HEADER.replace('aa', identifier).replace('`topcapsule01-`', quote + 'topcapsule01-' + quote)
+    result = steam_vite.extract(steamui(tmp_path, chunk=source))
+    assert result['appDetailsHeaderClasses']['TopCapsule'] == 'topcapsule01-'
+
+
+@pytest.mark.parametrize('expression', ['unknown', 'makeClass()', '`interpolated${x}-`', '"bad class"',
+                                        '"topcapsule01-" + dynamic', '"' + 'a' * 100 + '-"'])
+def test_header_never_leaks_unresolved_identifier(tmp_path, expression):
+    source = HEADER.replace('`topcapsule01-`', expression)
+    result = steam_vite.extract(steamui(tmp_path, chunk=source))
+    assert result['appDetailsHeaderClasses'].get('TopCapsule', '') == ''
+    assert result['ok'] is False
+    assert 'TopCapsule' in steam_vite.missing(result)
+
+
 # Shortened from a real Vite bundle; only the class hashes are made up.
 SHELF = ('var S1=`shelfhash001-`,Q1=`otherhash001-`;x=(0,Y.jsx)(`div`,{className:U(z,Q1),...q,children:1});return(0,Y.jsx)(`div`,'
          '{className:U(e,S1),...r,children:(0,Y.jsx)(So,{children:(0,Y.jsx)(sS,{className:void 0,name:A(`#LibraryHome_NewUpdates`)})})})')

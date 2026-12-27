@@ -132,6 +132,42 @@ def test_perfect_and_no_achievements(browser):
     page.close()
 
 
+@pytest.mark.parametrize('got,total', [(199, 200), (999, 1000), (200, 200)])
+def test_only_complete_achievements_display_one_hundred_percent(browser, got, total):
+    page = mount(browser, achievements=achievements(got, total))
+    page.locator('.continue-tidy-ach').wait_for()
+    for language in ('en', 'ru', 'uk', 'de', 'es', 'pt-br', 'zh-cn'):
+        page.evaluate('l=>window.__dt.language(l)', language)
+        text = page.locator('.continue-tidy-count').inner_text()
+        assert ('100' in text.rsplit('(', 1)[-1]) is (got == total)
+        width = page.locator('.continue-tidy-bar>i').evaluate('n=>parseFloat(n.style.width)')
+        assert width == pytest.approx(got / total * 100)
+        assert (width == 100) is (got == total)
+    assert page._tidy_errors == []
+    page.close()
+
+
+@pytest.mark.parametrize('width', [900, 1440, 2560])
+@pytest.mark.parametrize('result', ['success', 'empty', 'error'])
+def test_achievement_loading_reserves_downstream_geometry(browser, width, result):
+    page = mount(browser, delayed=True)
+    page.set_viewport_size({'width': width, 'height': 1050})
+    page.wait_for_function('window.__achRequests.length===1')
+    page.wait_for_timeout(100)
+    before = page.locator('#cards').bounding_box()
+    page.evaluate("result=>{if(result==='empty')window.__tidyConfig.achievements.length=0;"
+                  "if(result==='error')window.__tidyConfig.reject=true;window.__resolveAchievements();}", result)
+    if result == 'success':
+        page.locator('.continue-tidy-ach').wait_for()
+    else:
+        page.wait_for_function('window.__continueDesktopTidy.achievementRequests.inflight.size===0')
+    page.wait_for_timeout(100)
+    after = page.locator('#cards').bounding_box()
+    assert after == before
+    assert page._tidy_errors == []
+    page.close()
+
+
 @pytest.mark.parametrize('width', [900, 1440, 2560])
 def test_width_fit_remainders_and_locale(browser, width):
     page = mount(browser, achievements=achievements(50, 100))

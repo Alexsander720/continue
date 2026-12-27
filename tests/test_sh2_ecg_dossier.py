@@ -17,6 +17,31 @@ INDEX_JS = PLUGIN_DIR / "dist" / "index.js"
 DECK_JS_TEST = ROOT / "tests" / "deck" / "sh2_ecg_dossier.cjs"
 
 LOCALES = ("en", "ru", "uk", "de", "es", "pt-br", "zh-cn")
+
+
+def test_every_group_counter_has_proven_source(tmp_path, monkeypatch):
+    sys.path.insert(0, str(PLUGIN_DIR / 'py_modules'))
+    from ddsaves import silent_hill_2 as sh2
+    path = tmp_path / 'fixture.sav'
+    path.write_bytes(b'fixture')
+    monkeypatch.setattr(sh2, 'find', lambda *args: path)
+    monkeypatch.setattr(sh2.reader, 'state', lambda *args: {
+        'items': {'HealthDrink': 1, 'Syringe': 1, 'Pistol': 1, 'HandgunAmmo': 2,
+                  'ShotgunAmmo': 4, 'LetterFromMary': 1},
+        'health': 65, 'location_tag': '', 'ammo_loaded': {'Pistol': 3},
+    })
+    card = sh2.read(path)
+    counters = {person['key']: person for fact in card['facts']
+                for group in fact.get('groups', []) for person in group.get('people', [])}
+    assert {'sh2:health', 'sh2:drinks', 'sh2:syringes', 'sh2:w:Pistol',
+            'sh2:a:ShotgunAmmo', 'sh2:item:LetterFromMary'} <= counters.keys()
+    assert counters['sh2:w:Pistol']['value'] == '3+2'
+    for key in counters:
+        assert card['fact_sources'].get(key) in card['proven'], key
+    source = card['fact_sources']['sh2:w:Pistol']
+    weapon = card['progress'][source]['weapons'][0]
+    assert (weapon['id'], weapon['loaded'], weapon['reserve']) == ('Pistol', 3, 2)
+
 SH2_KEYS = (
     "sh2_vital_fine",
     "sh2_vital_caution",

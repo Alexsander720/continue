@@ -90,6 +90,24 @@ def test_json_card_and_sandbox(env):
     assert validate_card(card) == card
 
 
+def test_objective_only_json_reaches_display_block(env):
+    from hubcard import block_from_save
+    fixture(env, '{"goal":"Reach the bridge"}', place=None, facts=[], objective={'path': 'goal'})
+    assert read(env)['objective'] == 'Reach the bridge'
+    adapted = deck_saves.read(999999, env[1])
+    assert adapted['save']['progress']['objective_desc'] == 'Reach the bridge'
+    block = block_from_save(adapted['save'])
+    assert block['title'] and block['detail'] == 'Reach the bridge'
+
+
+def test_empty_and_chapter_only_display_fallbacks():
+    from hubcard import block_from_save
+    assert block_from_save({}) is None
+    assert block_from_save({'progress': {'objective_desc': 'Hidden'}, 'unproven': ['objective']}) is None
+    block = block_from_save({'chapter': 'Prologue'})
+    assert block['title'] == 'Prologue' and block['detail'] == ''
+
+
 @pytest.mark.parametrize('fmt,content,path,value', [
     ('ini', '[player]\nlevel=12\n', 'player.level', '12'),
     ('xml', '<save><player><level>9</level></player></save>', 'save/player/level', '9'),

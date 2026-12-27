@@ -13,7 +13,7 @@ import json
 import re
 from pathlib import Path
 
-SCHEMA = 5
+SCHEMA = 6
 MAX_CHUNK = 64 * 1024 * 1024
 
 # True only on a Vite client whose stores and first window exist and whose modules were not collected yet.
@@ -23,10 +23,17 @@ PENDING_JS = ("!!(!window.webpackChunksteamui && !window.__continueVite?.ready"
               " && window.appStore && window.appDetailsStore)")
 
 
+_CSS_LITERAL = r"(?:`[A-Za-z0-9_-]{8,64}-`|'[A-Za-z0-9_-]{8,64}-'|\"[A-Za-z0-9_-]{8,64}-\")"
+
+
+def _css_literal(value: str) -> str:
+    return value[1:-1] if re.fullmatch(_CSS_LITERAL, value) else ""
+
+
 def _build_vmap(text: str) -> dict[str, str]:
     out: dict[str, str] = {}
-    for m in re.finditer(r"(?:var |,|;|\s)([A-Za-z_$][\w$]{0,5})=`([A-Za-z0-9_-]{8,14}-)`", text):
-        out[m.group(1)] = m.group(2)
+    for m in re.finditer(r"(?:var |,|;|\s)([A-Za-z_$][\w$]{0,127})\s*=\s*(" + _CSS_LITERAL + r")(?=\s*(?:[,;]|$))", text):
+        out[m.group(1)] = _css_literal(m.group(2))
     return out
 
 
@@ -127,7 +134,7 @@ _DESKTOP = (
 def _desktop(js: str, vmap: dict[str, str]) -> dict[str, dict[str, str]]:
     out: dict[str, dict[str, str]] = {}
     for group, token, before, after, pattern, keys in _DESKTOP:
-        for old, new in (("<", r"\(0,[\w$]+\.jsxs?\)\("), ("@", r"(`[\w-]+-`|[A-Za-z_$][\w$]*)"), ("~", r"[A-Za-z_$][\w$]*")):
+        for old, new in (("<", r"\(0,[\w$]+\.jsxs?\)\("), ("@", "(" + _CSS_LITERAL + r"|[A-Za-z_$][\w$]*)"), ("~", r"[A-Za-z_$][\w$]*")):
             pattern = pattern.replace(old, new)
         rule, at = re.compile(pattern), js.find(token)
         while at >= 0:
@@ -135,7 +142,7 @@ def _desktop(js: str, vmap: dict[str, str]) -> dict[str, dict[str, str]]:
             found = list(rule.finditer(js[max(0, at - before):at + (len(token) + after if after else 0)]))
             if found:
                 for key, value in zip(keys.split(), found[0 if after else -1].groups()):
-                    value = value.strip("`") if value[0] == "`" else vmap.get(value, "")
+                    value = _css_literal(value) or vmap.get(value, "")
                     if value:
                         out.setdefault(group, {}).setdefault(key, value)
                 break
@@ -190,7 +197,7 @@ def extract(ui_dir: Path, cache_file: Path | None = None) -> dict:
                 k, val = item.split(":", 1)
                 k = k.strip().strip("\"'")
                 val = val.strip()
-                hdr[k] = vmap.get(val, val.strip("`\"'"))
+                hdr[k] = vmap.get(val, "") or _css_literal(val)
 
     # 2. playSectionClasses
     play: dict[str, str] = {}

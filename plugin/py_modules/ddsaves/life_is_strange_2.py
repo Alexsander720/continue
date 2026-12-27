@@ -58,9 +58,8 @@ def find(path_or_dir: Optional[Union[Path, str]] = None) -> List[Path]:
 
     found = []
     for d in default_dirs():
-        files = sorted(d.glob("GameSave_Slot*.sav"), key=lambda f: f.stat().st_mtime, reverse=True)
-        found.extend(files)
-    return found
+        found.extend(d.glob("GameSave_Slot*.sav"))
+    return sorted(found, key=lambda f: f.stat().st_mtime, reverse=True)
 
 
 def read(path_or_dir: Optional[Union[Path, str]] = None) -> dict:

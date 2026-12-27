@@ -15,6 +15,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_steam_account import ANN, FIRST, Device  # noqa: E402
 
@@ -189,6 +191,24 @@ class SteamLayouts(unittest.TestCase):
                     self.assertEqual(_common.steam_roots(), [actual])
                     self.assertEqual(gamehub_bp.steam_registry_path(), actual)
                     self.assertTrue(_common.is_unsafe_path(linked))
+
+
+@pytest.mark.parametrize('slug,filename', [('life_is_strange_2', 'GameSave_Slot1.sav'), ('nier_automata', 'SlotData_0.dat')])
+@pytest.mark.parametrize('reverse', [False, True])
+def test_latest_save_across_default_directories(tmp_path, monkeypatch, slug, filename, reverse):
+    reader = importlib.import_module('ddsaves.' + slug)
+    old = tmp_path / 'Documents' / 'old'
+    new = tmp_path / 'Redirected Documents' / 'new'
+    old.mkdir(parents=True)
+    new.mkdir(parents=True)
+    for directory, mtime in ((old, 100), (new, 200)):
+        (directory / filename).write_bytes(b'fixture')
+        os.utime(directory / filename, (mtime, mtime))
+    monkeypatch.setattr(reader, 'default_dirs', lambda: [new, old] if reverse else [old, new])
+    monkeypatch.setattr(reader.reader, 'dump', lambda path: {
+        'has_save': True, 'episode_title': path.parent.name, 'location_name': path.parent.name})
+    assert reader.find() == [new / filename, old / filename]
+    assert reader.read()['place'] == 'new'
 
 
 if __name__ == "__main__":

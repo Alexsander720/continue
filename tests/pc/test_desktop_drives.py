@@ -17,6 +17,41 @@ LANGS = ["en", "ru", "uk", "de", "es", "pt-br", "zh-cn"]
 KEYS = ["drive_filter", "drive_filter_desc", "drive_all", "drive_tip_all", "drive_tip", "drive_free", "drive_item", "drive_items", "desktop_disk"]
 
 
+@pytest.mark.parametrize('name', ['MatchesImpl', 'MatchesScoredImpl', 'hash', 'bIsEmpty', 'Reset', 'ClearFilter'])
+@pytest.mark.parametrize('failure', ['locked', 'throws'])
+def test_prototype_installation_preflights_and_rolls_back(browser, name, failure):
+    pre = """() => {
+      const base=window.__BaseFilter.prototype,name=NAME;
+      const define=Object.defineProperty;
+      if(FAILURE==='locked'){
+        define(base,name,{...Object.getOwnPropertyDescriptor(base,name),configurable:false});
+      }else{
+        Object.defineProperty=function(target,key,descriptor){
+          if(target===base && key===name && descriptor!==window.__originalDescriptors[name])throw Error('Fixture redefine failure');
+          return define(target,key,descriptor);
+        };
+      }
+      window.__beforeDescriptors=Object.getOwnPropertyDescriptors(base);
+      window.__restoreDefine=()=>{Object.defineProperty=define;};
+    }""".replace('NAME', json.dumps(name)).replace('FAILURE', json.dumps(failure))
+    page = mount(browser, pre=pre)
+    check = """() => Object.entries(window.__beforeDescriptors).every(([key,before])=>{
+      const after=Object.getOwnPropertyDescriptor(window.__BaseFilter.prototype,key);
+      return ['value','get','set','writable','enumerable','configurable'].every(k=>before[k]===after[k]);
+    })"""
+    assert page.evaluate(check)
+    assert page.evaluate('window.__folderRegs') == 0
+    assert page.locator('.continue-drv-sidebar,.continue-drv-shelf').count() == 0
+    listeners = page.evaluate('window.__dt.listeners()')
+    page.evaluate('window.__restoreDefine();window.__continueDriveFilter.dispose()')
+    assert page.evaluate('window.__dt.listeners()') == [listeners[0] - 1, listeners[1] - 1, listeners[2]]
+    page.evaluate('window.__ghPC.unload()')
+    assert page.evaluate(check)
+    assert page.evaluate('window.__folderRegs') == 0
+    assert page._errors == []
+    page.close()
+
+
 @pytest.mark.parametrize('container', ['.continue-drv-sidebar', '.continue-drv-shelf'])
 def test_keyboard_focus_survives_selection_render(browser, container):
     page = mount(browser)

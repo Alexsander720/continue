@@ -24,6 +24,52 @@ import gamehub_bp  # noqa: E402
 import launch_curtain  # noqa: E402
 
 
+@pytest.mark.parametrize('phase', ['zero', 'fade-in', 'hold', 'fade-out'])
+def test_cancellation_never_increases_opacity_and_cleans_worker(monkeypatch, phase):
+    import types
+    from unittest.mock import Mock
+    stop = threading.Event()
+    clock = [0.0]
+    alphas = []
+    cancelled = []
+    destroyed = []
+    def cancel():
+        if not stop.is_set():
+            cancelled.append((len(alphas) - 1, clock[0]))
+            stop.set()
+    def alpha(hwnd, color, value, flags):
+        previous = alphas[-1] if alphas else 0
+        alphas.append(value)
+        if phase == 'fade-in' and 0 < value < 255:
+            cancel()
+        if phase == 'fade-out' and previous == 255 and value < previous:
+            cancel()
+    def sleep(seconds):
+        clock[0] += seconds
+        if phase == 'hold' and seconds == .05:
+            cancel()
+    user = Mock()
+    user.GetSystemMetrics.return_value = 1080
+    user.CreateWindowExW.return_value = 4242
+    user.PeekMessageW.return_value = 0
+    user.SetLayeredWindowAttributes.side_effect = alpha
+    user.DestroyWindow.side_effect = destroyed.append
+    if phase == 'zero':
+        user.ShowWindow.side_effect = lambda *args: cancel()
+    monkeypatch.setattr(launch_curtain, 'os', types.SimpleNamespace(name='nt'))
+    monkeypatch.setattr(launch_curtain, 'time', types.SimpleNamespace(monotonic=lambda: clock[0], sleep=sleep))
+    monkeypatch.setattr(launch_curtain, '_get_win32', lambda: (user, Mock(), Mock()))
+    monkeypatch.setattr(launch_curtain, '_ensure_wnd_class', lambda: True)
+    launch_curtain._run_curtain_win32(None, 'Fixture', .4, .1, .55, True, stop)
+    assert cancelled
+    index, at = cancelled[0]
+    assert all(b <= a for a, b in zip(alphas[index:], alphas[index + 1:]))
+    assert alphas[-1] == 0
+    assert destroyed == [4242]
+    assert 4242 not in launch_curtain._PAINT_STATE
+    assert clock[0] - at < .7
+
+
 def test_concurrent_curtains_cancel_every_previous_generation(monkeypatch):
     import types
     real_thread = threading.Thread

@@ -408,5 +408,21 @@ class SmartReturnMemoryTests(unittest.TestCase):
                     sys.modules["hltb"] = old_hltb
 
 
+def test_save_clock_retains_its_observation_time_without_steam_hours(tmp_path):
+    import session_delta as sd
+    for place, seconds, observed in [('A', 1000, 1000), ('A', 1600, 1600), ('A', 2200, 2200)]:
+        assert sd.observe_and_recap(tmp_path, 400, place=place, slot='one', save_seconds=seconds,
+                                    observed_at=observed, now=observed, playtime_min=None) == ''
+    baseline = sd._load_store(tmp_path)['400']
+    assert (baseline['save_seconds'], baseline['save_observed_at'], baseline['observed_at']) == (1000, 1000, 2200)
+    recap = sd.observe_and_recap(tmp_path, 400, place='B', slot='one', save_seconds=2500,
+                                 observed_at=2500, now=2500, playtime_min=None)
+    assert 'A → B' in recap
+    assert '→' not in sd.observe_and_recap(tmp_path, 400, place='Earlier', slot='one', save_seconds=100,
+                                         observed_at=2600, now=2600)
+    assert '→' not in sd.observe_and_recap(tmp_path, 400, place='Other', slot='two', save_seconds=300,
+                                         observed_at=2700, now=2700)
+
+
 if __name__ == "__main__":
     unittest.main()

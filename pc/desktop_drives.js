@@ -148,7 +148,9 @@ function installDesktopDriveFilter() {
     };
     const names = ['MatchesImpl', 'MatchesScoredImpl', 'hash', 'bIsEmpty', 'Reset', 'ClearFilter'];
     const originals = Object.fromEntries(names.map(name => [name, Object.getOwnPropertyDescriptor(base, name)]));
-    const define = (name, descriptor) => { if (originals[name]) Object.defineProperty(base, name, {configurable:true, ...descriptor}); };
+    // Plan every replacement before touching Steam: a later descriptor can be locked.
+    const replacements = new Map();
+    const define = (name, descriptor) => { if (originals[name]) replacements.set(name, {...originals[name], ...descriptor}); };
     const matches = originals.MatchesImpl?.value, scored = originals.MatchesScoredImpl?.value;
     const hash = originals.hash?.get, empty = originals.bIsEmpty?.get;
     if (typeof matches === 'function') define('MatchesImpl', {writable:true, value(app) {
@@ -177,6 +179,17 @@ function installDesktopDriveFilter() {
         if (isDesktopFilter(this) && active) { choose(null, true); }
         return original.apply(this, args);
       }});
+    }
+    if ([...replacements.keys()].some(name => !originals[name].configurable)) return null;
+    const changed = [];
+    try {
+      for (const [name, descriptor] of replacements) {
+        changed.push(name);
+        Object.defineProperty(base, name, descriptor);
+      }
+    } catch (_) {
+      for (const name of changed.reverse()) guard(() => Object.defineProperty(base, name, originals[name]));
+      return null;
     }
     const counts = apps => {
       const result = Object.create(null), f = window.uiStore?.m_currentAppFilter;
@@ -378,7 +391,7 @@ function installDesktopDriveFilter() {
   }
   function enable() {
     if (patch || disposed) return;
-    patch = patchFilters();
+    patch = guard(patchFilters);
     if (!patch) return; // Steam changed its filter internals: stay native.
     syncFromStore();
     folderReg = guard(() => window.SteamClient?.InstallFolder?.RegisterForInstallFolderChanges?.(() => { syncFromStore(); refresh(); }));

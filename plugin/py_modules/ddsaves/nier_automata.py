@@ -84,9 +84,8 @@ def find(path_or_dir=None) -> List[Path]:
 
     found = []
     for d in default_dirs():
-        files = sorted(d.glob("SlotData_*.dat"), key=lambda f: f.stat().st_mtime, reverse=True)
-        found.extend(files)
-    return found
+        found.extend(d.glob("SlotData_*.dat"))
+    return sorted(found, key=lambda f: f.stat().st_mtime, reverse=True)
 
 
 def read(path_or_dir=None) -> dict:

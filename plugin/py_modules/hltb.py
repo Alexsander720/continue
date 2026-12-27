@@ -4,7 +4,7 @@ Since September 2026 /api/search/site/init answers with a {"token"} only, and th
 x-auth-token (checked on 01.10.2026). HLTB does not find Russian titles, so for those the English name is asked
 from the Steam store (appdetails?l=english).
 """
-import difflib, json, os, re, ssl, time, tempfile
+import difflib, json, math, os, re, ssl, time, tempfile
 
 import aiohttp
 
@@ -23,7 +23,34 @@ MISS_TTL = 3 * 86400
 def norm(s):
     s = re.sub(r"[™®©]", "", str(s or "")).lower()
     s = re.sub(r"[^\w\s]", " ", s)
-    return re.sub(r"\s+", " ", s).strip()
+    s = re.sub(r"\s+", " ", s).strip()
+    s = re.sub(r"(?:\s+(?:game of the (?:yorha|year)(?: edition)?|director s cut|goty(?: edition)?|"
+               r"(?:definitive|complete|ultimate|deluxe|enhanced|anniversary|special|standard) edition|"
+               r"remastered(?: edition)?|remaster))+$", "", s)
+    romans = "i ii iii iv v vi vii viii ix x xi xii xiii xiv xv xvi xvii xviii xix xx".split()
+    return " ".join(str(romans.index(word) + 1) if word in romans else word for word in s.split())
+
+
+def _score(name, candidate):
+    a, b = norm(name), norm(candidate)
+    if not a or not b or re.findall(r"\b\d+\b", a) != re.findall(r"\b\d+\b", b):
+        return 0
+    return difflib.SequenceMatcher(None, a, b).ratio()
+
+
+def _valid_entry(entry):
+    if not isinstance(entry, dict) or "fetched_at" not in entry:
+        return False
+    for key in ("fetched_at", "main", "extra", "complete"):
+        value = entry.get(key)
+        if value is None and key != "fetched_at":
+            continue
+        try:
+            if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+                return False
+        except OverflowError:
+            return False
+    return True
 
 
 class HLTB:
@@ -34,9 +61,14 @@ class HLTB:
                 self.cache = json.load(stream)
         except Exception:
             self.cache = {}
+        self.cache = {k: v for k, v in self.cache.items() if _valid_entry(v)} if isinstance(self.cache, dict) else {}
+
+    def _entry(self, appid):
+        entry = self.cache.get(str(appid)) if isinstance(self.cache, dict) else None
+        return entry if _valid_entry(entry) else None
 
     def cached(self, appid):
-        e = self.cache.get(str(appid))
+        e = self._entry(appid)
         return e if e and e.get("main") else None
 
     def _save(self):
@@ -89,18 +121,16 @@ class HLTB:
 
     @staticmethod
     def _best(results, name):
-        n = norm(name)
         scored = []
         for g in results:
-            cand = [norm(g.get("game_name")), norm(g.get("game_alias"))]
-            score = max(difflib.SequenceMatcher(None, n, c).ratio() for c in cand if c) if any(cand) else 0
+            score = max(_score(name, g.get(k)) for k in ("game_name", "game_alias"))
             scored.append((score, g))
         scored.sort(key=lambda x: -x[0])
         return scored[0] if scored and scored[0][0] >= 0.6 else (None, None)
 
     async def get(self, appid, name, force=False):
         key = str(appid)
-        e = self.cache.get(key)
+        e = self._entry(key)
         if e and not force:
             age = time.time() - e.get("fetched_at", 0)
             if (e.get("main") and age < TTL) or (not e.get("main") and age < MISS_TTL):

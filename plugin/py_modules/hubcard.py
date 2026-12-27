@@ -44,13 +44,13 @@ def block_from_save(save):
     map, a prologue before the first save point) the chapter itself becomes the title."""
     save = save or {}
     place, chapter = _proven(save, "place"), _proven(save, "chapter")
-    if not place and not chapter:
+    detail = "" if "objective" in (save.get("unproven") or ()) else clean((save.get("progress") or {}).get("objective_desc"))
+    if not place and not chapter and not detail:
         return None
     if place and chapter and not _same_line(place, chapter):
         title, sub = place, chapter
     else:
-        title, sub = split_place(place) if place else (chapter, "")
-    detail = "" if "objective" in (save.get("unproven") or ()) else clean((save.get("progress") or {}).get("objective_desc"))
+        title, sub = split_place(place) if place else (chapter or t("where_left_off"), "")
     detail = detail[:1].upper() + detail[1:]   # some games keep it as a piece of a sentence: "остановить культ"
     return {"kicker": t("where_left_off"), "title": _dashed(title), "sub": _dashed(sub), "detail": detail,
             "observed_at": float(save.get("observed_at") or 0) or None, "source": "save"}

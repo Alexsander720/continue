@@ -13,6 +13,45 @@ import pytest
 SOURCE = (Path(__file__).resolve().parents[2] / 'pc')
 
 
+@pytest.mark.parametrize('store_error', [OSError('offline'), ValueError('bad JSON'), AttributeError('bad shape')])
+def test_hltb_supplied_title_does_not_require_store(tmp_path, monkeypatch, store_error):
+    sys.path.insert(0, str(SOURCE))
+    import hltb_stdlib
+    calls = []
+    def response(url, headers=None, data=None):
+        calls.append(url)
+        if 'steampowered' in url:
+            raise store_error
+        if '/init?' in url:
+            return {'token': 'offline-token'}
+        assert json.loads(data)['searchTerms'] == ['portal']
+        return {'data': [{'game_name': 'Portal', 'comp_main': 36000}]}
+    monkeypatch.setattr(hltb_stdlib.HLTB, '_json', staticmethod(response))
+    h = hltb_stdlib.HLTB(tmp_path)
+    assert h._lookup(400, 'Portal', False)['main'] == 10
+    assert not any('steampowered' in url for url in calls)
+    assert hltb_stdlib.HLTB(tmp_path).cached(400)['main'] == 10
+
+
+@pytest.mark.parametrize('store_reply', [OSError('timeout'), ValueError('malformed JSON'), []])
+def test_hltb_optional_store_failure_after_supplied_title_miss(tmp_path, monkeypatch, store_reply):
+    sys.path.insert(0, str(SOURCE))
+    import hltb_stdlib
+    calls = []
+    def response(url, *args):
+        calls.append(url)
+        if 'steampowered' in url:
+            if isinstance(store_reply, Exception):
+                raise store_reply
+            return store_reply
+        return {'token': 'offline-token', 'data': []}
+    monkeypatch.setattr(hltb_stdlib.HLTB, '_json', staticmethod(response))
+    h = hltb_stdlib.HLTB(tmp_path)
+    assert h._lookup(400, 'Supplied Title', False) is None
+    assert 'howlongtobeat' in calls[0] and 'steampowered' in calls[-1]
+    assert '400' in h.cache
+
+
 def module():
     assert (SOURCE / 'gamehub_bp.py').exists(), 'public entrypoint missing'
     sys.path.insert(0, str(SOURCE))
@@ -147,7 +186,7 @@ const pre=fs.readFileSync('pc/bp_prelude.js','utf8'),suffix=fs.readFileSync('pc/
 const bridge=pre.slice(pre.indexOf('const __ghPending'),pre.indexOf('const routerHook'));
 const reply=suffix.split('\n').find(s=>s.trim().startsWith('reply(id, ok, value')).trim().replace(/,$/,'');
 const messages=[],window={__ghBridge:raw=>messages.push(JSON.parse(raw))};
-function context(){vm.runInNewContext(bridge+';window.__ghPC={'+reply+'};window.request=call;', {window,setTimeout:()=>0});}
+function context(){vm.runInNewContext(bridge+';window.__ghPC={'+reply+'};window.request=call;', {window,setTimeout:()=>0,clearTimeout:()=>{}});}
 (async()=>{
  context();window.request('get_card',111);
  context();let resolved=false,value;

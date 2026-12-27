@@ -122,6 +122,18 @@ def test_community_reader_without_save_waits_but_invalid_definition_is_unsupport
         assert card['progress_state'] == 'unsupported'
 
 
+def test_optional_hltb_cache_error_cannot_break_save_card(backend):
+    main, plugin, _ = backend
+    plugin.hltb = types.SimpleNamespace(cached=mock.Mock(side_effect=AttributeError('malformed cache')))
+    local = {'save': {'place': 'Forest', 'progress': {}}, 'facts': [], '_r': {'proven': ['place']}}
+    with mock.patch.object(main.deck_saves, 'read', return_value=local), \
+         mock.patch.object(main.steam_local_facts, 'get_facts', return_value={}):
+        card = asyncio.run(plugin.get_card(999999, 'Fixture'))
+    assert card['block']['title'] == 'Forest'
+    assert card['progress_state'] == 'ready'
+    assert card['hltb'] is None
+
+
 def test_empty_trophy_watcher_backs_off_without_delaying_active_sources(tmp_path):
     import trophy_watcher
     watcher = trophy_watcher.TrophyWatcher(tmp_path, rpcs3_roots=[], shadps4_roots=[])

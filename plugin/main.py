@@ -1174,7 +1174,11 @@ class Plugin:
             "no_save" if save_id in deck_saves.READERS or community_readers.has_reader(save_id, DATA) else "unsupported")
         self._apply_icons(card, (save_id, appid, deck_saves.EDITION_OF.get(save_id)))
         hltb = getattr(self, "hltb", None)
-        card["hltb"] = (hltb.cached(appid) if hltb else None) or (hub or {}).get("hltb")
+        try:
+            cached_hltb = hltb.cached(appid) if hltb else None
+        except Exception:
+            cached_hltb = None
+        card["hltb"] = cached_hltb or (hub or {}).get("hltb")
         card["bg_mode"] = (settings.get("game_bg") or {}).get(str(appid), "auto")
         packs = scene_packs.media(DATA, appid, ui_i18n.lang())
         if packs:

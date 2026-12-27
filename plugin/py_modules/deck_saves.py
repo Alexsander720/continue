@@ -184,7 +184,7 @@ def _read(appid, data_dir):
         progress = dict(r.get("progress") or {})
         if r.get("objective"):
             progress["objective_desc"] = r["objective"]
-        return {"save": {"place": r.get("place"), "observed_at": r.get("observed_at"), **_slot(r),
+        return {"save": {"place": r.get("place"), "chapter": r.get("chapter"), "observed_at": r.get("observed_at"), **_slot(r),
                          "progress": progress, "unproven": r.get("unproven", [])},
                 "facts": r["facts"], "_r": r, "shot": None}
     previous = getattr(_CURRENT, "appid", None)

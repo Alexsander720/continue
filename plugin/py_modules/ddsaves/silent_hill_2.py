@@ -383,6 +383,15 @@ def read(path_or_dir=None) -> dict:
     }
 
     F = Facts()
+    F.sources.update({"sh2:health": "health", "sh2:drinks": "healing_drinks", "sh2:syringes": "healing_syringes"})
+    # Dossier weapons include ownership, loaded rounds and reserve rounds together.
+    for w in weapons_detail:
+        F.sources[f"sh2:w:{w['id']}"] = "sh2_dossier"
+    ammo_fields = {"HandgunAmmo": "ammo_handgun", "ShotgunAmmo": "ammo_shotgun", "RifleAmmo": "ammo_rifle"}
+    for la in loose_ammo:
+        F.sources[f"sh2:a:{la['id']}"] = ammo_fields[la["id"]]
+    for it in pocket_items[:5]:
+        F.sources[f"sh2:item:{it['id']}"] = "sh2_dossier"
     for field, source in (("condition", "health"), ("arsenal", "weapons"), ("pocket", "pocket_count")):
         if field in groups:
             F.items.append({"id": field, "groups": [groups[field]]})

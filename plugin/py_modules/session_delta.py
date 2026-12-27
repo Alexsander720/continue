@@ -32,7 +32,7 @@ _MAX_PLACE_CHARS = 96
 _CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
 _PLAYER_KEY = re.compile(r"([0-9]{1,10})@([0-9a-f]{12})")
 _CLOCK_SLACK = 15 * 60   # Steam counts whole minutes and writes them late; games round their own clocks too
-_SAVE_KEYS = ("slot", "run_id", "save_seconds", "save_min")
+_SAVE_KEYS = ("slot", "run_id", "save_seconds", "save_min", "save_observed_at")
 _LOCK = threading.Lock()
 
 
@@ -252,6 +252,8 @@ def observe_and_recap(
             cur_save["run_id"] = run_id
         if seconds >= 0:
             cur_save["save_seconds"] = int(seconds)
+            # Unlike observed_at, this timestamp advances only with the clock baseline.
+            cur_save["save_observed_at"] = cur_obs
             if cur_pt is not None:
                 cur_save["save_min"] = cur_pt   # Steam's hours at the same moment
         if not cur_place and cur_pt is None and cur_ach is None:
@@ -295,7 +297,8 @@ def observe_and_recap(
                 save_advanced = False
             else:
                 save_advanced = not lang_changed
-            same = _same_playthrough(prev, cur_save, cur_obs - prev_obs)
+            clock_obs = _safe_float(prev.get("save_observed_at"), prev_obs)
+            same = _same_playthrough(prev, cur_save, cur_obs - clock_obs)
             # Never compare localized display place strings across two different UI languages
             place_moved = bool(
                 not lang_changed

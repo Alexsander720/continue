@@ -359,6 +359,7 @@ def _run_curtain_win32(
                 user32.DispatchMessageW(ctypes.byref(msg))
 
         # Smooth fade-in (0.28s)
+        a = 0
         t_in = time.monotonic()
         while not stop_ev.is_set():
             el = time.monotonic() - t_in
@@ -388,13 +389,16 @@ def _run_curtain_win32(
                     break
             time.sleep(0.05)
 
-        # Smooth crossfade out (alpha 255 -> 0)
+        # A cancellation during fade-in must continue from the visible opacity.
+        if a == 0:
+            return
+        start_alpha = a
         t_out = time.monotonic()
         dur = max(0.15, float(fade_s))
         while True:
             el = time.monotonic() - t_out
             frac = max(0.0, 1.0 - el / dur)
-            user32.SetLayeredWindowAttributes(hwnd, 0, int(round(255.0 * frac)), 2)
+            user32.SetLayeredWindowAttributes(hwnd, 0, int(round(start_alpha * frac)), 2)
             _pump()
             if el >= dur:
                 break
