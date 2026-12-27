@@ -134,13 +134,13 @@ def test_empty_trophy_watcher_backs_off_without_delaying_active_sources(tmp_path
 
     # Observe the actual loop's wait argument without threads, real time, or user files.
     with mock.patch.object(watcher, '_scan_files', return_value={}), mock.patch('threading.Event.wait', side_effect=wait):
-        watcher._loop()
+        watcher._loop(watcher._stop)
     assert delays and delays[0] >= 15, f'idle watcher interval={delays}'
     watcher._stop.clear()
     watcher.set_game_running(True)
     delays.clear()
     with mock.patch.object(watcher, '_scan_files', return_value={}), mock.patch('threading.Event.wait', side_effect=wait):
-        watcher._loop()
+        watcher._loop(watcher._stop)
     assert delays == [0.5], f'in-game watcher interval={delays}'
 
 
@@ -181,6 +181,29 @@ def test_trophy_scan_counts_per_virtual_minute(tmp_path):
             return False
 
         with mock.patch.object(watcher, '_scan_files', side_effect=lambda: scans.append(elapsed[0]) or {}), mock.patch('threading.Event.wait', side_effect=wait):
-            watcher._loop()
+            watcher._loop(watcher._stop)
         assert len(scans) - 1 == expected  # Separate the startup baseline from periodic work.
         print(f'running={running}: periodic scans/min={len(scans) - 1}; startup scans=1')
+
+
+@pytest.mark.parametrize('case', ['layout', 'proton'])
+def test_night_game_switch_races(case):
+    result = subprocess.run(['node', str(ROOT / 'tests/deck/reliability.cjs'), case],
+                            cwd=ROOT, capture_output=True, text=True, encoding='utf-8', timeout=15)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize('status', [404, 500])
+def test_protondb_closes_http_errors(backend, monkeypatch, status):
+    import io
+    import urllib.error
+    main, plugin, _ = backend
+    body = io.BytesIO(b'fixture')
+    error = urllib.error.HTTPError('https://example.com', status, 'fixture', {}, body)
+    monkeypatch.setattr(main.urllib.request, 'urlopen', mock.Mock(side_effect=error))
+    if status == 404:
+        assert plugin._fetch_protondb(400) == {'tier': None}
+    else:
+        with pytest.raises(urllib.error.HTTPError):
+            plugin._fetch_protondb(400)
+    assert body.closed

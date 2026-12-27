@@ -1349,3 +1349,61 @@ def test_the_question_whether_steam_is_ready_is_a_whole_script(tmp_path):
     asked = subprocess.run([node, "-e", "global.window={};console.log(eval(require('fs').readFileSync(process.argv[1],'utf8')))", str(path)],
                            capture_output=True, text=True, timeout=15)
     assert asked.stdout.strip() == "false", asked.stderr
+
+
+def test_media_status_offloads_io_and_reuses_cache_snapshot(monkeypatch):
+    import ast
+    import asyncio
+    import threading
+    import types
+    import public_media_policy as policy
+    tree = ast.parse((ROOT / 'pc/gamehub_bp.py').read_text(encoding='utf-8'))
+    method = next(n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef) and n.name == 'get_pc_media_status')
+    namespace = {'asyncio': asyncio}
+    exec(compile(ast.fix_missing_locations(ast.Module(body=[method], type_ignores=[])), 'media_status_fixture', 'exec'), namespace)
+    entered, release = threading.Event(), threading.Event()
+    loop_thread = threading.get_ident()
+    cache_reads = []
+    settings = {'live_bg': 'on', 'game_bg': {}}
+    def size():
+        assert threading.get_ident() != loop_thread
+        cache_reads.append(1)
+        entered.set()
+        assert release.wait(3)
+        return 123
+    def assert_worker(*a, **kw):
+        assert threading.get_ident() != loop_thread
+        return {}
+    manager = types.SimpleNamespace(_cache_bytes=size, _asset=lambda *a: None,
+        music_files=lambda **kw: {}, active=None, _state=assert_worker, tool=lambda *a: None,
+        runtime=types.SimpleNamespace(status=assert_worker))
+    def capabilities(snapshot, **kw):
+        assert_worker()
+        assert snapshot['game_bg'] == {}, 'settings must be copied before submitting disk work'
+        return {}
+    monkeypatch.setattr(policy, 'get_media_capabilities', capabilities)
+    class Host:
+        def _media(self):
+            assert threading.get_ident() == loop_thread
+            return manager
+        async def get_settings(self):
+            assert threading.get_ident() == loop_thread
+            return settings
+        def _sfw_hidden(self, *a):
+            return False
+    async def run():
+        task = asyncio.create_task(namespace['get_pc_media_status'](Host(), 400))
+        try:
+            # A blocking implementation cannot reach this heartbeat before the worker times out.
+            for _ in range(100):
+                if entered.is_set():
+                    break
+                await asyncio.sleep(.01)
+            assert entered.is_set() and not task.done()
+            settings['game_bg']['400'] = 'image'
+        finally:
+            release.set()
+            result = await task
+        assert result['bytes'] == 123 and result['background']['state'] == 'unavailable'
+        assert cache_reads == [1]
+    asyncio.run(run())

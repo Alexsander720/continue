@@ -39,7 +39,7 @@ for(const oldLanguage of languages) {
 }
 const logs=[];
 const bridge=vm.createContext({console:{warn:(...args)=>logs.push(args)},window:{},Promise,Map,Error,Date,Math,JSON,
-  setTimeout:fn=>{bridge.expire=fn;}});
+  setTimeout:fn=>{bridge.expire=fn;},clearTimeout() {}});
 vm.runInContext('const __ghPending=new Map(); const __ghGeneration="test"; let __ghSeq=0; let LANGUAGE="en";'+
   prelude.slice(prelude.indexOf('function pcBridgeError('),prelude.indexOf('const routerHook ='))+
   '; this.rpc=call;',bridge);
@@ -95,7 +95,7 @@ def test_backend_failure_is_distinct_from_bridge_disconnection():
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
 const prelude=fs.readFileSync('pc/bp_prelude.js','utf8');
 const suffix=fs.readFileSync('pc/bp_suffix.js','utf8');
-const c=vm.createContext({console:{warn(){}},window:{},Promise,Map,Error,Date,Math,JSON,setTimeout(){}});
+const c=vm.createContext({console:{warn(){}},window:{},Promise,Map,Error,Date,Math,JSON,setTimeout(){},clearTimeout(){}});
 vm.runInContext('const __ghPending=new Map(); const __ghGeneration="test"; let __ghSeq=0; let LANGUAGE="en";'+
  prelude.slice(prelude.indexOf('function pcBridgeError('),prelude.indexOf('const routerHook ='))+
  ';this.rpc=call; this.reply={'+suffix.match(/  reply\(id, ok, value, generation\).*\},/)[0]+'};',c);
@@ -223,4 +223,12 @@ assert.equal(styles, 2, 're-shown BP window must resume refresh on next tick');
 assert.equal(glyphs, 2);
 """
     result = subprocess.run(['node', '-e', script, snippet], capture_output=True, text=True, encoding='utf-8')
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize('case', ['media', 'timers'])
+def test_night_media_cancellation_and_rpc_timers(case):
+    root = Path(__file__).resolve().parents[2]
+    result = subprocess.run(['node', str(root / 'tests/deck/reliability.cjs'), case],
+                            cwd=root, capture_output=True, text=True, encoding='utf-8', timeout=15)
     assert result.returncode == 0, result.stdout + result.stderr

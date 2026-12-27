@@ -754,7 +754,7 @@ call('get_settings').then(settings => {
 applyHomeLiveSetting(true);
 window.__ghPC = {
   ver: null, // The bundle builder publishes the version after all desktop modules.
-  reply(id, ok, value, generation) { if (generation !== __ghGeneration) return; const pending = __ghPending.get(id); if (!pending) return; __ghPending.delete(id); ok ? pending.resolve(value) : pending.reject(pcBridgeError('failed', value)); },
+  reply(id, ok, value, generation) { if (generation !== __ghGeneration) return; const pending = __ghPending.get(id); if (!pending) return; clearTimeout(pending.timer); __ghPending.delete(id); ok ? pending.resolve(value) : pending.reject(pcBridgeError('failed', value)); },
   debug: { FIT, settings: openPcSettings, art: openArtPicker, music: openMusicPicker, themes: openThemes,
     movie: setStartupMovie, movieState: () => { const s = steamSettingsApi()?.store.m_ClientSettings || {}; return {id:String(s.startup_movie_id ?? '0'),path:s.startup_movie_local_path || '',shuffle:!!s.startup_movie_shuffle}; } },
   unload(next) {
@@ -771,7 +771,7 @@ window.__ghPC = {
     __pcOriginalLabels.clear();
     __stopLaunchCurtain(); __stopTrophyPoller(); __stopLaunchNotice(); __stopBattery(); __stopButtons(); __stopPage(); __stopTab();
     if (next) __ghSwap.forEach(update => update(next));
-    __ghPending.forEach(p => p.reject(new Error('Continue? unloaded'))); __ghPending.clear();
+    __ghPending.forEach(p => { clearTimeout(p.timer); p.reject(new Error('Continue? unloaded')); }); __ghPending.clear();
     // Service stop: drop the version marker so a service restarted with the same build injects again.
     if (!next && this) this.ver = null;
     const release = () => { __ghSettingsApi?.stop?.(); __ghSettingsApi = null; };

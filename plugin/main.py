@@ -669,9 +669,13 @@ class Plugin:
             with urllib.request.urlopen(req, timeout=8, context=ctx) as response:
                 d = json.loads(response.read(1024 * 1024 + 1).decode("utf-8"))
         except urllib.error.HTTPError as e:
-            if e.code == 404:  # no reports
-                return {"tier": None}
-            raise
+            code = e.code
+            try:
+                if code == 404:  # no reports
+                    return {"tier": None}
+                raise
+            finally:
+                e.close()
         return {"tier": d.get("tier"), "trending": d.get("trendingTier"), "best": d.get("bestReportedTier"),
                 "total": d.get("total"), "confidence": d.get("confidence")}
 

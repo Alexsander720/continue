@@ -40,15 +40,28 @@ class Archive:
 
     def __init__(self, path):
         self.stream = open(path, "rb")
-        magic, _version, at, size = struct.unpack("<4sIQI", self.stream.read(20))
-        if magic != b"RDAR":
-            raise ValueError("not an archive of the game")
-        self.stream.seek(at)
-        index = self.stream.read(size)
-        files, segments = struct.unpack_from("<II", index, 16)
-        rows = struct.iter_unpack("<QqIIIII20x", index[28:28 + 56 * files])
-        self.files = {row[0]: row[3:5] for row in rows}
-        self.segments = list(struct.iter_unpack("<QII", index[28 + 56 * files:28 + 56 * files + 16 * segments]))
+        try:
+            magic, _version, at, size = struct.unpack("<4sIQI", self.stream.read(20))
+            if magic != b"RDAR":
+                raise ValueError("not an archive of the game")
+            self.stream.seek(at)
+            index = self.stream.read(size)
+            files, segments = struct.unpack_from("<II", index, 16)
+            rows = struct.iter_unpack("<QqIIIII20x", index[28:28 + 56 * files])
+            self.files = {row[0]: row[3:5] for row in rows}
+            self.segments = list(struct.iter_unpack("<QII", index[28 + 56 * files:28 + 56 * files + 16 * segments]))
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self):
+        self.stream.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
 
     def __contains__(self, name) -> bool:
         return path_hash(name) in self.files
@@ -209,16 +222,33 @@ class Game:
 
     def __init__(self, folder):
         self.folder, self.files, self.objects = Path(folder), {}, {}
-        self.archives = [Archive(self.folder / "archive/pc" / place / name) for place, name in self.PARTS.values()]
-        self.texts, self.keys = {language: {} for language in LANGUAGES}, {}
-        for language, (short, code) in LANGUAGES.items():
-            for part, (place, _) in self.PARTS.items():
-                archive = Archive(self.folder / "archive/pc" / place / f"lang_{short}_text.archive")
-                texts = Object(self.unpacked(archive, f"{part}/localization/{code}/onscreens/onscreens.json"))
-                for row in texts[texts.of("localizationPersistenceOnScreenEntries")[0]]["entries"]:
-                    number = row.get("primaryKey", 0)
-                    self.texts[language][number] = row.get("femaleVariant", "")
-                    self.keys.setdefault(row.get("secondaryKey") or None, number)
+        self.archives = []
+        try:
+            for place, name in self.PARTS.values():
+                self.archives.append(Archive(self.folder / "archive/pc" / place / name))
+            self.texts, self.keys = {language: {} for language in LANGUAGES}, {}
+            for language, (short, code) in LANGUAGES.items():
+                for part, (place, _) in self.PARTS.items():
+                    with Archive(self.folder / "archive/pc" / place / f"lang_{short}_text.archive") as archive:
+                        texts = Object(self.unpacked(archive, f"{part}/localization/{code}/onscreens/onscreens.json"))
+                    for row in texts[texts.of("localizationPersistenceOnScreenEntries")[0]]["entries"]:
+                        number = row.get("primaryKey", 0)
+                        self.texts[language][number] = row.get("femaleVariant", "")
+                        self.keys.setdefault(row.get("secondaryKey") or None, number)
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self):
+        for archive in self.archives:
+            archive.close()
+        self.archives.clear()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
 
     def unpacked(self, archive, name: str) -> bytes:
         data = archive.read(name)

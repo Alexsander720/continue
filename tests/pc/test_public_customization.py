@@ -496,10 +496,12 @@ def test_redirect_handler_blocks_before_follow():
     img_handler = pc_mod._AllowedHostRedirectHandler(pc_mod._is_allowed_image_url)
     api_handler = pc_mod._AllowedHostRedirectHandler(pc_mod._is_allowed_api_url)
     req = urllib.request.Request("https://cdn2.steamgriddb.com/thumb/a.png")
-    with pytest.raises(urllib.error.HTTPError):
+    with pytest.raises(urllib.error.HTTPError) as caught:
         img_handler.redirect_request(req, None, 302, "Found", {}, "https://attacker.com/evil.png")
-    with pytest.raises(urllib.error.HTTPError):
+    caught.value.close()
+    with pytest.raises(urllib.error.HTTPError) as caught:
         api_handler.redirect_request(req, None, 302, "Found", {}, "https://attacker.com/api")
+    caught.value.close()
     # Allowed same-host redirect passes through to base handler.
     ok = img_handler.redirect_request(
         urllib.request.Request("https://cdn2.steamgriddb.com/thumb/a.png"),
@@ -1361,3 +1363,39 @@ def test_thumbnail_trickle_obeys_entry_deadline_and_never_promotes_late(test_env
     assert time.monotonic() - started < 0.8
     time.sleep(0.2)
     assert not (test_env['root'] / 'data/sgdb/888.png').exists()
+
+
+@pytest.mark.parametrize('failure', ['http', 'read', 'oversize', 'redirect', 'success'])
+def test_api_response_ownership(test_env, monkeypatch, failure):
+    import io
+    backend = test_env['backend']
+    backend.sgdb_set_key('fixture key')
+    body = io.BytesIO(b'{"success":true,"data":[]}')
+    if failure == 'http':
+        error = urllib.error.HTTPError('https://www.steamgriddb.com/api/v2/x', 500, 'fixture', {}, body)
+        def request(*a, **kw):
+            raise error
+    else:
+        body.geturl = lambda: 'https://attacker.com' if failure == 'redirect' else 'https://www.steamgriddb.com/api/v2/x'
+        if failure == 'read':
+            body.read1 = lambda *a: (_ for _ in ()).throw(OSError('fixture'))
+        elif failure == 'oversize':
+            body.write(b'x' * (pc_mod.MAX_JSON_BYTES + 2))
+            body.seek(0)
+        request = lambda *a, **kw: body
+    patch_network(monkeypatch, request)
+    backend.call('sgdb_list', [400, 'Fixture', 'grid'])
+    assert body.closed
+
+
+@pytest.mark.parametrize('status', [401, 403, 404, 500])
+def test_image_http_error_body_is_closed(monkeypatch, status):
+    import io
+    from unittest.mock import Mock
+    body = io.BytesIO(b'fixture')
+    error = urllib.error.HTTPError('https://cdn2.steamgriddb.com/thumb/a.png', status, 'fixture', {}, body)
+    monkeypatch.setattr(pc_mod, '_build_image_opener', Mock(return_value=Mock(open=Mock(side_effect=error))))
+    with pytest.raises(urllib.error.HTTPError) as caught:
+        pc_mod._open_image_url('https://cdn2.steamgriddb.com/thumb/a.png')
+    assert caught.value.code == status
+    assert body.closed

@@ -559,12 +559,15 @@ class LanShareSession:
         Replies contain ONLY anonymous device class ('Continue-PC' / 'Continue-Deck'),
         private IPv4:port, and remaining TTL — NEVER the PIN, hostname, username, or SteamID.
         """
+        sock = None
         try:
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             sock.bind((bind_host, discovery_port))
             sock.settimeout(0.25)
         except OSError:
+            if sock is not None:
+                sock.close()
             return
         self._disc_sock = sock
 

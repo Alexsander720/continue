@@ -14,6 +14,7 @@ A step with several tasks has no line here: the save does not say which of them 
 pyooz; the files of the game are read, never changed.
 """
 import argparse
+from contextlib import closing
 import hashlib
 import json
 from pathlib import Path
@@ -110,20 +111,20 @@ def main():
     parser.add_argument("game_dir", type=Path)
     parser.add_argument("--output", type=Path, default=OUTPUT)
     args = parser.parse_args()
-    pak, sums = Pak(args.game_dir / ARCHIVE), {}
+    sums = {}
+    with Pak(args.game_dir / ARCHIVE) as pak:
 
-    def seen(name):
-        data = pak.read(name)
-        sums[name.rsplit("/", 1)[1]] = hashlib.sha256(data).hexdigest()
-        return data
+        def seen(name):
+            data = pak.read(name)
+            sums[name.rsplit("/", 1)[1]] = hashlib.sha256(data).hexdigest()
+            return data
 
-    words = {language: dictionary(seen(WORDS.format(code))) for language, code in LANGUAGES.items()}
-    rules = sqlite3.connect(":memory:")
-    rules.deserialize(seen(RULES))
-    result = {"_source": sums, **build(words, rules)}
-    args.output.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")), encoding="utf-8", newline="\n")
-    print(f"{args.output.name}: {len(result['missions'])} quests, {len(result['objectives'])} tasks, {len(result['places'])} places")
-
+        words = {language: dictionary(seen(WORDS.format(code))) for language, code in LANGUAGES.items()}
+        with closing(sqlite3.connect(":memory:")) as rules:
+            rules.deserialize(seen(RULES))
+            result = {"_source": sums, **build(words, rules)}
+        args.output.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")), encoding="utf-8", newline="\n")
+        print(f"{args.output.name}: {len(result['missions'])} quests, {len(result['objectives'])} tasks, {len(result['places'])} places")
 
 if __name__ == "__main__":
     main()

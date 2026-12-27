@@ -252,3 +252,54 @@ class Map(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_constructor_failures_close_stream_and_context_owns_success(tmp_path, monkeypatch):
+    import io
+    import pytest
+    import sucker_punch as mod
+    raw = dsar(psarc({}), [(len(psarc({})), 0)])
+    # Both early validation and late/truncated metadata failures.
+    for bad in (b"invalid", raw[:8], dsar(bytes(32), [(32, 0)])):
+        stream = io.BytesIO(bad)
+        monkeypatch.setattr(mod, 'open', lambda *a, **kw: stream, raising=False)
+        try:
+            with pytest.raises((ValueError, IndexError, struct.error)):
+                mod.Archive("fixture")
+            assert stream.closed
+        finally:
+            stream.close()
+    class FailingRead(io.BytesIO):
+        calls = 0
+        def read(self, *args):
+            self.calls += 1
+            if self.calls == 2:
+                raise OSError('fixture read failed')
+            return super().read(*args)
+    stream = FailingRead(raw)
+    monkeypatch.setattr(mod, 'open', lambda *a, **kw: stream, raising=False)
+    with pytest.raises(OSError, match='fixture read failed'):
+        mod.Archive("fixture")
+    assert stream.closed
+    stream = io.BytesIO(raw)
+    monkeypatch.setattr(mod, 'open', lambda *a, **kw: stream, raising=False)
+    with pytest.raises(RuntimeError):
+        with mod.Archive("fixture") as found:
+            assert not found._blocks._file.closed
+            raise RuntimeError('caller failed')
+    assert stream.closed
+    found.close()  # Idempotent release.
+
+
+def test_game_context_closes_cached_archives_on_failure(tmp_path):
+    import sucker_punch as mod
+    import pytest
+    from unittest.mock import Mock
+    archive = Mock()
+    with pytest.raises(RuntimeError):
+        with mod.Game(tmp_path) as game:
+            game._open['t'] = archive
+            raise RuntimeError('caller failed')
+    archive.close.assert_called_once()
+    game.close()
+    archive.close.assert_called_once()

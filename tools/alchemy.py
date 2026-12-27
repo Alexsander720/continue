@@ -28,23 +28,36 @@ class Archive:
     def __init__(self, path):
         self.path = path
         self._file = open(path, "rb")
-        head = struct.unpack("<10I", self._file.read(40))
-        names_at, names_size, _ = struct.unpack("<QII", self._file.read(16))
-        if head[0] != _ARCHIVE or head[1] != 11:
-            raise ValueError(f"{path}: not an archive of version 11")
-        count, self._sector, large, medium, small = head[3], head[4], head[7], head[8], head[9]
-        self._file.seek(56 + 4 * count)                                     # the hashes of the names are not needed
-        rows = [struct.unpack("<IIII", self._file.read(16)) for _ in range(count)]
-        self._large = struct.unpack(f"<{large}I", self._file.read(4 * large))
-        self._medium = struct.unpack(f"<{medium}H", self._file.read(2 * medium))
-        self._small = self._file.read(small)
-        self._file.seek(names_at)
-        raw = self._file.read(names_size)
-        self._rows = {}
-        for start, row in zip(struct.unpack_from(f"<{count}I", raw, 0), rows):
-            full = raw.index(b"\0", start) + 1                              # the builder's own path comes first
-            self._rows[raw[full:raw.index(b"\0", full)].decode("utf-8")] = row
-        self.names = list(self._rows)
+        try:
+            head = struct.unpack("<10I", self._file.read(40))
+            names_at, names_size, _ = struct.unpack("<QII", self._file.read(16))
+            if head[0] != _ARCHIVE or head[1] != 11:
+                raise ValueError(f"{path}: not an archive of version 11")
+            count, self._sector, large, medium, small = head[3], head[4], head[7], head[8], head[9]
+            self._file.seek(56 + 4 * count)                                     # the hashes of the names are not needed
+            rows = [struct.unpack("<IIII", self._file.read(16)) for _ in range(count)]
+            self._large = struct.unpack(f"<{large}I", self._file.read(4 * large))
+            self._medium = struct.unpack(f"<{medium}H", self._file.read(2 * medium))
+            self._small = self._file.read(small)
+            self._file.seek(names_at)
+            raw = self._file.read(names_size)
+            self._rows = {}
+            for start, row in zip(struct.unpack_from(f"<{count}I", raw, 0), rows):
+                full = raw.index(b"\0", start) + 1                              # the builder's own path comes first
+                self._rows[raw[full:raw.index(b"\0", full)].decode("utf-8")] = row
+            self.names = list(self._rows)
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self):
+        self._file.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
 
     def __contains__(self, name):
         return name in self._rows

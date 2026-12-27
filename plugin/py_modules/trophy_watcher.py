@@ -93,7 +93,60 @@ def find_steam_toast_sound(data_dir: Optional[Path | str] = None) -> Optional[Pa
     return None
 
 
-def play_sound_file(path: Path) -> bool:
+class _AudioPlayers:
+    """Own at most four players; wait for every child, including during shutdown."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._players = []
+        self._reaper = None
+        self.closed = False
+
+    def _reap_locked(self):
+        for proc in self._players[:]:
+            if proc.poll() is not None:
+                proc.wait()
+                self._players.remove(proc)
+
+    def play(self, command):
+        with self._lock:
+            self._reap_locked()
+            if self.closed or len(self._players) >= 4:
+                return False
+            proc = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self._players.append(proc)
+            if self._reaper is None or not self._reaper.is_alive():
+                self._reaper = threading.Thread(target=self._reap, daemon=True, name="continue-audio-reaper")
+                self._reaper.start()
+            return True
+
+    def _reap(self):
+        while True:
+            with self._lock:
+                self._reap_locked()
+                if not self._players:
+                    self._reaper = None
+                    return
+            time.sleep(0.1)
+
+    def close(self):
+        with self._lock:
+            self.closed = True
+            for proc in self._players:
+                if proc.poll() is None:
+                    proc.terminate()
+                try:
+                    proc.wait(timeout=1.0)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+            self._players.clear()
+
+
+_sound_players = _AudioPlayers()
+
+
+def play_sound_file(path: Path, *, players=None) -> bool:
     """Play a local WAV file non-blockingly using OS native stdlib/audio player."""
     if not path or _is_unsafe_path(path) or not path.is_file() or path.suffix.lower() != ".wav":
         return False
@@ -105,12 +158,7 @@ def play_sound_file(path: Path) -> bool:
         for player in ("pw-play", "paplay", "aplay"):
             exe = shutil.which(player)
             if exe:
-                subprocess.Popen(
-                    [exe, str(path)],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                )
-                return True
+                return (players if players is not None else _sound_players).play([exe, str(path)])
     except Exception:
         return False
     return False
@@ -190,7 +238,8 @@ class TrophyWatcher:
         self.userdata_dirs_fn = userdata_dirs_fn
         self.on_unlock = on_unlock
         self.on_toast = on_toast
-        self.play_fn = play_fn or play_sound_file
+        self._players = _AudioPlayers()
+        self.play_fn = play_fn or (lambda path: play_sound_file(path, players=self._players))
         self.win_toast_fn = win_toast_fn or _default_win_toast
         self.poll_interval = max(0.1, float(poll_interval))
         self._stop = threading.Event()
@@ -712,7 +761,7 @@ class TrophyWatcher:
             pass
         return events
 
-    def _loop(self) -> None:
+    def _loop(self, stop) -> None:
         seen_files = self._scan_files()
         seen_ids: dict[str, set[str]] = {}
         seeded: set[str] = set()
@@ -729,15 +778,17 @@ class TrophyWatcher:
                 seeded.add(k)
             else:
                 seen_ids[k] = set()
-        while not self._stop.is_set():
+        while not stop.is_set():
             with self._lock:
                 running = self._game_running
             delay = self.poll_interval if running or (running is None and seen_files) else max(15.0, self.poll_interval)
             self._wake.wait(delay)
             self._wake.clear()
-            if self._stop.is_set():
+            if stop.is_set():
                 break
             now_files = self._scan_files()
+            if stop.is_set():
+                break
             next_seen_files = dict(now_files)
             changed_names: list[str] = []
             for path_str, (kind, sz, mt, root) in now_files.items():
@@ -798,10 +849,12 @@ class TrophyWatcher:
     def start(self) -> bool:
         with self._lock:
             if self._thread is not None and self._thread.is_alive():
-                return True
-            self._stop.clear()
+                return not self._stop.is_set()
+            self._stop = threading.Event()
+            if self._players.closed:
+                self._players = _AudioPlayers()
             self._wake.clear()
-            self._thread = threading.Thread(target=self._loop, daemon=True, name="continue-trophy-watcher")
+            self._thread = threading.Thread(target=self._loop, args=(self._stop,), daemon=True, name="continue-trophy-watcher")
             self._thread.start()
             return True
 
@@ -810,9 +863,13 @@ class TrophyWatcher:
             self._stop.set()
             self._wake.set()
             th = self._thread
-            self._thread = None
-        if th is not None and th.is_alive():
+            players = self._players
+        players.close()
+        if th is not None and th.is_alive() and th is not threading.current_thread():
             th.join(timeout=2.0)
+        with self._lock:
+            if self._thread is th and th is not None and not th.is_alive():
+                self._thread = None
 
     @property
     def active(self) -> bool:

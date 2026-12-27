@@ -305,3 +305,67 @@ class Tables(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_constructor_failures_close_stream_and_context_owns_success(tmp_path, monkeypatch):
+    import io
+    import pytest
+    import unreal_io as mod
+    raw = pak(tmp_path / "valid.pak", {}).read_bytes()
+    # Both early validation and late/truncated metadata failures.
+    for bad in (b"invalid", raw[:8]):
+        stream = io.BytesIO(bad)
+        monkeypatch.setattr(mod, 'open', lambda *a, **kw: stream, raising=False)
+        try:
+            with pytest.raises((ValueError, IndexError, struct.error)):
+                mod.Pak("fixture")
+            assert stream.closed
+        finally:
+            stream.close()
+    class FailingRead(io.BytesIO):
+        calls = 0
+        def read(self, *args):
+            self.calls += 1
+            if self.calls == 2:
+                raise OSError('fixture read failed')
+            return super().read(*args)
+    stream = FailingRead(raw)
+    monkeypatch.setattr(mod, 'open', lambda *a, **kw: stream, raising=False)
+    with pytest.raises(OSError, match='fixture read failed'):
+        mod.Pak("fixture")
+    assert stream.closed
+    stream = io.BytesIO(raw)
+    monkeypatch.setattr(mod, 'open', lambda *a, **kw: stream, raising=False)
+    with pytest.raises(RuntimeError):
+        with mod.Pak("fixture") as found:
+            assert not found._file.closed
+            raise RuntimeError('caller failed')
+    assert stream.closed
+    found.close()  # Idempotent release.
+
+
+def test_hogwarts_generator_closes_database_on_all_paths(tmp_path, monkeypatch):
+    import hogwarts_tables as mod
+    import pytest
+    from unittest.mock import Mock
+    from contextlib import nullcontext
+    for failure in ('deserialize', 'build', None):
+        db = Mock()
+        if failure == 'deserialize':
+            db.deserialize.side_effect = ValueError('fixture')
+        monkeypatch.setattr(mod.sqlite3, 'connect', Mock(return_value=db))
+        pak = Mock(read=Mock(return_value=b''))
+        pak.__enter__ = Mock(return_value=pak)
+        pak.__exit__ = Mock(side_effect=lambda *a: (pak.close(), False)[1])
+        monkeypatch.setattr(mod, 'Pak', Mock(return_value=pak))
+        monkeypatch.setattr(mod, 'dictionary', lambda data: {})
+        def build(*args):
+            if failure == 'build':
+                raise ValueError('fixture')
+            return {'missions': {}, 'objectives': [], 'places': {}}
+        monkeypatch.setattr(mod, 'build', build)
+        monkeypatch.setattr(sys, 'argv', ['hogwarts_tables.py', str(tmp_path), '--output', str(tmp_path / 'table.json')])
+        with pytest.raises(ValueError) if failure else nullcontext():
+            mod.main()
+        db.close.assert_called_once()
+        pak.close.assert_called_once()

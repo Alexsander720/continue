@@ -139,9 +139,10 @@ function pcBridgeError(code, detail) {
 const call = (method, ...args) => new Promise((resolve, reject) => {
   if (typeof window.__ghBridge !== "function") return reject(pcBridgeError('connection', method));
   const id = ++__ghSeq;
-  __ghPending.set(id, { resolve, reject });
-  setTimeout(() => { if (__ghPending.delete(id)) reject(pcBridgeError('timeout', method)); }, 60000);
+  const pending = { resolve, reject, timer: null };
+  __ghPending.set(id, pending);
+  pending.timer = setTimeout(() => { if (__ghPending.delete(id)) reject(pcBridgeError('timeout', method)); }, 60000);
   try { window.__ghBridge(JSON.stringify({ id, generation: __ghGeneration, method, args })); }
-  catch (error) { __ghPending.delete(id); reject(pcBridgeError('connection', error)); }
+  catch (error) { clearTimeout(pending.timer); __ghPending.delete(id); reject(pcBridgeError('connection', error)); }
 });
 const routerHook = null;  // on the PC the page of a game is replaced through SP_JSX (bp_suffix.js), not through Decky's router

@@ -595,3 +595,93 @@ class LocalTrophiesTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_stopping_blocked_watcher_retains_thread_and_never_revives_generation(tmp_path):
+    import trophy_watcher as mod
+    watcher = mod.TrophyWatcher(tmp_path, sound_enabled=False, toast_enabled=False)
+    entered, release = threading.Event(), threading.Event()
+    def scan():
+        entered.set()
+        assert release.wait(5)
+        return {}
+    watcher._scan_files = scan
+    try:
+        assert watcher.start()
+        assert entered.wait(1)
+        old, signal = watcher._thread, watcher._stop
+        watcher.stop()
+        assert old.is_alive() and watcher.active
+        assert watcher._thread is old and signal.is_set()
+        assert watcher.start() is False
+        assert watcher._thread is old and signal.is_set()
+        release.set()
+        old.join(1)
+        assert not watcher.active
+        assert watcher.start()
+        assert watcher._thread is not old and watcher._stop is not signal
+        assert signal.is_set()
+    finally:
+        release.set()
+        watcher.stop()
+        old.join(1)
+    assert not watcher.active
+
+
+def test_linux_audio_is_bounded_reaped_and_stopped(tmp_path, monkeypatch):
+    import gc
+    import subprocess
+    import warnings
+    import trophy_watcher as mod
+    # Controlled child processes, no audio or external programs.
+    manager = mod._AudioPlayers()
+    command = [sys.executable, '-B', '-c', 'import time; time.sleep(30)']
+    options = {'creationflags': getattr(subprocess, 'CREATE_NO_WINDOW', 0)}
+    real_popen = subprocess.Popen
+    children = []
+    def spawn(*a, **kw):
+        proc = real_popen(command, **kw, **options)
+        children.append(proc)
+        return proc
+    monkeypatch.setattr(mod.subprocess, 'Popen', spawn)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always', ResourceWarning)
+        try:
+            for _ in range(4):
+                assert manager.play(['fixture'])
+            assert not manager.play(['fixture'])
+            assert len(children) == 4
+            children[0].terminate()
+            children[0].wait(timeout=3)
+            deadline = time.monotonic() + 3
+            while time.monotonic() < deadline:
+                with manager._lock:
+                    if len(manager._players) == 3:
+                        break
+                time.sleep(.02)
+            with manager._lock:
+                assert len(manager._players) == 3
+            watcher = mod.TrophyWatcher(tmp_path)
+            watcher._players = manager
+            wav = tmp_path / 'fixture.wav'
+            wav.write_bytes(b'RIFF' + bytes(40))
+            monkeypatch.setattr(mod, 'sys', types.SimpleNamespace(platform='linux'))
+            monkeypatch.setattr(mod.shutil, 'which', lambda name: 'fixture-player')
+            assert watcher.play_fn(wav)
+            assert len(children) == 5
+            watcher.stop()
+            assert manager.closed and not manager._players
+            assert all(child.poll() is not None for child in children)
+            reaper = manager._reaper
+            if reaper is not None:
+                reaper.join(1)
+                assert not reaper.is_alive()
+        finally:
+            manager.close()
+            for child in children:
+                if child.poll() is None:
+                    child.kill()
+                child.wait(timeout=3)
+        children.clear()
+        gc.collect()
+        assert not [w for w in caught if issubclass(w.category, ResourceWarning)]

@@ -274,7 +274,13 @@ def _open_image_url(url: str, timeout: int = SGDB_THUMB_OPEN_TIMEOUT):
         raise ValueError("Disallowed URL or CDN host")
     req = urllib.request.Request(url, headers={"User-Agent": "ContinuePC/1.0"})
     opener = _build_image_opener()
-    resp = opener.open(req, timeout=timeout)
+    try:
+        resp = opener.open(req, timeout=timeout)
+    except urllib.error.HTTPError as err:
+        try:
+            raise
+        finally:
+            err.close()
     try:
         final_url = resp.geturl() if hasattr(resp, "geturl") else url
     except Exception:
@@ -783,7 +789,11 @@ class PublicCustomization:
         try:
             resp = opener.open(req, timeout=min(SGDB_API_TIMEOUT, self._remaining(deadline)))
         except urllib.error.HTTPError as err:
-            raise SgdbHttpError(err.code) from None
+            code = err.code
+            try:
+                raise SgdbHttpError(code) from None
+            finally:
+                err.close()
         except Exception as err:
             msg = _redact(_safe_err(err), key)
             raise RuntimeError(f"SteamGridDB request failed: {msg[:200]}") from None
@@ -793,20 +803,8 @@ class PublicCustomization:
             except Exception:
                 final_url = url
             if not _is_allowed_api_url(str(final_url)):
-                try:
-                    close = getattr(resp, "close", None)
-                    if close:
-                        close()
-                except Exception:
-                    pass
                 raise RuntimeError("SteamGridDB request failed: redirect blocked")
             data = self._read_deadline(resp, MAX_JSON_BYTES, deadline)
-            try:
-                close = getattr(resp, "close", None)
-                if close:
-                    close()
-            except Exception:
-                pass
             try:
                 parsed = json.loads(data.decode("utf-8"))
             except ValueError:
@@ -821,6 +819,8 @@ class PublicCustomization:
         except Exception as err:
             msg = _redact(_safe_err(err), key)
             raise RuntimeError(f"SteamGridDB request failed: {msg[:200]}") from None
+        finally:
+            resp.close()
 
     def _is_sfw_hidden(self, appid: int, *, strict_io: bool = False) -> bool:
         if strict_io:

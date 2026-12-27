@@ -443,3 +443,15 @@ class LanSyncTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_discovery_setup_failure_closes_local_socket(monkeypatch):
+    from unittest.mock import Mock
+    for operation in ('setsockopt', 'bind', 'settimeout'):
+        sock = Mock()
+        getattr(sock, operation).side_effect = OSError('fixture')
+        monkeypatch.setattr(lan_sync.socket, 'socket', Mock(return_value=sock))
+        session = object.__new__(lan_sync.LanShareSession)
+        session._start_discovery_responder('127.0.0.1', 0)
+        sock.close.assert_called_once()
+        assert not hasattr(session, '_disc_sock')

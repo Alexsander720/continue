@@ -2065,7 +2065,12 @@ function HubAppButtons() {
   const appid = currentAppId();
   const showPdb = IS_LINUX && pdbPrefs.pdb_button && appid && appid < 0x80000000;
   const [pdb, setPdb] = useState(null);
-  useEffect(() => { setPdb(null); if (showPdb) pdbGet(appid).then(setPdb); }, [appid, showPdb]);
+  useEffect(() => {
+    let alive = true;
+    setPdb(null);
+    if (showPdb) pdbGet(appid).then(value => { if (alive) setPdb(value); });
+    return () => { alive = false; };
+  }, [appid, showPdb]);
   if (!appid || !DFL.Focusable) return null;
   const cls = DFL.playSectionClasses?.MenuButton || "";
   // the same gap as between Steam's own buttons
@@ -5140,29 +5145,46 @@ function PanelFold({title,children}) {
 function CardLayoutEditor({appid, name='', settings={}, update, text=t, heading=true}) {
   const [layout,setLayout]=useState(null),[facts,putFacts]=useState([]),[hasNote,setHasNote]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [label,setLabel]=useState(''),[value,setValue]=useState('');
-  const mounted=useRef(false),pending=useRef(false);
+  const pending=useRef(false),request=useRef(null),generation=useRef(0);
+  if(request.current?.appid!==appid)request.current={appid,alive:false,loaded:false};
+  const owner=request.current, current=()=>request.current===owner&&owner.alive;
   const setCard=c=>{putFacts(c?.available_facts||[]);setHasNote(!!(c?.note||c?.controls));};
-  useEffect(()=>{mounted.current=true;setLayout(null);setCard(null);setError('');
-    const loadLayout=()=>{if(appid)Promise.all([call('get_card_layout',appid),call('get_card',appid,name)]).then(([l,c])=>{if(mounted.current){if(l&&typeof l==='object'&&!l.error){setLayout(l);setCard(c);}else{setLayout(null);setCard(null);}}}).catch(()=>{if(mounted.current)setError(text('card_layout_error'));});};
+  useEffect(()=>{
+    let cancelled=false;
+    owner.alive=true;pending.current=false;setBusy(false);
+    setLayout(null);setCard(null);setError('');setLabel('');setValue('');
+    const loadLayout=()=>{
+      const id=++generation.current;
+      if(appid)Promise.all([call('get_card_layout',appid),call('get_card',appid,name)]).then(([l,c])=>{
+        if(cancelled||!current()||id!==generation.current)return;
+        owner.loaded=!!(l&&typeof l==='object'&&!l.error);
+        setLayout(owner.loaded?l:null);setCard(owner.loaded?c:null);
+      }).catch(()=>{if(!cancelled&&current()&&id===generation.current)setError(text('card_layout_error'));});
+    };
     loadLayout();
-    const onSource=id=>{if(mounted.current&&id==null)loadLayout();};
+    const onSource=id=>{if(!cancelled&&current()&&id==null)loadLayout();};
     if(typeof sourceListeners!=='undefined')sourceListeners.add(onSource);
-    return ()=>{mounted.current=false;if(typeof sourceListeners!=='undefined')sourceListeners.delete(onSource);};},[appid]);
+    return ()=>{cancelled=true;owner.alive=false;++generation.current;if(typeof sourceListeners!=='undefined')sourceListeners.delete(onSource);};
+  },[appid]);
   const run=async(next,reset=false)=>{
-    if(pending.current)return false;pending.current=true;setBusy(true);setError('');
+    if(!current()||!owner.loaded||pending.current)return false;
+    const id=++generation.current,valid=()=>current()&&id===generation.current;
+    pending.current=id;setBusy(true);setError('');
     try {const stored=reset?await call('reset_card_layout',appid):await call('set_card_layout',appid,next);
+      if(!valid())return false;
       if(!stored||typeof stored!=='object'||stored.error)throw new Error(stored?.error||'write_failed');
       const card=await call('get_card',appid,name);
-      if(mounted.current){setLayout(stored);setCard(card);}
+      if(!valid())return false;
+      setLayout(stored);setCard(card);
       if(typeof sourceListeners!=='undefined')sourceListeners.forEach(f=>f(appid));
       return true;
-    }catch{if(mounted.current)setError(text('card_layout_error'));return false;}
-    finally{pending.current=false;if(mounted.current)setBusy(false);}
+    }catch{if(valid())setError(text('card_layout_error'));return false;}
+    finally{if(current()&&pending.current===id){pending.current=false;setBusy(false);}}
   };
   const change=(action,id,v)=>run(cardLayoutChange(layout,action,id,v,facts.map(f=>f.id)));
   const changeSetting=async(key,value)=>{
-    try {const ok=await update(key,value);if(ok===false)return;if(typeof sourceListeners!=='undefined'&&appid)sourceListeners.forEach(f=>f(appid));}
-    catch{if(mounted.current)setError(text('card_layout_error'));}
+    try {const ok=await update(key,value);if(ok===false||!current())return;if(typeof sourceListeners!=='undefined'&&appid)sourceListeners.forEach(f=>f(appid));}
+    catch{if(current())setError(text('card_layout_error'));}
   };
   const button=(title,fn,disabled=false)=>h(DFL.ButtonItem,{layout:'below',onClick:fn,disabled:busy||disabled},title);
   const small=(title,fn,disabled=false,style=null,label=null)=>rowButton(title,fn,busy||disabled,style,label);
@@ -5173,7 +5195,7 @@ function CardLayoutEditor({appid, name='', settings={}, update, text=t, heading=
   const input=(title,current,onChange,maxLength)=>h(DFL.TextField||'input',{label:title,'aria-label':title,placeholder:title,value:current,maxLength,disabled:busy,onChange:e=>onChange(typeof e==='string'?e:e?.target?.value||'')});
   return h('div',null,heading?h('h3',null,text('card_layout_title')):null,
     update?h(DFL.DropdownItem,{label:text('card_details'),description:text('card_details_desc'),selectedOption:settings.card_details||'main',rgOptions:levels,onChange:o=>changeSetting('card_details',o.data)}):null,
-    layout?h(React.Fragment,null,
+    current()&&owner.loaded&&layout?h(React.Fragment,null,
       facts.some(f=>!f.custom)?h(DFL.DropdownItem,{label:text('card_details_game'),selectedOption:layout.details||'same',disabled:busy,
         rgOptions:[{data:'same',label:text('card_details_same')},...levels],onChange:o=>change('details',null,o.data==='same'?null:o.data)}):null,
       ...facts.map((fact,index)=>{
@@ -5187,7 +5209,7 @@ function CardLayoutEditor({appid, name='', settings={}, update, text=t, heading=
       ...['place','objective','achievements','note','screenshot'].filter(k=>k!=='note'||hasNote||layout.sections.note===false).map(k=>h(DFL.ToggleField,{key:k,label:text('card_layout_'+k),checked:layout.sections[k]!==false,disabled:busy,onChange:v=>change('section',k,v)})),
       ...layout.custom_facts.map(f=>h(CustomCardFactEditor,{key:f.id,fact:f,busy,text,save:v=>change('edit',f.id,v),remove:()=>change('remove',f.id),increment:n=>change('increment',f.id,n)})),
       input(text('card_layout_label'),label,setLabel,40),input(text('card_layout_value'),value,setValue,60),
-      button(text('card_layout_add'),async()=>{if(await change('add',null,{label:label.trim(),value})){if(mounted.current){setLabel('');setValue('');}}},!label.trim()||layout.custom_facts.length>=8),
+      button(text('card_layout_add'),async()=>{if(await change('add',null,{label:label.trim(),value})){if(current()){setLabel('');setValue('');}}},!label.trim()||layout.custom_facts.length>=8),
       button(text('card_layout_reset'),()=>run(null,true))):null,
     error?h('div',{role:'alert'},error):null);
 }

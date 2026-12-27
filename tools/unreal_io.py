@@ -162,38 +162,51 @@ class Pak:
 
     def __init__(self, path):
         self._file = open(path, "rb")
-        size = self._file.seek(0, 2)
-        self._file.seek(max(0, size - 0x200))
-        tail = self._file.read()
-        at = tail.rfind(struct.pack("<I", 0x5A6F12E1))
-        if at < 1:
-            raise ValueError(f"{path}: not a pak")
-        if tail[at - 1]:
-            raise ValueError(f"{path}: encrypted")
-        _magic, version, place, length = struct.unpack_from("<IIqq", tail, at)
-        self._old = version if version < 10 else 0
-        if self._old:
-            return self._old_list(path, place, length)
-        names = tail[at + 44:]
-        self._methods = ["none"] + [names[k:k + 32].split(b"\0")[0].decode().lower() for k in range(0, 160, 32)]
-        self._file.seek(place)
-        index = Bytes(self._file.read(length))
-        mount = index.text().replace("../../../", "")
-        index.raw(12)
-        if index.take("i"):
-            index.raw(36)
-        if not index.take("i"):
-            raise ValueError(f"{path}: no list of files")
-        where, long = index.take("qq")
-        index.raw(20)
-        self._rows = index.raw(index.take("i"))
-        self._file.seek(where)
-        listing, self.names = Bytes(self._file.read(long)), {}
-        for _ in range(listing.take("i")):
-            folder = listing.text()
+        try:
+            size = self._file.seek(0, 2)
+            self._file.seek(max(0, size - 0x200))
+            tail = self._file.read()
+            at = tail.rfind(struct.pack("<I", 0x5A6F12E1))
+            if at < 1:
+                raise ValueError(f"{path}: not a pak")
+            if tail[at - 1]:
+                raise ValueError(f"{path}: encrypted")
+            _magic, version, place, length = struct.unpack_from("<IIqq", tail, at)
+            self._old = version if version < 10 else 0
+            if self._old:
+                return self._old_list(path, place, length)
+            names = tail[at + 44:]
+            self._methods = ["none"] + [names[k:k + 32].split(b"\0")[0].decode().lower() for k in range(0, 160, 32)]
+            self._file.seek(place)
+            index = Bytes(self._file.read(length))
+            mount = index.text().replace("../../../", "")
+            index.raw(12)
+            if index.take("i"):
+                index.raw(36)
+            if not index.take("i"):
+                raise ValueError(f"{path}: no list of files")
+            where, long = index.take("qq")
+            index.raw(20)
+            self._rows = index.raw(index.take("i"))
+            self._file.seek(where)
+            listing, self.names = Bytes(self._file.read(long)), {}
             for _ in range(listing.take("i")):
-                name = listing.text()
-                self.names[(mount + folder + name).replace("//", "/").lstrip("/")] = listing.take("i")
+                folder = listing.text()
+                for _ in range(listing.take("i")):
+                    name = listing.text()
+                    self.names[(mount + folder + name).replace("//", "/").lstrip("/")] = listing.take("i")
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self):
+        self._file.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
 
     def _old_list(self, path, place, length):
         """Unreal Engine 4 up to 4.24: one list with a full row for every file."""

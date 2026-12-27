@@ -111,6 +111,7 @@ def get_game_media_status(
     appid: int,
     name: str,
     settings: dict,
+    *, cache_bytes: int | None = None,
 ) -> dict:
     """Produce actionable structured UI state for a game's media and music.
 
@@ -183,7 +184,8 @@ def get_game_media_status(
             music_reason = "Theme music will be automatically fetched on visit"
 
     # 3. Budget state
-    cache_bytes = media_manager._cache_bytes()
+    if cache_bytes is None:
+        cache_bytes = media_manager._cache_bytes()
     limit_gb = settings.get("disk_limit_gb", PC_DEFAULT_DISK_BUDGET_GB)
     if limit_gb not in PC_DISK_BUDGETS_GB:
         limit_gb = PC_DEFAULT_DISK_BUDGET_GB

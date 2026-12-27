@@ -220,3 +220,63 @@ class Achievements(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_constructor_failures_close_stream_and_context_owns_success(tmp_path, monkeypatch):
+    import io
+    import pytest
+    import red_engine as mod
+    raw = archive({})
+    # Both early validation and late/truncated metadata failures.
+    for bad in (b"invalid", raw[:8]):
+        stream = io.BytesIO(bad)
+        monkeypatch.setattr(mod, 'open', lambda *a, **kw: stream, raising=False)
+        try:
+            with pytest.raises((ValueError, IndexError, struct.error)):
+                mod.Archive("fixture")
+            assert stream.closed
+        finally:
+            stream.close()
+    class FailingRead(io.BytesIO):
+        calls = 0
+        def read(self, *args):
+            self.calls += 1
+            if self.calls == 2:
+                raise OSError('fixture read failed')
+            return super().read(*args)
+    stream = FailingRead(raw)
+    monkeypatch.setattr(mod, 'open', lambda *a, **kw: stream, raising=False)
+    with pytest.raises(OSError, match='fixture read failed'):
+        mod.Archive("fixture")
+    assert stream.closed
+    stream = io.BytesIO(raw)
+    monkeypatch.setattr(mod, 'open', lambda *a, **kw: stream, raising=False)
+    with pytest.raises(RuntimeError):
+        with mod.Archive("fixture") as found:
+            assert not found.stream.closed
+            raise RuntimeError('caller failed')
+    assert stream.closed
+    found.close()  # Idempotent release.
+
+
+def test_game_constructor_closes_prior_archives_and_temporary_language_archive(monkeypatch, tmp_path):
+    import red_engine as mod
+    import pytest
+    from unittest.mock import Mock
+    for failed_open in (2, None):
+        opened = []
+        def open_archive(path):
+            if len(opened) + 1 == failed_open:
+                raise ValueError('fixture archive failed')
+            archive = Mock()
+            archive.read.return_value = b'invalid object'
+            archive.__enter__ = Mock(return_value=archive)
+            archive.__exit__ = Mock(side_effect=lambda *a: (archive.close(), False)[1])
+            opened.append(archive)
+            return archive
+        monkeypatch.setattr(mod, 'Archive', open_archive)
+        with pytest.raises(ValueError):
+            mod.Game(tmp_path)
+        assert opened
+        for archive in opened:
+            archive.close.assert_called_once()

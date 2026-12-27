@@ -50,13 +50,26 @@ class _Blocks:
 
     def __init__(self, path):
         self._file = open(path, "rb")
-        head = self._file.read(32)
-        if head[:8] != b"DSAR\x03\x00\x01\x00":
-            raise ValueError(f"{path}: not a DSAR 3.1 archive")
-        count = struct.unpack_from("<I", head, 8)[0]
-        self._rows = list(struct.iter_unpack("<QQIIB7x", self._file.read(32 * count)))
-        self._starts = [row[0] for row in self._rows]
-        self._kept = {}
+        try:
+            head = self._file.read(32)
+            if head[:8] != b"DSAR\x03\x00\x01\x00":
+                raise ValueError(f"{path}: not a DSAR 3.1 archive")
+            count = struct.unpack_from("<I", head, 8)[0]
+            self._rows = list(struct.iter_unpack("<QQIIB7x", self._file.read(32 * count)))
+            self._starts = [row[0] for row in self._rows]
+            self._kept = {}
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self):
+        self._file.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
 
     def _block(self, index):
         if index not in self._kept:
@@ -94,26 +107,39 @@ class Archive:
 
     def __init__(self, path):
         self._blocks = _Blocks(path)
-        head = struct.unpack(">4sHH4sIIIII", self._blocks.read(0, 32))
-        if head[0] != b"PSAR":
-            raise ValueError(f"{path}: no PSARC inside")
-        table, size, count, self._size = head[4], head[5], head[6], head[7]
-        raw = self._blocks.read(32, table - 32)
-        width = 2 if self._size <= 1 << 16 else 3 if self._size <= 1 << 24 else 4
-        self._rows, places = [], {}
-        for index in range(count):
-            row = raw[index * size:(index + 1) * size]
-            places[row[:16]] = index
-            self._rows.append((int.from_bytes(row[16:20], "big"), int.from_bytes(row[20:25], "big"),
-                               int.from_bytes(row[25:30], "big")))
-        packed = raw[count * size:]
-        self._packed = [int.from_bytes(packed[at:at + width], "big") for at in range(0, len(packed) - width + 1, width)]
-        self._places = {}
-        for name in re.split("[\n\0]", self._file(0).decode("utf-8")) if count else ():
-            index = places.get(hashlib.md5(name.encode("utf-8")).digest())
-            if name and index is not None:
-                self._places[name.lstrip("/")] = index
-        self.names = list(self._places)
+        try:
+            head = struct.unpack(">4sHH4sIIIII", self._blocks.read(0, 32))
+            if head[0] != b"PSAR":
+                raise ValueError(f"{path}: no PSARC inside")
+            table, size, count, self._size = head[4], head[5], head[6], head[7]
+            raw = self._blocks.read(32, table - 32)
+            width = 2 if self._size <= 1 << 16 else 3 if self._size <= 1 << 24 else 4
+            self._rows, places = [], {}
+            for index in range(count):
+                row = raw[index * size:(index + 1) * size]
+                places[row[:16]] = index
+                self._rows.append((int.from_bytes(row[16:20], "big"), int.from_bytes(row[20:25], "big"),
+                                   int.from_bytes(row[25:30], "big")))
+            packed = raw[count * size:]
+            self._packed = [int.from_bytes(packed[at:at + width], "big") for at in range(0, len(packed) - width + 1, width)]
+            self._places = {}
+            for name in re.split("[\n\0]", self._file(0).decode("utf-8")) if count else ():
+                index = places.get(hashlib.md5(name.encode("utf-8")).digest())
+                if name and index is not None:
+                    self._places[name.lstrip("/")] = index
+            self.names = list(self._places)
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self):
+        self._blocks.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
 
     def __contains__(self, name):
         return name in self._places
@@ -143,6 +169,17 @@ class Game:
     def __init__(self, folder):
         self.folder = Path(folder) / "cache_pc/psarc"
         self._open = {}
+
+    def close(self):
+        for archive in self._open.values():
+            archive.close()
+        self._open.clear()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
 
     def read(self, name):
         letter = name[0]

@@ -220,20 +220,33 @@ refreshMediaLatest = async function(appid,name,source=null,alive=()=>true,force=
   return resolvePcMediaJob(await call('refresh_media',appid,name,false,source,force),alive,appid);
 };
 async function resolvePcMediaJob(result,alive=()=>true,appid=null) {
+  const superseded=()=>({ok:false,deferred:'superseded'});
+  if (!alive()) return superseded();
   if (!result?.pending || !result.job) return result;
   let mediaSignature='';
+  const notify=()=>{
+    for(const f of sourceListeners){if(!alive())return;f(appid);}
+    if(alive())homeLiveRefresh();
+  };
   for (let attempt=0;attempt<600;attempt++) {
+    if(!alive())return superseded();
     const state=await call('media_job_status',result.job);
-    if (state?.done) { if(appid){sourceListeners.forEach(f=>f(appid));homeLiveRefresh();} return state.result; }
+    if(!alive())return superseded();
+    if (state?.done) { if(appid)notify(); return alive()?state.result:superseded(); }
     if (appid && attempt%2===0) {
+      if(!alive())return superseded();
       const media=await call('get_pc_media_status',appid).catch(()=>null);
+      if(!alive())return superseded();
       const next=JSON.stringify([media?.background?.file,media?.music?.file]);
-      if(next!==mediaSignature){mediaSignature=next;sourceListeners.forEach(f=>f(appid));homeLiveRefresh();}
+      if(next!==mediaSignature){mediaSignature=next;notify();}
     }
+    if(!alive())return superseded();
     await new Promise(resolve=>setTimeout(resolve,1500));
+    if(!alive())return superseded();
   }
   return {ok:false,deferred:alive()?'timeout':'superseded'};
 }
+
 function PcCommunityCatalog({settings,update,toggle,button}) {
   const list=useCommunityCatalog(settings,update);
   return h(React.Fragment,null,toggle(t('catalog_title'),list.on,list.change,t('catalog_desc'),list.busy),

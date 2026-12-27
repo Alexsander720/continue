@@ -1113,32 +1113,36 @@ class Backend:
 
             async def get_pc_media_status(self, appid=None):
                 from public_media_policy import get_game_media_status, get_media_capabilities
+                import copy
+                settings = copy.deepcopy(await self.get_settings())
+                if appid is not None and (type(appid) is not int or not 1 <= appid <= 0xffffffff):
+                    raise ValueError('Invalid appid')
                 manager = self._media()
-                settings = await self.get_settings()
-                result = {'bytes': manager._cache_bytes(), 'capabilities': get_media_capabilities(settings, tool_lookup=manager.tool)}
-                result['runtime'] = manager.runtime.status() if manager.runtime else {'supported': False, 'platform': 'linux'}
-                loader = manager._state()
-                result['loader'] = {key: value for key, value in (loader.get('yt_dlp') or {}).items() if key in ('version', 'checked_at')}
-                result['rollback_available'] = bool(loader.get('yt_dlp_previous'))
-                if appid is not None:
-                    if type(appid) is not int or not 1 <= appid <= 0xffffffff:
-                        raise ValueError('Invalid appid')
-                    if self._sfw_hidden(appid, settings):
-                        hidden_info = {'status': 'disabled', 'state': 'disabled', 'file': None, 'reason': 'sfw_mode'}
-                        result['background'] = dict(hidden_info)
-                        result['music'] = dict(hidden_info)
-                        return result
-                    state = get_game_media_status(manager, appid, '', settings)
-                    labels = {'no_video': 'unavailable', 'no_music': 'disabled', 'music_disabled': 'disabled', 'not_cached': 'waiting'}
-                    for old, new in [('video','background'),('music','music')]:
-                        info = state[old]
-                        info['state'] = labels.get(info['status'],info['status'])
-                        if manager.active and manager.active['appid'] == appid and manager.active['kind'] == new:
-                            info['state'] = 'downloading'
-                        if new == 'background' and (settings['live_bg'] == 'off' or settings.get('game_bg',{}).get(str(appid)) in ('image','steam')):
-                            info['state'] = 'disabled'
-                        result[new] = info
-                return result
+                def aggregate():
+                    result = {'bytes': manager._cache_bytes(), 'capabilities': get_media_capabilities(settings, tool_lookup=manager.tool)}
+                    result['runtime'] = manager.runtime.status() if manager.runtime else {'supported': False, 'platform': 'linux'}
+                    loader = manager._state()
+                    result['loader'] = {key: value for key, value in (loader.get('yt_dlp') or {}).items() if key in ('version', 'checked_at')}
+                    result['rollback_available'] = bool(loader.get('yt_dlp_previous'))
+                    if appid is not None:
+                        if self._sfw_hidden(appid, settings):
+                            hidden_info = {'status': 'disabled', 'state': 'disabled', 'file': None, 'reason': 'sfw_mode'}
+                            result['background'] = dict(hidden_info)
+                            result['music'] = dict(hidden_info)
+                            return result
+                        state = get_game_media_status(manager, appid, '', settings, cache_bytes=result['bytes'])
+                        labels = {'no_video': 'unavailable', 'no_music': 'disabled', 'music_disabled': 'disabled', 'not_cached': 'waiting'}
+                        active = manager.active
+                        for old, new in [('video','background'),('music','music')]:
+                            info = state[old]
+                            info['state'] = labels.get(info['status'],info['status'])
+                            if active and active['appid'] == appid and active['kind'] == new:
+                                info['state'] = 'downloading'
+                            if new == 'background' and (settings.get('live_bg', 'off') == 'off' or settings.get('game_bg',{}).get(str(appid)) in ('image','steam')):
+                                info['state'] = 'disabled'
+                            result[new] = info
+                    return result
+                return await asyncio.get_running_loop().run_in_executor(None, aggregate)
 
             async def test_launch_curtain(self, name=''):
                 import launch_curtain
