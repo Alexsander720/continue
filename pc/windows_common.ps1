@@ -907,3 +907,38 @@ function Get-ContinueMediaState([int]$Port = 8793) {
     } catch { return 'closed' }
     finally { $tcp.Dispose() }
 }
+
+# Call only under the lifecycle lock. Extraction has not changed app or its
+# retained backup; only this exact journal path authorizes stage removal.
+function Restore-ContinueUpdateStaging {
+    $ctx = $script:ContinueContext
+    $path = Join-Path $ctx.Root 'update-journal.json'
+    [void](Assert-ContinueSafePath $path $ctx.Root)
+    if (-not (Test-Path -LiteralPath $path)) { return }
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path -Force).Length -gt 65536) {
+        throw 'Invalid update staging journal; files preserved.'
+    }
+    $journal = Read-ContinueJson $path
+    if ($journal.state -ne 'staging') { return }
+    $owner = Read-ContinueJson $ctx.Manifest
+    Assert-ContinueManifest $owner -ProfileOnly
+    if (-not $owner -or $journal.stage -cnotmatch '^app\.next-[a-zA-Z0-9_]+$' -or
+        ($journal.backup -cne 'app.prev' -and $journal.backup -cnotmatch '^app\.previous-[a-zA-Z0-9_]+$') -or
+        $journal.current -notmatch '^\d+\.\d+\.\d+$' -or $journal.next -notmatch '^\d+\.\d+\.\d+$' -or
+        $journal.nonce -cnotmatch '^[a-f0-9]{32}$') { throw 'Invalid update staging journal; files preserved.' }
+    $stage = Join-Path $ctx.Root $journal.stage
+    [void](Assert-ContinueSafePath $stage $ctx.Root)
+    [void](Assert-ContinueSafePath (Join-Path $ctx.Root $journal.backup) $ctx.Root)
+    [void](Assert-ContinueSafePath $ctx.App $ctx.Root)
+    $markerPath = Join-Path $ctx.App 'RELEASE.json'
+    [void](Assert-ContinueSafePath $markerPath $ctx.Root)
+    $marker = Read-ContinueJson $markerPath
+    if (-not $marker -or $marker.channel -ne 'public' -or $marker.version -ne $journal.current) {
+        throw 'Staging recovery found a different application; files preserved.'
+    }
+    if ((Test-Path -LiteralPath $stage) -and -not (Test-Path -LiteralPath $stage -PathType Container)) {
+        throw 'Update staging path is not a directory; files preserved.'
+    }
+    Remove-ContinuePath $stage
+    Remove-ContinuePath $path
+}

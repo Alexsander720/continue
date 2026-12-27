@@ -547,8 +547,17 @@ class PublicUpdater:
         stage, backup = self._journal_paths(journal)
         self._safe(self.app)
         state = journal.get("state")
-        if state not in ("prepared", "backed_up", "swapped", "confirmed", "rolled_back"):
+        if state not in ("staging", "prepared", "backed_up", "swapped", "confirmed", "rolled_back"):
             raise UpdateError("Invalid update journal state")
+        if state == "staging":
+            # Extraction never selected a new app. In particular, app.prev may
+            # belong to an older successful update and must not be rolled back.
+            current = _marker(self.app)
+            if current != journal.get("current"):
+                raise UpdateError("Staging recovery found a different application")
+            self._remove(stage)
+            self.journal.unlink()
+            return {"recovered": True, "rolled_back": False, "version": current}
         if state == "confirmed":
             confirmed_version = _marker(self.app)
             self._set_installed_version(confirmed_version)
@@ -598,16 +607,21 @@ class PublicUpdater:
             version, files = self._inspect(path, sha256, expected_version)
             ident = uuid.uuid4().hex
             stage, backup = self.root / ("app.next-" + ident), self.root / ("app.previous-" + ident)
-            stage.mkdir()
+            journal = {"state": "staging", "stage": stage.name, "backup": backup.name,
+                "current": current, "next": version, "nonce": uuid.uuid4().hex}
+            self._journal_paths(journal)
+            if stage.exists():
+                raise UpdateError("Selected update stage already exists; directory preserved")
+            _write_json(self.journal, journal)
             try:
+                stage.mkdir()
                 with zipfile.ZipFile(path) as archive:
                     for relative, archived in files:
                         destination = stage.joinpath(*relative.split("/"))
                         destination.parent.mkdir(parents=True, exist_ok=True)
                         with archive.open(archived) as source, destination.open("xb") as target:
                             shutil.copyfileobj(source, target, 65536)
-                journal = {"state": "prepared", "stage": stage.name, "backup": backup.name,
-                    "current": current, "next": version, "nonce": uuid.uuid4().hex}
+                journal["state"] = "prepared"
                 _write_json(self.journal, journal)
                 try:
                     stop()
@@ -631,6 +645,9 @@ class PublicUpdater:
                 self.journal.unlink()
                 return {"ok": True, "version": version, "rolled_back": False}
             finally:
+                if journal["state"] == "staging":
+                    self._remove(stage)
+                    self.journal.unlink()
                 if stage.exists() and not self.journal.exists():
                     self._remove(stage)
 

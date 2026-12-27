@@ -138,6 +138,60 @@ def test_json_receipt_round_trip_preserves_timestamp_strings(layout, timestamp):
     assert read_json(after) == original
 
 
+@pytest.mark.parametrize('implementation', ['verified', 'public'])
+@pytest.mark.parametrize('operation', ['recover', 'install.ps1', 'uninstall.ps1'])
+def test_update_extraction_crash_recovery_and_purge(layout, implementation, operation):
+    from test_pc_self_updater import crash_during_extraction, release
+    install(layout)
+    archive, checksum = release(layout['profile'])
+    crash_during_extraction(layout['root'], archive, checksum, implementation)
+    journal = layout['root'] / 'update-journal.json'
+    assert read_json(journal)['state'] == 'staging'
+    if operation == 'recover':
+        backup = layout['root'] / 'app.prev'
+        backup.mkdir()
+        (backup / 'keep').write_text('retained backup')
+        result = common_snippet(layout, '$lock=Enter-ContinueLifecycleLock; try { Restore-ContinueUpdateStaging } finally { Exit-ContinueLifecycleLock $lock }')
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert (backup / 'keep').read_text() == 'retained backup'
+        backup.joinpath('keep').unlink()
+        backup.rmdir()
+    else:
+        result = run_script(layout, operation, *(['-AcceptDebugPort'] if operation == 'install.ps1' else ['-RemoveData']))
+        assert result.returncode == 0, result.stdout + result.stderr
+    assert not journal.exists()
+    assert not list(layout['root'].glob('app.next-*'))
+    if operation != 'uninstall.ps1':
+        assert (layout['root'] / 'app/pc/gamehub_bp.py').exists()
+        result = run_script(layout, 'uninstall.ps1', '-RemoveData')
+        assert result.returncode == 0, result.stdout + result.stderr
+    assert not layout['root'].exists()
+    assert run_script(layout, 'uninstall.ps1', '-RemoveData').returncode == 0
+
+
+@pytest.mark.parametrize('tamper', ['unrecorded', 'traversal', 'link'])
+def test_staging_recovery_preserves_unrecorded_or_unsafe_paths(layout, tamper):
+    install(layout)
+    stage = layout['root'] / 'app.next-unknown'
+    stage.mkdir()
+    (stage / 'keep').write_text('foreign')
+    journal = layout['root'] / 'update-journal.json'
+    if tamper != 'unrecorded':
+        name = '../app.next-unknown' if tamper == 'traversal' else stage.name
+        if tamper == 'link':
+            stage.joinpath('keep').unlink()
+            stage.rmdir()
+            subprocess.run(['cmd', '/c', 'mklink', '/J', str(stage), str(layout['steam'])], check=True, capture_output=True)
+        journal.write_text(json.dumps({'state': 'staging', 'stage': name, 'backup': 'app.prev',
+            'current': '0.1.0', 'next': '0.2.0', 'nonce': 'a' * 32}))
+    result = common_snippet(layout, 'Restore-ContinueUpdateStaging')
+    assert (result.returncode == 0) == (tamper == 'unrecorded')
+    assert stage.exists() and (layout['root'] / 'app').exists()
+    assert (layout['steam'] / 'steam.exe').read_bytes() == b'fake Steam, never executed'
+    if tamper == 'link':
+        os.rmdir(stage)
+
+
 @pytest.mark.parametrize('media,injection,expected', [
     ('closed', None, 'not answering'),
     ('continue', 'waiting_steam', 'waiting'),

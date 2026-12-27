@@ -1,10 +1,12 @@
 """Deck audit A regressions. Synthetic inputs only; never connect to Steam."""
 import asyncio
 import importlib.util
+import json
 import logging
 import subprocess
 import sys
 import threading
+import time
 import types
 from pathlib import Path
 from unittest import mock
@@ -52,6 +54,72 @@ def backend(tmp_path, monkeypatch):
     plugin._apply_icons = lambda *a: None
     plugin._shortcut_userdata_dirs = lambda: []
     return main, plugin, tmp_path
+
+
+def deck_release(backend, monkeypatch, *, tag='v0.3.1', flags=None, checksum=None, missing=False):
+    _, plugin, _ = backend
+    assets = []
+    for version in ('0.2.0', '0.3.1'):
+        name = f'continue-deck-{version}.zip'
+        for suffix in ('', '.sha256'):
+            if missing and version == '0.3.1' and suffix:
+                continue
+            assets.append({'name': name + suffix, 'browser_download_url':
+                f'https://github.com/{plugin.REPO}/releases/download/v{version}/{name}{suffix}'})
+    release = {'tag_name': tag, 'assets': assets, **(flags or {})}
+    calls = []
+    def fetch(request, limit):
+        calls.append(request.full_url)
+        if request.full_url.endswith('/latest'):
+            return json.dumps(release).encode()
+        return checksum if checksum is not None else (('A' * 64) + '  continue-deck-0.3.1.zip\n').encode()
+    monkeypatch.setattr(plugin, '_release_bytes', fetch)
+    monkeypatch.setattr(plugin, '_current_version', lambda: '0.3.0')
+    return plugin, calls
+
+
+@pytest.mark.parametrize('tag,flags', [
+    ('oops999', {}), ('vv0.3.1', {}), ('0.3', {}), ('0.3.1-beta', {}),
+    ('0.3.1+build', {}), ('0.03.1', {}), ('v0.3.1', {'draft': True}),
+    ('v0.3.1', {'prerelease': True}),
+])
+def test_deck_rejects_invalid_or_unstable_release(backend, monkeypatch, tag, flags):
+    plugin, calls = deck_release(backend, monkeypatch, tag=tag, flags=flags)
+    result = asyncio.run(plugin.check_update(force=True))
+    assert not result['available'] and result['error']
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize('tag', ['v0.3.1', '0.3.1'])
+def test_deck_selects_exact_version_assets_and_named_checksum(backend, monkeypatch, tag):
+    plugin, calls = deck_release(backend, monkeypatch, tag=tag)
+    result = asyncio.run(plugin.check_update(force=True))
+    assert result['available'] and result['latest'] == '0.3.1'
+    assert result['url'].endswith('/continue-deck-0.3.1.zip')
+    assert calls[-1].endswith('/continue-deck-0.3.1.zip.sha256')
+    assert result['sha256'] == 'a' * 64
+
+
+@pytest.mark.parametrize('checksum,missing', [
+    (None, True), (b'a' * 64 + b'  continue-deck-0.2.0.zip\n', False),
+    (b'a' * 64 + b'\n' + b'b' * 64, False),
+    (b'a' * 64 + b'  continue-deck-0.3.1.zip \n', False),
+    (b'prefix ' + b'a' * 64 + b' suffix', False),
+])
+def test_deck_rejects_missing_or_mismatched_checksum(backend, monkeypatch, checksum, missing):
+    plugin, _ = deck_release(backend, monkeypatch, checksum=checksum, missing=missing)
+    result = asyncio.run(plugin.check_update(force=True))
+    assert not result['available'] and result['error']
+
+
+def test_deck_version_comparison_is_numeric_and_cached_metadata_is_bound(backend, monkeypatch):
+    _, plugin, data = backend
+    assert plugin._version_tuple('0.10.0') > plugin._version_tuple('0.3.1')
+    monkeypatch.setattr(plugin, '_current_version', lambda: '0.3.0')
+    (data / 'update.json').write_text(json.dumps({'at': time.time(), 'rel': {
+        'version': '0.3.1', 'sha256': 'a' * 64,
+        'url': f'https://github.com/{plugin.REPO}/releases/download/v0.2.0/continue-deck-0.2.0.zip'}}))
+    assert not asyncio.run(plugin.check_update())['available']
 
 
 def test_qam_status_uses_cached_results_without_scanning(backend):

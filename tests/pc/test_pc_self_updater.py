@@ -3,6 +3,7 @@ import hashlib
 import importlib
 import json
 from pathlib import Path
+import stat
 import subprocess
 import sys
 import threading
@@ -91,6 +92,177 @@ def test_update_records_backup_and_helper_ownership_and_preserves_unknown_backup
     with pytest.raises(ValueError, match='ownership'):
         mod.stage_update_zip(newer, newer_sum, target)
     assert (tmp_path / 'app.prev/foreign.txt').read_text() == 'unknown user file'
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='Windows file attributes and sharing locks')
+@pytest.mark.parametrize('failure', ['sharing_lock', 'read_only'])
+def test_failed_backup_cleanup_preserves_receipt_and_retries(tmp_path, monkeypatch, failure):
+    import ctypes
+    from ctypes import wintypes
+    mod = updater()
+    target = install(tmp_path)
+    backup = tmp_path / 'app.prev'
+    backup.mkdir()
+    # Receipt first deliberately exercises the destructive enumeration order.
+    mod._claim_artifact(backup, 'backup')
+    receipt = backup / '.continue-update-owner.json'
+    original = receipt.read_bytes()
+    locked = backup / 'gamehub_bp.py'
+    locked.write_text('old service')
+    archive, checksum = release(tmp_path)
+    handle = None
+    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+    kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                                  wintypes.LPVOID, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    kernel.CreateFileW.restype = wintypes.HANDLE
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel.SetFileAttributesW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD]
+    assert kernel.SetFileAttributesW(str(receipt), 2)
+    if failure == 'sharing_lock':
+        handle = kernel.CreateFileW(str(locked), 0x80000000, 1, None, 3, 0, None)
+        assert handle != wintypes.HANDLE(-1).value
+    else:
+        locked.chmod(stat.S_IREAD)
+        # Represent a persistent denial after the bounded read-only retry.
+        monkeypatch.setattr(mod.os, 'chmod', lambda *a, **kw: None)
+    try:
+        with pytest.raises(PermissionError) as error:
+            mod.stage_update_zip(archive, checksum, target)
+        assert error.value.winerror == (32 if handle else 5)
+        assert receipt.read_bytes() == original
+        assert receipt.stat().st_file_attributes & 2, 'hidden receipt attribute was lost'
+        assert mod._owned_artifact(backup, 'backup')
+        assert (target / 'old.txt').exists()
+    finally:
+        if handle:
+            kernel.CloseHandle(handle)
+        monkeypatch.undo()
+        if locked.exists():
+            locked.chmod(stat.S_IWRITE)
+    assert mod.stage_update_zip(archive, checksum, target)['ok']
+    assert mod._owned_artifact(backup, 'backup')
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='Windows read-only attribute')
+def test_read_only_backup_file_is_removed_by_bounded_retry(tmp_path):
+    mod = updater()
+    target = install(tmp_path)
+    backup = tmp_path / 'app.prev'
+    backup.mkdir()
+    mod._claim_artifact(backup, 'backup')
+    (backup / 'readonly.py').write_text('old')
+    (backup / 'readonly.py').chmod(stat.S_IREAD)
+    archive, checksum = release(tmp_path)
+    assert mod.stage_update_zip(archive, checksum, target)['ok']
+
+
+def crash_during_extraction(root, archive, checksum, implementation):
+    """Real abrupt child exit, without exception/finally cleanup or live services."""
+    script = '''
+import hashlib, os, pathlib, shutil, sys
+sys.path.insert(0, sys.argv[1])
+import self_update, public_update
+root, archive, checksum = map(pathlib.Path, sys.argv[2:5])
+copy = shutil.copyfileobj
+count = 0
+def crash(*args):
+    global count
+    copy(*args)
+    count += 1
+    if count == 2:
+        os._exit(86)
+shutil.copyfileobj = crash
+if sys.argv[5] in ('verified', 'direct'):
+    options = {'_journal': root / 'update-journal.json'} if sys.argv[5] == 'verified' else {}
+    self_update.stage_update_zip(archive, checksum, root / 'app', **options)
+else:
+    public_update.PublicUpdater(root).apply(archive, hashlib.sha256(archive.read_bytes()).hexdigest(), stop=lambda: None)
+'''
+    result = subprocess.run([sys.executable, '-B', '-c', script, str(ROOT / 'pc'),
+                             str(root), str(archive), str(checksum), implementation],
+                            capture_output=True, text=True, timeout=30)
+    assert result.returncode == 86, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize('implementation', ['verified', 'public', 'direct'])
+def test_staging_journal_is_flushed_before_stage_directory_exists(tmp_path, monkeypatch, implementation):
+    mod = updater()
+    import public_update
+    target = install(tmp_path)
+    archive, checksum = release(tmp_path)
+    mkdir, fsync = Path.mkdir, mod.os.fsync
+    flushed, selected = [], []
+    def sync(fd):
+        fsync(fd)
+        flushed.append(fd)
+    def create(path, *args, **kwargs):
+        if path.name.startswith('app.next-'):
+            intent = json.loads((tmp_path / 'update-journal.json').read_text())
+            assert intent['state'] == 'staging' and intent['stage'] == path.name
+            assert flushed, 'journal must be durable before creating a stage'
+            assert not path.exists()
+            selected.append(path)
+            raise OSError('synthetic stage creation failure')
+        return mkdir(path, *args, **kwargs)
+    monkeypatch.setattr(mod.os, 'fsync', sync)
+    monkeypatch.setattr(Path, 'mkdir', create)
+    with pytest.raises(OSError, match='stage creation failure'):
+        if implementation in ('verified', 'direct'):
+            options = {'_journal': tmp_path / 'update-journal.json'} if implementation == 'verified' else {}
+            mod.stage_update_zip(archive, checksum, target, **options)
+        else:
+            public_update.PublicUpdater(tmp_path).apply(archive, hashlib.sha256(archive.read_bytes()).hexdigest())
+    assert len(selected) == 1
+    assert not (tmp_path / 'update-journal.json').exists()
+    assert (target / 'old.txt').exists()
+
+
+@pytest.mark.parametrize('implementation', ['verified', 'public'])
+def test_selected_stage_collision_does_not_claim_or_delete_existing_directory(tmp_path, monkeypatch, implementation):
+    mod = updater()
+    import public_update
+    target = install(tmp_path)
+    archive, checksum = release(tmp_path)
+    stage = tmp_path / ('app.next-' + 'c' * 32)
+    stage.mkdir()
+    (stage / 'keep').write_text('unrecorded directory')
+    monkeypatch.setattr(mod.uuid, 'uuid4', lambda: types.SimpleNamespace(hex='c' * 32))
+    with pytest.raises((ValueError, public_update.UpdateError), match='already exists'):
+        if implementation == 'verified':
+            mod.stage_update_zip(archive, checksum, target)
+        else:
+            public_update.PublicUpdater(tmp_path).apply(archive, hashlib.sha256(archive.read_bytes()).hexdigest())
+    assert (stage / 'keep').read_text() == 'unrecorded directory'
+    assert not (tmp_path / 'update-journal.json').exists()
+
+
+@pytest.mark.parametrize('implementation', ['verified', 'public', 'direct'])
+def test_extraction_crash_records_stage_and_recovers_without_rollback(tmp_path, implementation):
+    mod = updater()
+    target = install(tmp_path)
+    backup = tmp_path / 'app.prev'
+    backup.mkdir()
+    mod._claim_artifact(backup, 'backup')
+    (backup / 'RELEASE.json').write_text(json.dumps({'channel': 'public', 'version': '0.0.1'}))
+    retained = {p.name: p.read_bytes() for p in backup.iterdir()}
+    unknown = tmp_path / 'app.next-unknown'
+    unknown.mkdir()
+    (unknown / 'keep').write_text('foreign')
+    archive, checksum = release(tmp_path)
+    crash_during_extraction(tmp_path, archive, checksum, implementation)
+    journal = tmp_path / 'update-journal.json'
+    intent = json.loads(journal.read_text())
+    assert intent['state'] == 'staging'
+    stage = tmp_path / intent['stage']
+    assert stage.is_dir()
+    from public_update import PublicUpdater
+    result = PublicUpdater(tmp_path).recover(stop=lambda: pytest.fail('staging must not stop service'),
+        start=lambda *a: pytest.fail('bootstrap starts unchanged app'), health=lambda *a: True)
+    assert result['recovered'] and not result['rolled_back']
+    assert not stage.exists() and not journal.exists()
+    assert (target / 'old.txt').exists()
+    assert retained == {p.name: p.read_bytes() for p in backup.iterdir()}
+    assert (unknown / 'keep').read_text() == 'foreign'
 
 
 @pytest.mark.parametrize('bad', ['0' * 64, 'malformed', 'f' * 63 + '  continue-pc-0.2.0.zip', 'f' * 64 + '  other.zip', ''])

@@ -16,6 +16,7 @@ from pathlib import Path
 import re
 import shutil
 import ssl
+import stat
 import subprocess
 import tempfile
 import time
@@ -64,7 +65,43 @@ def _remove_tree(path):
     if path.exists():
         if not path.is_dir():
             raise ValueError('Expected an update directory')
-        shutil.rmtree(path)
+        receipt = path / '.continue-update-owner.json'
+        saved = receipt.read_bytes() if _owned_artifact(path, 'backup') else None
+        identity = path.stat()
+        hidden = bool(saved is not None and getattr(receipt.stat(), 'st_file_attributes', 0) & 2)
+
+        def retry_readonly(function, name, exc_info):
+            error = exc_info[1]
+            if (not isinstance(error, PermissionError) or getattr(error, 'winerror', None) != 5
+                    or function not in (os.unlink, os.rmdir)):
+                raise error
+            _safe_tree(name)
+            os.chmod(name, stat.S_IREAD | stat.S_IWRITE)
+            function(name)  # One retry only; sharing/persistent denials still propagate.
+
+        try:
+            shutil.rmtree(path, onerror=retry_readonly)
+        except OSError:
+            if saved is not None and _safe_tree(path).is_dir():
+                remaining = path.stat()
+                if (remaining.st_dev, remaining.st_ino) == (identity.st_dev, identity.st_ino):
+                    if not receipt.exists():
+                        temporary = receipt.with_name(receipt.name + '.tmp-' + uuid.uuid4().hex)
+                        try:
+                            with temporary.open('xb') as stream:
+                                stream.write(saved)
+                                stream.flush()
+                                os.fsync(stream.fileno())
+                            os.replace(temporary, receipt)
+                        finally:
+                            temporary.unlink(missing_ok=True)
+                    if hidden and os.name == 'nt':
+                        import ctypes
+                        kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+                        kernel.SetFileAttributesW.argtypes = [ctypes.c_wchar_p, ctypes.c_ulong]
+                        if not kernel.SetFileAttributesW(str(receipt), 2):
+                            raise ctypes.WinError(ctypes.get_last_error())
+            raise
 
 
 def _artifact_owner(root):
@@ -143,18 +180,31 @@ def stage_update_zip(zip_path, sha256_path, target_dir, *, _journal=None):
 
     No installation files change until extraction and data copies succeed.
     Any failed rename restores the old tree. Call with the service stopped.
+    Direct calls clear their journal after the swap; the lifecycle helper keeps
+    its journal until the new service passes the health check.
     """
     verify_sha256_file(zip_path, sha256_path)
     target = _safe_tree(target_dir)
     if not target.is_dir() or target == target.parent:
         raise ValueError('Existing installation directory required')
+    own_journal = _journal is None
+    _journal = _safe_tree(Path(_journal) if _journal is not None else target.parent / 'update-journal.json')
+    if own_journal and _journal.exists():
+        raise ValueError('Update recovery is pending; recover before staging another update')
     backup = _safe_tree(target.with_name(target.name + '.prev'))
     if backup.exists() and not _owned_artifact(backup, 'backup'):
         raise ValueError('Previous backup ownership is unknown; directory preserved')
     version, files = _inspect(zip_path, target)
-    stage = Path(tempfile.mkdtemp(prefix=target.name + '.next-', dir=target.parent))
+    stage = _safe_tree(target.with_name(target.name + '.next-' + uuid.uuid4().hex))
+    if stage.exists():
+        raise ValueError('Selected update stage already exists; directory preserved')
+    journal = {'state': 'staging', 'stage': stage.name, 'backup': backup.name,
+               'current': _marker(target), 'next': version, 'nonce': uuid.uuid4().hex,
+               'retain_backup': True}
+    _write_json(_journal, journal)
     moved = False
     try:
+        stage.mkdir()
         with zipfile.ZipFile(zip_path) as archive:
             for relative, archived in files:
                 path = stage.joinpath(*relative.split('/'))
@@ -165,21 +215,18 @@ def stage_update_zip(zip_path, sha256_path, target_dir, *, _journal=None):
         verify_sha256_file(zip_path, sha256_path)
         _preserve_user_data(target, stage)
         _remove_tree(backup)
-        journal = {'state': 'prepared', 'stage': stage.name, 'backup': backup.name,
-                   'current': _marker(target), 'next': version, 'nonce': uuid.uuid4().hex,
-                   'retain_backup': True}
-        if _journal:
-            _write_json(_journal, journal)
+        journal['state'] = 'prepared'
+        _write_json(_journal, journal)
         os.replace(target, backup)
         moved = True
         _claim_artifact(backup, 'backup')
-        if _journal:
-            journal['state'] = 'backed_up'
-            _write_json(_journal, journal)
+        journal['state'] = 'backed_up'
+        _write_json(_journal, journal)
         os.replace(stage, target)
-        if _journal:
-            journal['state'] = 'swapped'
-            _write_json(_journal, journal)
+        journal['state'] = 'swapped'
+        _write_json(_journal, journal)
+        if own_journal:
+            _journal.unlink()
         return {'ok': True, 'version': version}
     except BaseException:
         if moved:
@@ -187,11 +234,9 @@ def stage_update_zip(zip_path, sha256_path, target_dir, *, _journal=None):
             if target.exists():
                 _remove_tree(target)
             os.replace(backup, target)
-        if _journal:
-            _journal.unlink(missing_ok=True)
-        raise
-    finally:
         _remove_tree(stage)
+        _journal.unlink(missing_ok=True)
+        raise
 
 
 def rollback_update(target_dir):

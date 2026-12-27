@@ -2073,7 +2073,9 @@ class Plugin:
 
     @staticmethod
     def _version_tuple(v):
-        return tuple(int(x) for x in re.findall(r"\d+", str(v or ""))[:3]) or (0,)
+        if not isinstance(v, str) or not re.fullmatch(r"v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", v):
+            return None
+        return tuple(int(x) for x in v.removeprefix("v").split("."))
 
     def _current_version(self):
         try:
@@ -2086,22 +2088,27 @@ class Plugin:
         req = urllib.request.Request(f"https://api.github.com/repos/{self.REPO}/releases/latest",
                                      headers={"User-Agent": "Continue-Deck", "Accept": "application/vnd.github+json"})
         rel = json.loads(self._release_bytes(req, 1024 * 1024).decode("utf-8"))
+        tag = rel.get("tag_name")
+        if rel.get("draft") or rel.get("prerelease") or self._version_tuple(tag) is None:
+            raise ValueError("Release must have a stable semantic version tag")
+        version = tag.removeprefix("v")
         assets = {a.get("name"): a.get("browser_download_url") for a in rel.get("assets") or []}
-        zip_name = next((n for n in assets if n and n.endswith(".zip") and "deck" in n.lower()), None)
-        if not zip_name:
-            return {"none": True}
-        url, checksum_url = assets[zip_name], assets.get(zip_name + ".sha256")
+        zip_name = f"continue-deck-{version}.zip"
+        url, checksum_url = assets.get(zip_name), assets.get(zip_name + ".sha256")
         if not self._release_asset_url(url) or not self._release_asset_url(checksum_url):
             raise ValueError("Release assets must be official Continue HTTPS downloads")
-        raw = self._release_bytes(urllib.request.Request(checksum_url, headers={"User-Agent": "Continue-Deck"}), 4096).decode("utf-8", "replace")
-        m = re.search(r"(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])", raw)
-        if not m:
+        if (urllib.parse.unquote(urllib.parse.urlsplit(url).path).rsplit("/", 1)[-1] != zip_name
+                or urllib.parse.unquote(urllib.parse.urlsplit(checksum_url).path).rsplit("/", 1)[-1] != zip_name + ".sha256"):
+            raise ValueError("Release asset URL and version disagree")
+        raw = self._release_bytes(urllib.request.Request(checksum_url, headers={"User-Agent": "Continue-Deck"}), 4096).decode("ascii")
+        m = re.fullmatch(r"([0-9a-fA-F]{64})(?:[ \t]+\*?([^\r\n]+))?\r?\n?", raw)
+        if not m or (m[2] is not None and m[2] != zip_name):
             raise ValueError("Release checksum is missing or invalid")
-        sha = m.group(0).lower()
+        sha = m[1].lower()
         page = rel.get("html_url")
         if not isinstance(page, str) or not page.startswith(f"https://github.com/{self.REPO}/releases/"):
             page = f"https://github.com/{self.REPO}/releases"
-        return {"version": str(rel.get("tag_name") or "").lstrip("v"), "url": assets[zip_name], "sha256": sha,
+        return {"version": version, "url": url, "sha256": sha,
                 "notes": (rel.get("body") or "")[:1500], "page": page}
 
     @classmethod
@@ -2161,9 +2168,12 @@ class Plugin:
                 except OSError:
                     pass
         cur, rel = self._current_version(), c.get("rel") or {}
+        current_version, latest_version = self._version_tuple(cur), self._version_tuple(rel.get("version"))
         avail = bool(not c.get("error") and rel.get("version") and re.fullmatch(r"[0-9a-f]{64}", rel.get("sha256") or "")
                      and self._release_asset_url(rel.get("url"))
-                     and self._version_tuple(rel["version"]) > self._version_tuple(cur))
+                     and urllib.parse.unquote(urllib.parse.urlsplit(rel["url"]).path).rsplit("/", 1)[-1]
+                         == f"continue-deck-{rel['version']}.zip"
+                     and current_version is not None and latest_version is not None and latest_version > current_version)
         return {"current": cur, "latest": rel.get("version"), "available": avail, "url": rel.get("url"),
                 "sha256": rel.get("sha256"), "notes": rel.get("notes"), "page": rel.get("page"), "checked_at": c.get("at"),
                 "error": bool(c.get("error")), "retry_after": max(0, min(900, c.get("retry_after", 0) - time.time()))}

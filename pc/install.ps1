@@ -53,6 +53,7 @@ try {
     if ((Test-Path -LiteralPath $context.App) -and -not $old) { throw 'The folder %LOCALAPPDATA%\Continue\app already exists, but no installation record belongs to it. Move the folder away and run setup again.' }
     $existingTask = Get-ContinueTask
     if ($existingTask -and -not (Test-ContinueOwnedTask $existingTask $old)) { throw 'ContinueBigPicture belongs to another installation. Nothing was changed.' }
+    Restore-ContinueUpdateStaging
     if ((Test-Path -LiteralPath (Join-Path $context.Root 'update-journal.json'))) { throw 'An update recovery journal is pending. Recover the update before installing; its rollback files were preserved.' }
     $python = Find-ContinuePython $SourceRoot
     Install-ContinueBootstrap $SourceRoot

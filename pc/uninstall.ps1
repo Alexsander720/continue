@@ -42,6 +42,7 @@ try {
     Assert-ContinueManifest $manifest -ProfileOnly
     $task = Get-ContinueTask
     if ($task -and -not (Test-ContinueOwnedTask $task $manifest)) { throw 'ContinueBigPicture belongs to another installation. Nothing was removed.' }
+    Restore-ContinueUpdateStaging
     # Preserve the only record linking a crash backup to its release.
     $journal = Join-Path $context.Root 'update-journal.json'
     [void](Assert-ContinueSafePath $journal $context.Root)
