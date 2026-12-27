@@ -80,7 +80,7 @@ Alan Wake, Balatro, Celeste, Clair Obscur: Expedition 33, Crash Bandicoot N. San
 
 ## Saves and privacy
 
-- Saves are only read, never written. On the Deck and Linux the readers run in a sandbox without network access.
+- Saves are only read, never written. On the Deck and Linux the readers use a network-isolated sandbox when available; otherwise they run in-process. See [SECURITY.md](docs/SECURITY.md).
 - No account, no telemetry, no server of mine. Your saves stay on your device.
 - Continue? goes online for trailers and artwork from Steam, story length from HowLongToBeat, the ProtonDB mark on the Deck and a daily look at GitHub for updates. These requests name the game, never you. YouTube, theme music, SteamGridDB, RetroAchievements, TEKKEN 8 and the community list stay off until you switch them on.
 - On Windows the debugging port listens on `127.0.0.1` only. Other computers cannot reach it, but any program running under your Windows account can. Setup asks before turning it on, and removing Continue? turns it off again.
@@ -95,7 +95,7 @@ More in [SECURITY.md](docs/SECURITY.md).
 
 **Can it break my saves or start a game by itself?** No. It opens saves for reading only and never starts a game.
 
-**Several people use one Deck.** Each Steam account sees its own saves, hours, achievements and recordings.
+**Several people use one Deck.** Account-scoped Steam data follows the signed-in account. Saves in shared game folders follow the game's own account handling. If Steam cannot identify the account, the newest local data may be used, or ambiguous sources may be omitted. See [SECURITY.md](docs/SECURITY.md).
 
 **How much battery does it take?** On my Steam Deck OLED a game page with a 1080p video and music drew 6.5 W, the same page with a still picture 4.9 W (45-second averages, 13% brightness). The Light preset, which is the default, shows a still picture on battery and no video on the home screen.
 
@@ -138,9 +138,9 @@ Continue? is free and will stay free. Donations go into development and the AI s
 
 ## License
 
-The code is **GNU GPL v3** with the additional terms in [NOTICE.md](NOTICE.md): keep the author's name, mark your changes, and give a published fork its own name and logo. See [LICENSE](LICENSE).
+The code is **GNU GPL v3** with the additional terms in [NOTICE.md](NOTICE.md): keep attribution, mark your changes, and do not imply endorsement with the name or logo. See [LICENSE](LICENSE).
 
-Game names, logos, artwork and footage belong to their owners and are not covered by the code license. Game icons and portraits only identify the games; to have something removed, open an issue. The project ships no third-party video or music. [Asset sources](site/img/ASSET_SOURCES.md) · [Demo sources](site/DEMO_SOURCES.md). Continue? is not affiliated with Valve.
+Game names, logos, artwork and footage belong to their owners and are not covered by the code license. Game icons and portraits only identify the games; to have something removed, open an issue. The release ZIP packages contain no third-party video or music; the website includes attributed silent trailer excerpts. [Asset sources](site/img/ASSET_SOURCES.md) · [Demo sources](site/DEMO_SOURCES.md). Continue? is not affiliated with Valve.
 
 **Continue? by Doctor_Nerd — https://github.com/Alexsander720/continue**
 

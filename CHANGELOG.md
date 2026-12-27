@@ -8,7 +8,7 @@ The first release after 0.1.7. What was prepared as 0.2.0 is part of it.
 
 ### Works with the new Steam
 
-- Steam rebuilt its interface on 16 December 2026, and 0.1.7 does not appear in it at all. This version works with the new client, with the one that came after it on 23 December, and with Decky Loader 3.2.9 and 4.
+- Steam rebuilt its interface on 16 December 2026, and 0.1.7 does not appear in it at all. This version works with the new client and with the one that came after it on 23 December. On Deck, the tested and recommended combination is SteamOS 3.9.8 with Decky Loader 4.0.0; other SteamOS/Decky combinations have not been verified for this release.
 - Continue? finds the parts of Steam's pages by the names in the installed client itself, not by their place on the page. When a later update moves something, that one feature switches off, says so in the settings and leaves Steam's own page as it was.
 - A mistake inside the Continue? panel can no longer take down Steam's game page.
 - On the Deck, Decky Loader 4 keeps putting Steam's original drawing functions back. The tabs of the library, the buttons on the game page and the controller percentage now survive that, and they go away completely when the plugin is unloaded.

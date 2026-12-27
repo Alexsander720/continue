@@ -41,8 +41,8 @@ game owners' rights; the program license does not grant rights in the underlying
   name a place, a chapter, an objective or a counter the way the game does. They hold only what a card can show, some
   mission descriptions included, and are not complete localization files. This text remains the property of the respective
   rights holders, outside the code license; removal requests can be submitted through the project issue tracker.
-  Every table names in `_source` the files of the installed game it was made from, with their SHA-256. All games and
-  languages are listed in [Where the names inside the games come from](https://github.com/Alexsander720/continue/blob/main/docs/game-text-sources.md);
+  New and re-extracted tables name in `_source` the installed source files and their SHA-256. Legacy tables can lack
+  source hashes; exceptions, games and languages are listed in [Where the names inside the games come from](https://github.com/Alexsander720/continue/blob/main/docs/game-text-sources.md);
   `tools/refresh_reader_i18n.py`, `tools/god_of_war_tables.py` and `games/<game>/tables.py` make the tables again.
   Personal saves and complete text archives are not distributed.
 - Steam, Steam Deck and Big Picture are trademarks of Valve Corporation. Continue? is not affiliated with Valve.
@@ -51,8 +51,9 @@ game owners' rights; the program license does not grant rights in the underlying
   purposes. The underlying likenesses and symbols remain the property of the respective rights holders; removal
   requests can be submitted through the project issue tracker.
 - YouTube trailers and theme music are downloaded only after the user's explicit consent, locally on the user's own PC.
-  The project distributes no third-party audio or video; the user is responsible for following the services' terms and
-  copyright. Helper programs (the pinned Python from python.org, yt-dlp, Node and FFmpeg) are third-party software
+  The release ZIP packages contain no third-party video or music; the website includes attributed silent trailer excerpts
+  listed in `site/DEMO_SOURCES.md`. The user is responsible for following the services' terms and copyright.
+  Helper programs (the pinned Python from python.org, yt-dlp, Node and FFmpeg) are third-party software
   under their own licenses; they are downloaded only with consent into the user's Continue? profile, and each archive
   is verified by checksum before use. Provided license texts (for example Node and FFmpeg) travel with the tools.
 
@@ -137,6 +138,18 @@ Controller and platform names identify compatible layouts; no endorsement
 by their respective owners is implied. The rest of Continue? retains its
 existing GPL-3.0-or-later terms and section 7 additional permission.
 
+## Balatro names
+
+`plugin/py_modules/ddsaves/data/balatro.json` contains deck, stake, blind and
+challenge names and short interface labels from the installed `Balatro.exe` in
+English, Russian, German, Spanish, Brazilian Portuguese and Simplified Chinese.
+Its source file and SHA-256 are recorded in `_source`; the generator is
+`games/balatro/tables.py`. The Ukrainian interface labels are our own words,
+not official game text; game names fall back to English. The game text belongs
+to its respective rights holders and remains outside the code license.
+No complete localization archive or personal save is distributed; no affiliation
+or endorsement is implied.
+
 ## Cult of the Lamb quest and item names
 
 `plugin/py_modules/ddsaves/data/cult_of_the_lamb.json` contains the sentences of
@@ -202,8 +215,10 @@ game. No affiliation is implied.
 zones and five nails of Hollow Knight in English and Russian, the name of its
 Steel Soul mode in six languages and the internal names of the marks its save
 holds. Hollow Knight and its text belong to Team Cherry. The other words of the
-card are our own. The generator is `games/hollow_knight/tables.py`; the SHA-256 of
-its source files is recorded in `_source`. No dialog, real save or game artwork is
+card are our own. The generator is `games/hollow_knight/tables.py`. The legacy en/ru
+zone and nail names have no recovered source hash. The SHA-256 entries in `_source.files`
+cover `Assembly-CSharp.dll` and the Steam achievement schema used for counters.
+No dialog, real save or game artwork is
 redistributed; the icons are drawings of our own. No affiliation is implied.
 
 ## Nine Sols names

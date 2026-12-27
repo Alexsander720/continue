@@ -9,9 +9,9 @@ updates have separate write paths; they are not part of save parsing.
 
 [`deck_saves.py`](../plugin/py_modules/deck_saves.py) dispatches an AppID to a
 reader through [`reader_sandbox.py`](../plugin/py_modules/reader_sandbox.py).
-There are 38 shipped public reader modules. An alternate AppID of a game does not
-add a reader, and registry entries whose module is not in the package are removed
-when the backend starts.
+The package ships 39 reader modules covering 38 games and 39 editions.
+Alternate editions do not increase the game count. Registry entries whose module
+is not in the package are removed when the backend starts.
 
 On SteamOS/Linux, when bubblewrap and a system Python are available, each card
 read runs in a short-lived child with these bubblewrap options:
@@ -90,15 +90,16 @@ including excessive nesting. Screenshot enumeration is capped at 500 entries
 per directory. The recursive VDF parser has no independent depth budget;
 exception handling is not a memory or CPU sandbox.
 
-On a device with several Steam accounts only the one that is signed in is read.
+Account-scoped Steam data follows the signed-in account.
 [`steam_account.py`](../plugin/py_modules/steam_account.py) takes it from Steam's
 `config/loginusers.vdf` (on Windows also from the running client's registry
 entry) and uses account numbers only as folder names to read or to skip: hours,
 achievements, screenshots, recordings, button layouts, saves in a folder of
-another known account, and the save request archive. If Steam does not say who is
-signed in, the newest data on the device is used, as with a single account. The
-snapshots behind the "last time" line are kept per account under a 12-character
-digest, never under the account number.
+another known account, and the save request archive. Saves in shared game folders
+follow the game's own account handling. If Steam does not say who is signed in,
+the newest local data may be used, as with a single account; ambiguous account-scoped
+sources may instead be omitted. The snapshots behind the "last time" line are kept
+per account under a 12-character digest, never under the account number.
 
 SteamID/account directory names and OS usernames are not included in the facts
 sent to the UI by `Plugin.get_universal_facts()` in
@@ -163,7 +164,8 @@ provided.
 [`pc/self_update.py`](../pc/self_update.py) is a separate, explicit network and
 application-write path. Download URLs and redirects require HTTPS on port 443
 or the default port. Allowed asset hosts are `github.com` (only paths beginning
-`/Alexsander720/continue/`) and `objects.githubusercontent.com`. Userinfo,
+`/Alexsander720/continue/`), `objects.githubusercontent.com` and
+`release-assets.githubusercontent.com`. Userinfo,
 fragments, traversal components, backslashes and ambiguous encoded paths are
 rejected. Release discovery alone may use the exact
 `https://api.github.com/repos/Alexsander720/continue/releases/latest` endpoint.

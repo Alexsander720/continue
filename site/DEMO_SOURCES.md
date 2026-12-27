@@ -12,12 +12,14 @@ field `source` in `cards.js`. An entry without an author is a save of the projec
 the tests. The achievements are those of the same account, if known. The times "story" and "100 %" are from
 [HowLongToBeat](https://howlongtobeat.com/) on 25 December 2026.
 
-The saves themselves, names of players and texts copied out of games are not in this repository.
+Personal save files are not committed. Selected game text used by cards is shipped with provenance in
+`plugin/py_modules/ddsaves/data/`; see [game text sources](../docs/game-text-sources.md).
 
 ## Backgrounds
 
 Short silent loops, 720p and H.264. Two are the owner's own gameplay recorded by Steam: God of War Ragnarök and TEKKEN 8.
-The rest are pieces of publishers' trailers:
+The website includes attributed silent trailer excerpts; the release ZIP packages contain no third-party video or music.
+The remaining loops are pieces of publishers' trailers:
 
 | Game | Trailer |
 |---|---|

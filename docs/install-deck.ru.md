@@ -2,7 +2,7 @@
 
 [English](install-deck.md) · [Українська](install-deck.uk.md) · **Русский**
 
-Нужен [Decky Loader](https://decky.xyz). У меня он работает на SteamOS 3.9.8, версия Decky Loader — 4.0.0. После обновления Steam в декабре 2026 года нормально работает только Decky 4.
+Нужен [Decky Loader](https://decky.xyz). Проверенная и рекомендуемая связка — SteamOS 3.9.8 с Decky Loader 4.0.0. Другие сочетания SteamOS и Decky для этого релиза не проверены.
 
 ## Установка
 

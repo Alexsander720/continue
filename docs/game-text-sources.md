@@ -2,7 +2,7 @@
 
 A place, a quest or a chapter on the card is written the way the game itself writes it. For that Continue? carries small tables in `plugin/py_modules/ddsaves/data/`. They hold only the names a card can show, not the text of the whole game.
 
-- Every table was made from an installed copy of the game. Its `_source` part names the files with their SHA-256, and for most names also the key inside the file.
+- New and re-extracted tables name the installed source files and their SHA-256 in `_source`, and for most names also the key inside the file. Legacy tables can lack source hashes; see the exceptions below.
 - If a game has no text in your language, its names stay in English. Continue? does not translate them on its own.
 - New tables are made only from files that are not encrypted.
 - The texts belong to the makers of the games, see [NOTICE.md](../NOTICE.md).
@@ -14,18 +14,20 @@ An empty cell means the game has no official text in that language or it could n
 | Game | en | ru | uk | de | es | pt-br | zh-cn | Taken from |
 |---|---|---|---|---|---|---|---|---|
 | Alan Wake | ✓ | ✓ | | ✓ | ✓ | | | `string_table.bin` in the `ep999` archives |
+| Balatro | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `Balatro.exe` |
 | Celeste | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `Content/Dialog` |
 | Clair Obscur: Expedition 33 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `Game.locres` of every language, tables of maps, quests and things, rules of the achievements |
 | Crash Bandicoot N. Sane Trilogy | ✓ | | | ✓ | ✓ | | | `permanent_pc.pak`, `L100_Hub.pak`, `L200_Hub.pak`, `L300_Hub.pak` |
 | Cult of the Lamb | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `resources.assets` |
 | Cyberpunk 2077 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `onscreens.json` of every language, `cooked_journal.journal`, `tweakdb_ep1.bin` |
+| Dead Cells | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `res.pak/data.cdb`, `lang/*.mo` |
 | Fran Bow | ✓ | ✓ | | ✓ | ✓ | ✓ | | `globalgamemanagers`, `resources.assets`, the scenes, `Assembly-CSharp.dll` |
 | Ghost of Tsushima DIRECTOR'S CUT | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `lang_*_text.xpps`, `game.sprig.xpps`, `tsu.xpps` |
 | God of War Ragnarök | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `r_lang_*.wad`, `quests_main.dcb`, `mapmaster.dcb` |
 | Hades | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `HelpText.*.sjson`, `Content/Scripts` |
 | Hades II | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `HelpText.*.sjson` and three more, `Content/Scripts` |
 | Hogwarts Legacy | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `MAIN-*.bin`, `PhoenixShipData.sqlite` |
-| Hollow Knight | ✓ | ✓ | | | | | | `resources.assets` |
+| Hollow Knight | ✓ | ✓ | | | | | | Legacy en/ru zone and nail table; code and Steam achievement schema for counters |
 | Inscryption | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `resources.assets` |
 | It Takes Two | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `Nuts.locres`, `DefaultChapterSelect.ini` |
 | Life is Strange 2 | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `.locres` of the five episodes |
@@ -49,7 +51,7 @@ Some games write the place into the save themselves, in the language you play in
 ## Special cases
 
 - **Names in capitals.** Games that write their places in capitals (Hades, Hades II, SILENT HILL 2, Until Dawn, the sides of Celeste) are shown in normal letters: "The CROSSROADS" becomes "The Crossroads". The words themselves do not change.
-- **Hollow Knight.** The game keeps its texts packed with the key of its saves. The names of zones and nails are those of the first table, in English and Russian, and no language is added. Our own words on the card use the same nouns as the achievements of the game in Steam.
+- **Hollow Knight.** The names of zones and nails are the legacy English/Russian table shipped since 0.1.0, with no recovered source hash; no language is added. The hashes in `_source.files` cover `Assembly-CSharp.dll` and the Steam achievement schema used for counters, not those legacy names. Our own words on the card use the same nouns as the achievements of the game in Steam.
 - **Clair Obscur: Expedition 33.** The files have no Chinese names of the achievements: three of them come from the achievements on Steam. The names of three counters are our own words in every language.
 - **God of War Ragnarök.** The game has no Ukrainian. The names of its counters in Ukrainian are our own words, and so are "Left here" and the heading above the favors in every language; places, quests and goals stay in English. The Russian "Legendary Chests" are written out in full: the map of the game cuts the word short.
 - **Ghost of Tsushima DIRECTOR'S CUT.** The game has no Ukrainian. The names of its counters in Ukrainian are our own words; the names of places, tales and titles stay in English.
