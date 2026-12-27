@@ -35,6 +35,33 @@ Continue? работает и с играми, которые ты сам доб
 
 ## Для тех, кто делает порты и инструменты
 
-Свои трофеи могут быть и у порта, мода или лаунчера: описание кладётся в `trophies/<appid>.json` в папке данных Continue?. Формат, команды и переменные окружения описаны в [английской версии](non-steam-and-trophies.md#for-people-who-make-ports-and-tools).
+У порта, мода или лаунчера могут быть свои трофеи. Положи описание в `trophies/<appid>.json` в папке данных Continue?, а значки, если они есть, — в `trophies/<appid>/`:
+
+```json
+{
+  "title": {"en": "Example Adventure", "ru": "Пример приключения"},
+  "items": [
+    {"id": 0, "grade": "platinum", "hidden": false, "name": "Platinum", "desc": "Unlock every trophy"},
+    {"id": 1, "grade": "bronze", "hidden": false, "name": "First Step", "desc": "Finish Chapter 1", "icon": "TROP001.PNG"},
+    {"id": 2, "grade": "silver", "hidden": true, "name": "Secret Boss", "desc": "Defeat the hidden boss"}
+  ]
+}
+```
+
+Чтобы открыть трофей, добавь в `trophies/<appid>.log` строку `<id> <unix time>`. То же можно сделать из командной строки:
+
+```bash
+python tools/create_trophy_pack.py init 2900000105 --title "Example Adventure" --data-dir /path/to/data
+python tools/create_trophy_pack.py validate /path/to/data/trophies/2900000105.json
+python tools/create_trophy_pack.py unlock 2900000105 1 --data-dir /path/to/data
+```
+
+Путь к переносному эмулятору с сохранениями можно задать переменной окружения: `CONTINUE_EMU_RPCS3_DIR`, `CONTINUE_EMU_SHADPS4_DIR`, `CONTINUE_EMU_PPSSPP_DIR`, `CONTINUE_EMU_PCSX2_DIR`, `CONTINUE_EMU_DOLPHIN_DIR`, `CONTINUE_EMU_RETROARCH_DIR` или `CONTINUE_EMU_CUSTOM_DIR`. Для трофеев есть `CONTINUE_RPCS3_TROPHY_DIR` и `CONTINUE_SHADPS4_TROPHY_DIR`.
+
+Выбор в настройках игры хранится в `non_steam_links.json` в той же папке. Там ярлык можно связать с поддерживаемой игрой по её номеру Steam, независимо от названия ярлыка:
+
+```json
+{"2900000001": {"reader_appid": 1091500}, "2900000105": {"emulator": "custom", "title_id": "A1B2C3D4E5F60001"}}
+```
 
 [Поддерживаемые игры](supported-games.ru.md) · [Настройки на ПК](pc-first-start.ru.md) · [Сообщить о проблеме](alpha-testers.ru.md) · [README](../README.ru.md)

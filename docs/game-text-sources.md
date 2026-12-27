@@ -21,6 +21,7 @@ An empty cell means the game has no official text in that language or it could n
 | Cult of the Lamb | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `resources.assets` |
 | Cyberpunk 2077 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `onscreens.json` of every language, `cooked_journal.journal`, `tweakdb_ep1.bin` |
 | Dead Cells | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `res.pak/data.cdb`, `lang/*.mo` |
+| DEATH STRANDING DIRECTOR'S CUT | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Continue?-authored seven-language save-header UI states; not extracted game text |
 | Fran Bow | ✓ | ✓ | | ✓ | ✓ | ✓ | | `globalgamemanagers`, `resources.assets`, the scenes, `Assembly-CSharp.dll` |
 | Ghost of Tsushima DIRECTOR'S CUT | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `lang_*_text.xpps`, `game.sprig.xpps`, `tsu.xpps` |
 | God of War Ragnarök | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `r_lang_*.wad`, `quests_main.dcb`, `mapmaster.dcb` |
@@ -49,6 +50,8 @@ An empty cell means the game has no official text in that language or it could n
 Some games write the place into the save themselves, in the language you play in, and need no table for it: Horizon Forbidden West, The Last of Us Part II. Uncharted does so too; its table only turns a Russian title into an English one and back when Steam speaks the other language.
 
 ## Special cases
+
+- **DEATH STRANDING DIRECTOR'S CUT.** `plugin/py_modules/ddsaves/data/death_stranding_dc.json` contains Continue?-authored UI states in seven languages for save-header labels; it is not extracted game text.
 
 - **Names in capitals.** Games that write their places in capitals (Hades, Hades II, SILENT HILL 2, Until Dawn, the sides of Celeste) are shown in normal letters: "The CROSSROADS" becomes "The Crossroads". The words themselves do not change.
 - **Hollow Knight.** The names of zones and nails are the legacy English/Russian table shipped since 0.1.0, with no recovered source hash; no language is added. The hashes in `_source.files` cover `Assembly-CSharp.dll` and the Steam achievement schema used for counters, not those legacy names. Our own words on the card use the same nouns as the achievements of the game in Steam.

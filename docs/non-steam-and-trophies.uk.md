@@ -33,8 +33,35 @@ Continue? працює і з іграми, які ти сам додав у Stea
 
 **RetroAchievements** вимкнено, доки сам не ввімкнеш. Потрібні ім’я користувача й ключ Web API з твого облікового запису на цьому сайті, а в налаштуваннях гри — її номер там (**RetroAchievements Game ID**). Ключ зберігається на твоєму пристрої.
 
-## Для тих, хто робить порти та інструменти
+## Для тих, хто робить порти й інструменти
 
-Власні трофеї можуть бути і в порту, мода чи лаунчера: опис кладеться в `trophies/<appid>.json` у теці даних Continue?. Формат, команди та змінні оточення описано в [англійській версії](non-steam-and-trophies.md#for-people-who-make-ports-and-tools).
+У порту, мода чи лаунчера можуть бути власні трофеї. Поклади опис у `trophies/<appid>.json` у теці даних Continue?, а значки, якщо вони є, — у `trophies/<appid>/`:
+
+```json
+{
+  "title": {"en": "Example Adventure", "ru": "Пример приключения"},
+  "items": [
+    {"id": 0, "grade": "platinum", "hidden": false, "name": "Platinum", "desc": "Unlock every trophy"},
+    {"id": 1, "grade": "bronze", "hidden": false, "name": "First Step", "desc": "Finish Chapter 1", "icon": "TROP001.PNG"},
+    {"id": 2, "grade": "silver", "hidden": true, "name": "Secret Boss", "desc": "Defeat the hidden boss"}
+  ]
+}
+```
+
+Щоб відкрити трофей, додай у `trophies/<appid>.log` рядок `<id> <unix time>`. Те саме можна зробити з командного рядка:
+
+```bash
+python tools/create_trophy_pack.py init 2900000105 --title "Example Adventure" --data-dir /path/to/data
+python tools/create_trophy_pack.py validate /path/to/data/trophies/2900000105.json
+python tools/create_trophy_pack.py unlock 2900000105 1 --data-dir /path/to/data
+```
+
+Шлях до портативного емулятора зі збереженнями можна задати змінною середовища: `CONTINUE_EMU_RPCS3_DIR`, `CONTINUE_EMU_SHADPS4_DIR`, `CONTINUE_EMU_PPSSPP_DIR`, `CONTINUE_EMU_PCSX2_DIR`, `CONTINUE_EMU_DOLPHIN_DIR`, `CONTINUE_EMU_RETROARCH_DIR` або `CONTINUE_EMU_CUSTOM_DIR`. Для трофеїв є `CONTINUE_RPCS3_TROPHY_DIR` і `CONTINUE_SHADPS4_TROPHY_DIR`.
+
+Вибір у налаштуваннях гри зберігається в `non_steam_links.json` у тій самій теці. Там ярлик також можна пов’язати з підтримуваною грою за її номером Steam, незалежно від назви ярлика:
+
+```json
+{"2900000001": {"reader_appid": 1091500}, "2900000105": {"emulator": "custom", "title_id": "A1B2C3D4E5F60001"}}
+```
 
 [Підтримувані ігри](supported-games.uk.md) · [Налаштування на ПК](pc-first-start.uk.md) · [Повідомити про проблему](alpha-testers.uk.md) · [README](../README.uk.md)
