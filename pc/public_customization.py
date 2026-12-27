@@ -299,7 +299,7 @@ def _safe_cache_path(root: Path, path: Path) -> Path:
         if (part.is_symlink() or getattr(part, "is_junction", lambda: False)()
                 or (part.exists() and getattr(part.lstat(), "st_reparse_tag", 0)
                     in (0xA0000003, 0xA000000C))):
-            raise ValueError("Linked cache ancestor refused")
+            raise ValueError("Linked cache path escapes trusted root")
     if not path.resolve().is_relative_to(root):
         raise ValueError("Cache path escapes trusted root")
     return path
