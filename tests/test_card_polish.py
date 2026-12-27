@@ -243,6 +243,19 @@ class SdCardLibrariesDiscoveryTests(unittest.TestCase):
                 self.assertIsNotNone(found)
                 self.assertEqual(found.resolve(), save_file.resolve())
 
+    def test_undertale_russian_fan_room_names_and_english_fallback(self) -> None:
+        from ddsaves import undertale
+
+        with tempfile.TemporaryDirectory(prefix="ut_ru_") as td:
+            save_file = Path(td) / "file0"
+            save_file.write_text(_synthetic_undertale_save(room_id=134, lv=1, gold=203), encoding="utf-8")
+            with mock.patch.dict(os.environ, {"CONTINUE_LANG": "ru"}, clear=False):
+                ru_card = undertale.read(save_file)
+            with mock.patch.dict(os.environ, {"CONTINUE_LANG": "en"}, clear=False):
+                en_card = undertale.read(save_file)
+            self.assertEqual(ru_card["place"], "Водопадье - Арена Андайн")
+            self.assertEqual(en_card["place"], "Waterfall - Undyne Arena")
+
 
 class CounterTests(unittest.TestCase):
     """God of War Ragnarök is the reference: every "x of y" looks alike and what is finished stands out."""

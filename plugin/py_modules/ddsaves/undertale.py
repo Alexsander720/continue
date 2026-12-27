@@ -2,8 +2,8 @@
 
 Source: file0, the save the game writes at a save point; file9 is its copy for the last fight and counts only without file0.
 Both are 549 lines in the order of the script gml_Script_scr_save. Line 4 is written from maxen, so the save never says how much
-HP is left: loading a game sets it to the maximum. The names of the rooms and the things come from data.win. The game has no other
-language than English and Japanese. Nothing in the file proves an ending, and no kills yet do not promise one either.
+HP is left: loading a game sets it to the maximum. English room and item names come from data.win; Russian room names come
+from the Russian fan translation (recorded in data/undertale.json). Nothing in the file proves an ending, and no kills yet do not promise one either.
 """
 from collections import Counter
 import math
@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 
 from ddsaves._card import Facts, dur, empty, finish
-from ddsaves._common import deck_home, is_unsafe_path, listing, newest, num, proton_user, read_text, table, ui
+from ddsaves._common import deck_home, is_unsafe_path, listing, localize, newest, num, proton_user, read_text, table, ui
 
 APPID = 391540
 NATIVE_DIRS = (
@@ -57,7 +57,7 @@ def _card(lines, path):
     if not all(save[field].is_integer() for field in whole):
         raise ValueError("a part of a whole thing")
     save.update({field: int(save[field]) for field in whole})
-    names, facts = table("undertale"), Facts()
+    names, facts = localize(table("undertale")), Facts()
     place = names["rooms"].get(str(save["room"]))
     carried = [thing for slot in CARRIED if (thing := names["items"].get(str(save[slot])))]
     progress = {**{field: save[field] for field in whole[:8]}, "items": carried, "play_seconds": save["frames"] / FRAMES_PER_SECOND}

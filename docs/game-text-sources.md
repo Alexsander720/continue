@@ -43,7 +43,7 @@ An empty cell means the game has no official text in that language or it could n
 | Marvel's Spider-Man 2 | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `d/localization` |
 | Stardew Valley | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `StringsFromCSFiles.*.xnb` |
 | Uncharted: Legacy of Thieves | ✓ | ✓ | | | | | | `text2.psarc` |
-| Undertale | ✓ | | | | | | | `data.win` |
+| Undertale | ✓ | part | | | | | | `data.win` (rooms in Russian from fan translation) |
 | Until Dawn | ✓ | ✓ | | ✓ | ✓ | ✓ | ✓ | `Game.locres`, tables of clues and totems |
 
 Some games write the place into the save themselves, in the language you play in, and need no table for it: Horizon Forbidden West, The Last of Us Part II. Uncharted does so too; its table only turns a Russian title into an English one and back when Steam speaks the other language.
@@ -58,6 +58,7 @@ Some games write the place into the save themselves, in the language you play in
 - **Little Nightmares II.** The archive of the game is encrypted, so it stays closed. The names of the chapters, the hats and the counters are our own words in all seven languages. They use the same nouns as the achievements of the game in Steam.
 - **Sally Face.** One goal has Russian text in every language of the game, the English one included, and two achievements with 18 descriptions differ from the game's own texts. Those stay in English.
 - **SILENT HILL 2.** The card joins the name of the building and the name of the save point. Both parts are the game's own.
+- **UNDERTALE.** The game itself has only English and Japanese; Russian names of the 33 save-point rooms are kept from the Russian fan translation, while items stay in English.
 
 ## Make a table again
 
