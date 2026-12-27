@@ -226,14 +226,17 @@ function showSource({ author, url, date, made }) {
 
 /* ── background: the picture at once, the video over it when it can play ── */
 const videos = $$("#background video");
-let seen = false;
+let seen = false, bgKey = "";
 function showBackground() {
-  $("#background").style.backgroundImage = spoilerLocked() ? "none" : `url("media/${game}/poster.jpg")`;
+  const locked = spoilerLocked(), key = `${game}|${locked ? 1 : 0}|${paused ? 1 : 0}`;
+  if (key === bgKey) return;
+  bgKey = key;
+  $("#background").style.backgroundImage = locked ? "none" : `url("media/${game}/poster.jpg")`;
   const [old, next] = videos[0].classList.contains("on") ? videos : [...videos].reverse();
   for (const video of videos) { video.oncanplay = null; video.classList.remove("on"); video.pause(); }
   for (const video of videos) { video.removeAttribute("src"); video.load(); }
-  $("#pause").hidden = spoilerLocked() || !(game in VIDEO);
-  if (spoilerLocked() || !(game in VIDEO) || paused) return;
+  $("#pause").hidden = locked || !(game in VIDEO);
+  if (locked || !(game in VIDEO) || paused) return;
   next.oncanplay = () => { next.oncanplay = null; next.classList.add("on"); if (seen) next.play().catch(() => {}); };
   next.src = `media/${game}/loop.mp4#t=.8`;   // every clip fades in from black
 }

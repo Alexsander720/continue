@@ -186,3 +186,41 @@ const call=async()=>({items:Array.from({length:28},(_,id)=>({id,thumb:'fixture.p
             page.evaluate('window.__PW_UNMOUNT__()')
         finally:
             browser.close()
+
+
+def test_bp_global_style_timer_tracks_target_window_visibility():
+    root = Path(__file__).resolve().parents[2]
+    suffix = (root / 'pc/bp_suffix.js').read_text(encoding='utf-8')
+    fn_start = suffix.index('function pcTargetWindowVisible()')
+    timer_end = suffix.index('\nlet __pcMounted', fn_start)
+    snippet = suffix[fn_start:timer_end]
+    script = """
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+let styles = 0, glyphs = 0, tick = null;
+const sharedDoc = { hidden: true };
+const bpDoc = { hidden: false };
+const sandbox = {
+  document: sharedDoc,
+  window: { SteamUIStore: { WindowStore: { GamepadUIMainWindowInstance: { BrowserWindow: { document: bpDoc } } } } },
+  uiDocument: () => bpDoc,
+  ensureGlobalStyle: () => { styles++; },
+  pcRefreshControllerGlyphs: () => { glyphs++; },
+  setInterval: (fn) => { tick = fn; return 1; },
+};
+vm.runInNewContext(process.argv[1], sandbox);
+assert.equal(typeof tick, 'function');
+tick();
+assert.equal(styles, 1, 'visible BP window must refresh even when SharedJSContext is hidden');
+assert.equal(glyphs, 1);
+bpDoc.hidden = true;
+tick();
+assert.equal(styles, 1, 'hidden BP window must pause style refresh');
+assert.equal(glyphs, 1);
+bpDoc.hidden = false;
+tick();
+assert.equal(styles, 2, 're-shown BP window must resume refresh on next tick');
+assert.equal(glyphs, 2);
+"""
+    result = subprocess.run(['node', '-e', script, snippet], capture_output=True, text=True, encoding='utf-8')
+    assert result.returncode == 0, result.stdout + result.stderr

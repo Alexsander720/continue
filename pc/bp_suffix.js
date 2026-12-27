@@ -736,7 +736,13 @@ const __pcGlyphSettingsChanged=(s)=>{
   if(typeof _pdbSyncSfwCache==='function')_pdbSyncSfwCache(s||pluginSettings);
 };
 settingsListeners.add(__pcGlyphSettingsChanged);
-const __globalStyleTimer = setInterval(()=>{if (document.hidden) return; ensureGlobalStyle();pcRefreshControllerGlyphs();}, 2000);
+function pcTargetWindowVisible() {
+  const bpDoc = window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow?.document;
+  const uiDoc = typeof uiDocument === 'function' ? uiDocument() : null;
+  if (bpDoc || uiDoc) return Boolean((bpDoc && !bpDoc.hidden) || (uiDoc && !uiDoc.hidden));
+  return typeof document === 'undefined' ? true : !document.hidden;
+}
+const __globalStyleTimer = setInterval(()=>{if (!pcTargetWindowVisible()) return; ensureGlobalStyle();pcRefreshControllerGlyphs();}, 2000);
 let __pcMounted = true;
 try { steamSettingsApi(); } catch (e) { log('steam settings', e); }   // the first message arrives a moment later
 call('get_settings').then(settings => {

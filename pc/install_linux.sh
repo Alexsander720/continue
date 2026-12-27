@@ -153,11 +153,12 @@ def stop():
             raise RuntimeError('Owned service did not release its lock; files preserved')
         time.sleep(0.1)
 
-def start(version):
+def start(version, use_systemd=None):
+    use_systemd = systemd if use_systemd is None else bool(use_systemd)
     safe(root / 'service_ready.json').unlink(missing_ok=True)
     since = time.time()
     child = None
-    if systemd:
+    if use_systemd:
         ctl('daemon-reload')
         ctl('enable', '--now', 'continue-bp.service')
     else:
@@ -259,15 +260,21 @@ except BaseException:
         shutil.rmtree(safe(root / 'app'))
     if backup.exists():
         backup.rename(root / 'app')
+    if systemd and previous[unit] is None and unit.exists():
+        subprocess.run(['systemctl', '--user', 'disable', 'continue-bp.service'], check=False)
     for path, content in previous.items():
         safe(path)
         if content is None:
             path.unlink(missing_ok=True)
         else:
             path.write_bytes(content)
-    if stopped and previous[receipt] is not None and (root / 'run.sh').exists():
-        start(json.loads(previous[receipt])['version'])
-    elif systemd:
+    prev_meta = json.loads(previous[receipt]) if previous[receipt] is not None else None
+    prev_systemd = bool(prev_meta.get('systemd')) if prev_meta is not None else False
+    if systemd and not prev_systemd:
+        ctl('daemon-reload')
+    if stopped and prev_meta is not None and (root / 'run.sh').exists():
+        start(prev_meta['version'], use_systemd=prev_systemd)
+    elif prev_systemd:
         ctl('daemon-reload')
     raise
 else:

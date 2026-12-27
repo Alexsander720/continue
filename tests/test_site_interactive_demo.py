@@ -191,3 +191,28 @@ def test_counter_escape_dismisses_hover_before_dialog(demo_browser, expanded):
             assert page.locator('#expand').evaluate('n => n === document.activeElement')
     finally:
         page.close()
+
+
+def test_same_game_level_and_language_changes_do_not_reload_video(demo_browser):
+    context, address = demo_browser
+    page = context.new_page()
+    try:
+        page.emulate_media(reduced_motion='no-preference')
+        page.goto(address + '?lang=en&game=2124490', wait_until='domcontentloaded')
+        page.locator('#facts').wait_for()
+        page.evaluate("""() => {
+            window.__videoLoads = 0;
+            const orig = HTMLMediaElement.prototype.load;
+            HTMLMediaElement.prototype.load = function(...args) {
+                window.__videoLoads++;
+                return orig.apply(this, args);
+            };
+        }""")
+        page.locator('[data-level="few"]').click()
+        assert page.evaluate('window.__videoLoads') == 0
+        page.locator('[data-lang="ru"]').click()
+        assert page.evaluate('window.__videoLoads') == 0
+        page.locator('#pause').click()
+        assert page.evaluate('window.__videoLoads') >= 1
+    finally:
+        page.close()

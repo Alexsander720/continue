@@ -253,6 +253,27 @@ def test_manual_instance_stops_before_migration_to_systemd(installation):
     assert not (root / 'app-previous').exists()
 
 
+def test_failed_manual_to_systemd_migration_restores_manual_service(installation):
+    package, root, env, invoke = installation
+    first = invoke('install', '--no-systemd')
+    assert first.returncode == 0, first.stdout + first.stderr
+    receipt = (root / 'install-linux.json').read_bytes()
+    old_pid = json.loads((root / 'service_ready.json').read_text())['pid']
+    (package / 'plugin/package.json').write_text('{"version":"0.2.0"}')
+    (package / 'pc/fail-start').touch()
+    result = invoke('install')
+    assert result.returncode != 0
+    unit = Path(env['XDG_CONFIG_HOME']) / 'systemd/user/continue-bp.service'
+    if os.name == 'nt':
+        unit = package.parent / 'config/systemd/user/continue-bp.service'
+    assert not unit.exists()
+    assert (root / 'install-linux.json').read_bytes() == receipt
+    assert json.loads(receipt)['systemd'] is False
+    ready = json.loads((root / 'service_ready.json').read_text())
+    assert ready['version'] == '0.1.0' and ready['pid'] != old_pid
+    assert not (root / 'app-previous').exists()
+
+
 @pytest.mark.parametrize('action', ['install', 'uninstall', 'status'])
 def test_lifecycle_lock_refuses_concurrent_install_without_mutation(installation, action):
     package, root, env, invoke = installation
