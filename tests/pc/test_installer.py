@@ -88,6 +88,21 @@ def install(layout):
     return read_json(layout["root"] / "install.json")
 
 
+@pytest.mark.parametrize('timestamp', ['2026-01-02T03:04:05.1234560Z', '2026-01-02T03:04:05.0000000+02:00'])
+def test_json_receipt_round_trip_preserves_timestamp_strings(layout, timestamp):
+    before = layout['profile'] / 'before.json'
+    after = layout['profile'] / 'after.json'
+    original = {'installed_utc': timestamp, 'nested': {'at': timestamp}, 'schema': 1}
+    before.write_text(json.dumps(original), encoding='utf-8')
+    source = "'" + str(before).replace("'", "''") + "'"
+    target = "'" + str(after).replace("'", "''") + "'"
+    result = common_snippet(layout, f'$value=Read-ContinueJson {source}; '
+                            'if ($value.installed_utc -isnot [string]) { throw "Timestamp became a date" }; '
+                            f'Write-ContinueJson {target} $value')
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert read_json(after) == original
+
+
 @pytest.mark.parametrize('media,injection,expected', [
     ('closed', None, 'not answering'),
     ('continue', 'waiting_steam', 'waiting'),
@@ -254,6 +269,22 @@ def test_uninstall_removes_receipted_update_artifacts_preserves_unknown(layout, 
     assert not (layout['root'] / 'app.prev').exists()
     assert not (layout['root'] / 'self-update-fixture').exists()
     assert (layout['root'] / 'self-update-unknown/settings.json').read_text() == 'legacy user data'
+
+
+@pytest.mark.parametrize('invalid', ['oversized', 'foreign_owner'])
+def test_update_owner_dotfile_keeps_size_and_ownership_guards(layout, invalid):
+    manifest = install(layout)
+    folder = layout['root'] / 'self-update-fixture'
+    folder.mkdir()
+    receipt = {'schema': 1, 'root': str(layout['root']), 'install_id': manifest['install_id'],
+               'kind': 'helper', 'token': 'b' * 32}
+    if invalid == 'foreign_owner':
+        receipt['install_id'] = 'another-install'
+    text = json.dumps(receipt) + (' ' * 4096 if invalid == 'oversized' else '')
+    (folder / '.continue-update-owner.json').write_text(text, encoding='utf-8')
+    result = run_script(layout, 'uninstall.ps1', '-KeepData')
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (folder / '.continue-update-owner.json').read_text(encoding='utf-8') == text
 
 
 @pytest.mark.parametrize('recover_with', ['install', 'repair', 'uninstall', 'RemoveData', 'bootstrap'])

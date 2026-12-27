@@ -166,16 +166,71 @@ class StaticTests(unittest.TestCase):
             reader = modules / "ddsaves/test_native.py"
             bad = ["/absolute", "../modules", ".config/../.config/game0", "D:relative",
                    "D:/absolute", r".config\game0", ".config//game0", ".config/./game0",
-                   ".config/game0/", "", ".", 123, ".config/missing", overdeep]
+                   ".config/game0/", "", ".", 123, ".config/missing", overdeep,
+                   "$XDG_CONFIG_HOME", "$XDG_DATA_HOME/", "$XDG_CONFIG_HOME/../modules",
+                   "$XDG_DATA_HOME/../.config/game0"]
             with mock.patch.object(reader_sandbox, "PY_MODULES", modules), \
                     mock.patch.object(reader_sandbox._common, "deck_home", return_value=home):
-                reader.write_text(f"NATIVE_DIRS = {[*bad, valid[0]]!r}\n", encoding="utf-8")
-                self.assertEqual(reader_sandbox.reader_native_dirs("test_native"), [home / valid[0]])
+                batch = reader_sandbox.MAX_NATIVE_DIRS - 1
+                for start in range(0, len(bad), batch):
+                    declaration = [*bad[start:start + batch], valid[0]]
+                    reader.write_text(f"NATIVE_DIRS = {declaration!r}\n", encoding="utf-8")
+                    self.assertEqual(reader_sandbox.reader_native_dirs("test_native"), [home / valid[0]])
                 reader.write_text('NATIVE_DIRS = [str(".config/game0")]\n', encoding="utf-8")
                 self.assertEqual(reader_sandbox.reader_native_dirs("test_native"), [])
                 reader.write_text(f"NATIVE_DIRS = {valid!r}\n", encoding="utf-8")
                 self.assertEqual(reader_sandbox.reader_native_dirs("test_native"),
                                  [home / name for name in valid[:reader_sandbox.MAX_NATIVE_DIRS]])
+
+    def test_custom_xdg_binds_only_game_subdirectory_and_forwards_environment(self):
+        for slug, variable, subdir in (
+            ('stardew_valley', 'XDG_CONFIG_HOME', 'StardewValley/Saves'),
+            ('celeste', 'XDG_DATA_HOME', 'Celeste/Saves'),
+        ):
+            with self.subTest(slug=slug), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory).resolve()
+                home = root / 'home'
+                home.mkdir()
+                config, data = root / 'custom-config', root / 'custom-data'
+                env = {'XDG_CONFIG_HOME': str(config), 'XDG_DATA_HOME': str(data)}
+                anchor = Path(env[variable])
+                target = anchor / subdir
+                target.mkdir(parents=True)
+                (anchor / 'private-sibling').mkdir()
+                with mock.patch.dict(os.environ, env, clear=True), \
+                        mock.patch.object(reader_sandbox._common, 'deck_home', return_value=home), \
+                        mock.patch.object(reader_sandbox._common, 'steam_roots', return_value=[]), \
+                        mock.patch.object(reader_sandbox._common, 'steam_libraries', return_value=[]), \
+                        mock.patch.object(reader_sandbox._common, 'other_accounts', return_value=frozenset()), \
+                        mock.patch.object(reader_sandbox, '_state', dict(
+                            checked=True, bwrap='bwrap', python='python3', reason=None, fallbacks=0)), \
+                        mock.patch.object(reader_sandbox, 'sandbox_exec', return_value=mock.Mock(
+                            stdout=b'{}', returncode=0)) as execute:
+                    self.assertEqual(reader_sandbox.reader_native_dirs(slug), [target])
+                    reader_sandbox.read_card(slug)
+                    args = execute.call_args.args
+                    self.assertEqual(args[1], [target])
+                    self.assertEqual(args[3]['XDG_CONFIG_HOME'], str(config))
+                    self.assertEqual(args[3]['XDG_DATA_HOME'], str(data))
+                    argv = reader_sandbox.sandbox_argv(*args)
+                    self.assertIn(str(target), argv)
+                    self.assertNotIn(str(anchor / 'private-sibling'), argv)
+                    mounts = [argv[i + 1] for i, word in enumerate(argv) if word.startswith('--ro-bind')]
+                    self.assertNotIn(str(anchor), mounts)
+                    self.assertNotIn(str(home), mounts)
+
+    def test_xdg_native_dirs_reject_links_below_anchor(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            anchor, outside = root / 'config', root / 'outside'
+            anchor.mkdir()
+            (outside / 'Saves').mkdir(parents=True)
+            try:
+                (anchor / 'StardewValley').symlink_to(outside, target_is_directory=True)
+            except OSError as error:
+                self.skipTest(f'directory symlinks unavailable: {error}')
+            with mock.patch.dict(os.environ, {'XDG_CONFIG_HOME': str(anchor)}):
+                self.assertEqual(reader_sandbox.reader_native_dirs('stardew_valley'), [])
 
     def test_native_dirs_reject_symlink_leaves_and_parents(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -421,6 +476,34 @@ class SandboxTests(unittest.TestCase):
         self.assertEqual(r["net"], "blocked")
         self.assertEqual(r["write"], "blocked")
         self.assertFalse({"root", "var", "opt", "srv", "boot"} & set(r["root"]), r["root"])   # /etc exists only as the localtime mount point
+
+    def test_custom_xdg_save_is_readable_without_sibling_access(self):
+        for variable, slug in (('XDG_CONFIG_HOME', 'config_probe'), ('XDG_DATA_HOME', 'data_probe')):
+            with self.subTest(variable=variable):
+                anchor = self.tmp / variable.lower()
+                save_dir = anchor / 'Game/Saves'
+                save_dir.mkdir(parents=True)
+                (save_dir / 'value').write_text('42')
+                (anchor / 'private-sibling').write_text('secret')
+                code = f'''
+from ddsaves._common import native_save_dir
+NATIVE_DIRS = ["${variable}/Game/Saves"]
+def read(path=None):
+    target = native_save_dir(NATIVE_DIRS[0])
+    try:
+        (target / 'write-test').write_text('forbidden')
+        writable = True
+    except OSError:
+        writable = False
+    return {{'progress': {{'value': (target / 'value').read_text(),
+                         'sibling': (target.parent.parent / 'private-sibling').exists(),
+                         'writable': writable}}}}
+'''
+                (reader_sandbox.PY_MODULES / 'ddsaves' / (slug + '.py')).write_text(code, encoding='utf-8')
+                with mock.patch.dict(os.environ, {variable: str(anchor)}):
+                    card = reader_sandbox.read_card(slug)
+                self.assertEqual(card['progress'], {'value': '42', 'sibling': False, 'writable': False}, card)
+                self.assertEqual(reader_sandbox.status()['fallbacks'], 0)
 
     def test_reader_error_is_reported_not_raised(self):
         (self.save_dir / "probe.json").write_text("{not json", encoding="utf-8")

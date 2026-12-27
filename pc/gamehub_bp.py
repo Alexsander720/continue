@@ -127,10 +127,13 @@ def default_root():
 def steam_registry_path():
     """Thin read-only wrapper; fixtures supply Config.steam explicitly."""
     if not is_windows():
+        shared = str(Path(__file__).resolve().parents[1] / 'plugin/py_modules')
+        if shared not in sys.path:
+            sys.path.insert(0, shared)
+        from ddsaves._common import real_root, steam_root_candidates
         home = Path.home()
-        candidates = [home / '.local/share/Steam', home / '.steam/steam',
-                      home / '.var/app/com.valvesoftware.Steam/.local/share/Steam']
-        return next((p for p in candidates if (p / 'steamapps').is_dir()), candidates[0])
+        candidates = steam_root_candidates(home)
+        return real_root(next((p for p in candidates if (p / 'steamapps').is_dir()), candidates[0]))
     import winreg
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Valve\Steam') as key:
         return Path(winreg.QueryValueEx(key, 'SteamPath')[0])

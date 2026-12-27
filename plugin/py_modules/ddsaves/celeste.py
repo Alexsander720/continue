@@ -10,13 +10,13 @@ from pathlib import Path
 import re
 
 from ddsaves._card import Facts
-from ddsaves._common import deck_home, empty, finish, game_dirs, is_unsafe_path as _unsafe, newest, num, select, table
+from ddsaves._common import empty, finish, game_dirs, is_unsafe_path as _unsafe, native_save_dir, newest, num, select, table
 from ddsaves._engines import SaveFormatError, bounded_read_bytes
 from ddsaves._xml import Node, parse
 
 APPID = 504230
 MAX_BYTES = 64 * 1024 * 1024
-NATIVE_DIRS = [".local/share/Celeste/Saves"]
+NATIVE_DIRS = ["$XDG_DATA_HOME/Celeste/Saves"]
 SIDES = ("Normal", "BSide", "CSide")
 HEARTS = ("hearts", "hearts_b", "hearts_c")
 _SLOT = re.compile(r"[0-9]+\.celeste\Z")
@@ -35,9 +35,9 @@ def find(path_or_dir=None):
         folders = (path, path / "Saves")
     else:
         folders = [root / "Saves" for root in game_dirs("Celeste")]
-        home = deck_home()
-        if home.is_absolute():
-            folders.append(home / NATIVE_DIRS[0])
+        native = native_save_dir(NATIVE_DIRS[0])
+        if native.is_absolute():
+            folders.append(native)
     candidates = []
     for folder in folders:
         if _unsafe(folder) or not folder.is_dir():

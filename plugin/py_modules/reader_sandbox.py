@@ -119,7 +119,7 @@ def reader_appids(slug: str) -> List[int]:
 
 
 def reader_native_dirs(slug: str) -> List[Path]:
-    """Resolve a reader's literal NATIVE_DIRS inside the Steam user's home."""
+    """Resolve literal NATIVE_DIRS below home or an explicitly named XDG anchor."""
     module = _module_file(slug)
     if module is None:
         return []
@@ -130,13 +130,6 @@ def reader_native_dirs(slug: str) -> List[Path]:
     if not isinstance(declaration, (ast.List, ast.Tuple)):
         return []
 
-    home = _common.deck_home()
-    if not home.is_absolute():
-        return []
-    try:
-        resolved_home = home.resolve(strict=True)
-    except (OSError, RuntimeError):
-        return []
     dirs = []
     for value in declaration.elts[:MAX_NATIVE_DIRS]:
         if not isinstance(value, ast.Constant) or not isinstance(value.value, str):
@@ -144,11 +137,15 @@ def reader_native_dirs(slug: str) -> List[Path]:
         relative = value.value
         if len(relative) > MAX_NATIVE_PATH or re.search(r"[:\\\x00-\x1f\x7f]", relative):
             continue
+        home, relative = _common.native_save_anchor(relative)
+        if not home.is_absolute():
+            continue
         parts = relative.split("/")
         if len(parts) > MAX_NATIVE_DEPTH or any(part in ("", ".", "..") for part in parts):
             continue
         target = home.joinpath(*parts)
         try:
+            resolved_home = home.resolve(strict=True)
             if any(home.joinpath(*parts[:i]).is_symlink() for i in range(1, len(parts) + 1)):
                 continue
             if target.is_dir() and target.resolve(strict=True) == resolved_home.joinpath(*parts):
@@ -363,6 +360,8 @@ def _read_card(slug: str, appid: Optional[int], lang: Optional[str]) -> Optional
     home = str(_common.deck_home())
     env = {"HOME": home, "CONTINUE_HOME": home, "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8",
            "PYTHONDONTWRITEBYTECODE": "1", "CONTINUE_LANG": lang or os.environ.get("CONTINUE_LANG", "en")}
+    for name in ("XDG_CONFIG_HOME", "XDG_DATA_HOME"):
+        env[name] = str(_common.xdg_base(name))
     libraries = _common.steam_libraries()
     if libraries:
         env[_common.LIBRARIES_ENV] = json.dumps([str(p) for p in libraries])

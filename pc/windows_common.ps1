@@ -4,7 +4,13 @@ $ErrorActionPreference = 'Stop'
 
 function Read-ContinueJson([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
-    return ([IO.File]::ReadAllText($Path, [Text.Encoding]::UTF8) | ConvertFrom-Json)
+    $options = @{}
+    # PowerShell 7.5+ otherwise converts ISO strings to dates and loses precision
+    # on a receipt round-trip. Windows PowerShell 5.1 has no DateKind parameter.
+    if ((Get-Command ConvertFrom-Json).Parameters.ContainsKey('DateKind')) {
+        $options['DateKind'] = 'String'
+    }
+    return ([IO.File]::ReadAllText($Path, [Text.Encoding]::UTF8) | ConvertFrom-Json @options)
 }
 
 function Write-ContinueJson([string]$Path, $Value) {
@@ -658,7 +664,7 @@ function Remove-ContinueUpdateArtifacts($Manifest) {
             [void](Assert-ContinueSafePath $folder.FullName $script:ContinueContext.Root)
             $path = Join-Path $folder.FullName '.continue-update-owner.json'
             [void](Assert-ContinueSafePath $path $script:ContinueContext.Root)
-            if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -gt 4096) { continue }
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path -Force).Length -gt 4096) { continue }
             $receipt = Read-ContinueJson $path
             if ($receipt.schema -ne 1 -or $receipt.root -ne $script:ContinueContext.Root -or
                 $receipt.install_id -ne $Manifest.install_id -or $receipt.kind -ne $kind -or $receipt.token -notmatch '^[a-f0-9]{32}$') { continue }

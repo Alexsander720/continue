@@ -51,8 +51,8 @@ class LinuxInstallerTests(unittest.TestCase):
 
     def test_embedded_installer_python_is_valid(self):
         import ast
-        blocks = [m[1] for m in re.findall(r"python3 - <<'(PY(?:_LIFECYCLE)?)'\n(.*?)\n\1", SCRIPT.read_text(), re.S)]
-        self.assertGreaterEqual(len(blocks), 2)
+        blocks = [m[1] for m in re.findall(r"python3 -(?: \"\$1\")? <<'(PY(?:_LIFECYCLE|_ANCHOR)?)'\n(.*?)\n\1", SCRIPT.read_text(), re.S)]
+        self.assertGreaterEqual(len(blocks), 3)
         for block in blocks:
             ast.parse(block)
 
@@ -147,6 +147,9 @@ def command(args, env=None, timeout=60):
 SERVICE = r'''
 import fcntl, http.server, json, os, pathlib, sys, threading, time, urllib.request
 root = pathlib.Path(sys.argv[sys.argv.index('--root') + 1])
+if sys.argv[1] == 'status':
+    print((root / 'service_ready.json').read_text())
+    sys.exit(0)
 if sys.argv[1] == 'stop':
     try:
         ready = json.loads((root / 'service_ready.json').read_text())
@@ -310,3 +313,62 @@ def test_embedded_install_unit_uninstall_and_retained_data(installation):
     unit.write_text('unrelated service')
     result = invoke('install')
     assert result.returncode != 0 and unit.read_text() == 'unrelated service'
+
+
+@pytest.mark.parametrize('layout', ['home-default', 'home-xdg', 'xdg-alias'])
+def test_symlinked_home_and_xdg_anchors_allow_status_and_install(installation, layout):
+    package, original_root, env, invoke = installation
+    base = package.parent
+    alias = base / 'home-alias'
+    result = command(['ln', '-s', linux(base), linux(alias)])
+    assert result.returncode == 0, result.stderr
+    env['HOME'] = linux(alias)
+    env['SUDO_USER'] = ''
+    root = original_root
+    mode = []
+    if layout == 'home-default':
+        env.update(XDG_DATA_HOME='', XDG_CONFIG_HOME='')
+        root = base / '.local/share/continue-bp'
+        mode = ['--no-systemd']
+    elif layout == 'home-xdg':
+        env.update(XDG_DATA_HOME=linux(alias / 'data'), XDG_CONFIG_HOME=linux(alias / 'config'))
+    else:
+        for name in ('data', 'config'):
+            (base / name).mkdir(exist_ok=True)
+            result = command(['ln', '-s', linux(base / name), linux(base / (name + '-alias'))])
+            assert result.returncode == 0, result.stderr
+        env.update(XDG_DATA_HOME=linux(base / 'data-alias'), XDG_CONFIG_HOME=linux(base / 'config-alias'))
+    try:
+        for action in ('status', 'install', 'status'):
+            result = invoke(action, *mode)
+            assert result.returncode == 0, result.stdout + result.stderr
+        assert (root / 'app/pc/gamehub_bp.py').is_file()
+        assert json.loads((root / 'install-linux.json').read_text())['owner'] == 'continue-bp-linux'
+    finally:
+        result = invoke('uninstall', *mode)
+        assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize('linked', ['root', 'unit-parent', 'receipt', 'app', 'staging'])
+@pytest.mark.parametrize('action', ['status', 'install'])
+def test_links_below_canonical_anchors_are_refused(installation, linked, action):
+    package, root, env, invoke = installation
+    outside = package.parent / 'outside'
+    outside.mkdir()
+    if linked == 'root':
+        root.parent.mkdir(parents=True)
+        target = root
+    elif linked == 'unit-parent':
+        target = package.parent / 'config/systemd'
+        target.parent.mkdir(parents=True)
+    else:
+        root.mkdir(parents=True)
+        (root / 'install-linux.json').write_text('{"owner":"continue-bp-linux"}')
+        target = root / {'receipt': 'install-linux.json', 'app': 'app', 'staging': 'app-previous'}[linked]
+        target.unlink(missing_ok=True)
+    result = command(['ln', '-s', linux(outside), linux(target)])
+    assert result.returncode == 0, result.stderr
+    result = invoke(action, '--no-systemd')
+    assert result.returncode != 0, result.stdout + result.stderr
+    assert 'Linked' in result.stderr, result.stderr
+    assert list(outside.iterdir()) == []

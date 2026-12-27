@@ -57,6 +57,7 @@ export CONTINUE_DECK_ZIP="$local_zip"
 export CONTINUE_DECK_SHA256="$expected_sha256"
 export CONTINUE_DECK_VERSION="$req_version"
 export CONTINUE_DECK_PLUGINS_DIR="$plugins_dir"
+export CONTINUE_DECK_HOME="$home"
 export CONTINUE_DECK_DRY_RUN="$dry_run"
 
 python3 - <<'PY'
@@ -146,6 +147,11 @@ def _check_safe_path(path: Path) -> Path:
     if any(ord(c) < 32 for c in raw):
         raise ValueError("Control characters in installation path are refused")
     resolved_like = Path(os.path.abspath(raw))
+    # Bazzite may reach the trusted home through /home -> /var/home. Resolve
+    # that anchor alone, never any plugin, backup or staging component below it.
+    home = Path(os.path.abspath(os.environ.get("CONTINUE_DECK_HOME") or Path.home()))
+    if resolved_like.is_relative_to(home):
+        resolved_like = Path(os.path.realpath(home)) / resolved_like.relative_to(home)
     for part in (resolved_like, *resolved_like.parents):
         try:
             st = part.lstat()
@@ -281,7 +287,7 @@ def main() -> int:
     req_version = os.environ["CONTINUE_DECK_VERSION"].strip()
     plugins_dir = _check_safe_path(Path(os.environ["CONTINUE_DECK_PLUGINS_DIR"]))
     dry_run = os.environ["CONTINUE_DECK_DRY_RUN"] == "1"
-    target = plugins_dir / "Continue"
+    target = _check_safe_path(plugins_dir / "Continue")
 
     if expected_sha and not SHA_RE.match(expected_sha):
         raise ValueError("--sha256 must be a 64-character hex digest")
@@ -327,7 +333,7 @@ def main() -> int:
     _check_safe_path(plugins_dir)
 
     with tempfile.TemporaryDirectory(prefix=".continue_stage_", dir=str(plugins_dir)) as stage_raw:
-        stage = Path(stage_raw)
+        stage = _check_safe_path(Path(stage_raw))
         if local_zip:
             zip_path = _check_safe_path(Path(local_zip))
             if not zip_path.is_file():
@@ -356,7 +362,7 @@ def main() -> int:
 
         unpacked_dir, installed_ver = _validate_and_unpack_zip(zip_path, stage / "unpack")
 
-        backup = plugins_dir / f".Continue.bak.{os.getpid()}"
+        backup = _check_safe_path(plugins_dir / f".Continue.bak.{os.getpid()}")
         if backup.exists():
             shutil.rmtree(backup)
         had_old = target.exists()

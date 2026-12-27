@@ -10,13 +10,13 @@ import os
 from pathlib import Path
 
 from ddsaves._card import Facts
-from ddsaves._common import deck_home, empty, finish, is_unsafe_path as _unsafe, newest, num, proton_user, select, table
+from ddsaves._common import empty, finish, is_unsafe_path as _unsafe, native_save_dir, newest, num, proton_user, select, table
 from ddsaves._engines import SaveFormatError, bounded_read_bytes
 from ddsaves._xml import parse
 
 APPID = 413150
 MAX_BYTES = 16 * 1024 * 1024
-NATIVE_DIRS = (".config/StardewValley/Saves",)
+NATIVE_DIRS = ("$XDG_CONFIG_HOME/StardewValley/Saves",)
 FILE = "SaveGameInfo"
 SKILLS = ("farming", "mining", "foraging", "fishing", "combat")
 SKILL_TOTAL = 10
@@ -31,7 +31,7 @@ def _folders():
         yield Path(os.environ["APPDATA"]) / "StardewValley/Saves"
     for home in proton_user(APPID):
         yield home / "AppData/Roaming/StardewValley/Saves"
-    yield deck_home() / NATIVE_DIRS[0]
+    yield native_save_dir(NATIVE_DIRS[0])
 
 
 def find(path_or_dir=None):

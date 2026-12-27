@@ -9,6 +9,8 @@ from __future__ import annotations
 import importlib
 import os
 import sys
+import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -17,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_steam_account import ANN, FIRST, Device  # noqa: E402
 
 import deck_saves  # noqa: E402
-from ddsaves import _supergiant, silent_hill_2  # noqa: E402
+from ddsaves import _common, _supergiant, silent_hill_2  # noqa: E402
 
 LONG, SHORT = str(FIRST + ANN), str(ANN)        # the two forms of the number of an account
 WINDOWS = {"documents": "Documents", "saved": "Saved Games", "local": "AppData/Local", "low": "AppData/LocalLow", "roaming": "AppData/Roaming"}
@@ -110,6 +112,83 @@ class Places(Device):
         """Fran Bow and Graveyard Keeper 2 tell Steam nothing about their folders; their own tests cover them."""
         public = {reader.slug for reader in deck_saves.READERS.values() if hasattr(reader, "slug")}
         self.assertEqual(public - set(PLACES), {"fran_bow", "graveyard_keeper_2"})
+
+    def test_native_custom_xdg_and_relative_value_fallback(self):
+        for slug, variable, subdir, filename, default in (
+            ('stardew_valley', 'XDG_CONFIG_HOME', 'StardewValley/Saves', 'Farm_1/SaveGameInfo', '.config'),
+            ('celeste', 'XDG_DATA_HOME', 'Celeste/Saves', '0.celeste', '.local/share'),
+        ):
+            module = importlib.import_module('ddsaves.' + slug)
+            with self.subTest(slug=slug):
+                custom = self.top / ('custom-' + slug)
+                save = self.write(custom / subdir / filename)
+                with mock.patch.dict(os.environ, {variable: str(custom), 'APPDATA': ''}):
+                    self.assertEqual(module.find(), save)
+                save.unlink()
+                fallback = self.write(self.home / default / subdir / filename)
+                for value in ('', 'relative-xdg'):
+                    with mock.patch.dict(os.environ, {variable: value, 'APPDATA': ''}):
+                        self.assertEqual(module.find(), fallback)
+                fallback.unlink()
+
+
+class SteamLayouts(unittest.TestCase):
+    def test_packaged_steam_roots_libraries_prefixes_userdata_and_pc_detection(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'pc'))
+        import gamehub_bp
+        import steam_account
+        for base in ('.var/app/com.valvesoftware.Steam', 'snap/steam/common'):
+            for suffix in ('.local/share/Steam', '.steam/steam'):
+                with self.subTest(base=base, suffix=suffix), tempfile.TemporaryDirectory() as directory:
+                    home = Path(directory).resolve() / 'home'
+                    root = home / base / suffix
+                    library = Path(directory).resolve() / 'external-library'
+                    (root / 'steamapps').mkdir(parents=True)
+                    (library / 'steamapps').mkdir(parents=True)
+                    (root / 'steamapps/libraryfolders.vdf').write_text(
+                        '"libraryfolders" { "1" { "path" "' + library.as_posix() + '" } }')
+                    prefix = library / 'steamapps/compatdata/391540/pfx/drive_c/users/steamuser'
+                    prefix.mkdir(parents=True)
+                    cloud = root / 'userdata' / str(ANN) / '391540/remote'
+                    cloud.mkdir(parents=True)
+                    host = types.SimpleNamespace(**{**vars(os), 'name': 'posix'})
+                    with mock.patch.dict(os.environ, {}, clear=True), \
+                            mock.patch.object(_common, 'os', host), \
+                            mock.patch.object(_common, 'deck_home', return_value=home), \
+                            mock.patch.object(_common, '_STEAM_ROOTS_CACHE', None), \
+                            mock.patch.object(_common, '_LIBS', None), \
+                            mock.patch.object(gamehub_bp, 'is_windows', return_value=False), \
+                            mock.patch.object(gamehub_bp.Path, 'home', return_value=home), \
+                            mock.patch.object(steam_account, '_running_account', return_value=0):
+                        self.assertEqual(_common.steam_roots(), [root])
+                        self.assertEqual(_common.steam_libraries(), [root, library])
+                        self.assertIn(prefix, _common.proton_user(391540))
+                        self.assertEqual(_common.steam_userdata(391540, 'remote'), [cloud])
+                        self.assertEqual(gamehub_bp.steam_registry_path(), root)
+
+    @unittest.skipIf(os.name == 'nt', 'POSIX Steam root canonicalization')
+    def test_packaged_root_alias_is_canonical_but_links_below_it_are_unsafe(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'pc'))
+        import gamehub_bp
+        for base in ('.var/app/com.valvesoftware.Steam', 'snap/steam/common'):
+            with self.subTest(base=base), tempfile.TemporaryDirectory() as directory:
+                home = Path(directory).resolve()
+                actual = home / 'actual-steam'
+                (actual / 'steamapps').mkdir(parents=True)
+                alias = home / base / '.steam/steam'
+                alias.parent.mkdir(parents=True)
+                alias.symlink_to(actual, target_is_directory=True)
+                outside = home / 'outside'
+                outside.mkdir()
+                linked = actual / 'steamapps/linked-save'
+                linked.symlink_to(outside, target_is_directory=True)
+                with mock.patch.dict(os.environ, {}, clear=True), \
+                        mock.patch.object(_common, 'deck_home', return_value=home), \
+                        mock.patch.object(_common, '_STEAM_ROOTS_CACHE', None), \
+                        mock.patch.object(gamehub_bp.Path, 'home', return_value=home):
+                    self.assertEqual(_common.steam_roots(), [actual])
+                    self.assertEqual(gamehub_bp.steam_registry_path(), actual)
+                    self.assertTrue(_common.is_unsafe_path(linked))
 
 
 if __name__ == "__main__":

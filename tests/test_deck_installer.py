@@ -220,5 +220,46 @@ class DeckInstallerTests(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, f"{cmd}: {r.stdout}\n{r.stderr}")
 
 
+    @unittest.skipUnless(_has_linux_bash(), "needs Linux bash")
+    def test_symlinked_home_allows_install_and_status_but_refuses_plugin_links(self):
+        with tempfile.TemporaryDirectory(prefix='deck_home_') as td:
+            base = Path(td).resolve()
+            home, alias = base / 'real-home', base / 'home-alias'
+            home.mkdir()
+            alias.symlink_to(home, target_is_directory=True)
+            archive = home / 'release.zip'
+            _make_fake_deck_zip(archive)
+            env = {**os.environ, 'HOME': str(alias), 'SUDO_USER': ''}
+
+            def invoke(action, *args):
+                return subprocess.run(['bash', str(INSTALLER), action, '--no-restart', *args],
+                                      env=env, capture_output=True, text=True, timeout=30)
+
+            result = invoke('status')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            result = invoke('install', '--zip', str(alias / 'release.zip'))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            target = home / 'homebrew/plugins/Continue'
+            self.assertTrue((target / 'main.py').is_file())
+            result = invoke('status')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(str(home / 'homebrew/plugins'), result.stdout)
+            result = invoke('uninstall')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            outside = base / 'outside'
+            outside.mkdir()
+            for linked in (target, target.parent, home / 'homebrew'):
+                with self.subTest(linked=linked):
+                    if linked.exists():
+                        linked.rmdir()
+                    linked.symlink_to(outside, target_is_directory=True)
+                    for action in ('status', 'install'):
+                        result = invoke(action, '--zip', str(archive))
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn('symlinked path component', result.stderr)
+                    self.assertEqual(list(outside.iterdir()), [])
+                    linked.unlink()
+
+
 if __name__ == "__main__":
     unittest.main()

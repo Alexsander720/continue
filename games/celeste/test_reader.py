@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parents[1] / "plugin/py_modules"), str(HERE)]
-from ddsaves import celeste as reader  # noqa: E402
+from ddsaves import _common, celeste as reader  # noqa: E402
 from ddsaves._common import LANGUAGES, table  # noqa: E402
 
 TABLE = table("celeste")
@@ -53,7 +53,7 @@ class Case(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         self.path = self.root / "0.celeste"
-        language = patch.dict(os.environ, CONTINUE_LANG="en")
+        language = patch.dict(os.environ, CONTINUE_LANG="en", XDG_DATA_HOME="")
         language.start()
         self.addCleanup(language.stop)
 
@@ -223,9 +223,9 @@ class Files(Case):
         native = self.root / ".local/share/Celeste/Saves"
         native.mkdir(parents=True)
         (native / "0.celeste").write_bytes(save(PROLOGUE, berries=12))
-        with patch.object(reader, "game_dirs", return_value=[]), patch.object(reader, "deck_home", return_value=self.root):
+        with patch.object(reader, "game_dirs", return_value=[]), patch.object(_common, "deck_home", return_value=self.root):
             self.assertEqual(reader.read()["progress"]["strawberries"], 12)
-        with patch.object(reader, "game_dirs", return_value=[self.root]), patch.object(reader, "deck_home", return_value=Path("relative")):
+        with patch.object(reader, "game_dirs", return_value=[self.root]), patch.object(_common, "deck_home", return_value=Path("relative")):
             (self.root / "Saves").mkdir()
             (self.root / "Saves/0.celeste").write_bytes(save(PROLOGUE, berries=13))
             self.assertEqual(reader.read()["progress"]["strawberries"], 13)

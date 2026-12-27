@@ -446,6 +446,38 @@ def deck_home() -> Path:
     return real_root(_find_home())
 
 
+_XDG_DEFAULTS = {"XDG_CONFIG_HOME": ".config", "XDG_DATA_HOME": ".local/share"}
+
+
+def xdg_base(name: str) -> Path:
+    """Canonical trusted XDG anchor; relative values are ignored per XDG rules."""
+    fallback = deck_home() / _XDG_DEFAULTS[name]
+    value = os.environ.get(name)
+    path = Path(value) if value else fallback
+    anchor = path if path.is_absolute() else fallback
+    return real_root(anchor) if anchor.is_absolute() else anchor
+
+
+def native_save_anchor(relative: str):
+    """Resolve a literal native declaration, keeping its game path below the anchor."""
+    head, _, tail = relative.partition("/")
+    if head.startswith("$") and head[1:] in _XDG_DEFAULTS:
+        return xdg_base(head[1:]), tail
+    return deck_home(), relative
+
+
+def native_save_dir(relative: str) -> Path:
+    anchor, tail = native_save_anchor(relative)
+    return anchor / tail
+
+
+def steam_root_candidates(home: Path) -> List[Path]:
+    """Native, Flatpak and Snap Steam roots, in the same order for PC and readers."""
+    return [home / base / suffix
+            for base in ("", ".var/app/com.valvesoftware.Steam", "snap/steam/common")
+            for suffix in (".local/share/Steam", ".steam/steam")]
+
+
 def _find_home() -> Path:
     """Home of the player: Decky may run the backend as root (HOME=/root) while the saves belong to deck.
 
@@ -466,7 +498,7 @@ def _find_home() -> Path:
             return candidate
     try:
         owners = [h for h in Path("/home").iterdir()
-                  if h.is_dir() and ((h / ".steam/steam/steamapps").is_dir() or (h / ".local/share/Steam/steamapps").is_dir())]
+                  if h.is_dir() and any((p / "steamapps").is_dir() for p in steam_root_candidates(h))]
     except OSError:
         owners = []
     if len(owners) == 1:
@@ -503,7 +535,7 @@ def _steam_env_key() -> tuple:
 
 
 def steam_roots() -> List[Path]:
-    """Where Steam is installed: SteamPath of the registry and Program Files on Windows, ~/.local/share/Steam on Linux."""
+    """Steam registry/Program Files roots on Windows; native, Flatpak and Snap on Linux."""
     global _STEAM_ROOTS_CACHE
     env_key = _steam_env_key()
     now = time.monotonic()
@@ -514,7 +546,7 @@ def steam_roots() -> List[Path]:
         explicit = os.environ.get("CONTINUE_HOME")
         if explicit:
             eh = Path(explicit)
-            out += [eh / ".local/share/Steam", eh / ".steam/steam"]
+            out += steam_root_candidates(eh)
         try:
             import winreg
             for hive, key, name in ((winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam", "SteamPath"),
@@ -530,8 +562,7 @@ def steam_roots() -> List[Path]:
         pf86 = os.environ.get("ProgramFiles(x86)") or os.path.join(os.environ.get("SystemDrive", "C:") + os.sep, "Program Files (x86)")
         out.insert(0, Path(pf86) / "Steam")
     else:
-        h = deck_home()
-        out += [h / ".local/share/Steam", h / ".steam/steam"]
+        out += steam_root_candidates(deck_home())
     result = _uniq(real_root(p) for p in out if (p / "steamapps").is_dir())
     if result:
         _STEAM_ROOTS_CACHE = (env_key, now, tuple(result))
@@ -686,7 +717,7 @@ def proton_user(appid: int) -> List[Path]:
     h = deck_home()
     sub = f"steamapps/compatdata/{appid}/pfx/drive_c/users/steamuser"
     out = [lib / sub for lib in steam_libraries()]
-    out += [h / ".local/share/Steam" / sub, h / ".steam/steam" / sub]
+    out += [real_root(root) / sub for root in steam_root_candidates(h)]
     return _uniq(out)
 
 

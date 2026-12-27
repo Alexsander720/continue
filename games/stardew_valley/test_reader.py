@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parents[1] / "plugin/py_modules"), str(HERE)]
-from ddsaves import stardew_valley as reader  # noqa: E402
+from ddsaves import _common, stardew_valley as reader  # noqa: E402
 from ddsaves._common import LANGUAGES, table  # noqa: E402
 import tables  # noqa: E402
 import xnb  # noqa: E402
@@ -52,7 +52,7 @@ class Case(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         self.path = self.root / "SaveGameInfo"
-        language = patch.dict(os.environ, CONTINUE_LANG="en")
+        language = patch.dict(os.environ, CONTINUE_LANG="en", XDG_CONFIG_HOME="")
         language.start()
         self.addCleanup(language.stop)
 
@@ -246,10 +246,10 @@ class Files(Case):
             self.farm(home / sub, "Farm_1", gold=len(name))
             with self.subTest(name), patch.dict(os.environ, APPDATA=str(home if name == "windows" else nowhere)), \
                     patch.object(reader, "proton_user", return_value=[home] if name == "proton" else []), \
-                    patch.object(reader, "deck_home", return_value=home if name == "linux" else nowhere):
+                    patch.object(_common, "deck_home", return_value=home if name == "linux" else nowhere):
                 self.assertEqual(reader.read()["progress"]["gold"], len(name))
         with patch.dict(os.environ, APPDATA=str(nowhere)), patch.object(reader, "proton_user", return_value=[]), \
-                patch.object(reader, "deck_home", return_value=nowhere):
+                patch.object(_common, "deck_home", return_value=nowhere):
             self.refused(reader.read())
 
     def test_the_sandbox_lets_the_reader_see_the_native_folder(self):

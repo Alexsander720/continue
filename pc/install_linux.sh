@@ -29,8 +29,21 @@ command -v python3 >/dev/null || { echo 'Install Python 3.10+ first.' >&2; exit 
 python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3,10) else "Python 3.10+ is required")'
 
 source_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
-root=${XDG_DATA_HOME:-$HOME/.local/share}/continue-bp
-unit=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/continue-bp.service
+# Resolve only the trusted home/XDG anchors. Paths below them still go through
+# the strict component checks, including receipts, units and lifecycle staging.
+canonical_anchor() {
+    python3 - "$1" <<'PY_ANCHOR'
+import os, sys
+raw = sys.argv[1]
+if any(ord(c) < 32 for c in raw):
+    sys.exit('Control characters in installation paths are not supported')
+print(os.path.realpath(raw))
+PY_ANCHOR
+}
+data_home=$(canonical_anchor "${XDG_DATA_HOME:-$HOME/.local/share}")
+config_home=$(canonical_anchor "${XDG_CONFIG_HOME:-$HOME/.config}")
+root=$data_home/continue-bp
+unit=$config_home/systemd/user/continue-bp.service
 export CONTINUE_LINUX_SOURCE="$source_root" CONTINUE_LINUX_ROOT="$root" CONTINUE_LINUX_UNIT="$unit"
 export CONTINUE_LINUX_PORT="$port" CONTINUE_LINUX_ACTION="$action" CONTINUE_LINUX_NO_SYSTEMD="$no_systemd"
 
@@ -115,7 +128,7 @@ except OSError:
 safe(root)
 safe(unit)
 receipt = root / 'install-linux.json'
-for path in (receipt, root / 'app', root / 'run.sh', root / 'service.lock', root / 'service_ready.json'):
+for path in (receipt, root / 'app', root / 'app-previous', root / 'run.sh', root / 'service.lock', root / 'service_ready.json'):
     safe(path)
 if root.exists() and not receipt.is_file():
     sys.exit('Destination has no Linux install receipt')
@@ -221,7 +234,7 @@ stage = None
 swapped = False
 stopped = False
 try:
-    stage = Path(tempfile.mkdtemp(prefix='app-stage-', dir=root))
+    stage = safe(Path(tempfile.mkdtemp(prefix='app-stage-', dir=root)))
     receipt.write_text(json.dumps({'owner': 'continue-bp-linux', 'version': version, 'port': int(os.environ['CONTINUE_LINUX_PORT']), 'systemd': systemd}) + '\n')
     ignore = shutil.ignore_patterns('__pycache__', '*.pyc', '*.bak*', 'node_modules', '.git', 'logs', 'cache')
     for name in ('plugin', 'pc'):
