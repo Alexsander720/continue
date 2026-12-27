@@ -26,6 +26,8 @@ I18N = {
         "story_stage": "этап {n} из {total}",
         "gear_level": "ур. {value}",
         "cards": "{n} карт",
+        "cards_one": "{n} карта",
+        "cards_few": "{n} карты",
         "completed_count": "{n} пройдено",
         "level_value": "Уровень {value}",
         "label_progress": "Прогресс",
@@ -96,6 +98,8 @@ I18N = {
         "story_stage": "stage {n} of {total}",
         "gear_level": "Lv. {value}",
         "cards": "{n} cards",
+        "cards_one": "{n} card",
+        "cards_few": "{n} cards",
         "completed_count": "{n} completed",
         "level_value": "Level {value}",
         "label_progress": "Progress",
@@ -166,6 +170,8 @@ I18N = {
         "story_stage": "етап {n} із {total}",
         "gear_level": "рів. {value}",
         "cards": "{n} карт",
+        "cards_one": "{n} карта",
+        "cards_few": "{n} карти",
         "completed_count": "{n} пройдено",
         "level_value": "Рівень {value}",
         "label_progress": "Прогрес",
@@ -236,6 +242,8 @@ I18N = {
         "story_stage": "Phase {n} von {total}",
         "gear_level": "St. {value}",
         "cards": "{n} Karten",
+        "cards_one": "{n} Karte",
+        "cards_few": "{n} Karten",
         "completed_count": "{n} abgeschlossen",
         "level_value": "Stufe {value}",
         "label_progress": "Fortschritt",
@@ -306,6 +314,8 @@ I18N = {
         "story_stage": "etapa {n} de {total}",
         "gear_level": "nv. {value}",
         "cards": "{n} cartas",
+        "cards_one": "{n} carta",
+        "cards_few": "{n} cartas",
         "completed_count": "{n} completados",
         "level_value": "Nivel {value}",
         "label_progress": "Progreso",
@@ -376,6 +386,8 @@ I18N = {
         "story_stage": "etapa {n} de {total}",
         "gear_level": "nv. {value}",
         "cards": "{n} cartas",
+        "cards_one": "{n} carta",
+        "cards_few": "{n} cartas",
         "completed_count": "{n} concluídos",
         "level_value": "Nível {value}",
         "label_progress": "Progresso",
@@ -446,6 +458,8 @@ I18N = {
         "story_stage": "第 {n}/{total} 阶段",
         "gear_level": "等级 {value}",
         "cards": "{n} 张牌",
+        "cards_one": "{n} 张牌",
+        "cards_few": "{n} 张牌",
         "completed_count": "已完成 {n} 项",
         "level_value": "等级 {value}",
         "label_progress": "进度",
@@ -565,7 +579,7 @@ def _translated_date(value: str) -> str:
 
 
 def authored_value(value):
-    if not isinstance(value, str) or lang() == "ru":
+    if not isinstance(value, str):
         return value
     if value.startswith("Сохранение от "):
         return t("saved_on", date=_translated_date(value[len("Сохранение от "):]))
@@ -574,12 +588,14 @@ def authored_value(value):
     substitutions = (
         (r"^Уровень (.+)$", "level_value", "value"),
         (r"^ур\. (.+)$", "gear_level", "value"),
-        (r"^(\d[\d ]*) карт$", "cards", "n"),
+        (r"^(\d[\d ]*) карт(?:а|ы|и)?$", "cards", "n"),
         (r"^(\d[\d ]*) пройдено$", "completed_count", "n"),
     )
     for pattern, key, name in substitutions:
         match = re.fullmatch(pattern, value)
         if match:
+            if key == "cards":
+                return t("cards" + plural(int(match.group(1).replace(" ", ""))), n=match.group(1))
             return t(key, **{name: match.group(1)})
     match = re.fullmatch(r"этап (.+) из (.+)", value)
     if match:

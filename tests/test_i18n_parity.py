@@ -81,6 +81,44 @@ class I18nParityTests(unittest.TestCase):
             else:
                 os.environ["CONTINUE_LANG"] = old
 
+    def test_authored_card_counts_use_language_plural_forms(self):
+        import ui_i18n
+
+        # Explicit expected forms cover zero, singular, Slavic few, and teens.
+        cases = (0, 1, 2, 3, 4, 5, 11, 12, 21, 22, 25)
+        templates = {
+            "en": {"one": "{n} card", "few": "{n} cards", "other": "{n} cards"},
+            "ru": {"one": "{n} карта", "few": "{n} карты", "other": "{n} карт"},
+            "uk": {"one": "{n} карта", "few": "{n} карти", "other": "{n} карт"},
+            "de": {"one": "{n} Karte", "few": "{n} Karten", "other": "{n} Karten"},
+            "es": {"one": "{n} carta", "few": "{n} cartas", "other": "{n} cartas"},
+            "pt-br": {"one": "{n} carta", "few": "{n} cartas", "other": "{n} cartas"},
+            "zh-cn": {"one": "{n} 张牌", "few": "{n} 张牌", "other": "{n} 张牌"},
+        }
+        old = os.environ.get("CONTINUE_LANG")
+        try:
+            for code in LANGS:
+                os.environ["CONTINUE_LANG"] = code
+                for n in cases:
+                    if code in ("ru", "uk"):
+                        form = "one" if n % 10 == 1 and n % 100 != 11 else (
+                            "few" if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else "other"
+                        )
+                    else:
+                        form = "one" if n == 1 else "other"
+                    expected = templates[code][form].format(n=n)
+                    for ending in ("карт", "карта", "карты", "карти"):
+                        source = f"{n} {ending}"
+                        self.assertEqual(
+                            ui_i18n.authored_value(source), expected,
+                            f"{code} {source!r}",
+                        )
+        finally:
+            if old is None:
+                os.environ.pop("CONTINUE_LANG", None)
+            else:
+                os.environ["CONTINUE_LANG"] = old
+
     def test_plugin_set_lang_maps_all_steam_locales(self):
         old_decky = sys.modules.get("decky")
         old_hltb = sys.modules.get("hltb")
