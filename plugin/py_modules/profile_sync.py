@@ -121,6 +121,65 @@ def _parse_ts(value: Any) -> int:
     return 0
 
 
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate profile key")
+        result[key] = value
+    return result
+
+
+def _recover_profile_pair(notes_path, layout_path):
+    """An uncommitted journal always rolls back to the exact previous pair.
+
+    Keep the journal until both restores finish, so even a failed rollback can
+    be retried on the next import while holding both storage locks.
+    """
+    journal = _check_safe_path(notes_path.parent / ".profile-transaction.json")
+    if not journal.exists():
+        return
+    old = json.loads(journal.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
+    if not isinstance(old, list) or len(old) != 2:
+        raise ValueError("Invalid profile recovery journal")
+    values = [bytes.fromhex(value) if isinstance(value, str) else None for value in old]
+    if any(value is not None and not isinstance(value, str) for value in old):
+        raise ValueError("Invalid profile recovery journal")
+    for path, value in zip((notes_path, layout_path), values):
+        _check_safe_path(path)
+        if value is None:
+            path.unlink(missing_ok=True)
+        else:
+            _atomic_write_bytes(path, value)
+    journal.unlink()
+
+
+def _commit_profile_pair(notes_path, notes_bytes, layout_path, layout_bytes):
+    journal = _check_safe_path(notes_path.parent / ".profile-transaction.json")
+    paths = (notes_path, layout_path)
+    stages = [path.with_name(".profile-" + path.stem + ".next") for path in paths]
+    old = []
+    for path in paths:
+        _check_safe_path(path)
+        old.append(path.read_bytes().hex() if path.exists() else None)
+    try:
+        # Stage and fsync BOTH files before changing either destination.
+        for stage, value in zip(stages, (notes_bytes, layout_bytes)):
+            _atomic_write_bytes(stage, value)
+        _atomic_write_bytes(journal, json.dumps(old).encode("utf-8"))
+        try:
+            for stage, path in zip(stages, paths):
+                _check_safe_path(path)
+                os.replace(stage, path)
+            journal.unlink()  # commit point; before this, recovery restores both
+        except BaseException:
+            _recover_profile_pair(notes_path, layout_path)
+            raise
+    finally:
+        for stage in stages:
+            stage.unlink(missing_ok=True)
+
+
 def _sanitize_note_entry(raw: Any) -> Dict[str, Any] | None:
     """Normalize a legacy string or dict note entry; return None if empty."""
     if isinstance(raw, str):
@@ -242,7 +301,7 @@ def import_profile(
         if len(payload) > MAX_PROFILE_BYTES:
             raise ValueError("Profile payload too large")
         try:
-            obj = json.loads(bytes(payload).decode("utf-8-sig"))
+            obj = json.loads(bytes(payload).decode("utf-8-sig"), object_pairs_hook=_unique_object)
         except (ValueError, UnicodeError):
             raise ValueError("Invalid profile JSON") from None
     elif isinstance(payload, str):
@@ -250,7 +309,7 @@ def import_profile(
         if len(encoded) > MAX_PROFILE_BYTES:
             raise ValueError("Profile payload too large")
         try:
-            obj = json.loads(payload)
+            obj = json.loads(payload, object_pairs_hook=_unique_object)
         except ValueError:
             raise ValueError("Invalid profile JSON") from None
     elif isinstance(payload, dict):
@@ -263,8 +322,12 @@ def import_profile(
 
     if not isinstance(obj, dict):
         raise ValueError("Profile payload must be a JSON object")
-    if obj.get("schema") != SCHEMA_VERSION:
+    if type(obj.get("schema")) is not int or obj["schema"] != SCHEMA_VERSION:
         raise ValueError(f"Unsupported profile schema: {obj.get('schema')!r}")
+    if "product" in obj and obj["product"] != "Continue?":
+        raise ValueError("Unsupported profile product")
+    if mode == "replace" and not ({"resume_notes", "card_layout"} & obj.keys()):
+        raise ValueError("Replacement requires explicit profile sections")
 
     raw_notes = obj.get("resume_notes", {})
     raw_layouts = obj.get("card_layout", {})
@@ -310,6 +373,11 @@ def import_profile(
     layouts_added = layouts_updated = layouts_kept = 0
 
     with notes_store._lock, card_layout._LOCK:
+        layout_path = _check_safe_path(card_layout._path(data_dir))
+        if (notes_path.parent / ".profile-transaction.json").exists():
+            if dry_run:
+                raise ValueError("Profile recovery required before preview")
+            _recover_profile_pair(notes_path, layout_path)
         # 1. Compute next resume_notes
         local_notes_raw = notes_store._load()
         if notes_store._last_load_error is not None:
@@ -324,7 +392,7 @@ def import_profile(
             if entry is not None:
                 local_notes[aid] = entry
 
-        if mode == "replace":
+        if mode == "replace" and "resume_notes" in obj:
             next_notes = dict(in_notes)
             notes_added = sum(1 for aid in in_notes if aid not in local_notes)
             notes_updated = sum(
@@ -373,7 +441,7 @@ def import_profile(
             if cleaned != default_layout:
                 local_layouts[aid] = cleaned
 
-        if mode == "replace":
+        if mode == "replace" and "card_layout" in obj:
             next_layouts = dict(in_layouts)
             layouts_added = sum(1 for aid in in_layouts if aid not in local_layouts)
             layouts_updated = sum(
@@ -405,8 +473,8 @@ def import_profile(
             raise ValueError("Merged card_layout exceeds maximum size")
 
         if not dry_run:
-            notes_store._store(next_notes)
-            _atomic_write_bytes(layout_path, encoded_layouts)
+            encoded_notes = (json.dumps(next_notes, ensure_ascii=False, indent=1) + "\n").encode("utf-8")
+            _commit_profile_pair(notes_path, encoded_notes, layout_path, encoded_layouts)
 
     return {
         "ok": True,

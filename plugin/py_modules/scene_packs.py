@@ -13,6 +13,7 @@ import threading
 import time
 import uuid
 import zipfile
+from contextlib import contextmanager
 from pathlib import Path
 
 SCHEMA = 1
@@ -22,6 +23,8 @@ MAX_SCENES = 12
 MAX_PACKS = 8
 MAX_FILE = 2 * 1024 ** 3
 MAX_TOTAL = 6 * 1024 ** 3
+MAX_ARCHIVE = MAX_TOTAL + 16 * 1024 ** 2
+MAX_ENTRIES = 512
 FREE_RESERVE = 1024 ** 3
 RELEASE_SECONDS = 8
 _change = threading.Lock()   # one import or removal at a time
@@ -123,8 +126,10 @@ def media(data_dir, appid, lang="en"):
     root = Path(data_dir) / "scenes" / str(int(appid))
     result = []
     try:
+        with _change:
+            _sweep(root)
         folders = sorted(p for p in root.iterdir() if re.fullmatch(_ID, p.name))
-    except OSError:
+    except (OSError, ValueError):
         return result
     for folder in folders[:MAX_PACKS]:
         try:
@@ -154,10 +159,72 @@ def _is_video(head, name):
 
 
 def _sweep(root):
-    """Drop gigabytes left by an import that a restart or power loss interrupted."""
-    for leftover in [*root.glob(".import-*"), *root.glob(".previous-*")]:
+    """Roll back interrupted publications before removing disposable staging folders.
+
+    Unknown/legacy backups have no reliable owner and must never be deleted.
+    A named backup is removed only by a confirmed publication, or restored here.
+    """
+    if not (_plain(root.parent) and _plain(root) and root.is_dir()):
+        raise ValueError("folder")
+    for previous in root.glob(".previous-pack-*"):
+        name = previous.name[len(".previous-pack-"):]
+        if not re.fullmatch(_ID, name) or not _plain(previous) or not previous.is_dir():
+            continue
+        target = root / name
+        displaced = root / f".import-{uuid.uuid4().hex}"
+        moved = False
+        if os.path.lexists(target):
+            if not _plain(target) or not target.is_dir():
+                raise ValueError("folder")
+            os.replace(target, displaced)
+            moved = True
+        try:
+            os.replace(previous, target)
+        except OSError:
+            if moved:
+                os.replace(displaced, target)
+            raise
+    for leftover in root.glob(".import-*"):
         if _plain(leftover) and leftover.is_dir():
             shutil.rmtree(leftover, ignore_errors=True)
+
+
+@contextmanager
+def _archive_stream(archive):
+    """Check size on the opened handle; bound every ZIP read even if it grows."""
+    owned = not hasattr(archive, "read")
+    stream = open(archive, "rb") if owned else archive
+    try:
+        position = stream.tell()
+        size = stream.seek(0, os.SEEK_END)
+        stream.seek(position)
+        if size > MAX_ARCHIVE:
+            raise ValueError("archive_size")
+
+        class Bounded:
+            def seek(self, offset, whence=0):
+                result = stream.seek(offset, whence)
+                if result > MAX_ARCHIVE:
+                    raise ValueError("archive_size")
+                return result
+
+            def tell(self):
+                return stream.tell()
+
+            def seekable(self):
+                return True
+
+            def read(self, count=-1):
+                remaining = MAX_ARCHIVE - stream.tell()
+                data = stream.read(min(count, remaining + 1) if count >= 0 else remaining + 1)
+                if len(data) > remaining:
+                    raise ValueError("archive_size")
+                return data
+
+        yield Bounded()
+    finally:
+        if owned:
+            stream.close()
 
 
 def _move_aside(folder, target):
@@ -180,8 +247,11 @@ def import_zip(data_dir, archive, appid=None):
 
 def _import_zip(data_dir, archive, appid):
     data_dir = Path(data_dir)
-    with zipfile.ZipFile(archive) as z:
-        infos = [i for i in z.infolist() if not i.is_dir()]
+    with _archive_stream(archive) as stream, zipfile.ZipFile(stream) as z:
+        all_infos = z.infolist()
+        if len(all_infos) > MAX_ENTRIES:
+            raise ValueError("archive_entries")
+        infos = [i for i in all_infos if not i.is_dir()]
         manifests = [i for i in infos if i.filename.rsplit("/", 1)[-1] == MANIFEST]
         if len(manifests) != 1 or manifests[0].file_size > MAX_MANIFEST:
             raise ValueError("manifest")
@@ -213,7 +283,7 @@ def _import_zip(data_dir, archive, appid):
         if total > MAX_TOTAL or shutil.disk_usage(root).free < total + FREE_RESERVE:
             raise ValueError("no_space")
         target, stage = root / pack["id"], root / f".import-{uuid.uuid4().hex}"
-        previous = root / f".previous-{uuid.uuid4().hex}"
+        previous = root / f".previous-pack-{pack['id']}"
         stage.mkdir()
         try:
             for name, info in entries.items():
@@ -234,6 +304,9 @@ def _import_zip(data_dir, archive, appid):
                 if previous.exists():
                     os.replace(previous, target)
                 raise
+            # Publication returned successfully: the previous copy is now disposable.
+            if previous.exists():
+                os.replace(previous, root / f".import-{uuid.uuid4().hex}")
         finally:
             _sweep(root)
     timed = pack["scenes"][0].get("from") is not None
@@ -254,7 +327,7 @@ def remove(data_dir, appid, pack):
         except OSError:
             return {"ok": False, "error": "not_found"}
         try:
-            _move_aside(folder, root / f".previous-{uuid.uuid4().hex}")   # a failure leaves the pack whole
+            _move_aside(folder, root / f".import-{uuid.uuid4().hex}")   # a failure leaves the pack whole
         except ValueError:
             return {"ok": False, "error": "busy"}
         _sweep(root)

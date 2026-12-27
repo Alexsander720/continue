@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 from pathlib import Path
 import re
 
@@ -9,17 +11,35 @@ ROOT = Path(__file__).resolve().parents[1]
 SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", ".venv", "node_modules", "cache", "logs"}
 PRIVATE_NAMES = {"deck_saves_" + "private.py", "hub_" + "saves.py", ".env", "sgdb_" + "key.txt"}
 RULES = {
-    "local-path": re.compile(r"(?i)(?<![a-z])[a-z]:[\\/]{1,2}(?:Scripts|Users|SteamLibrary|Emulators)(?:[\\/]|\b)"),
-    "personal-home": re.compile(r"/home/(?!deck(?:/|\b)|steamuser(?:/|\b))[A-Za-z0-9_.-]+/"),
+    "local-path": re.compile(r"(?i)(?<![a-z0-9_])[a-z]:[\\/]{1,2}[^\s\"'<>|,;)}\]]*"),
+    "personal-home": re.compile(r"/home/(?!deck/|steamuser/|<)[\w .'-]+/"),
+    "unc-path": re.compile(r"(?<![A-Za-z0-9:\\])(?:\\{4}|\\{2})(?!\\)[A-Za-z0-9_][A-Za-z0-9_.-]*\\{1,4}[A-Za-z0-9_][^\\/:\r\n\"'<>|]*"),
+    "mount-path": re.compile(r"(?<![A-Za-z0-9_])/(?:mnt|media|run/media)/(?!<)[^\s\"'<>|,;)}\]]+"),
     "lan-address": re.compile(r"\b(?:192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b"),
     "mac-address": re.compile(r"(?i)\b[0-9a-f]{2}(?::[0-9a-f]{2}){5}\b"),
-    "token": re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|sk-[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{35}|\d{8,10}:[A-Za-z0-9_-]{35})\b"),
+    "token": re.compile(r"\b(?:github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|sk-[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{35}|\d{8,10}:[A-Za-z0-9_-]{35})\b"),
+    "tekken-id": re.compile(
+        r"(?i)(?:\btekken[_ -]?id\b[\"']?\s*[:=]\s*[\"']?[A-Za-z0-9]{12}\b|"
+        r"^(?=.*\b(?:tekken(?:[_ -]?id)?|save)\b).*?(?<![A-Za-z0-9-])[A-Za-z0-9]{4}(?:-[A-Za-z0-9]{4}){2}(?![A-Za-z0-9-])|"
+        r"^(?=.*\btekken(?:[_ -]?id)?\b).*?(?<![A-Za-z0-9-])(?![A-Fa-f0-9]{12}\b)(?=[A-Za-z0-9]{0,11}[0-9]|(?-i:[A-Z]{12})\b)[A-Za-z0-9]{12}(?![A-Za-z0-9-]))"),
     "steam-account": re.compile(r"\b7656119\d{10}\b"),
     "private-owner": re.compile(r"(?i)\b(?:ban" + r"13|apo" + r"gulay|tailb" + r"81621)\b"),
     "private-platform": re.compile(r"(?i)\b(?:ninten" + r"do|ed" + r"en)\b|\bswitch\b\s*[,)/]|(?<!\\)\(switch\b|\bswitch[- ]?(?:разбор|эмул|сейв|игр)"),
 }
 AUTHOR_ACCOUNT = "7656119" + "8038135489"
 AUTHOR_CREDIT_PATHS = {"README.md", "NOTICE.md", "site/data.js"}
+
+# Exact, reviewed public fixture/documentation lines, scoped to path AND rule.
+# Changing a line (even at an approved path) requires a new review. Tokens,
+# account IDs and owner names are never exempted by this example list.
+_EXAMPLES_FILE = Path(__file__).with_name("private_scan_examples.json")
+PUBLIC_EXAMPLES = json.loads(_EXAMPLES_FILE.read_text(encoding="utf-8")) if _EXAMPLES_FILE.exists() else {}
+_EXAMPLE_RULES = {"local-path", "personal-home", "unc-path", "mount-path", "tekken-id"}
+
+
+def approved_example(relative, line, rule):
+    return (rule in _EXAMPLE_RULES and hashlib.sha256(line.encode("utf-8")).hexdigest()
+            in PUBLIC_EXAMPLES.get(relative.as_posix(), {}).get(rule, []))
 
 
 def approved_author_credit(relative, line, match):
@@ -67,6 +87,8 @@ def scan_tree(root: Path) -> list[dict]:
         for number, line in enumerate(content.splitlines(), 1):
             for rule, pattern in RULES.items():
                 matches = list(pattern.finditer(line))
+                if matches and approved_example(relative, line, rule):
+                    continue
                 if rule == "steam-account":
                     matches = [match for match in matches if not approved_author_credit(relative, line, match)]
                 if rule == "private-owner":

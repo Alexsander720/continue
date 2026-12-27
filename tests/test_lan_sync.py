@@ -7,6 +7,11 @@ import sys
 import tempfile
 import time
 import unittest
+import threading
+import socket
+import types
+from unittest import mock
+import pytest
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -21,6 +26,113 @@ for p in (PY_MODULES, PC_DIR):
 import card_layout
 import lan_sync
 from resume_notes import ResumeNotes
+
+
+def test_connection_admission_is_bounded_and_releases_slots():
+    server = lan_sync._LanHTTPServer.__new__(lan_sync._LanHTTPServer)
+    server._stopping = threading.Event()
+    server._slots = threading.BoundedSemaphore(8)
+    accepted = []
+
+    def accept():
+        conn = mock.Mock()
+        accepted.append(conn)
+        if len(accepted) == 64:
+            server._stopping.set()
+        return conn, ("127.0.0.1", 12345)
+
+    server._socket = types.SimpleNamespace(accept=accept)
+    with mock.patch.object(lan_sync.threading, "Thread") as worker:
+        server.serve_forever()
+        assert worker.call_count == 8
+    assert all(not c.close.called for c in accepted[:8])
+    assert all(c.close.call_count == 1 for c in accepted[8:])
+    server._handler = mock.Mock(side_effect=ValueError("injected request error"))
+    for conn in accepted[:8]:
+        server._serve_one(conn, ("127.0.0.1", 12345))
+        assert conn.close.call_count == 1
+    assert all(server._slots.acquire(False) for _ in range(8))
+    assert not server._slots.acquire(False)
+
+
+def test_worker_start_failure_releases_socket_and_slot():
+    server = lan_sync._LanHTTPServer.__new__(lan_sync._LanHTTPServer)
+    server._stopping = threading.Event()
+    server._slots = threading.BoundedSemaphore(8)
+    conn = mock.Mock()
+    server._socket = types.SimpleNamespace(accept=lambda: (conn, ("127.0.0.1", 1)))
+    with mock.patch.object(lan_sync.threading, "Thread") as worker:
+        worker.return_value.start.side_effect = RuntimeError("injected thread failure")
+        with pytest.raises(RuntimeError):
+            server.serve_forever()
+    conn.close.assert_called_once()
+    assert all(server._slots.acquire(False) for _ in range(8))
+
+
+@pytest.mark.parametrize("socket_backed", [False, True])
+def test_receive_total_deadline_stops_trickling_peer(monkeypatch, socket_backed):
+    clock = [0.0]
+    monkeypatch.setattr(lan_sync.time, "monotonic", lambda: clock[0])
+    class Drip:
+        def __init__(self):
+            self.reads = 0
+            if socket_backed:
+                self.fp = types.SimpleNamespace(raw=types.SimpleNamespace(_sock=mock.Mock()))
+        def read(self, size):
+            pytest.fail("read1 must be preferred over potentially blocking read")
+        def read1(self, size):
+            self.reads += 1
+            clock[0] += 4
+            return b"x"
+    response = Drip()
+    with pytest.raises(socket.timeout, match="deadline"):
+        lan_sync._read_limited(response, 4096, deadline=5)
+    assert response.reads == 2
+    if socket_backed:
+        assert response.fp.raw._sock.settimeout.call_args_list == [mock.call(5), mock.call(1)]
+    with pytest.raises(socket.timeout):
+        lan_sync._read_limited(response, 4096, deadline=clock[0])
+    assert response.reads == 2
+
+
+def test_receive_retains_byte_limit():
+    import io
+    with pytest.raises(ValueError, match="payload_too_large"):
+        lan_sync._read_limited(io.BytesIO(b"12345"), 4)
+    assert lan_sync._read_limited(io.BytesIO(b"1234"), 4) == b"1234"
+
+
+@pytest.mark.parametrize("http_error", [False, True])
+def test_client_shares_one_deadline_across_responses_and_closes_them(tmp_path, monkeypatch, http_error):
+    import io
+    clock = [0.0]
+    monkeypatch.setattr(lan_sync.time, "monotonic", lambda: clock[0])
+    class Response(io.BytesIO):
+        def __init__(self, body, step):
+            super().__init__(body)
+            self.step = step
+            self.reads = 0
+        def read1(self, size=-1):
+            self.reads += 1
+            clock[0] += self.step
+            return super().read1(size)
+    challenge = Response(json.dumps({"protocol": lan_sync.PROTOCOL, "nonce": "a" * 32, "dh_pub": f"{2:064x}"}).encode(), 0.5)
+    profile = Response(b'{"ok":false}', 4)
+    timeouts = []
+    def open_response(req, timeout):
+        timeouts.append(timeout)
+        if len(timeouts) == 1:
+            return challenge
+        if http_error:
+            raise urllib.error.HTTPError(req.full_url, 403, "denied", {}, profile)
+        return profile
+    monkeypatch.setattr(lan_sync, "_lan_opener", lambda: types.SimpleNamespace(open=open_response))
+    result = lan_sync.receive_profile_from_lan(tmp_path, "127.0.0.1:18793", "123456", timeout=5)
+    assert not result["ok"]
+    assert timeouts == [5, 4]
+    assert profile.reads == 1  # the deadline is reached on this read, even on error bodies
+    assert challenge.closed and profile.closed
+    assert not list(tmp_path.iterdir())
 
 
 class LanSyncTests(unittest.TestCase):

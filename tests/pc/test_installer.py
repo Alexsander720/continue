@@ -82,6 +82,41 @@ def common_snippet(layout, expression):
                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
 
 
+@pytest.mark.parametrize("url,allowed", [
+    ("https://www.python.org/fixture.zip", True), ("https://python.org:443/fixture.zip", True),
+    ("http://www.python.org/fixture.zip", False), ("https://www.python.org.evil.invalid/fixture.zip", False),
+    ("https://www.python.org:444/fixture.zip", False), ("https://user@www.python.org/fixture.zip", False),
+])
+def test_runtime_download_disables_redirects_and_validates_origin(tmp_path, url, allowed):
+    # Extract only the helper, with an offline downloader that simulates 302.
+    quote = lambda value: "'" + str(value).replace("'", "''") + "'"
+    code = (
+        "$ErrorActionPreference='Stop'; $t=$null; $e=$null; "
+        f"$ast=[Management.Automation.Language.Parser]::ParseFile({quote(PC / 'windows_common.ps1')},[ref]$t,[ref]$e); "
+        "$fn=$ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and "
+        "$n.Name -eq 'Install-ContinueEmbeddedPython'},$true); Invoke-Expression $fn.Extent.Text; "
+        f"$script:ContinueContext=[pscustomobject]@{{Fixture=$false; Root={quote(tmp_path)}}}; "
+        f"$script:fixtureUrl={quote(url)}; $script:called=$false; $script:redirections=-1; "
+        "function Read-ContinueJson { [pscustomobject]@{version='fixture'; architectures=[pscustomobject]@{"
+        "amd64=[pscustomobject]@{url=$script:fixtureUrl; sha256=('a'*64)}}} }; "
+        "function Get-ContinueArchitecture { 'amd64' }; "
+        "function Invoke-WebRequest { param($Uri,$OutFile,[switch]$UseBasicParsing,$TimeoutSec,$MaximumRedirection) "
+        "$script:called=$true; $script:redirections=$MaximumRedirection; throw 'simulated redirect' }; "
+        "try { Install-ContinueEmbeddedPython '.' | Out-Null } catch { $failure=$_.Exception.Message }; "
+        "[pscustomobject]@{called=$script:called; redirections=$script:redirections; failure=$failure} | ConvertTo-Json -Compress"
+    )
+    result = subprocess.run([PS, "-NoProfile", "-NonInteractive", "-Command", code],
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
+    row = json.loads(result.stdout.splitlines()[-1])
+    assert row["called"] == allowed
+    if allowed:
+        assert row["redirections"] == 0
+        assert "Python download failed" in row["failure"]
+    else:
+        assert "official pinned download" in row["failure"]
+
+
 def install(layout):
     result = run_script(layout, "install.ps1", "-AcceptDebugPort")
     assert result.returncode == 0, result.stdout + result.stderr

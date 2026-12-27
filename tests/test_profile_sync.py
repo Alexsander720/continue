@@ -7,6 +7,7 @@ import sys
 import tempfile
 import time
 import unittest
+import pytest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,6 +18,111 @@ if str(PY_MODULES) not in sys.path:
 import card_layout
 import profile_sync
 from resume_notes import ResumeNotes
+
+
+@pytest.mark.parametrize("payload", [
+    {"schema": True}, {"schema": 1.0}, {"schema": 1, "product": "Another app"},
+    {"schema": 1}, {"schema": 1, "resume_notes": None}, {"schema": 1, "card_layout": []},
+    '{"schema":99,"schema":1,"resume_notes":{}}',
+    b'{"schema":1,"resume_notes":{"1":{"note":"a","note":"b"}}}',
+])
+def test_invalid_replacement_preserves_both_files(tmp_path, payload):
+    notes = tmp_path / "resume_notes.json"
+    layouts = tmp_path / "card_layout.json"
+    notes.write_bytes(b'{"1":"existing note"}')
+    layouts.write_bytes(b'{"1":{"hidden_facts":["deaths"]}}')
+    before = notes.read_bytes(), layouts.read_bytes()
+    with pytest.raises(ValueError):
+        profile_sync.import_profile(tmp_path, payload, mode="replace")
+    assert (notes.read_bytes(), layouts.read_bytes()) == before
+
+
+@pytest.mark.parametrize("section,untouched", [("resume_notes", "card_layout"), ("card_layout", "resume_notes")])
+def test_replace_only_changes_explicit_section(tmp_path, section, untouched):
+    ResumeNotes(str(tmp_path / "resume_notes.json")).set("1", "old")
+    card_layout.set_game_layout(tmp_path, 1, {"hidden_facts": ["deaths"]})
+    before = profile_sync.export_profile(tmp_path)[untouched]
+    profile_sync.import_profile(tmp_path, {"schema": 1, section: {}}, mode="replace")
+    after = profile_sync.export_profile(tmp_path)
+    assert after[section] == {}
+    assert after[untouched] == before
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_second_profile_publication_failure_restores_exact_pair(tmp_path, monkeypatch, existing):
+    paths = [tmp_path / "resume_notes.json", tmp_path / "card_layout.json"]
+    if existing:
+        paths[0].write_bytes(b'{"1":"old note"}\n')
+        paths[1].write_bytes(b'{"1":{"hidden_facts":["deaths"]}}\n')
+    before = [p.read_bytes() if p.exists() else None for p in paths]
+    replace = os.replace
+
+    def fail_layout(source, target):
+        if Path(source).name == ".profile-card_layout.next":
+            # Both new files are staged and old bytes journalled before notes change.
+            assert paths[0].read_bytes() != before[0]
+            assert (tmp_path / ".profile-transaction.json").exists()
+            raise OSError("injected layout publication failure")
+        return replace(source, target)
+
+    monkeypatch.setattr(profile_sync.os, "replace", fail_layout)
+    with pytest.raises(OSError):
+        profile_sync.import_profile(tmp_path, {"schema": 1, "resume_notes": {"1": "new note"},
+                                              "card_layout": {"1": {"hidden_facts": ["playtime"]}}}, mode="replace")
+    assert [p.read_bytes() if p.exists() else None for p in paths] == before
+    assert not list(tmp_path.glob(".profile-*"))
+
+
+def test_interrupted_profile_commit_recovers_on_next_import(tmp_path):
+    notes = b'{"1":"previous note"}'
+    layouts = b'{"1":{"hidden_facts":["deaths"]}}'
+    (tmp_path / ".profile-transaction.json").write_text(json.dumps([notes.hex(), layouts.hex()]), encoding="utf-8")
+    (tmp_path / "resume_notes.json").write_text('{"1":"unconfirmed note"}', encoding="utf-8")
+    (tmp_path / "card_layout.json").write_bytes(layouts)
+    profile_sync.import_profile(tmp_path, {"schema": 1})
+    assert ResumeNotes(str(tmp_path / "resume_notes.json")).get("1") == "previous note"
+    assert card_layout.get_game_layout(tmp_path, 1)["hidden_facts"] == ["deaths"]
+    assert not (tmp_path / ".profile-transaction.json").exists()
+
+
+def test_failed_profile_rollback_retains_recovery_journal(tmp_path, monkeypatch):
+    notes = tmp_path / "resume_notes.json"
+    layouts = tmp_path / "card_layout.json"
+    notes.write_bytes(b'{"1":"old note"}')
+    layouts.write_bytes(b'{}')
+    before = notes.read_bytes(), layouts.read_bytes()
+    replace = os.replace
+    with monkeypatch.context() as patch:
+        def fail(source, target):
+            if Path(source).name == ".profile-card_layout.next" or (
+                    Path(target) == notes and Path(source).name != ".profile-resume_notes.next"):
+                raise OSError("injected commit/rollback failure")
+            return replace(source, target)
+        patch.setattr(profile_sync.os, "replace", fail)
+        with pytest.raises(OSError):
+            profile_sync.import_profile(tmp_path, {"schema": 1, "resume_notes": {"1": "new note"}})
+        assert (tmp_path / ".profile-transaction.json").exists()
+    profile_sync._recover_profile_pair(notes, layouts)
+    assert (notes.read_bytes(), layouts.read_bytes()) == before
+    assert not (tmp_path / ".profile-transaction.json").exists()
+
+
+def test_profile_staging_failure_never_changes_destinations(tmp_path, monkeypatch):
+    notes = tmp_path / "resume_notes.json"
+    layouts = tmp_path / "card_layout.json"
+    notes.write_bytes(b'{"1":"old note"}')
+    layouts.write_bytes(b'{}')
+    write = profile_sync._atomic_write_bytes
+    def fail(path, value):
+        if path.name == ".profile-card_layout.next":
+            raise OSError("injected stage failure")
+        write(path, value)
+    monkeypatch.setattr(profile_sync, "_atomic_write_bytes", fail)
+    with pytest.raises(OSError):
+        profile_sync.import_profile(tmp_path, {"schema": 1, "resume_notes": {"1": "new note"}})
+    assert notes.read_bytes() == b'{"1":"old note"}'
+    assert layouts.read_bytes() == b'{}'
+    assert not list(tmp_path.glob(".profile-*"))
 
 
 class ProfileSyncTests(unittest.TestCase):

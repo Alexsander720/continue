@@ -472,7 +472,8 @@ function Install-ContinueEmbeddedPython([string]$SourceRoot) {
     $architecture = Get-ContinueArchitecture
     $artifact = $metadata.architectures.PSObject.Properties[$architecture].Value
     $uri = [uri]$artifact.url
-    if ($uri.Scheme -ne 'https' -or $uri.Host -ne 'www.python.org' -or $artifact.sha256 -notmatch '^[a-f0-9]{64}$') {
+    if ($uri.Scheme -ne 'https' -or $uri.Host -notin @('www.python.org', 'python.org') -or
+        -not $uri.IsDefaultPort -or $uri.UserInfo -or $artifact.sha256 -notmatch '^[a-f0-9]{64}$') {
         throw 'Python runtime metadata does not contain an official pinned download.'
     }
     [void][IO.Directory]::CreateDirectory($script:ContinueContext.Root)
@@ -482,7 +483,7 @@ function Install-ContinueEmbeddedPython([string]$SourceRoot) {
     try {
         Write-Host "This PC has no Python 3.10 or newer. Downloading the small official package, Python $($metadata.version) ($architecture), from python.org into the folder of Continue?."
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        try { Invoke-WebRequest -Uri $uri -OutFile $archive -UseBasicParsing -TimeoutSec 120 }
+        try { Invoke-WebRequest -Uri $uri -OutFile $archive -UseBasicParsing -TimeoutSec 120 -MaximumRedirection 0 }
         catch { throw 'Python download failed. Check your internet connection and run setup.cmd again. No system Python was changed.' }
         [void](Assert-ContinueRuntimeHash $archive $artifact.sha256)
         [void][IO.Directory]::CreateDirectory($stage)

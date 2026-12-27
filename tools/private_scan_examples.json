@@ -1,0 +1,336 @@
+{
+  "docs/tekken-wavu.md": {
+    "tekken-id": [
+      "7f9284f4a9758e29e8cbe5926e861ca85d38c07c28fe2847ca5fe9c509c7849f"
+    ]
+  },
+  "docs/tekken-wavu.ru.md": {
+    "tekken-id": [
+      "c7ddf7a968be5de360bfc4249b866834e035d93c67da66622f73cb6c956290e0"
+    ]
+  },
+  "docs/tekken-wavu.uk.md": {
+    "tekken-id": [
+      "8a8505f2e88008d798522d810244f39de71295f7d62e06ae7f2775f170c3b08b"
+    ]
+  },
+  "pc/diagnose.ps1": {
+    "unc-path": [
+      "f77114d30e8dd7ee34867a9b1d8a02eff61cab8c0adfdc0185479d93758e1492"
+    ]
+  },
+  "pc/public_drives.py": {
+    "local-path": [
+      "7c1f127c450082e2b0d0d7ce0b8e51914ba14b6baa0ba778ff6e099e2832c591"
+    ]
+  },
+  "plugin/py_modules/ddsaves/_common.py": {
+    "mount-path": [
+      "c173bd9eff6aead5c9111d4f1822a3929a39d190f3c1dc9894e6cad416092ed6"
+    ]
+  },
+  "plugin/py_modules/ddsaves/data/god_of_war_ragnarok.json": {
+    "unc-path": [
+      "3493d1340d5ef2f7bdd555c30dbae9deb622d6fa93c86a3f6b30291b46e52959"
+    ]
+  },
+  "plugin/py_modules/emulator_saves.py": {
+    "unc-path": [
+      "7bbea630fa3293e29a037cd53b6a61f47acbcd143a48d0357776ec8db3be8962",
+      "97a61c64ec526a865b9bafae6e5c1ae90f2956ec2a120f2ab452cc6b4b550c1e",
+      "d7b7d58dcd756abf16d09a6c1e56e953d4afb2007e48361ac9ceb66ce6942f5f"
+    ],
+    "mount-path": [
+      "5551c943445e081778a56b91c1e2669126b14e8082bbf560e667d63078ceb1b6",
+      "0ce3125596086be2a6ae49e41b8cb670050b4b85df8b53707523e3659d3fec5e",
+      "34b19758a8f277534bcbef7752ed8fb04fd37bff62611e5150ebdc5a26f722f4"
+    ],
+    "local-path": [
+      "a716be58709753a7a3be92264c22de8b67046c0d318620433aad0f8b69f5bd18"
+    ]
+  },
+  "plugin/py_modules/tester_report.py": {
+    "mount-path": [
+      "b2cc552fc7c852d3478eb58c4c6408cd974b645fbaf26ee50634c32e3b4d3813"
+    ],
+    "local-path": [
+      "c838b84c211d3c206ae50789489bdd2ddc2b04ad7c12379766ca4fba97fe460c"
+    ]
+  },
+  "research/games/civilization_vi/reader.py": {
+    "unc-path": [
+      "1da4e9de892e9c0e0238d18e156d1c4a9e92eaf16d2a9b6d972c0c4fe5207213",
+      "d35d55fe773459b997ce3305adcdd4bd9b7f7e705cbd9df78ccd161d475807fb"
+    ]
+  },
+  "research/games/plague_inc/reader.py": {
+    "unc-path": [
+      "1d33236caf31b8b871fc4056d19aa730c2554763d88673cb656beb5613024e8a"
+    ]
+  },
+  "research/games/tekken_8/reader.py": {
+    "unc-path": [
+      "e629caf60201e9767e85a88e94d4f49db624b212a715c36e3215accbf59c9752"
+    ]
+  },
+  "tests/deck/tekken_wavu_settings.cjs": {
+    "tekken-id": [
+      "03ab3edafc6256f8e5205fa5acc6c13fd5588b6c1a0f4b4ef88a33c737f688c5",
+      "03a1157bfc92be0bd03e34627a34c9d431baaba513eeaa8c31d98a7451d67e16"
+    ]
+  },
+  "tests/deck/test_deck_media_runtime.py": {
+    "local-path": [
+      "ed8689a01d6e388a0b497b70ba1b891be43a4ededbb2cf3a83c35518fdb1b0ed"
+    ]
+  },
+  "tests/pc/desktop_drives_fixture.cjs": {
+    "local-path": [
+      "1b34be0ac5b3a8d40e40fb0aca15a45c6796e415074514711ffd36d1837f1fda",
+      "e40ab426656c3b4e358399130a3b3c4aa486d04d127acacc03230626e7ada111"
+    ]
+  },
+  "tests/pc/desktop_page_fixture.cjs": {
+    "local-path": [
+      "70ae75ca4e5ccbc0d67065cf80281e05fd9dc48a02982d8e4bd4d9d22be0550e"
+    ]
+  },
+  "tests/pc/test_desktop_drives.py": {
+    "local-path": [
+      "7ab00837ea724337e2d44114d8bf4639f37e874642a2279002cd0554a448093f",
+      "9cc86d240e684ba56e0c0391a15a8ff1d5d743eda31c6e68f5a0af0d7a867ae8",
+      "faf1451ea1a407f6984b297b9e2033d57a7fab1e8301928d9ec1e899ace53d02",
+      "7d1a6a646e755f91922ccd8e54bf1a7dc9d425039824474bf427513ee3667746",
+      "ea38dd24f210cb13fbe513f52518f6c95cf0ed0ce0e1209918c5105aca56541f",
+      "1b289328b8b60b1206658b8fe3bd34ac6158ca48afc32182afcf3983f80e46fc",
+      "caf74453bf1635b78fd40f0dcea62d211465a61084b1c43dabf2c88a08323164",
+      "a09dfd18abce97b37caaeed230c5f3590b7ecf1123a2699b16713decc816dd7f"
+    ]
+  },
+  "tests/pc/test_diagnose.py": {
+    "unc-path": [
+      "6285f25e7456f707dda44808873210a55ddc0360de37572543cae36aac69a48e"
+    ]
+  },
+  "tests/pc/test_installer.py": {
+    "local-path": [
+      "f01f6594be0558a41c1ad964f8f8750c4481f5a6cdb3321b3a929f70de5c16e5"
+    ]
+  },
+  "tests/pc/test_pc_bundle_e2e.py": {
+    "local-path": [
+      "6221a394533c086c35571173c6395cb6bc9498e9a860d9f34a396d8cc1b25537",
+      "8a0dbb934b97c59214142660c5df1956f979905590273afdbb744328135060cd",
+      "ba5833b8718100893949bce7db03e3ad23b83ee61a6e65449dea0f7c25460b85"
+    ],
+    "mount-path": [
+      "52e7a169a54a3fd8199e5e64685ffcd9b1bd9bf551ee9ce37fbda829a44650de"
+    ]
+  },
+  "tests/pc/test_pc_bundle_playwright_e2e.py": {
+    "mount-path": [
+      "3c3eb6997694e5e207bbcc82f628cea083b6fc8cfa8df9bbb5192bcb79aecede",
+      "b0c055af2d1a298927bd06ad82d087cbbbb06501df3b0a1beaae2511f71dcf1d",
+      "26c90a011072539bf46d0baf1f4158849d1909593d7e399fdc2aadcd2d2d0fe9",
+      "315d405cf7a45afa58ef7250f37d133d0a7b9788926d3d951152963862a317f0",
+      "d1fcad544b8d0355b458ba4935d8f9bec2e09666d4cc94c8ef4bf830e230fb2c",
+      "42baab128325b1055ad6511b118fa98da5423e33919af27e3c3c20c05b01e6f5",
+      "3086eca0a950f6bced0791b5aa659f210b8ed22865b56ac35eeff27ab998f2cf",
+      "0b15d58aaebd52717f90d09df0158b4fc839bff0b1771d25cf8b154dcea85c11"
+    ]
+  },
+  "tests/pc/test_pc_self_updater.py": {
+    "local-path": [
+      "30f3f6adfade627f179a2e56dbadca31f2ce4df2f5d7a2f98f58733b016b54dd"
+    ]
+  },
+  "tests/pc/test_public_drives.py": {
+    "local-path": [
+      "c9970dbce47939e5c06c12c0b44f7fad041144a6f11f8400cd3b95e3d22fbccd",
+      "9a48df2078c9a02db85fd6c24eebf86dbd330b3b22af43949b04c12da82129dd",
+      "4ba26f3550d68c8c85975f3ebc40518a6041aafb567857eb6b051b1d1eedf44e",
+      "e45919825631228129d7512863cc3c24c1c92b994590357bf597f611632d8ac4",
+      "9e4550dcef129c3acdfb58bd4549a20bba04485f15d080e3aa67204ded8ab9fb",
+      "759e848567093a16883eba0e9d1a7128b2c0ada03d52f93cb0402c83226decf5",
+      "c8750a03dfcc54b892cc919ac94b7f2caf50432a6e979dc0e58476e6b3ae91eb",
+      "94644364f6c581c3ea491e42be7bfa35a57b4dff85cf618288a0d09dc4a79652",
+      "43c56d6770ec1ff3b51e27a067cee8c38862b206caef8477f4fcbf25795445cb",
+      "340a1eb85b79fde36ec09805259b91d8ec1bc38367f37c3dd4a984ec3e49587c",
+      "bfd6266df72450977ae0d9f89a3bbdef75db4c8fa2f20b63654a1f1cda421dd8",
+      "d5a5fe52fb1801849ce049be645e9ded76d72949971afad4efe30e4a7914337e",
+      "4e052ff8eab340f7165f0091f40f666f9eacb44b6f7507d7852005b6fdcd3109",
+      "7695522fca25b250b2375a2335575179aa7e62cd104fccd62791907b37928cd2",
+      "f1ab3cb05372a2f4ada665d9b9c719cdfc84302bcbc239fdb784bfdf5771f15c",
+      "ce80b724f52b0f9d31595c2d58e4b4fbdc92169efcac0152f4696c9219fcf198",
+      "ca95d8e900605b5f9487ed886ea81ed43d404b81cef2aa58b61af02630b34daf",
+      "8d9d0245bad3519c12647d8b881004b458a01b326187e56221c6588b98ce8e4b",
+      "31d3a6d5852709f8cad427fc7fe34da739f8064b1219763167a4ea8d2d63c229",
+      "fb34d0eeb06783c1d8a4c20fa395c3e74c5c625efe2b735d3928dacb5ddcdc76",
+      "0dcc24ece7867eedde824268b5ba3cce2abbbf7844bffaf199fb1d21ada81f8c",
+      "cf6a2cdc0e5e66a7d1b88f9e0e3823039f235ec6f8eae569816f50b30acdf2e1",
+      "0d6802ec2a40e9d5925080456465234de117925d4ebe5eed4cd67a57c448361e",
+      "14fc822d2d9120e9736de265e626d1a08c3289780fdd9d9918994b72e28989ac",
+      "21ad0a747f3c762a0e355993a1474448b3b09c4a041cd1e424a958c710d0e262",
+      "c2bb4373c85ca7e32aceb3effe2f624483e9e05ec5973ce5c4529774fcc6c786",
+      "7ef4e0b2f83fad4bed29acbb1c8d3b9734c9705510554ec8d851de91a7c122ff",
+      "8c361784a8b36525ae6a970986d08eeb88fc15ee5e34e4ba3e5f278213975c68",
+      "6fbb7a9d728a7075d3cbe368d4ee3444c591b3bb6370df9dfabd3c625b832488",
+      "2c55bbf244c9b420d0e388a9ab508cd12f80e282b0633989df12bedfb526b09c",
+      "fc153303cb32fd3e63fc1423a7753b204602f446104963f1e579d85ba9779436",
+      "a3f1a9f6ce6d9a4fed6bca3407d8fcb7fdeaaba31aca5d6ad88a4c45673f0133",
+      "b257bc1a483a6d3a15083050d15d2eaf7dce3dd6d6c30fa36e9b4de9f729ec24",
+      "7aaeb3059f23e368cf56ba07b5da2b6f56616367147d3eea4593193ad3223e72",
+      "412e8fe3b198a47e7ae529f395e5bbbd6c8672831fa5e039362707d8e6e82f29"
+    ],
+    "unc-path": [
+      "c8750a03dfcc54b892cc919ac94b7f2caf50432a6e979dc0e58476e6b3ae91eb",
+      "d9c068db1aa0731dcd7c5c380a15d62d6bc628ab3f60b2bb210ed11ada9df1f6",
+      "21ad0a747f3c762a0e355993a1474448b3b09c4a041cd1e424a958c710d0e262"
+    ]
+  },
+  "tests/pc/test_public_service.py": {
+    "local-path": [
+      "ca2044255e0170d93eae6f51dd40ca6641d73120bfc661a7e9e69d3a984b0c3e"
+    ],
+    "mount-path": [
+      "8bdfc42d5127be740fbb9720064bace5ba3bcab3ab35d3a5fc174c5d3630e844",
+      "8e9e4c4ce9076e07859fc15f102161ad28bf10ebb453adb8b8685694c78115a2",
+      "090c66d2584609ffecf9cb24403a3e7bf6c7089ae12f2194a7c985cd282202d6",
+      "1f0cd96e3fa525a9f3984aeff8295fd045ca192eb6500a663f82561089683a13",
+      "992fa2aee831bcfab7956efd60dbc593acce5c11c6ee8effa14295dce8b8bc58"
+    ]
+  },
+  "tests/pc/test_v018_cult_of_the_lamb.py": {
+    "unc-path": [
+      "db0dcfd0b06596b32acb5bbfbc15ede3a4eddca52cccb374d2a9a4eb123035b5"
+    ]
+  },
+  "tests/pc/test_v020_security_hardening.py": {
+    "local-path": [
+      "99404a45a903965485adccfcab2cce8ebd2553c8c85f4c083338dda6e8b3a538"
+    ]
+  },
+  "tests/test_alchemy.py": {
+    "local-path": [
+      "3ff7806e83daabd119c5c03aac22bb1aefab410f1207774dc91061464db5b025"
+    ]
+  },
+  "tests/test_community_readers.py": {
+    "local-path": [
+      "cb177900df0e7dec6ffbb02aef2367d8e860f22da8607f507ac583dadd271ec4"
+    ]
+  },
+  "tests/test_lan_sync.py": {
+    "tekken-id": [
+      "6f8c93fdecb23152c5b5fef3d2668d8f3e5957b84e5165cc6eb7a2851236391c"
+    ]
+  },
+  "tests/test_non_steam_and_emulators.py": {
+    "unc-path": [
+      "2111448faa7f0dbc0bf127ff5bd0f57d5818001c96035f49d3a555645a3704fd",
+      "45400e5561148883f2721f431f0547c4fbd70cb71006dd53b54b4fa0bf67b012",
+      "0fe7223e66448b504e6497ad5d2d6cd05899c4f5c36385a13c7fc4c4c52d3e04",
+      "cf8aadc6e1e97f5d62f5ee59b84fe09059601256263b47c45030e9560689d106",
+      "31c6173965099fad966a24ade99d980553aa43603a91b49682dfe4f1c123fcf8",
+      "76661230c9e031e13723b234be6341518ac9c06c0de39b2dab3fe602dff92972",
+      "8218d3b67f68ec20d85b41ff84e619e4f06c294759244e45a184c5284dd09afd",
+      "6102977c914a88587020a86b8aae0b566f1c01df5cd117e56f3dda9d50eee83e",
+      "45400e5561148883f2721f431f0547c4fbd70cb71006dd53b54b4fa0bf67b012",
+      "0fe7223e66448b504e6497ad5d2d6cd05899c4f5c36385a13c7fc4c4c52d3e04",
+      "ec6e7f644e1b0a0a19cbbaf76e4ddffc333ceb11a143b8ae0df423179387441f",
+      "373c06c649e5a5a4789767e5adbea3caeb491e467bb72d39601064880896d583",
+      "a838c7883108acc3fbb092ce52d1ab383661c0e35318666c3e8890d03130c8dc",
+      "fce906649c350549ffadb985782b1e0fd2a888eaba420a2563c5208d4839c735",
+      "d5a1e30807059671601970106f4fe22e499b46401b93ccfeedd438b5cb42dba8"
+    ],
+    "local-path": [
+      "2ea2cddb68704703ed0d105802cc5f5c73cf51d7cfa52ff186fb2182c2443fac",
+      "3c1f6f5cbf292e9a844ad98c2ca1d07e1ed82b027fef4a1d137fe8e3ea71e79f",
+      "9a10881c696e537e3011349b3f9ec45e7e06afa86c7717769b2c7f9f047423b1",
+      "aa4474db3a6c6337f636b58eda3aea265d5503a5da1338ed5fbf074420ef9693",
+      "3366deb14b78e8cfae5695c9bc7be866d657b88a7eed204b3e777743f501c96c",
+      "8fbc790bc54af8a599ea51f2295228e4078d991a223b431431ef9e139c679956",
+      "ebfa68c16553fe9833457c4592470d859addbbf4e172681ad5cfbeb7e12214c7",
+      "dcaa2c6d78b69887f442e657a9d115bd7bc45e5da544a01a45fcd08fff7b9837",
+      "11ab870c4fa915d6659ff999cda8969a63add85bf284b998109d1f1975bdb48c",
+      "0160b9d2c82f843ce4e8480fcf9106255990a2ef6763737fa2daa6e1fc1a76bd"
+    ],
+    "mount-path": [
+      "b974a150c71bc0234fa918590617f652088b8d9c6e534997b48b38a0d961e9d5",
+      "e392338c2cf5574504f3010edec5e1fa2e6649bcd101799e650ea2863a139008",
+      "254bf075bc756ee56d6e6eaa7ca5414ecd3907db800715fa1243027de87d71d3",
+      "b8a4d076e7016cdf4774b0d2b3197c08c854f1b470afe305be0a481958dd8f2f",
+      "ec4e662ad6d7a158b7d74e86da29bf629c82630b4a1144ba64360a210915ce54",
+      "bd7d0a8193c5fba0d8d12818d47e014c211292c36e3109d28f742076cfda9479",
+      "708fc65965e6b54d4efabd8bbabc8f7ce71563db46069fb36e38bad1578378c7",
+      "917a405eb5ea0412fd19ba151ab26b1d2c507cc9d07e039f06c78ddf2c60c404",
+      "f495315ead53885cb9fcb274cfbbb7af3517d94e51e6dc9f52802c1d6ddde4b0",
+      "11f72759a5d338bdb73f03ebc0319a35f8b508a5af7eb99c14026ab8a9249f6b"
+    ]
+  },
+  "tests/test_profile_sync.py": {
+    "tekken-id": [
+      "65fdaf8336e78c3ae4706f1e10e6b854b2014a5eb6d78fa09763b14d1844f606"
+    ]
+  },
+  "tests/test_reader_sandbox.py": {
+    "local-path": [
+      "9f27820fa580629557dc90152c6668dfcc42b8fd99863b726631c0e1310bf44e"
+    ]
+  },
+  "tests/test_sfw_mode.py": {
+    "mount-path": [
+      "2dd56d4883a69c314f4dd48be1490402b57b3d01ede30e654731de03c3130cd8",
+      "ce0eada06f2db791138a49ed24251d8c35870db8aa45b657463dce4d4f67a542",
+      "787509be727e3f76bdf5ac0750cb0d72c554269b3da39a2e0c6e2b7816ef0003",
+      "b4f94b8ed900d7ffb4a5795517d0908d0c4506f95d763b08d4bcf7920c6f9ad5"
+    ]
+  },
+  "tests/test_shortcut_places.py": {
+    "mount-path": [
+      "e511c669ea5570ea53462b21132e121212e6a742794a95ce208f8560e7567237"
+    ]
+  },
+  "tests/test_tekken_wavu.py": {
+    "tekken-id": [
+      "e8ab3180d17354b00b62e79608390a7101010127e8801d4acdca8124aafbc0d7",
+      "28e55af5ad4b991569c2f0fb34f705fa9d97e57b07fe31ada928ea49d96c147b",
+      "2a87a72a2d96b09d99c4952ac97d3eb81d6f1a03ec2eaaaf65024388f82f5638"
+    ]
+  },
+  "tests/test_v020_bug_audit.py": {
+    "tekken-id": [
+      "ac885c5f914a75ef7a399a636f22ba8fbe075ec89c36dcb0246667cc1facff13"
+    ]
+  },
+  "tests/test_v020_readers_fuzz.py": {
+    "tekken-id": [
+      "b4ca3bd414676f8f916b8a43a5b5a53ba4b25d7063a94f456b02388e0385c274"
+    ]
+  },
+  "tests/test_vite_steam_frontend.py": {
+    "local-path": [
+      "44b508b4968560c2bc25a8122a1086e513761171d747018507e48661f96e2f4f",
+      "fd777e2cc71c422470089a09d5bd48a3f5a6eb3528f74eede1e57ac8ade8a0d7",
+      "ddbce0294f182f82d6ed6236097218298d5629551204ddac511b05ffd202461b",
+      "e7f616100d2549fc415d6ec933391870d9534551c82d751f0548b212fdc5e5c0",
+      "f92240df5c4b6519f492c34fd8a7ccee2b3b18df992309d3ec501a49f4d5dc8f"
+    ]
+  },
+  "tests/test_zero_bugs_fuzz.py": {
+    "mount-path": [
+      "613157d013e9841044d46d9e61e5ab691e3918d05220fbe18131418bcc46c159"
+    ]
+  },
+  "tools/build_site_cards.py": {
+    "local-path": [
+      "367f89a99194edbac83b49cb1ed7dede215989244cbee8a59f2c2541c7f179b2",
+      "081775af8d689cf72c60f2b05111ddba5c2ea5039d0995052c8c77df2645e172"
+    ]
+  },
+  "tools/refresh_reader_i18n.py": {
+    "local-path": [
+      "8a21b0d7c237e39de9242aa422917f37aa086e99a32454bb1a536ef4c6fbe0a7"
+    ]
+  }
+}

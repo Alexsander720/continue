@@ -493,7 +493,14 @@ class MediaHandler(BaseHTTPRequestHandler):
         if self._card_layout_request(post=True):
             return
 
-        if self.path == '/__continue_stop' and hmac.compare_digest(self.headers.get('X-Continue-Token', ''), self.server.token):
+        tokens = self.headers.get_all('X-Continue-Token', [])
+        if self.path == '/__continue_stop' and not (
+                len(tokens) == 1 and isinstance(tokens[0], str)
+                and re.fullmatch(r'[a-f0-9]{64}', tokens[0])
+                and hmac.compare_digest(tokens[0], self.server.token)):
+            self.send_error(403)
+            return
+        if self.path == '/__continue_stop':
             self.send_response(204)
             self.send_header('Content-Length', '0')
             self.end_headers()

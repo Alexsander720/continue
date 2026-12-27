@@ -175,6 +175,105 @@ def test_mode_grammar():
     assert not any(map(scene_packs.valid_mode, ("scene:", "scene:../x", "scene:a/b/c", "scene:A", "scene:a\n", None, 1, ["scene:a"])))
 
 
+def test_failed_publication_and_rollback_preserve_backup(tmp_path, monkeypatch):
+    archive = pack(tmp_path / "pack.zip")
+    scene_packs.import_zip(tmp_path, archive)
+    root = tmp_path / f"scenes/{APP}"
+    old = (root / "city/scene.json").read_bytes()
+    replace = os.replace
+
+    def fail(source, target):
+        if Path(source).name.startswith((".import-", ".previous-")):
+            raise OSError("injected publication/rollback failure")
+        return replace(source, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(scene_packs.os, "replace", fail)
+        with pytest.raises(OSError):
+            scene_packs.import_zip(tmp_path, archive)
+        backup = root / ".previous-pack-city"
+        assert (backup / "scene.json").read_bytes() == old
+        with pytest.raises(OSError):
+            scene_packs._sweep(root)
+        assert (backup / "scene.json").read_bytes() == old
+    scene_packs._sweep(root)
+    assert (root / "city/scene.json").read_bytes() == old
+    assert sorted(p.name for p in root.iterdir()) == ["city"]
+
+
+@pytest.mark.parametrize("published", [False, True])
+def test_crash_between_swap_steps_recovers_previous_pack(tmp_path, published):
+    archive = pack(tmp_path / "pack.zip")
+    scene_packs.import_zip(tmp_path, archive)
+    root = tmp_path / f"scenes/{APP}"
+    os.replace(root / "city", root / ".previous-pack-city")
+    if published:
+        (root / "city").mkdir()
+        (root / "city/unconfirmed").write_bytes(b"new")
+    legacy = root / ".previous-unknown"
+    legacy.mkdir()
+    (legacy / "only-copy").write_bytes(b"keep")
+    assert scene_packs.media(tmp_path, APP)  # restart's first card read recovers the swap
+    assert not (root / "city/unconfirmed").exists()
+    assert (legacy / "only-copy").read_bytes() == b"keep"
+
+
+@pytest.mark.parametrize("directory", [False, True])
+def test_archive_entry_limit_counts_ignored_files_and_directories(tmp_path, monkeypatch, directory):
+    archive = pack(tmp_path / "pack.zip", extra=[
+        (f"ignored-{n}" + ("/" if directory else ".txt"), b"") for n in range(scene_packs.MAX_ENTRIES)])
+    monkeypatch.setattr(scene_packs, "validate", lambda *a: pytest.fail("manifest processed before entry limit"))
+    with pytest.raises(ValueError, match="archive_entries"):
+        scene_packs.import_zip(tmp_path, archive)
+    assert not (tmp_path / "scenes").exists()
+
+
+@pytest.mark.parametrize("in_memory", [False, True])
+def test_archive_size_rejected_before_zip_open(tmp_path, monkeypatch, in_memory):
+    import io
+    archive = pack(tmp_path / "pack.zip")
+    value = io.BytesIO(archive.read_bytes()) if in_memory else archive
+    monkeypatch.setattr(scene_packs, "MAX_ARCHIVE", archive.stat().st_size - 1)
+    monkeypatch.setattr(scene_packs.zipfile, "ZipFile", lambda *a: pytest.fail("oversize ZIP opened"))
+    with pytest.raises(ValueError, match="archive_size"):
+        scene_packs.import_zip(tmp_path, value)
+
+
+def test_archive_growth_is_bounded(tmp_path, monkeypatch):
+    import io
+    stream = io.BytesIO(b"x" * 16)
+    monkeypatch.setattr(scene_packs, "MAX_ARCHIVE", 16)
+    with scene_packs._archive_stream(stream) as bounded:
+        stream.seek(0, 2)
+        stream.write(b"more")
+        bounded.seek(0)
+        with pytest.raises(ValueError, match="archive_size"):
+            bounded.read()
+
+
+def test_archive_limits_accept_exact_boundaries(tmp_path, monkeypatch):
+    archive = pack(tmp_path / "pack.zip", extra=[("ignored/", b"")])
+    monkeypatch.setattr(scene_packs, "MAX_ARCHIVE", archive.stat().st_size)
+    with zipfile.ZipFile(archive) as z:
+        monkeypatch.setattr(scene_packs, "MAX_ENTRIES", len(z.infolist()))
+    assert scene_packs.import_zip(tmp_path, archive)["ok"]
+
+
+def test_card_recovery_never_sweeps_a_linked_root(tmp_path):
+    outside = tmp_path / "other-folder"
+    (outside / ".import-only-copy").mkdir(parents=True)
+    valuable = outside / ".import-only-copy/keep.txt"
+    valuable.write_bytes(b"keep")
+    scenes = tmp_path / "scenes"
+    scenes.mkdir()
+    try:
+        (scenes / str(APP)).symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("symlinks unavailable")
+    assert scene_packs.media(tmp_path, APP) == []
+    assert valuable.read_bytes() == b"keep"
+
+
 def test_builder_output_imports(tmp_path):
     source = tmp_path / "source"
     source.mkdir()

@@ -791,9 +791,10 @@ class PublicCustomization:
         except urllib.error.HTTPError as err:
             code = err.code
             try:
-                raise SgdbHttpError(code) from None
-            finally:
                 err.close()
+            except Exception:
+                pass
+            raise SgdbHttpError(code) from None
         except Exception as err:
             msg = _redact(_safe_err(err), key)
             raise RuntimeError(f"SteamGridDB request failed: {msg[:200]}") from None
@@ -820,7 +821,10 @@ class PublicCustomization:
             msg = _redact(_safe_err(err), key)
             raise RuntimeError(f"SteamGridDB request failed: {msg[:200]}") from None
         finally:
-            resp.close()
+            try:
+                resp.close()
+            except Exception:
+                pass
 
     def _is_sfw_hidden(self, appid: int, *, strict_io: bool = False) -> bool:
         if strict_io:

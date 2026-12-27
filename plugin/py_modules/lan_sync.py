@@ -229,11 +229,25 @@ def _lan_opener() -> urllib.request.OpenerDirector:
     return urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirectHandler)
 
 
-def _read_limited(resp, limit: int) -> bytes:
+def _read_limited(resp, limit: int, deadline=None) -> bytes:
+    if deadline is None:
+        deadline = time.monotonic() + REQUEST_DEADLINE_SECONDS
     chunks = []
     total = 0
     while True:
-        chunk = resp.read(16384)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise socket.timeout("response deadline exceeded")
+        # urllib HTTPResponse exposes the socket through fp.raw. Test/file
+        # responses may instead expose settimeout directly, or have no socket.
+        raw = getattr(getattr(resp, "fp", None), "raw", None)
+        sock = getattr(raw, "_sock", None) or resp
+        if hasattr(sock, "settimeout"):
+            sock.settimeout(remaining)
+        read = getattr(resp, "read1", None) or resp.read
+        chunk = read(min(16384, limit - total + 1))
+        if time.monotonic() >= deadline:
+            raise socket.timeout("response deadline exceeded")
         if not chunk:
             break
         total += len(chunk)
@@ -330,6 +344,7 @@ class _LanHTTPServer:
 
     def __init__(self, address, handler, request_timeout):
         self._handler = handler
+        self._slots = threading.BoundedSemaphore(8)
         # Keep the timeout visible for diagnostics/tests that used the old handler class.
         self.RequestHandlerClass = type("_LanRequestHandler", (), {"timeout": request_timeout})
         self._stopping = threading.Event()
@@ -352,8 +367,21 @@ class _LanHTTPServer:
                 continue
             except OSError:
                 break
-            threading.Thread(target=self._serve_one, args=(conn, peer),
-                             name="continue-lan-client", daemon=True).start()
+            if not self._slots.acquire(blocking=False):
+                try:
+                    conn.close()
+                except OSError:
+                    pass
+                continue
+            try:
+                threading.Thread(target=self._serve_one, args=(conn, peer),
+                                 name="continue-lan-client", daemon=True).start()
+            except Exception:
+                try:
+                    conn.close()
+                finally:
+                    self._slots.release()
+                raise
 
     def _serve_one(self, conn, peer):
         try:
@@ -365,6 +393,8 @@ class _LanHTTPServer:
                 conn.close()
             except OSError:
                 pass
+            finally:
+                self._slots.release()
 
     def shutdown(self):
         self._stopping.set()
@@ -864,13 +894,14 @@ def receive_profile_from_lan(
     base_url = f"http://{host}:{port}"
 
     # Step 1: fetch single-use nonce + ephemeral DH public key from peer
+    deadline = time.monotonic() + timeout
     try:
         req_c = urllib.request.Request(f"{base_url}/continue-lan/v2/challenge", method="GET")
         with opener.open(req_c, timeout=timeout) as resp:
-            c_data = json.loads(_read_limited(resp, MAX_CHALLENGE_BYTES).decode("utf-8"))
+            c_data = json.loads(_read_limited(resp, MAX_CHALLENGE_BYTES, deadline).decode("utf-8"))
     except urllib.error.HTTPError as exc:
         try:
-            err_body = json.loads(exc.read(1024).decode("utf-8", errors="replace"))
+            err_body = json.loads(_read_limited(exc, 1024, deadline).decode("utf-8", errors="replace"))
             code = str(err_body.get("error") or "unreachable")
         except Exception:
             code = "unreachable"
@@ -910,17 +941,20 @@ def receive_profile_from_lan(
         req_body["expected_sha256"] = expected_sha256.lower()
     payload_bytes = json.dumps(req_body).encode("utf-8")
     try:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise socket.timeout("response deadline exceeded")
         req_p = urllib.request.Request(
             f"{base_url}/continue-lan/v2/profile",
             data=payload_bytes,
             method="POST",
             headers={"Content-Type": "application/json"},
         )
-        with opener.open(req_p, timeout=timeout) as resp:
-            p_data = json.loads(_read_limited(resp, MAX_RESPONSE_BYTES).decode("utf-8"))
+        with opener.open(req_p, timeout=remaining) as resp:
+            p_data = json.loads(_read_limited(resp, MAX_RESPONSE_BYTES, deadline).decode("utf-8"))
     except urllib.error.HTTPError as exc:
         try:
-            err_body = json.loads(exc.read(1024).decode("utf-8", errors="replace"))
+            err_body = json.loads(_read_limited(exc, 1024, deadline).decode("utf-8", errors="replace"))
             code = str(err_body.get("error") or "invalid_pin")
         except Exception:
             code = "invalid_pin" if exc.code == 403 else "unreachable"

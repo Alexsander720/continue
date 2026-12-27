@@ -74,12 +74,36 @@ function Protect-ContinueDiagnosticText {
         $out = [regex]::Replace($out, $entry.Pattern, $entry.Replacement, [Text.RegularExpressions.RegexOptions]::IgnoreCase)
     }
 
-    # Scrub UNC paths before generic drive paths
-    $out = [regex]::Replace($out, '\\\\[^\\/\s"''<>|]+\\[^\\/\s"''<>|]+(?:[^\s"''<>|,;)\]]|''(?=\S))*', '<UNC_PATH>')
-    # Scrub any remaining Windows drive-letter paths (handles Cyrillic and apostrophes like O'Connor)
-    $out = [regex]::Replace($out, '(?<![A-Za-z0-9_])[A-Za-z]:[\\/](?:[^\r\n\s"''<>|;,)\]]|''(?=\S))*', '<WIN_PATH>')
-    # Scrub POSIX non-standard home paths
-    $out = [regex]::Replace($out, '/home/(?!deck(?:/|\b)|steamuser(?:/|\b))[^/\s"''<>|]+(?:/[^\s"''<>|,;)\]]*)?', '/home/<USER>/')
+    # Consume complete quoted paths first, including punctuation in directory
+    # names. Keep their quotes so serialized JSON remains parseable.
+    $pathRoots = @(
+        @{ Pattern = '\\{2,4}[\p{L}\p{N}_.-]+[\\/]'; Value = '<UNC_PATH>' },
+        @{ Pattern = '[A-Za-z]:[\\/]'; Value = '<WIN_PATH>' },
+        @{ Pattern = '/home/(?!deck/|steamuser/|<)'; Value = '/home/<USER>/' },
+        @{ Pattern = '/(?:mnt|media|run/media)/(?!<)'; Value = '<MOUNT_PATH>' }
+    )
+    foreach ($root in $pathRoots) {
+        $out = [regex]::Replace($out, '(?<=")' + $root.Pattern + '[^"\r\n]*(?=")', $root.Value)
+        $out = [regex]::Replace($out, '(?<='')' + $root.Pattern + '(?:[^''\r\n]|''(?=[\p{L}\p{N}_]))*(?='')', $root.Value)
+    }
+    # Spaces and internal apostrophes belong to paths. Stop at a quote, a
+    # structural delimiter, or the next diagnostic key, rather than at a space.
+    $tail = '(?:(?!\s+[A-Za-z_][A-Za-z0-9_-]*\s*[:=])[^\r\n"''<>|,;)\]}]|''(?=[\p{L}\p{N}_]))*'
+    $out = [regex]::Replace($out, '(?<![A-Za-z0-9_:>\\])\\{2,4}[\p{L}\p{N}_.-]+[\\/]' + $tail, '<UNC_PATH>')
+    $out = [regex]::Replace($out, '(?<![A-Za-z0-9_])[A-Za-z]:[\\/]' + $tail, '<WIN_PATH>')
+    $out = [regex]::Replace($out, '/home/(?!deck/|steamuser/|<)' + $tail, '/home/<USER>/')
+    $out = [regex]::Replace($out, '/(?:mnt|media|run/media)/(?!<)' + $tail, '<MOUNT_PATH>')
+    # Match identifiers only with game/save context. Hex digests and UUIDs are
+    # not normalized Tekken IDs; an explicit ID field is stronger evidence.
+    $formattedId = '(?<![A-Za-z0-9-])[A-Za-z0-9]{4}(?:-[A-Za-z0-9]{4}){2}(?![A-Za-z0-9-])'
+    $normalId = '(?<![A-Za-z0-9-])(?![A-Fa-f0-9]{12}\b)(?=[A-Za-z0-9]{0,11}[0-9]|(?-i:[A-Z]{12})\b)[A-Za-z0-9]{12}(?![A-Za-z0-9-])'
+    $out = [regex]::Replace($out, '(?im)^.*\b(?:tekken(?:[_ -]?id)?|save)\b.*$', {
+        param($line)
+        $value = [regex]::Replace($line.Value, $formattedId, '<TEKKEN_ID>')
+        if ($line.Value -match '(?i)\btekken(?:[_ -]?id)?\b') { $value = [regex]::Replace($value, $normalId, '<TEKKEN_ID>') }
+        return $value
+    })
+    $out = [regex]::Replace($out, '(?i)(\btekken[_ -]?id\b["'']?\s*[:=]\s*["'']?)[A-Za-z0-9]{12}\b', '$1<TEKKEN_ID>')
     # Scrub SteamID64 and relative Steam userdata account IDs
     $out = [regex]::Replace($out, '\b7656119\d{10}\b', '<STEAM_ID>')
     $out = [regex]::Replace($out, '(?i)\buserdata([\\/])\d{6,10}\b', 'userdata$1<STEAM_ACCOUNT>')
@@ -90,7 +114,7 @@ function Protect-ContinueDiagnosticText {
     # Consume complete HTTP credentials before generic key/value redaction.
     $out = [regex]::Replace($out, '(?i)(\b(?:Bearer|Basic)\s+)[A-Za-z0-9._~+/=-]+', '$1<REDACTED>')
     # Keep quoted values quoted so a diagnostic JSON document remains valid.
-    $out = [regex]::Replace($out, '\b(?:gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{20,}|\d{8,10}:[A-Za-z0-9_-]{30,})\b', '<REDACTED_TOKEN>')
+    $out = [regex]::Replace($out, '\b(?:github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{20,}|\d{8,10}:[A-Za-z0-9_-]{30,})\b', '<REDACTED_TOKEN>')
     $secretKey = '(?i)(\b(?:token|nonce|api[_-]?key|secret|password|authorization)\b"?\s*[:=]\s*)'
     $out = [regex]::Replace($out, $secretKey + '"[^"\r\n]*"', '$1"<REDACTED>"')
     $out = [regex]::Replace($out, $secretKey + '''[^''\r\n]*''', '$1''<REDACTED>''')
@@ -104,11 +128,21 @@ function Protect-ContinueDiagnosticText {
 function Test-ContinueRedactionClean([string]$Text, $ContextSecrets) {
     $issues = New-Object System.Collections.Generic.List[string]
     if ([regex]::IsMatch($Text, '(?<![A-Za-z0-9_])[A-Za-z]:[\\/]')) { $issues.Add('drive-path') }
+    if ([regex]::IsMatch($Text, '(?<![A-Za-z0-9_:>\\])\\{2,4}[\p{L}\p{N}_.-]+[\\/]')) { $issues.Add('unc-path') }
+    if ([regex]::IsMatch($Text, '/home/(?!deck/|steamuser/|<)[^/\r\n"<>]+/')) { $issues.Add('home-path') }
+    if ([regex]::IsMatch($Text, '/(?:mnt|media|run/media)/(?!<)[^\s"<>]+')) { $issues.Add('mount-path') }
+    if ([regex]::IsMatch($Text, '<(?:WIN_PATH|UNC_PATH)>[^\\/\r\n"<>]*[\p{L}\p{N}_][\\/]') -or
+        [regex]::IsMatch($Text, '/home/<USER>/[^\r\n"<>]*[^\s/][^\r\n"<>]*/')) { $issues.Add('path-tail') }
+    $formattedId = '(?<![A-Za-z0-9-])[A-Za-z0-9]{4}(?:-[A-Za-z0-9]{4}){2}(?![A-Za-z0-9-])'
+    $normalId = '(?<![A-Za-z0-9-])(?![A-Fa-f0-9]{12}\b)(?=[A-Za-z0-9]{0,11}[0-9]|(?-i:[A-Z]{12})\b)[A-Za-z0-9]{12}(?![A-Za-z0-9-])'
+    if ([regex]::IsMatch($Text, '(?im)^(?=[^\r\n]*\b(?:tekken(?:[_ -]?id)?|save)\b)[^\r\n]*' + $formattedId) -or
+        [regex]::IsMatch($Text, '(?im)^(?=[^\r\n]*\btekken(?:[_ -]?id)?\b)[^\r\n]*' + $normalId) -or
+        [regex]::IsMatch($Text, '(?i)\btekken[_ -]?id\b["'']?\s*[:=]\s*["'']?[A-Za-z0-9]{12}\b')) { $issues.Add('tekken-id') }
     if ([regex]::IsMatch($Text, '\b7656119\d{10}\b')) { $issues.Add('steam-id') }
     if ([regex]::IsMatch($Text, '(?i)\buserdata[\\/]\d{6,10}\b')) { $issues.Add('steam-account') }
     if ([regex]::IsMatch($Text, '\b(?:192\.168|10\.|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b')) { $issues.Add('lan-ip') }
     if ([regex]::IsMatch($Text, '\b[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}\b')) { $issues.Add('mac-address') }
-    if ([regex]::IsMatch($Text, '\b(?:gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{20,}|\d{8,10}:[A-Za-z0-9_-]{30,})\b')) { $issues.Add('token') }
+    if ([regex]::IsMatch($Text, '\b(?:github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{20,}|\d{8,10}:[A-Za-z0-9_-]{30,})\b')) { $issues.Add('token') }
     if ([regex]::IsMatch($Text, '(?i)\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+')) { $issues.Add('authorization') }
     if ([regex]::IsMatch($Text, '(?i)\bauthorization\b"?\s*[:=]\s*<REDACTED>\s+[A-Za-z0-9._~+/=-]+')) { $issues.Add('authorization-tail') }
     if ([regex]::IsMatch($Text, '\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b')) { $issues.Add('email') }

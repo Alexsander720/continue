@@ -203,6 +203,39 @@ class MockOpener:
         return self._fn(req, timeout=timeout, **kwargs)
 
 
+@pytest.mark.parametrize("failure", [ValueError("oversize"), TimeoutError("timeout"), OSError("read failed"), None])
+def test_sgdb_api_response_always_closed(test_env, monkeypatch, failure):
+    from unittest import mock
+    response = MockResponse(b'{"data":[]}', url="https://www.steamgriddb.com/api/v2/games/10")
+    response.close = mock.Mock()
+    monkeypatch.setattr(pc_mod, "_build_api_opener", lambda: MockOpener(lambda *a, **k: response))
+    backend = test_env["backend"]
+    if failure is not None:
+        monkeypatch.setattr(backend, "_read_deadline", mock.Mock(side_effect=failure))
+        with pytest.raises(RuntimeError):
+            backend._sgdb_api_get("/games/10", "fixture_key")
+    else:
+        assert backend._sgdb_api_get("/games/10", "fixture_key") == {"data": []}
+    response.close.assert_called_once()
+
+
+@pytest.mark.parametrize("close_error", [False, True])
+def test_sgdb_http_error_body_is_closed(test_env, monkeypatch, close_error):
+    import io
+    from unittest import mock
+    body = io.BytesIO(b"error body")
+    error = urllib.error.HTTPError("https://www.steamgriddb.com/api/v2/games/10", 403, "denied", {}, body)
+    def close():
+        body.close()
+        if close_error:
+            raise OSError("injected close failure")
+    monkeypatch.setattr(error, "close", close)
+    monkeypatch.setattr(pc_mod, "_build_api_opener", lambda: MockOpener(mock.Mock(side_effect=error)))
+    with pytest.raises(pc_mod.SgdbHttpError):
+        test_env["backend"]._sgdb_api_get("/games/10", "fixture_key")
+    assert body.closed
+
+
 def patch_network(monkeypatch, fn):
     """Patch both urlopen and build_opener so guarded openers use fixtures."""
     monkeypatch.setattr(urllib.request, "urlopen", fn)

@@ -373,3 +373,70 @@ def test_authorization_redaction_preserves_json_and_leak_check():
     assert 'authorization' in data['residual']
     assert 'authorization-tail' in data['tail']
     assert data['leaks'] == []
+
+
+def test_fallback_paths_fine_grained_tokens_and_tekken_ids():
+    import base64
+    person = "\u0422\u0435\u0441\u0442\u043e\u0432\u0438\u0439 \u0413\u0440\u0430\u0432\u0435\u0446\u044c"
+    win = "R:" + "\\Private Vault\\" + person + "\\O'Example\\save.dat"
+    unc = "\\" * 2 + "ExampleHost\\Private Share\\" + person + "\\save.dat"
+    home = "/" + "home/" + person + "/save.dat"
+    formatted = "-".join(("ABCD", "1234", "EFGH"))
+    normalized = formatted.replace("-", "")
+    token = "github_" + "pat_" + "D" * 70
+    paths = [win, unc, home, "/" + "home/deck-private/save.dat", "/" + "home/steamuser person/save.dat"] + ["/" + root + "/private-volume/" + person + "/save.dat"
+                               for root in ("mnt", "media", "run/media")]
+    cases = [{"raw": 'path="' + value + '" status=ok', "secret": value, "json": False} for value in paths]
+    cases += [{"raw": "path='" + value + "' status=ok", "secret": value, "json": False} for value in paths]
+    cases += [{"raw": json.dumps({"path": value, "status": "ok"}), "secret": value, "json": True} for value in paths]
+    cases += [{"raw": value, "secret": value, "json": False} for value in paths]
+    for value in paths:
+        punctuated = value.replace("save.dat", "Vault (old); archive, copy/save.dat")
+        cases.append({"raw": json.dumps({"path": punctuated, "status": "ok"}),
+                      "secret": punctuated, "json": True})
+    cases += [{"raw": raw, "secret": secret, "json": False} for raw, secret in [
+        ("Auth " + token, token), ("save ID " + formatted, formatted),
+        ("TEKKEN player " + normalized, normalized), ("Tekken ID=" + formatted, formatted),
+        ('{"tekken_id":"' + normalized + '"}', normalized),
+        ('{"tekken_id":"' + "abcdef012345" + '"}', "abcdef012345"),
+        ("{'tekken_id': '" + "abcdef012345" + "'}", "abcdef012345"),
+        ("Tekken player " + "GHIJKL" + "MNOPQR", "GHIJKL" + "MNOPQR"),
+    ]]
+    harmless = ["Tekken commit abcdef012345", "Tekken commit " + "a" * 40,
+                "Tekken UUID 12345678-1234-1234-1234-123456789abc",
+                "schema=1 healthy=true protocol=continue-lan-v2",
+                "Tekken connection ready", "build " + formatted, "/home/deck/public-example", "/home/steamuser/public-example"]
+    blob = base64.b64encode(json.dumps({"cases": cases, "harmless": harmless}).encode()).decode()
+    quoted = str(SCRIPT).replace("'", "''")
+    code = (
+        "$t=$null; $e=$null; "
+        f"$ast=[System.Management.Automation.Language.Parser]::ParseFile('{quoted}',[ref]$t,[ref]$e); "
+        "$ast.FindAll({param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and "
+        "$n.Name -in @('Protect-ContinueDiagnosticText','Test-ContinueRedactionClean')},$true) | "
+        "ForEach-Object { Invoke-Expression $_.Extent.Text }; "
+        f"$data=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{blob}')) | ConvertFrom-Json; "
+        "$rows=@(foreach($c in $data.cases) { $clean=Protect-ContinueDiagnosticText $c.raw; "
+        "[pscustomobject]@{clean=$clean; rawLeaks=(Test-ContinueRedactionClean $c.raw $null); "
+        "leaks=(Test-ContinueRedactionClean $clean $null)} }); "
+        "$safe=@(foreach($v in $data.harmless) { [pscustomobject]@{clean=(Protect-ContinueDiagnosticText $v); "
+        "leaks=(Test-ContinueRedactionClean $v $null)} }); "
+        "$tail=Test-ContinueRedactionClean '<WIN_PATH> Vault\\Private Person\\save.dat' $null; "
+        "[pscustomobject]@{rows=$rows; safe=$safe; tail=$tail} | ConvertTo-Json -Depth 8 -Compress"
+    )
+    result = _run_ps(["-Command", code])
+    assert result.returncode == 0, result.stderr
+    data = json.loads(result.stdout)
+    for case, row in zip(cases, data["rows"]):
+        assert case["secret"] not in row["clean"], row
+        assert person not in row["clean"], row
+        assert "O'Example" not in row["clean"], row
+        assert row["rawLeaks"], case
+        assert row["leaks"] == [], row
+        if "status" in case["raw"]:
+            assert "ok" in row["clean"], row
+        if case["json"]:
+            assert json.loads(row["clean"])["status"] == "ok"
+    for raw, row in zip(harmless, data["safe"]):
+        assert row["clean"] == raw, row
+        assert row["leaks"] == [], row
+    assert "path-tail" in data["tail"]
