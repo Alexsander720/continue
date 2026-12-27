@@ -21,9 +21,50 @@ from reader_sandbox import validate_card
 MAX_SPEC = 64 * 1024
 MAX_SAVE = 16 * 1024 * 1024
 MAX_REGEX_TEXT = 256 * 1024
+MAX_JSON_NODES = 65536
+MAX_JSON_DEPTH = 64
+MAX_REGEX_STEPS = 1_000_000
 TREES = ('json', 'gvas', 'msgpack')
 LANGS = {'en', 'ru', 'uk', 'de', 'es', 'pt-br', 'zh-cn'}
 ROOTS = {'documents', 'appdata', 'localappdata', 'locallow', 'saved_games', 'linux_data', 'linux_config', 'proton', 'remote'}
+
+
+class _WorkLimit(ValueError):
+    """The entire observation must stop, including its remaining facts and candidate files."""
+
+
+def _json_loads(text):
+    # Constant-space preflight before json.loads builds a tree. Keys count too;
+    # escaped quotes and brackets inside strings never change the nesting depth.
+    depth = nodes = 0
+    quoted = escaped = atom = False
+    for char in text:
+        if quoted:
+            if escaped:
+                escaped = False
+            elif char == '\\':
+                escaped = True
+            elif char == '"':
+                quoted = False
+            continue
+        if char == '"':
+            quoted, atom = True, False
+            nodes += 1
+        elif char in '[{':
+            depth += 1
+            nodes += 1
+            atom = False
+        elif char in ']}':
+            depth -= 1
+            atom = False
+        elif char in ' \r\n\t,:':
+            atom = False
+        elif not atom:
+            nodes += 1
+            atom = True
+        if nodes > MAX_JSON_NODES or depth > MAX_JSON_DEPTH:
+            raise _WorkLimit('JSON node/depth limit')
+    return json.loads(text)
 
 
 def app_id(value):
@@ -220,19 +261,15 @@ def _roots(appid, kind):
     if kind == 'proton':
         return [p / 'steamapps/compatdata' / appid / 'pfx/drive_c/users/steamuser'
                 for p in _libraries()]
-    result, others = [], _common.other_accounts()
+    import steam_account
+    result = []
     for steam in _common.steam_roots()[:64]:
         users = steam / 'userdata'
         try:
             if not _unlinked(users):
                 continue
-            # Bounded discovery, numeric account directories only; no recursive glob.
-            with os.scandir(users) as entries:
-                for index, entry in enumerate(entries):
-                    if index >= 1024:
-                        break
-                    if re.fullmatch(r'[0-9]{1,20}', entry.name) and entry.name not in others:
-                        result.append(users / entry.name / appid / 'remote')
+            for user in steam_account.uid_dirs(users):
+                result.append(user / appid / 'remote')
         except OSError:
             continue
     return result
@@ -456,18 +493,26 @@ def _regex_graph(pattern):
     return edges, current
 
 
-def _regex(pattern, text):
+def _regex(pattern, text, budget=None):
+    if budget is None:
+        budget = [MAX_REGEX_STEPS]
     edges, end = _regex_graph(pattern)
     # Ordered Thompson threads retain greedy capture priority when two paths
     # reach the same state. Deduplicating by start offset loses that priority.
     active = []
     best = None
     for pos in range(len(text) + 1):
+        budget[0] -= 1
+        if budget[0] < 0:
+            raise _WorkLimit('regex work limit')
         if best is None:
             active.append((0, (pos, None, None)))
         queue = [('state', state, value) for state, value in reversed(active)]
         seen, following = set(), []
         while queue:
+            budget[0] -= 1
+            if budget[0] < 0:
+                raise _WorkLimit('regex work limit')
             action, target, value = queue.pop()
             begin, left, right = value
             if action == 'state':
@@ -495,10 +540,7 @@ def _regex(pattern, text):
 
 def _xml(data):
     # Expat is independent of ElementTree on Decky's reduced Python runtime.
-    try:
-        import pyexpat as expat
-    except ImportError:
-        from xml.parsers import expat
+    import pyexpat as expat
 
     def _run_parse(payload):
         parser = expat.ParserCreate()
@@ -593,18 +635,22 @@ def _decode_json_bytes(content):
         try:
             dec = base64.b64decode(stripped, validate=True)
             if dec.lstrip().startswith((b'{', b'[')):
-                return json.loads(_decode_text(dec))
+                return _json_loads(_decode_text(dec))
+        except _WorkLimit:
+            raise
         except (ValueError, UnicodeDecodeError):
             pass
     try:
-        return json.loads(_decode_text(content))
+        return _json_loads(_decode_text(content))
+    except _WorkLimit:
+        raise
     except (ValueError, UnicodeDecodeError):
         if 16 <= len(content) <= 4 * 1024 * 1024:
             idx = content[:128].find(b'{')
             if idx > 0:
                 tail = content[idx:].rstrip(b'\x00 \t\r\n')
                 if tail.endswith(b'}'):
-                    return json.loads(tail.decode('utf-8', 'strict'))
+                    return _json_loads(tail.decode('utf-8', 'strict'))
         raise
 
 
@@ -732,7 +778,9 @@ def _count(node, rule):
     return total
 
 
-def _card(spec, content, source, observed):
+def _card(spec, content, source, observed, budget=None):
+    if budget is None:
+        budget = [MAX_REGEX_STEPS]
     fmt = spec['format']
     was_compressed = content.startswith(b'\x1f\x8b') or (
         len(content) >= 6 and content[0] == 0x78 and content[1] in (0x01, 0x5E, 0x9C, 0xDA)
@@ -783,7 +831,7 @@ def _card(spec, content, source, observed):
         path = field.get('path', '')
         try:
             if fmt == 'regex':
-                raw = _regex(field['pattern'], text)
+                raw = _regex(field['pattern'], text, budget)
             elif fmt == 'ini':
                 section, key = path.split('.')
                 raw = parsed.get(section, key, fallback=None)
@@ -805,6 +853,8 @@ def _card(spec, content, source, observed):
                 raw = parsed if path == '$' else _walk(parsed, path.split('.'))
                 if 'count' in field:
                     raw = _count(raw, field['count'])
+        except _WorkLimit:
+            raise
         except (KeyError, IndexError, TypeError, ValueError):
             return None
         if raw is None or type(raw) not in (str, int, float, bool):
@@ -912,7 +962,7 @@ def _definition(appid, data_dir):
     """(definition, where it came from). The player's own file wins, even over a newer one from the shared list."""
     try:
         content, _ = _read_file(Path(data_dir) / 'community_readers' / (appid + '.json'), MAX_SPEC)
-        return json.loads(content.decode('utf-8-sig')), 'file'
+        return _json_loads(content.decode('utf-8-sig')), 'file'
     except FileNotFoundError:
         import community_catalog
         return community_catalog.entry(appid, data_dir), 'list'
@@ -942,14 +992,17 @@ def read(appid, data_dir):
         acct_wc = bool(spec.get('account_dir_wildcard'))
         slot_pat = spec.get('slot_pattern')
         limit = MAX_REGEX_TEXT if spec['format'] == 'regex' else MAX_SAVE
+        budget = [MAX_REGEX_STEPS]
         for root in _roots(appid, spec['root']):
             for target_path in _expand_account_dirs(root, parts, acct_wc):
                 for path in _expand_slot_files(target_path, slot_pat):
                     try:
                         content, observed = _read_file(path, limit)
-                        result = _card(spec, content, path, observed)
+                        result = _card(spec, content, path, observed, budget)
                         if result:
                             return result
+                    except _WorkLimit:
+                        return None
                     except (OSError, ValueError, TypeError, zlib.error, RecursionError, configparser.Error):
                         continue
     except (OSError, ValueError, TypeError, zlib.error, RecursionError, configparser.Error, re.error):

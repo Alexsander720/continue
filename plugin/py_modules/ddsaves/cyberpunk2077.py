@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 
 from ddsaves._card import Facts
-from ddsaves._common import empty, finish, is_unsafe_path, newest, num, proton_user, select, table
+from ddsaves._common import current_places, empty, finish, is_unsafe_path, newest, num, proton_user, select, table
 from ddsaves._engines import bounded_read_bytes, parse_json_safe, SaveFormatError
 
 APPID = 1091500
@@ -22,7 +22,7 @@ NUMBERS = {"level": "level", "street_cred": "streetCred", "play_seconds": "playT
 
 
 def _folders():
-    if os.environ.get("USERPROFILE"):
+    if current_places() is None and os.environ.get("USERPROFILE"):
         yield Path(os.environ["USERPROFILE"]) / SUB
     yield from (user / SUB for user in proton_user(APPID))
 

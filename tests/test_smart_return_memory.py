@@ -10,6 +10,51 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+
+def test_security_run_identity_checked_with_close_clocks_and_baseline_reset(tmp_path, monkeypatch):
+    import session_delta as sd
+    monkeypatch.setenv('CONTINUE_LANG', 'en')
+    assert not sd._same_playthrough({'slot': 'run_a', 'save_seconds': 1000}, {'slot': 'run_b', 'save_seconds': 1010}, 10)
+    assert not sd._same_playthrough({}, {}, 10)
+    sd.observe_and_recap(tmp_path, 42, place='A', slot='run_a', save_seconds=1000, playtime_min=60, observed_at=1000)
+    assert not sd.observe_and_recap(tmp_path, 42, place='B', slot='run_b', save_seconds=1010, playtime_min=60, observed_at=1010)
+    recap = sd.observe_and_recap(tmp_path, 42, place='C', slot='run_b', save_seconds=1020, playtime_min=60, observed_at=1020)
+    assert 'B → C' in recap and 'A →' not in recap
+
+
+def test_security_rotating_autosaves_require_stable_run_identity(tmp_path):
+    import session_delta as sd
+    sd.observe_and_recap(tmp_path, 42, place='A', slot='auto1', run_id='profile_a', save_seconds=1000, observed_at=1000)
+    recap = sd.observe_and_recap(tmp_path, 42, place='B', slot='auto2', run_id='profile_a', save_seconds=1010, observed_at=1010)
+    assert 'A → B' in recap
+
+
+def test_security_unknown_or_changed_identity_cannot_reuse_place_recap(tmp_path):
+    import session_delta as sd
+    cases = [({'slot': 'a'}, {'slot': 'b'}), ({'slot': 'a'}, {}), ({}, {}),
+             ({'slot': 'a', 'run_id': 'run_a'}, {'slot': 'a', 'run_id': 'run_b'}),
+             ({'slot': 'a', 'run_id': 'run_a'}, {'slot': 'a'})]
+    for index, (old, new) in enumerate(cases):
+        root = tmp_path / str(index)
+        sd.observe_and_recap(root, 42, place='A', save_seconds=1000, observed_at=1000, **old)
+        recap = sd.observe_and_recap(root, 42, place='B', save_seconds=1010, observed_at=1000, **new)
+        assert '→' not in recap
+        recap = sd.observe_and_recap(root, 42, place='C', save_seconds=1020, observed_at=1010, **new)
+        if new.get('slot') or new.get('run_id'):
+            assert 'B → C' in recap
+        else:
+            assert '→' not in recap
+
+
+def test_security_unknown_run_keeps_player_metrics_but_never_place_transition(tmp_path, monkeypatch):
+    import session_delta as sd
+    monkeypatch.setenv('CONTINUE_LANG', 'en')
+    sd.observe_and_recap(tmp_path, 42, place='A', playtime_min=60, ach_unlocked=1, observed_at=1000, now=1000)
+    recap = sd.observe_and_recap(tmp_path, 42, place='B', playtime_min=70, ach_unlocked=2, observed_at=1010, now=1010)
+    assert '+10 min' in recap and '+1 achievement' in recap and '→' not in recap
+    again = sd.observe_and_recap(tmp_path, 42, place='C', playtime_min=70, ach_unlocked=2, observed_at=1020, now=1020)
+    assert again == recap
+
 ROOT = Path(__file__).resolve().parents[1]
 PY_MODS = ROOT / "plugin" / "py_modules"
 if str(PY_MODS) not in sys.path:
@@ -53,19 +98,19 @@ class SmartReturnMemoryTests(unittest.TestCase):
                 os.environ["CONTINUE_LANG"] = "en"
                 # Baseline observation -> empty recap
                 r1 = session_delta.observe_and_recap(
-                    root, 367520, place="Greenpath", playtime_min=120, ach_unlocked=5, observed_at=t0, now=t0
+                    root, 367520, place="Greenpath", slot="profile_a", playtime_min=120, ach_unlocked=5, observed_at=t0, now=t0
                 )
                 self.assertEqual(r1, "")
 
                 # Tiny <5m jitter without achievement or place change -> still empty
                 r2 = session_delta.observe_and_recap(
-                    root, 367520, place="Greenpath", playtime_min=122, ach_unlocked=5, observed_at=t0, now=t0 + 60
+                    root, 367520, place="Greenpath", slot="profile_a", playtime_min=122, ach_unlocked=5, observed_at=t0, now=t0 + 60
                 )
                 self.assertEqual(r2, "")
 
                 # Real session progress -> localized recap recorded and reused across views
                 r3 = session_delta.observe_and_recap(
-                    root, 367520, place="City of Tears", playtime_min=205, ach_unlocked=7, observed_at=t0 + 5000, now=t0 + 5100
+                    root, 367520, place="City of Tears", slot="profile_a", playtime_min=205, ach_unlocked=7, observed_at=t0 + 5000, now=t0 + 5100
                 )
                 self.assertIn("Last session:", r3)
                 self.assertIn("+1 h 25 min", r3)
@@ -76,7 +121,7 @@ class SmartReturnMemoryTests(unittest.TestCase):
                 for lang in ("en", "ru", "uk", "de", "es", "pt-br", "zh-cn"):
                     os.environ["CONTINUE_LANG"] = lang
                     recap = session_delta.observe_and_recap(
-                        root, 367520, place="City of Tears", playtime_min=205, ach_unlocked=7, observed_at=t0 + 5000, now=t0 + 5200
+                        root, 367520, place="City of Tears", slot="profile_a", playtime_min=205, ach_unlocked=7, observed_at=t0 + 5000, now=t0 + 5200
                     )
                     self.assertTrue(recap.strip(), f"Empty recap for {lang}")
                     self.assertIn("Greenpath → City of Tears", recap)
@@ -259,8 +304,8 @@ class SmartReturnMemoryTests(unittest.TestCase):
              mock.patch.dict(os.environ, {"CONTINUE_LANG": "ru"}):
             data = Path(td)
             # Build a 30-day cached delta with playtime, achievements, and place transition
-            sd.observe_and_recap(data, 367520, place="Greenpath", playtime_min=100, ach_unlocked=5, now=1_733_000_000.0)
-            full_recap = sd.observe_and_recap(data, 367520, place="City of Tears", playtime_min=180, ach_unlocked=8, now=1_733_003_600.0)
+            sd.observe_and_recap(data, 367520, place="Greenpath", slot="profile_a", playtime_min=100, ach_unlocked=5, now=1_733_000_000.0)
+            full_recap = sd.observe_and_recap(data, 367520, place="City of Tears", slot="profile_a", playtime_min=180, ach_unlocked=8, now=1_733_003_600.0)
             self.assertIn("Greenpath → City of Tears", full_recap)
             self.assertIn("+3 достижения", full_recap)
 

@@ -32,7 +32,7 @@ _MAX_PLACE_CHARS = 96
 _CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
 _PLAYER_KEY = re.compile(r"([0-9]{1,10})@([0-9a-f]{12})")
 _CLOCK_SLACK = 15 * 60   # Steam counts whole minutes and writes them late; games round their own clocks too
-_SAVE_KEYS = ("slot", "save_seconds", "save_min")
+_SAVE_KEYS = ("slot", "run_id", "save_seconds", "save_min")
 _LOCK = threading.Lock()
 
 
@@ -163,15 +163,25 @@ def _format_minutes_delta(mins: int) -> str:
     return t("minutes", m=mins)
 
 
+def _same_identity(prev: dict[str, Any], save: dict[str, Any]) -> bool:
+    """Rotating file names need an explicit stable run id; a clock alone proves no identity."""
+    old_run, new_run = prev.get("run_id"), save.get("run_id")
+    if old_run or new_run:
+        return bool(old_run and old_run == new_run)
+    return bool(prev.get("slot") and prev.get("slot") == save.get("slot"))
+
+
 def _same_playthrough(prev: dict[str, Any], save: dict[str, Any], elapsed: float) -> bool:
     """The save continues the one seen before: not another slot, a new game or an older save.
 
     The clock inside a save goes on with the game, so it can only have moved by the time played since: what Steam
     counted, or for a game that Steam does not count, `elapsed` seconds between the two saves. Without that clock only
     the very same file is a continuation."""
+    if not _same_identity(prev, save):
+        return False
     before, after = _safe_pos_int(prev.get("save_seconds")), save.get("save_seconds")
     if after is None or before is None:
-        return prev.get("slot", "") == save.get("slot", "")
+        return True
     then, counted = _safe_pos_int(prev.get("save_min")), save.get("save_min")
     limit = elapsed if counted is None or then is None else (counted - then) * 60
     return 0 <= after - before <= limit + _CLOCK_SLACK
@@ -213,12 +223,14 @@ def observe_and_recap(
     show_ach: bool = True,
     player: str = "",
     slot: str = "",
+    run_id: str = "",
     save_seconds: Optional[float] = None,
 ) -> str:
     """Update per-game snapshot when forward progress occurs and return localized recap string.
 
     `player`: steam_account.tag, empty on a device with one Steam account.
     `slot`, `save_seconds`: deck_saves._slot; they keep "where from → where to" within one playthrough.
+    `run_id`: optional verified profile/run identity, stable across rotating autosave files.
     Never raises; returns '' on first observation or when no visible delta exists.
     """
     try:
@@ -236,6 +248,8 @@ def observe_and_recap(
         cur_obs = raw_obs if raw_obs > 0 else 0.0
         seconds = _safe_float(save_seconds, -1.0)
         cur_save = {"slot": slot} if isinstance(slot, str) and slot else {}
+        if isinstance(run_id, str) and run_id:
+            cur_save["run_id"] = run_id
         if seconds >= 0:
             cur_save["save_seconds"] = int(seconds)
             if cur_pt is not None:
@@ -311,11 +325,14 @@ def observe_and_recap(
                 _save_store(root, store)
                 return format_recap(updated, show_place=show_place, show_ach=show_ach)
 
-            if cur_place and save_advanced and not same and (cur_pt is None or prev_pt is None):
-                # Another slot or a new game, and no hours in Steam that would tell a session: start from here.
+            if cur_place and (save_advanced or cur_obs == prev_obs) and not same and (
+                    not _same_identity(prev, cur_save) or cur_pt is None or prev_pt is None):
+                # Another identity starts here. A known run with lagging Steam hours waits for those hours instead.
+                # Steam hours and achievements belong to the player, even when the save's run is unknown.
+                first.update({key: prev[key] for key in ("delta_playtime_min", "delta_ach", "delta_ts") if key in prev})
                 store[aid] = first
                 _save_store(root, store)
-                return ""
+                return format_recap(first, show_place=show_place, show_ach=show_ach)
 
             # First time filling a previously missing baseline metric, or refreshing display place on UI language change,
             # without fabricating a session delta.
@@ -347,7 +364,7 @@ def observe_and_recap(
             delta_ts = _safe_float(prev.get("delta_ts"), 0.0)
             if delta_ts > 0 and (ts_now - delta_ts) <= 30 * 86400:
                 # An older save or another slot is on the card now: where that session led is not where you are.
-                here = not cur_place or cur_place == _clean_place(prev.get("place"))
+                here = not cur_place or (same and cur_place == _clean_place(prev.get("place")))
                 return format_recap(prev, show_place=show_place and here, show_ach=show_ach)
             return ""
     except Exception:

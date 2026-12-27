@@ -172,7 +172,7 @@ def _linked_path(path) -> bool:
 
 
 def is_unsafe_path(path) -> bool:
-    """Reject NUL bytes, parent traversal ('..'), access-denied ancestors, and symlink/name-surrogate links."""
+    """Reject unrelated copies, NUL/traversal, denied ancestors and name-surrogate links."""
     if _has_nul(path):
         return True
     try:
@@ -180,6 +180,8 @@ def is_unsafe_path(path) -> bool:
     except (TypeError, ValueError):
         return True
     if ".." in raw.parts:
+        return True
+    if not _in_own_places(raw):
         return True
     return _linked_path(raw)
 
@@ -190,10 +192,18 @@ def read_prefix(path, size: int) -> bytes:
         raise OSError("linked or nonregular save path")
     if isinstance(size, bool) or not isinstance(size, int) or not 0 <= size <= MAX_SAVE_BYTES:
         raise ValueError("save exceeds size bound")
-    if p.stat().st_size > MAX_SAVE_BYTES:
-        raise ValueError("save exceeds size bound")
-    with p.open("rb") as stream:
-        return stream.read(size)
+    from ddsaves._engines import _open_regular
+    with _open_regular(p) as fd:
+        if os.fstat(fd).st_size > MAX_SAVE_BYTES:
+            raise ValueError("save exceeds size bound")
+        chunks, total = [], 0
+        while total < size:
+            chunk = os.read(fd, min(size - total, 1024 * 1024))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            total += len(chunk)
+        return b"".join(chunks)
 
 
 def read_text(path, encoding: str = "utf-8", errors: str = "strict") -> str:
@@ -209,6 +219,8 @@ def newest(paths: Iterable[Path]) -> Optional[Path]:
     others = other_accounts()
     for p in paths:
         try:
+            if not _in_own_places(p):
+                continue
             abs_p = Path(os.path.abspath(p))
             if not others.isdisjoint(abs_p.parts):
                 continue
@@ -241,29 +253,8 @@ def read_bytes(path) -> bytes:
     p = Path(path)
     if _linked_path(p):
         raise OSError("read_bytes: links are refused")
-    size = p.stat().st_size
-    if size > MAX_SAVE_BYTES:
-        raise ValueError("read_bytes: save larger than 64 MiB")
-    with p.open("rb") as stream:
-        if size <= 1024 * 1024:
-            # Avoid allocating a 64 MiB BufferedReader buffer on small saves while still catching TOCTOU growth.
-            data = stream.read(size + 1)
-            if len(data) <= size:
-                return data
-            parts = [data]
-            total = len(data)
-        else:
-            parts = []
-            total = 0
-        while total <= MAX_SAVE_BYTES:
-            chunk = stream.read(min(1024 * 1024, MAX_SAVE_BYTES + 1 - total))
-            if not chunk:
-                break
-            parts.append(chunk)
-            total += len(chunk)
-    if total > MAX_SAVE_BYTES:
-        raise ValueError("read_bytes: save larger than 64 MiB")
-    return b"".join(parts)
+    from ddsaves._engines import bounded_read_bytes
+    return bounded_read_bytes(p, max_bytes=MAX_SAVE_BYTES)
 
 
 # What stands between thousands and before a fraction. The space never breaks the line.
@@ -612,13 +603,21 @@ def _own(kind: str) -> List[Path]:
     return [Path(p) for p in rows if isinstance(p, str)] if isinstance(rows, list) else []
 
 
+def _in_own_places(path) -> bool:
+    """An explicit copy context, including an empty one, never inherits native saves."""
+    if current_places() is None:
+        return True
+    target = Path(os.path.abspath(path))
+    return any(target.is_relative_to(Path(os.path.abspath(root))) for root in _own("users") + _own("folders"))
+
+
 def game_dirs(installdir: str) -> List[Path]:
     """Folders of an installed game (steamapps/common/<installdir>) in every library."""
     if not isinstance(installdir, str) or not installdir or installdir in (".", ".."):
         raise ValueError(f"game_dirs: invalid installdir {installdir!r}")
     if "\\" in installdir or Path(installdir).is_absolute() or PureWindowsPath(installdir).drive or ".." in installdir.split("/"):
         raise ValueError(f"game_dirs: invalid installdir {installdir!r}")
-    steam = [] if _own("users") else [lib / "steamapps/common" / installdir for lib in steam_libraries()]
+    steam = [] if current_places() is not None else [lib / "steamapps/common" / installdir for lib in steam_libraries()]
     return [d for d in _own("folders") + steam if d.is_dir()]
 
 
@@ -639,7 +638,7 @@ def own_saves(paths: Iterable[Path]) -> List[Path]:
 
     newest() does the same; a reader that picks the save by itself passes its list through this."""
     others = other_accounts()
-    return [p for p in paths if others.isdisjoint(Path(p).parts)]
+    return [p for p in paths if _in_own_places(p) and others.isdisjoint(Path(p).parts)]
 
 
 def steam_userdata(appid: int, sub: str = "") -> List[Path]:
@@ -661,10 +660,11 @@ def steam_userdata(appid: int, sub: str = "") -> List[Path]:
             raise ValueError(f"steam_userdata: invalid sub {sub!r}")
         safe_parts = parts
     out: List[Path] = []
-    if _own("users"):
+    if current_places() is not None:
         return out   # Steam Cloud belongs to the Steam copy
+    import steam_account
     for root in steam_roots():
-        for u in (root / "userdata").glob("*"):
+        for u in steam_account.uid_dirs(root / "userdata"):
             p = u / str(appid)
             for part in safe_parts:
                 p = p / part
@@ -677,7 +677,7 @@ def proton_user(appid: int) -> List[Path]:
     """The steamuser folders of the Proton prefix (Deck and Linux). A prefix lies in the library of its game, so a game on
     the microSD card has it there: every library is searched."""
     own = _own("users")
-    if own:
+    if current_places() is not None:
         return own
     h = deck_home()
     sub = f"steamapps/compatdata/{appid}/pfx/drive_c/users/steamuser"
@@ -692,6 +692,8 @@ _DOCS_CACHE: Optional[tuple] = None
 def documents_dirs() -> List[Path]:
     r"""The real Documents folder of Windows (User Shell Folders -> Personal in the registry). With OneDrive it is not
     %USERPROFILE%\Documents, and the saves are where the registry says."""
+    if current_places() is not None:
+        return [user / "Documents" for user in _own("users")]
     global _DOCS_CACHE
     env_key = (
         os.name,

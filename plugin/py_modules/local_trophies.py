@@ -31,7 +31,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any, Optional
-from xml.parsers import expat
+import pyexpat as expat
 
 from ddsaves._engines import bounded_read_bytes
 from non_steam_resolver import _is_unsafe_path, title_id_matches, title_match_rank
@@ -188,7 +188,7 @@ def _parse_ps_timestamp(raw: Any) -> int:
 
 
 def _parse_trophy_xml(data: bytes) -> tuple[str, list[dict[str, Any]]]:
-    """Parse RPCS3 TROPCONF.SFM or shadPS4 TROP.XML safely using stdlib xml.parsers.expat."""
+    """Parse RPCS3 TROPCONF.SFM or shadPS4 TROP.XML safely using stdlib pyexpat."""
     if not isinstance(data, (bytes, bytearray)) or not data or len(data) > _MAX_XML_BYTES:
         return "", []
     # Strip leading NUL/BOM padding if present

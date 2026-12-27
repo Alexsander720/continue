@@ -14,6 +14,43 @@ from ddsaves import _common
 from reader_sandbox import validate_card
 
 
+@pytest.mark.parametrize('content', [b'[' * 80 + b'0' + b']' * 80, b'[' + b'0,' * 100001 + b'0]'], ids=['deep', 'wide'])
+def test_security_json_node_and_depth_caps(content):
+    import community_readers as cr
+    with pytest.raises(ValueError):
+        cr._decode_json_bytes(content)
+    assert cr._decode_json_bytes(b'{"x":[1,2,{"text":"[escaped\\\" ]"}]}')['x'][1] == 2
+
+
+def test_security_aggregate_regex_budget(env, monkeypatch):
+    import community_readers as cr
+    # Every individual extractor fits; the whole card has a single shared work allowance.
+    monkeypatch.setattr(cr, 'MAX_REGEX_STEPS', 600, raising=False)
+    assert cr._regex('(a+)', 'a' * 50) == 'a' * 50
+    fixture(env, 'a' * 50, format='regex', place=None,
+            facts=[{'id': f'field{i}', 'label': 'Field', 'pattern': '(a+)'} for i in range(32)])
+    assert read(env) is None
+    fixture(env)
+    assert read(env)['place'] == 'Forest'  # work exhaustion does not poison the next observation
+
+
+def test_security_json_caps_cover_wrapped_inputs_and_boundaries(monkeypatch):
+    import base64
+    import community_readers as cr
+    monkeypatch.setattr(cr, 'MAX_JSON_NODES', 8)
+    monkeypatch.setattr(cr, 'MAX_JSON_DEPTH', 3)
+    valid = b'{"a":[["escaped\\\" [ ]"]]}'
+    assert cr._decode_json_bytes(valid)['a'][0][0] == 'escaped" [ ]'
+    assert cr._decode_json_bytes(b'"' + b'x' * 100000 + b'"') == 'x' * 100000
+    oversized = b'[' + b'0,' * 8 + b'0]'
+    wrapped = b'{"a":' + oversized + b'}'
+    for payload in (oversized, base64.b64encode(wrapped), b'HEAD' + wrapped):
+        with pytest.raises(ValueError, match='JSON node/depth limit'):
+            cr._decode_json_bytes(payload)
+    with pytest.raises(ValueError, match='JSON node/depth limit'):
+        cr._decode_json_bytes(b'[[[[0]]]]')
+
+
 @pytest.fixture
 def env(tmp_path, monkeypatch):
     home = tmp_path / 'home'

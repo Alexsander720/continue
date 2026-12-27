@@ -265,6 +265,32 @@ def apply_card_layout(card, appid, data_dir, settings=None):
             if not isinstance(original, dict):
                 continue
             fact = dict(original)
+            if not custom:
+                achievement = (fact.get("id") in {"achievements", "episode_left", "chapter_achievements"}
+                               or fact.get("section") == "achievements")
+                if achievement and (fact.get("hidden") or fact.get("secret")) and fact.get("unlocked") is not True:
+                    continue
+                groups = fact.get("groups")
+                if isinstance(groups, list):
+                    cleaned = []
+                    for group in groups:
+                        if not isinstance(group, dict):
+                            continue
+                        if group.get("kind") == "ach":
+                            if not layout["sections"]["achievements"]:
+                                continue
+                            group = dict(group)
+                            people = group.get("people")
+                            people = people if isinstance(people, list) else []
+                            group["people"] = [
+                                person for person in people if isinstance(person, dict) and not (
+                                    (person.get("hidden") or person.get("secret")) and person.get("unlocked") is not True)]
+                        cleaned.append(group)
+                    fact["groups"] = cleaned
+                    if not cleaned and any(isinstance(g, dict) and g.get("kind") == "ach" for g in groups):
+                        continue
+                if achievement and not layout["sections"]["achievements"]:
+                    continue
             ident = fact.get("id")
             if not isinstance(ident, str) or not _ID.fullmatch(ident):
                 seed = str(fact.get("key") or fact.get("icon") or fact.get("label") or "fact").split("?", 1)[0]

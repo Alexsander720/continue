@@ -583,11 +583,12 @@ def list_shortcuts(userdata_dirs: Optional[list[Path]] = None) -> list[dict[str,
     roots = list(userdata_dirs) if userdata_dirs is not None else _steam_userdata_dirs()
     out: list[dict[str, Any]] = []
     seen_appids: set[int] = set()
+    import steam_account
     for userdata in roots:
         if _is_unsafe_path(userdata) or not userdata.is_dir():
             continue
         try:
-            uid_entries = sorted(userdata.iterdir(), key=lambda p: p.name)
+            uid_entries = list(steam_account.uid_dirs(userdata))
         except OSError:
             continue
         for uid_dir in uid_entries:

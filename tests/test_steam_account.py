@@ -109,16 +109,59 @@ class SignedInTests(Device):
         with mock.patch.object(steam_account, "_running_account", lambda: 777):
             self.assertEqual(steam_account.signed_in(self.steam), ANN, "an account of another Steam folder")
 
-    def test_nobody_is_told_apart_without_the_list(self):
+    def test_unknown_identity_fails_closed_for_multiple_accounts(self):
         (self.steam / "config/loginusers.vdf").unlink()
         for account in (ANN, BOB):
             (self.steam / "userdata" / str(account)).mkdir()
         self.assertIsNone(steam_account.signed_in(self.steam))
-        self.assertEqual(steam_account.others([self.steam]), frozenset())
-        self.assertEqual(steam_account.tag([self.steam]), "")
+        self.assertEqual(steam_account.others([self.steam]), {str(a) for a in (ANN, BOB, FIRST + ANN, FIRST + BOB)})
+        self.assertEqual(steam_account.tag([self.steam]), "identity_unknown")
+        self.assertEqual(list(steam_local_facts._uid_dirs(self.steam / "userdata")), [])
+        self.assertEqual(_common.steam_userdata(GAME, "remote"), [])
+        self.assertEqual(community_readers._roots(str(GAME), "remote"), [])
+        self.assertEqual(session_delta.observe_and_recap(self.top, GAME, place="A", player=steam_account.tag([self.steam])), "")
+        self.assertFalse((self.top / "last_seen_cards.json").exists())
         for broken in (b"", b'"users"', b'"users" { "x" { "timestamp" "1" } }', b"\xff\x00{{{", b'"users" { "1" { "a'):
             (self.steam / "config/loginusers.vdf").write_bytes(broken)
             self.assertIsNone(steam_account.signed_in(self.steam), broken)
+
+    def test_single_account_without_identity_still_works(self):
+        (self.steam / "config/loginusers.vdf").unlink()
+        folder = self.steam / f"userdata/{ANN}"
+        folder.mkdir()
+        self.assertEqual(list(steam_local_facts._uid_dirs(folder.parent)), [folder])
+        self.assertEqual(steam_account.tag([self.steam]), "")
+
+    def test_shortcuts_are_filtered_before_dedup_and_prefix_lookup(self):
+        import non_steam_resolver
+        import shortcut_places
+        aid = 3000000001
+        for who in (ANN, BOB):
+            prefix = self.top / f"prefix_{who}"
+            (prefix / "drive_c/users/steamuser").mkdir(parents=True)
+            entries = {"0": {"appid": aid, "AppName": "Fixture", "Exe": "fixture.exe",
+                             "LaunchOptions": f'WINEPREFIX="{prefix}"'}}
+            if who == ANN:
+                entries["1"] = {"appid": aid + 1, "AppName": "Other only", "Exe": "other.exe"}
+            self.write(self.steam / f"userdata/{who}/config/shortcuts.vdf", bvdf({"shortcuts": entries}))
+        self.sign_in(BOB)
+        entries = non_steam_resolver.list_shortcuts([self.steam / "userdata"])
+        self.assertEqual([e["appid"] for e in entries], [aid])
+        self.assertIn(f"prefix_{BOB}", entries[0]["launch_options"])
+        places = shortcut_places.find(aid, [self.steam / "userdata"])
+        self.assertEqual(places["users"], [str(self.top / f"prefix_{BOB}/drive_c/users/steamuser")])
+
+    def test_explicit_empty_shortcut_prefix_keeps_its_isolation_context(self):
+        import non_steam_resolver
+        import shortcut_places
+        aid = 3000000001
+        own = self.top / "empty_prefix"
+        own.mkdir()
+        (self.steam / f"steamapps/compatdata/{aid}/pfx/drive_c/users/steamuser").mkdir(parents=True)
+        entry = {"appid": aid, "computed_appid": aid, "exe": "fixture.exe",
+                 "launch_options": f'WINEPREFIX="{own}"'}
+        with mock.patch.object(non_steam_resolver, "list_shortcuts", return_value=[entry]):
+            self.assertEqual(shortcut_places.find(aid), {"users": [], "folders": []})
 
     def test_the_others_are_known_from_the_list_and_from_their_folders(self):
         for name in ("0", "300003", "anonymous", str(ANN)):
@@ -339,9 +382,9 @@ class SlotTests(Device):
             playtime_min=minutes, observed_at=1000.0 + at * self.HOUR, now=1000.0 + at * self.HOUR, **more)
 
     def test_one_playthrough_in_a_file_per_save(self):
-        self.seen("Caves", 5, "a" * 12, 300)
-        self.assertIn("Caves → Harbour", self.seen("Harbour", 6, "b" * 12, 360, at=30))
-        self.assertIn("Harbour → Tower", self.seen("Tower", 6.9, "a" * 12, 410, at=60))
+        self.seen("Caves", 5, "a" * 12, 300, run_id="profile_a")
+        self.assertIn("Caves → Harbour", self.seen("Harbour", 6, "b" * 12, 360, at=30, run_id="profile_a"))
+        self.assertIn("Harbour → Tower", self.seen("Tower", 6.9, "a" * 12, 410, at=60, run_id="profile_a"))
 
     def test_another_slot_a_new_game_and_an_old_save(self):
         for hours in (0.1, 4.9, 9):   # a new game, an older save, somebody's longer playthrough
@@ -367,9 +410,9 @@ class SlotTests(Device):
         self.assertNotIn("→", recap)
 
     def test_steam_writes_the_hours_later_than_the_game_saves(self):
-        self.seen("Caves", 5, "a" * 12, 300)
-        self.assertEqual(self.seen("Harbour", 7, "b" * 12, 300, at=30), "")
-        self.assertIn("Caves → Harbour", self.seen("Harbour", 7, "b" * 12, 420, at=30))
+        self.seen("Caves", 5, "a" * 12, 300, run_id="profile_a")
+        self.assertEqual(self.seen("Harbour", 7, "b" * 12, 300, at=30, run_id="profile_a"), "")
+        self.assertIn("Caves → Harbour", self.seen("Harbour", 7, "b" * 12, 420, at=30, run_id="profile_a"))
 
     def test_the_line_goes_when_an_older_save_comes_back(self):
         self.seen("Caves", 5, minutes=300)
@@ -380,9 +423,9 @@ class SlotTests(Device):
         self.assertNotIn("→", recap)
 
     def test_an_unreadable_save_does_not_break_the_chain(self):
-        self.seen("Caves", 5, "a" * 12, 300)
+        self.seen("Caves", 5, "a" * 12, 300, run_id="profile_a")
         self.seen("", None, "", 360, at=30)
-        self.assertIn("Caves → Harbour", self.seen("Harbour", 6.5, "b" * 12, 400, at=31))
+        self.assertIn("Caves → Harbour", self.seen("Harbour", 6.5, "b" * 12, 400, at=31, run_id="profile_a"))
 
     def test_the_card_passes_what_identifies_the_save(self):
         path = self.top / "Save" / "slot1.dat"

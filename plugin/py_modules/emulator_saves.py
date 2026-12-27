@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from collections import deque
 import json
+from itertools import islice
 import os
 import re
 import struct
@@ -748,7 +749,7 @@ def _read_sfo_emulator(
         if _is_unsafe_path(root) or not root.is_dir():
             continue
         try:
-            entries = sorted(root.iterdir(), key=lambda p: p.name)[:_MAX_DIR_SCAN]
+            entries = sorted(islice(root.iterdir(), _MAX_DIR_SCAN), key=lambda p: p.name)
         except OSError:
             continue
         for entry in entries:
@@ -762,7 +763,7 @@ def _read_sfo_emulator(
                     sfo_candidates.append((direct, entry.name))
             if not sfo_candidates and emulator == "shadps4":
                 try:
-                    sub_entries = sorted(entry.iterdir(), key=lambda p: p.name)[:64]
+                    sub_entries = sorted(islice(entry.iterdir(), 64), key=lambda p: p.name)
                 except OSError:
                     sub_entries = []
                 for sub in sub_entries:
@@ -920,7 +921,7 @@ def _read_timestamp_emulator(
             if depth > 4:
                 continue
             try:
-                entries = sorted(cur.iterdir(), key=lambda p: p.name)[:_MAX_DIR_SCAN]
+                entries = sorted(islice(cur.iterdir(), _MAX_DIR_SCAN), key=lambda p: p.name)
             except OSError:
                 continue
             for entry in entries:
@@ -944,7 +945,7 @@ def _read_timestamp_emulator(
                             if sdepth > 3:
                                 continue
                             try:
-                                children = sorted(scur.iterdir(), key=lambda p: p.name)[:64]
+                                children = sorted(islice(scur.iterdir(), 64), key=lambda p: p.name)
                             except OSError:
                                 continue
                             for sub in children:

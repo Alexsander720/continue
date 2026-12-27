@@ -10,6 +10,7 @@ import json
 import os
 import re
 import sqlite3
+from itertools import islice
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, quote, unquote, urlsplit
@@ -150,7 +151,7 @@ def _player_folders(prefix: Optional[Path]) -> List[Path]:
         try:
             if _common.is_unsafe_path(users) or not users.is_dir():
                 continue
-            found = [p for p in sorted(users.iterdir())[:64]
+            found = [p for p in sorted(islice(users.iterdir(), 64))
                      if p.name.lower() not in _NOT_A_PLAYER and not _common.is_unsafe_path(p) and p.is_dir()]
         except OSError:
             continue
@@ -180,10 +181,12 @@ def find(appid: int, userdata_dirs: Optional[List[Path]] = None) -> Optional[Dic
             prefixes.append(prefix)
         else:
             folder = _exe_folder(exe, home)
-        prefixes += [_path(str(lib / "steamapps/compatdata" / str(appid)), home) for lib in _common.steam_libraries()]
+        explicit_prefix = any(p is not None for p in prefixes)
+        if not explicit_prefix:
+            prefixes += [_path(str(lib / "steamapps/compatdata" / str(appid)), home) for lib in _common.steam_libraries()]
         users = next((found for found in map(_player_folders, prefixes) if found), [])
         folders = [folder] if folder is not None and folder.is_dir() else []
-        if not users and not folders:
+        if not users and not folders and not explicit_prefix:
             return None
         return {"users": [str(p) for p in users], "folders": [str(p) for p in folders]}
     except (OSError, ValueError, KeyError, TypeError):

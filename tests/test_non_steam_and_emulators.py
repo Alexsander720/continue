@@ -14,6 +14,30 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import pytest
+
+
+@pytest.mark.parametrize('sfo', [False, True], ids=['timestamp', 'sfo'])
+@pytest.mark.parametrize('nested', [False, True], ids=['root', 'nested'])
+def test_security_directory_bound_is_applied_before_sorting(tmp_path, monkeypatch, sfo, nested):
+    import emulator_saves as emu
+    consumed = []
+    original = Path.iterdir
+    target = tmp_path / 'ABCD12345' if nested else tmp_path
+    target.mkdir(exist_ok=True)
+    cap = 64 if nested else emu._MAX_DIR_SCAN
+    def entries(path):
+        if path != target:
+            yield from original(path)
+            return
+        for i in range(cap + 100):
+            consumed.append(i)
+            yield path / f'absent_{i}'
+    monkeypatch.setattr(Path, 'iterdir', entries)
+    reader = emu._read_sfo_emulator if sfo else emu._read_timestamp_emulator
+    assert reader('shadps4' if sfo else 'pcsx2', [tmp_path], 'ABCD12345', 'Fixture') is None
+    assert len(consumed) == cap
+
 ROOT = Path(__file__).resolve().parents[1]
 PY_MODS = ROOT / "plugin" / "py_modules"
 if str(PY_MODS) not in sys.path:

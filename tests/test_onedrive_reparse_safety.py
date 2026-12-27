@@ -13,6 +13,65 @@ from pathlib import Path
 
 import pytest
 
+
+def test_security_common_read_rejects_parent_swap_before_open(tmp_path, monkeypatch):
+    from ddsaves import _common
+    source, private = tmp_path / 'source', tmp_path / 'private'
+    source.mkdir()
+    private.mkdir()
+    target = source / 'save.dat'
+    target.write_bytes(b'public fixture')
+    (private / target.name).write_bytes(b'private fixture')
+    original = _common._linked_path
+    swapped = False
+    def swap_after_check(path):
+        nonlocal swapped
+        result = original(path)
+        if Path(path) == target and not swapped:
+            swapped = True
+            source.rename(tmp_path / 'original')
+            if sys.platform == 'win32':
+                import subprocess
+                subprocess.run(['cmd', '/c', 'mklink', '/J', str(source), str(private)], check=True, capture_output=True)
+            else:
+                source.symlink_to(private, target_is_directory=True)
+        return result
+    monkeypatch.setattr(_common, '_linked_path', swap_after_check)
+    try:
+        with pytest.raises((OSError, ValueError)):
+            _common.read_bytes(target)
+        assert (private / target.name).read_bytes() == b'private fixture'
+        assert (tmp_path / 'original' / target.name).read_bytes() == b'public fixture'
+    finally:
+        if swapped:
+            source.rmdir() if sys.platform == 'win32' else source.unlink()
+
+
+def test_security_common_read_allows_cloud_placeholder_and_share_delete(tmp_path, monkeypatch):
+    import os
+    from ddsaves import _common
+    folder = tmp_path / 'cloud'
+    folder.mkdir()
+    path = folder / 'save.dat'
+    path.write_bytes(b'original')
+    original_lstat = Path.lstat
+    monkeypatch.setattr(Path, 'lstat', lambda p: _cloud_stat() if p == folder else original_lstat(p))
+    assert _common.read_bytes(path) == b'original'
+    assert _common.read_prefix(path, 4) == b'orig'
+    original_read = os.read
+    replaced = False
+    def replace_while_open(fd, size):
+        nonlocal replaced
+        if not replaced:
+            replaced = True
+            path.replace(folder / 'previous.dat')
+            path.write_bytes(b'replacement')
+        return original_read(fd, size)
+    monkeypatch.setattr(os, 'read', replace_while_open)
+    assert _common.read_bytes(path) == b'original'
+    assert path.read_bytes() == b'replacement'
+    assert (folder / 'previous.dat').read_bytes() == b'original'
+
 ROOT = Path(__file__).resolve().parents[1]
 PY_MODULES = ROOT / "plugin" / "py_modules"
 PC_DIR = ROOT / "pc"

@@ -71,7 +71,12 @@ def signed_in(steam_root: Path) -> Optional[int]:
     running = _running_account()
     if running and (running in logins or (steam_root / "userdata" / str(running)).is_dir()):
         return running
-    return max(logins, key=lambda account: logins[account]) if logins else None
+    if logins:
+        best = max(logins.values())
+        candidates = [account for account, score in logins.items() if score == best]
+        if len(candidates) == 1:
+            return candidates[0]
+    return None
 
 
 def _known(steam_root: Path) -> Set[int]:
@@ -83,17 +88,37 @@ def _known(steam_root: Path) -> Set[int]:
     return {account for account in known if 0 < account < 2 ** 32}
 
 
+def uid_dirs(userdata: Path):
+    """Only the active player's directory; a sole local account is a safe fallback."""
+    userdata = Path(userdata)
+    account = signed_in(userdata.parent)
+    if account is None:
+        known = _known(userdata.parent)
+        if len(known) != 1:
+            return
+        account = next(iter(known))
+    folder = userdata / str(account)
+    try:
+        from ddsaves._common import is_unsafe_path
+        if not is_unsafe_path(folder) and folder.is_dir():
+            yield folder
+    except OSError:
+        return
+
+
 def others(steam_roots: Iterable[Path]) -> FrozenSet[str]:
     """Names of the folders that belong to the other accounts of this device, in both spellings games use.
 
-    Empty when Steam does not say who is signed in: then nobody can be told apart."""
+    With ambiguous identity on a shared device every known account is excluded."""
     mine: Set[int] = set()
     known: Set[int] = set()
     for root in steam_roots:
+        known |= _known(Path(root))
         account = signed_in(root)
         if account is not None:
             mine.add(account)
-            known |= _known(Path(root))
+    if not mine and len(known) == 1:
+        return frozenset()
     return frozenset(name for account in known - mine
                      for name in (str(account), str(account + _FIRST_STEAMID64)))
 
@@ -105,10 +130,12 @@ def tag(steam_roots: Iterable[Path]) -> str:
     mine: Optional[int] = None
     known: Set[int] = set()
     for root in steam_roots:
+        known |= _known(Path(root))
         account = signed_in(root)
         if account is not None:
             mine = account if mine is None else mine
-            known |= _known(Path(root))
-    if mine is None or len(known) < 2:
+    if mine is None and len(known) > 1:
+        return "identity_unknown"   # session_delta rejects this, so no shared baseline can be read or written
+    if len(known) < 2:
         return ""
     return hashlib.sha256(f"continue:{mine}".encode()).hexdigest()[:12]

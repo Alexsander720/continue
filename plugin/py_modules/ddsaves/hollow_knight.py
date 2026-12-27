@@ -116,7 +116,7 @@ def _card(player, path):
         if shown:
             facts.sfact(field, icon, label, text)
     if not godseeker:
-        done = round(_number(player, "completionPercentage"), 1)
+        done = _number(player, "completionPercentage")
         masks, vessels = _count(player, "maxHealthBase", total["masks"]), _count(player, "MPReserveMax", 33 * total["soul_vessels"]) // 33
         nail, geo = select(names["nails"][_count(player, "nailSmithUpgrades", total["nail"])]), _count(player, "geo")
         show("completion", "pie", None, done, percent(done), done > 0)

@@ -41,6 +41,54 @@ from ddsaves import (
     stardew_valley,
 )
 import crash_saves
+
+
+def test_security_empty_own_prefix_never_uses_native_saves(tmp_path, monkeypatch):
+    from ddsaves import _common
+    native, own = tmp_path / 'native', tmp_path / 'own'
+    native.mkdir()
+    own.mkdir()
+    monkeypatch.setenv('USERPROFILE', str(native))
+    monkeypatch.setattr(_common, 'steam_roots', lambda: [])
+    sub = cyberpunk2077.SUB / 'AutoSave-1' / cyberpunk2077.NAME
+    path = native / sub
+    path.parent.mkdir(parents=True)
+    path.write_text('{"level":34}', encoding='utf-8')
+    assert cyberpunk2077.find() == path
+    for places in ({'users': [str(own)], 'folders': []}, {'users': [], 'folders': []}):
+        with _common.own_places(places):
+            assert cyberpunk2077.find() is None
+            assert _common.newest([path]) is None
+            assert _common.own_saves([path]) == []
+            assert _common.steam_userdata(1091500) == []
+            assert _common.proton_user(1091500) == [Path(p) for p in places['users']]
+    own_path = own / sub
+    own_path.parent.mkdir(parents=True)
+    own_path.write_text('{"level":7}', encoding='utf-8')
+    with _common.own_places({'users': [str(own)], 'folders': []}):
+        assert cyberpunk2077.find() == own_path
+
+
+def test_security_other_direct_profile_readers_respect_copy_context(tmp_path, monkeypatch):
+    from ddsaves import _common
+    native, own = tmp_path / 'native', tmp_path / 'own'
+    native.mkdir()
+    own.mkdir()
+    monkeypatch.setenv('USERPROFILE', str(native))
+    monkeypatch.setenv('LOCALAPPDATA', str(native / 'AppData/Local'))
+    monkeypatch.setenv('APPDATA', str(native / 'AppData/Roaming'))
+    monkeypatch.setattr(_common, 'steam_roots', lambda: [])
+    cases = [(crash_bandicoot, '_folders', 'AppData/Roaming/Game'),
+             (death_stranding_dc, '_default_dirs', 'AppData/Local/KojimaProductions/DeathStrandingDC'),
+             (dispatch, '_default_dirs', 'AppData/Local/Dispatch/Saved/SaveGames'),
+             (silent_hill_f, '_default_dirs', 'AppData/Local/SHf/Saved/SaveGames')]
+    for module, method, sub in cases:
+        folder = native / sub
+        folder.mkdir(parents=True)
+        assert folder in getattr(module, method)()
+    with _common.own_places({'users': [str(own)], 'folders': []}):
+        for module, method, _ in cases:
+            assert getattr(module, method)() == []
 from ghost_saves import slot as ghost_slot
 from supergiant_saves import save as supergiant_save
 

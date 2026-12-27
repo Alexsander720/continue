@@ -27,6 +27,35 @@ def load(name, path):
 cl = load('tested_card_layout', 'plugin/py_modules/card_layout.py')
 
 
+def test_security_reader_achievement_groups_respect_section_and_secrets(tmp_path):
+    card = {'facts': [
+        {'id': 'episode_left', 'groups': [{'kind': 'ach', 'label': 'Goals', 'people': [
+            {'key': 'secret', 'name': 'Secret name', 'condition': 'Secret detail', 'hidden': True, 'unlocked': False},
+            {'key': 'earned', 'name': 'Earned name', 'hidden': True, 'unlocked': True}]}]},
+        {'id': 'chapter_achievements', 'groups': [{'kind': 'ach', 'people': [{'key': 'goal', 'name': 'Goal'}]}]},
+        {'id': 'pocket', 'groups': [{'kind': 'items', 'people': [{'key': 'key', 'name': 'Key'}]}]}]}
+    enabled = cl.apply_card_layout(card, 42, tmp_path, {'card_details': 'all'})
+    assert 'Secret name' not in json.dumps(enabled)
+    assert 'Earned name' in json.dumps(enabled)
+    cl.set_game_layout(tmp_path, 42, {'sections': {'achievements': False}})
+    disabled = cl.apply_card_layout(card, 42, tmp_path, {'card_details': 'all'})
+    assert [f['id'] for f in disabled['facts']] == ['pocket']
+    assert not any(f['id'] in ('episode_left', 'chapter_achievements') for f in disabled['available_facts'])
+
+
+def test_security_mixed_groups_and_malformed_achievements(tmp_path):
+    card = {'facts': [
+        {'id': 'mixed', 'groups': [{'kind': 'ach', 'people': None},
+                                  {'kind': 'items', 'people': [{'name': 'Key'}]}]},
+        {'id': 'secret_goal', 'section': 'achievements', 'hidden': True, 'value': 'Spoiler'}]}
+    enabled = cl.apply_card_layout(card, 42, tmp_path, {'card_details': 'all'})
+    assert 'Spoiler' not in json.dumps(enabled)
+    assert enabled['facts'][0]['groups'][0]['people'] == []
+    cl.set_game_layout(tmp_path, 42, {'sections': {'achievements': False}})
+    disabled = cl.apply_card_layout(card, 42, tmp_path, {'card_details': 'all'})
+    assert disabled['facts'][0]['groups'] == [{'kind': 'items', 'people': [{'name': 'Key'}]}]
+
+
 def methods(path, cls, names, env):
     tree = ast.parse((ROOT / path).read_text(encoding='utf-8'))
     node = next(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == cls)

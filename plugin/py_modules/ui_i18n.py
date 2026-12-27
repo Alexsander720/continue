@@ -522,6 +522,8 @@ def plural(n: int) -> str:
 def date_text(ts) -> str:
     import time
     value = time.localtime(ts)
+    if lang() == "zh-cn":
+        return f"{value.tm_year}年{value.tm_mon}月{value.tm_mday}日"
     return f"{value.tm_mday} {I18N[lang()]['months'][value.tm_mon - 1]} {value.tm_year}"
 
 
@@ -555,6 +557,9 @@ def _translated_date(value: str) -> str:
     match = re.fullmatch(r"(\d{1,2}) (" + "|".join(months) + r")( \d{4})?", value)
     if not match or lang() == "ru":
         return value
+    if lang() == "zh-cn":
+        year = match.group(3).strip() + "年" if match.group(3) else ""
+        return f"{year}{months.index(match.group(2)) + 1}月{int(match.group(1))}日"
     month = I18N[lang()]["months"][months.index(match.group(2))]
     return f"{match.group(1)} {month}{match.group(3) or ''}"
 

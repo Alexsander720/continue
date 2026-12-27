@@ -83,5 +83,5 @@ def _read(path_or_dir=None):
         return finish({'place': None, 'chapter': title, 'objective': None, 'progress': progress, 'facts': facts,
                        'proven': ['chapter', 'chapter_title', 'completion_percent', 'treasures_collected', 'play_time_minutes'],
                        'unproven': ['place', 'objective', 'game_completed', 'icon_index', 'play_time_ms', 'treasures_total'],
-                       'fact_sources': {f['label']: f['id'] for f in facts}}, path)
+                       'fact_sources': {f['id']: f['id'] for f in facts}}, path)
     return empty('No verified UNCHARTED gameplay descriptor found')

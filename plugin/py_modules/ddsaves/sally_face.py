@@ -22,7 +22,7 @@ SUB = Path("AppData/LocalLow/Steve Gabry/Sally Face")
 TABLE = Path(__file__).resolve().parent / "data/sally_face.json"
 UNPROVEN = ["seals", "secrets", "mini_games", "episode_completion_percent"]
 # Fields read directly are shown; the counters Seals/F/J/K wait until three stages prove them.
-PROVEN = ["chapter", "objective", "episode", "inventory", "inventory_count", "achievements_unlocked",
+PROVEN = ["place", "chapter", "objective", "episode", "inventory", "inventory_count", "achievements_unlocked",
           "achievements_total", "episode_achievements_left", "episode_achievements_total",
           "episode_achievements_left_count"]
 
@@ -95,25 +95,27 @@ def read(path_or_dir=None):
         if episode:
             here = [a for a in data["achievements"] if a["episode"] == episode]
             left = [a for a in here if str(a["var"]) not in unlocked]
-            prog["episode_achievements_left"] = [dict(api=a["api"], name=_achievement_text(a),
-                                                      condition=_achievement_text(a, description=True)) for a in left]
+            # The save proves the count, but does not mark which locked goals are safe to reveal.
+            prog["episode_achievements_left"] = []
             prog["episode_achievements_total"] = len(here)
             prog["episode_achievements_left_count"] = len(left)
-    # The achievements still to get in this episode and the things in the pocket. The page puts Steam's grey icons in by
-    # ach_key; the pictures of the things come from the game.
+    # Only the count of locked goals is safe; the pictures of carried things come from the game.
     left = prog.get("episode_achievements_left")
     if episode and left is not None:
-        n = len(left)
+        n = prog["episode_achievements_left_count"]
         label = ui("episode_left", n=n) if n else ui("episode_all_done")
-        facts.append(dict(id="episode_left", groups=[dict(kind="ach", label=label, people=[
-            dict(key=a["api"], name=a["name"], ach_key=a["api"]) for a in left])]))
+        facts.append(dict(id="episode_left", groups=[dict(kind="ach", label=label, people=[])]))
     icons = _item_icons()
     pocket = [dict(key=f"item:{it['id']}", name=(_t(data["items"][str(it["id"])], lang) + (f" ×{it['quantity']}" if it["quantity"] > 1 else "")),
                    icon_rel=icons.get(str(it["id"]))) for it in state["inventory"] if str(it["id"]) in data["items"]]
     if pocket:
         facts.append(dict(id="pocket", groups=[dict(kind="items", label=ui("in_pocket", n=len(pocket)), people=pocket)]))
+    sources = {"achievements": "achievements_unlocked", "episode_left": "episode_achievements_left_count",
+               "pocket": "inventory"}
+    fact_sources = {f["id"]: sources[f["id"]] for f in facts}
+    fact_sources.update({item["key"]: "inventory" for item in pocket})
     out.update(progress=prog, facts=facts,
-               proven=list(PROVEN), unproven=list(UNPROVEN), evidence_status="read_from_save")
+               fact_sources=fact_sources, proven=list(PROVEN), unproven=list(UNPROVEN), evidence_status="read_from_save")
     return finish(out, path)
 
 

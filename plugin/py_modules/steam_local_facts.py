@@ -119,19 +119,8 @@ def _resolve_userdata_dirs(extra_userdata: Optional[list] = None) -> list:
 
 
 def _uid_dirs(userdata: Path):
-    """Folder of the account that is signed in. Every account's folder only when Steam does not say who that is."""
-    account = steam_account.signed_in(userdata.parent)
-    if account is not None:
-        own = userdata / str(account)
-        if not own.is_symlink() and own.is_dir():
-            yield own
-        return
-    try:
-        for entry in userdata.iterdir():
-            if not entry.is_symlink() and entry.is_dir() and entry.name.isdigit():
-                yield entry
-    except (OSError, PermissionError):
-        pass
+    """The signed-in account, with a single-account fallback."""
+    yield from steam_account.uid_dirs(userdata)
 
 
 # ─── Minimal KeyValues v1 (VDF) parser ──────────────────────────────────────

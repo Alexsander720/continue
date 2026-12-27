@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # Measured against the live Steam Deck on Decky 3.2.9, 07.12.2026.
 DECKY_MISSING = {
-    "html.parser", "http.server", "socketserver", "xml.etree",
+    "html.parser", "http.server", "socketserver", "xml", "xml.etree",
     "xml.etree.ElementTree", "xml.dom", "xml.dom.minidom",
     "msvcrt", "winreg", "winsound",
 }
@@ -31,7 +31,7 @@ _BLOCKED_IMPORT_SCRIPT = textwrap.dedent(r'''
     root = pathlib.Path(sys.argv[1]).resolve()
     temp = pathlib.Path(sys.argv[2]).resolve()
     missing = {
-        "html.parser", "http.server", "socketserver", "xml.etree",
+        "html.parser", "http.server", "socketserver", "xml", "xml.etree",
         "xml.etree.ElementTree", "xml.dom", "xml.dom.minidom",
         "msvcrt", "winreg", "winsound",
     }
@@ -57,6 +57,13 @@ _BLOCKED_IMPORT_SCRIPT = textwrap.dedent(r'''
     sys.modules["aiohttp"] = aiohttp
     plugin_dir = root / "plugin"
     sys.path[:0] = [str(plugin_dir), str(plugin_dir / "py_modules")]
+
+    import local_trophies
+    import community_readers
+    assert local_trophies._parse_trophy_xml(
+        b'<trophyconf><trophy id="1"><name>Fixture</name></trophy></trophyconf>')[1]
+    assert community_readers._xml(b'<save><level>7</level></save>')["save/level"] == "7"
+    print("TROPHY_XML_OK: local trophies and community XML without xml package")
 
     spec = importlib.util.spec_from_file_location("guarded_plugin_main", plugin_dir / "main.py")
     main = importlib.util.module_from_spec(spec)
@@ -100,6 +107,45 @@ _BLOCKED_IMPORT_SCRIPT = textwrap.dedent(r'''
     assert parsed["character"] == "Jin" and parsed["rating"] == 1742 and parsed["games"] == 1200, parsed
     print("TEKKEN_FIXTURE_OK: fallback parser returned Jin / 1742 / 1200")
 ''')
+
+
+def test_local_trophy_pack_and_playerprefs_without_xml(tmp_path):
+    # File I/O uses the host ABI: Windows needs msvcrt for its share-delete descriptor.
+    # The startup guard above separately denies every Deck-missing module.
+    script = textwrap.dedent(r'''
+        import importlib.abc
+        import json
+        import pathlib
+        import sys
+        class NoXml(importlib.abc.MetaPathFinder):
+            def find_spec(self, fullname, path=None, target=None):
+                if fullname == "xml" or fullname.startswith("xml."):
+                    raise ModuleNotFoundError(fullname, name=fullname)
+        for name in list(sys.modules):
+            if name == "xml" or name.startswith("xml."):
+                del sys.modules[name]
+        sys.meta_path.insert(0, NoXml())
+        sys.path.insert(0, sys.argv[1])
+        import local_trophies
+        import community_readers
+        from ddsaves._engines import read_playerprefs_xml
+        root = pathlib.Path(sys.argv[2])
+        (root / "trophies").mkdir()
+        (root / "trophies/42.json").write_text(json.dumps({"title": "Fixture", "items": [
+            {"id": "1", "name": "Synthetic trophy", "unlocked": True}]}), encoding="utf-8")
+        trophies = local_trophies.get_trophies(root, 42)
+        assert trophies and trophies["total"] == trophies["unlocked"] == 1, trophies
+        assert community_readers._xml(b'<save><level>7</level></save>')["save/level"] == "7"
+        prefs = root / "prefs.xml"
+        prefs.write_bytes(b'<unity_prefs><pref name="level" type="int">7</pref></unity_prefs>')
+        assert read_playerprefs_xml(prefs)["level"] == 7
+        assert not any(name == "xml" or name.startswith("xml.") for name in sys.modules)
+        print("TROPHY_PACK_XML_OK")
+    ''')
+    result = subprocess.run([sys.executable, "-B", "-c", script, str(ROOT / "plugin/py_modules"), str(tmp_path)],
+                            text=True, encoding="utf-8", capture_output=True, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "TROPHY_PACK_XML_OK" in result.stdout
 
 
 def _is_decky_missing(name: str) -> bool:
@@ -192,6 +238,7 @@ def test_decky_stdlib_guard():
     assert "IMPORT_OK: plugin/main.py and Plugin._main()" in result.stdout
     assert "LAN_ROUND_TRIP_OK" in result.stdout
     assert "TEKKEN_FIXTURE_OK" in result.stdout
+    assert "TROPHY_XML_OK" in result.stdout
 
     violations = []
     for path in sorted((ROOT / "plugin").rglob("*.py")):

@@ -153,7 +153,7 @@ def read(path_or_dir=None):
         progress = {
             "story_done": story_done,
             "story_total": len(story),
-            "game_percent": round(float(sf["GamePercent"]) * 100, 1),
+            "game_percent": float(sf["GamePercent"]) * 100,
             "level": hero.get("DisplayLevel"),
             "spiderbots_done": collect["SpiderBots"]["done"],
             "photos_done": collect["Photos"]["done"],
