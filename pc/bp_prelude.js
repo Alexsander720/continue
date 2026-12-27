@@ -25,6 +25,7 @@ const __ghBoot = (() => {
     const maps = v.classes || {}, groups = Object.values(maps).filter(m => m && typeof m === "object");
     if (!window.SP_REACT) window.SP_REACT = v.React;
     if (!window.SP_JSX) window.SP_JSX = v.JSX;
+    if (!window.SP_REACTDOM) window.SP_REACTDOM = v.ReactDOM;
     const take = name => maps[name] || {};
     return {
       cls: f => groups.find(m => { try { return f(m); } catch (e) { return false; } }) || {},
@@ -55,6 +56,7 @@ const __ghBoot = (() => {
   };
   if (!window.SP_REACT) window.SP_REACT = findModule(m => m.Component && m.PureComponent && m.useLayoutEffect);
   if (!window.SP_JSX) window.SP_JSX = findModule(m => m.jsx && m.jsxs);
+  if (!window.SP_REACTDOM) window.SP_REACTDOM = findModule(m => m.createPortal);
   const classMods = mods.filter(m => typeof m == "object" && !m.__esModule && Object.keys(m).length > 0 &&
     !(Object.keys(m).length == 1 && m.version) &&
     Object.keys(m).every(k => !Object.getOwnPropertyDescriptor(m, k)?.get && typeof m[k] == "string"));
@@ -92,11 +94,47 @@ window.DFL = __ghBoot.DFL;
 const __ghPending = new Map();
 const __ghGeneration = window.crypto?.randomUUID?.() || (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2));
 let __ghSeq = 0;
+function pcBridgeError(code, detail) {
+  const words = {
+    "en": [
+        "Continue? could not connect. Try again.",
+        "Continue? took too long to respond. Try again."
+    ],
+    "ru": [
+        "Не удалось подключиться к Continue?. Попробуй ещё раз.",
+        "Continue? не успел ответить. Попробуй ещё раз."
+    ],
+    "uk": [
+        "Не вдалося підключитися до Continue?. Спробуй ще раз.",
+        "Continue? не встиг відповісти. Спробуй ще раз."
+    ],
+    "de": [
+        "Verbindung zu Continue? fehlgeschlagen. Versuch es erneut.",
+        "Continue? hat nicht rechtzeitig geantwortet. Versuch es erneut."
+    ],
+    "es": [
+        "No se pudo conectar con Continue?. Inténtalo de nuevo.",
+        "Continue? tardó demasiado en responder. Inténtalo de nuevo."
+    ],
+    "pt-br": [
+        "Não foi possível conectar ao Continue?. Tenta de novo.",
+        "Continue? demorou para responder. Tenta de novo."
+    ],
+    "zh-cn": [
+        "无法连接 Continue?，请重试。",
+        "Continue? 响应超时，请重试。"
+    ]
+};
+  console.warn('[Continue? bridge]', code, detail);
+  const language = typeof LANGUAGE === 'undefined' ? 'en' : LANGUAGE;
+  return new Error((words[language] || words.en)[code === 'timeout' ? 1 : 0]);
+}
 const call = (method, ...args) => new Promise((resolve, reject) => {
-  if (typeof window.__ghBridge !== "function") return reject(new Error("the service of Continue? is not connected"));
+  if (typeof window.__ghBridge !== "function") return reject(pcBridgeError('connection', method));
   const id = ++__ghSeq;
   __ghPending.set(id, { resolve, reject });
-  setTimeout(() => { if (__ghPending.delete(id)) reject(new Error("no answer in time: " + method)); }, 60000);
-  window.__ghBridge(JSON.stringify({ id, generation: __ghGeneration, method, args }));
+  setTimeout(() => { if (__ghPending.delete(id)) reject(pcBridgeError('timeout', method)); }, 60000);
+  try { window.__ghBridge(JSON.stringify({ id, generation: __ghGeneration, method, args })); }
+  catch (error) { __ghPending.delete(id); reject(pcBridgeError('connection', error)); }
 });
 const routerHook = null;  // on the PC the page of a game is replaced through SP_JSX (bp_suffix.js), not through Decky's router

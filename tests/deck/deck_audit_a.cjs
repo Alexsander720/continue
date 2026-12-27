@@ -119,7 +119,7 @@ async function homePower() {
 async function cacheFeedback() {
   for (const result of [{ok:true}, {ok:false, deferred:'busy'}, {ok:false, error:'fixture'}, null]) {
     const calls = [];
-    const c = context({useViewing:() => null, viewing:null, IS_LINUX:true, otherTabMaster:() => false, otherBrightnessBar:() => false,
+    const c = context({LANGUAGE:'en',useViewing:() => null, viewing:null, IS_LINUX:true, otherTabMaster:() => false, otherBrightnessBar:() => false,
       NowPlaying:noop, GameBgPicker:noop, NoteEditor:noop, CollectSaveBundle:noop, CardLayoutEditor:noop,
       NonSteamAndCommunityControls:noop, CommunityCatalogControls:noop, UpdateRow:noop, StartupMovieToggle:noop, ProfileSyncControls:noop,
       TrophySettingsControls:noop, DeckMusicSection:noop, TekkenWavuSettings:noop, applyHomeLiveSetting:noop,
@@ -127,6 +127,7 @@ async function cacheFeedback() {
         if (m === 'clear_media_cache') { if (!result) throw Error('fixture'); return result; }
         return m === 'get_settings' ? {standalone:true} : {standalone:true, deck_readers:[]};
       }});
+    vm.runInContext(section('const intlLocale =', 'const withUnit =') + section('const withUnit =', '\n'), c);
     vm.runInContext(section('function QamContent()', 'function HubIcon()'), c);
     const o = new Host(() => c.QamContent()); o.render(); await flush(); o.render();
     await button(o, 'clear_cache').props.onClick(); await flush(); o.render();

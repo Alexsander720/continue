@@ -166,10 +166,10 @@ const pcPressKey = activate => e => {
   if (!activate || e.repeat || (e.key !== 'Enter' && e.key !== ' ') || !pcDialogHost()?.desktop) return;
   e.preventDefault(); e.stopPropagation(); activate();
 };
-function PcSettingsButton({ children, onClick, selected, disabled, primary, label }) {
+function PcSettingsButton({ children, onClick, selected, disabled, primary, label, current }) {
   const activate = disabled ? undefined : onClick, onKeyDown = pcPressKey(activate);
   return h(DFL.Focusable, {className:'cps-btn'+(selected?' selected':'')+(primary?' primary':''), role:'button', tabIndex:0,
-    'aria-label':label || (typeof children === 'string' ? children : undefined), 'aria-disabled':!!disabled,
+    'aria-label':label || (typeof children === 'string' ? children : undefined), 'aria-disabled':!!disabled, 'aria-pressed':selected == null ? undefined : !!selected, 'aria-current':current ? 'page' : undefined,
     onClick:activate,onActivate:activate,onKeyDown}, children);
 }
 function usePcPlaytimeVisibility(rootRef, hidden) {
@@ -333,7 +333,7 @@ function PcSettings({closeModal, initialSection='start', page=0}) {
   };
   useEffect(()=>{mounted.current=true;refresh();return()=>{mounted.current=false;};},[appid,LANGUAGE]);
   useEffect(()=>{if(!['music','backgrounds'].includes(section))return;const timer=setInterval(()=>call('get_pc_media_status',appid||null).then(r=>mounted.current&&setStatus(r)).catch(()=>{}),3000);return()=>clearInterval(timer);},[section,appid]);
-  const run=async(fn)=>{if(busy)return false;setBusy(true);setNotice('');try{const r=await fn();if(r?.status==='usable_old')throw new Error(psText('loader_old'));if(r?.ok===false)throw new Error(r.deferred?psText('paused'):psText('error'));await refresh();return true;}catch(e){if(mounted.current)setNotice(String(e.message||e));return false;}finally{if(mounted.current)setBusy(false);}};
+  const run=async(fn)=>{if(busy)return false;setBusy(true);setNotice('');try{const r=await fn();if(r?.status==='usable_old')throw new Error(psText('loader_old'));if(r?.ok===false)throw new Error(r.deferred?psText('paused'):psText('error'));await refresh();return true;}catch(e){log('settings action',e);if(mounted.current)setNotice(Object.values(PC_SETTINGS_TEXT[LANGUAGE]||PC_SETTINGS_TEXT.en).includes(e.message)?e.message:psText('error'));return false;}finally{if(mounted.current)setBusy(false);}};
   const update=(key,value)=>run(async()=>{const ns=await call('set_setting',key,value);if(ns?.write_error){const clean={...ns};delete clean.write_error;if(mounted.current)setS(clean);throw new Error(psText('error'));}await publishPcSettings(ns);if(mounted.current)setS(ns);});
   const pref=(key,value)=>run(async()=>{setPrefs(await call('set_card_preference',null,key,value));await publishPcSettings(await call('get_settings'));});
   const B=(label,fn,options={})=>h(PcSettingsButton,{onClick:fn,disabled:busy,...options},label);
@@ -423,7 +423,7 @@ function PcSettings({closeModal, initialSection='start', page=0}) {
     h(DFL.Focusable,{className:'cps','flow-children':'column',onCancelButton:closeModal},
       h('div',{className:'cps-header'},h('div',{className:'cps-brand'},'Continue?'),h('div',{className:'cps-sub'},psText('settings'))),
       h(DFL.Focusable,{className:'cps-layout','flow-children':'row'},
-        h(DFL.Focusable,{className:'cps-nav','flow-children':'column'},...['start','library','card','backgrounds','music','appearance','connections'].filter(k=>!desktop||(k!=='music'&&k!=='appearance')).map(k=>B(psText(k),()=>{setSection(k);setConsent(null);setReport(null);setNotice('');},{key:k,selected:section===k}))),
+        h(DFL.Focusable,{className:'cps-nav','flow-children':'column'},...['start','library','card','backgrounds','music','appearance','connections'].filter(k=>!desktop||(k!=='music'&&k!=='appearance')).map(k=>B(psText(k),()=>{setSection(k);setConsent(null);setReport(null);setNotice('');},{key:k,selected:section===k,current:section===k}))),
         h(DFL.Focusable,{className:'cps-content','flow-children':'column'},content,notice?h('div',{className:'cps-status error',role:'alert'},notice):null,busy?h('div',{className:'cps-status busy',role:'status'},psText('preparing')):null)),
       h('div',{className:'cps-footer'},h('small',null,psText('info'),h('br'),'Continue? by Doctor_Nerd — github.com/Alexsander720/continue'),B(psText('back'),closeModal,{disabled:false}))));
 }

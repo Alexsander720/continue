@@ -89,7 +89,9 @@ def test_numbers_and_addresses_belong_to_this_release(data):
 
 def test_the_card_says_what_the_plugin_says(data):
     for language in LANGUAGES:
-        assert data['STR'][language]['card.kicker'] == ui_i18n.I18N[language]['where_left_off']
+        # The website uses the informal tone; the plugin keeps its established heading.
+        expected = {'uk': 'Де ти зупинився', 'ru': 'Где ты остановился'}.get(language, ui_i18n.I18N[language]['where_left_off'])
+        assert data['STR'][language]['card.kicker'] == expected
 
 
 def test_the_levels_are_called_as_in_the_settings(data):

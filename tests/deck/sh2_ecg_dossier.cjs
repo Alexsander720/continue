@@ -23,6 +23,7 @@ const ctx = {
     if (!(idx in stateVals)) stateVals[idx] = init;
     return [stateVals[idx], (v) => { stateVals[idx] = typeof v === "function" ? v(stateVals[idx]) : v; }];
   },
+  useRef: value => ({current:value}),
   useEffect: (fn) => { fn(); },
   h: (tag, props, ...children) => ({ tag, props: props || {}, children: children.flat().filter(Boolean) }),
   t: (k) => k,
@@ -103,7 +104,7 @@ assert.strictEqual(stateVals[0], true, "Gamepad A (onActivate) must open Sh2Doss
 let gpadClosed = false;
 stateVals = [0]; stateIdx = 0;
 const gpadModal = Sh2DossierModal({ dossier: sampleDossier, onClose: () => { gpadClosed = true; } });
-const modalBox = gpadModal.children[0];
+const modalBox = gpadModal.children.find(x => x.props.className === "sh2-dos-box");
 assert.strictEqual(modalBox.tag, "FocusableMock");
 modalBox.props.onCancel();
 assert.strictEqual(gpadClosed, true, "Gamepad B (onCancel) must close Sh2DossierModal");

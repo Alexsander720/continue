@@ -82,6 +82,10 @@
           </div>
           <div class="gh-factbar" id="facts"></div>
         </div>
+        <div id="spoilerCover" class="spoiler-cover" hidden>
+          <p data-i18n="demo.spoiler"></p>
+          <button class="btn" id="spoilerReveal" aria-controls="card background" aria-expanded="false" data-i18n="demo.reveal"></button>
+        </div>
         <div class="s-status" aria-hidden="true">
           <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
           <svg viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8 15.8a5.6 5.6 0 0 1 8 0M12 19.2v.1M2 9.2a14.4 14.4 0 0 1 20 0"/></svg>
@@ -111,6 +115,7 @@
       <button data-view="card" data-i18n="demo.with"></button><button data-view="stock" data-i18n="demo.without"></button>
     </div>
     <button class="btn small" id="pause" aria-pressed="false"></button>
+    <button class="btn small" id="spoilerHide" hidden data-i18n="demo.hide"></button>
     <button class="btn small" id="expand" data-i18n="demo.expand"></button>
   </div>
   <div class="fields">
@@ -256,7 +261,7 @@
 
 <dialog class="big" id="big" data-i18n-aria="demo.label">
   <div id="bigMount"></div>
-  <div class="big-bar">
+  <div class="big-bar" role="group" data-i18n-aria="demo.label">
     <button class="arrow" data-step="-1" data-i18n-aria="demo.previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 8 12l6.5 7"/></svg></button>
     <strong id="bigName"></strong>
     <button class="arrow" data-step="1" data-i18n-aria="demo.next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5 16 12l-6.5 7"/></svg></button>

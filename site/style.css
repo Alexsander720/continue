@@ -146,7 +146,16 @@ main>section+section:not(.demo){margin-top:112px}
 .big .deck-body{display:none}
 .big .screen-wrap{inset:0;width:auto;height:auto;border-radius:6px}
 .big-bar{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:14px}
-.big-bar strong{min-width:240px;text-align:center;font-weight:600}
+.big-bar strong{min-width:0;flex:1;overflow-wrap:anywhere;text-align:center;font-weight:600}
+.big-bar .arrow,.big-bar #bigClose{flex:none}
+@media(max-width:520px){.big-bar{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px}.big-bar #bigClose{grid-column:1/-1;justify-self:center}}
+.spoiler-cover{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:40px;text-align:center;background:#101820;font-size:24px}
+.spoiler-cover[hidden]{display:none}
+.spoiler-locked #card{visibility:hidden}
+.gh-ic[role=button]{position:relative;cursor:pointer;pointer-events:auto}
+.gh-ic[role=button]:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.counter-tip{display:none;position:absolute;bottom:100%;left:50%;transform:translateX(-50%);z-index:50;width:max-content;max-width:200px;white-space:normal;padding:7px 10px;background:#101820;color:white;border:1px solid #8797a8;border-radius:4px;font-size:13px;line-height:1.3}
+.gh-ic.tip-open .counter-tip,.gh-ic:hover .counter-tip{display:block}
 body.has-dialog{overflow:hidden}
 
 /* games */

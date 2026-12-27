@@ -148,6 +148,7 @@ class SiteAndPcSettingsPlaywrightTests(unittest.TestCase):
                     self.assertTrue(page.locator("#card").is_visible())
                     self.assertFalse(page.locator("#pause").is_visible(), "this game has a picture and no video")
                     page.locator('.cover[data-game="2322010"]').click(timeout=3000)
+                    page.locator("#spoilerReveal").click(timeout=3000)
                     page.locator("#pause").click(timeout=3000)
                     self.assertEqual(page.locator("#pause").get_attribute("aria-pressed"), "true")
                     page.locator("#expand").click(timeout=3000)

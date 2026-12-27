@@ -191,3 +191,74 @@ class Sh2EcgDossierTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_modal_viewport_focus_portal_and_native_fallback():
+    import pytest
+    pw = pytest.importorskip('playwright.sync_api')
+    source = INDEX_JS.read_text(encoding='utf-8')
+    sh2 = source[source.index('// SH2 ECG vital monitor and survival dossier'):source.index('function GameHubPanel(')]
+    harness = r"""
+let effects=[], cleanups=[];
+const useRef=value=>({current:value});
+const useState=value=>[value,()=>{}];
+const useEffect=fn=>effects.push(fn);
+const DFL={Focusable:'div'};
+const t=k=>k, log=()=>{}, call=()=>new Promise(()=>{});
+const withUnit=n=>String(n), intlLocale=()=> 'en-US';
+const h=(type,props,...children)=>{
+ if(typeof type==='function')return type(props||{});
+ const node=document.createElement(type); props=props||{};
+ for(const [key,value] of Object.entries(props)) {
+  if(key==='ref')value.current=node;
+  else if(key==='style')Object.assign(node.style,value);
+  else if(key==='onClick')node.onclick=value;
+  else if(key==='onCancel')node.oncancel=value;
+  else if(key==='className')node.className=value;
+  else if(key==='tabIndex')node.tabIndex=value;
+  else if(key==='role'||key.startsWith('aria-'))node.setAttribute(key,value);
+ }
+ for(const child of children.flat(Infinity))if(child!=null&&child!==false)node.append(child instanceof Node?child:String(child));
+ return node;
+};
+"""
+    with pw.sync_playwright() as engine:
+        browser = engine.chromium.launch(headless=True)
+        page = browser.new_page()
+        for width, height in ((1280, 800), (853, 533), (3440, 1440)):
+            page.set_viewport_size({'width': width, 'height': height})
+            for portal in (False, True):
+                for modal in ('TrophyModal', 'Sh2DossierModal'):
+                    page.set_content('<button id="opener">Open</button><div class="gh-factbar" style="transform:scale(.7);width:400px;height:40px;overflow:hidden"></div>')
+                    result = page.evaluate("(() => {" + harness + sh2 + r"""
+return (() => {
+ const opener=document.querySelector('#opener');opener.focus();
+ window.SP_REACTDOM=PORTAL ? {createPortal(node,host){host.append(node);return document.createComment('portal');}} : undefined;
+ const close=()=>{for(const fn of cleanups.reverse())fn?.();document.querySelector('dialog')?.remove();};
+ const node=MODAL({appid:1,name:'Fixture',summary:{unlocked:1,total:2},dossier:{health:85},onClose:close});
+ document.querySelector('.gh-factbar').append(node);
+ for(const effect of effects)cleanups.push(effect());
+ const dialog=document.querySelector('dialog'),box=dialog.querySelector('[class$="-box"]');
+ const rect=n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};
+ const first=dialog.querySelector('[tabindex="0"]');
+ return {overlay:rect(dialog),box:rect(box),focused:document.activeElement===first,
+  modal:dialog.getAttribute('aria-modal'),role:dialog.getAttribute('role'),portal:dialog.parentElement===document.body};
+})()
+})()
+""".replace('PORTAL', str(portal).lower()).replace('MODAL', modal))
+                    assert result['role'] == 'dialog' and result['modal'] == 'true'
+                    assert result['focused']
+                    assert result['portal'] == portal
+                    assert abs(result['overlay']['width'] - width) < 1
+                    assert abs(result['overlay']['height'] - height) < 1
+                    assert 0 <= result['box']['x'] and result['box']['right'] <= width
+                    assert 0 <= result['box']['y'] and result['box']['bottom'] <= height
+                    assert page.evaluate("document.elementFromPoint(1,1).matches('dialog')")
+                    page.keyboard.press('Shift+Tab')
+                    assert page.evaluate("document.querySelector('dialog').contains(document.activeElement)")
+                    page.keyboard.press('Tab')
+                    assert page.evaluate("document.querySelector('dialog [tabindex=\"0\"]') === document.activeElement")
+                    page.keyboard.press('Escape')
+                    assert page.locator('dialog').count() == 0
+                    assert page.locator('#opener').evaluate('node => document.activeElement === node')
+        browser.close()

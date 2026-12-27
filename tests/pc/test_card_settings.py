@@ -124,7 +124,7 @@ def settings(chromium, tmp_path, monkeypatch):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     source, _ = mod.build_bundle(config)
     tail = source.rfind("})();")
-    source = source[:tail] + "\n;window.__CARD__ = { PcSettings };\n" + source[tail:]
+    source = source[:tail] + "\n;window.__CARD__ = { PcSettings, t, psText };\n" + source[tail:]
     context = chromium.new_context(viewport={"width": 1280, "height": 800})
     context.route("https://steamloopback.host/", lambda route: route.fulfill(status=200, content_type="text/html; charset=utf-8",
                   body="<!doctype html><meta charset=utf-8><body style='background:#0e141b'><div id=heroStage></div><div id=appRoot></div>"))
@@ -306,13 +306,31 @@ def test_report_is_read_in_pieces_before_it_is_saved(settings, monkeypatch, tmp_
     assert "Saved: Desktop/continue-report.zip" in settings.text()
 
 
-def test_failed_report_says_so(settings, monkeypatch):
+@pytest.mark.parametrize('language', LANGUAGES)
+def test_failed_report_says_so(settings, monkeypatch, language):
     import tester_report
 
     def broken(*a):
         raise OSError("no log")
     monkeypatch.setattr(tester_report, "collect", broken)
-    settings.open("start")
-    settings.click("Collect a developer report")
+    settings.open("start", language)
+    settings.click(settings.page.evaluate("__CARD__.t('report_collect')"))
     assert settings.page.locator(".cps-content .gh-review").count() == 0
-    assert "Could not collect or save the report: OSError" in settings.page.locator(".cps-root, body").first.inner_text()
+    assert settings.page.locator('.cps-status.error').inner_text() == settings.page.evaluate("__CARD__.psText('error')")
+    assert 'OSError' not in settings.text()
+
+
+@pytest.mark.parametrize('language', LANGUAGES)
+def test_choices_and_section_expose_selected_state(settings, language):
+    settings.open('backgrounds', language)
+    nav = settings.page.locator('.cps-nav [aria-current="page"]')
+    assert nav.count() == 1
+    assert nav.get_attribute('aria-pressed') == 'true'
+    for index in (0, 1):
+        choices = settings.page.locator('.cps-row.choices .cps-choices').nth(index)
+        assert choices.locator('[aria-pressed="true"]').count() == 1
+        first = choices.locator('.cps-btn').first
+        first.click()
+        settings.settled()
+        assert first.get_attribute('aria-pressed') == 'true'
+        assert choices.locator('[aria-pressed="true"]').count() == 1

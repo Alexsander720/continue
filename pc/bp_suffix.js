@@ -265,16 +265,22 @@ function bpChooseFields(tree, prefs, fields, text) {
   const contents = slots(tree).map(node => {
     if (has(node,'gh-panel')) return React.cloneElement(node,null,...slots(node));
     if (!has(node,'gh-factbar')) return node;
-    const counts = new Map();
     const visible = kids(node).filter(cell => {
       if (cell.props['data-fact']) return true;   // a field of the save: the card already comes without what is off
       const label = typeof TrophyPill === 'function' && cell.type === TrophyPill ? text.trophies : labelOf(cell);
-      // Keep values and translated labels out of persistent storage.
-      let hash = 5381;
-      for (const ch of label.replace(/\d+/g,'#')) hash = (hash * 33 ^ ch.charCodeAt(0)) >>> 0;
-      const token = 'field.' + hash, n = counts.get(token) || 0;
-      counts.set(token,n + 1);
-      return enabled(token + '.' + n,label);
+      const semantic = cell.props['data-bp-field'] || (typeof TrophyPill === 'function' && cell.type === TrophyPill ? 'trophies_label' : null);
+      if (!semantic) return true; // Unknown content has no proven identity: leave it visible.
+      const key = 'field.' + semantic;
+      if (!(key in prefs)) {
+        const labels = [label, ...Object.values(I18N).map(words => words[semantic]).filter(v => typeof v === 'string')];
+        for (const oldLabel of labels) {
+          let hash = 5381;
+          for (const ch of oldLabel.replace(/\d+/g,'#')) hash = (hash * 33 ^ ch.charCodeAt(0)) >>> 0;
+          const legacy = 'field.' + hash + '.0';
+          if (legacy in prefs) { prefs[key] = prefs[legacy]; break; }
+        }
+      }
+      return enabled(key,label);
     });
     return visible.length ? React.cloneElement(node,null,...visible) : null;
   });
@@ -286,7 +292,14 @@ function PcFieldPanel(props) {
   // Run the existing panel hooks in this component, even during loading.
   const tree = GameHubPanel(props);
   const fields = [];
-  const filtered = bpChooseFields(tree,bpPreferences(id),fields,bpFieldText());
+  const prefs = bpPreferences(id), before = JSON.stringify(prefs);
+  const filtered = bpChooseFields(tree,prefs,fields,bpFieldText());
+  const migrated = JSON.stringify(prefs);
+  useEffect(() => {
+    if (before !== migrated) {
+      try { bpGamepadWindow().BrowserWindow.localStorage.setItem(bpStorageKey(id),migrated); } catch (_) {}
+    }
+  },[id,migrated]);
   const signature = JSON.stringify(fields);
   useEffect(() => {
     if (!fields.length) return;
@@ -735,7 +748,7 @@ call('get_settings').then(settings => {
 applyHomeLiveSetting(true);
 window.__ghPC = {
   ver: null, // The bundle builder publishes the version after all desktop modules.
-  reply(id, ok, value, generation) { if (generation !== __ghGeneration) return; const pending = __ghPending.get(id); if (!pending) return; __ghPending.delete(id); ok ? pending.resolve(value) : pending.reject(new Error(value)); },
+  reply(id, ok, value, generation) { if (generation !== __ghGeneration) return; const pending = __ghPending.get(id); if (!pending) return; __ghPending.delete(id); ok ? pending.resolve(value) : pending.reject(pcBridgeError('connection', value)); },
   debug: { FIT, settings: openPcSettings, art: openArtPicker, music: openMusicPicker, themes: openThemes,
     movie: setStartupMovie, movieState: () => { const s = steamSettingsApi()?.store.m_ClientSettings || {}; return {id:String(s.startup_movie_id ?? '0'),path:s.startup_movie_local_path || '',shuffle:!!s.startup_movie_shuffle}; } },
   unload(next) {

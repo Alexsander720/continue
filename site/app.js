@@ -22,6 +22,7 @@ const COUNTS = { version: RELEASE.version, games: CATALOG.length, demo: DEMO.len
 
 function showTexts() {
   document.documentElement.lang = lang;
+  document.title = T("page.title");
   for (const node of $$("[data-i18n]")) node.innerHTML = T(node.dataset.i18n, COUNTS);
   for (const node of $$("[data-i18n-aria]")) node.setAttribute("aria-label", T(node.dataset.i18nAria));
   for (const node of $$("[data-i18n-alt]")) node.alt = T(node.dataset.i18nAlt);
@@ -48,6 +49,9 @@ const nameOf = id => L(names[id]).replace(/ \([^)]*\)$/, "");
 let game = DEMO.includes(query.get("game")) ? query.get("game") : DEMO[0];
 let big = (query.get("device") || remembered("device")) === "pc";
 let paused = reduced;
+const SPOILER_GAMES = new Set(['2322010', '532210']);
+const revealed = new Set();
+const spoilerLocked = () => SPOILER_GAMES.has(game) && !revealed.has(game);
 
 function picture(icon, className) {
   if (GLYPHS[icon]) {
@@ -77,9 +81,27 @@ function counters(fact) {
   const node = make("div", `gh-fact gh-icons gh-ic-${fact.kind || "fav"}${fact.wide ? " gh-ic-span" : ""}`), box = make("div"), row = make("div", "gh-ic-row");
   for (const { icon, name, value, done, total, got } of fact.cells) {
     const cell = make("div", "gh-ic" + (got ? " gh-ic-got" : !value && !total ? "" : !done ? " gh-ic-zero" : value && total && done >= total ? " gh-ic-full" : ""));
-    cell.title = L(name);
+    const label = [L(name), L(value) || (total ? `${done || 0}/${total}` : '')].filter(Boolean).join(' ');
+    cell.setAttribute('role', 'button');
+    cell.tabIndex = 0;
+    cell.setAttribute('aria-label', label);
+    cell.setAttribute('aria-expanded', 'false');
+    const tooltip = make('span', 'counter-tip', label);
+    tooltip.setAttribute('aria-hidden', 'true'); // The cell name already announces the complete counter.
+    const disclose = open => { cell.classList.toggle('tip-open', open); cell.setAttribute('aria-expanded', open); };
+    cell.onfocus = () => disclose(true);
+    cell.onblur = () => disclose(false);
+    let pointerWasOpen = false;
+    cell.onpointerdown = () => { pointerWasOpen = cell.classList.contains('tip-open'); };
+    cell.onclick = event => disclose(event.detail ? !pointerWasOpen : !cell.classList.contains('tip-open'));
+    cell.onkeydown = event => {
+      if (event.key === 'Escape') disclose(false);
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); cell.click(); }
+    };
+    cell.append(tooltip);
     cell.append(icon ? picture(icon, fact.kind === "ach" && !got ? "gh-ic-steam-gray" : "") : make("div", "gh-ic-ph"));
     if (value) cell.append(make("span", "gh-ic-v", L(value)));
+    for (const child of cell.children) child.setAttribute('aria-hidden', 'true');
     row.append(cell);
   }
   box.append(make("div", "gh-fl", L(fact.label)), row);
@@ -133,16 +155,23 @@ function fit() {
 }
 
 function showGame() {
-  const card = CARDS[game], logo = $("#logo"), address = `media/${game}/logo.png`;
+  const locked = spoilerLocked(), original = CARDS[game];
+  const card = locked ? { ...original, title: '', sub: '', detail: '', facts: [], hours: [0,0], played: '' } : original;
+  const logo = $("#logo"), address = `media/${game}/logo.png`;
+  $('#spoilerCover').hidden = !locked;
+  $('#spoilerHide').hidden = locked || !SPOILER_GAMES.has(game);
+  $('#spoilerReveal').setAttribute('aria-expanded', !locked);
+  screen.classList.toggle('spoiler-locked', locked);
   screen.style.setProperty("--accent", card.accent);
-  if (!logo.src.endsWith(address)) {
+  if (!locked && !logo.src.endsWith(address)) {
     logo.src = address;
     logoIsDark(logo.src).then(look => { if (logo.src.endsWith(address)) logo.className = `gh-logo${look ? ` gh-logo-${look === "invert" ? "dark" : look}` : ""}`; });
-    showBackground();
   }
+  showBackground();
   logo.alt = $("#stockLogo").alt = nameOf(game);
-  $("#stockLogo").src = address;
-  $("#rail").src = `media/${game}/${card.rail}`;
+  if (!locked) $("#stockLogo").src = address;
+  if (!locked) $("#rail").src = `media/${game}/${card.rail}`;
+  else for (const image of [logo,$('#stockLogo'),$('#rail')]) image.removeAttribute('src');
   $("#rule").classList.add("gh-has-rail");
   const list = fields(card), on = new Set(list.filter(field => field.on).map(field => field.id));
   for (const [line, field] of [["title", "place"], ["sub", "place"], ["detail", "objective"]]) {
@@ -177,12 +206,12 @@ function showSource({ author, url, date, made }) {
 const videos = $$("#background video");
 let seen = false;
 function showBackground() {
-  $("#background").style.backgroundImage = `url("media/${game}/poster.jpg")`;
+  $("#background").style.backgroundImage = spoilerLocked() ? "none" : `url("media/${game}/poster.jpg")`;
   const [old, next] = videos[0].classList.contains("on") ? videos : [...videos].reverse();
   for (const video of videos) { video.oncanplay = null; video.classList.remove("on"); video.pause(); }
-  old.removeAttribute("src"); old.load();
-  $("#pause").hidden = !(game in VIDEO);
-  if (!(game in VIDEO) || paused) return;
+  for (const video of videos) { video.removeAttribute("src"); video.load(); }
+  $("#pause").hidden = spoilerLocked() || !(game in VIDEO);
+  if (spoilerLocked() || !(game in VIDEO) || paused) return;
   next.oncanplay = () => { next.oncanplay = null; next.classList.add("on"); if (seen) next.play().catch(() => {}); };
   next.src = `media/${game}/loop.mp4#t=.8`;   // every clip fades in from black
 }
@@ -242,15 +271,19 @@ addEventListener("keydown", event => {
   event.preventDefault();
   step(by);
 });
-let held = false;
+let held = false, gamepadFrame = null;
 function gamepad() {   // the site opened on a Deck: the cross and the shoulder buttons turn the games
-  const pads = navigator.getGamepads().filter(Boolean);
+  gamepadFrame = null;
+  const pads = [...navigator.getGamepads()].filter(Boolean);
   const by = pads.some(pad => pad.buttons[15]?.pressed || pad.buttons[5]?.pressed) - pads.some(pad => pad.buttons[14]?.pressed || pad.buttons[4]?.pressed);
   if (by && !held && seen) step(by);
   held = !!by;
-  if (pads.length) requestAnimationFrame(gamepad);
+  if (pads.length) gamepadFrame = requestAnimationFrame(gamepad);
+  else held = false;
 }
-addEventListener("gamepadconnected", gamepad, { once: true });
+const startGamepad = () => { if (gamepadFrame === null) gamepadFrame = requestAnimationFrame(gamepad); };
+addEventListener("gamepadconnected", startGamepad);
+if (navigator.getGamepads) startGamepad();
 
 $("#expand").onclick = () => {
   $("#deviceMount").style.minHeight = `${device.offsetHeight}px`;
@@ -285,7 +318,7 @@ function showCatalog() {
     if (DEMO.includes(id)) {
       const button = make("button", "", T("games.show"));
       button.setAttribute("aria-label", `${button.textContent}: ${nameOf(id)}`);
-      button.onclick = () => { choose(id); showView(false); $("#demo").scrollIntoView({ behavior: reduced ? "auto" : "smooth" }); };
+      button.onclick = () => { showView(false); choose(id); $("#demo").scrollIntoView({ behavior: reduced ? "auto" : "smooth" }); };
       foot.append(button);
     }
     body.append(make("h3", "", L(name)), text, foot);
@@ -322,8 +355,10 @@ toggle.onclick = () => menu(!top_.classList.contains("open"));
 for (const link of $$("#nav a")) link.addEventListener("click", () => menu(false));
 addEventListener("keydown", event => { if (event.key === "Escape" && top_.classList.contains("open")) { menu(false); toggle.focus(); } });
 addEventListener("scroll", () => top_.classList.toggle("scrolled", scrollY > 8), { passive: true });
-for (const button of $$("[data-lang]")) button.onclick = () => { lang = button.dataset.lang; remember("lang", lang); showTexts(); };
+for (const button of $$("[data-lang]")) button.onclick = () => { lang = button.dataset.lang; remember("lang", lang); const url = new URL(location.href); url.searchParams.set('lang',lang); history.replaceState(history.state,'',url); showTexts(); };
 
+$('#spoilerReveal').onclick = () => { revealed.add(game); showGame(); $('#spoilerHide').focus({preventScroll:true}); };
+$('#spoilerHide').onclick = () => { revealed.delete(game); showGame(); $('#spoilerReveal').focus({preventScroll:true}); };
 showDevice(); showView(query.get("view") === "stock");
 showTexts();
 $("#logo").addEventListener("load", fit);

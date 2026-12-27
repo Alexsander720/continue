@@ -337,8 +337,9 @@ function ArtPicker({ appid, name, closeModal }) {
         problem && quiet ? h("div", { className: "gh-art-msg", role: 'alert' }, problem) : null,
         ...rows.map((row, ri) => h(F, { key: ri, className: "gh-art-row", "flow-children": "row" },
           ...row.map(it => h(F, { key: it.id, className: "gh-art-it " + kind + (busy === it.id ? " busy" : ""),
+            role: 'button', tabIndex: 0, 'aria-label': t(ART_TABS[tab][1]) + ' · ' + (it.author?.name || it.author?.username || (typeof it.author === 'string' ? it.author : it.id)) + ' · ' + it.id, 'aria-busy': busy === it.id,
             style: { width: tw + "px", height: th + "px" }, onActivate: () => apply(it), onClick: () => apply(it) },
-            h("img", { src: DATA + it.thumb, loading: "lazy" }))))))));
+            h("img", { src: DATA + it.thumb, alt: "", loading: "lazy" }))))))));
 }
 
 // Big Picture has its own window and dialog manager. The ordinary window opens the same dialogs inside itself.

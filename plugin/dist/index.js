@@ -2293,7 +2293,43 @@ function TrophyBadgeSvg({ grade }) {
   return h("svg", { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", "aria-hidden": true },
     h("path", { d: "M7 4h10v5a5 5 0 0 1-10 0V4Zm-3 1h3v3a3 3 0 0 1-3-3Zm16 0h-3v3a3 3 0 0 0 3-3ZM12 14v4m-4 2h8", stroke: color, strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round" }));
 }
-function TrophyModal({ appid, name, summary, onClose }) {
+// Native dialog is also a top-layer fallback when a host exposes no ReactDOM portal.
+function cardDialogPortal(node, opener) {
+  const dom = window.SP_REACTDOM || window.SP_REACT_DOM || window.ReactDOM;
+  const doc = opener?.ownerDocument || window.document;
+  return dom?.createPortal && doc?.body ? dom.createPortal(node, doc.body) : node;
+}
+function useCardDialog(ref, onClose, openedBy) {
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const node = ref.current, doc = node?.ownerDocument || window.document;
+    const opener = openedBy || doc?.activeElement;
+    if (node?.showModal && !node.open) node.showModal();
+    const focusable = () => [...node?.querySelectorAll('[tabindex="0"],button,input,select,textarea,a[href]') || []]
+      .filter(el => !el.disabled && el.getClientRects().length);
+    focusable()[0]?.focus({preventScroll:true});
+    const onKey = e => {
+      if (e.key === 'Escape' || e.key === 'GamepadB') {
+        e.preventDefault?.(); e.stopPropagation?.(); close.current();
+      } else if (e.key === 'Tab' && node) {
+        const items = focusable(), at = items.indexOf(doc.activeElement);
+        if (!items.length) { e.preventDefault(); node.focus(); }
+        else if (at < 0 || (!e.shiftKey && at === items.length - 1) || (e.shiftKey && at === 0)) {
+          e.preventDefault(); items[e.shiftKey ? items.length - 1 : 0].focus();
+        }
+      }
+    };
+    const win = doc?.defaultView || window;
+    win.addEventListener('keydown',onKey,true);
+    return () => {
+      win.removeEventListener('keydown',onKey,true);
+      if (node?.open) node.close?.();
+      if (opener?.isConnected) opener.focus({preventScroll:true});
+    };
+  },[]);
+}
+function TrophyModal({ appid, name, summary, onClose, opener }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(false);
   const [tab, setTab] = useState("earned");
@@ -2309,11 +2345,8 @@ function TrophyModal({ appid, name, summary, onClose }) {
     }).catch(() => { if (alive) setError(true); });
     return () => { alive = false; };
   }, [appid, name]);
-  useEffect(() => {
-    const onKey = e => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const dialogRef = useRef(null);
+  useCardDialog(dialogRef, onClose, opener);
   const FocusEl = (typeof DFL !== "undefined" && DFL?.Focusable) || "div";
   const all = data?.items || [];
   const earned = all.filter(x => x.unlocked).sort((a, b) => (b.unlock_time || 0) - (a.unlock_time || 0));
@@ -2329,8 +2362,11 @@ function TrophyModal({ appid, name, summary, onClose }) {
     if (!ts) return "";
     try { return new Date(ts * 1000).toLocaleDateString(intlLocale(), { day: "numeric", month: "short", year: "numeric" }); } catch (_) { return ""; }
   };
-  return h("div", { className: "gh-tr-overlay", onClick: onClose },
-    h(FocusEl, { className: "gh-tr-box", "flow-children": "column", onCancel: onClose, onClick: e => e.stopPropagation() },
+  return cardDialogPortal(h("dialog", { ref: dialogRef, className: "gh-tr-overlay", role: "dialog", "aria-modal": "true", "aria-label": t("trophies_label"), tabIndex: -1,
+      onCancel: e => { e.preventDefault?.(); onClose(); }, onClick: e => { if (e.target === e.currentTarget) onClose(); },
+      style: { margin: 0, padding: 0, border: 0, width: "100vw", height: "100vh", maxWidth: "none", maxHeight: "none", boxSizing: "border-box" } },
+    h("style", null, TROPHY_MODAL_CSS),
+    h(FocusEl, { className: "gh-tr-box", "flow-children": "column", onCancel: onClose, onCancelButton: onClose, onClick: e => e.stopPropagation() },
       h(FocusEl, { className: "gh-tr-close", role: "button", tabIndex: 0, focusClassName: "gh-tr-focused",
         onActivate: onClose, onCancel: onClose, onClick: onClose, "aria-label": t("close") }, "×"),
       h("div", { className: "gh-tr-head" },
@@ -2370,21 +2406,23 @@ function TrophyModal({ appid, name, summary, onClose }) {
                 isGraded && it.grade && TROPHY_GRADE_KEYS[it.grade]
                   ? h("div", { style: { color: TROPHY_GRADE_COLORS[it.grade], fontWeight: 600 } }, t(TROPHY_GRADE_KEYS[it.grade])) : null,
                 it.unlocked && it.unlock_time ? h("div", null, fmtDate(it.unlock_time)) : null));
-          }))));
+          })))), opener);
 }
 function TrophyPill({ summary, appid, name }) {
   const [open, setOpen] = useState(false);
+  const openerRef = useRef(null);
+  const openDialog = e => { if (e?.currentTarget?.ownerDocument) openerRef.current = e.currentTarget; setOpen(true); };
   const FocusEl = (typeof DFL !== "undefined" && DFL?.Focusable) || "div";
   const pct = summary.total > 0 ? Math.round(summary.unlocked * 100 / summary.total) : 0;
   return h("div", { style: { display: "contents" } },
     h(FocusEl, { className: "gh-fact gh-tr-pill", role: "button", tabIndex: 0, focusClassName: "gh-tr-focused",
-      onActivate: () => setOpen(true), onClick: () => setOpen(true),
-      onKeyDown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(true); } } },
+      onFocus: e => { openerRef.current = e.currentTarget; }, onActivate: openDialog, onClick: openDialog,
+      onKeyDown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDialog(e); } } },
       h(Icon, { name: "trophy" }),
       h("div", null,
         h("div", { className: "gh-fl" }, t("trophies_label")),
         h("div", { className: "gh-fv" }, `${summary.unlocked} / ${summary.total} · ${pct}%`))),
-    open ? h(TrophyModal, { appid, name, summary, onClose: () => setOpen(false) }) : null);
+    open ? h(TrophyModal, { appid, name, summary, opener: openerRef.current, onClose: () => setOpen(false) }) : null);
 }
 
 // Live in-game trophy toast dispatcher: Decky Gamescope toaster on SteamOS + DOM corner fallback in Steam UI.
@@ -2850,18 +2888,18 @@ function Sh2EcgSvg({ hp }) {
   return h("svg", { className: "sh2-ecg-svg", width: 66, height: 28, viewBox: "0 0 66 28", fill: "none" },
     h("path", { d: "M2 17 H14 L19 12 L23 20 L29 4 L35 25 L41 11 L46 17 H64", stroke: color, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round" }));
 }
-function Sh2DossierModal({ dossier, onClose }) {
+function Sh2DossierModal({ dossier, onClose, opener }) {
   const [tab, setTab] = useState(0);
-  useEffect(() => {
-    const onKey = e => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const dialogRef = useRef(null);
+  useCardDialog(dialogRef, onClose, opener);
   const FocusEl = (typeof DFL !== "undefined" && DFL?.Focusable) || "div";
   const dos = dossier || {};
   const vm = sh2VitalMeta(dos.health);
-  return h("div", { className: "sh2-dos-overlay", onClick: onClose },
-    h(FocusEl, { className: "sh2-dos-box", "flow-children": "column", onCancel: onClose, onClick: e => e.stopPropagation() },
+  return cardDialogPortal(h("dialog", { ref: dialogRef, className: "sh2-dos-overlay", role: "dialog", "aria-modal": "true", "aria-label": t("sh2_dossier_label"), tabIndex: -1,
+      onCancel: e => { e.preventDefault?.(); onClose(); }, onClick: e => { if (e.target === e.currentTarget) onClose(); },
+      style: { margin: 0, padding: 0, border: 0, width: "100vw", height: "100vh", maxWidth: "none", maxHeight: "none", boxSizing: "border-box" } },
+    h("style", null, SH2_ECG_CSS),
+    h(FocusEl, { className: "sh2-dos-box", "flow-children": "column", onCancel: onClose, onCancelButton: onClose, onClick: e => e.stopPropagation() },
       h(FocusEl, { className: "sh2-dos-close", role: "button", tabIndex: 0, focusClassName: "sh2-dos-focused",
         onActivate: onClose, onCancel: onClose, onClick: onClose, "aria-label": t("close") }, "×"),
       h("div", { className: "sh2-dos-title" }, t("sh2_dossier_label")),
@@ -2935,18 +2973,20 @@ function Sh2DossierModal({ dossier, onClose }) {
               h("span", { className: "sh2-dos-val" }, withUnit(dos.stats.distance_km, "kilometer"))) : null
           )
     )
-  );
+  ), opener);
 }
 function Sh2EcgPill({ dossier }) {
   const [open, setOpen] = useState(false);
+  const openerRef = useRef(null);
+  const openDialog = e => { if (e?.currentTarget?.ownerDocument) openerRef.current = e.currentTarget; setOpen(true); };
   const FocusEl = (typeof DFL !== "undefined" && DFL?.Focusable) || "div";
   const vm = sh2VitalMeta(dossier?.health);
   const isCrit = dossier?.health != null && dossier.health > 0 && dossier.health <= 15;
   return h("div", { style: { display: "contents" } },
     h(FocusEl, { className: "gh-fact sh2-ecg-wrap" + (isCrit ? " sh2-ecg-critical" : ""),
         role: "button", focusClassName: "sh2-ecg-focused",
-        onActivate: () => setOpen(true), onClick: () => setOpen(true), tabIndex: 0,
-        onKeyDown: e => { if (e.key === "Enter" || e.key === " ") setOpen(true); } },
+        onFocus: e => { openerRef.current = e.currentTarget; }, onActivate: openDialog, onClick: openDialog, tabIndex: 0,
+        onKeyDown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDialog(e); } } },
       h(Sh2EcgSvg, { hp: dossier?.health }),
       h("div", null,
         h("div", { className: "gh-fl" }, t("sh2_dossier_label")),   // the card already shows "Condition" for health; this pill opens the dossier
@@ -2954,7 +2994,7 @@ function Sh2EcgPill({ dossier }) {
           dossier?.health != null ? dossier.health + "% · " + t(vm.key) : t(vm.key))
       )
     ),
-    open ? h(Sh2DossierModal, { dossier, onClose: () => setOpen(false) }) : null
+    open ? h(Sh2DossierModal, { dossier, opener: openerRef.current, onClose: () => setOpen(false) }) : null
   );
 }
 
@@ -3191,21 +3231,24 @@ function GameHubPanel({ appid }) {
   if (!ach && card.universal?.achievements_total > 0 && card.universal?.achievements_unlocked > 0 && card.display?.achievements !== false)
     facts.push({ icon: card.ach_icon || "trophy", label: t("achievements"), value: `${card.universal.achievements_unlocked} / ${card.universal.achievements_total} · ${Math.round(card.universal.achievements_unlocked * 100 / card.universal.achievements_total)}%` });
   if (!ach?.latest && card.universal?.last_achievement_name && card.display?.latest_achievement !== false && isUniversalCard && !facts.some(f => f.label === t("last_achievement")))
-    facts.push({ icon: "trophy", label: t("last_achievement"), value: card.universal.last_achievement_name });
+    facts.push({ bpField: "last_achievement", icon: "trophy", label: t("last_achievement"), value: card.universal.last_achievement_name });
   if (isUniversalCard && card.universal?.next_achievement_name && card.display?.achievements !== false && facts.length < 4) {
     promotedNextAch = true;
     const nxtVal = card.universal.next_achievement_name + (card.universal.next_achievement_progress ? ` · ${card.universal.next_achievement_progress}` : "");
-    facts.push({ icon: "target", label: t("fact_next_goal"), value: nxtVal });
+    facts.push({ bpField: "fact_next_goal", icon: "target", label: t("fact_next_goal"), value: nxtVal });
   }
   }
   if (isUniversalCard && card.universal?.last_recording_marker && facts.length < 4) {
     promotedRecMarker = true;
-    facts.push({ icon: "camera", label: t("fact_recording"), value: card.universal.last_recording_marker });
+    facts.push({ bpField: "fact_recording", icon: "camera", label: t("fact_recording"), value: card.universal.last_recording_marker });
   }
   // The backend layout owns chip visibility, including playtime and custom text.
   if (card.trophies_summary?.total > 0 && card.layout_sections?.achievements !== false && card.display?.achievements !== false)
-    facts.push({ kind: "trophies", summary: card.trophies_summary, appid, name });
+    facts.push({ bpField: "trophies_label", kind: "trophies", summary: card.trophies_summary, appid, name });
   // Steam's own achievement count is in the row; a reader's save-based count would repeat the label.
+  for (const fact of facts) {
+    if (!fact.bpField) fact.bpField = ['achievements','last_achievement','fact_next_goal','fact_recording'].find(key => fact.label === t(key)) || (fact.kind === 'trophies' ? 'trophies_label' : undefined);
+  }
   const steamAchShown = facts.some(f => f.label === t("achievements"));
   const saved = (card.facts || []).filter(f => !(steamAchShown && f?.id === "achievements"));
   if (card.sh2_dossier) saved.push({ id: "sh2_ecg", kind: "sh2_ecg", dossier: card.sh2_dossier });
@@ -3288,8 +3331,8 @@ function GameHubPanel({ appid }) {
                   pp.value ? h("span", { className: "gh-ic-v" }, pp.value) : null);
               })))))
         : f.kind === "sh2_ecg" ? h(Sh2EcgPill, { key: i, "data-fact": f.id, dossier: f.dossier })
-        : f.kind === "trophies" ? h(TrophyPill, { key: i, summary: f.summary, appid: f.appid, name: f.name })
-        : h("div", { key: i, "data-fact": f.id, className: "gh-fact" + (f.label === t("last_achievement") ? " gh-wide" : "") }, h(Icon, { name: f.icon }),
+        : f.kind === "trophies" ? h(TrophyPill, { key: i, "data-bp-field": f.bpField, summary: f.summary, appid: f.appid, name: f.name })
+        : h("div", { key: i, "data-fact": f.id, "data-bp-field": f.bpField, className: "gh-fact" + (f.label === t("last_achievement") ? " gh-wide" : "") }, h(Icon, { name: f.icon }),
             h("div", null, h("div", { className: "gh-fl" }, f.label), h("div", { className: "gh-fv" + (f.full ? " gh-full" : "") }, f.value))))) : null);
 }
 
