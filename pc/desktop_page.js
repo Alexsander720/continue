@@ -441,7 +441,11 @@ function installDesktopPage() {
         }
         return {h:(Math.atan2(sSin,sCos) * 180 / Math.PI + 360) % 360, s:sSat / wSum, mono:false};
       });
-      if (hue) { paletteCache.set(src,hue); return hue; } // a tainted (cross-origin) image throws: try the next one
+      if (hue) {
+        if (paletteCache.size >= 128) paletteCache.delete(paletteCache.keys().next().value);
+        paletteCache.set(src, hue);
+        return hue;
+      } // a tainted (cross-origin) image throws: try the next one
     }
     return null;
   }
@@ -1161,7 +1165,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
   if (Object.keys(pluginSettings || {}).length) onSettings(pluginSettings);
   timer=setInterval(tick,750); tick();
   return {dispose() {
-    if(disposed) return; disposed=true; clearInterval(timer); detach();
+    if(disposed) return; disposed=true; clearInterval(timer); detach(); paletteCache.clear();
     settingsListeners.delete(onSettings); languageListeners.delete(onLanguage); sourceListeners.delete(onSource); bgListeners.delete(onBackground);
   }};
 }

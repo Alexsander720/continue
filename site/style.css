@@ -139,7 +139,8 @@ main>section+section:not(.demo){margin-top:112px}
 .source strong{font-weight:600;color:var(--text)}
 
 /* demo: enlarged */
-.big{width:min(96vw,calc((100vh - 100px)*1.72));max-width:none;max-height:none;padding:0;border:0;background:none;color:var(--text);overflow:visible}
+.big{width:min(96vw,calc((100vh - 120px)*854/534));max-width:none;max-height:none;padding:0;border:0;background:none;color:var(--text);overflow:visible}
+.big:has(.device.is-pc){width:min(96vw,calc((100vh - 120px)*16/9))}
 .big::backdrop{background:rgba(5,6,8,.92)}
 .big .device{width:100%;min-width:0;aspect-ratio:854/534;padding:0;background:none}
 .big .device.is-pc{aspect-ratio:16/9}
@@ -155,7 +156,7 @@ main>section+section:not(.demo){margin-top:112px}
 .gh-ic[role=button]{position:relative;cursor:pointer;pointer-events:auto}
 .gh-ic[role=button]:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .counter-tip{display:none;position:absolute;bottom:100%;left:50%;transform:translateX(-50%);z-index:50;width:max-content;max-width:200px;white-space:normal;padding:7px 10px;background:#101820;color:white;border:1px solid #8797a8;border-radius:4px;font-size:13px;line-height:1.3}
-.gh-ic.tip-open .counter-tip,.gh-ic:hover .counter-tip{display:block}
+.gh-ic.tip-open:not(.tip-dismissed) .counter-tip{display:block}
 body.has-dialog{overflow:hidden}
 
 /* games */

@@ -98,36 +98,43 @@ function pcBridgeError(code, detail) {
   const words = {
     "en": [
         "Continue? could not connect. Try again.",
-        "Continue? took too long to respond. Try again."
+        "Continue? took too long to respond. Try again.",
+        "Continue? could not complete the operation. Try again."
     ],
     "ru": [
         "Не удалось подключиться к Continue?. Попробуй ещё раз.",
-        "Continue? не успел ответить. Попробуй ещё раз."
+        "Continue? не успел ответить. Попробуй ещё раз.",
+        "Continue? не удалось выполнить действие. Попробуй ещё раз."
     ],
     "uk": [
         "Не вдалося підключитися до Continue?. Спробуй ще раз.",
-        "Continue? не встиг відповісти. Спробуй ще раз."
+        "Continue? не встиг відповісти. Спробуй ще раз.",
+        "Continue? не вдалося виконати дію. Спробуй ще раз."
     ],
     "de": [
         "Verbindung zu Continue? fehlgeschlagen. Versuch es erneut.",
-        "Continue? hat nicht rechtzeitig geantwortet. Versuch es erneut."
+        "Continue? hat nicht rechtzeitig geantwortet. Versuch es erneut.",
+        "Continue? konnte die Aktion nicht abschließen. Versuch es erneut."
     ],
     "es": [
         "No se pudo conectar con Continue?. Inténtalo de nuevo.",
-        "Continue? tardó demasiado en responder. Inténtalo de nuevo."
+        "Continue? tardó demasiado en responder. Inténtalo de nuevo.",
+        "Continue? no pudo completar la operación. Inténtalo de nuevo."
     ],
     "pt-br": [
         "Não foi possível conectar ao Continue?. Tenta de novo.",
-        "Continue? demorou para responder. Tenta de novo."
+        "Continue? demorou para responder. Tenta de novo.",
+        "Continue? não conseguiu concluir a operação. Tenta de novo."
     ],
     "zh-cn": [
         "无法连接 Continue?，请重试。",
-        "Continue? 响应超时，请重试。"
+        "Continue? 响应超时，请重试。",
+        "Continue? 无法完成操作，请重试。"
     ]
 };
   console.warn('[Continue? bridge]', code, detail);
   const language = typeof LANGUAGE === 'undefined' ? 'en' : LANGUAGE;
-  return new Error((words[language] || words.en)[code === 'timeout' ? 1 : 0]);
+  return new Error((words[language] || words.en)[code === 'connection' ? 0 : code === 'timeout' ? 1 : 2]);
 }
 const call = (method, ...args) => new Promise((resolve, reject) => {
   if (typeof window.__ghBridge !== "function") return reject(pcBridgeError('connection', method));

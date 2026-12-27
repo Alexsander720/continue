@@ -736,7 +736,7 @@ const __pcGlyphSettingsChanged=(s)=>{
   if(typeof _pdbSyncSfwCache==='function')_pdbSyncSfwCache(s||pluginSettings);
 };
 settingsListeners.add(__pcGlyphSettingsChanged);
-const __globalStyleTimer = setInterval(()=>{ensureGlobalStyle();pcRefreshControllerGlyphs();}, 2000);
+const __globalStyleTimer = setInterval(()=>{if (document.hidden) return; ensureGlobalStyle();pcRefreshControllerGlyphs();}, 2000);
 let __pcMounted = true;
 try { steamSettingsApi(); } catch (e) { log('steam settings', e); }   // the first message arrives a moment later
 call('get_settings').then(settings => {
@@ -748,7 +748,7 @@ call('get_settings').then(settings => {
 applyHomeLiveSetting(true);
 window.__ghPC = {
   ver: null, // The bundle builder publishes the version after all desktop modules.
-  reply(id, ok, value, generation) { if (generation !== __ghGeneration) return; const pending = __ghPending.get(id); if (!pending) return; __ghPending.delete(id); ok ? pending.resolve(value) : pending.reject(pcBridgeError('connection', value)); },
+  reply(id, ok, value, generation) { if (generation !== __ghGeneration) return; const pending = __ghPending.get(id); if (!pending) return; __ghPending.delete(id); ok ? pending.resolve(value) : pending.reject(pcBridgeError('failed', value)); },
   debug: { FIT, settings: openPcSettings, art: openArtPicker, music: openMusicPicker, themes: openThemes,
     movie: setStartupMovie, movieState: () => { const s = steamSettingsApi()?.store.m_ClientSettings || {}; return {id:String(s.startup_movie_id ?? '0'),path:s.startup_movie_local_path || '',shuffle:!!s.startup_movie_shuffle}; } },
   unload(next) {

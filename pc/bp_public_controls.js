@@ -259,7 +259,25 @@ function ArtPicker({ appid, name, closeModal }) {
   const [tab, setTab] = useState(0);
   const [st, setSt] = useState({ items: null, error: null });
   const [busy, setBusy] = useState(null);
-  const [kind, , asset, tw, th, per] = ART_TABS[tab];
+  const artRef = useRef(null);
+  const obsRef = useRef(null);
+  const [columns, setColumns] = useState(1);
+  const [kind, , asset, tw, th, maxColumns] = ART_TABS[tab];
+  const per = Math.min(columns, maxColumns);
+  useEffect(() => () => { obsRef.current?.observer?.disconnect(); obsRef.current = null; }, []);
+  useEffect(() => {
+    const grid = artRef.current?.querySelector('.gh-art-grid');
+    if (!grid) return;
+    const prev = obsRef.current;
+    if (prev && prev.grid === grid && prev.tw === tw && prev.maxColumns === maxColumns) return;
+    prev?.observer?.disconnect();
+    // clientWidth includes the two 6px paddings, which together equal one gap.
+    const measure = () => setColumns(Math.max(1, Math.min(maxColumns, Math.floor(grid.clientWidth / (tw + 12)))));
+    measure();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(grid);
+    obsRef.current = { grid, tw, maxColumns, observer };
+  });
   const sfwBlocked = () => sfwSuppressed(appid, null, pluginSettings);
   useEffect(() => {
     let alive = true;
@@ -320,7 +338,7 @@ function ArtPicker({ appid, name, closeModal }) {
 .gh-art-in{width:100%;box-sizing:border-box;padding:8px 12px;border-radius:6px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#e8edf3;font-size:15px}
 .gh-art-in:focus{outline:2px solid #fff;outline-offset:1px;background:rgba(255,255,255,.14)}
 `),
-    h("div", { className: "gh-art" },
+    h("div", { className: "gh-art", ref: artRef },
       h("h2", null, t('pc_art') + ': ' + (name || appid)),
       st.setup_required ? h(F, { className: 'gh-art-key-row', 'flow-children': 'row' },
         h(F, { className: 'gh-art-inw', onActivate: () => keyRef.current?.focus(), onClick: () => keyRef.current?.focus() },

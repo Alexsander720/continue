@@ -113,3 +113,81 @@ def test_counter_disclosure_and_gamepad_reconnect(demo_browser):
         page.evaluate("__pad = null")
         page.wait_for_function("gamepadFrame === null")
     page.close()
+
+
+@pytest.mark.parametrize('language', ['en', 'ru', 'uk'])
+@pytest.mark.parametrize('device', ['deck', 'pc'])
+def test_enlarged_demo_fits_viewport(demo_browser, language, device):
+    context, address = demo_browser
+    page = context.new_page()
+    try:
+        for width, height in [(1440, 900), (1280, 800), (390, 844)]:
+            page.set_viewport_size({'width': width, 'height': height})
+            page.goto(address + f'?lang={language}&game=2215430&device={device}')
+            page.locator('#expand').click()
+            for selector in ['#big', '#big .screen-wrap', '#bigClose', '.big-bar']:
+                bounds = page.locator(selector).bounding_box()
+                assert bounds is not None
+                assert 0 <= bounds['y'] and bounds['y'] + bounds['height'] <= height, (device, language, width, selector, bounds)
+                assert 0 <= bounds['x'] and bounds['x'] + bounds['width'] <= width, (device, language, width, selector, bounds)
+            ratio = page.locator('#big .device').evaluate('n => n.clientWidth / n.clientHeight')
+            assert abs(ratio - (854 / 534 if device == 'deck' else 16 / 9)) < 0.01
+            page.locator('#bigClose').click()
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize('expanded', [False, True])
+def test_counter_escape_dismisses_hover_before_dialog(demo_browser, expanded):
+    context, address = demo_browser
+    page = context.new_page()
+    try:
+        page.goto(address + '?lang=en&game=2322010&device=deck')
+        page.locator('#spoilerReveal').click()
+        if expanded:
+            page.locator('#expand').click()
+            assert page.locator('#bigClose').evaluate('n => n === document.activeElement')
+        counter = page.locator('#facts .gh-ic[role="button"]').first
+        counter.hover()
+        assert counter.locator('.counter-tip').is_visible()
+        assert counter.get_attribute('aria-expanded') == 'true'
+        # Hover disclosure must also consume Escape when a different control has focus.
+        page.keyboard.press('Escape')
+        assert counter.locator('.counter-tip').is_hidden()
+        assert counter.get_attribute('aria-expanded') == 'false'
+        assert page.locator('#big').evaluate('n => n.open') == expanded
+        page.mouse.move(0, 0)
+        counter.hover()
+        counter.focus()
+        page.evaluate("""() => {
+            window.__escaped=0;
+            window.__escapeFlags=[];
+            document.addEventListener('keydown',e=>{
+                if(e.key==='Escape')window.__escapeFlags.push({prevented:e.defaultPrevented,stopped:e.cancelBubble});
+            },true);
+            document.addEventListener('keydown',e=>{if(e.key==='Escape')window.__escaped++;});
+        }""")
+        page.keyboard.press('Escape')
+        assert page.evaluate('__escaped') == 0, 'tooltip Escape must stop propagation'
+        assert page.evaluate('__escapeFlags') == [{'prevented': True, 'stopped': True}]
+        assert counter.get_attribute('aria-expanded') == 'false'
+        assert counter.locator('.counter-tip').is_hidden(), 'hover must not override Escape dismissal'
+        assert counter.evaluate("n => n.matches(':hover')")
+        assert page.locator('#big').evaluate('n => n.open') == expanded
+        # Explicit keyboard reopen while the pointer remains over the same counter.
+        page.keyboard.press('Enter')
+        assert counter.get_attribute('aria-expanded') == 'true'
+        assert counter.locator('.counter-tip').is_visible()
+        page.keyboard.press('Escape')
+        # Leaving and re-entering restores hover disclosure, with matching ARIA state.
+        page.mouse.move(0, 0)
+        assert counter.get_attribute('aria-expanded') == 'false'
+        counter.hover()
+        assert counter.get_attribute('aria-expanded') == 'true'
+        page.keyboard.press('Escape')
+        page.keyboard.press('Escape')
+        assert not page.locator('#big').evaluate('n => n.open')
+        if expanded:
+            assert page.locator('#expand').evaluate('n => n === document.activeElement')
+    finally:
+        page.close()

@@ -88,14 +88,22 @@ function counters(fact) {
     cell.setAttribute('aria-expanded', 'false');
     const tooltip = make('span', 'counter-tip', label);
     tooltip.setAttribute('aria-hidden', 'true'); // The cell name already announces the complete counter.
-    const disclose = open => { cell.classList.toggle('tip-open', open); cell.setAttribute('aria-expanded', open); };
+    const disclose = open => {
+      cell.classList.toggle('tip-open', open);
+      if (open) cell.classList.remove('tip-dismissed');
+      cell.setAttribute('aria-expanded', open);
+    };
     cell.onfocus = () => disclose(true);
     cell.onblur = () => disclose(false);
+    cell.onpointerenter = event => { if (event.pointerType !== 'touch' && !cell.classList.contains('tip-dismissed')) disclose(true); };
+    cell.onpointerleave = event => {
+      if (event.pointerType === 'touch') return;
+      disclose(false); cell.classList.remove('tip-dismissed');
+    };
     let pointerWasOpen = false;
     cell.onpointerdown = () => { pointerWasOpen = cell.classList.contains('tip-open'); };
     cell.onclick = event => disclose(event.detail ? !pointerWasOpen : !cell.classList.contains('tip-open'));
     cell.onkeydown = event => {
-      if (event.key === 'Escape') disclose(false);
       if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); cell.click(); }
     };
     cell.append(tooltip);
@@ -108,6 +116,20 @@ function counters(fact) {
   node.append(box);
   return node;
 }
+
+// Capture before the dialog's native Escape action, including tips opened by hover alone.
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  const tips = $$('.gh-ic.tip-open');
+  if (!tips.length) return;
+  event.preventDefault();
+  event.stopPropagation();
+  for (const cell of tips) {
+    cell.classList.remove('tip-open');
+    cell.classList.add('tip-dismissed');
+    cell.setAttribute('aria-expanded', 'false');
+  }
+}, true);
 
 function plain(fact) {
   const node = make("div", "gh-fact"), box = make("div");
@@ -288,7 +310,7 @@ if (navigator.getGamepads) startGamepad();
 $("#expand").onclick = () => {
   $("#deviceMount").style.minHeight = `${device.offsetHeight}px`;
   $("#bigMount").append(device);
-  $("#big").showModal(); document.body.classList.add("has-dialog");
+  $("#big").showModal(); $("#bigClose").focus({ preventScroll: true }); document.body.classList.add("has-dialog");
   fitScreen();
 };
 $("#bigClose").onclick = () => $("#big").close();
