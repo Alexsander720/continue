@@ -558,6 +558,74 @@ def test_inspector_explicit_selection_labels_bounds_and_guidance(tmp_path):
     assert not inspector._is_valid_community_path('xml', 'Save/@version')
 
 
+def _synthetic_gvas(gold):
+    import struct
+
+    def fstr(value):
+        raw = value.encode('utf-8') + b'\x00'
+        return struct.pack('<i', len(raw)) + raw
+
+    header = b'GVAS' + struct.pack('<iiHHHi', 2, 522, 4, 27, 2, 0)
+    header += fstr('++UE4+Test') + struct.pack('<ii', 3, 0) + fstr('/Script/Test.Save')
+    # A serialized UE4 IntProperty, with a suffix that unwrap() must remove.
+    prop = fstr('Gold_0') + fstr('IntProperty') + struct.pack('<ii', 4, 0) + b'\x00'
+    return header + prop + struct.pack('<i', gold) + fstr('None')
+
+
+def test_inspect_save_cli_compares_real_gvas_and_rejects_drafts(tmp_path):
+    before, after = tmp_path / 'before.sav', tmp_path / 'after.sav'
+    first, last = _synthetic_gvas(1), _synthetic_gvas(3)
+    before.write_bytes(first)
+    after.write_bytes(last)
+    command = [sys.executable, '-B', str(ROOT / 'tools/inspect_save.py'), str(before), str(after)]
+    proc = subprocess.run(command, capture_output=True, text=True, timeout=30)
+    assert proc.returncode == 0, proc.stderr
+    result = json.loads(proc.stdout)
+    assert result['ok'] and result['format'] == 'gvas'
+    assert result['total_fields'] == result['changed_count'] == 1
+    assert result['changes'] == [{'path': 'Gold', 'before': 1, 'after': 3, 'kind': 'increased'}]
+    assert any('manual templates' in warning for warning in result['warnings'])
+
+    for option in ('--out', '--generate'):
+        output = tmp_path / 'draft.json'
+        proc = subprocess.run([*command, option, str(output), '--auto-draft'],
+                              capture_output=True, text=True, timeout=30)
+        assert proc.returncode == 1, proc.stderr
+        error = json.loads(proc.stderr)
+        assert error['ok'] is False
+        assert 'manual templates' in error['error'] and 'GVAS' in error['error']
+        assert not output.exists()
+    assert before.read_bytes() == first and after.read_bytes() == last
+
+
+@pytest.mark.parametrize('data', [b'GVAS', _synthetic_gvas(1)[:35], _synthetic_gvas(1)[:-10]])
+def test_inspect_save_cli_invalid_gvas_returns_json_error(tmp_path, data):
+    save = tmp_path / 'truncated.sav'
+    save.write_bytes(data)
+    proc = subprocess.run([sys.executable, '-B', str(ROOT / 'tools/inspect_save.py'), str(save), str(save)],
+                          capture_output=True, text=True, timeout=30)
+    assert proc.returncode == 1
+    assert not proc.stdout and 'Traceback' not in proc.stderr
+    error = json.loads(proc.stderr)
+    assert error['ok'] is False and error['error'].startswith('Invalid GVAS save: ')
+    assert save.read_bytes() == data
+
+
+@pytest.mark.parametrize('document', [{}, {'props': None}, {'props': []}, {'props': 7}])
+def test_inspect_save_rejects_invalid_gvas_properties(tmp_path, monkeypatch, document):
+    import importlib.util
+    from ddsaves import gvas
+
+    spec = importlib.util.spec_from_file_location('inspector_gvas', ROOT / 'tools/inspect_save.py')
+    inspector = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(inspector)
+    save = tmp_path / 'save.sav'
+    save.write_bytes(_synthetic_gvas(1))
+    monkeypatch.setattr(gvas, 'read', lambda data: document)
+    with pytest.raises(ValueError, match='Invalid GVAS save: '):
+        inspector.extract_fields(save)
+
+
 def test_inspect_save_cli_diffs_and_generates_validated_community_reader(tmp_path):
     import sqlite3
     import subprocess

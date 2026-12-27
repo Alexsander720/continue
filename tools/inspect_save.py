@@ -267,7 +267,10 @@ def extract_fields(path: Path, fmt: str = "auto") -> tuple[str, dict[str, Any]]:
     if resolved_fmt == "gvas":
         from ddsaves import gvas
         try:
-            parsed = gvas.parse(data)
+            props = gvas.read(data).get("props")
+            if not isinstance(props, dict):
+                raise ValueError("missing or invalid properties mapping")
+            parsed = gvas.unwrap(props or {})
         except Exception as exc:
             raise ValueError(f"Invalid GVAS save: {exc}") from exc
         return "gvas", _flatten_mapping(parsed)
@@ -464,7 +467,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--format", default="auto", choices=("auto", "json", "ini", "xml", "gvas", "sqlite"))
     parser.add_argument("--root", default="documents", choices=sorted(community_readers.ROOTS), help="Save root registry key")
     parser.add_argument("--path", dest="rel_path", default=None, help="Relative save path inside --root (e.g. Game/save.json)")
-    parser.add_argument("--out", type=Path, default=None, help="Write generated Community JSON Reader spec to this file")
+    parser.add_argument("--out", "--generate", type=Path, default=None, help="Write generated Community JSON Reader spec to this file")
     parser.add_argument("--include", action="append", default=[], help="Changed fact path to include (repeatable)")
     parser.add_argument("--place", help="Changed path explicitly selected as the place")
     parser.add_argument("--objective", help="Changed path explicitly selected as the objective")
