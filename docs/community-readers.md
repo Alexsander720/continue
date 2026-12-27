@@ -5,24 +5,41 @@ Continue? can learn a game from a small description: where its save is and which
 ## In five steps
 
 1. Copy the save twice, at different moments of one playthrough.
-2. Compare the two copies. The inspector lists every value that changed and writes a first version of the description:
+2. Compare the two copies. Run commands from the repository root. First compare the local copies, then explicitly select the changed paths you checked in the game:
 
    ```bash
-   python tools/inspect_save.py save_stage1.json save_stage2.json --root documents --path MyGame/save.json --out 999999.json
+   python tools/inspect_save.py save_stage1.json save_stage2.json
+   python tools/inspect_save.py save_stage1.json save_stage2.json --place world.region --include player.level --include player.gold --root documents --path MyGame/save.json --out 999999.json
    ```
 
    Instead of `999999` use the number of your game from the address of its Steam page. You can also start from a [template](../examples/community_readers/README.md): there are six, for the usual formats.
-3. Check the result and look at the card it gives:
+3. Review every field, label and name against the game, then preview both local stages:
 
    ```bash
    python tools/validate_community_reader.py 999999.json --save path/to/save_copy
    ```
+   Schema-only validation reports `schema_ok: true`, `preview_ok: null`, `ok: true`. With `--save`, a readable card reports `preview_ok: true`; inspect `matched_fields` and `missing_fields` for partial cards. A null card reports `no_card_from_sample`, `preview_ok: false`, `ok: false` and exits nonzero. Check format, extraction paths and map values locally. A partial card can succeed while some requested fields are missing; neither result proves correctness. No raw save bytes or full local paths are included in the validator report.
+
 4. Put `999999.json` into Downloads and open the page of the game. On the Deck open the Continue? panel in Quick Access, on the PC **Settings → Game card → This game**, and press **Add a game description (JSON)**. The button is there for every game that Continue? does not read itself.
 5. Open the page of the game again.
 
 Continue? keeps the file in `community_readers` in its data folder: `%LOCALAPPDATA%\Continue\data` on the PC, `~/homebrew/data/Continue` on the Deck. You can also put it there and edit it there by hand.
 
 A built-in reader always comes first, even when its save is missing. Then comes your own file, and only then the shared list. If your own file has a mistake, the page shows no card instead of quietly taking the game from the list, so you notice that something has to be fixed.
+
+## Choose the contribution route
+
+Structured save → one JSON definition → local preview → Downloads import → share the definition and non-sensitive observations. Keep saves on your computer. Custom formats that need code use the [Python scaffold](add-a-game.md).
+
+| Format | Runtime reads | Inspector compares | Inspector generates |
+| --- | --- | --- | --- |
+| JSON / INI / XML | Yes | Yes, bounded | Yes, selected drafts |
+| GVAS / SQLite | Yes | Yes, bounded | No; use manual templates/schema |
+| MessagePack / regex text | Yes | No | No; use manual templates/schema |
+
+The inspector does not prove a field. `--include <path>` is repeatable; `--place <path>` and `--objective <path>` select headings. Paths must be changed candidates. Automatic suggestions require `--auto-draft`; review them before use. Known ordinary labels are reused; unknown labels contain an English **Review label** placeholder, not invented translations. Review notes stay outside the installable JSON. Extra facts after the first three default to `extra: true`.
+
+Flattening is bounded to 20,000 scalar fields, depth 12 and 64 entries per JSON/GVAS list. SQLite compares at most 32 tables and 32 rows per table; XML text is bounded too. Warnings report truncation and skipped XML attribute candidates. XML element drafts use plain paths; review attribute extraction manually against the schema. SQLite inspector `table[0].column` paths identify diagnostic row positions; runtime uses `table.column`, not row indices. GVAS/SQLite authors can adapt a [manual template](../examples/community_readers/README.md) using the schema below.
 
 ## Two working examples
 

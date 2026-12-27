@@ -7,11 +7,13 @@ Players get these games by switching on **Games added by the community** in Cont
 ## Add a game
 
 1. Write the description. [The five steps and two working examples](../docs/community-readers.md), [templates to start from](../examples/community_readers/README.md).
-2. Try it on your own device first: put `<appid>.json` into Downloads, open the settings of this game and press **Add a game description (JSON)**.
+2. From the repository root run `python tools/validate_community_reader.py <appid>.json --save path/to/local_copy` on both local stages; review matched/missing fields. Keep saves on your computer and share only the definition and non-sensitive before/after observations. Then try it on your own device: put `<appid>.json` into Downloads, open the settings of this game and press **Add a game description (JSON)**.
 3. Add the two fields a shared description needs: `name`, the game's title exactly as on Steam, and `author`, the name to show next to it.
 4. Send it:
    - **with a pull request:** save it here as `<appid>.json`, run `python tools/build_community_catalog.py`, and commit both files;
    - **without Git:** paste it into a [community reader issue](https://github.com/Alexsander720/continue/issues/new?template=community_reader.yml).
+
+Follow the [single route and format matrix](../docs/community-readers.md#choose-the-contribution-route): runtime reads JSON/INI/XML/GVAS/SQLite/MessagePack/regex text; inspector compares JSON/INI/XML/GVAS/SQLite; inspector generates selected JSON/INI/XML drafts only. Use manual templates/schema for GVAS/SQLite, or the Python scaffold for custom formats.
 
 ## What is in the list
 

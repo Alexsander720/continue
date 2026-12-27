@@ -74,13 +74,19 @@ class ReleaseTools(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             folder = tool.create_game(root, "test_game", 12345)
-            expected = {"reader.py", "tables.py", "stages.json", "icons.json", "README.md", "test_reader.py", "proof.md"}
+            expected = {"reader.py", "tables.py", "stages.json", "icons.json", "README.md", "test_reader.py", "proof.md", "SOURCE.md"}
             self.assertTrue(expected.issubset({path.name for path in folder.iterdir()}))
             self.assertEqual(json.loads((folder / "stages.json").read_text())["stages"], [])
             result = subprocess.run([sys.executable, str(ROOT / "tools/gate/check_cards.py"), "test_game", "--root", str(root)], capture_output=True, text=True, timeout=10)
             self.assertEqual(result.returncode, 1)
             self.assertIn("at least two", result.stdout)
             self.assertIn("blocked", (folder / "proof.md").read_text())
+            provenance = (folder / "SOURCE.md").read_text(encoding="utf-8")
+            for text in ("Steam UFS", "Windows relative", "Proton relative", "Edition", "Non-personal provenance", "unverified"):
+                self.assertIn(text, provenance)
+            readme = (folder / "README.md").read_text(encoding="utf-8")
+            self.assertIn("python -I tools/run_game_tests.py test_game", readme)
+            self.assertIn("python tools/gate/check_cards.py test_game", readme)
             self.assertTrue(all(b"\r\n" not in path.read_bytes() for path in folder.rglob("*") if path.is_file()))
             with self.assertRaises(ValueError):
                 tool.create_game(root, "../outside", 12345)

@@ -2,9 +2,9 @@
 """Save-Field Inspector & Community JSON Reader generator for Continue?.
 
 Compares two save files from different stages of a playthrough (before vs after)
-for JSON, INI, XML, SQLite, or Unreal Engine GVAS saves, lists every scalar
-field that changed, and generates a schema-valid 7-language Continue? Community
-JSON Reader definition ready for ``tools/validate_community_reader.py``.
+for JSON, INI, XML, SQLite, or Unreal Engine GVAS saves. Comparison is bounded.
+Generates selected JSON/INI/XML drafts for ``tools/validate_community_reader.py``;
+automatic guessing requires --auto-draft and is never proof.
 
 Strictly read-only on save inputs. Pure Python stdlib only.
 """
@@ -35,6 +35,26 @@ _MAX_FLAT_KEYS = 20_000
 _SAFE_ID_RE = re.compile(r"[^a-z0-9_]+")
 _PLACE_HINTS = ("zone", "area", "region", "location", "map", "room", "scene", "level_name", "world", "place")
 _OBJ_HINTS = ("quest", "objective", "mission", "task", "goal")
+
+
+class FieldMap(dict):
+    """Flattened values with diagnostics that must survive a bounded traversal."""
+    def __init__(self):
+        super().__init__()
+        self.warnings: set[str] = set()
+        self.list_lengths: dict[str, int] = {}
+
+
+class SaveDiff(dict):
+    """Keep local lookup context out of the JSON diagnostics."""
+    def __init__(self, before, after, **values):
+        super().__init__(values)
+        self.before, self.after = before, after
+
+
+def _warn(out, message):
+    if isinstance(out, FieldMap):
+        out.warnings.add(message)
 
 _KNOWN_LABELS: dict[str, dict[str, str]] = {
     "level": {"en": "Level", "ru": "Уровень", "uk": "Рівень", "de": "Stufe", "es": "Nivel", "pt-br": "Nível", "zh-cn": "等级"},
@@ -78,8 +98,9 @@ def detect_format(path: Path, data: bytes) -> str:
 
 def _flatten_mapping(obj: Any, prefix: str = "", out: Optional[dict[str, Any]] = None, depth: int = 0) -> dict[str, Any]:
     if out is None:
-        out = {}
+        out = FieldMap()
     if depth > 12 or len(out) >= _MAX_FLAT_KEYS:
+        _warn(out, "flattening_truncated: depth or field limit reached")
         return out
     if isinstance(obj, dict):
         for k, v in obj.items():
@@ -90,8 +111,16 @@ def _flatten_mapping(obj: Any, prefix: str = "", out: Optional[dict[str, Any]] =
             elif isinstance(v, (str, int, float, bool)):
                 out[key] = v
                 if len(out) >= _MAX_FLAT_KEYS:
+                    _warn(out, "flattening_truncated: field limit reached")
                     return out
     elif isinstance(obj, list):
+        if isinstance(out, FieldMap):
+            if len(out.list_lengths) < _MAX_FLAT_KEYS:
+                out.list_lengths[prefix] = len(obj)
+            else:
+                _warn(out, "flattening_truncated: list metadata limit reached")
+        if len(obj) > 64:
+            _warn(out, "flattening_truncated: only the first 64 list entries compared")
         for i, v in enumerate(obj[:64]):
             key = f"{prefix}.{i}" if prefix else str(i)
             if isinstance(v, (dict, list)):
@@ -99,6 +128,7 @@ def _flatten_mapping(obj: Any, prefix: str = "", out: Optional[dict[str, Any]] =
             elif isinstance(v, (str, int, float, bool)):
                 out[key] = v
                 if len(out) >= _MAX_FLAT_KEYS:
+                    _warn(out, "flattening_truncated: field limit reached")
                     return out
     return out
 
@@ -111,9 +141,12 @@ def _flatten_ini(data: bytes) -> dict[str, Any]:
         cp.read_string(text)
     except configparser.Error as exc:
         raise ValueError(f"Invalid INI save: {exc}") from exc
-    out: dict[str, Any] = {}
+    out = FieldMap()
     for sec in cp.sections():
         for k, v in cp.items(sec):
+            if len(out) >= _MAX_FLAT_KEYS:
+                _warn(out, "flattening_truncated: field limit reached")
+                return out
             val_s = v.strip().strip('"')
             if re.fullmatch(r"-?\d+", val_s):
                 out[f"{sec}.{k}"] = int(val_s)
@@ -123,7 +156,7 @@ def _flatten_ini(data: bytes) -> dict[str, Any]:
 
 
 def _flatten_xml(data: bytes) -> dict[str, Any]:
-    out: dict[str, Any] = {}
+    out = FieldMap()
     stack: list[str] = []
     buf: list[str] = []
 
@@ -131,6 +164,8 @@ def _flatten_xml(data: bytes) -> dict[str, Any]:
         raise ValueError("XML DOCTYPE/ENTITY declarations are not allowed")
 
     def start(name: str, attrs: dict[str, str]):
+        if attrs:
+            _warn(out, "skipped_xml_attribute_candidates: draft generation uses plain element paths only; review attributes manually in the schema")
         stack.append(name)
         buf.clear()
         prefix = "/".join(stack)
@@ -141,12 +176,18 @@ def _flatten_xml(data: bytes) -> dict[str, Any]:
             for ak, av in attrs.items():
                 if len(out) < _MAX_FLAT_KEYS:
                     out[f"{prefix}/@{ak}"] = av
+                else:
+                    _warn(out, "flattening_truncated: field limit reached")
 
     def chars(chunk: str):
         if len(buf) < 128:
             buf.append(chunk)
+        else:
+            _warn(out, "flattening_truncated: XML text chunk limit reached")
 
     def end(_name: str):
+        if len(out) >= _MAX_FLAT_KEYS:
+            _warn(out, "flattening_truncated: field limit reached")
         text = "".join(buf).strip()
         if text and stack and len(out) < _MAX_FLAT_KEYS:
             path = "/".join(stack)
@@ -171,7 +212,7 @@ def _flatten_xml(data: bytes) -> dict[str, Any]:
 
 
 def _flatten_sqlite(data: bytes) -> dict[str, Any]:
-    out: dict[str, Any] = {}
+    out = FieldMap()
     with tempfile.NamedTemporaryFile(prefix="inspect_sql_", suffix=".db", delete=False) as tf:
         tf.write(data)
         tmp = Path(tf.name)
@@ -182,16 +223,22 @@ def _flatten_sqlite(data: bytes) -> dict[str, Any]:
             raise ValueError(f"Invalid SQLite save: {exc}") from exc
         try:
             tables = [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
+            if len(tables) > 32:
+                _warn(out, "flattening_truncated: only the first 32 SQLite tables compared")
             for tbl in tables[:32]:
                 if not re.fullmatch(r"[A-Za-z0-9_]+", tbl):
                     continue
-                cur = con.execute(f'SELECT * FROM "{tbl}" LIMIT 32')
+                cur = con.execute(f'SELECT * FROM "{tbl}" LIMIT 33')
                 cols = [d[0] for d in (cur.description or [])]
-                for idx, row in enumerate(cur.fetchall()):
+                rows = cur.fetchall()
+                if len(rows) > 32:
+                    _warn(out, "flattening_truncated: only the first 32 SQLite rows compared")
+                for idx, row in enumerate(rows[:32]):
                     for c, v in zip(cols, row):
                         if isinstance(v, (str, int, float)):
                             out[f"{tbl}[{idx}].{c}"] = v
                             if len(out) >= _MAX_FLAT_KEYS:
+                                _warn(out, "flattening_truncated: field limit reached")
                                 return out
         except sqlite3.Error as exc:
             raise ValueError(f"Invalid SQLite save: {exc}") from exc
@@ -249,15 +296,24 @@ def diff_saves(before_path: Path, after_path: Path, fmt: str = "auto") -> dict[s
             kind = "string_changed"
         changes.append({"path": key, "before": v1, "after": v2, "kind": kind})
 
-    return {"format": fmt1, "total_fields": len(all_keys), "changed_count": len(changes), "changes": changes}
+    warnings = sorted(getattr(fields1, "warnings", set()) | getattr(fields2, "warnings", set()))
+    if fmt1 in ("json", "ini", "xml"):
+        skipped = [ch["path"] for ch in changes if not _is_valid_community_path(fmt1, ch["path"])]
+        if skipped:
+            warnings.append(f"skipped_draft_candidates: {len(skipped)} unsupported paths; first candidates: " + ", ".join(path[:256] for path in skipped[:12]))
+    if fmt1 in ("gvas", "sqlite"):
+        warnings.append("Draft generation supports JSON/INI/XML only. Runtime also reads GVAS/SQLite; use manual templates and docs/community-readers.md schema.")
+    if fmt1 == "sqlite":
+        warnings.append("SQLite table[0].column is a diagnostic row position; runtime extraction uses table.column.")
+    return SaveDiff(fields1, fields2, format=fmt1, total_fields=len(all_keys),
+                    changed_count=len(changes), changes=changes, warnings=warnings)
 
 
 def _label_for_key(leaf: str) -> dict[str, str]:
     clean = leaf.lower().strip()
     if clean in _KNOWN_LABELS:
         return dict(_KNOWN_LABELS[clean])
-    pretty = re.sub(r"[_-]+", " ", leaf).strip().title()[:32] or "Value"
-    return {lang: pretty for lang in ("en", "ru", "uk", "de", "es", "pt-br", "zh-cn")}
+    return {"en": "Review label"}
 
 
 def _is_valid_community_path(fmt: str, path: str) -> bool:
@@ -273,28 +329,79 @@ def _is_valid_community_path(fmt: str, path: str) -> bool:
     return all(re.fullmatch(r"[A-Za-z0-9_:-]+", part) is not None for part in parts)
 
 
+def _indexed_path(fields: FieldMap, path: str) -> str:
+    parts = path.split(".")
+    for index, part in enumerate(parts):
+        parent = ".".join(parts[:index])
+        if re.fullmatch(r"-\d+", part) and parent in fields.list_lengths:
+            resolved = fields.list_lengths[parent] + int(part)
+            if resolved < 0:
+                return ""  # Out of bounds, never wrap a second time.
+            parts[index] = str(resolved)
+    return ".".join(parts)
+
+
 def build_community_reader_spec(
     diff_result: dict[str, Any],
     *,
     root_kind: str = "documents",
     rel_path: str = "MyGame/save.json",
     max_facts: int = 5,
+    include: Optional[list[str]] = None,
+    place: Optional[str] = None,
+    objective: Optional[str] = None,
+    auto_draft: bool = False,
 ) -> dict[str, Any]:
-    """Build a schema-valid 7-language Continue? Community JSON Reader from a save diff."""
+    """Build a selected, unproven JSON/INI/XML draft; guessing is opt-in."""
     fmt = diff_result["format"]
     if fmt not in ("json", "ini", "xml"):
-        raise ValueError(f"Community JSON readers support json/ini/xml (got {fmt}); use a Python reader for {fmt}.")
+        raise ValueError(f"Draft generation supports JSON/INI/XML only (got {fmt}). Runtime reads GVAS/SQLite too; use manual templates and docs/community-readers.md schema. SQLite diagnostic table[0].column becomes runtime table.column.")
     if root_kind not in community_readers.ROOTS:
         raise ValueError(f"Unsupported root '{root_kind}'. Valid: {sorted(community_readers.ROOTS)}")
 
-    changes = diff_result["changes"]
-    place_path: Optional[str] = None
-    objective_path: Optional[str] = None
+    changes = list(diff_result["changes"])
+    if not (include or place or objective or auto_draft):
+        candidates = [ch["path"] for ch in changes if _is_valid_community_path(fmt, ch["path"])][:12]
+        raise ValueError("Select --include, --place or --objective; or opt in with --auto-draft. Changed candidates: " + ", ".join(candidates))
+    selected = set(include or [])
+    if len(selected) > 32:
+        raise ValueError("Select at most 32 facts")
+    available = {ch["path"] for ch in changes}
+    selections = [*selected, *([place] if place else []), *([objective] if objective else [])]
+    identities = set()
+    selected_positive = set()
+    for path in selections:
+        if fmt == "json" and isinstance(diff_result, SaveDiff):
+            before, after = diff_result.before, diff_result.after
+            first, last = _indexed_path(before, path), _indexed_path(after, path)
+            identity = (first, last)
+            if identity in identities:
+                raise ValueError("Choose each path once: aliases select the same field")
+            identities.add(identity)
+            selected_positive.update((first, last))
+            if path not in available and first in before and last in after and before[first] != after[last]:
+                changes.append({"path": path, "before": before[first], "after": after[last], "kind": "changed"})
+                available.add(path)
+        if path not in available or not _is_valid_community_path(fmt, path):
+            raise ValueError("Selected path is not a supported changed candidate: " + path[:256])
+    if (place and place == objective) or selected.intersection(filter(None, [place, objective])):
+        raise ValueError("Choose each path once: place, objective or fact")
+    place_path = place
+    objective_path = objective
     fact_candidates: list[dict[str, Any]] = []
 
     for ch in changes:
         p = ch["path"]
         if not _is_valid_community_path(fmt, p):
+            continue
+        if p in (place, objective):
+            continue
+        if p in selected:
+            fact_candidates.append(ch)
+            continue
+        if not auto_draft:
+            continue
+        if p in selected_positive:
             continue
         leaf = p.split(".")[-1].split("/")[-1].lower()
         if ch["kind"] == "string_changed" and place_path is None and any(h in leaf for h in _PLACE_HINTS):
@@ -306,8 +413,10 @@ def build_community_reader_spec(
         if ch["kind"] in ("increased", "decreased", "string_changed"):
             fact_candidates.append(ch)
 
-    # Prefer monotonically increasing numeric counters first
-    fact_candidates.sort(key=lambda c: (0 if c["kind"] == "increased" else 1, c["path"]))
+    # Preserve explicit priorities, then sort optional guesses by numeric change.
+    priority = {path: index for index, path in enumerate(include or [])}
+    fact_candidates.sort(key=lambda c: (priority.get(c["path"], len(priority)),
+                                         0 if c["kind"] == "increased" else 1, c["path"]))
 
     spec: dict[str, Any] = {
         "version": 1,
@@ -322,7 +431,7 @@ def build_community_reader_spec(
 
     facts: list[dict[str, Any]] = []
     used_ids: set[str] = set()
-    for ch in fact_candidates[:max_facts]:
+    for ch in fact_candidates[:min(32, max(max_facts, len(selected)))]:
         leaf = ch["path"].split(".")[-1].split("/")[-1]
         fid = _SAFE_ID_RE.sub("_", leaf.lower()).strip("_")[:32] or f"fact_{len(facts) + 1}"
         if not fid[0].isalpha():
@@ -336,6 +445,7 @@ def build_community_reader_spec(
             "id": fid,
             "label": _label_for_key(leaf),
             "path": ch["path"],
+            **({"extra": True} if len(facts) >= 3 else {}),
         })
     if facts:
         spec["facts"] = facts
@@ -355,6 +465,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--root", default="documents", choices=sorted(community_readers.ROOTS), help="Save root registry key")
     parser.add_argument("--path", dest="rel_path", default=None, help="Relative save path inside --root (e.g. Game/save.json)")
     parser.add_argument("--out", type=Path, default=None, help="Write generated Community JSON Reader spec to this file")
+    parser.add_argument("--include", action="append", default=[], help="Changed fact path to include (repeatable)")
+    parser.add_argument("--place", help="Changed path explicitly selected as the place")
+    parser.add_argument("--objective", help="Changed path explicitly selected as the objective")
+    parser.add_argument("--auto-draft", action="store_true", help="Opt in to unproven automatic field suggestions")
     args = parser.parse_args(argv)
 
     try:
@@ -365,16 +479,27 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     output: dict[str, Any] = {"ok": True, **diff_res}
     if args.out is not None:
+        if args.out.resolve() in (args.before.resolve(), args.after.resolve()) or _is_unsafe_path(args.out):
+            print(json.dumps({"ok": False, "error": "Draft output must be a separate ordinary file; saves are read-only"}), file=sys.stderr)
+            return 1
         rel = args.rel_path or f"MyGame/{args.after.name}"
         try:
-            spec = build_community_reader_spec(diff_res, root_kind=args.root, rel_path=rel)
+            spec = build_community_reader_spec(diff_res, root_kind=args.root, rel_path=rel,
+                                               include=args.include, place=args.place,
+                                               objective=args.objective, auto_draft=args.auto_draft,
+                                               max_facts=32 if args.include else 5)
+            output["warnings"].append("Draft only: check every field locally against the game. Unknown labels use an English 'Review label' placeholder; replace it and add reviewed translations before sharing.")
             args.out.parent.mkdir(parents=True, exist_ok=True)
             args.out.write_text(json.dumps(spec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             output["generated_spec"] = str(args.out.name)
         except (OSError, ValueError) as exc:
-            print(json.dumps({"ok": False, "error": str(exc)}), file=sys.stderr)
+            print(json.dumps({"ok": False, "error": str(exc), "warnings": diff_res["warnings"]}), file=sys.stderr)
             return 1
 
+    output["changes"] = output["changes"][:100]
+    output["changes_shown"] = len(output["changes"])
+    if output["changes_shown"] < output["changed_count"]:
+        output["warnings"].append("candidate_output_truncated: showing first 100 changes")
     print(json.dumps(output, ensure_ascii=False, indent=2))
     return 0
 

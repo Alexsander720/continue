@@ -7,7 +7,8 @@ body:
     attributes:
       value: |
         Thank you for adding a game. The format is described in [Community JSON save readers](https://github.com/Alexsander720/continue/blob/main/docs/community-readers.md).
-        Please do not attach save files here.
+        Keep saves on your computer; share only the JSON and non-sensitive observations. Do not attach save files.
+        Follow the local comparison → selected definition → preview → Downloads import route in that guide.
   - type: input
     id: game
     attributes:
@@ -28,7 +29,7 @@ body:
     id: proof
     attributes:
       label: Two moments you compared
-      description: What did the game show, and what did the card show, before and after you played on?
+      description: What did the game and card show at two local stages? Include validator matched/missing fields, without local paths or personal data.
       placeholder: |
         1. Game: chapter 3, 41 of 90 notes. Card: chapter 3, 41 notes.
         2. Game: chapter 4, 44 of 90 notes. Card: chapter 4, 44 notes.

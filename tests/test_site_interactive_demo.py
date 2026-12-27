@@ -258,7 +258,213 @@ def test_same_game_level_and_language_changes_do_not_reload_video(demo_browser):
         assert page.evaluate('window.__videoLoads') == 0
         page.locator('[data-lang="ru"]').click()
         assert page.evaluate('window.__videoLoads') == 0
+        page.locator('[data-device="pc"]').click()
+        page.locator('[data-view="stock"]').click()
+        page.evaluate("() => {Object.defineProperty(navigator,'clipboard',{value:{writeText:async () => {}},configurable:true});}")
+        page.locator('#demoLink').click()
+        assert page.evaluate('window.__videoLoads') == 0, 'URL and share controls must preserve the active video'
         page.locator('#pause').click()
         assert page.evaluate('window.__videoLoads') >= 1
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize('language', ['en', 'uk', 'ru'])
+def test_plain_text_copy_preserves_commands_and_denial_fallback(demo_browser, language):
+    context, address = demo_browser
+    page = context.new_page()
+    try:
+        page.goto(address + f'?lang={language}#install')
+        page.clock.install()
+        page.evaluate("""() => {
+          window.__copies = [];
+          Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {
+            writeText: async value => { window.__copies.push(value); }
+          }});
+          document.querySelectorAll('.install-method').forEach(node => node.open = true);
+        }""")
+        button = page.locator('[data-copy-text="deckCommand"]')
+        original = button.text_content()
+        width = button.bounding_box()['width']
+        button.click()
+        assert page.evaluate('__copies.at(-1) === document.querySelector("#deckCommand").textContent')
+        assert page.evaluate('__copies.at(-1).endsWith("--version " + RELEASE.version)')
+        assert page.locator('#copyStatus').text_content() == page.evaluate('T("copy.done")')
+        assert abs(button.bounding_box()['width'] - width) < 1
+        page.clock.fast_forward(1300)
+        button.click()
+        page.clock.fast_forward(1000)
+        assert button.text_content() == page.evaluate('T("copy.done")')
+        assert page.evaluate('copyTimer !== null')
+        page.clock.fast_forward(1100)
+        assert button.text_content() == original and page.evaluate('copyTimer === null')
+        for target in ('linuxCommand', 'linuxDryCommand', 'checksumCommand', 'windowsChecksumCommand'):
+            page.locator(f'[data-copy-text="{target}"]').click()
+            assert page.evaluate('id => __copies.at(-1) === document.getElementById(id).textContent', target)
+        assert '\n' in page.evaluate('__copies.at(-1)')
+        page.evaluate("() => { navigator.clipboard.writeText = async () => {throw new Error('denied')}; }")
+        button.click()
+        assert page.locator('#copyStatus').text_content() == page.evaluate('T("copy.fallback")')
+        assert page.evaluate('getSelection().toString() === document.querySelector("#deckCommand").textContent')
+        assert page.locator('#deckCommand').evaluate('node => node === document.activeElement')
+        page.locator('#demoLink').click()
+        assert page.locator('#copyFallback').is_visible()
+        assert page.locator('#copyFallback').input_value() == page.url.split('#')[0] + '#demo'
+        assert page.locator('#copyFallback').evaluate('node => node.selectionEnd === node.value.length && node.selectionStart === 0')
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize('failure', ['disabled', 'aborted'])
+def test_first_render_survives_missing_javascript(demo_browser, failure):
+    context, address = demo_browser
+    fallback = context.browser.new_context(java_script_enabled=failure != 'disabled')
+    fallback.route('https://**/*', lambda route: route.fulfill(status=200, body=''))
+    page = fallback.new_page()
+    try:
+        if failure == 'aborted':
+            page.route('**/app.js', lambda route: route.abort())
+        page.goto(address)
+        assert page.locator('h1').text_content().strip()
+        assert 'save' in page.locator('.hero .lead').text_content()
+        for key in ('deck_zip', 'pc_zip'):
+            link = page.locator(f'[data-release="{key}"]')
+            assert link.text_content().strip() and '/releases/download/v0.3.0/' in link.get_attribute('href')
+        assert page.locator('[data-doc="install-deck"]').get_attribute('href').endswith('/install-deck.md')
+        assert page.locator('footer').text_content().strip()
+        if failure == 'disabled':
+            assert page.locator('noscript a[href="#install"]').is_visible()
+            assert page.locator('noscript a[href$="supported-games.md"]').is_visible()
+    finally:
+        fallback.close()
+
+
+def test_demo_url_picker_reloads_and_never_shares_spoiler_consent(demo_browser):
+    context, address = demo_browser
+    page = context.new_page()
+    try:
+        page.goto(address + '?lang=en&game=1091500&device=deck&keep=yes#demo')
+        page.locator('#gamePicker').select_option('2124490')
+        page.locator('[data-device="pc"]').click()
+        page.locator('[data-view="stock"]').click()
+        page.locator('[data-lang="uk"]').click()
+        assert page.evaluate("Object.fromEntries(new URL(location.href).searchParams)") == {
+            'lang': 'uk', 'game': '2124490', 'device': 'pc', 'keep': 'yes', 'view': 'stock'}
+        assert page.evaluate('location.hash') == '#demo'
+        page.reload()
+        assert page.locator('#gamePicker').input_value() == '2124490'
+        assert page.evaluate('big && screen.classList.contains("stock") && lang === "uk"')
+        page.locator('#gamePicker').select_option('2322010')
+        page.locator('[data-view="card"]').click()
+        page.locator('#spoilerReveal').click()
+        page.evaluate("Object.defineProperty(navigator,'clipboard',{value:{writeText:async value=>{window.__link=value}},configurable:true})")
+        page.locator('#demoLink').click()
+        assert page.evaluate('__link === location.href')
+        assert page.evaluate('[...new URL(__link).searchParams.keys()].sort()') == ['device', 'game', 'keep', 'lang']
+        shared = page.evaluate('__link')
+        page.goto('about:blank')
+        page.goto(shared)
+        assert page.locator('#spoilerCover').is_visible()
+        assert page.locator('#facts').text_content() == ''
+        page.goto(address + '?game=invalid&device=invalid&lang=invalid&view=invalid')
+        assert page.evaluate('DEMO.includes(game) && LANGS.includes(lang) && !screen.classList.contains("stock")')
+        assert page.evaluate('new URL(location.href).searchParams.get("device")') in ('deck', 'pc')
+    finally:
+        page.close()
+
+
+def test_catalog_filters_counts_expand_and_focus_handoff(demo_browser):
+    context, address = demo_browser
+    page = context.new_page()
+    try:
+        page.goto(address + '?lang=en&view=stock')
+        for selected in ('all', 'demo', 'video'):
+            page.locator(f'[data-filter="{selected}"]').click()
+            count = page.evaluate('value => CATALOG.filter(g => value === "all" || (value === "demo" ? DEMO.includes(g.id) : g.id in VIDEO)).length', selected)
+            shown = page.locator('#catalog > li').count()
+            assert page.locator('#catalogStatus').text_content() == f'{count} matching / {shown} shown'
+            if count > shown:
+                assert page.locator('#catalogMore').text_content() == f'Show {count - shown} more'
+                page.locator('#catalogMore').click()
+            assert page.locator('#catalog > li').count() == count
+            assert page.locator('#catalogMore').is_hidden()
+        page.locator('#search').fill('no matching title here')
+        assert page.locator('#catalogStatus').text_content() == '0 matching / 0 shown'
+        assert page.locator('#catalogMore').is_hidden()
+        page.locator('#catalogClear').click()
+        assert page.locator('#search').input_value() == ''
+        assert page.locator('[data-filter="all"]').get_attribute('aria-pressed') == 'true'
+        page.locator('#search').fill('2215430')
+        page.locator('#catalog button').click()
+        assert page.locator('#demoHeading').evaluate('node => node === document.activeElement')
+        assert page.evaluate('game === "2215430" && !screen.classList.contains("stock") && location.hash === "#demo"')
+        assert page.evaluate('new URL(location.href).searchParams.has("view")') is False
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize('width', [320, 390, 820, 1280])
+@pytest.mark.parametrize('language', ['en', 'uk', 'ru'])
+def test_picker_badge_swipe_and_touch_geometry(demo_browser, width, language):
+    context, address = demo_browser
+    page = context.new_page()
+    page.set_viewport_size({'width': width, 'height': 900})
+    try:
+        page.goto(address + f'?lang={language}#demo')
+        assert page.locator('#gamePicker option').count() == page.evaluate('DEMO.length')
+        for device in ('deck', 'pc'):
+            page.locator(f'[data-device="{device}"]').click()
+            for selected, kind in [('1091500', 'art'), ('2124490', 'trailer'), ('2322010', 'recording')]:
+                page.locator('#gamePicker').select_option(selected)
+                assert page.locator(f'.cover[data-game="{selected}"]').get_attribute('aria-pressed') == 'true'
+                assert page.evaluate('document.querySelector("#currentGame").textContent === nameOf(game)')
+                assert page.locator('#mediaBadge').text_content() == page.evaluate('kind => T("demo." + kind)', kind)
+            page.wait_for_function('document.querySelector("#swipeHint").hidden === !(innerWidth <= 820 && wrap.scrollWidth > wrap.clientWidth + 1)')
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'chrome must not overflow the viewport'
+        for selector in ('#gamePicker', '#expand', '[data-device="deck"]'):
+            bounds = page.locator(selector).bounding_box()
+            assert bounds['x'] >= 0 and bounds['x'] + bounds['width'] <= width + 1
+            if width <= 820:
+                assert bounds['height'] >= 44
+        # The special card heading keeps its established wording in RU/UK.
+        assert page.locator('#kicker').text_content() == page.evaluate('T("card.kicker")')
+        ids = page.locator('[id]').evaluate_all('nodes => nodes.map(node => node.id)')
+        assert len(ids) == len(set(ids))
+    finally:
+        page.close()
+
+
+def test_scoped_arrows_hidden_gamepad_and_lazy_video(demo_browser):
+    context, address = demo_browser
+    page = context.new_page()
+    try:
+        page.emulate_media(reduced_motion='no-preference')
+        page.set_viewport_size({'width': 390, 'height': 300})
+        page.goto(address + '?lang=en&game=2124490', wait_until='domcontentloaded')
+        assert page.locator('#background video[src]').count() == 0, 'offscreen demo must not attach video sources'
+        page.locator('#demoHeading').scroll_into_view_if_needed()
+        page.wait_for_function('document.querySelector("#background video[src]") !== null')
+        assert page.locator('#background video').first.get_attribute('preload') == 'metadata'
+        page.locator('#gamePicker').focus()
+        original = page.evaluate('game')
+        # Dispatch avoids the native select changing value; app must leave this key alone.
+        page.locator('#gamePicker').dispatch_event('keydown', {'key': 'ArrowRight'})
+        assert page.evaluate('game') == original
+        page.locator('h1').evaluate("node => {node.tabIndex=0;node.focus()}")
+        page.keyboard.press('ArrowRight')
+        assert page.evaluate('game') == original
+        page.locator('#demoHeading').focus()
+        page.keyboard.press('Shift+ArrowRight')
+        assert page.evaluate('game') == original
+        page.keyboard.press('ArrowRight')
+        assert page.evaluate('game') != original
+        page.evaluate("""() => {
+          Object.defineProperty(navigator,'getGamepads',{value:()=>[{buttons:[]}],configurable:true});
+          Object.defineProperty(document,'hidden',{value:true,configurable:true});
+          document.dispatchEvent(new Event('visibilitychange'));
+        }""")
+        assert page.evaluate('gamepadFrame === null')
+        page.evaluate("Object.defineProperty(document,'hidden',{value:false,configurable:true});document.dispatchEvent(new Event('visibilitychange'))")
+        assert page.evaluate('gamepadFrame !== null')
     finally:
         page.close()

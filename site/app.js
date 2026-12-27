@@ -17,7 +17,7 @@ const guess = () => { const own = navigator.language.toLowerCase(); return own.s
 let lang = [query.get("lang"), remembered("lang"), guess()].find(name => LANGS.includes(name));
 const L = value => value && typeof value === "object" ? value[lang] : value || "";
 const number = (value, digits = 0) => new Intl.NumberFormat(LOCALE[lang], { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
-const T = (key, values = {}) => STR[lang][key].replace(/\{(\w+)\}/g, (_, name) => values[name]);
+const T = (key, values = {}) => (STR[lang][key] || STR.en[key]).replace(/\{(\w+)\}/g, (_, name) => values[name]);
 const COUNTS = { version: RELEASE.version, games: CATALOG.length, demo: DEMO.length };
 
 function showTexts() {
@@ -32,6 +32,8 @@ function showTexts() {
   $("#points").innerHTML = POINTS[lang].map(([title, text]) => `<div><dt>${title}</dt><dd>${text}</dd></div>`).join("");
   $("#newsList").innerHTML = NEWS[lang].map(text => `<li>${text}</li>`).join("");
   $("#questions").innerHTML = FAQ[lang].map(([question, answer]) => `<details><summary>${question}</summary><p>${answer}</p></details>`).join("");
+  $("#gamePicker").replaceChildren(...DEMO.map(id => { const option = make("option", "", nameOf(id)); option.value = id; return option; }));
+  resetCopyFeedback();
   showPower(); showCatalog(); showPause(); showGame(); tick();
 }
 
@@ -47,11 +49,20 @@ const screen = $("#screen"), device = $("#device"), wrap = $("#screenWrap");
 const names = Object.fromEntries(CATALOG.map(game => [game.id, game.name]));
 const nameOf = id => L(names[id]).replace(/ \([^)]*\)$/, "");
 let game = DEMO.includes(query.get("game")) ? query.get("game") : DEMO[0];
-let big = (query.get("device") || remembered("device")) === "pc";
+let big = [query.get("device"), remembered("device"), "deck"].find(value => ["deck", "pc"].includes(value)) === "pc";
 let paused = reduced;
 const SPOILER_GAMES = new Set(['2322010', '532210']);
 const revealed = new Set();
 const spoilerLocked = () => SPOILER_GAMES.has(game) && !revealed.has(game);
+
+function syncDemoURL() {
+  const url = new URL(location.href);
+  for (const [key, value] of Object.entries({game, device: big ? "pc" : "deck", lang})) url.searchParams.set(key, value);
+  if (screen.classList.contains("stock")) url.searchParams.set("view", "stock");
+  else url.searchParams.delete("view");
+  history.replaceState(history.state, "", url);
+  return url.href;
+}
 
 function picture(icon, className) {
   if (GLYPHS[icon]) {
@@ -212,10 +223,14 @@ function showGame() {
       return cell;
     }));
   $("#playLabel").textContent = T(big && !screen.classList.contains("stock") ? "card.continue" : "card.play");
-  $("#gameName").textContent = $("#bigName").textContent = nameOf(game);
+  $("#gameName").textContent = $("#bigName").textContent = $("#currentGame").textContent = nameOf(game);
+  $("#gamePicker").value = game;
+  $("#mediaBadge").textContent = T(({recording: "demo.recording", trailer: "demo.trailer"})[VIDEO[game]] || "demo.art");
   showSource(card.source);
   for (const cover of $$(".cover")) { cover.setAttribute("aria-pressed", cover.dataset.game === game); cover.setAttribute("aria-label", nameOf(cover.dataset.game)); }
   fit();
+  syncDemoURL();
+  requestAnimationFrame(showSwipeHint);
 }
 
 function showSource({ author, url, date, made }) {
@@ -226,9 +241,9 @@ function showSource({ author, url, date, made }) {
 
 /* ── background: the picture at once, the video over it when it can play ── */
 const videos = $$("#background video");
-let seen = false, bgKey = "";
+let seen = false, nearDemo = false, bgKey = "";
 function showBackground() {
-  const locked = spoilerLocked(), key = `${game}|${locked ? 1 : 0}|${paused ? 1 : 0}`;
+  const locked = spoilerLocked(), key = `${game}|${locked ? 1 : 0}|${paused ? 1 : 0}|${nearDemo ? 1 : 0}`;
   if (key === bgKey) return;
   bgKey = key;
   $("#background").style.backgroundImage = locked ? "none" : `url("media/${game}/poster.jpg")`;
@@ -236,7 +251,7 @@ function showBackground() {
   for (const video of videos) { video.oncanplay = null; video.classList.remove("on"); video.pause(); }
   for (const video of videos) { video.removeAttribute("src"); video.load(); }
   $("#pause").hidden = locked || !(game in VIDEO);
-  if (locked || !(game in VIDEO) || paused) return;
+  if (locked || !(game in VIDEO) || paused || !nearDemo) return;
   next.oncanplay = () => { next.oncanplay = null; next.classList.add("on"); if (seen) next.play().catch(() => {}); };
   next.src = `media/${game}/loop.mp4#t=.8`;   // every clip fades in from black
 }
@@ -245,6 +260,11 @@ function showPause() {
   $("#pause").setAttribute("aria-pressed", paused);
 }
 $("#pause").onclick = () => { paused = !paused; showPause(); showBackground(); };
+const mediaApproach = new IntersectionObserver(([entry]) => {
+  if (!entry.isIntersecting) return;
+  nearDemo = true; showBackground(); mediaApproach.disconnect();
+}, { rootMargin: "250px" });
+mediaApproach.observe(device);
 new IntersectionObserver(([entry]) => {
   seen = entry.isIntersecting;
   const video = $("#background video.on");
@@ -259,6 +279,12 @@ for (const clip of $$(".clips video")) clips.observe(clip);
 function fitScreen() {
   const width = big ? 1280 : 854, smallest = $("#big").open || innerWidth > 820 ? 0 : big ? .46 : .62;
   device.style.setProperty("--s", Math.max(wrap.clientWidth / width, smallest));
+  requestAnimationFrame(showSwipeHint);
+}
+function showSwipeHint() {
+  const overflow = innerWidth <= 820 && !$("#big").open && wrap.scrollWidth > wrap.clientWidth + 1;
+  $("#swipeHint").hidden = !overflow;
+  device.classList.toggle("has-overflow", overflow);
 }
 new ResizeObserver(fitScreen).observe(wrap);
 function showDevice() {
@@ -270,6 +296,7 @@ for (const button of $$("[data-device]")) button.onclick = () => { big = button.
 function showView(stock) {
   screen.classList.toggle("stock", stock);
   for (const button of $$("[data-view]")) button.setAttribute("aria-pressed", (button.dataset.view === "stock") === stock);
+  syncDemoURL();
 }
 for (const button of $$("[data-view]")) button.onclick = () => { showView(button.dataset.view === "stock"); showGame(); };
 
@@ -289,6 +316,7 @@ function choose(id) {
   wrap.scrollLeft = 0;
 }
 const step = by => choose(DEMO[(DEMO.indexOf(game) + by + DEMO.length) % DEMO.length]);
+$("#gamePicker").onchange = event => choose(event.target.value);
 for (const button of $$("[data-step]")) button.onclick = () => step(+button.dataset.step);
 $("#big").addEventListener("keydown", event => {
   if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey || !$("#big").open) return;
@@ -304,21 +332,26 @@ $("#big").addEventListener("keydown", event => {
 });
 addEventListener("keydown", event => {
   const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-  if (!by || event.altKey || event.ctrlKey || event.metaKey || event.target.closest("input,pre") || !(seen || $("#big").open)) return;
+  if (!by || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.target.closest("input,select,textarea,pre,[contenteditable]:not([contenteditable=false])") || !(event.target.closest("#demo") || $("#big").open)) return;
   event.preventDefault();
   step(by);
 });
 let held = false, gamepadFrame = null;
 function gamepad() {   // the site opened on a Deck: the cross and the shoulder buttons turn the games
   gamepadFrame = null;
+  if (document.hidden) { held = false; return; }
   const pads = [...navigator.getGamepads()].filter(Boolean);
   const by = pads.some(pad => pad.buttons[15]?.pressed || pad.buttons[5]?.pressed) - pads.some(pad => pad.buttons[14]?.pressed || pad.buttons[4]?.pressed);
-  if (by && !held && seen) step(by);
+  if (by && !held && (seen || $("#big").open)) step(by);
   held = !!by;
   if (pads.length) gamepadFrame = requestAnimationFrame(gamepad);
   else held = false;
 }
-const startGamepad = () => { if (gamepadFrame === null) gamepadFrame = requestAnimationFrame(gamepad); };
+const startGamepad = () => { if (!document.hidden && gamepadFrame === null) gamepadFrame = requestAnimationFrame(gamepad); };
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { if (gamepadFrame !== null) cancelAnimationFrame(gamepadFrame); gamepadFrame = null; held = false; }
+  else startGamepad();
+});
 addEventListener("gamepadconnected", startGamepad);
 if (navigator.getGamepads) startGamepad();
 
@@ -340,11 +373,13 @@ setInterval(tick, 10000);
 
 /* ── the table of games ── */
 const FIRST = innerWidth > 820 ? 12 : 6;
-let whole = false;
+let whole = false, catalogFilter = "all";
 function showCatalog() {
   const wanted = $("#search").value.trim().toLocaleLowerCase();
-  const found = CATALOG.filter(({ id, name, shows }) => !wanted || [L(name), L(shows), id].some(text => text.toLocaleLowerCase().includes(wanted)));
-  $("#catalog").replaceChildren(...(wanted || whole ? found : found.slice(0, FIRST)).map(({ id, name, shows, saves, by }) => {
+  const found = CATALOG.filter(({ id, name, shows }) => (catalogFilter === "all" || (catalogFilter === "demo" ? DEMO.includes(id) : id in VIDEO))
+    && (!wanted || [L(name), L(shows), id].some(text => text.toLocaleLowerCase().includes(wanted))));
+  const shown = whole ? found : found.slice(0, FIRST);
+  $("#catalog").replaceChildren(...shown.map(({ id, name, shows, saves, by }) => {
     const row = make("li"), body = make("div"), text = make("p"), foot = make("p", "foot");
     let cover = make("div", "blank", L(name)[0]);
     if (!NO_COVER.includes(id)) { cover = make("img"); cover.src = `media/${id}/cover.jpg`; cover.alt = ""; cover.loading = "lazy"; }
@@ -355,7 +390,12 @@ function showCatalog() {
     if (DEMO.includes(id)) {
       const button = make("button", "", T("games.show"));
       button.setAttribute("aria-label", `${button.textContent}: ${nameOf(id)}`);
-      button.onclick = () => { showView(false); choose(id); $("#demo").scrollIntoView({ behavior: reduced ? "auto" : "smooth" }); };
+      button.onclick = () => {
+        showView(false); choose(id);
+        const url = new URL(location.href); url.hash = "demo"; history.replaceState(history.state, "", url);
+        $("#demo").scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
+        $("#demoHeading").focus({ preventScroll: true });
+      };
       foot.append(button);
     }
     body.append(make("h3", "", L(name)), text, foot);
@@ -363,13 +403,56 @@ function showCatalog() {
     return row;
   }));
   $("#catalogEmpty").hidden = found.length > 0;
-  $("#catalogMore").hidden = whole || !!wanted;
-  $("#catalogMore").textContent = T("games.more", { n: CATALOG.length });
+  $("#catalogMore").hidden = shown.length >= found.length;
+  $("#catalogMore").textContent = T("games.more", { n: found.length - shown.length });
+  $("#catalogStatus").textContent = T("games.status", { n: found.length, shown: shown.length });
+  $("#catalogClear").hidden = !wanted && catalogFilter === "all";
+  for (const button of $$("[data-filter]")) button.setAttribute("aria-pressed", button.dataset.filter === catalogFilter);
 }
-$("#search").oninput = showCatalog;
+$("#search").oninput = () => { whole = false; showCatalog(); };
+for (const button of $$("[data-filter]")) button.onclick = () => { catalogFilter = button.dataset.filter; whole = false; showCatalog(); };
+$("#catalogClear").onclick = () => { catalogFilter = "all"; whole = false; $("#search").value = ""; showCatalog(); $("#search").focus({preventScroll:true}); };
 $("#catalogMore").onclick = () => { whole = true; showCatalog(); };
 
 /* ── addresses ── */
+$("#deckCommand").textContent = `curl -fL https://raw.githubusercontent.com/Alexsander720/continue/main/deck/install_deck.sh -o install_deck.sh && bash install_deck.sh --version ${RELEASE.version}`;
+$("#checksumCommand").textContent = `sha256sum -c continue-deck-${RELEASE.version}.zip.sha256`;
+$("#windowsChecksumCommand").textContent = `Get-FileHash .\\continue-pc-${RELEASE.version}.zip -Algorithm SHA256\nGet-Content .\\continue-pc-${RELEASE.version}.zip.sha256`;
+$("#softwareMetadata").textContent = JSON.stringify({...JSON.parse($("#softwareMetadata").textContent), softwareVersion: RELEASE.version});
+let copyTimer = null, copyButton = null, copyRequest = 0;
+function resetCopyFeedback() {
+  clearTimeout(copyTimer); copyTimer = null; copyRequest++;
+  if (copyButton) { copyButton.textContent = T(copyButton.dataset.i18n); copyButton.style.width = ""; }
+  copyButton = null;
+  $("#copyStatus").textContent = ""; $("#copyFallback").hidden = true;
+}
+async function copyPlainText(button, value, target) {
+  resetCopyFeedback();
+  const request = copyRequest;
+  try {
+    await navigator.clipboard.writeText(value);
+    if (request !== copyRequest) return;
+    copyButton = button; button.style.width = `${button.getBoundingClientRect().width}px`;
+    button.textContent = T("copy.done"); $("#copyStatus").textContent = T("copy.done");
+    copyTimer = setTimeout(resetCopyFeedback, 2000);
+  } catch {
+    if (request !== copyRequest) return;
+    $("#copyStatus").textContent = T("copy.fallback");
+    if (target) {
+      target.focus({preventScroll:true}); const range = document.createRange(); range.selectNodeContents(target);
+      const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range);
+    } else {
+      const field = $("#copyFallback"); field.value = value; field.hidden = false; field.focus({preventScroll:true}); field.select();
+    }
+  }
+}
+for (const button of $$("[data-copy-text]")) button.onclick = () => {
+  const target = document.getElementById(button.dataset.copyText); copyPlainText(button, target.textContent, target);
+};
+$("#demoLink").onclick = () => {
+  const url = new URL(syncDemoURL()); url.hash = "demo";
+  copyPlainText($("#demoLink"), url.href);
+};
 for (const link of $$("[data-release]")) link.href = RELEASE[link.dataset.release];
 for (const link of $$("[data-donate]")) link.href = DONATE[link.dataset.donate];
 for (const button of $$("[data-copy]")) {
@@ -392,7 +475,7 @@ toggle.onclick = () => menu(!top_.classList.contains("open"));
 for (const link of $$("#nav a")) link.addEventListener("click", () => menu(false));
 addEventListener("keydown", event => { if (event.key === "Escape" && top_.classList.contains("open")) { menu(false); toggle.focus(); } });
 addEventListener("scroll", () => top_.classList.toggle("scrolled", scrollY > 8), { passive: true });
-for (const button of $$("[data-lang]")) button.onclick = () => { lang = button.dataset.lang; remember("lang", lang); const url = new URL(location.href); url.searchParams.set('lang',lang); history.replaceState(history.state,'',url); showTexts(); };
+for (const button of $$("[data-lang]")) button.onclick = () => { lang = button.dataset.lang; remember("lang", lang); showTexts(); };
 
 $('#spoilerReveal').onclick = () => { revealed.add(game); showGame(); $('#spoilerHide').focus({preventScroll:true}); };
 $('#spoilerHide').onclick = () => { revealed.delete(game); showGame(); $('#spoilerReveal').focus({preventScroll:true}); };

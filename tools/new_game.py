@@ -69,8 +69,32 @@ fact labels as `labels.<id>` in `plugin/py_modules/ddsaves/data/_labels.json`, i
 seven languages, unless the word is already there. Describe white silhouette
 icon subjects in `icons.json`. See `proof.md` and the repository `AGENTS.md`.
 
-Run `python tools/gate/check_cards.py {slug}`. The empty skeleton intentionally
+Run both commands from the repository root:
+
+```bash
+python -I tools/run_game_tests.py {slug}
+python tools/gate/check_cards.py {slug}
+```
+
+The empty skeleton intentionally
 fails the proof gate until actual evidence and a reader have been supplied.
+''',
+        "SOURCE.md": f'''# {heading} — Save provenance
+
+Status: blocked / unverified. Fill this in from local evidence; no guessed roots.
+
+- Steam AppID: `{int(appid)}`
+- Edition / store / build: TODO
+- Steam UFS rule from `appcache/appinfo` (root, platform, relative path, pattern): TODO
+- Verified Windows relative root and save path: TODO
+- Verified Proton relative root and save path: TODO
+- Verification method and date: TODO
+- Non-personal provenance for each local stage (own playthrough, or source URL
+  and moment for a downloaded save): TODO
+
+Use relative paths and placeholders for account folders. Keep user names,
+account numbers, personal absolute paths, saves and extracted content out of Git.
+Record uncertainty explicitly; this scaffold is not evidence of support.
 ''',
         "test_reader.py": '''"""Replace or extend this with independently verified golden save-stage values."""
 import unittest

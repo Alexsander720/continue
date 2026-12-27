@@ -77,8 +77,24 @@ def validate_definition(
                 else:
                     os.environ["CONTINUE_LANG"] = orig_lang
 
+    if card:
+        card.pop("source_path", None)  # Preview output must not expose the temporary/local root.
+    requested = [key for key in ("place", "objective") if key in spec]
+    requested += ["facts." + fact["id"] for fact in spec.get("facts", [])]
+    present = {key for key in ("place", "objective") if card and card.get(key)}
+    present.update("facts." + fact["id"] for fact in (card or {}).get("facts", []) if fact.get("id"))
+    preview_ok = card is not None if save_sample is not None else None
+    if preview_ok is False:
+        warnings.append("no_card_from_sample")
     return {
-        "ok": True,
+        "ok": preview_ok is not False,
+        "schema_ok": True,
+        "preview_ok": preview_ok,
+        "matched_fields": [key for key in requested if key in present] if save_sample is not None else [],
+        "missing_fields": [key for key in requested if key not in present] if save_sample is not None else [],
+        "message": ("No card from this sample. Check the format, extraction paths and map values; "
+                    "compare another local save copy. Schema validity alone does not prove a reader works.")
+                   if preview_ok is False else None,
         "format": spec["format"],
         "root": spec["root"],
         "path": spec["path"],
@@ -100,11 +116,11 @@ def main(argv=None) -> int:
         res = validate_definition(args.definition, appid_override=args.appid, save_sample=args.save, lang=args.lang)
     except (OSError, ValueError) as exc:
         msg = type(exc).__name__ if isinstance(exc, OSError) else str(exc)
-        print(json.dumps({"ok": False, "error": msg}, indent=2, ensure_ascii=False), file=sys.stderr)
+        print(json.dumps({"ok": False, "schema_ok": False, "preview_ok": None, "error": msg}, indent=2, ensure_ascii=False), file=sys.stderr)
         return 1
 
     print(json.dumps(res, indent=2, ensure_ascii=False))
-    return 0
+    return 0 if res["ok"] else 1
 
 
 if __name__ == "__main__":

@@ -89,8 +89,8 @@ def test_numbers_and_addresses_belong_to_this_release(data):
 
 def test_the_card_says_what_the_plugin_says(data):
     for language in LANGUAGES:
-        # The website uses the informal tone; the plugin keeps its established heading.
-        expected = {'uk': 'Де ти зупинився', 'ru': 'Где ты остановился'}.get(language, ui_i18n.I18N[language]['where_left_off'])
+        # This established card heading is the single exception to informal site copy.
+        expected = {'uk': 'Де ви зупинилися', 'ru': 'Где вы остановились'}.get(language, ui_i18n.I18N[language]['where_left_off'])
         assert data['STR'][language]['card.kicker'] == expected
 
 
@@ -186,3 +186,48 @@ def test_the_example_is_a_working_description(data, tmp_path):
 @pytest.mark.parametrize('name', ['app.js', 'data.js', 'cards.js', 'catalog.js', 'plugin-card.js'])
 def test_syntax(name):
     assert subprocess.run(['node', '--check', str(SITE / name)], capture_output=True).returncode == 0
+
+
+def test_initial_html_install_metadata_and_private_save_guidance(data):
+    from html.parser import HTMLParser
+
+    class Page(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.ids, self.links = [], []
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if 'id' in attrs:
+                self.ids.append(attrs['id'])
+            if tag == 'a' and ('data-release' in attrs or 'data-doc' in attrs):
+                self.links.append(attrs)
+
+    source = text('index.html')
+    page = Page()
+    page.feed(source)
+    assert len(page.ids) == len(set(page.ids))
+    assert re.search(r'<h1[^>]*>[^<]+</h1>', source)
+    assert '<noscript>' in source and 'docs/supported-games.md' in source
+    for link in page.links:
+        assert link['href'].startswith(data['REPO'])
+        if 'data-release' in link:
+            assert link['href'] == data['RELEASE'][link['data-release']]
+    metadata = json.loads(re.search(r'<script type="application/ld\+json"[^>]*>(.*?)</script>', source, re.S)[1])
+    assert metadata['@type'] == 'SoftwareApplication'
+    assert metadata['softwareVersion'] == data['RELEASE']['version']
+    assert metadata['operatingSystem'] == 'Windows, SteamOS'
+    assert metadata['codeRepository'] == data['REPO']
+    assert metadata['license'] == data['REPO'] + '/blob/main/LICENSE'
+    assert 'alpha' in metadata['description']
+    assert not {'aggregateRating', 'interactionStatistic'} & metadata.keys()
+    assert source.count('rel="canonical"') == 1
+    assert source.count('property="og:title"') == 1
+    command = re.search(r'<pre id="deckCommand"[^>]*>(.*?)</pre>', source)[1].replace('&amp;', '&')
+    assert f'--version {data["RELEASE"]["version"]}' in command
+    assert command in (ROOT / 'docs/install-deck.md').read_text(encoding='utf-8')
+    assert 'bash pc/install_linux.sh install --dry-run' in source
+    for language in LANGUAGES:
+        assert not re.search(r'\?{3,}', json.dumps(data['STR'][language], ensure_ascii=False))
+        assert 'discussions' not in data['STR'][language]['add.w1.p'].lower()
+        assert 'community_reader.yml' in data['STR'][language]['add.w1.p']

@@ -430,6 +430,116 @@ def test_validator_previews_a_save_that_sits_in_an_account_folder(tmp_path):
     assert json.loads(proc.stdout)['card']['place'] == 'Harbour'
 
 
+def test_validator_schema_preview_null_and_partial_results(tmp_path):
+    import subprocess
+
+    definition = tmp_path / 'template.json'
+    spec = {'version': 1, 'format': 'json', 'root': 'documents', 'path': 'Game/save.json',
+            'place': {'path': 'area'}, 'objective': {'path': 'goal'},
+            'facts': [{'id': 'gold', 'label': 'Gold', 'path': 'gold'},
+                      {'id': 'level', 'label': 'Level', 'path': 'level'}]}
+    definition.write_text(json.dumps(spec), encoding='utf-8')
+    sample = tmp_path / 'copy.json'
+    command = [sys.executable, '-B', str(ROOT / 'tools/validate_community_reader.py'), str(definition)]
+
+    def run(*args):
+        proc = subprocess.run([*command, *args], capture_output=True, text=True, encoding='utf-8', timeout=30)
+        return proc, json.loads(proc.stdout or proc.stderr)
+
+    proc, result = run()
+    assert proc.returncode == 0
+    assert result['ok'] and result['schema_ok'] and result['preview_ok'] is None
+    for content in ('{}', '{not json'):
+        sample.write_text(content, encoding='utf-8')
+        proc, result = run('--save', str(sample))
+        assert proc.returncode != 0
+        assert result['schema_ok'] and result['preview_ok'] is False and result['ok'] is False
+        assert result['card'] is None and 'no_card_from_sample' in result['warnings']
+        assert len(result['message']) < 400 and 'paths' in result['message']
+        assert str(tmp_path) not in proc.stdout
+        assert sample.read_text(encoding='utf-8') == content
+    sample.write_text('{"area":"Harbour","gold":12}', encoding='utf-8')
+    proc, result = run('--save', str(sample))
+    assert proc.returncode == 0 and result['schema_ok'] and result['preview_ok'] and result['ok']
+    assert result['matched_fields'] == ['place', 'facts.gold']
+    assert result['missing_fields'] == ['objective', 'facts.level']
+    assert 'source_path' not in result['card'] and str(tmp_path) not in proc.stdout
+    definition.write_text('{"version":999}', encoding='utf-8')
+    proc, result = run()
+    assert proc.returncode != 0 and result['schema_ok'] is False
+
+
+def test_inspector_explicit_selection_labels_bounds_and_guidance(tmp_path):
+    import importlib.util
+    import subprocess
+
+    source = ROOT / 'tools/inspect_save.py'
+    loader = importlib.util.spec_from_file_location('inspector_polish', source)
+    inspector = importlib.util.module_from_spec(loader)
+    loader.loader.exec_module(inspector)
+    first, last, output = (tmp_path / name for name in ('before.json', 'after.json', '991239.json'))
+    before = {'area': 'Camp', 'goal': 'Find gate', 'gold': 1, 'odd_internal_key': 2, 'slots': [1, 2]}
+    after = {**before, 'area': 'Town', 'goal': 'Open gate', 'gold': 3, 'odd_internal_key': 4, 'slots': [2, 3]}
+    first.write_text(json.dumps(before), encoding='utf-8')
+    last.write_text(json.dumps(after), encoding='utf-8')
+    cmd = [sys.executable, '-B', str(source), str(first), str(last), '--out', str(output)]
+
+    def run(*args):
+        return subprocess.run([*cmd, *args], capture_output=True, text=True, encoding='utf-8', timeout=30)
+
+    proc = run()
+    assert proc.returncode != 0 and not output.exists()
+    assert '--include' in proc.stderr and '--auto-draft' in proc.stderr and 'gold' in proc.stderr
+    proc = run('--place', 'area', '--objective', 'goal', '--include', 'gold', '--include', 'odd_internal_key', '--include', 'slots.0', '--include', 'slots.-1')
+    assert proc.returncode == 0, proc.stderr
+    definition = json.loads(output.read_text(encoding='utf-8'))
+    assert definition['place']['path'] == 'area' and definition['objective']['path'] == 'goal'
+    by_path = {fact['path']: fact for fact in definition['facts']}
+    assert set(by_path) == {'gold', 'odd_internal_key', 'slots.0', 'slots.-1'}
+    assert definition['facts'][3]['extra'] is True
+    assert len(by_path['gold']['label']) == 7
+    assert by_path['odd_internal_key']['label'] == {'en': 'Review label'}
+    assert 'Review label' in proc.stdout and 'warnings' not in definition
+    import community_readers
+    community_readers._schema(definition)
+    validator_loader = importlib.util.spec_from_file_location('validator_polish', ROOT / 'tools/validate_community_reader.py')
+    validator = importlib.util.module_from_spec(validator_loader)
+    validator_loader.loader.exec_module(validator)
+    for sample in (first, last):
+        preview = validator.validate_definition(output, save_sample=sample)
+        assert preview['preview_ok'] and not preview['missing_fields']
+    assert run('--include', 'missing').returncode != 0
+    assert run('--include', 'slots.-9').returncode != 0
+    assert run('--include', 'slots.1', '--include', 'slots.-1').returncode != 0
+    assert run('--place', 'area', '--objective', 'area').returncode != 0
+    assert run('--out', str(first), '--auto-draft').returncode != 0
+    assert run('--auto-draft').returncode == 0
+    assert json.loads(first.read_text(encoding='utf-8')) == before
+    assert json.loads(last.read_text(encoding='utf-8')) == after
+
+    flat = inspector._flatten_mapping({'items': list(range(70)), 'deep': {'a': {'b': {'c': 1}}}})
+    assert len(flat) == 65 and any('truncated' in warning for warning in flat.warnings)
+    deep = 1
+    for _ in range(15):
+        deep = {'a': deep}
+    assert inspector._flatten_mapping(deep).warnings
+    old_limit = inspector._MAX_FLAT_KEYS
+    try:
+        inspector._MAX_FLAT_KEYS = 2
+        assert inspector._flatten_mapping({'a': 1, 'b': 2, 'c': 3}).warnings
+    finally:
+        inspector._MAX_FLAT_KEYS = old_limit
+    xml = inspector._flatten_xml(b'<Save version="1"><Gold>2</Gold></Save>')
+    assert any('skipped_xml_attribute' in warning for warning in xml.warnings)
+    for fmt in ('gvas', 'sqlite'):
+        with pytest.raises(ValueError, match='Runtime reads GVAS/SQLite'):
+            inspector.build_community_reader_spec({'format': fmt, 'changes': []}, auto_draft=True)
+    with pytest.raises(ValueError, match='No suitable'):
+        inspector.build_community_reader_spec({'format': 'json', 'changes': []}, auto_draft=True)
+    assert inspector._is_valid_community_path('json', 'slots.-1.level')
+    assert not inspector._is_valid_community_path('xml', 'Save/@version')
+
+
 def test_inspect_save_cli_diffs_and_generates_validated_community_reader(tmp_path):
     import sqlite3
     import subprocess
@@ -453,7 +563,7 @@ def test_inspect_save_cli_diffs_and_generates_validated_community_reader(tmp_pat
     }), encoding='utf-8')
     out_spec = tmp_path / '991234.json'
     proc = subprocess.run(
-        [sys.executable, '-B', str(inspector), str(s1), str(s2),
+        [sys.executable, '-B', str(inspector), str(s1), str(s2), '--auto-draft',
          '--root', 'documents', '--path', 'MyGame/save.json', '--out', str(out_spec)],
         capture_output=True, text=True, timeout=30,
     )
@@ -478,7 +588,7 @@ def test_inspect_save_cli_diffs_and_generates_validated_community_reader(tmp_pat
     i2.write_text('[Save]\nroom=Castle\nchapter=3\n[Stats]\ndeaths=7\n', encoding='utf-8')
     ini_spec = tmp_path / '991235.json'
     p_ini = subprocess.run(
-        [sys.executable, '-B', str(inspector), str(i1), str(i2),
+        [sys.executable, '-B', str(inspector), str(i1), str(i2), '--auto-draft',
          '--root', 'localappdata', '--path', 'Game/save.ini', '--out', str(ini_spec)],
         capture_output=True, text=True, timeout=30,
     )
@@ -500,6 +610,12 @@ def test_inspect_save_cli_diffs_and_generates_validated_community_reader(tmp_pat
     assert p_sql.returncode == 0, p_sql.stderr
     sql_doc = json.loads(p_sql.stdout)
     assert sql_doc['format'] == 'sqlite' and sql_doc['changed_count'] == 1
+    assert any('table[0].column' in warning and 'table.column' in warning for warning in sql_doc['warnings'])
+    p_sql_draft = subprocess.run(
+        [sys.executable, '-B', str(inspector), str(db1), str(db2), '--auto-draft', '--out', str(tmp_path / 'sql.json')],
+        capture_output=True, text=True, timeout=60,
+    )
+    assert p_sql_draft.returncode != 0 and 'manual templates' in p_sql_draft.stderr
 
     # 4. Regression (VERIFY #2): XML DOCTYPE/ENTITY bomb blocked, malformed XML/INI/SQLite return JSON error (no traceback),
     #    and XML @attr / spaced INI sections are skipped cleanly when generating a Community JSON spec.
@@ -534,10 +650,11 @@ def test_inspect_save_cli_diffs_and_generates_validated_community_reader(tmp_pat
     x2.write_text('<Save ver="2"><Gold>50</Gold></Save>', encoding='utf-8')
     x_spec = tmp_path / '991236.json'
     px = subprocess.run(
-        [sys.executable, '-B', str(inspector), str(x1), str(x2), '--root', 'documents', '--path', 'Game/save.xml', '--out', str(x_spec)],
+        [sys.executable, '-B', str(inspector), str(x1), str(x2), '--auto-draft', '--root', 'documents', '--path', 'Game/save.xml', '--out', str(x_spec)],
         capture_output=True, text=True, timeout=60,
     )
     assert px.returncode == 0, px.stderr
+    assert any('skipped_xml_attribute' in warning for warning in json.loads(px.stdout)['warnings'])
     assert json.loads(x_spec.read_text(encoding='utf-8'))['facts'][0]['path'] == 'Save/Gold'
 
     # INI with spaced section alongside valid section skips invalid spaced section cleanly
@@ -546,7 +663,7 @@ def test_inspect_save_cli_diffs_and_generates_validated_community_reader(tmp_pat
     sp2.write_text('[Player Stats]\ngold=50\n[Stats]\nlevel=4\n', encoding='utf-8')
     sp_spec = tmp_path / '991237.json'
     psp = subprocess.run(
-        [sys.executable, '-B', str(inspector), str(sp1), str(sp2), '--root', 'documents', '--path', 'Game/save.ini', '--out', str(sp_spec)],
+        [sys.executable, '-B', str(inspector), str(sp1), str(sp2), '--auto-draft', '--root', 'documents', '--path', 'Game/save.ini', '--out', str(sp_spec)],
         capture_output=True, text=True, timeout=60,
     )
     assert psp.returncode == 0, psp.stderr

@@ -18,6 +18,8 @@
 <meta name="twitter:description" content="The chapter, the place and the current objective from your own save, on the game's page in Steam.">
 <meta name="twitter:image" content="https://alexsander720.github.io/continue/img/share-card.png">
 <meta name="theme-color" content="#0e1013">
+<link rel="canonical" href="https://alexsander720.github.io/continue/">
+<script type="application/ld+json" id="softwareMetadata">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Continue?","softwareVersion":"0.3.0","description":"Public alpha: a local save card on the game's Steam page.","applicationCategory":"GameApplication","operatingSystem":"Windows, SteamOS","license":"https://github.com/Alexsander720/continue/blob/main/LICENSE","codeRepository":"https://github.com/Alexsander720/continue","url":"https://alexsander720.github.io/continue/"}</script>
 <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -29,45 +31,48 @@
 
 <header class="top" id="top">
   <a class="wordmark" href="#top">CONTINUE<span>?</span></a>
-  <nav id="nav" data-i18n-aria="nav.label">
-    <a href="#games" data-i18n="nav.games"></a>
-    <a href="#more" data-i18n="nav.more"></a>
-    <a href="#install" data-i18n="nav.install"></a>
-    <a href="#faq" data-i18n="nav.faq"></a>
-    <a href="#support" data-i18n="nav.support"></a>
+  <nav id="nav" aria-label="Sections" data-i18n-aria="nav.label">
+    <a href="#games" data-i18n="nav.games">Games</a>
+    <a href="#more" data-i18n="nav.more">What it does</a>
+    <a href="#install" data-i18n="nav.install">Install</a>
+    <a href="#faq" data-i18n="nav.faq">Questions</a>
+    <a href="#support" data-i18n="nav.support">Support</a>
     <a href="https://github.com/Alexsander720/continue">GitHub</a>
   </nav>
-  <div class="lang" role="group" data-i18n-aria="nav.lang">
+  <div class="lang" role="group" aria-label="Language" data-i18n-aria="nav.lang">
     <button data-lang="en">EN</button><button data-lang="uk">UK</button><button data-lang="ru">RU</button>
   </div>
-  <button class="nav-toggle" id="navToggle" aria-controls="nav" aria-expanded="false" data-i18n-aria="nav.menu">
+  <button class="nav-toggle" id="navToggle" aria-label="Menu" aria-controls="nav" aria-expanded="false" data-i18n-aria="nav.menu">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
   </button>
 </header>
 
 <main>
+<noscript><p class="no-script">Continue? reads your last save and adds a card to the game's Steam page. JavaScript enables the interactive demo and language controls. You can still <a href="#install">install Continue?</a> or read the <a href="https://github.com/Alexsander720/continue/blob/main/docs/supported-games.md">supported games list</a>.</p><style>.demo,.lang,.nav-toggle{display:none!important}.top nav{display:flex;flex-wrap:wrap}</style></noscript>
 
 <section class="hero">
-  <h1 data-i18n="hero.h1"></h1>
-  <p class="lead" data-i18n="hero.lead"></p>
+  <h1 data-i18n="hero.h1">Your games remember where you stopped</h1>
+  <p class="lead" data-i18n="hero.lead">Continue? reads your last save and shows the chapter, the place and the current objective on the game's page in Steam. Behind them plays the trailer or your own recorded gameplay.</p>
   <div class="actions">
-    <a class="btn primary" href="#install"><span data-i18n="hero.download"></span></a>
-    <a class="btn" href="https://github.com/Alexsander720/continue" data-i18n="hero.source"></a>
-    <span class="fine" data-i18n="hero.fine"></span>
+    <a class="btn primary" href="#install"><span data-i18n="hero.download">Download 0.3.0</span></a>
+    <a class="btn" href="https://github.com/Alexsander720/continue" data-i18n="hero.source">Source code</a>
+    <span class="fine" data-i18n="hero.fine">For Steam Deck and Windows. Free, public alpha.</span>
   </div>
 </section>
 
 <!-- The demo: the card as the plugin draws it (plugin-card.css, plugin-card.js) with real saves (cards.js). -->
 <section class="demo" id="demo" data-i18n-aria="demo.label">
+  <h2 id="demoHeading" tabindex="-1" data-i18n="demo.heading">Try a save card</h2>
+  <div class="game-picker"><label for="gamePicker" data-i18n="demo.picker">Choose a game</label><select id="gamePicker"></select><strong id="currentGame"></strong><span class="media-badge" id="mediaBadge"></span></div>
   <div class="device-mount" id="deviceMount">
   <div class="device is-deck" id="device">
     <div class="deck-body" aria-hidden="true"><img src="img/steam-deck-oled.webp" width="2500" height="980" alt="" decoding="async"></div>
     <div class="screen-wrap" id="screenWrap">
       <div class="screen" id="screen">
-        <div class="s-bg" id="background"><video muted playsinline loop></video><video muted playsinline loop></video></div>
+        <div class="s-bg" id="background"><video muted playsinline loop preload="metadata"></video><video muted playsinline loop preload="metadata"></video></div>
         <div class="s-stock" aria-hidden="true">
           <img id="stockLogo" alt="">
-          <div class="st-tabs"><span data-i18n="st.t1"></span><span data-i18n="st.t2"></span><span data-i18n="st.t3"></span><span data-i18n="st.t4"></span></div>
+          <div class="st-tabs"><span data-i18n="st.t1">Activity</span><span data-i18n="st.t2">Your stuff</span><span data-i18n="st.t3">Community</span><span data-i18n="st.t4">Game info</span></div>
           <div class="st-rows"><i></i><i></i><i></i></div>
         </div>
         <div class="gh-root" id="card">
@@ -75,7 +80,7 @@
           <div class="gh-panel" id="panel">
             <div class="gh-rule" id="rule" aria-hidden="true"><img class="gh-rail" id="rail" alt=""></div>
             <img class="gh-logo" id="logo" alt="">
-            <div class="gh-kicker" id="kicker" data-i18n="card.kicker"></div>
+            <div class="gh-kicker" id="kicker" data-i18n="card.kicker">Where you left off</div>
             <div class="gh-title" id="title"></div>
             <div class="gh-sub" id="sub"></div>
             <div class="gh-detail" id="detail"></div>
@@ -83,8 +88,8 @@
           <div class="gh-factbar" id="facts"></div>
         </div>
         <div id="spoilerCover" class="spoiler-cover" hidden>
-          <p data-i18n="demo.spoiler"></p>
-          <button class="btn" id="spoilerReveal" aria-controls="card background" aria-expanded="false" data-i18n="demo.reveal"></button>
+          <p data-i18n="demo.spoiler">Late-game sample: contains story spoilers and gameplay footage.</p>
+          <button class="btn" id="spoilerReveal" aria-controls="card background" aria-expanded="false" data-i18n="demo.reveal">Reveal sample</button>
         </div>
         <div class="s-status" aria-hidden="true">
           <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
@@ -102,6 +107,7 @@
   </div>
   </div>
 
+  <p id="swipeHint" class="swipe-hint" hidden data-i18n="demo.swipe">Swipe to see the full card</p>
   <div class="covers-row">
     <button class="arrow" data-step="-1" data-i18n-aria="demo.previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 8 12l6.5 7"/></svg></button>
     <div class="covers" id="covers"></div>
@@ -112,152 +118,165 @@
       <button data-device="deck">Steam Deck</button><button data-device="pc">Big Picture</button>
     </div>
     <div class="seg" role="group" data-i18n-aria="demo.view">
-      <button data-view="card" data-i18n="demo.with"></button><button data-view="stock" data-i18n="demo.without"></button>
+      <button data-view="card" data-i18n="demo.with">With Continue?</button><button data-view="stock" data-i18n="demo.without">Steam alone</button>
     </div>
     <button class="btn small" id="pause" aria-pressed="false"></button>
-    <button class="btn small" id="spoilerHide" hidden data-i18n="demo.hide"></button>
-    <button class="btn small" id="expand" data-i18n="demo.expand"></button>
+    <button class="btn small" id="spoilerHide" hidden data-i18n="demo.hide">Hide spoilers</button>
+    <button class="btn small" id="expand" data-i18n="demo.expand">Enlarge</button>
+    <button class="btn small text-copy" id="demoLink" data-i18n="demo.link">Copy demo link</button>
   </div>
   <div class="fields">
     <div class="fields-head">
-      <h3 data-i18n="set.h"></h3>
+      <h3 data-i18n="set.h">What the card shows</h3>
       <div class="seg" role="group" data-i18n-aria="set.h">
-        <button data-level="few" data-i18n="set.few"></button><button data-level="main" data-i18n="set.main"></button><button data-level="all" data-i18n="set.all"></button>
+        <button data-level="few" data-i18n="set.few">Brief</button><button data-level="main" data-i18n="set.main">Essentials</button><button data-level="all" data-i18n="set.all">Everything</button>
       </div>
     </div>
     <div class="switches" id="switches"></div>
-    <p data-i18n="set.note"></p>
+    <p data-i18n="set.note">Try it: switch a line off and the card above draws itself anew. The plugin has the same switches, for all games at once or for one game. Only the essentials are on at first.</p>
   </div>
   <p class="source" aria-live="polite"><strong id="gameName"></strong> <span id="source"></span></p>
-  <p class="source dim" data-i18n="demo.note"></p>
+  <p class="source dim" data-i18n="demo.note">These cards are not mock-ups. The plugin itself read them from real saves, and the page draws them with the plugin's code.</p>
 </section>
 
 <section class="games" id="games">
-  <h2 data-i18n="games.h2"></h2>
-  <p class="intro" data-i18n="games.p"></p>
+  <h2 data-i18n="games.h2">The games it reads</h2>
+  <p class="intro" data-i18n="games.p">There are 38 of them so far, each with a reader of its own: first the place and the quest, then the counters that matter in that very game. 34 of them can be opened in the example above.</p>
+  <p><a href="https://github.com/Alexsander720/continue/blob/main/docs/supported-games.md" data-i18n="games.list">Supported games and reader evidence</a></p>
   <div class="search">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
-    <input id="search" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="games.search" data-i18n-aria="games.search">
+    <input id="search" placeholder="Find a game" aria-label="Find a game" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="games.search" data-i18n-aria="games.search">
   </div>
+  <div class="catalog-filters seg" role="group" data-i18n-aria="games.filter">
+    <button data-filter="all" aria-pressed="true" data-i18n="games.all">All</button><button data-filter="demo" aria-pressed="false" data-i18n="games.demo">Live demo</button><button data-filter="video" aria-pressed="false" data-i18n="games.video">Video background</button>
+  </div>
+  <button id="catalogClear" class="btn small" hidden data-i18n="games.clear">Clear filters</button>
+  <p id="catalogStatus" class="dim" role="status" aria-live="polite"></p>
   <ul class="catalog" id="catalog"></ul>
-  <p class="empty" id="catalogEmpty" hidden data-i18n="games.empty"></p>
+  <p class="empty" id="catalogEmpty" hidden data-i18n="games.empty">No such game yet. <a href="#add">Here is how it gets added.</a></p>
   <button class="btn" id="catalogMore" aria-controls="catalog"></button>
-  <p class="after" data-i18n="games.other"></p>
+  <p class="after" data-i18n="games.other"><b>Every other game</b> gets a common card out of Steam's own files: the latest achievement and the next one, the last screenshot, what the controller buttons do and how long the story takes. Copies from Epic, GOG, Heroic and Lutris are read too. Emulated games show the date of the save and their trophies.</p>
 </section>
 
 <section class="gameplay">
   <div class="text">
-    <h2 data-i18n="rec.h2"></h2>
-    <p data-i18n="rec.p1"></p>
-    <p data-i18n="rec.p2"></p>
+    <h2 data-i18n="rec.h2">The background can be your own game</h2>
+    <p data-i18n="rec.p1">Steam can record your play in the background. Continue? selects a short fragment for the game page; automatic selection can retain recorded menus.</p>
+    <p data-i18n="rec.p2">No recording yet? Then it takes gameplay out of the trailer. For any game you can also choose a video from YouTube, a looping scene of your own or a plain picture.</p>
   </div>
   <figure>
     <div class="clips">
       <video muted loop playsinline preload="none" poster="media/2322010/poster.jpg" src="media/2322010/loop.mp4#t=.8"></video>
       <video muted loop playsinline preload="none" poster="media/1778820/poster.jpg" src="media/1778820/loop.mp4#t=.8"></video>
     </div>
-    <figcaption data-i18n="rec.caption"></figcaption>
+    <figcaption data-i18n="rec.caption">God of War Ragnarök and TEKKEN 8: my own sessions, recorded by Steam.</figcaption>
   </figure>
 </section>
 
 <section class="more" id="more">
-  <h2 data-i18n="more.h2"></h2>
+  <h2 data-i18n="more.h2">What else it does</h2>
   <dl class="points" id="points"></dl>
 </section>
 
 <section class="desktop" id="desktop">
-  <h2 data-i18n="desk.h2"></h2>
-  <p class="intro" data-i18n="desk.p"></p>
+  <h2 data-i18n="desk.h2">In the ordinary Steam window too</h2>
+  <p class="intro" data-i18n="desk.p">On Windows the page of a game in the usual library gets the same card, a tidier row with Play and a filter by drive. You can leave Steam's own page as it was: every part has a switch.</p>
   <figure>
     <img src="media/desktop-steam/desktop-sh2.jpg" width="2982" height="495" loading="lazy" data-i18n-alt="desk.alt">
-    <figcaption data-i18n="desk.caption"></figcaption>
+    <figcaption data-i18n="desk.caption">SILENT HILL 2 in the ordinary window of Steam.</figcaption>
   </figure>
 </section>
 
 <section class="battery" id="battery">
   <div class="text">
-    <h2 data-i18n="pw.h2"></h2>
-    <p data-i18n="pw.p"></p>
-    <p data-i18n="pw.why"></p>
+    <h2 data-i18n="pw.h2">What it costs in battery</h2>
+    <p data-i18n="pw.p">Measured on my own Steam Deck OLED: the whole device, screen, Wi-Fi and sound included.</p>
+    <p data-i18n="pw.why">A moving background on a game's page takes about 1.5 W, that is about two hours of a full battery if you never leave the page. So the usual preset plays no video on battery: you see a still picture, and the video comes back on the charger.</p>
   </div>
   <div>
-    <table class="bars"><caption data-i18n="pw.caption"></caption><tbody id="power"></tbody></table>
-    <p class="dim" data-i18n="pw.how"></p>
+    <table class="bars"><caption data-i18n="pw.caption">Power and how long a full battery would last on this screen</caption><tbody id="power"></tbody></table>
+    <p class="dim" data-i18n="pw.how">6 October 2026, average of 45 seconds, brightness 13%.</p>
   </div>
 </section>
 
 <section class="install" id="install">
-  <h2 data-i18n="in.h2"></h2>
+  <h2 data-i18n="in.h2">Install</h2>
   <div class="two">
     <article>
       <h3>Steam Deck</h3>
-      <a class="btn primary" data-release="deck_zip"><span data-i18n="in.deck"></span></a>
-      <a class="sum" data-release="deck_sha">SHA-256</a>
-      <ol><li data-i18n="in.d1"></li><li data-i18n="in.d2"></li><li data-i18n="in.d3"></li></ol>
-      <p><a data-doc="install-deck" data-i18n="in.deck.guide"></a></p>
+      <a class="btn primary" data-release="deck_zip" href="https://github.com/Alexsander720/continue/releases/download/v0.3.0/continue-deck-0.3.0.zip"><span data-i18n="in.deck">Download for Steam Deck</span></a>
+      <a class="sum" data-release="deck_sha" href="https://github.com/Alexsander720/continue/releases/download/v0.3.0/continue-deck-0.3.0.zip.sha256">SHA-256</a> <a class="sum" href="#verifyDownload" data-i18n="in.verify">Verify the download</a>
+      <ol><li data-i18n="in.d1">Install <a href="https://decky.xyz">Decky Loader</a>. Do not unpack the ZIP.</li><li data-i18n="in.d2">In Gaming Mode press <b>…</b>, open the settings of Decky and turn on <b>General → Developer mode</b>. Then <b>Developer → Install Plugin from ZIP File</b>.</li><li data-i18n="in.d3">Open any game. The settings are in the Decky panel under <b>Continue</b>.</li></ol>
+      <p><a data-doc="install-deck" href="https://github.com/Alexsander720/continue/blob/main/docs/install-deck.md" data-i18n="in.deck.guide">Guide for the Deck: updating, removing, problems</a></p>
+      <details class="install-method"><summary data-i18n="in.terminal">Terminal method</summary><p data-i18n="in.terminal.p">Open Konsole in Desktop Mode. Review the command before running it. The installer verifies the downloaded ZIP with SHA-256.</p><pre id="deckCommand" tabindex="0">curl -fL https://raw.githubusercontent.com/Alexsander720/continue/main/deck/install_deck.sh -o install_deck.sh &amp;&amp; bash install_deck.sh --version 0.3.0</pre><button class="btn small text-copy" data-copy-text="deckCommand" data-i18n="copy.button">Copy</button></details>
     </article>
     <article>
       <h3>Windows 10, 11</h3>
-      <a class="btn primary" data-release="pc_zip"><span data-i18n="in.pc"></span></a>
-      <a class="sum" data-release="pc_sha">SHA-256</a>
-      <ol><li data-i18n="in.w1"></li><li data-i18n="in.w2"></li><li data-i18n="in.w3"></li></ol>
-      <p><a data-doc="install-pc" data-i18n="in.pc.guide"></a></p>
+      <a class="btn primary" data-release="pc_zip" href="https://github.com/Alexsander720/continue/releases/download/v0.3.0/continue-pc-0.3.0.zip"><span data-i18n="in.pc">Download for Windows</span></a>
+      <a class="sum" data-release="pc_sha" href="https://github.com/Alexsander720/continue/releases/download/v0.3.0/continue-pc-0.3.0.zip.sha256">SHA-256</a> <a class="sum" href="#verifyDownload" data-i18n="in.verify">Verify the download</a>
+      <ol><li data-i18n="in.w1">Unpack the ZIP into an ordinary folder and close your games.</li><li data-i18n="in.w2">Run <code>Continue\setup.cmd</code>. No administrator rights are needed.</li><li data-i18n="in.w3">Setup asks to switch on the local debugging port of Steam, through which Continue? adds itself to Steam's pages. Steam restarts once.</li></ol>
+      <p><a data-doc="install-pc" href="https://github.com/Alexsander720/continue/blob/main/docs/install-pc.md" data-i18n="in.pc.guide">Guide for Windows: what changes, updating, removing</a></p>
     </article>
   </div>
-  <p class="dim" data-i18n="in.note"></p>
+  <details class="install-method"><summary data-i18n="in.linux">Desktop Linux (experimental)</summary><p data-i18n="in.linux.p">From the unpacked Continue folder, preview changes with --dry-run, then install. See the guide for Steam startup instructions.</p><pre id="linuxDryCommand" tabindex="0">bash pc/install_linux.sh install --dry-run</pre><button class="btn small text-copy" data-copy-text="linuxDryCommand" data-i18n="copy.button">Copy</button><pre id="linuxCommand" tabindex="0">bash pc/install_linux.sh install</pre><button class="btn small text-copy" data-copy-text="linuxCommand" data-i18n="copy.button">Copy</button><p><a href="https://github.com/Alexsander720/continue/blob/main/docs/install-linux.md" data-i18n="in.linux.guide">Linux guide</a></p></details>
+  <details class="install-method" id="verifyDownload"><summary data-i18n="in.verify">Verify the download</summary><p data-i18n="in.verify.p">Download the archive and checksum from the same release. Run sha256sum -c beside both files, or compare Get-FileHash output with the checksum on Windows. This checks file integrity.</p><p>SteamOS / Linux</p><pre id="checksumCommand" tabindex="0">sha256sum -c continue-deck-0.3.0.zip.sha256</pre><button class="btn small text-copy" data-copy-text="checksumCommand" data-i18n="copy.button">Copy</button><p>Windows PowerShell</p><pre id="windowsChecksumCommand" tabindex="0">Get-FileHash .\continue-pc-0.3.0.zip -Algorithm SHA256
+Get-Content .\continue-pc-0.3.0.zip.sha256</pre><button class="btn small text-copy" data-copy-text="windowsChecksumCommand" data-i18n="copy.button">Copy</button></details>
+  <p class="dim" data-i18n="in.note">The Decky Store does not accept plugins written with AI, so there is no Continue? in it. A desktop Linux without Decky is <a href="https://github.com/Alexsander720/continue/blob/main/docs/install-linux.md">experimental</a>.</p>
   <div class="news" id="news">
-    <h3 data-i18n="news.h3"></h3>
+    <h3 data-i18n="news.h3">New in 0.3.0</h3>
     <ul id="newsList"></ul>
-    <p><a href="https://github.com/Alexsander720/continue/blob/main/CHANGELOG.md" data-i18n="news.all"></a></p>
+    <p><a href="https://github.com/Alexsander720/continue/blob/main/CHANGELOG.md" data-i18n="news.all">All changes</a></p>
   </div>
 </section>
 
 <section class="add" id="add">
-  <h2 data-i18n="add.h2"></h2>
-  <p class="intro" data-i18n="add.p"></p>
+  <h2 data-i18n="add.h2">Your game is not here?</h2>
+  <p class="intro" data-i18n="add.p">A field gets onto a card only if it changes the right way between saves of one playthrough, and names come only from the game's own files. Start with a local comparison, then choose a JSON definition or a Python reader for a custom format.</p>
   <ol class="ways">
-    <li><h3 data-i18n="add.w1"></h3><p data-i18n="add.w1.p"></p></li>
-    <li><h3 data-i18n="add.w2"></h3><p data-i18n="add.w2.p"></p>
-      <details><summary data-i18n="add.example"></summary><pre id="example"></pre></details></li>
-    <li><h3 data-i18n="add.w3"></h3><p data-i18n="add.w3.p"></p></li>
+    <li><h3 data-i18n="add.w1">Compare locally</h3><p data-i18n="add.w1.p">Compare two to four saves from one playthrough on your computer. Share definitions and observations in <a href="https://github.com/Alexsander720/continue/issues/new?template=community_reader.yml">a community reader issue</a>; saves stay on your computer.</p></li>
+    <li><h3 data-i18n="add.w2">Describe the save in one file</h3><p data-i18n="add.w2.p">If the save is JSON, INI, XML, SQLite or an Unreal save, a small JSON file is enough, no programming. <a href="https://github.com/Alexsander720/continue/blob/main/docs/community-readers.md">How to write it</a></p>
+      <details><summary data-i18n="add.example">An example</summary><pre id="example"></pre></details></li>
+    <li><h3 data-i18n="add.w3">Write a reader</h3><p data-i18n="add.w3.p">By hand or with an AI agent. <a href="https://github.com/Alexsander720/continue/blob/main/AGENTS.md">AGENTS.md</a> explains the rules and the check every reader has to pass.</p></li>
   </ol>
 </section>
 
 <section class="faq" id="faq">
-  <h2 data-i18n="faq.h2"></h2>
+  <h2 data-i18n="faq.h2">Questions</h2>
   <div id="questions"></div>
 </section>
 
 <section class="support" id="support">
-  <h2 data-i18n="sup.h2"></h2>
-  <p class="intro" data-i18n="sup.p"></p>
+  <h2 data-i18n="sup.h2">Free, and it stays free</h2>
+  <p class="intro" data-i18n="sup.p">If Continue? brought you back to a game, you can help it along. Donations go into development and the AI subscription it is built with.</p>
   <div class="pay">
     <article>
       <img src="img/qr-mono.svg" width="132" height="132" alt="QR monobank" loading="lazy">
-      <div><h3 data-i18n="sup.mono"></h3><p data-i18n="sup.mono.p"></p>
-        <a class="btn small" data-donate="mono" data-i18n="sup.mono.open"></a>
-        <button class="copy" data-copy="mono_card"><b data-i18n="sup.card"></b> <span></span></button></div>
+      <div><h3 data-i18n="sup.mono">monobank jar</h3><p data-i18n="sup.mono.p">Cards of any country, Apple Pay, Google Pay.</p>
+        <a class="btn small" data-donate="mono" data-i18n="sup.mono.open">Open the jar</a>
+        <button class="copy" data-copy="mono_card"><b data-i18n="sup.card">Jar card</b> <span></span></button></div>
     </article>
     <article>
       <img id="cryptoQr" src="img/qr-trc20.svg" width="132" height="132" alt="QR USDT" loading="lazy">
-      <div><h3>USDT</h3><p data-i18n="sup.usdt.p"></p>
+      <div><h3>USDT</h3><p data-i18n="sup.usdt.p">Tron or BNB Smart Chain. Click to copy.</p>
         <button class="copy" data-copy="usdt_trc20" data-qr="img/qr-trc20.svg"><b>TRC20</b> <span></span></button>
         <button class="copy" data-copy="usdt_bep20" data-qr="img/qr-bep20.svg"><b>BEP20</b> <span></span></button></div>
     </article>
     <article>
-      <div><h3>PayPal</h3><p data-i18n="sup.pp.p"></p>
+      <div><h3>PayPal</h3><p data-i18n="sup.pp.p">To this address. Click to copy.</p>
         <button class="copy" data-copy="paypal"><b>PayPal</b> <span></span></button></div>
     </article>
   </div>
-  <p class="dim" data-i18n="sup.other"></p>
+  <p class="dim" data-i18n="sup.other">A star on GitHub, a reader definition or a word about what does not work help just as much. <a href="https://github.com/Alexsander720/continue/blob/main/docs/alpha-testers.md">How to report a problem</a></p>
 </section>
 
 </main>
 
 <footer>
-  <p><span data-i18n="foot.made"></span> <a id="author"></a>. <span data-i18n="foot.license"></span> <a href="https://github.com/Alexsander720/continue/blob/main/docs/SECURITY.md" data-i18n="foot.security"></a></p>
-  <p class="dim" data-i18n="foot.legal"></p>
+  <p><span data-i18n="foot.made">Made in Ukraine by</span> <a id="author" href="https://github.com/Alexsander720">Doctor_Nerd</a>. <span data-i18n="foot.license">Code under GPL-3.0.</span> <a href="https://github.com/Alexsander720/continue/blob/main/docs/SECURITY.md" data-i18n="foot.security">Security</a></p>
+  <p class="dim" data-i18n="foot.legal">Names, logos, artwork and footage of the games belong to their owners. Continue? is not affiliated with Valve.</p>
 </footer>
+<p id="copyStatus" class="copy-status" role="status" aria-live="polite" aria-atomic="true"></p>
+<textarea id="copyFallback" class="copy-fallback" readonly hidden aria-labelledby="demoLink"></textarea>
 
 <dialog class="big" id="big" data-i18n-aria="demo.label">
   <div id="bigMount"></div>
@@ -265,7 +284,7 @@
     <button class="arrow" data-step="-1" data-i18n-aria="demo.previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 8 12l6.5 7"/></svg></button>
     <strong id="bigName"></strong>
     <button class="arrow" data-step="1" data-i18n-aria="demo.next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5 16 12l-6.5 7"/></svg></button>
-    <button class="btn small" id="bigClose" data-i18n="demo.close"></button>
+    <button class="btn small" id="bigClose" data-i18n="demo.close">Close</button>
   </div>
 </dialog>
 
