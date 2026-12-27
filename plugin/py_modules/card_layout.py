@@ -266,7 +266,8 @@ def apply_card_layout(card, appid, data_dir, settings=None):
                 continue
             fact = dict(original)
             if not custom:
-                achievement = (fact.get("id") in {"achievements", "episode_left", "chapter_achievements"}
+                raw_id = fact.get("id")
+                achievement = ((isinstance(raw_id, str) and raw_id in {"achievements", "episode_left", "chapter_achievements"})
                                or fact.get("section") == "achievements")
                 if achievement and (fact.get("hidden") or fact.get("secret")) and fact.get("unlocked") is not True:
                     continue

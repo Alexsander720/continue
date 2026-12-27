@@ -53,6 +53,9 @@ def _card(lines, path):
     save = {field: float(line) for field, line in zip(LINES[1:], lines[1:])}
     if not all(map(math.isfinite, save.values())):
         raise ValueError("a value that is not a number")
+    if any(save[field] < minimum for field, minimum in
+           (("lv", 1), ("max_hp", 1), ("exp", 0), ("gold", 0), ("kills", 0), ("frames", 0))):
+        raise ValueError("a value below its minimum")
     whole = ["lv", "max_hp", "exp", "gold", "kills", "weapon", "armor", "room", *CARRIED]
     if not all(save[field].is_integer() for field in whole):
         raise ValueError("a part of a whole thing")

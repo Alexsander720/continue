@@ -290,6 +290,18 @@ function choose(id) {
 }
 const step = by => choose(DEMO[(DEMO.indexOf(game) + by + DEMO.length) % DEMO.length]);
 for (const button of $$("[data-step]")) button.onclick = () => step(+button.dataset.step);
+$("#big").addEventListener("keydown", event => {
+  if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey || !$("#big").open) return;
+  const controls = [...$("#big").querySelectorAll('a[href],button,input,select,textarea,[tabindex]')].filter(node =>
+    node.tabIndex >= 0 && !node.matches(":disabled") && !node.closest("[inert]") &&
+    node.getClientRects().length && getComputedStyle(node).visibility === "visible");
+  const first = controls[0], last = controls[controls.length - 1];
+  if (!first) { event.preventDefault(); $("#big").focus(); return; }
+  if (!controls.includes(document.activeElement) || document.activeElement === (event.shiftKey ? first : last)) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus({ preventScroll: true });
+  }
+});
 addEventListener("keydown", event => {
   const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
   if (!by || event.altKey || event.ctrlKey || event.metaKey || event.target.closest("input,pre") || !(seen || $("#big").open)) return;

@@ -18,6 +18,7 @@ Fields:
 from __future__ import annotations
 
 import json
+import math
 import struct
 import sys
 from pathlib import Path
@@ -150,10 +151,14 @@ def read(path_or_dir=None):
         diff_id = S["DifficultySystem"].get("Difficulty")
         difficulty = ru(T["meta"]["difficulty"].get(diff_id)) if diff_id else None
 
+        game_percent = float(sf["GamePercent"]) * 100
+        if not math.isfinite(game_percent) or game_percent < 0:
+            raise ValueError("invalid game percentage")
+
         progress = {
             "story_done": story_done,
             "story_total": len(story),
-            "game_percent": float(sf["GamePercent"]) * 100,
+            "game_percent": game_percent,
             "level": hero.get("DisplayLevel"),
             "spiderbots_done": collect["SpiderBots"]["done"],
             "photos_done": collect["Photos"]["done"],

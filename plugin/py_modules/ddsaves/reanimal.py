@@ -73,6 +73,14 @@ def find(path_or_dir: Optional[Union[str, Path]] = None) -> Optional[Path]:
 
 
 def read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
+    try:
+        return _read(path_or_dir)
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError) as e:
+        return {**empty(f"REANIMAL save could not be read ({type(e).__name__})"),
+                "proven": [], "fact_sources": {}}
+
+
+def _read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
     d = find(path_or_dir)
     if not d:
         return {**empty("REANIMAL save (UserMetaData.sav) not found"), "proven": [], "fact_sources": {}}
@@ -85,12 +93,23 @@ def read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
                        "proven": [], "fact_sources": {}}, meta_file)
 
     data = get_data()
-    prof = meta.get("PlayerProfile") or {}
-    slot = prof.get("LastSaveSlot") or 0
-    slot_meta = dict(prof.get("SaveSlotToMetadata") or []).get(slot) or {}
+    prof = meta.get("PlayerProfile", {})
+    if not isinstance(prof, dict):
+        raise ValueError("invalid PlayerProfile")
+    slot = prof.get("LastSaveSlot", 0)
+    slots = prof.get("SaveSlotToMetadata", [])
+    if type(slot) is not int or slot < 0 or not isinstance(slots, (dict, list)):
+        raise ValueError("invalid save slots")
+    slots = dict(slots)
+    if any(type(key) is not int or key < 0 or not isinstance(value, dict) for key, value in slots.items()):
+        raise ValueError("invalid slot metadata")
+    slot_meta = slots.get(slot, {})
     chapter_row = slot_meta.get("CurrentChapterRowName")
-    unlocked = prof.get("UnlockedChapterRowNames") or []
-    found = prof.get("CollectibleRowNames") or []
+    unlocked = prof.get("UnlockedChapterRowNames", [])
+    found = prof.get("CollectibleRowNames", [])
+    if any(not isinstance(rows, list) or not all(isinstance(row, str) for row in rows)
+           for rows in (unlocked, found)):
+        raise ValueError("invalid profile row names")
     posters = [x for x in found if str(x).startswith("Poster_")]
     masks = [x for x in found if not str(x).startswith("Poster_")]
 

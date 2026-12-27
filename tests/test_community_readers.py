@@ -101,6 +101,33 @@ def test_extractors(env, fmt, content, path, value):
     assert read(env)['facts'][0]['value'] == value
 
 
+def test_ini_whitespace_backtracking_is_bounded():
+    # A process deadline also makes a regression fail without hanging pytest.
+    probe = '''
+import sys, time
+sys.path.insert(0, sys.argv[1])
+import community_readers as cr
+for count in (1000, 4000, 40000, 100000):
+    start = time.perf_counter()
+    try:
+        cr._card({'format': 'ini', 'facts': []},
+                 ('[player]\\nkey' + ' ' * count + '!').encode(), None, 0)
+    except (ValueError, cr.configparser.Error):
+        pass
+    assert time.perf_counter() - start < 0.05
+'''
+    result = subprocess.run([sys.executable, '-B', '-c', probe, str(ROOT / 'plugin/py_modules')],
+                            capture_output=True, text=True, timeout=3)
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize('header', ['', '[root]\n'])
+def test_ini_multiline_defaults_and_delimiters(env, header):
+    fixture(env, header + 'level = 12\n  continued\n', format='ini', place=None,
+            facts=[{'id': 'level', 'label': 'Level', 'path': 'root.level'}])
+    assert read(env)['facts'][0]['value'] == '12\ncontinued'
+
+
 def test_xml_without_etree(env, monkeypatch):
     monkeypatch.setitem(sys.modules, 'xml.etree', None)
     monkeypatch.setitem(sys.modules, 'xml.etree.ElementTree', None)

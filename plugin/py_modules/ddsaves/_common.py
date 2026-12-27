@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import json
+import math
 import os
 import re
 import stat
@@ -270,6 +271,9 @@ def num(v, language: Optional[str] = None, digits: int = 1) -> str:
 
 def percent(v, language: Optional[str] = None) -> str:
     """60.5 -> "60.5%" or "60,5%". Never says 100% before everything is done."""
+    v = float(v)
+    if not math.isfinite(v) or v < 0:
+        raise ValueError("invalid percentage")
     return num(v if v >= 100 else min(round(float(v), 1), 99.9), language) + "%"
 
 

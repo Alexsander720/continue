@@ -27,6 +27,13 @@ def load(name, path):
 cl = load('tested_card_layout', 'plugin/py_modules/card_layout.py')
 
 
+def test_unhashable_reader_fact_ids_are_normalized(tmp_path):
+    for raw_id in ([], {}):
+        result = cl.apply_card_layout({'facts': [{'id': raw_id, 'icon': 'star', 'value': '7'}]}, 1, tmp_path)
+        assert result['facts'][0]['value'] == '7'
+        assert isinstance(result['facts'][0]['id'], str)
+
+
 def test_security_reader_achievement_groups_respect_section_and_secrets(tmp_path):
     card = {'facts': [
         {'id': 'episode_left', 'groups': [{'kind': 'ach', 'label': 'Goals', 'people': [

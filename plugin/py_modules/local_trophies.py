@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import base64
 import json
+from itertools import islice
 import os
 import re
 import ssl
@@ -510,7 +511,7 @@ def rpcs3_sfo_title_for_serial(
         if _is_unsafe_path(sd_root) or not sd_root.is_dir():
             continue
         try:
-            folders = sorted(sd_root.iterdir(), key=lambda p: p.name)[:_MAX_DIR_SCAN]
+            folders = sorted(islice(sd_root.iterdir(), _MAX_DIR_SCAN), key=lambda p: p.name)
         except OSError:
             continue
         for folder in folders:
@@ -550,7 +551,7 @@ def read_rpcs3_trophies(
         if _is_unsafe_path(root) or not root.is_dir():
             continue
         try:
-            folders = sorted(root.iterdir(), key=lambda p: p.name)[:_MAX_DIR_SCAN]
+            folders = sorted(islice(root.iterdir(), _MAX_DIR_SCAN), key=lambda p: p.name)
         except OSError:
             continue
         for folder in folders:
@@ -602,7 +603,10 @@ def read_rpcs3_trophies(
             pass
     out_items: list[dict[str, Any]] = []
     for it in items:
-        tid_int = int(it["id"]) if str(it["id"]).isdigit() else -1
+        raw_id = str(it["id"])
+        if not re.fullmatch(r"[0-9]{1,9}", raw_id):
+            continue
+        tid_int = int(raw_id)
         is_unlocked = bool(it["unlocked"]) or (tid_int in unlocks)
         uts = unlocks.get(tid_int, int(it.get("unlock_time") or 0)) if is_unlocked else 0
         row: dict[str, Any] = {
@@ -638,7 +642,7 @@ def read_shadps4_trophies(
         if _is_unsafe_path(root) or not root.is_dir():
             continue
         try:
-            folders = sorted(root.iterdir(), key=lambda p: p.name)[:_MAX_DIR_SCAN]
+            folders = sorted(islice(root.iterdir(), _MAX_DIR_SCAN), key=lambda p: p.name)
         except OSError:
             continue
         for folder in folders:
@@ -680,7 +684,10 @@ def read_shadps4_trophies(
     icons_dir = xml_path.parent.parent / "Icons"
     out_items: list[dict[str, Any]] = []
     for it in items:
-        tid_int = int(it["id"]) if str(it["id"]).isdigit() else -1
+        raw_id = str(it["id"])
+        if not re.fullmatch(r"[0-9]{1,9}", raw_id):
+            continue
+        tid_int = int(raw_id)
         row: dict[str, Any] = {
             "id": str(tid_int if tid_int >= 0 else it["id"]),
             "name": it["name"],

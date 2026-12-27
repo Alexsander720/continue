@@ -120,6 +120,10 @@ def _read(path_or_dir=None) -> dict:
     experience = parsed.get("experience", 0)
     play_time_seconds = parsed.get("play_time_seconds", 0)
 
+    if (type(player_level) is not int or not 1 <= player_level <= 99
+            or type(endings_unlocked) is not int or not 0 <= endings_unlocked <= 26):
+        return empty("NieR:Automata save has invalid progression")
+
     progress = {
         "story_chapter": chapter,
         "player_level": player_level,

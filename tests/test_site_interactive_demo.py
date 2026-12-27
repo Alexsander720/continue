@@ -137,6 +137,52 @@ def test_enlarged_demo_fits_viewport(demo_browser, language, device):
         page.close()
 
 
+@pytest.mark.parametrize('game', ['2322010', '532210', '2215430'])
+@pytest.mark.parametrize('device', ['deck', 'pc'])
+def test_modal_traps_tab_and_returns_focus(demo_browser, game, device):
+    context, address = demo_browser
+    page = context.new_page()
+    try:
+        for width, height in [(1440, 900), (1280, 800), (390, 844), (800, 1280)]:
+            page.set_viewport_size({'width': width, 'height': height})
+            page.goto(address + f'?lang=en&game={game}&device={device}')
+            page.locator('#expand').click()
+            assert page.locator('#bigClose').evaluate('n => n === document.activeElement')
+            # Include hidden and disabled controls: neither may become a wrap target.
+            page.evaluate('''() => {
+                const dialog = document.querySelector('#big');
+                for (const attrs of [{hidden: ''}, {disabled: ''}, {style: 'visibility:hidden'}]) {
+                    const button = document.createElement('button');
+                    for (const [key, value] of Object.entries(attrs)) button.setAttribute(key, value);
+                    button.dataset.tabTest = 'true';
+                    dialog.prepend(button);
+                }
+            }''')
+            controls = page.locator('#big').evaluate('''dialog => [...dialog.querySelectorAll(
+                'button, a[href], input, select, textarea, [tabindex]')].filter(n =>
+                n.tabIndex >= 0 && !n.matches(':disabled') && !n.closest('[inert]') &&
+                n.getClientRects().length && getComputedStyle(n).visibility === 'visible')
+                .map((n, index) => { n.dataset.tabOrder = String(index); return index; })''')
+            assert controls
+            # Full cycles in both directions catch BODY as an intermediate focus stop.
+            for key in ('Tab', 'Shift+Tab'):
+                for _ in range(len(controls) * 2 + 1):
+                    page.keyboard.press(key)
+                    assert page.locator('#big').evaluate('n => n.contains(document.activeElement)')
+                    assert not page.evaluate('document.activeElement.hasAttribute("data-tab-test")')
+            # Explicitly exercise first/last wrap, without relying on native dialog cycling.
+            page.locator('#bigClose').focus()
+            page.keyboard.press('Tab')
+            assert page.evaluate('document.activeElement.dataset.tabOrder') == '0'
+            page.keyboard.press('Shift+Tab')
+            assert page.locator('#bigClose').evaluate('n => n === document.activeElement')
+            page.keyboard.press('Escape')
+            assert not page.locator('#big').evaluate('n => n.open')
+            assert page.locator('#expand').evaluate('n => n === document.activeElement')
+    finally:
+        page.close()
+
+
 @pytest.mark.parametrize('expanded', [False, True])
 def test_counter_escape_dismisses_hover_before_dialog(demo_browser, expanded):
     context, address = demo_browser

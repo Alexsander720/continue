@@ -54,7 +54,7 @@ def dump(path: Path | str) -> dict:
         }
 
     raw = read_bytes(save_file)
-    if len(raw) < 0x38720:
+    if len(raw) < 0x395F4 + 64:
         return {
             "has_save": False,
             "error": f"File too small: {len(raw)} bytes",
@@ -64,10 +64,33 @@ def dump(path: Path | str) -> dict:
     play_time_seconds, = struct.unpack_from("<I", raw, 0x24)
     loc_id, = struct.unpack_from("<i", raw, 0x2C)
     endings_mask, = struct.unpack_from("<I", raw, 0x30)
-    player_name = raw[0x34:0x7A].decode("utf-16le", errors="ignore").split("\x00")[0]
+    try:
+        name_field = raw[0x34:0x7A].decode("utf-16le")
+    except UnicodeError:
+        return {"has_save": False, "error": "Invalid player name encoding"}
+    player_name, terminator, padding = name_field.partition("\x00")
 
     gold, = struct.unpack_from("<I", raw, 0x3056C)
     exp, = struct.unpack_from("<I", raw, 0x3871C)
+
+    trans_dump = _load_dump("transporters.json").get("transporters", {})
+    # Validate independent fields of the documented slot layout before turning
+    # bytes into proven facts. Zero location is allowed before a transporter is set.
+    # Use broad sanity ceilings for time and EXP, not a claimed in-game cap.
+    if (not player_name or not player_name.isprintable() or not terminator or padding.strip("\x00")
+            or (loc_id != 0 and str(loc_id) not in trans_dump)
+            or endings_mask & ~0x03FFFFFF
+            or play_time_seconds > 0x7FFFFFFF or exp > 0x7FFFFFFF):
+        return {"has_save": False, "error": "Invalid slot header or progression"}
+
+    # This fixed-width event is a structural identifier, never localized prose.
+    ev_raw = raw[0x395F4:0x395F4 + 64]
+    try:
+        ev_name = ev_raw.split(b"\x00", 1)[0].decode("ascii")
+    except UnicodeError:
+        return {"has_save": False, "error": "Invalid chapter event encoding"}
+    if ev_name and not re.fullmatch(r"[A-Za-z0-9_]{1,63}", ev_name):
+        return {"has_save": False, "error": "Invalid chapter event"}
 
     # Weapons count (39 slots * 20 bytes at 0x31D70)
     weapons_owned = 0
@@ -103,6 +126,9 @@ def dump(path: Path | str) -> dict:
     else:
         active_character = None
 
+    if not ev_name and active_character is None:
+        return {"has_save": False, "error": "Missing story state"}
+
     # Active Route
     if "Route/C" in scene_items:
         story_route = "Route C"
@@ -114,13 +140,10 @@ def dump(path: Path | str) -> dict:
         story_route = None
 
     # Location name
-    trans_dump = _load_dump("transporters.json").get("transporters", {})
     loc_entry = trans_dump.get(str(loc_id))
     location_name = loc_entry.get("name") if loc_entry else None
 
     # Chapter determination from canonical event string at 0x395F4
-    ev_raw = raw[0x395F4:0x395F4 + 64]
-    ev_name = ev_raw.split(b"\x00")[0].decode("ascii", errors="ignore").strip()
     events_dump = _load_dump("chapter_events.json").get("events", {})
     ev_info = events_dump.get(ev_name)
     if not ev_info and ev_name:

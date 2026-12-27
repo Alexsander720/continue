@@ -28,6 +28,43 @@ _MINI_PNG = (
 )
 
 
+def test_trophy_ids_skip_non_ascii_and_oversized_values(tmp_path):
+    import local_trophies as lt
+    folder = tmp_path / 'ABCD12345'
+    folder.mkdir()
+    ids = ['²', '9' * 5000, '-1', '１２', '000']
+    xml = '<trophyconf><title-name>Fixture</title-name>' + ''.join(
+        f'<trophy id="{tid}"><name>Fixture</name></trophy>' for tid in ids) + '</trophyconf>'
+    for name in ('TROPCONF.SFM', 'TROP.XML'):
+        (folder / name).write_text(xml, encoding='utf-8')
+    for scanner in (lt.read_rpcs3_trophies, lt.read_shadps4_trophies):
+        card = scanner(title_id=folder.name, roots_override=[tmp_path])
+        assert card['total'] == 1
+        assert [item['id'] for item in card['items']] == ['0']
+
+
+def test_trophy_directory_enumeration_stops_before_sorting(tmp_path, monkeypatch):
+    import local_trophies as lt
+    original = Path.iterdir
+    for scanner in (lt.read_rpcs3_trophies, lt.read_shadps4_trophies):
+        consumed = []
+
+        def entries(path):
+            if path != tmp_path:
+                return original(path)
+
+            def bounded_entries():
+                for index in range(100000):
+                    assert index < lt._MAX_DIR_SCAN, 'scanner exhausted its enumeration budget'
+                    consumed.append(index)
+                    yield tmp_path / f'missing_{index:06d}'
+            return bounded_entries()
+
+        monkeypatch.setattr(Path, 'iterdir', entries)
+        assert scanner(roots_override=[tmp_path]) is None
+        assert len(consumed) == lt._MAX_DIR_SCAN
+
+
 def _build_tropusr(entries: list[tuple[int, bool, int]]) -> bytes:
     """Build a valid Sony PS3 TROPUSR.DAT with Record Type 6 unlock entries."""
     header = bytearray(64)

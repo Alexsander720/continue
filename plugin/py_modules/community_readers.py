@@ -778,6 +778,12 @@ def _count(node, rule):
     return total
 
 
+class _LinearConfigParser(configparser.RawConfigParser):
+    # The stdlib pattern combines a lazy option with whitespace repetition,
+    # retrying that whitespace at every position when a delimiter is absent.
+    OPTCRE = re.compile(r'(?P<option>[^=:]*)(?P<vi>[=:])(?P<value>.*)$')
+
+
 def _card(spec, content, source, observed, budget=None):
     if budget is None:
         budget = [MAX_REGEX_STEPS]
@@ -814,7 +820,9 @@ def _card(spec, content, source, observed, budget=None):
                 text = content.decode('utf-16', 'replace').lstrip('\ufeff')
             else:
                 text = content.decode('utf-8-sig', 'replace').lstrip('\ufeff')
-            parsed = configparser.RawConfigParser(interpolation=None, strict=True)
+            if any(len(line) > 4096 for line in text.splitlines()):
+                raise ValueError('INI line too long')
+            parsed = _LinearConfigParser(interpolation=None, strict=True)
             parsed.optionxform = str
             try:
                 parsed.read_string(text)
