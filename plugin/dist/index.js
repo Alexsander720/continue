@@ -2426,6 +2426,15 @@ function TrophyPill({ summary, appid, name }) {
 }
 
 // Live in-game trophy toast dispatcher: Decky Gamescope toaster on SteamOS + DOM corner fallback in Steam UI.
+const __ghTrophyToastCleanup = new Set();
+function clearDomTrophyToasts() {
+  for (const fn of [...__ghTrophyToastCleanup]) { try { fn(); } catch {} }
+  __ghTrophyToastCleanup.clear();
+  try {
+    const win = window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow || window;
+    win?.document?.getElementById("continue-trophy-toast-host")?.remove();
+  } catch {}
+}
 function showDomTrophyToast(ev) {
   try {
     const win = window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow || window;
@@ -2506,9 +2515,18 @@ function showDomTrophyToast(ev) {
     while (host.children.length >= 4) host.firstChild?.remove?.();
     host.appendChild(card);
     win.requestAnimationFrame?.(() => { card.style.opacity = "1"; card.style.transform = "translateY(0)"; });
-    win.setTimeout?.(() => {
+    let t1 = null, t2 = null;
+    const cleanup = () => {
+      if (t1 != null) { try { win.clearTimeout?.(t1); } catch {} t1 = null; }
+      if (t2 != null) { try { win.clearTimeout?.(t2); } catch {} t2 = null; }
+      __ghTrophyToastCleanup.delete(cleanup);
+      try { card.remove(); } catch {}
+    };
+    __ghTrophyToastCleanup.add(cleanup);
+    t1 = win.setTimeout?.(() => {
+      t1 = null;
       card.style.opacity = "0"; card.style.transform = "translateY(8px)";
-      win.setTimeout?.(() => { try { card.remove(); } catch {} }, 280);
+      t2 = win.setTimeout?.(() => { t2 = null; cleanup(); }, 280);
     }, 4400);
   } catch {}
 }
@@ -2563,7 +2581,7 @@ function startTrophyToastPoller() {
     }
     if (running !== wasRunning) tick();
   });
-  return () => { alive = false; clearInterval(id); stopActivity(); };
+  return () => { alive = false; clearInterval(id); stopActivity(); if (typeof clearDomTrophyToasts === "function") clearDomTrophyToasts(); };
 }
 
 function TrophySettingsControls({ settings, update, pcStyle = false }) {
