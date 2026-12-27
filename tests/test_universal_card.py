@@ -296,9 +296,10 @@ class VdfParserTests(unittest.TestCase):
             self.assertEqual(facts2.get("last_played_ts"), 1760500000)
             self.assertEqual(facts2.get("playtime_minutes"), 912)
 
-    def test_fallback_picks_greatest_last_played_without_loginusers(self):
-        """Without loginusers.vdf, _read_app_data falls back to the account with greatest LastPlayed."""
+    def test_fallback_fails_closed_for_multiple_accounts_without_loginusers(self):
+        """Without loginusers.vdf and multiple accounts, get_facts fails closed; a sole account still works."""
         slf = self.slf
+        import steam_account
 
         def _make_lc(last_played: int, playtime: int) -> str:
             return (
@@ -318,11 +319,20 @@ class VdfParserTests(unittest.TestCase):
             u2 = steam_root / "userdata" / "200002" / "config"
             u1.mkdir(parents=True)
             u2.mkdir(parents=True)
-            # First account has stale 32-month-old 1 min entry; second has recent 15.2 h entry
             (u1 / "localconfig.vdf").write_text(_make_lc(1650000000, 1), encoding="utf-8")
             (u2 / "localconfig.vdf").write_text(_make_lc(1760500000, 912), encoding="utf-8")
 
-            with mock.patch.object(slf, "_steam_userdata_dirs", lambda: [steam_root / "userdata"]):
+            with mock.patch.object(slf, "_steam_userdata_dirs", lambda: [steam_root / "userdata"]), \
+                    mock.patch.object(steam_account, "_running_account", lambda: 0):
+                self.assertEqual(slf.get_facts(391540), {})
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            steam_root = Path(tmpdir)
+            u1 = steam_root / "userdata" / "200002" / "config"
+            u1.mkdir(parents=True)
+            (u1 / "localconfig.vdf").write_text(_make_lc(1760500000, 912), encoding="utf-8")
+            with mock.patch.object(slf, "_steam_userdata_dirs", lambda: [steam_root / "userdata"]), \
+                    mock.patch.object(steam_account, "_running_account", lambda: 0):
                 facts = slf.get_facts(391540)
             self.assertEqual(facts.get("last_played_ts"), 1760500000)
             self.assertEqual(facts.get("playtime_minutes"), 912)

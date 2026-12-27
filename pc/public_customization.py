@@ -1450,9 +1450,6 @@ class PublicCustomization:
 
         # Fast local choices: auto and none (no network/subprocess).
         if clean_choice == "none":
-            invalidate = getattr(self.media_factory(), 'invalidate_theme', None)
-            if invalidate:
-                invalidate(appid_int)
             with self._job_lock:
                 self._music_generation[appid_int] = self._music_generation.get(appid_int,0) + 1
             # settings_lock only; job_lock separately (no nesting).
@@ -1488,9 +1485,6 @@ class PublicCustomization:
             return {"job": job_id, "done": True, "result": {"ok": True}}
 
         if clean_choice == "auto":
-            invalidate = getattr(self.media_factory(), 'invalidate_theme', None)
-            if invalidate:
-                invalidate(appid_int)
             with self._job_lock:
                 self._music_generation[appid_int] = self._music_generation.get(appid_int,0) + 1
             # Only a custom choice (or an unresolved custom delete) makes this file a custom override.

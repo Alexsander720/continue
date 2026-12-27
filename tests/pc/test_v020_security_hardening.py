@@ -244,10 +244,12 @@ def test_hogwarts_missing_optional_decoder_returns_empty(tmp_path, monkeypatch):
 
 @pytest.fixture
 def local_vdf(tmp_path, monkeypatch):
+    import steam_account
     userdata = tmp_path / "FixturePlayer" / "userdata"
-    path = userdata / ("7656119" + "1234567890") / "config/localconfig.vdf"
+    path = userdata / "123456789" / "config/localconfig.vdf"
     path.parent.mkdir(parents=True)
     monkeypatch.setattr(steam, "_steam_userdata_dirs", lambda: [userdata])
+    monkeypatch.setattr(steam_account, "_running_account", lambda: 0)
     return path
 
 

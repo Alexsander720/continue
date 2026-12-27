@@ -244,7 +244,7 @@ def _read_data(data,refs,path):
                         place = reg['name']
                         run['region_name'] = place
                         prove('ascension_run.regionTier', 'ascension_run.regionOrder')
-            facts.append(fact('book','Колода',ui("cards", n=run["deck_count"]), id='deck_count'))
+            facts.append(fact('book','Колода',ui("cards", n=run["deck_count"]), id='deck'))
             if isinstance(run['currency'],int):facts.append(fact('coin','Зубы',num(run['currency']), id='teeth'))
             if isinstance(run['playerLives'],int) and isinstance(run['maxPlayerLives'],int):
                 facts.append(fact('heart','Жизни',f"{run['playerLives']} / {run['maxPlayerLives']}", id='lives'))
@@ -278,7 +278,7 @@ def _read_data(data,refs,path):
             unproven.append('ascension_stats.current_run')
     progress['resume_summary']=' · '.join(x for x in (ui('story_completed') if story_completed else None,label if ascension else None) if x) or None
     if progress['resume_summary']:proven.append('resume_summary')
-    sources = {'deck_count': 'ascension_run.deck_count', 'teeth': 'ascension_run.currency',
+    sources = {'deck': 'ascension_run.deck_count', 'teeth': 'ascension_run.currency',
                'lives': 'ascension_run.playerLives', 'challenges': 'ascension_conquered_challenges',
                'starter_decks': 'ascension_conquered_starter_decks', 'wins': 'ascension_stats.all_time.Victories',
                'most_damage_dealt': 'ascension_stats.all_time.MostDamageDealt'}

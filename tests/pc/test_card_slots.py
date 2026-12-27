@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CASE = r"""
-const TrophyPill = undefined;
+const TrophyPill = undefined, I18N = {};
 const h = (type, props, ...children) => ({type, props: {...props, children}});
 const React = {cloneElement: (node, props, ...children) => ({...node, props: {...node.props, ...props, children}})};
 const text = {place: 'Place', chapter: 'Chapter', objective: 'Objective', shot: 'Shot', session: 'Last time', controls: 'Controls', trophies: 'Trophies'};
@@ -20,7 +20,7 @@ const panel = prefs => names(bpChooseFields(card(null), prefs, [], text).props.c
 assert.deepEqual(panel({}), ['gh-logo', null, 'gh-title', 'gh-detail']);
 assert.deepEqual(panel({'part.1': false}), ['gh-logo', null, null, 'gh-detail']);   // hiding a field keeps the rest in place
 const bar = h('div', {className: 'gh-root'}, h('div', {className: 'gh-factbar'},
-  h('div', {className: 'gh-fact', 'data-fact': 'night'}, h('div', {className: 'gh-fl'}, 'Hours at the campfire')), h('div', {className: 'gh-fact'}, h('div', {className: 'gh-fl'}, 'Achievements'))));
+  h('div', {className: 'gh-fact', 'data-fact': 'night'}, h('div', {className: 'gh-fl'}, 'Hours at the campfire')), h('div', {className: 'gh-fact', 'data-bp-field': 'achievements'}, h('div', {className: 'gh-fl'}, 'Achievements'))));
 const fields = [], shown = prefs => bpChooseFields(bar, prefs, fields, text).props.children[0].props.children.map(x => x.props.children[0].props.children[0]);
 assert.deepEqual(shown({}), ['Hours at the campfire', 'Achievements']);
 assert.deepEqual(fields.map(f => f.label), ['Achievements']);   // a field of the save is switched in the card layout, not here
