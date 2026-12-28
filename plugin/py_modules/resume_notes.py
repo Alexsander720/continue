@@ -23,6 +23,12 @@ _LOCKS = weakref.WeakValueDictionary()
 _LOCKS_GUARD = threading.Lock()
 
 
+def _lock_for_path(path: Path):
+    key = os.path.normcase(str(path.resolve()))
+    with _LOCKS_GUARD:
+        return _LOCKS.setdefault(key, threading.RLock())
+
+
 def _sanitize(text: str, max_chars: int = _MAX_CHARS) -> str:
     """Strip control characters and cap at max_chars."""
     return _CTRL_RE.sub("", str(text))[:max_chars]
@@ -60,11 +66,18 @@ class ResumeNotes:
         self._path = Path(path)
         self._last_load_error: Optional[Exception] = None
         # HTTP and RPC can hold separate instances for the same notes file.
-        key = os.path.normcase(str(self._path.resolve()))
-        with _LOCKS_GUARD:
-            self._lock = _LOCKS.setdefault(key, threading.Lock())
+        self._lock = _lock_for_path(self._path)
+        self._recover_profile()
+
+    def _recover_profile(self) -> None:
+        if self._path.name == "resume_notes.json" and os.path.lexists(
+                self._path.parent / ".profile-transaction.json"):
+            # Import lazily: profile_sync also uses this storage class.
+            from profile_sync import recover_profile_pair
+            recover_profile_pair(self._path.parent)
 
     def _load(self) -> dict:
+        self._recover_profile()
         self._last_load_error = None
         last_err: Optional[OSError] = None
         for attempt in range(5):

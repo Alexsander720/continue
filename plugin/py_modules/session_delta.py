@@ -32,7 +32,7 @@ _MAX_PLACE_CHARS = 96
 _CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
 _PLAYER_KEY = re.compile(r"([0-9]{1,10})@([0-9a-f]{12})")
 _CLOCK_SLACK = 15 * 60   # Steam counts whole minutes and writes them late; games round their own clocks too
-_SAVE_KEYS = ("slot", "run_id", "save_seconds", "save_min", "save_observed_at")
+_SAVE_KEYS = ("slot", "run_id", "save_seconds", "save_min", "save_observed_at", "last_save")
 _LOCK = threading.Lock()
 
 
@@ -179,6 +179,11 @@ def _same_playthrough(prev: dict[str, Any], save: dict[str, Any], elapsed: float
     the very same file is a continuation."""
     if not _same_identity(prev, save):
         return False
+    latest = prev.get("last_save", prev)
+    last_clock = _safe_pos_int(latest.get("save_seconds"))
+    if (_same_identity(latest, save) and last_clock is not None
+            and save.get("save_seconds") is not None and save["save_seconds"] < last_clock):
+        return False
     before, after = _safe_pos_int(prev.get("save_seconds")), save.get("save_seconds")
     if after is None or before is None:
         return True
@@ -252,6 +257,7 @@ def observe_and_recap(
             cur_save["run_id"] = run_id
         if seconds >= 0:
             cur_save["save_seconds"] = int(seconds)
+            cur_save["last_save"] = dict(cur_save)
             # Unlike observed_at, this timestamp advances only with the clock baseline.
             cur_save["save_observed_at"] = cur_obs
             if cur_pt is not None:
@@ -340,6 +346,9 @@ def observe_and_recap(
             # First time filling a previously missing baseline metric, or refreshing display place on UI language change,
             # without fabricating a session delta.
             changed_baseline = False
+            if "last_save" in cur_save and prev.get("last_save") != cur_save["last_save"]:
+                prev["last_save"] = cur_save["last_save"]
+                changed_baseline = True
             if cur_place and (not prev_place or (lang_changed and cur_place != prev_place)):
                 prev["place"] = cur_place
                 if lang_changed:

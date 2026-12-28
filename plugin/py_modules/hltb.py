@@ -4,7 +4,7 @@ Since September 2026 /api/search/site/init answers with a {"token"} only, and th
 x-auth-token (checked on 01.10.2026). HLTB does not find Russian titles, so for those the English name is asked
 from the Steam store (appdetails?l=english).
 """
-import difflib, json, math, os, re, ssl, time, tempfile
+import json, math, os, re, ssl, time, tempfile
 
 import aiohttp
 
@@ -33,9 +33,9 @@ def norm(s):
 
 def _score(name, candidate):
     a, b = norm(name), norm(candidate)
-    if not a or not b or re.findall(r"\b\d+\b", a) != re.findall(r"\b\d+\b", b):
-        return 0
-    return difflib.SequenceMatcher(None, a, b).ratio()
+    # Only explicit aliases may omit content words; similarity cannot prove identity.
+    aliases = {"expedition 33": "clair obscur expedition 33"}
+    return int(bool(a and b) and aliases.get(a, a) == aliases.get(b, b))
 
 
 def _valid_entry(entry):

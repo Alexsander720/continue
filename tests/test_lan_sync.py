@@ -28,6 +28,68 @@ import lan_sync
 from resume_notes import ResumeNotes
 
 
+@pytest.mark.parametrize("slow_request", [0, 1])
+@pytest.mark.parametrize("prefix", [b"HTTP/1.1 200 ", b"HTTP/1.1 200 OK\r\nX-Delay: "])
+def test_receive_deadline_interrupts_trickling_status_and_headers(tmp_path, slow_request, prefix):
+    stopped = threading.Event()
+    disconnected = threading.Event()
+    errors = []
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(2)
+    listener.settimeout(2)
+
+    def serve():
+        try:
+            for request_index in range(slow_request + 1):
+                conn, _ = listener.accept()
+                with conn:
+                    conn.settimeout(1)
+                    request = b""
+                    while b"\r\n\r\n" not in request:
+                        request += conn.recv(4096)
+                    header, body = request.split(b"\r\n\r\n", 1)
+                    length = next((int(line.split(b":", 1)[1]) for line in header.split(b"\r\n")
+                                   if line.lower().startswith(b"content-length:")), 0)
+                    while len(body) < length:
+                        body += conn.recv(4096)
+                    if request_index < slow_request:
+                        challenge = json.dumps({"protocol": lan_sync.PROTOCOL, "nonce": "a" * 32,
+                                                "dh_pub": f"{2:064x}"}).encode()
+                        conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: " + str(len(challenge)).encode()
+                                     + b"\r\n\r\n" + challenge)
+                        continue
+                    conn.sendall(prefix)
+                    try:
+                        for _ in range(40):
+                            if stopped.wait(0.03):
+                                return
+                            conn.sendall(b"x")
+                        conn.sendall(b"\r\nContent-Length: 2\r\n\r\n{}")
+                    except OSError:
+                        disconnected.set()
+        except Exception as exc:
+            errors.append(exc)
+
+    worker = threading.Thread(target=serve, daemon=True)
+    worker.start()
+    try:
+        started = time.monotonic()
+        result = lan_sync.receive_profile_from_lan(
+            tmp_path, f"127.0.0.1:{listener.getsockname()[1]}", "123456", timeout=0.15)
+        elapsed = time.monotonic() - started
+        assert result == {"ok": False, "error": "unreachable"}
+        assert 0.08 <= elapsed < 0.5, f"deadline took {elapsed:.3f}s"
+        assert disconnected.wait(0.4), "the active header socket was left open"
+        assert not list(tmp_path.iterdir())
+        assert not errors
+    finally:
+        stopped.set()
+        listener.close()
+        worker.join(2)
+    assert not worker.is_alive()
+
+
 def test_connection_admission_is_bounded_and_releases_slots():
     server = lan_sync._LanHTTPServer.__new__(lan_sync._LanHTTPServer)
     server._stopping = threading.Event()

@@ -311,6 +311,31 @@ class TestDiagnosePs1(unittest.TestCase):
                 self.assertNotIn(val.lower(), md_res.stdout.lower(), f"Env {env_key} leaked in dry-run markdown")
                 self.assertNotIn(val.lower(), json_res.stdout.lower(), f"Env {env_key} leaked in dry-run json")
 
+    def test_embedded_quoted_paths_are_redacted_before_json_serialization(self) -> None:
+        snapshot, _ = _synthetic_fixture()
+        path = chr(92).join(('D:', 'Games', 'scene.mp4'))
+        message = f'Could not open "{path}"; retry=1'
+        snapshot["installation"]["service_error"] = message
+        snapshot["python"]["candidates"][0]["nested"] = {
+            "messages": [message, None, 7, True, [message]], "empty": [],
+            "token": "arbitrary fixture value",
+        }
+        with tempfile.TemporaryDirectory() as td:
+            fixture = Path(td) / "fixture.json"
+            fixture.write_text(json.dumps(snapshot), encoding="utf-8")
+            result = _run_ps(["-File", str(SCRIPT), "-FixtureStatePath", str(fixture), "-Json"])
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            parsed = json.loads(result.stdout)
+            expected = 'Could not open "<WIN_PATH>"; retry=1'
+            self.assertEqual(parsed["installation"]["service_error"], expected)
+            nested = parsed["python"]["candidates"][0]["nested"]
+            self.assertEqual(nested["messages"], [expected, None, 7, True, [expected]])
+            self.assertEqual(nested["empty"], [])
+            self.assertEqual(nested["token"], "<REDACTED>")
+            markdown = _run_ps(["-File", str(SCRIPT), "-FixtureStatePath", str(fixture)])
+            self.assertEqual(markdown.returncode, 0, markdown.stdout + markdown.stderr)
+            self.assertIn("PASS (0 personal patterns detected)", markdown.stdout)
+
     @unittest.skipUnless(sys.platform == "win32", "Windows-only live OS/registry probe")
     def test_live_readonly_execution_has_zero_personal_leaks(self) -> None:
         md_res = _run_ps(["-File", str(SCRIPT), "-LogLines", "5"])

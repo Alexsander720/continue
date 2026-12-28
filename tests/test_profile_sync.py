@@ -85,6 +85,68 @@ def test_interrupted_profile_commit_recovers_on_next_import(tmp_path):
     assert not (tmp_path / ".profile-transaction.json").exists()
 
 
+def _interrupted_pair(data_dir):
+    notes = b'{"400":"previous note"}'
+    layouts = b'{"400":{"hidden_facts":["deaths"]}}'
+    journal = data_dir / ".profile-transaction.json"
+    journal.write_text(json.dumps([notes.hex(), layouts.hex()]), encoding="utf-8")
+    (data_dir / "resume_notes.json").write_text('{"400":"unconfirmed note"}', encoding="utf-8")
+    (data_dir / "card_layout.json").write_bytes(b'{}')
+    return journal, notes, layouts
+
+
+@pytest.mark.parametrize("entrypoint", ["export", "preview", "init", "existing_store", "recover"])
+def test_interrupted_pair_recovers_before_read_preview_or_edit(tmp_path, entrypoint):
+    existing = ResumeNotes(str(tmp_path / "resume_notes.json"))
+    journal, old_notes, old_layouts = _interrupted_pair(tmp_path)
+    if entrypoint == "export":
+        exported = profile_sync.export_profile(tmp_path)
+        assert exported["resume_notes"]["400"]["note"] == "previous note"
+        assert exported["card_layout"]["400"]["hidden_facts"] == ["deaths"]
+    elif entrypoint == "preview":
+        preview = profile_sync.import_profile(tmp_path, {"schema": 1, "resume_notes": {}}, dry_run=True)
+        assert preview["ok"] and preview["dry_run"]
+    elif entrypoint == "init":
+        ResumeNotes(str(tmp_path / "resume_notes.json"))
+    elif entrypoint == "existing_store":
+        assert existing.get("400") == "previous note"
+    else:
+        profile_sync.recover_profile_pair(tmp_path)
+    assert not journal.exists()
+    assert (tmp_path / "resume_notes.json").read_bytes() == old_notes
+    assert (tmp_path / "card_layout.json").read_bytes() == old_layouts
+    existing.set("400", "user edit after restart")
+    card_layout.set_game_layout(tmp_path, 400, {"hidden_facts": ["playtime"]})
+    profile_sync.import_profile(tmp_path, {"schema": 1})
+    assert existing.get("400") == "user edit after restart"
+    assert card_layout.get_game_layout(tmp_path, 400)["hidden_facts"] == ["playtime"]
+
+
+@pytest.mark.parametrize("entrypoint", ["export", "preview", "init", "edit", "recover"])
+def test_failed_immediate_recovery_retains_journal_and_blocks_access(tmp_path, monkeypatch, entrypoint):
+    existing = ResumeNotes(str(tmp_path / "resume_notes.json"))
+    journal, _, _ = _interrupted_pair(tmp_path)
+    def fail(*args):
+        raise OSError("injected recovery failure")
+    with monkeypatch.context() as patch:
+        patch.setattr(profile_sync, "_atomic_write_bytes", fail)
+        with pytest.raises(OSError, match="recovery failure"):
+            if entrypoint == "export":
+                profile_sync.export_profile(tmp_path)
+            elif entrypoint == "preview":
+                profile_sync.import_profile(tmp_path, {"schema": 1}, dry_run=True)
+            elif entrypoint == "init":
+                ResumeNotes(str(tmp_path / "resume_notes.json"))
+            elif entrypoint == "edit":
+                existing.set("400", "must not be written")
+            else:
+                profile_sync.recover_profile_pair(tmp_path)
+    assert journal.exists()
+    assert "must not be written" not in (tmp_path / "resume_notes.json").read_text()
+    assert existing.get("400") == "previous note"
+    assert not journal.exists()
+
+
 def test_failed_profile_rollback_retains_recovery_journal(tmp_path, monkeypatch):
     notes = tmp_path / "resume_notes.json"
     layouts = tmp_path / "card_layout.json"

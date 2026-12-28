@@ -1,6 +1,5 @@
 """Optional HowLongToBeat metadata using only Python's standard library."""
 import asyncio
-import difflib
 import json
 import math
 import os
@@ -28,9 +27,9 @@ def norm(value):
 
 def _score(name, candidate):
     a, b = norm(name), norm(candidate)
-    if not a or not b or re.findall(r"\b\d+\b", a) != re.findall(r"\b\d+\b", b):
-        return 0
-    return difflib.SequenceMatcher(None, a, b).ratio()
+    # Only explicit aliases may omit content words; similarity cannot prove identity.
+    aliases = {"expedition 33": "clair obscur expedition 33"}
+    return int(bool(a and b) and aliases.get(a, a) == aliases.get(b, b))
 
 
 def _valid_entry(entry):

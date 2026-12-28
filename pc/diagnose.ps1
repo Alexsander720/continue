@@ -689,6 +689,39 @@ function Get-ContinueDiagnosticHints($Snapshot) {
     return ,$hints.ToArray()
 }
 
+function Protect-ContinueDiagnosticValue($Value, [array]$RedactionMap = @(), [string]$PropertyName = '') {
+    if ($null -eq $Value) { return $null }
+    if ($Value -is [string]) {
+        if ($PropertyName -match '^(?i:token|nonce|api[_-]?key|secret|password|authorization)$') {
+            return '<REDACTED>'
+        }
+        # Preserve field context for credentials and game IDs stored as bare values.
+        $prefix = $PropertyName + '='
+        $clean = Protect-ContinueDiagnosticText ($prefix + $Value) $RedactionMap
+        if ($clean.StartsWith($prefix)) { return $clean.Substring($prefix.Length) }
+        return (Protect-ContinueDiagnosticText $Value $RedactionMap)
+    }
+    if ($Value -is [System.Collections.IDictionary]) {
+        $result = [ordered]@{}
+        foreach ($key in $Value.Keys) {
+            $result[$key] = Protect-ContinueDiagnosticValue $Value[$key] $RedactionMap ([string]$key)
+        }
+        return $result
+    }
+    if ($Value -is [System.Collections.IEnumerable]) {
+        $items = @(foreach ($item in $Value) { Protect-ContinueDiagnosticValue $item $RedactionMap $PropertyName })
+        return ,$items
+    }
+    if ($Value -is [pscustomobject]) {
+        $result = [ordered]@{}
+        foreach ($property in $Value.PSObject.Properties) {
+            $result[$property.Name] = Protect-ContinueDiagnosticValue $property.Value $RedactionMap $property.Name
+        }
+        return [pscustomobject]$result
+    }
+    return $Value
+}
+
 function ConvertTo-ContinueRedactedReport($Snapshot) {
     $map = Build-ContinueRedactionMap $Snapshot.secrets
     $redactedLogs = New-Object System.Collections.Generic.List[string]
@@ -737,9 +770,9 @@ function ConvertTo-ContinueRedactedReport($Snapshot) {
         hints = $redactedHints.ToArray()
     }
 
-    # Final pass on serialized JSON to guarantee zero leakage anywhere in the structure
-    $jsonText = $report | ConvertTo-Json -Depth 8
-    $cleanJson = Protect-ContinueDiagnosticText $jsonText $map
+    # Redact values before serialization; only ConvertTo-Json owns JSON escaping.
+    $cleanReport = Protect-ContinueDiagnosticValue $report $map
+    $cleanJson = $cleanReport | ConvertTo-Json -Depth 8
     $leaks = Test-ContinueRedactionClean $cleanJson $Snapshot.secrets
     return [pscustomobject]@{
         Report = ($cleanJson | ConvertFrom-Json)

@@ -134,7 +134,7 @@ def _recover_profile_pair(notes_path, layout_path):
     """An uncommitted journal always rolls back to the exact previous pair.
 
     Keep the journal until both restores finish, so even a failed rollback can
-    be retried on the next import while holding both storage locks.
+    be retried before any profile access while holding both storage locks.
     """
     journal = _check_safe_path(notes_path.parent / ".profile-transaction.json")
     if not journal.exists():
@@ -152,6 +152,19 @@ def _recover_profile_pair(notes_path, layout_path):
         else:
             _atomic_write_bytes(path, value)
     journal.unlink()
+
+
+def recover_profile_pair(data_dir: Union[str, os.PathLike]) -> None:
+    """Restore an interrupted import before exposing notes/layouts to callers.
+
+    Recovery errors propagate; the journal stays until both restores succeed.
+    Startup paths can call this before making layout-only access available.
+    """
+    notes_path = Path(os.path.abspath(os.fspath(data_dir))) / "resume_notes.json"
+    with rn._lock_for_path(notes_path), card_layout._LOCK:
+        _check_safe_path(notes_path)
+        layout_path = _check_safe_path(card_layout._path(data_dir))
+        _recover_profile_pair(notes_path, layout_path)
 
 
 def _commit_profile_pair(notes_path, notes_bytes, layout_path, layout_bytes):
@@ -275,8 +288,11 @@ def _merge_single_layout(local: Dict[str, Any], incoming: Dict[str, Any]) -> Dic
 
 def export_profile(data_dir: Union[str, os.PathLike]) -> Dict[str, Any]:
     """Build a portable, privacy-safe profile dict from data_dir."""
-    notes = _load_local_notes(data_dir)
-    layouts = _load_local_layouts(data_dir)
+    notes_path = Path(os.path.abspath(os.fspath(data_dir))) / "resume_notes.json"
+    with rn._lock_for_path(notes_path), card_layout._LOCK:
+        recover_profile_pair(data_dir)
+        notes = _load_local_notes(data_dir)
+        layouts = _load_local_layouts(data_dir)
     return {
         "schema": SCHEMA_VERSION,
         "product": "Continue?",
@@ -374,10 +390,7 @@ def import_profile(
 
     with notes_store._lock, card_layout._LOCK:
         layout_path = _check_safe_path(card_layout._path(data_dir))
-        if (notes_path.parent / ".profile-transaction.json").exists():
-            if dry_run:
-                raise ValueError("Profile recovery required before preview")
-            _recover_profile_pair(notes_path, layout_path)
+        _recover_profile_pair(notes_path, layout_path)
         # 1. Compute next resume_notes
         local_notes_raw = notes_store._load()
         if notes_store._last_load_error is not None:

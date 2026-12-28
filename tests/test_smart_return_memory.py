@@ -415,6 +415,7 @@ def test_save_clock_retains_its_observation_time_without_steam_hours(tmp_path):
                                     observed_at=observed, now=observed, playtime_min=None) == ''
     baseline = sd._load_store(tmp_path)['400']
     assert (baseline['save_seconds'], baseline['save_observed_at'], baseline['observed_at']) == (1000, 1000, 2200)
+    assert baseline['last_save'] == {'slot': 'one', 'save_seconds': 2200}
     recap = sd.observe_and_recap(tmp_path, 400, place='B', slot='one', save_seconds=2500,
                                  observed_at=2500, now=2500, playtime_min=None)
     assert 'A → B' in recap
@@ -422,6 +423,20 @@ def test_save_clock_retains_its_observation_time_without_steam_hours(tmp_path):
                                          observed_at=2600, now=2600)
     assert '→' not in sd.observe_and_recap(tmp_path, 400, place='Other', slot='two', save_seconds=300,
                                          observed_at=2700, now=2700)
+
+
+def test_intermediate_clock_rollback_above_recap_baseline_is_not_progress(tmp_path, monkeypatch):
+    import session_delta as sd
+    monkeypatch.setenv('CONTINUE_LANG', 'en')
+    for run_id in ('', 'stable_run'):
+        root = tmp_path / (run_id or 'fixed_slot')
+        for index, (place, seconds, observed) in enumerate([
+                ('A', 1000, 1000), ('A', 1600, 1600), ('A', 2200, 2200), ('Earlier', 2100, 2300)]):
+            # Also cover stable identities across rotating autosave file names.
+            slot = str(index) if run_id else 'one'
+            assert sd.observe_and_recap(root, 400, place=place, slot=slot, run_id=run_id,
+                                        save_seconds=seconds, observed_at=observed, now=observed) == ''
+        assert sd._load_store(root)['400']['last_save']['save_seconds'] == 2100
 
 
 if __name__ == "__main__":

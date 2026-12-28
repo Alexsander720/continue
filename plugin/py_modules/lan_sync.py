@@ -29,6 +29,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import http.client
 import ipaddress
 import json
 import math
@@ -224,9 +225,61 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
         raise urllib.error.HTTPError(req.full_url, code, "Redirects blocked", headers, fp)
 
 
+class _DeadlineHTTPConnection(http.client.HTTPConnection):
+    """Interrupt status/header reads even when the peer never stops trickling bytes."""
+
+    def __init__(self, *args, deadline, **kwargs):
+        self._deadline = deadline
+        self._deadline_timer = None
+        super().__init__(*args, **kwargs)
+
+    def connect(self):
+        remaining = self._deadline - time.monotonic()
+        if remaining <= 0:
+            raise socket.timeout("response deadline exceeded")
+        self.timeout = min(self.timeout, remaining)
+        super().connect()
+        active_socket = self.sock
+
+        def expire():
+            # close alone leaves a socket.makefile reader blocked on some platforms.
+            try:
+                active_socket.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            finally:
+                active_socket.close()
+
+        self._deadline_timer = threading.Timer(max(0, self._deadline - time.monotonic()), expire)
+        self._deadline_timer.daemon = True
+        self._deadline_timer.start()
+
+    def close(self):
+        if self._deadline_timer is not None:
+            self._deadline_timer.cancel()
+        super().close()
+
+    def getresponse(self):
+        try:
+            return super().getresponse()
+        finally:
+            # Body reads use _read_limited's checks against the very same deadline.
+            if self._deadline_timer is not None:
+                self._deadline_timer.cancel()
+
+
+class _DeadlineHTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        deadline = getattr(req, "_continue_deadline", None)
+        if deadline is None:
+            return super().http_open(req)
+        return self.do_open(lambda *args, **kwargs: _DeadlineHTTPConnection(
+            *args, deadline=deadline, **kwargs), req)
+
+
 def _lan_opener() -> urllib.request.OpenerDirector:
     # Disable OS proxies so VPN/WinINET settings never intercept local LAN transfers.
-    return urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirectHandler)
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirectHandler, _DeadlineHTTPHandler)
 
 
 def _read_limited(resp, limit: int, deadline=None) -> bytes:
@@ -897,6 +950,7 @@ def receive_profile_from_lan(
     deadline = time.monotonic() + timeout
     try:
         req_c = urllib.request.Request(f"{base_url}/continue-lan/v2/challenge", method="GET")
+        req_c._continue_deadline = deadline
         with opener.open(req_c, timeout=timeout) as resp:
             c_data = json.loads(_read_limited(resp, MAX_CHALLENGE_BYTES, deadline).decode("utf-8"))
     except urllib.error.HTTPError as exc:
@@ -950,6 +1004,7 @@ def receive_profile_from_lan(
             method="POST",
             headers={"Content-Type": "application/json"},
         )
+        req_p._continue_deadline = deadline
         with opener.open(req_p, timeout=remaining) as resp:
             p_data = json.loads(_read_limited(resp, MAX_RESPONSE_BYTES, deadline).decode("utf-8"))
     except urllib.error.HTTPError as exc:
