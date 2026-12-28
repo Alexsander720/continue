@@ -394,6 +394,131 @@ os.replace = interrupted_replace
         assert not target.exists()
 
 
+def _interrupt_deck_deletion(tmp_path, phase, completed=False):
+    archive = tmp_path / 'release.zip'
+    plugins = tmp_path / 'plugins'
+    target = plugins / 'Continue'
+    if phase != 'first-target':
+        _make_fake_deck_zip(archive, version='0.1.0')
+        result = _run_engine(plugins, 'install', archive)
+        assert result.returncode == 0, result.stderr
+        (target / 'old.txt').write_text('old release')
+    _make_fake_deck_zip(archive, version='0.2.0')
+    transaction = plugins / '.Continue.transaction.json'
+    if phase != 'backup':
+        # Stop after promotion, leaving a prepared transaction for rollback.
+        result = _run_engine(plugins, 'install', archive, '''
+import os
+_replace = os.replace
+def interrupted_replace(src, dst, *args, **kwargs):
+    result = _replace(src, dst, *args, **kwargs)
+    if os.path.basename(dst) == 'Continue':
+        os._exit(91)
+    return result
+os.replace = interrupted_replace
+''')
+        assert result.returncode == 91, result.stderr
+    prefix = '''
+import os, shutil
+from pathlib import Path
+_rmtree = shutil.rmtree
+def interrupted_rmtree(path, *args, **kwargs):
+    path = Path(path)
+    if %s:
+        # Leave content after both ownership markers have been unlinked.
+        (path / 'plugin.json').unlink()
+        (path / 'RELEASE.json').unlink()
+        assert (path / 'main.py').is_file()
+        if %r:
+            _rmtree(path, *args, **kwargs)
+        os._exit(92)
+    return _rmtree(path, *args, **kwargs)
+shutil.rmtree = interrupted_rmtree
+''' % ("path.name.startswith('.Continue.bak.')" if phase == 'backup' else "path.name == 'Continue'", completed)
+    result = _run_engine(plugins, 'install' if phase == 'backup' else 'status', archive, prefix)
+    assert result.returncode == 92, result.stderr
+    record = json.loads(transaction.read_text())
+    doomed = plugins / record['backup'] if phase == 'backup' else target
+    assert record['phase'] == ('deleting_backup' if phase == 'backup' else 'deleting_target')
+    assert record['deleting_path'] == str(doomed)
+    assert doomed.exists() is not completed
+    assert not (doomed / 'plugin.json').exists()
+    assert not (doomed / 'RELEASE.json').exists()
+    return archive, plugins, target, transaction
+
+
+@pytest.mark.parametrize('phase', ['backup', 'target', 'first-target'])
+@pytest.mark.parametrize('completed', [False, True])
+@pytest.mark.parametrize('action', ['status', 'install', 'uninstall'])
+def test_interrupted_deck_deletion_resumes_after_marker_removal(tmp_path, phase, completed, action):
+    archive, plugins, target, transaction = _interrupt_deck_deletion(tmp_path, phase, completed)
+    data = tmp_path / 'data/Continue/notes.json'
+    data.parent.mkdir(parents=True)
+    data.write_text('{}')
+    result = _run_engine(plugins, action, archive)
+    assert result.returncode == 0, result.stderr
+    assert not transaction.exists()
+    assert not list(plugins.glob('.Continue.bak.*'))
+    assert not list(plugins.glob('.continue_stage_*'))
+    assert data.read_text() == '{}'
+    if action == 'uninstall' or (action == 'status' and phase == 'first-target'):
+        assert not target.exists()
+    else:
+        expected = '0.1.0' if action == 'status' and phase == 'target' else '0.2.0'
+        assert json.loads((target / 'RELEASE.json').read_text())['version'] == expected
+        if expected == '0.1.0':
+            assert (target / 'old.txt').read_text() == 'old release'
+
+
+@pytest.mark.parametrize('phase', ['backup', 'target'])
+@pytest.mark.parametrize('authority', ['missing', 'other-path', 'other-directory', 'prepared'])
+def test_deck_deletion_authority_is_bound_and_other_directories_stay_guarded(tmp_path, phase, authority):
+    archive, plugins, target, transaction = _interrupt_deck_deletion(tmp_path, phase)
+    record = json.loads(transaction.read_text())
+    other = target if phase == 'backup' else plugins / record['backup']
+    if authority == 'missing':
+        record.pop('deleting_path')
+    elif authority == 'other-path':
+        record['deleting_path'] = str(other)
+    elif authority == 'prepared':
+        record['phase'] = 'prepared'
+    else:
+        # The phase for one directory must never waive the other's ownership.
+        (other / 'plugin.json').unlink()
+        (other / 'RELEASE.json').unlink()
+    transaction.write_text(json.dumps(record))
+    before = {p.relative_to(plugins): p.read_bytes() for p in plugins.rglob('*') if p.is_file()}
+    result = _run_engine(plugins, 'uninstall', archive)
+    assert result.returncode != 0
+    expected = 'Invalid Deck deletion path' if authority in ('missing', 'other-path') else 'Unowned'
+    assert expected in result.stderr
+    after = {p.relative_to(plugins): p.read_bytes() for p in plugins.rglob('*') if p.is_file()}
+    assert after == before
+
+
+def test_deck_target_deletion_authority_is_revoked_before_backup_restoration(tmp_path):
+    archive, plugins, target, transaction = _interrupt_deck_deletion(tmp_path, 'target')
+    result = _run_engine(plugins, 'status', archive, '''
+import os
+_replace = os.replace
+def interrupted_replace(src, dst, *args, **kwargs):
+    result = _replace(src, dst, *args, **kwargs)
+    if os.path.basename(dst) == 'Continue':
+        os._exit(93)
+    return result
+os.replace = interrupted_replace
+''')
+    assert result.returncode == 93, result.stderr
+    pending = json.loads(transaction.read_text())
+    assert pending['phase'] == 'prepared'
+    assert 'deleting_path' not in pending
+    assert (target / 'old.txt').read_text() == 'old release'
+    result = _run_engine(plugins, 'status', archive)
+    assert result.returncode == 0, result.stderr
+    assert (target / 'old.txt').read_text() == 'old release'
+    assert not transaction.exists()
+
+
 def test_legacy_deck_backup_recovers_but_unowned_backup_is_preserved(tmp_path):
     archive = tmp_path / 'release.zip'
     _make_fake_deck_zip(archive)

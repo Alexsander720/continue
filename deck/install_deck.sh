@@ -337,30 +337,53 @@ def _recover(plugins_dir: Path, target: Path, transaction: Path):
         return
     record = json.loads(transaction.read_text(encoding='utf-8'))
     if (record.get('owner') != 'continue-deck' or record.get('target') != str(target)
-            or record.get('phase') not in ('prepared', 'healthy')
+            or record.get('phase') not in ('prepared', 'healthy', 'deleting_backup', 'deleting_target')
             or type(record.get('had_old')) is not bool
             or not re.fullmatch(r'\.Continue\.bak\.[0-9]+', record.get('backup', ''))
             or not re.fullmatch(r'\.continue_stage_[A-Za-z0-9_-]+', record.get('stage', ''))):
         raise ValueError('Invalid Deck replacement transaction; files preserved')
     backup = _check_safe_path(plugins_dir / record['backup'])
     stage = _check_safe_path(plugins_dir / record['stage'])
-    if backup.exists() and not _is_continue_install(backup):
+    phase = record['phase']
+    deleting = {'deleting_backup': backup, 'deleting_target': target}.get(phase)
+    if deleting is not None and record.get('deleting_path') != str(deleting):
+        raise ValueError('Invalid Deck deletion path; files preserved')
+    if backup.exists() and phase != 'deleting_backup' and not _is_continue_install(backup):
         raise ValueError('Unowned Deck backup; files preserved')
-    if target.exists() and not _is_continue_install(target):
+    if target.exists() and phase != 'deleting_target' and not _is_continue_install(target):
         raise ValueError('Unowned active Deck plugin; recovery files preserved')
-    if record['phase'] == 'healthy':
+
+    def delete_owned(path, deletion_phase, next_phase):
+        # Ownership was checked above, or this exact path was authorized before
+        # an interrupted rmtree removed its markers. Persist before unlinking.
+        record.update(phase=deletion_phase, deleting_path=str(path))
+        _journal(transaction, record)
+        if path.exists():
+            shutil.rmtree(path)
+        _sync_dir(plugins_dir)
+        # Revoke deletion authority durably BEFORE an old plugin can be renamed
+        # back onto the target, including when retrying after a complete rmtree.
+        record['phase'] = next_phase
+        record.pop('deleting_path')
+        _journal(transaction, record)
+
+    if phase in ('healthy', 'deleting_backup'):
         if not _is_continue_install(target):
             raise ValueError('Activated Deck plugin is missing; backup preserved')
-        if backup.exists():
-            shutil.rmtree(backup)
+        if backup.exists() or phase == 'deleting_backup':
+            delete_owned(backup, 'deleting_backup', 'healthy')
     else:
+        if phase == 'deleting_target':
+            if record['had_old'] and not backup.exists():
+                raise ValueError('Previous Deck plugin missing; transaction preserved')
+            delete_owned(target, 'deleting_target', 'prepared')
         if backup.exists():
             if target.exists():
-                shutil.rmtree(target)
+                delete_owned(target, 'deleting_target', 'prepared')
             os.replace(backup, target)
             _sync_dir(plugins_dir)
         elif not record['had_old'] and target.exists():
-            shutil.rmtree(target)
+            delete_owned(target, 'deleting_target', 'prepared')
         elif record['had_old'] and not target.exists():
             raise ValueError('Previous Deck plugin missing; transaction preserved')
         print('Recovered previous Deck installation state.')
