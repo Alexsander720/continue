@@ -266,11 +266,68 @@ def test_trophy_scan_counts_per_virtual_minute(tmp_path):
         print(f'running={running}: periodic scans/min={len(scans) - 1}; startup scans=1')
 
 
-@pytest.mark.parametrize('case', ['layout', 'proton'])
+@pytest.mark.parametrize('case', ['layout', 'proton', 'protonObserver', 'homeCache'])
 def test_night_game_switch_races(case):
     result = subprocess.run(['node', str(ROOT / 'tests/deck/reliability.cjs'), case],
                             cwd=ROOT, capture_output=True, text=True, encoding='utf-8', timeout=15)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_about_snapshot_reuse_external_change_and_executor(backend, monkeypatch):
+    import statistics
+    main, plugin, root = backend
+    del plugin._about_cache
+    del plugin._adult_game
+    path = root / 'about.json'
+    data = {f'{i}:en': {'short': 'x' * 4800, 'content_descriptors': {'ids': []}} for i in range(1, 2001)}
+    path.write_text(json.dumps(data), encoding='utf-8')
+    original = main._read_json
+    threads = []
+    def read(p):
+        threads.append(threading.get_ident())
+        return original(p)
+    monkeypatch.setattr(main, '_read_json', read)
+    async def exercise():
+        times = []
+        for _ in range(9):
+            start = time.perf_counter()
+            row = await plugin._get_about_raw(1)
+            assert not plugin._adult_game(1, {})
+            assert len(row['short']) == 4800
+            times.append((time.perf_counter() - start) * 1000)
+        print(f'ABOUT 2000: parses={len(threads)}, warm_adult_and_get_ms={statistics.median(times[1:]):.3f}')
+        assert len(threads) == 1
+        assert threads[0] != threading.get_ident()
+        snapshot = plugin._about_cache()
+        assert snapshot is plugin._about_cache()
+        with pytest.raises(TypeError):
+            snapshot['1:en'] = {}
+        with pytest.raises(TypeError):
+            snapshot['1:en']['content_descriptors']['ids'].append(3)
+        # Rewrites and writes through the plugin both invalidate the snapshot.
+        text = path.read_text(encoding='utf-8').replace('"ids": []', '"ids": [3]', 1)
+        path.write_text(text, encoding='utf-8')
+        assert await plugin._adult_game_async(1, {})
+        assert len(threads) == 2
+        # Same-size modification still invalidates by mtime alone.
+        st = path.stat()
+        path.write_text(text.replace('"ids": [3]', '"ids": [4]', 1), encoding='utf-8')
+        main.os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 10000000))
+        assert await plugin._adult_game_async(1, {})
+        assert len(threads) == 3
+        # A size change must invalidate even if a writer preserves mtime.
+        path.write_text(text + ' ', encoding='utf-8')
+        main.os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 10000000))
+        assert await plugin._adult_game_async(1, {})
+        assert len(threads) == 4
+        await asyncio.get_running_loop().run_in_executor(None, plugin._save_about, '1:en', {'is_adult': False, 'content_descriptors': {'ids': []}})
+        assert not await plugin._adult_game_async(1, {})
+        assert len(threads) == 5
+        path.write_text('{broken', encoding='utf-8')
+        await plugin._about_cache_async()
+        assert plugin._sfw_hidden(1, {'sfw_mode': True}) is False  # fixture override
+        assert main.Plugin._sfw_hidden(plugin, 1, {'sfw_mode': True}) is True
+    asyncio.run(exercise())
 
 
 @pytest.mark.parametrize('status', [404, 500])

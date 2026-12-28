@@ -17,6 +17,75 @@ ROOT = Path(__file__).resolve().parents[1]
 PY_MODULES = ROOT / "plugin" / "py_modules"
 
 
+def test_localconfig_large_library_single_parse_and_fingerprint(tmp_path, monkeypatch):
+    import statistics
+    _setup_sys_path()
+    import steam_local_facts as slf
+    uid = tmp_path / '123'
+    folder = uid / 'config'
+    folder.mkdir(parents=True)
+    path = folder / 'localconfig.vdf'
+    text = '"UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "Apps" { ' + ''.join(
+        f'"{i}" {{ "LastPlayed" "{i + 100}" "Playtime" "{i}" "Settings" "' + 'x' * 2520 + '" }'
+        for i in range(1, 2001)) + '} } } } }'
+    path.write_text(text, encoding='utf-8')
+    original = Path.read_text
+    def read(p, *a, **kw):
+        if p == path:
+            reads(p)
+        return original(p, *a, **kw)
+    reads = mock.Mock()
+    monkeypatch.setattr(Path, 'read_text', read)
+    with mock.patch.object(slf, '_parse', wraps=slf._parse) as parse:
+        times = []
+        for aid in (1, 2, 3) * 3:
+            start = time.perf_counter()
+            assert slf._parse_localconfig_app(uid, tmp_path, str(aid)) == (aid + 100, aid)
+            times.append((time.perf_counter() - start) * 1000)
+        print(f'VDF 2000: reads={reads.call_count}, cold_ms={times[0]:.3f}, warm_median_ms={statistics.median(times[1:]):.3f}')
+        assert reads.call_count == parse.call_count == 1
+        st = path.stat()
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 10000000))
+        assert slf._parse_localconfig_app(uid, tmp_path, '1') == (101, 1)
+        assert parse.call_count == 2
+        path.write_text(text.replace('"Playtime" "1"', '"Playtime" "999"', 1), encoding='utf-8')
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 10000000))
+        assert slf._parse_localconfig_app(uid, tmp_path, '1') == (101, 999)
+        assert parse.call_count == 3
+
+
+def test_localconfig_concurrent_load_and_lru(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    _setup_sys_path()
+    import steam_local_facts as slf
+    monkeypatch.setattr(slf, '_LOCALCONFIG_CACHE', slf.OrderedDict())
+    def account(n):
+        uid = tmp_path / str(n)
+        (uid / 'config').mkdir(parents=True)
+        (uid / 'config/localconfig.vdf').write_text('"UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "Apps" { "1" { "Playtime" "7" } } } } } }')
+        return uid
+    uid = account(1)
+    with mock.patch.object(slf, '_parse', wraps=slf._parse) as parse:
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            values = list(pool.map(lambda _: slf._parse_localconfig_app(uid, tmp_path, '1'), range(24)))
+        assert values == [(None, 7)] * 24
+        assert parse.call_count == 1
+    for n in range(2, 11):
+        slf._parse_localconfig_app(account(n), tmp_path, '1')
+    assert len(slf._LOCALCONFIG_CACHE) == 8
+    assert all(key[0] != os.path.normcase(str((uid / 'config/localconfig.vdf').resolve())) for key in slf._LOCALCONFIG_CACHE)
+    assert all(isinstance(value, tuple) for index in slf._LOCALCONFIG_CACHE.values() for value in index.values())
+    # Access promotes a retained identity, and path safety still runs on hits.
+    third = tmp_path / '3'
+    slf._parse_localconfig_app(third, tmp_path, '1')
+    slf._parse_localconfig_app(account(11), tmp_path, '1')
+    paths = {key[0] for key in slf._LOCALCONFIG_CACHE}
+    assert os.path.normcase(str((third / 'config/localconfig.vdf').resolve())) in paths
+    assert os.path.normcase(str((tmp_path / '4/config/localconfig.vdf').resolve())) not in paths
+    monkeypatch.setattr(slf, '_ancestor_has_symlink', lambda *a: True)
+    assert slf._parse_localconfig_app(third, tmp_path, '1') == (None, None)
+
+
 def _load_module(name, path):
     spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)

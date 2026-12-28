@@ -27,7 +27,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections import deque
+from collections import OrderedDict, deque
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -38,6 +38,7 @@ from non_steam_resolver import _is_unsafe_path
 _MAX_PENDING_TOASTS = 32
 _TOAST_TTL_SEC = 60.0
 _MAX_WATCHED_DIRS = 128
+_MAX_INACTIVE_PATHS = 64
 
 _HEADER_I18N = {
     "en": "Trophy Unlocked",
@@ -765,6 +766,8 @@ class TrophyWatcher:
         seen_files = self._scan_files()
         seen_ids: dict[str, set[str]] = {}
         seeded: set[str] = set()
+        inactive = OrderedDict()
+        history_pruned = False
         for k, info in seen_files.items():
             # Do not seed an empty (0 B) pack_log at startup: a writer holding O_TRUNC
             # mid-rewrite must seed its baseline on the first non-empty write instead of
@@ -790,19 +793,41 @@ class TrophyWatcher:
             if stop.is_set():
                 break
             next_seen_files = dict(now_files)
+            returning_paths = now_files.keys() & inactive.keys()
+            for returning in returning_paths:
+                inactive.pop(returning)
+            for missing in seen_ids.keys() - now_files.keys():
+                if missing not in inactive:
+                    inactive[missing] = None
+            while len(inactive) > _MAX_INACTIVE_PATHS:
+                stale, _ = inactive.popitem(last=False)
+                seen_ids.pop(stale, None)
+                seeded.discard(stale)
+                history_pruned = True
             changed_names: list[str] = []
             for path_str, (kind, sz, mt, root) in now_files.items():
+                returning = path_str in returning_paths
                 prev = seen_files.get(path_str)
-                if prev is not None and path_str not in seeded:
+                # Once history was evicted, an unknown non-empty path could be an
+                # old log returning. Seed it conservatively rather than replaying
+                # its entire history. Retained paths still report genuine deltas.
+                reseed = prev is None and path_str not in seen_ids and history_pruned
+                if (prev is not None and path_str not in seeded) or reseed:
                     if kind == "pack_log" and sz == 0:
-                        next_seen_files[path_str] = prev
+                        if prev is not None:
+                            next_seen_files[path_str] = prev
+                        else:
+                            next_seen_files.pop(path_str, None)
                         continue
                     base = self._read_unlocked_ids(path_str, kind, had_seen=(kind == "pack_log"))
                     if base is not None:
                         seen_ids[path_str] = base
                         seeded.add(path_str)
                     else:
-                        next_seen_files[path_str] = prev
+                        if prev is not None:
+                            next_seen_files[path_str] = prev
+                        else:
+                            next_seen_files.pop(path_str, None)
                     continue
                 if prev is None and sz == 0:
                     # Brand-new file created empty (e.g. O_CREAT|O_TRUNC) after startup:
@@ -834,7 +859,7 @@ class TrophyWatcher:
                         # Cap burst per tick to avoid flooding on bulk import
                         for idx, ev in enumerate(visible_events[:5]):
                             self._enqueue_toast(ev, play_audio=(idx == 0), show_win=(idx == 0))
-                elif kind == "extra" and (is_new_file or (prev is not None and sz > prev[1])):
+                elif kind == "extra" and not returning and (is_new_file or (prev is not None and sz > prev[1])):
                     extra_ev = {"id": "unlock", "name": _HEADER_I18N.get(_active_lang(), "Trophy Unlocked"), "desc": "", "grade": "achievement", "source": "extra"}
                     if not self._is_event_sfw_hidden(extra_ev):
                         changed_names.append(Path(path_str).name)

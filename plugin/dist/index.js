@@ -2060,8 +2060,8 @@ function patchLibraryPdb() {
   const PAIR = 'svg[viewBox="0 0 20 20"]:first-child + svg[viewBox="0 0 20 20"]:last-child';
   const mb = DFL.findClassModule(x => x.LibraryItemBox) || {};
   const info = m ? String(m.SteamDeckCompatInfo).split(" ")[0] : null, box = mb.LibraryItemBox ? String(mb.LibraryItemBox).split(" ")[0] : null;
-  let obs = null, doc = null, w = null, raf = 0, langReady = false;
-  languageReady.then(() => { langReady = true; scan(); });
+  let obs = null, doc = null, w = null, raf = 0, langReady = false, alive = true;
+  languageReady.then(() => { langReady = true; if (alive) scan(); });
   const appidOf = el => {  // the appid of a tile comes from the React props, going up the tree
     const tile = (box && el.closest("." + box)) || el;  // the home screen has a tile of its own: start from the mark itself
     const k = Object.keys(tile).find(x => x.startsWith("__reactFiber"));
@@ -2075,7 +2075,7 @@ function patchLibraryPdb() {
   };
   const scan = () => {
     raf = 0;
-    if (!doc || !langReady) return;
+    if (!alive || !doc || !langReady || doc.hidden || (typeof uiBusy === "function" && uiBusy(doc))) return;
     if (!pdbPrefs.pdb_tiles) { doc.querySelectorAll(".gh-pdb-tile").forEach(e => e.remove()); return; }
     // a virtual list may show another game in the same tile
     doc.querySelectorAll(".gh-pdb-tile").forEach(e => { if (e.parentElement && Number(e.dataset.app) !== appidOf(e.parentElement)) e.remove(); });
@@ -2090,7 +2090,7 @@ function patchLibraryPdb() {
       el.insertBefore(span, el.firstChild);
       pdbGet(appid).then(v => {
         const t = pdbKey(v);
-        if (!t || t === "none") { span.remove(); return; }
+        if (!alive || !t || t === "none") { span.style.display = "none"; return; }
         span.innerHTML = pdbSvg(t, 19);
         span.title = "ProtonDB: " + PDB[t].ru;
       });
@@ -2100,13 +2100,18 @@ function patchLibraryPdb() {
     w = window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow;
     if (!w?.document?.body) return false;
     doc = w.document;
-    obs = new w.MutationObserver(() => { if (!raf) raf = w.requestAnimationFrame(scan); });
+    const own = n => n?.classList?.contains("gh-pdb-tile") || n?.parentElement?.closest?.(".gh-pdb-tile");
+    obs = new w.MutationObserver(records => {
+      if (!alive || doc.hidden || (typeof uiBusy === "function" && uiBusy(doc))) return;
+      if (records.length && records.every(r => own(r.target) || ([...r.addedNodes, ...r.removedNodes].length && [...r.addedNodes, ...r.removedNodes].every(own)))) return;
+      if (!raf) raf = w.requestAnimationFrame(scan);
+    });
     obs.observe(doc.body, { childList: true, subtree: true });
     if (langReady) scan();
     return true;
   };
   const t = setInterval(() => { if (start()) clearInterval(t); }, 1000);
-  return () => { clearInterval(t); obs?.disconnect(); doc?.querySelectorAll(".gh-pdb-tile").forEach(e => e.remove()); };
+  return () => { alive = false; clearInterval(t); obs?.disconnect(); if (raf) w?.cancelAnimationFrame(raf); raf = 0; doc?.querySelectorAll(".gh-pdb-tile").forEach(e => e.remove()); };
 }
 
 function HubAppButtons() {
@@ -3854,9 +3859,15 @@ let unpatchMediaResume = null;
 // Steam draws a full-screen library_hero.jpg under the carousel. Right after that picture, in the same parent, goes our layer: the video of the
 // game, its logo and a short description. It follows the Live background setting and the choice made for the game, and stops while a game runs.
 const homeLiveCache = new Map();   // appid -> {card, about, t}
+function pruneHomeLiveCache() {
+  const now = Date.now();
+  for (const [id, value] of homeLiveCache) if (now - value.t >= 120000) homeLiveCache.delete(id);
+  while (homeLiveCache.size > 64) homeLiveCache.delete(homeLiveCache.keys().next().value);
+}
 async function homeLiveInfo(appid, name, alive = () => true) {
+  pruneHomeLiveCache();
   const c = homeLiveCache.get(appid);
-  if (c && Date.now() - c.t < 120000 && !sfwSuppressed(appid, c.card, pluginSettings)) return c;
+  if (c && !sfwSuppressed(appid, c.card, pluginSettings)) { homeLiveCache.delete(appid); homeLiveCache.set(appid, c); return c; }
   let card = await localizedCall("get_card", Number(appid), name).catch(() => null);
   let about = null;
   if (alive() && !sfwSuppressed(appid, card, pluginSettings)) {
@@ -3868,7 +3879,7 @@ async function homeLiveInfo(appid, name, alive = () => true) {
     if (alive() && made?.ok && (!made.cached || made.theme)) card = await localizedCall("get_card", Number(appid), name).catch(() => card);
   }
   const v = { card, about, t: Date.now() };
-  if (alive()) homeLiveCache.set(appid, v);
+  if (alive()) { homeLiveCache.delete(appid); homeLiveCache.set(appid, v); pruneHomeLiveCache(); }
   return v;
 }
 

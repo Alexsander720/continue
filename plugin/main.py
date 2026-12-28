@@ -65,6 +65,26 @@ _cache_io_lock = threading.RLock()
 _settings_io_lock = threading.RLock()
 
 
+def _immutable(value):
+    if isinstance(value, dict):
+        return _FrozenDict((k, _immutable(v)) for k, v in value.items())
+    if isinstance(value, list):
+        return _FrozenList(_immutable(v) for v in value)
+    return value
+
+
+def _read_only(*args, **kwargs):
+    raise TypeError("immutable about snapshot")
+
+
+class _FrozenDict(dict):
+    __setitem__ = __delitem__ = clear = pop = popitem = setdefault = update = __ior__ = _read_only
+
+
+class _FrozenList(list):
+    __setitem__ = __delitem__ = append = clear = extend = insert = pop = remove = reverse = sort = __iadd__ = __imul__ = _read_only
+
+
 def _read_json(path):
     last_err = None
     for attempt in range(5):
@@ -487,7 +507,7 @@ class Plugin:
             if read_err is not None:
                 decky.logger.warning("game background settings read error: %s", type(read_err).__name__)
                 return None
-            if self._sfw_hidden(appid, s):
+            if await self._sfw_hidden_async(appid, s):
                 return None
             m = dict(s.get("game_bg") or {})
             if mode == "auto":
@@ -513,7 +533,7 @@ class Plugin:
             if read_err is not None:
                 decky.logger.warning("game source settings read error: %s", type(read_err).__name__)
                 return None
-            if self._sfw_hidden(appid, settings):
+            if await self._sfw_hidden_async(appid, settings):
                 return None
             selected = dict(settings.get("game_source") or {})
             if source == settings.get("bg_source", "steam"):
@@ -533,10 +553,40 @@ class Plugin:
         return os.path.join(DATA, "about.json")
 
     def _about_cache(self):
-        try:
-            return _read_json(self._about_path())
-        except Exception:
-            return {}
+        with _cache_io_lock:
+            try:
+                path = self._about_path()
+                st = os.stat(path)
+                key = (os.path.realpath(path), st.st_mtime_ns, st.st_size)
+                cached = getattr(self, "_about_snapshot", None)
+                if cached is not None and cached[0] == key:
+                    return cached[1]
+                snapshot = _immutable(_read_json(path))
+                after = os.stat(path)
+                if (after.st_mtime_ns, after.st_size) != key[1:]:
+                    raise OSError("about changed during read")
+                by_app = {}
+                for row_key, row in snapshot.items():
+                    by_app.setdefault(row_key.split(":", 1)[0], []).append(row)
+                self._about_snapshot = (key, snapshot, {aid: tuple(rows) for aid, rows in by_app.items()})
+                return snapshot
+            except Exception:
+                self._about_snapshot = None
+                return _FrozenDict()
+
+    async def _about_cache_async(self):
+        # Both cold reads and permission-retry sleeps stay off the event loop.
+        return await asyncio.get_running_loop().run_in_executor(None, self._about_cache)
+
+    async def _adult_game_async(self, appid, settings):
+        return await asyncio.get_running_loop().run_in_executor(None, self._adult_game, appid, settings)
+
+    def _save_about(self, key, row):
+        with _cache_io_lock:
+            cache = dict(self._about_cache())
+            cache[key] = row
+            _atomic_json(self._about_path(), cache)
+            self._about_snapshot = None
 
     def _adult_game(self, appid, settings, cache=None):
         if getattr(self, "_sfw_unverified_fail_closed", False):
@@ -545,6 +595,9 @@ class Plugin:
             return True
         cache = self._about_cache() if cache is None else cache
         # Classifications are language-independent; consult every cached locale.
+        snapshot = getattr(self, "_about_snapshot", None)
+        if snapshot is not None and snapshot[1] is cache:
+            return any(is_adult_game(appid, row, settings) for row in snapshot[2].get(str(appid), ()))
         return any(is_adult_game(appid, row, settings) for key, row in cache.items()
                    if key == str(appid) or key.startswith(str(appid) + ":"))
 
@@ -555,18 +608,21 @@ class Plugin:
             return True
         return is_sfw_hidden_cached(appid, self._about_cache(), settings, require_verified=True)
 
+    async def _sfw_hidden_async(self, appid, settings):
+        return await asyncio.get_running_loop().run_in_executor(None, self._sfw_hidden, appid, settings)
+
     def _has_verified_about_sfw(self, appid):
         return has_verified_sfw_metadata(appid, self._about_cache())
 
     async def _sfw_hidden_verified(self, appid, settings):
         if not isinstance(settings, dict) or settings.get("sfw_mode") is not True:
             return False
-        if self._adult_game(appid, settings):
+        if await self._adult_game_async(appid, settings):
             return True
         aid = _appid(appid)
         if aid is None or aid >= 0x80000000:
             return False
-        if self._has_verified_about_sfw(aid):
+        if has_verified_sfw_metadata(aid, await self._about_cache_async()):
             return False
         raw_about = await self._get_about_raw(aid)
         if not isinstance(raw_about, dict):
@@ -727,7 +783,7 @@ class Plugin:
         if parsed_appid is None:
             return None
         settings = await self.get_settings()
-        if settings.get("sfw_mode") is True and self._adult_game(parsed_appid, settings):
+        if settings.get("sfw_mode") is True and await self._adult_game_async(parsed_appid, settings):
             return None
         r = await self._get_about_raw(parsed_appid)
         if settings.get("sfw_mode") is True:
@@ -763,7 +819,7 @@ class Plugin:
         if int(appid) >= 0x80000000:
             return None
         language = ui_i18n.lang()
-        cache = self._about_cache()
+        cache = await self._about_cache_async()
         # Keep the legacy key for Russian so the owner's populated offline
         # cache remains byte-for-byte usable.  New languages have separate
         # entries because about.json used to contain Russian only.
@@ -780,10 +836,7 @@ class Plugin:
             return None if not got or got.get("none") else got
         got["ts"] = time.time()
         try:
-            with _cache_io_lock:
-                cache = self._about_cache()  # merge after the executor yields
-                cache[cache_key] = got
-                _atomic_json(self._about_path(), cache)
+            await asyncio.get_running_loop().run_in_executor(None, self._save_about, cache_key, got)
         except OSError:
             pass
         return None if got.get("none") else got
@@ -840,13 +893,13 @@ class Plugin:
             if (isinstance(tid, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", tid)
                     and glob.glob(f"{self._theme_music_dir()}/{glob.escape(tid)}.*")):
                 out[appid] = tid
-        return self._filter_sfw_music(out, await self.get_settings())
+        return await asyncio.get_running_loop().run_in_executor(None, self._filter_sfw_music, out, await self.get_settings())
 
     async def get_music_files(self):
         """appid -> theme file in data/SDH-GameThemeMusic/music (the home screen plays it without Game Theme Music)."""
         if self._is_standalone():
             files = await asyncio.get_running_loop().run_in_executor(None, self._media().music_files)
-            return self._filter_sfw_music(files, await self.get_settings())
+            return await asyncio.get_running_loop().run_in_executor(None, self._filter_sfw_music, files, await self.get_settings())
         out = {}
         for appid, tid in (await self.get_music_map()).items():
             f = sorted(glob.glob(f"{self._theme_music_dir()}/{glob.escape(tid)}.*"))
@@ -1047,9 +1100,10 @@ class Plugin:
             raise ValueError("Invalid appid")
         appid = aid
         settings = await self.get_settings()
-        adult = self._adult_game(appid, settings)
+        about_snapshot = await self._about_cache_async()
+        adult = self._adult_game(appid, settings, about_snapshot)
         _sfw_fn = getattr(self, "_sfw_hidden", None)
-        if _sfw_fn(appid, settings) if callable(_sfw_fn) else (settings.get("sfw_mode") is True and adult):
+        if await asyncio.get_running_loop().run_in_executor(None, _sfw_fn, appid, settings) if callable(_sfw_fn) else (settings.get("sfw_mode") is True and adult):
             return {"appid": appid, "name": name, "block": None, "facts": [], "media": {},
                     "sfw_hidden": True, "adult_game": bool(adult),
                     "sfw_pending": not adult, "bg_mode": "steam",
@@ -1118,7 +1172,7 @@ class Plugin:
             if not vis:
                 _about_row = None
                 try:
-                    _ac = self._about_cache()
+                    _ac = about_snapshot
                     _lang_k = ui_i18n.lang()
                     _s_aid = str(appid)
                     _about_row = (
@@ -1254,7 +1308,7 @@ class Plugin:
                 pass
         # A slow save/media/screenshot read can outlive a settings toggle.
         current = await self.get_settings()
-        if current.get('sfw_mode') is True and self._adult_game(appid, current):
+        if current.get('sfw_mode') is True and await self._adult_game_async(appid, current):
             return {"appid": appid, "name": name, "block": None, "facts": [], "media": {},
                     "sfw_hidden": True, "adult_game": True, "bg_mode": "steam",
                     "standalone": self._is_standalone()}
@@ -1351,7 +1405,7 @@ class Plugin:
         aid = card_layout.validate_appid(appid)
         settings = await self.get_settings()
         _sfw_fn = getattr(self, "_sfw_hidden", None)
-        if _sfw_fn(int(aid), settings) if callable(_sfw_fn) else (settings.get("sfw_mode") is True and self._adult_game(int(aid), settings)):
+        if await asyncio.get_running_loop().run_in_executor(None, _sfw_fn, int(aid), settings) if callable(_sfw_fn) else (settings.get("sfw_mode") is True and await self._adult_game_async(int(aid), settings)):
             return card_layout.default_layout()
         return card_layout.get_game_layout(DATA, aid)
 
@@ -1359,7 +1413,7 @@ class Plugin:
         aid = card_layout.validate_appid(appid)
         settings = await self.get_settings()
         _sfw_fn = getattr(self, "_sfw_hidden", None)
-        if _sfw_fn(int(aid), settings) if callable(_sfw_fn) else (settings.get("sfw_mode") is True and self._adult_game(int(aid), settings)):
+        if await asyncio.get_running_loop().run_in_executor(None, _sfw_fn, int(aid), settings) if callable(_sfw_fn) else (settings.get("sfw_mode") is True and await self._adult_game_async(int(aid), settings)):
             return card_layout.default_layout()
         return card_layout.set_game_layout(DATA, aid, layout)
 
@@ -1367,7 +1421,7 @@ class Plugin:
         aid = card_layout.validate_appid(appid)
         settings = await self.get_settings()
         _sfw_fn = getattr(self, "_sfw_hidden", None)
-        if _sfw_fn(int(aid), settings) if callable(_sfw_fn) else (settings.get("sfw_mode") is True and self._adult_game(int(aid), settings)):
+        if await asyncio.get_running_loop().run_in_executor(None, _sfw_fn, int(aid), settings) if callable(_sfw_fn) else (settings.get("sfw_mode") is True and await self._adult_game_async(int(aid), settings)):
             return card_layout.default_layout()
         return card_layout.reset_game_layout(DATA, aid)
 
@@ -1470,7 +1524,7 @@ class Plugin:
         aid = _appid(appid)
         if aid is None:
             return {"ok": False, "error": "invalid_appid"}
-        if self._sfw_hidden(aid, await self.get_settings()):
+        if await self._sfw_hidden_async(aid, await self.get_settings()):
             return {"ok": False, "error": "sfw_hidden"}
         try:
             return await asyncio.get_running_loop().run_in_executor(None, scene_packs.import_from_downloads, DATA, aid)
@@ -1553,7 +1607,7 @@ class Plugin:
             return {"ok": False, "error": "invalid_appid"}
         try:
             settings = await self.get_settings()
-            if self._sfw_hidden(aid, settings):
+            if await self._sfw_hidden_async(aid, settings):
                 return {"ok": False, "error": "sfw_hidden"}
             import local_trophies
             import non_steam_resolver
@@ -1598,6 +1652,7 @@ class Plugin:
             raw = tw.pop_toasts()
             if settings.get("sfw_mode") is not True:
                 return raw
+            about_snapshot = await self._about_cache_async()
             out = []
             for ev in raw:
                 if not isinstance(ev, dict):
@@ -1615,7 +1670,7 @@ class Plugin:
                     eaid = _appid(extra)
                     if eaid is not None and eaid not in cand_aids:
                         cand_aids.append(eaid)
-                if any(self._adult_game(x, settings) for x in cand_aids):
+                if any(self._adult_game(x, settings, about_snapshot) for x in cand_aids):
                     continue
                 check_ev = getattr(tw, "_is_event_sfw_hidden", None)
                 if callable(check_ev) and check_ev(ev):
@@ -1672,7 +1727,7 @@ class Plugin:
         if aid is None:
             return {"ok": False, "error": "invalid_appid"}
         settings = await self.get_settings()
-        if self._sfw_hidden(aid, settings):
+        if await self._sfw_hidden_async(aid, settings):
             return {"ok": True, "appid": aid, "resolved": None, "link": {}, "sfw_suppressed": True}
         try:
             import non_steam_resolver
@@ -1698,7 +1753,7 @@ class Plugin:
         if aid is None:
             return {"ok": False, "error": "invalid_appid"}
         settings = await self.get_settings()
-        if self._sfw_hidden(aid, settings):
+        if await self._sfw_hidden_async(aid, settings):
             return {"ok": False, "error": "sfw_hidden"}
         if link is not None and not isinstance(link, dict):
             return {"ok": False, "error": "invalid_link"}
@@ -1744,7 +1799,7 @@ class Plugin:
             return None
         try:
             settings = await self.get_settings()
-            if self._sfw_hidden(appid, settings):
+            if await self._sfw_hidden_async(appid, settings):
                 return None
             notes = getattr(self, "_resume_notes", None) or ResumeNotes(os.path.join(DATA, "resume_notes.json"))
             return notes.get(str(appid))
@@ -1757,7 +1812,7 @@ class Plugin:
             return {"note": "", "controls": "", "updated_at": None}
         try:
             settings = await self.get_settings()
-            if self._sfw_hidden(appid, settings):
+            if await self._sfw_hidden_async(appid, settings):
                 return {"note": "", "controls": "", "updated_at": None}
             notes = getattr(self, "_resume_notes", None) or ResumeNotes(os.path.join(DATA, "resume_notes.json"))
             return notes.get_entry(str(appid))
@@ -1770,7 +1825,7 @@ class Plugin:
             return {"error": "invalid_appid"} if controls is not None else None
         try:
             settings = await self.get_settings()
-            if self._sfw_hidden(appid, settings):
+            if await self._sfw_hidden_async(appid, settings):
                 return {"error": "sfw_hidden"} if controls is not None else None
         except Exception as e:
             decky.logger.warning("resume_notes sfw check %s: %s", appid, e)
@@ -1799,7 +1854,7 @@ class Plugin:
         if appid is None:
             return {}
         settings = await self.get_settings()
-        if self._sfw_hidden(appid, settings) or settings.get('universal_steam_facts') is False:
+        if await self._sfw_hidden_async(appid, settings) or settings.get('universal_steam_facts') is False:
             return {}
         try:
             ud_dirs = self._shortcut_userdata_dirs()
@@ -1840,7 +1895,7 @@ class Plugin:
                 if facts.get("screenshot_source"):
                     result["screenshot_source"] = facts["screenshot_source"]
             settings = await self.get_settings()
-            if self._sfw_hidden(appid, settings) or settings.get('universal_steam_facts') is False:
+            if await self._sfw_hidden_async(appid, settings) or settings.get('universal_steam_facts') is False:
                 return {}
             return result
         except Exception as e:
@@ -1852,7 +1907,7 @@ class Plugin:
         if appid is None:
             return {"ok": False, "error": "invalid_appid"}
         settings = await self.get_settings()
-        if self._sfw_hidden(appid, settings):
+        if await self._sfw_hidden_async(appid, settings):
             return {"ok": False, "error": "sfw_mode"}
         if not settings.get("universal_screenshot", True):
             return {"ok": False, "error": "disabled"}
@@ -1862,7 +1917,7 @@ class Plugin:
                 None, lambda: steam_local_facts.read_latest_screenshot_preview(appid, extra_userdata=ud_dirs,
                     ffmpeg=getattr(self._media(), 'tool', lambda _: None)('ffmpeg') if self._is_standalone() else None))
             settings = await self.get_settings()
-            if self._sfw_hidden(appid, settings):
+            if await self._sfw_hidden_async(appid, settings):
                 return {"ok": False, "error": "sfw_mode"}
             if settings.get('universal_screenshot') is False:
                 return {"ok": False, "error": "disabled"}

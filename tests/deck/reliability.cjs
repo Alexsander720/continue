@@ -93,4 +93,68 @@ async function timers() {
   const cleanup=suffix.slice(suffix.indexOf('    __ghPending.forEach('),suffix.indexOf('\n',suffix.indexOf('    __ghPending.forEach(')));
   vm.runInContext(cleanup,ctx);await Promise.all(outstanding);assert.equal(timers.size,0);assert.equal(ctx.__ghPending.size,0);
 }
-({layout,proton,media,timers}[process.argv[2]])().catch(e=>{console.error(e);process.exitCode=1;});
+async function protonObserver() {
+  for (const tier of [null, 'gold']) {
+    const frames=new Map(), records=[];let serial=0, observer=null, interval, inserted=0, removed=0, calls=0, busy=false;
+    class Element {
+      constructor(cls='') { this.className=cls;this.dataset={};this.style={};this.children=[];this.parentElement=null; }
+      get classList(){return {contains:name=>this.className===name};}
+      closest(selector){return this.className===selector.slice(1)?this:this.parentElement?.closest(selector);}
+      querySelector(){return this.children.find(e=>e.className==='gh-pdb-tile');}
+      insertBefore(child){this.children.push(child);child.parentElement=this;inserted++;records.push({target:this,addedNodes:[child],removedNodes:[]});}
+      remove(){const p=this.parentElement;if(!p)return;p.children=p.children.filter(c=>c!==this);this.parentElement=null;removed++;records.push({target:p,addedNodes:[],removedNodes:[this]});}
+      set innerHTML(value){this.html=value;records.push({target:this,addedNodes:[{}],removedNodes:[]});}
+    }
+    const badges=Array.from({length:40},(_,i)=>{const el=new Element('badge');el.__reactFiberFixture={memoizedProps:{appid:i+1}};return el;});
+    const doc={body:{},hidden:false,createElement:()=>new Element(),querySelectorAll:sel=>sel==='.gh-pdb-tile'?badges.flatMap(b=>b.children):badges};
+    const w={document:doc,MutationObserver:class {constructor(fn){observer=fn;}observe(){}disconnect(){observer=null;}},
+      requestAnimationFrame:fn=>{frames.set(++serial,fn);return serial;},cancelAnimationFrame:id=>frames.delete(id)};
+    const ctx=vm.createContext({window:{SteamUIStore:{WindowStore:{GamepadUIMainWindowInstance:{BrowserWindow:w}}}},
+      navigator:{userAgent:'Linux'},t:x=>x,pluginSettings:{},sfwSuppressed:()=>false,uiBusy:()=>busy,
+      languageReady:Promise.resolve(),DFL:{findClassModule:fn=>{const m={SteamDeckCompatInfo:'badge',SteamDeckCompatLogo:'logo'};return fn(m)?m:null;}},
+      call:async()=>{calls++;return {tier};},setInterval:fn=>{interval=fn;return 1;},clearInterval:()=>{},});
+    vm.runInContext(deck.slice(deck.indexOf('const IS_LINUX ='),deck.indexOf('\nfunction pdbSvg('))+'\n'+
+      'function pdbSvg(){return "fixture";}\n'+part(deck,'patchLibraryPdb','HubAppButtons'),ctx);
+    const stop=ctx.patchLibraryPdb();interval();await tick();
+    let count=0;
+    while ((records.length||frames.size)&&count<3) {
+      if(records.length){const batch=records.splice(0);observer?.(batch);}
+      if(frames.size){count++;const batch=[...frames.values()];frames.clear();batch.forEach(fn=>fn());await tick();}
+    }
+    assert.ok(count<=2);assert.equal(frames.size,0);assert.equal(inserted,40);assert.equal(removed,0);assert.equal(calls,40);
+    if(tier===null)assert.ok(badges.every(b=>b.children[0].style.display==='none'));
+    // No further DOM churn for thousands of idle virtual frames.
+    for(let i=0;i<3600;i++)assert.equal(frames.size,0);
+    console.log(`PROTON ${tier}: frames=${count}, insertions=${inserted}, removals=${removed}, pending=${frames.size}, RPC=${calls}`);
+    doc.hidden=true;observer([{target:doc.body,addedNodes:[{}],removedNodes:[]}]);assert.equal(frames.size,0);
+    doc.hidden=false;busy=true;observer([{target:doc.body,addedNodes:[{}],removedNodes:[]}]);assert.equal(frames.size,0);
+    busy=false;
+    // Recycled virtual tile must invalidate its hidden marker and query the new appid.
+    badges[0].__reactFiberFixture.memoizedProps.appid=1000;
+    observer([{target:doc.body,addedNodes:[{}],removedNodes:[]}]);
+    const pending=[...frames.values()];frames.clear();pending.forEach(fn=>fn());await tick();
+    assert.equal(Number(badges[0].children[0].dataset.app),1000);assert.equal(calls,41);
+    records.length=0;
+    observer([{target:doc.body,addedNodes:[{}],removedNodes:[]}]);assert.equal(frames.size,1);
+    stop();assert.equal(frames.size,0);assert.equal(observer,null);
+  }
+}
+async function homeCache() {
+  let now=0,calls=0;
+  const ctx=vm.createContext({Date:{now:()=>now},pluginSettings:{},sfwSuppressed:()=>false,sfwRememberMetadata:()=>{},uiBusy:()=>false,
+    localizedCall:async method=>{calls++;return method==='get_card'?{standalone:false}:{};}});
+  vm.runInContext(deck.slice(deck.indexOf('const homeLiveCache ='),deck.indexOf('\nfunction patchHomeLive('))+';this.cache=homeLiveCache;',ctx);
+  for(let id=1;id<=64;id++)await ctx.homeLiveInfo(id,'fixture');
+  await ctx.homeLiveInfo(1,'fixture');await ctx.homeLiveInfo(65,'fixture');
+  assert.equal(ctx.cache.size,64);assert.ok(ctx.cache.has(1));assert.ok(!ctx.cache.has(2));
+  const before=calls;await ctx.homeLiveInfo(1,'fixture');assert.equal(calls,before);
+  now=120000;await ctx.homeLiveInfo(66,'fixture');assert.equal(ctx.cache.size,1);
+  let max=0;
+  for(let day=0;day<180;day++) {
+    now+=86400000;
+    for(let id=1;id<=2000;id++){await ctx.homeLiveInfo(id,'fixture');max=Math.max(max,ctx.cache.size);assert.ok(ctx.cache.size<=64);}
+  }
+  now+=365*86400000;await ctx.homeLiveInfo(2001,'fixture');assert.equal(ctx.cache.size,1);
+  console.log(`HOME 180 days x 2000 games: max=${max}, after_expiry=${ctx.cache.size}`);
+}
+({layout,proton,media,timers,protonObserver,homeCache}[process.argv[2]])().catch(e=>{console.error(e);process.exitCode=1;});

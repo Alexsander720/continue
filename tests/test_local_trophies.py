@@ -28,6 +28,46 @@ _MINI_PNG = (
 )
 
 
+def test_watcher_deleted_history_bounded_and_evicted_return_reseeded(tmp_path, monkeypatch):
+    import trophy_watcher as mod
+    watcher = mod.TrophyWatcher(tmp_path, sound_enabled=False, toast_enabled=False)
+    stop = threading.Event()
+    info = lambda n, mt=1: {str(tmp_path / f'{n}.log'): ('pack_log', 250, mt, str(tmp_path))}
+    # The last scans return an evicted log, then fail transiently, then add one unlock.
+    scans = [info(n) for n in range(2001)] + [info(0), info(0, 2), info(0, 3), info(0, 4)]
+    at = [0]
+    retained = []
+    def scan():
+        i = at[0]
+        at[0] += 1
+        if i >= len(scans):
+            stop.set()
+            return {}
+        return scans[i]
+    baseline = {str(i) for i in range(250)}
+    def read(*a, **kw):
+        if at[0] == 2003:
+            return None
+        return baseline | ({'new'} if at[0] >= 2004 else set())
+    class Wake:
+        def wait(self, delay):
+            frame = sys._getframe(1).f_locals
+            retained.append((len(frame['seen_ids']), len(frame['seeded']), sum(map(len, frame['seen_ids'].values()))))
+        def clear(self):
+            pass
+    watcher._wake = Wake()
+    monkeypatch.setattr(watcher, '_scan_files', scan)
+    monkeypatch.setattr(watcher, '_read_unlocked_ids', read)
+    resolved = []
+    monkeypatch.setattr(watcher, '_resolve_new_events', lambda p, k, r, delta: resolved.append((p, delta)) or [])
+    watcher._loop(stop)
+    print(f'WATCHER 2000 rotations: paths<={max(n for n, _, _ in retained)}, ids<={max(n for _, _, n in retained)}')
+    assert max(n for n, _, _ in retained) <= 65
+    assert max(n for _, n, _ in retained) <= 65
+    returned = [delta for path, delta in resolved if path == str(tmp_path / '0.log')]
+    assert returned == [{'new'}]
+
+
 def test_trophy_ids_skip_non_ascii_and_oversized_values(tmp_path):
     import local_trophies as lt
     folder = tmp_path / 'ABCD12345'

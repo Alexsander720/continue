@@ -844,6 +844,10 @@ class MediaManager:
 
     def clear(self):
         removed, freed = 0, 0
+        from sgdb_cache import prune
+        thumbnails = prune(self.data, limit=0)
+        removed += thumbnails["removed"]
+        freed += thumbnails["bytes"]
         try:
             paths = list(self.media.iterdir()) if self.media.exists() else []
         except OSError as exc:

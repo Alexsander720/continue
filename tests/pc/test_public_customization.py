@@ -50,6 +50,62 @@ def test_secret_dacl_does_not_inherit_wide_permissions(test_env):
 PNG_BYTES = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\nIDATx\x9cc\x00\x01\x00\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
 
 
+def test_sgdb_byte_lru_hit_refresh_active_batch_and_clear(test_env, monkeypatch):
+    from standalone_media import MediaManager
+    backend, root = test_env['backend'], test_env['root']
+    backend.sgdb_set_key('fixture_key')
+    folder = root / 'data/sgdb'
+    folder.mkdir()
+    for i in range(1, 4):
+        path = folder / f'{i}.png'
+        path.write_bytes(PNG_BYTES)
+        os.utime(path, (i * 10, i * 10))
+    selected = [1]
+    def network(req, **kw):
+        url = req.full_url
+        items = [{'id': i, 'url': f'https://cdn2.steamgriddb.com/grid/{i}.png',
+                  'thumb': f'https://cdn2.steamgriddb.com/thumb/{i}.png', 'mime': 'image/png'} for i in selected]
+        return MockResponse(json.dumps({'data': items}) if 'api/v2' in url else PNG_BYTES, url=url)
+    patch_network(monkeypatch, network)
+    monkeypatch.setattr(pc_mod, 'SGDB_CACHE_BYTES', 3 * len(PNG_BYTES), raising=False)
+    assert backend.sgdb_list(400, 'Fixture', 'grid')['items']
+    assert (folder / '1.png').stat().st_mtime > 30
+    selected[:] = [4]
+    assert backend.sgdb_list(400, 'Fixture', 'grid')['items']
+    assert {p.name for p in folder.iterdir()} == {'1.png', '3.png', '4.png'}
+    # Even a budget smaller than the active batch must not remove its thumbnails.
+    monkeypatch.setattr(pc_mod, 'SGDB_CACHE_BYTES', 1)
+    selected[:] = [5, 6]
+    assert len(backend.sgdb_list(400, 'Fixture', 'grid')['items']) == 2
+    assert {p.name for p in folder.iterdir()} == {'5.png', '6.png'}
+    unrelated = root / 'data/keep.txt'
+    unrelated.write_text('keep')
+    result = MediaManager(root / 'data').clear()
+    assert result['ok'] and result['removed'] == 2
+    assert result['bytes'] == 2 * len(PNG_BYTES)
+    assert list(folder.iterdir()) == [] and unrelated.read_text() == 'keep'
+    print(f'SGDB budget={3 * len(PNG_BYTES)} bytes: oldest evicted, active batch protected; clear={result}')
+
+
+def test_sgdb_prune_and_clear_never_follow_linked_directory(tmp_path):
+    from sgdb_cache import prune
+    from standalone_media import MediaManager
+    data, outside = tmp_path / 'data', tmp_path / 'outside'
+    data.mkdir()
+    outside.mkdir()
+    target = outside / '1.png'
+    target.write_bytes(PNG_BYTES)
+    link = data / 'sgdb'
+    if os.name == 'nt':
+        result = subprocess.run(['cmd', '/c', 'mklink', '/J', str(link), str(outside)], capture_output=True)
+        assert result.returncode == 0
+    else:
+        link.symlink_to(outside, target_is_directory=True)
+    assert prune(data, limit=0)['removed'] == 0
+    MediaManager(data).clear()
+    assert target.read_bytes() == PNG_BYTES
+
+
 @pytest.mark.parametrize('linked_parent', ['data', 'data/sgdb'])
 def test_cache_refuses_linked_ancestors_before_writes(test_env, monkeypatch, tmp_path, linked_parent):
     backend = test_env['backend']

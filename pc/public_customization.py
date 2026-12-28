@@ -45,6 +45,9 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any, Callable
+from sgdb_cache import DEFAULT_LIMIT_BYTES, prune as prune_sgdb
+
+SGDB_CACHE_BYTES = DEFAULT_LIMIT_BYTES
 
 ALLOWED_SGDB_API = "https://www.steamgriddb.com/api/v2"
 SGDB_API_HOST = "www.steamgriddb.com"
@@ -556,6 +559,8 @@ class PublicCustomization:
         # Default RLock for isolated tests.
         self._settings_lock = settings_lock if settings_lock is not None else threading.RLock()
         self._job_lock = threading.Lock()
+        self._sgdb_lock = threading.RLock()
+        self._sgdb_active: dict[str, int] = {}
         self._authorized_images: dict[int, str] = {}
         self._authorized_music: set[str] = set()
         self._music_generation: dict[int, int] = {}
@@ -1020,6 +1025,7 @@ class PublicCustomization:
                 if target_path.exists():
                     self._remaining(deadline)
                     _safe_cache_path(self.root, target_path)
+                    os.utime(target_path, None)  # last use, including cache hits
                     self._bounded_authorize_image(iid, raw_url)
                     rel_thumb = f"sgdb/{target_path.name}"
                     w = item.get("width")
@@ -1075,9 +1081,22 @@ class PublicCustomization:
             return {"id": iid, "thumb": rel_thumb, "w": w, "h": h}
 
         # Bounded overall deadline within bridge 55s.
-        futures = [self._thumb_pool.submit(fetch_thumb, it) for it in raw_items]
+        protected = set()
+        for item in raw_items:
+            try:
+                iid = _strict_image_id(item.get("id"))
+                ext = ".png" if item.get("mime") == "image/png" else ".jpg"
+                protected.add(_sgdb_target_path(sgdb_dir, iid, ext, root=self.root).name)
+            except ValueError:
+                continue
+        with self._sgdb_lock:
+            for name in protected:
+                self._sgdb_active[name] = self._sgdb_active.get(name, 0) + 1
+        futures = []
         out_items = []
         try:
+            for it in raw_items:
+                futures.append(self._thumb_pool.submit(fetch_thumb, it))
             for fut in futures:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0 or self._is_closed():
@@ -1095,6 +1114,28 @@ class PublicCustomization:
             for fut in futures:
                 if not fut.done():
                     fut.cancel()
+            # Running workers may finish after the deadline. Keep their batch
+            # protected until every worker has stopped, then prune again.
+            remaining = set(futures)
+            def finished(fut=None):
+                with self._sgdb_lock:
+                    remaining.discard(fut)
+                    if remaining:
+                        return
+                    for name in protected:
+                        count = self._sgdb_active.get(name, 1) - 1
+                        if count:
+                            self._sgdb_active[name] = count
+                        else:
+                            self._sgdb_active.pop(name, None)
+                    prune_sgdb(data_dir, SGDB_CACHE_BYTES, set(self._sgdb_active) | protected)
+            if futures:
+                for fut in futures:
+                    fut.add_done_callback(finished)
+            else:
+                finished()
+            with self._sgdb_lock:
+                prune_sgdb(data_dir, SGDB_CACHE_BYTES, set(self._sgdb_active) | protected)
         return {"items": out_items, "error": None if out_items else "sgdb_unavailable" if raw_items else "nothing_found"}
 
     def sgdb_image(self, image_id: int | str) -> dict:

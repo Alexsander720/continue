@@ -37,6 +37,9 @@ _MAX_PREVIEW_BYTES = 12 * 1024
 _PASSTHROUGH_PREVIEW_BYTES = 64 * 1024
 
 _MAX_VDF_BYTES: int = 16 * 1024 * 1024         # 16 MiB safety cap
+_LOCALCONFIG_CACHE = OrderedDict()
+_LOCALCONFIG_LOCK = threading.Lock()
+_LOCALCONFIG_LIMIT = 8
 _MAX_SCREENSHOT_SCAN: int = 500                # limit on dir entries scanned per game
 _MAX_TIMELINE_BYTES: int = 512 * 1024          # 512 KiB cap per Game Recording timeline JSON
 _MAX_TIMELINE_SCAN: int = 64                   # max timeline / clip entries scanned per dir
@@ -218,34 +221,46 @@ def _parse_localconfig_app(uid_dir: Path, userdata: Path, appid_str: str) -> Tup
     if _ancestor_has_symlink(vdf_path, userdata):
         return None, None
     try:
-        size = vdf_path.stat().st_size
-        if size > _MAX_VDF_BYTES:
+        fingerprint = vdf_path.stat()
+        if fingerprint.st_size > _MAX_VDF_BYTES:
             return None, None
-        text = vdf_path.read_text(encoding="utf-8", errors="replace")
+        key = (os.path.normcase(str(vdf_path.resolve())), fingerprint.st_mtime_ns, fingerprint.st_size)
+        # Serialize cold loads as well as hits: concurrent requests share one parse.
+        # Safety checks above run even on hits, including after a path is replaced.
+        with _LOCALCONFIG_LOCK:
+            if key in _LOCALCONFIG_CACHE:
+                _LOCALCONFIG_CACHE.move_to_end(key)
+                return _LOCALCONFIG_CACHE[key].get(appid_str, (None, None))
+            text = vdf_path.read_text(encoding="utf-8", errors="replace")
+            vdf = _parse(_tokenize(text))
+            apps = vdf
+            for part in ("userlocalconfigstore", "software", "valve", "steam", "apps"):
+                apps = apps.get(part, {}) if isinstance(apps, dict) else {}
+            index = {}
+            for aid, node in apps.items() if isinstance(apps, dict) else ():
+                if aid.isascii() and aid.isdecimal() and isinstance(node, dict):
+                    values = []
+                    for field in ("lastplayed", "playtime"):
+                        try:
+                            values.append(int(node.get(field)) or None)
+                        except (ValueError, TypeError):
+                            values.append(None)
+                    index[aid] = tuple(values)
+            after = vdf_path.stat()
+            if (after.st_mtime_ns, after.st_size) != key[1:] or _ancestor_has_symlink(vdf_path, userdata):
+                return None, None
+            # Retire older versions of the same file, keeping only small indexes.
+            for old in list(_LOCALCONFIG_CACHE):
+                if old[0] == key[0]:
+                    del _LOCALCONFIG_CACHE[old]
+            _LOCALCONFIG_CACHE[key] = index
+            while len(_LOCALCONFIG_CACHE) > _LOCALCONFIG_LIMIT:
+                _LOCALCONFIG_CACHE.popitem(last=False)
+            return index.get(appid_str, (None, None))
     except (OSError, PermissionError):
         return None, None
-    try:
-        vdf = _parse(_tokenize(text))
     except Exception:
         return None, None
-    node = _app_node(vdf, appid_str)
-    if not isinstance(node, dict):
-        return None, None
-    last_played: Optional[int] = None
-    playtime: Optional[int] = None
-    try:
-        v = node.get("lastplayed")
-        if v:
-            last_played = int(v) or None
-    except (ValueError, TypeError):
-        pass
-    try:
-        v = node.get("playtime")
-        if v:
-            playtime = int(v) or None
-    except (ValueError, TypeError):
-        pass
-    return last_played, playtime
 
 
 # ─── Data readers ────────────────────────────────────────────────────────────
