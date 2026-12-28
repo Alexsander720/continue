@@ -26,6 +26,42 @@ def demo_browser():
     server.server_close()
 
 
+@pytest.mark.parametrize('width', [320, 768, 1440])
+def test_install_links_and_expanded_sections_fit_in_every_language(demo_browser, width):
+    from playwright.sync_api import expect
+
+    context, address = demo_browser
+    page = context.new_page()
+    page.set_viewport_size({'width': width, 'height': 900})
+    try:
+        page.goto(address)
+        if width <= 768:
+            page.locator('#navToggle').press('Enter')
+            expect(page.locator('#nav a').first).to_be_focused()
+            page.keyboard.press('Escape')
+            expect(page.locator('#navToggle')).to_be_focused()
+        for language in ('en', 'uk', 'ru'):
+            page.locator(f'[data-lang="{language}"]').click()
+            assert page.evaluate("""() => [...document.querySelectorAll('a[href^="#"]')]
+                .every(link => document.getElementById(link.hash.slice(1)))""")
+            for link in page.locator('a[href="#verifyDownload"]').all():
+                link.press('Enter')
+                expect(page.locator('#verifyDownload summary')).to_be_focused()
+                expect(page.locator('#windowsChecksumCommand')).to_be_visible()
+                page.keyboard.press('Space')
+                expect(page.locator('#windowsChecksumCommand')).to_be_hidden()
+            page.evaluate("document.querySelectorAll('details').forEach(node => node.open = true)")
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            assert page.evaluate("""() => [...document.querySelectorAll(
+                '#install article, #install pre, #points, #questions, .fields-head'
+            )].every(node => node.scrollWidth <= node.clientWidth + 1)""")
+            deck, windows = page.locator('#install article').evaluate_all(
+                'nodes => nodes.map(node => node.getBoundingClientRect().top)')
+            assert (deck == windows) == (width >= 768)
+    finally:
+        page.close()
+
+
 def test_mobile_header_language_url_and_catalog(demo_browser):
     context, address = demo_browser
     page = context.new_page()
@@ -471,6 +507,8 @@ def test_mobile_counter_targets_survive_screen_scaling(demo_browser, width, devi
             counter = page.locator('#facts .gh-ic[role="button"]').first
             counter.tap()
             assert counter.get_attribute('aria-expanded') == 'true'
+            counter.tap()
+            assert counter.get_attribute('aria-expanded') == 'false'
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     finally:
         page.close()

@@ -112,7 +112,10 @@ function counters(fact) {
       disclose(false); cell.classList.remove('tip-dismissed');
     };
     let pointerWasOpen = false;
-    cell.onpointerdown = () => { pointerWasOpen = cell.classList.contains('tip-open'); };
+    cell.onpointerdown = event => {
+      // Scrolling under a mouse cursor can show the tip before the first tap.
+      pointerWasOpen = cell.classList.contains('tip-open') && (event.pointerType !== 'touch' || document.activeElement === cell);
+    };
     cell.onclick = event => disclose(event.detail ? !pointerWasOpen : !cell.classList.contains('tip-open'));
     cell.onkeydown = event => {
       if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); cell.click(); }
@@ -442,6 +445,14 @@ $("#catalogClear").onclick = () => { catalogFilter = "all"; whole = false; $("#s
 $("#catalogMore").onclick = () => { whole = true; showCatalog(); };
 
 /* ── addresses ── */
+const verification = $("#verifyDownload");
+if (location.hash === "#verifyDownload") verification.open = true;
+for (const link of $$('a[href="#verifyDownload"]')) link.addEventListener("click", event => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  verification.open = true;
+  // The browser moves focus to the fragment first.
+  requestAnimationFrame(() => verification.querySelector("summary").focus({ preventScroll: true }));
+});
 $("#deckCommand").textContent = `curl -fL https://raw.githubusercontent.com/Alexsander720/continue/main/deck/install_deck.sh -o install_deck.sh && bash install_deck.sh --version ${RELEASE.version}`;
 $("#checksumCommand").textContent = `sha256sum -c continue-deck-${RELEASE.version}.zip.sha256`;
 $("#windowsChecksumCommand").textContent = `Get-FileHash .\\continue-pc-${RELEASE.version}.zip -Algorithm SHA256\nGet-Content .\\continue-pc-${RELEASE.version}.zip.sha256`;
@@ -498,7 +509,11 @@ $("#example").textContent = EXAMPLE;
 /* ── top of the page ── */
 const top_ = $("header.top"), toggle = $("#navToggle");
 const menu = open => { top_.classList.toggle("open", open); toggle.setAttribute("aria-expanded", open); };
-toggle.onclick = () => menu(!top_.classList.contains("open"));
+toggle.onclick = () => {
+  const open = !top_.classList.contains("open");
+  menu(open);
+  if (open) $("#nav a").focus({ preventScroll: true });
+};
 for (const link of $$("#nav a")) link.addEventListener("click", () => menu(false));
 addEventListener("keydown", event => { if (event.key === "Escape" && top_.classList.contains("open")) { menu(false); toggle.focus(); } });
 addEventListener("scroll", () => top_.classList.toggle("scrolled", scrollY > 8), { passive: true });

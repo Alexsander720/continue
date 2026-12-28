@@ -57,15 +57,59 @@ def words(value):
 
 
 def test_every_language_has_every_text(data):
-    assert data['LANGS'] == LANGUAGES == list(data['STR'])
-    for name in ('uk', 'ru'):
+    assert data['LANGS'] == LANGUAGES
+    for part in ('STR', 'POINTS', 'NEWS', 'FAQ'):
+        assert list(data[part]) == LANGUAGES
+    for name in LANGUAGES:
         assert list(data['STR'][name]) == list(data['STR']['en'])
         for key, english in data['STR']['en'].items():
             assert data['STR'][name][key].strip(), (name, key)
             assert set(re.findall(r'\{\w+\}', data['STR'][name][key])) == set(re.findall(r'\{\w+\}', english)), (name, key)
         for part in ('POINTS', 'NEWS', 'FAQ'):
             assert len(data[part][name]) == len(data[part]['en']), (name, part)
+            for index, entry in enumerate(data[part][name]):
+                if part == 'NEWS':
+                    assert isinstance(entry, str) and entry.strip(), (name, part, index)
+                else:
+                    assert isinstance(entry, list) and len(entry) == 2, (name, part, index)
+                    assert all(isinstance(line, str) and line.strip() for line in entry), (name, part, index)
     assert not re.search('[А-Яа-яЁёЇїІіЄєҐґ]', json.dumps([data[part]['en'] for part in ('STR', 'POINTS', 'NEWS', 'FAQ')], ensure_ascii=False))
+
+
+@pytest.mark.parametrize('language,account,downloads,toggle,off', [
+    ('en', 'without an account', 'extra downloads', 'switch', 'off by default'),
+    ('uk', 'без акаунта', 'додаткових завантажень', 'перемикач', 'вимкнено'),
+    ('ru', 'без аккаунта', 'дополнительных загрузок', 'переключатели', 'выключен'),
+], ids=LANGUAGES)
+def test_optional_features_and_smooth_start(data, language, account, downloads, toggle, off):
+    points = data['POINTS'][language]
+    assert downloads in data['STR'][language]['hero.lead']
+    assert all(term in points[0][1] for term in (account, downloads, toggle, off, 'YouTube', 'SteamGridDB'))
+    question, answer = data['FAQ'][language][0]
+    assert '?' in question and 'YouTube' in answer and 'Python' in answer
+
+    # Use the labels players actually see in the Windows settings.
+    settings = (ROOT / 'pc/bp_public_settings.js').read_text(encoding='utf-8')
+    row = re.search(rf'PC_SETTINGS_TEXT\["{language}"\], \{{launch_curtain:"([^"]+)".*?launch_curtain_test:"([^"]+)"', settings)
+    title, button = row.groups()
+    assert title.lower().split()[0] in question.lower()
+    assert points[1][0] == title
+    for item in (' '.join(points[1]), data['NEWS'][language][0]):
+        assert all(term in item for term in (title, button, off, 'Windows', 'Big Picture', 'Steam'))
+
+
+def test_install_and_hero_fallback_match_english(data):
+    page = text('index.html')
+    for key in ('hero.lead', 'in.d1', 'in.d2', 'in.d3', 'in.w1', 'in.w2', 'in.w3', 'in.linux.p'):
+        assert f'data-i18n="{key}">{data["STR"]["en"][key]}<' in page
+    for language in LANGUAGES:
+        strings = data['STR'][language]
+        steps = ' '.join(strings[f'in.w{i}'] for i in range(1, 4))
+        assert r'Continue\setup.cmd' in steps and 'Steam' in steps
+        assert 'Python 3.10' in strings['in.linux.p']
+        for guide in re.findall(r'data-doc="([^"]+)"', page):
+            suffix = '' if language == 'en' else '.' + language
+            assert (ROOT / 'docs' / f'{guide}{suffix}.md').is_file()
 
 
 def test_the_page_asks_only_for_texts_that_exist(data):

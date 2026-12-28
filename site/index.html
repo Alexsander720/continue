@@ -52,7 +52,7 @@
 
 <section class="hero">
   <h1 data-i18n="hero.h1">Your games remember where you stopped</h1>
-  <p class="lead" data-i18n="hero.lead">Continue? reads your last save and shows the chapter, the place and the current objective on the game's page in Steam. Behind them plays the trailer or your own recorded gameplay.</p>
+  <p class="lead" data-i18n="hero.lead">Continue? reads your last save and shows the chapter, place and current objective on the game’s page in Steam. Cards work right away, without an account or extra downloads.</p>
   <div class="actions">
     <a class="btn primary" href="#install"><span data-i18n="hero.download">Download 0.3.0</span></a>
     <a class="btn" href="https://github.com/Alexsander720/continue" data-i18n="hero.source">Source code</a>
@@ -206,21 +206,29 @@
     <article>
       <h3>Steam Deck</h3>
       <a class="btn primary" data-release="deck_zip" href="https://github.com/Alexsander720/continue/releases/download/v0.3.0/continue-deck-0.3.0.zip"><span data-i18n="in.deck">Download for Steam Deck</span></a>
-      <a class="sum" data-release="deck_sha" href="https://github.com/Alexsander720/continue/releases/download/v0.3.0/continue-deck-0.3.0.zip.sha256">SHA-256</a> <a class="sum" href="#verifyDownload" data-i18n="in.verify">Verify the download</a>
-      <ol><li data-i18n="in.d1">Install <a href="https://decky.xyz">Decky Loader</a>. Do not unpack the ZIP.</li><li data-i18n="in.d2">In Gaming Mode press <b>…</b>, open the settings of Decky and turn on <b>General → Developer mode</b>. Then <b>Developer → Install Plugin from ZIP File</b>.</li><li data-i18n="in.d3">Open any game. The settings are in the Decky panel under <b>Continue</b>.</li></ol>
+      <div class="sums"><a class="sum" data-release="deck_sha" href="https://github.com/Alexsander720/continue/releases/download/v0.3.0/continue-deck-0.3.0.zip.sha256">SHA-256</a> <a class="sum" href="#verifyDownload" data-i18n="in.verify">Verify the download</a></div>
+      <ol>
+        <li data-i18n="in.d1">Install <a href="https://decky.xyz">Decky Loader</a>. Do not unpack the ZIP.</li>
+        <li data-i18n="in.d2">In Gaming Mode press <b>…</b>. In Decky settings turn on <b>General → Developer mode</b>.</li>
+        <li data-i18n="in.d3">Choose <b>Developer → Install Plugin from ZIP File</b>, select the ZIP and confirm. Open a game page. You’ll find <b>Continue</b> in Decky.</li>
+      </ol>
       <p><a data-doc="install-deck" href="https://github.com/Alexsander720/continue/blob/main/docs/install-deck.md" data-i18n="in.deck.guide">Guide for the Deck: updating, removing, problems</a></p>
       <details class="install-method"><summary data-i18n="in.terminal">Terminal method</summary><p data-i18n="in.terminal.p">Open Konsole in Desktop Mode. Review the command before running it. The installer verifies the downloaded ZIP with SHA-256.</p><pre id="deckCommand" tabindex="0">curl -fL https://raw.githubusercontent.com/Alexsander720/continue/main/deck/install_deck.sh -o install_deck.sh &amp;&amp; bash install_deck.sh --version 0.3.0</pre><button class="btn small text-copy" data-copy-text="deckCommand" data-i18n="copy.button">Copy</button></details>
     </article>
     <article>
       <h3>Windows 10, 11</h3>
       <a class="btn primary" data-release="pc_zip" href="https://github.com/Alexsander720/continue/releases/download/v0.3.0/continue-pc-0.3.0.zip"><span data-i18n="in.pc">Download for Windows</span></a>
-      <a class="sum" data-release="pc_sha" href="https://github.com/Alexsander720/continue/releases/download/v0.3.0/continue-pc-0.3.0.zip.sha256">SHA-256</a> <a class="sum" href="#verifyDownload" data-i18n="in.verify">Verify the download</a>
-      <ol><li data-i18n="in.w1">Unpack the ZIP into an ordinary folder and close your games.</li><li data-i18n="in.w2">Run <code>Continue\setup.cmd</code>. No administrator rights are needed.</li><li data-i18n="in.w3">Setup asks to switch on the local debugging port of Steam, through which Continue? adds itself to Steam's pages. Steam restarts once.</li></ol>
+      <div class="sums"><a class="sum" data-release="pc_sha" href="https://github.com/Alexsander720/continue/releases/download/v0.3.0/continue-pc-0.3.0.zip.sha256">SHA-256</a> <a class="sum" href="#verifyDownload" data-i18n="in.verify">Verify the download</a></div>
+      <ol>
+        <li data-i18n="in.w1">Close your games and unpack the ZIP. Double-click <code>Continue\setup.cmd</code> to open the setup window. No administrator rights are needed.</li>
+        <li data-i18n="in.w2">If there’s an <b>Install</b> button, click it. Allow setup to turn on Steam’s local debugging port. Restart Steam now or later.</li>
+        <li data-i18n="in.w3">If the card is missing, try <b>Check status</b> or <b>Diagnostics</b>. One click on <b>Uninstall</b> starts removal. For a text-only window, see the guide below.</li>
+      </ol>
       <p><a data-doc="install-pc" href="https://github.com/Alexsander720/continue/blob/main/docs/install-pc.md" data-i18n="in.pc.guide">Guide for Windows: what changes, updating, removing</a></p>
     </article>
   </div>
-  <details class="install-method"><summary data-i18n="in.linux">Desktop Linux (experimental)</summary><p data-i18n="in.linux.p">From the unpacked Continue folder, preview changes with --dry-run, then install. See the guide for Steam startup instructions.</p><pre id="linuxDryCommand" tabindex="0">bash pc/install_linux.sh install --dry-run</pre><button class="btn small text-copy" data-copy-text="linuxDryCommand" data-i18n="copy.button">Copy</button><pre id="linuxCommand" tabindex="0">bash pc/install_linux.sh install</pre><button class="btn small text-copy" data-copy-text="linuxCommand" data-i18n="copy.button">Copy</button><p><a href="https://github.com/Alexsander720/continue/blob/main/docs/install-linux.md" data-i18n="in.linux.guide">Linux guide</a></p></details>
-  <details class="install-method" id="verifyDownload"><summary data-i18n="in.verify">Verify the download</summary><p data-i18n="in.verify.p">Download the archive and checksum from the same release. Run sha256sum -c beside both files, or compare Get-FileHash output with the checksum on Windows. This checks file integrity.</p><p>SteamOS / Linux</p><pre id="checksumCommand" tabindex="0">sha256sum -c continue-deck-0.3.0.zip.sha256</pre><button class="btn small text-copy" data-copy-text="checksumCommand" data-i18n="copy.button">Copy</button><p>Windows PowerShell</p><pre id="windowsChecksumCommand" tabindex="0">Get-FileHash .\continue-pc-0.3.0.zip -Algorithm SHA256
+  <details class="install-method"><summary data-i18n="in.linux">Desktop Linux (experimental)</summary><p data-i18n="in.linux.p">Use the same ZIP as for Windows. You’ll need Steam, Bash and Python 3.10 or newer. Open a terminal in the unpacked <code>Continue</code> folder. Preview the changes, then install. Follow the Linux guide to start Steam in Big Picture.</p><pre id="linuxDryCommand" tabindex="0">bash pc/install_linux.sh install --dry-run</pre><button class="btn small text-copy" data-copy-text="linuxDryCommand" data-i18n="copy.button">Copy</button><pre id="linuxCommand" tabindex="0">bash pc/install_linux.sh install</pre><button class="btn small text-copy" data-copy-text="linuxCommand" data-i18n="copy.button">Copy</button><p><a href="https://github.com/Alexsander720/continue/blob/main/docs/install-linux.md" data-i18n="in.linux.guide">Linux guide</a></p></details>
+  <details class="install-method" id="verifyDownload"><summary data-i18n="in.verify">Verify the download</summary><p data-i18n="in.verify.p">Download the archive and checksum from the same release. Run sha256sum -c beside both files, or compare Get-FileHash output with the checksum on Windows. This checks file integrity.</p><p>Steam Deck</p><pre id="checksumCommand" tabindex="0">sha256sum -c continue-deck-0.3.0.zip.sha256</pre><button class="btn small text-copy" data-copy-text="checksumCommand" data-i18n="copy.button">Copy</button><p>Windows PowerShell</p><pre id="windowsChecksumCommand" tabindex="0">Get-FileHash .\continue-pc-0.3.0.zip -Algorithm SHA256
 Get-Content .\continue-pc-0.3.0.zip.sha256</pre><button class="btn small text-copy" data-copy-text="windowsChecksumCommand" data-i18n="copy.button">Copy</button></details>
   <p class="dim" data-i18n="in.note">The Decky Store does not accept plugins written with AI, so there is no Continue? in it. A desktop Linux without Decky is <a href="https://github.com/Alexsander720/continue/blob/main/docs/install-linux.md">experimental</a>.</p>
   <div class="news" id="news">
@@ -236,7 +244,7 @@ Get-Content .\continue-pc-0.3.0.zip.sha256</pre><button class="btn small text-co
   <ol class="ways">
     <li><h3 data-i18n="add.w1">Compare locally</h3><p data-i18n="add.w1.p">Compare two to four saves from one playthrough on your computer. Share definitions and observations in <a href="https://github.com/Alexsander720/continue/issues/new?template=community_reader.yml">a community reader issue</a>; saves stay on your computer.</p></li>
     <li><h3 data-i18n="add.w2">Describe the save in one file</h3><p data-i18n="add.w2.p">If the save is JSON, INI, XML, SQLite or an Unreal save, a small JSON file is enough, no programming. <a href="https://github.com/Alexsander720/continue/blob/main/docs/community-readers.md">How to write it</a></p>
-      <details><summary data-i18n="add.example">An example</summary><pre id="example"></pre></details></li>
+      <details><summary data-i18n="add.example">An example</summary><pre id="example" tabindex="0"></pre></details></li>
     <li><h3 data-i18n="add.w3">Write a reader</h3><p data-i18n="add.w3.p">By hand or with an AI agent. <a href="https://github.com/Alexsander720/continue/blob/main/AGENTS.md">AGENTS.md</a> explains the rules and the check every reader has to pass.</p></li>
   </ol>
 </section>
