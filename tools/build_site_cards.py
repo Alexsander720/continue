@@ -239,8 +239,9 @@ def achievements(icons, pictures, appid, count):
     fact = {"id": "achievements", "icon": "trophy", "label": _common.select(_common.labels()["labels"]["achievements"])}
     card = {"facts": [fact]}
     icons(card, appid)
+    percent = 100 if count[0] >= count[1] else min(99, round(count[0] * 100 / count[1]))
     return {"id": fact["id"], "icon": pictures.add(card.get("ach_icon") or fact["icon"], appid), "label": fact["label"],
-            "value": f"{count[0]} / {count[1]} · {round(count[0] * 100 / count[1])}%"}
+            "value": f"{count[0]} / {count[1]} · {percent}%"}
 
 
 def line(media, appid):

@@ -111,6 +111,31 @@ def test_a_card_starts_with_the_main_things(data):
         assert shown <= {fact['id'] for fact in card['facts']}
 
 
+def test_sally_face_demo_hides_locked_achievement_names(data):
+    card = data['CARDS']['541570']
+    left = next(fact for fact in card['facts'] if fact['id'] == 'episode_left')
+    assert not left.get('cells')
+    for language in LANGUAGES:
+        assert left['label'][language].endswith(' · 7')
+    serialized = json.dumps(card, ensure_ascii=False)
+    for name in ('Suffer', 'Catching Up', 'Brothers', 'Teeth', 'Dark Melodies', 'Destroyer', 'Her Fate',
+                 'Страдания', 'Давно не виделись', 'Братья', 'Зубы', 'Мрачные ноты', 'Уничтожитель', 'Ее судьба'):
+        assert name not in serialized
+    assert 'ACH_4_' not in serialized
+
+
+@pytest.mark.parametrize('language', LANGUAGES)
+@pytest.mark.parametrize('unlocked,percent', [(199, 99), (0, 0), (200, 100), (201, 100)])
+def test_achievement_percentage_reaches_100_only_when_complete(tool, monkeypatch, language, unlocked, percent):
+    from types import SimpleNamespace
+    monkeypatch.setenv('CONTINUE_LANG', language)
+    pictures = SimpleNamespace(add=lambda icon, appid: icon)
+    fact = tool.achievements(lambda card, appid: None, pictures, '541570', (unlocked, 200))
+    assert fact['value'] == f'{unlocked} / 200 · {percent}%'
+    from ddsaves import _common
+    assert fact['label'] == _common.labels()['labels']['achievements'][language]
+
+
 def test_the_demo_has_a_card_for_every_game(data):
     assert len(data['DEMO']) == len(set(data['DEMO'])) and set(data['DEMO']) == set(data['CARDS'])
     assert set(data['VIDEO']) <= set(data['DEMO']) <= {game['id'] for game in data['CATALOG']}

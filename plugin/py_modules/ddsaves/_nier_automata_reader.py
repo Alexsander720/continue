@@ -79,7 +79,7 @@ def dump(path: Path | str) -> dict:
     # Use broad sanity ceilings for time and EXP, not a claimed in-game cap.
     if (not player_name or not player_name.isprintable() or not terminator or padding.strip("\x00")
             or (loc_id != 0 and str(loc_id) not in trans_dump)
-            or endings_mask & ~0x03FFFFFF
+            or endings_mask & ~0x07FFFFFF
             or play_time_seconds > 0x7FFFFFFF or exp > 0x7FFFFFFF):
         return {"has_save": False, "error": "Invalid slot header or progression"}
 

@@ -51,7 +51,30 @@ def test_nier_rejects_garbage_and_preserves_structured_slot(tmp_path):
     assert 'player_level' in card['proven']
 
 
-@pytest.mark.parametrize('offset,value', [(0x30, 0x04000000), (0x2C, 0xFFFFFFFF),
+def test_nier_accepts_real_27_bit_endings_mask(tmp_path):
+    from ddsaves import nier_automata as nier
+    raw = _nier_slot()
+    # Ending Z uses bit 26; bit 5 is unused in real saves with all 26 endings.
+    struct.pack_into('<I', raw, 0x30, 0x07FFFFDF)
+    path = tmp_path / 'SlotData_0.dat'
+    path.write_bytes(raw)
+    assert nier.reader.dump(path)['has_save'] is True
+    card = nier.read(path)
+    assert card['endings_unlocked'] == 26
+    assert 'endings_unlocked' in card['proven']
+    assert card['place'] and card['chapter'] and card['facts']
+
+
+def test_nier_still_rejects_more_than_26_endings(tmp_path):
+    from ddsaves import nier_automata as nier
+    raw = _nier_slot()
+    struct.pack_into('<I', raw, 0x30, 0x07FFFFFF)
+    path = tmp_path / 'SlotData_0.dat'
+    path.write_bytes(raw)
+    assert nier.read(path)['facts'] == []
+
+
+@pytest.mark.parametrize('offset,value', [(0x30, 0x08000000), (0x2C, 0xFFFFFFFF),
                                         (0x24, 0xFFFFFFFF), (0x3871C, 0xFFFFFFFF)])
 def test_nier_rejects_invalid_structural_fields(tmp_path, offset, value):
     from ddsaves import nier_automata as nier

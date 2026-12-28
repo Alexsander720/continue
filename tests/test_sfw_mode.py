@@ -214,7 +214,7 @@ console.log('SFW UI: 7 languages and suppression policy PASS');
 const states=[{sfw_hidden:true,adult_game:true,media:{}},null,null,{ac:true},{sfw_mode:true},null,false,0];
 let music,visual;
 Object.assign(ctx,{window:{},useLanguage:()=> 'en',pickScene:()=>null,useState:()=>[states.shift(),()=>{}],useRef:()=>({current:null}),
-  useEffect:()=>{},useLayoutEffect:()=>{},useAchievements:()=>null,useAchievementList:()=>({}),namesAchievements:()=>false,
+  useEffect:()=>{},useLayoutEffect:()=>{},useReducedMotion:()=>false,useAchievements:()=>null,useAchievementList:()=>({}),namesAchievements:()=>false,
   useStandaloneMusic:(id,s)=>{music=s;},usePlayBarHltb:()=>{},usePlaybackGate:()=>{},
   useGameVisualDocument:(id,ref,on)=>{visual=on;},FIT:{barRight:1200},h:()=>{throw Error('Hidden panel rendered');}});
 vm.runInNewContext(index.slice(index.indexOf('function GameHubPanel('),index.indexOf('// An external monitor or a dock'))+';this.Panel=GameHubPanel;',ctx);

@@ -62,6 +62,17 @@ def verify_tekken_package(entries, source, prefix):
             raise ValueError("Wavu package missing " + name)
 
 
+def scan_public_source(source):
+    """Keep reviewed examples scoped to their repository path when scanning a subtree."""
+    spec = importlib.util.spec_from_file_location("continue_private_scan", Path(__file__).with_name("scan_private.py"))
+    scanner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(scanner)
+    prefix = source.name + "/"
+    scanner.PUBLIC_EXAMPLES = {name[len(prefix):]: rules for name, rules in scanner.PUBLIC_EXAMPLES.items()
+                               if name.startswith(prefix)}
+    return scanner.scan_tree(source)
+
+
 def build(root: Path, version: str, candidate: str = "") -> tuple[Path, Path]:
     version = version.removeprefix("v")
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
@@ -74,10 +85,7 @@ def build(root: Path, version: str, candidate: str = "") -> tuple[Path, Path]:
                      "py_modules/community_readers.py", "py_modules/sfw.py"):
         if not (source / required).is_file():
             raise ValueError(f"Missing public source: plugin/{required}")
-    spec = importlib.util.spec_from_file_location("continue_private_scan", Path(__file__).with_name("scan_private.py"))
-    scanner = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(scanner)
-    findings = scanner.scan_tree(source)
+    findings = scan_public_source(source)
     if findings:
         raise ValueError(f"Plugin private scan failed: {len(findings)} findings (run tools/scan_private.py)")
     destination = root / "dist"

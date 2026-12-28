@@ -1,9 +1,10 @@
-"""Tests for public PC builder (tools/build_pc_zip.py); all fixtures synthetic."""
+"""Public PC builder tests, including real-source ZIP packaging checks."""
 import hashlib
 import importlib.util
 import json
 import re
 import os
+import shutil
 from pathlib import Path
 import tempfile
 import time
@@ -132,6 +133,49 @@ def create_fixture(root: Path):
 
 
 class PcBuildTests(unittest.TestCase):
+    def test_build_scanner_preserves_exact_example_path_and_text(self):
+        scan = load_pc_builder()._helpers.scan_public_source
+        examples = json.loads((ROOT / 'tools/private_scan_examples.json').read_text(encoding='utf-8'))
+        with tempfile.TemporaryDirectory() as temporary:
+            for folder, relative, rule in (('pc', 'public_drives.py', 'local-path'),
+                                           ('plugin', 'py_modules/ddsaves/_common.py', 'mount-path')):
+                with self.subTest(folder=folder):
+                    source = Path(temporary) / folder
+                    path = source / relative
+                    path.parent.mkdir(parents=True)
+                    hashes = examples[f'{folder}/{relative}'][rule]
+                    example = next(line for line in (ROOT / folder / relative).read_text(encoding='utf-8').splitlines()
+                                   if hashlib.sha256(line.encode('utf-8')).hexdigest() in hashes)
+                    path.write_text(example + '\n', encoding='utf-8')
+                    self.assertEqual(scan(source), [])
+                    path.write_text(example + ' # changed\n', encoding='utf-8')
+                    self.assertIn(rule, {item['rule'] for item in scan(source)})
+                    path.write_text(example + '\n', encoding='utf-8')
+                    path.with_name('renamed.py').write_text(example + '\n', encoding='utf-8')
+                    self.assertIn(rule, {item['rule'] for item in scan(source)})
+
+    def test_real_pc_and_deck_zips_include_sgdb_cache(self):
+        pc = load_pc_builder()
+        deck = pc._helpers
+        with tempfile.TemporaryDirectory(prefix='continue-wave21-zips-') as temporary:
+            root = Path(temporary)
+            # Build actual shipping sources outside the checkout, never creating its dist/.
+            for name in ('plugin', 'pc', 'docs'):
+                shutil.copytree(ROOT / name, root / name,
+                                ignore=shutil.ignore_patterns('__pycache__', '*.pyc', 'node_modules'))
+            for name in ('LICENSE', 'NOTICE.md'):
+                shutil.copyfile(ROOT / name, root / name)
+            source = (ROOT / 'plugin/py_modules/sgdb_cache.py').read_bytes()
+            for builder, prefix in ((pc, 'Continue/plugin/'), (deck, 'Continue/')):
+                with self.subTest(platform=prefix):
+                    archive, checksum = builder.build(root, '0.3.0')
+                    with zipfile.ZipFile(archive) as zipped:
+                        self.assertEqual(zipped.read(prefix + 'py_modules/sgdb_cache.py'),
+                                         source.replace(b'\r\n', b'\n'))
+                        self.assertIsNone(zipped.testzip())
+                    self.assertEqual(checksum.read_text(encoding='utf-8'),
+                                     f'{hashlib.sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n')
+
     def test_build_expected_shape_and_version_and_docs_and_licenses(self):
         tool = load_pc_builder()
         with tempfile.TemporaryDirectory() as temporary:

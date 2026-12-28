@@ -98,10 +98,7 @@ def build(root: Path, version: str, candidate: str = "") -> tuple[Path, Path]:
         if not (docs_source / required).is_file():
             raise ValueError(f"Missing docs source: docs/{required}")
 
-    spec = importlib.util.spec_from_file_location("continue_private_scan", HERE / "scan_private.py")
-    scanner = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(scanner)
-    findings = scanner.scan_tree(plugin_source) + scanner.scan_tree(pc_source)
+    findings = _helpers.scan_public_source(plugin_source) + _helpers.scan_public_source(pc_source)
     if findings:
         raise ValueError(f"PC private scan failed: {len(findings)} findings (run tools/scan_private.py)")
 
