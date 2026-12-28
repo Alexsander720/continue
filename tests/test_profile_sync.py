@@ -20,6 +20,61 @@ import profile_sync
 from resume_notes import ResumeNotes
 
 
+@pytest.mark.parametrize('xdg', ['absolute', 'unset', 'relative'])
+def test_cli_default_linux_export_import_uses_installed_runtime(tmp_path, xdg):
+    home = tmp_path / 'home'
+    home.mkdir()
+    anchor = tmp_path / 'xdg data' if xdg == 'absolute' else home / '.local/share'
+    data = anchor / 'continue-bp/data'
+    data.mkdir(parents=True)
+    ResumeNotes(str(data / 'resume_notes.json')).set('123', 'Installed profile')
+    # Conflicting legacy and cwd data must never hide an installed runtime.
+    legacy = home / 'homebrew/data/Continue'
+    legacy.mkdir(parents=True)
+    ResumeNotes(str(legacy / 'resume_notes.json')).set('999', 'Other profile')
+    env = {**os.environ, 'HOME': str(home), 'USERPROFILE': str(home),
+           'XDG_DATA_HOME': str(anchor) if xdg == 'absolute' else 'relative-data' if xdg == 'relative' else ''}
+    cli = ROOT / 'pc/sync_profile.py'
+    # Windows also exercises Linux discovery without importing a Linux runtime
+    # or redirecting any real profile. WSL runs the CLI entry point directly.
+    bootstrap = '''
+import importlib.util, sys, types
+spec = importlib.util.spec_from_file_location('sync_cli', sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+mod.sys = types.SimpleNamespace(platform='linux', stderr=sys.stderr)
+raise SystemExit(mod.main(sys.argv[2:]))
+'''
+    prefix = [sys.executable, '-B', '-c', bootstrap, str(cli)] if os.name == 'nt' else [sys.executable, '-B', str(cli)]
+    exported = tmp_path / 'profile.json'
+    result = subprocess.run([*prefix, 'export', '--out', str(exported)], env=env, cwd=tmp_path,
+                            capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)['notes_count'] == 1
+    assert set(json.loads(exported.read_text())['resume_notes']) == {'123'}
+    payload = json.loads(exported.read_text())
+    payload['resume_notes'] = {'456': {'note': 'Imported into runtime', 'controls': '', 'updated_at': 1}}
+    exported.write_text(json.dumps(payload))
+    result = subprocess.run([*prefix, 'import', str(exported), '--mode', 'replace'], env=env, cwd=tmp_path,
+                            capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+    assert ResumeNotes(str(data / 'resume_notes.json')).get('456') == 'Imported into runtime'
+    assert ResumeNotes(str(legacy / 'resume_notes.json')).get('999') == 'Other profile'
+    assert not (tmp_path / 'resume_notes.json').exists()
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Windows default remains platform-specific')
+def test_cli_default_windows_profile_is_preserved(tmp_path):
+    data = tmp_path / 'Continue/data'
+    data.mkdir(parents=True)
+    ResumeNotes(str(data / 'resume_notes.json')).set('123', 'Windows profile')
+    result = subprocess.run([sys.executable, '-B', str(ROOT / 'pc/sync_profile.py'), 'export',
+                             '--out', str(tmp_path / 'export.json')],
+                            env={**os.environ, 'LOCALAPPDATA': str(tmp_path)}, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)['notes_count'] == 1
+
+
 @pytest.mark.parametrize("payload", [
     {"schema": True}, {"schema": 1.0}, {"schema": 1, "product": "Another app"},
     {"schema": 1}, {"schema": 1, "resume_notes": None}, {"schema": 1, "card_layout": []},

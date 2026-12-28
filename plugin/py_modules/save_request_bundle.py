@@ -39,7 +39,8 @@ MANIFEST.json lists anonymous archive paths, byte sizes and SHA-256 hashes.
 Original filenames and directory names are omitted to protect account identities.
 Files in saves/ are UNMODIFIED and may themselves contain personal information.
 Inspect them before posting publicly. No files are uploaded automatically.
-Auto-discovery is heuristic and may include settings; use --save-dir to narrow it.
+Auto-discovery uses Steam remote saves and matching game-specific directories.
+If the game's save directory is unknown, select it explicitly with --save-dir.
 '''
 
 
@@ -187,24 +188,27 @@ def _profile_roots(home):
 
 def _discover(appid, libraries, home, game_name, extra_userdata=None):
     sources = []
+    profiles = []
     for ud in (extra_userdata or ()):
         sources.extend(p / appid / 'remote' for p in _children(ud))
     for library in libraries:
         sources.extend(p / appid / 'remote' for p in _children(library / 'userdata'))
         user = library / 'steamapps/compatdata' / appid / 'pfx/drive_c/users/steamuser'
-        sources.extend(user / name for name in ('AppData', 'Documents', 'Saved Games'))
+        profiles.extend(_profile_roots(user))
     if is_windows():
-        normalize = lambda text: re.sub(r'[^a-z0-9]', '', text.casefold())
-        keys = {appid}
-        if game_name and len(normalize(game_name)) >= 3:
-            keys.add(normalize(game_name))
-        # Only matching game folders, never sweep unrelated Windows documents.
-        for base in _profile_roots(home):
-            for path in _children(base):
-                if normalize(path.name) in keys:
-                    sources.append(path)
-                elif _safe(path) and path.is_dir() and path.name.casefold() not in SKIP_DIRS:
-                    sources.extend(child for child in _children(path) if normalize(child.name) in keys)
+        profiles.extend(_profile_roots(home))
+    normalize = lambda text: re.sub(r'[^a-z0-9]', '', text.casefold())
+    keys = {appid}
+    if game_name and len(normalize(game_name)) >= 3:
+        keys.add(normalize(game_name))
+    # Inspect at most game/publisher directory names. Never recursively collect a
+    # profile root: a game's Proton prefix can also contain launcher credentials.
+    for base in profiles:
+        for path in _children(base):
+            if normalize(path.name) in keys:
+                sources.append(path)
+            elif _safe(path) and path.is_dir() and path.name.casefold() not in SKIP_DIRS:
+                sources.extend(child for child in _children(path) if normalize(child.name) in keys)
     return list(dict.fromkeys(p for p in sources if _safe(p) and p.is_dir()))
 
 
@@ -311,6 +315,8 @@ def collect_bundle(appid, *, out=None, save_dir=None, dry_run=False, libraries=N
         skip = steam_account.others([*libraries, *(ud.parent for ud in extra_userdata)])
         sources = [p for p in _discover(appid, libraries, home, game_name, extra_userdata=extra_userdata)
                    if skip.isdisjoint(p.parts)]
+        if not sources:
+            raise ValueError('No game-specific save location found. Use --save-dir with the directory containing this game\'s saves; Proton profile roots are never collected automatically')
     files, total = [], 0
     for source_index, path, size in _files(sources, skip):
         if len(files) >= MAX_FILES or total + size > MAX_TOTAL_BYTES:

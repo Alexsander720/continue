@@ -2,7 +2,7 @@
 Type=Application
 Name=Install or Update Continue? (Steam Deck)
 Comment=Download, verify SHA-256, and install the latest Continue? Decky plugin release
-Exec=konsole -e bash -c 'SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd -P)"; bash "$SCRIPT_DIR/install_deck.sh" install; echo; read -rp "Press Enter to close..."' "%k"
+Exec=konsole -e bash -c 'SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd -P)"; bash "$SCRIPT_DIR/install_deck.sh" install; echo; read -rp "Press Enter to close..."' %k
 Icon=system-software-install
 Terminal=false
 Categories=Utility;Game;

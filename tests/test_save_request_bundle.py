@@ -49,7 +49,7 @@ class SaveRequestTests(unittest.TestCase):
         cloud = self.steam / 'userdata' / account / '123/remote'
         self.save(cloud / ('FixturePlayer-' + account + '.sav'))
         prefix = self.steam / 'steamapps/compatdata/123/pfx/drive_c/users/steamuser'
-        for folder in ('AppData/Local/Game', 'Documents/Game', 'Saved Games/Game'):
+        for folder in ('AppData/Local/123', 'Documents/123', 'Saved Games/123'):
             self.save(prefix / folder / 'slot2.sav', b'stage two')
         self.save(prefix / 'AppData/Local/cache/cache.dat')
         self.save(cloud / 'debug.log')
@@ -77,6 +77,31 @@ class SaveRequestTests(unittest.TestCase):
                 self.assertEqual(entry['sha256'], hashlib.sha256(content).hexdigest())
             self.assertIn('discussions/6', zipped.read('README_HOW_TO_SHARE.txt').decode())
         self.assertEqual(len(list(cloud.iterdir())), 4)  # sources untouched
+
+    def test_proton_game_directory_excludes_unrelated_launcher_credentials(self):
+        self.save(self.steam / 'steamapps/appmanifest_123.acf', b'"name" "Actual Game"')
+        prefix = self.steam / 'steamapps/compatdata/123/pfx/drive_c/users/steamuser'
+        save = self.save(prefix / 'Documents/ActualGame/slot.sav', b'only game save')
+        credentials = self.save(prefix / 'AppData/Roaming/UnrelatedLauncher/credentials.json',
+                                json.dumps({'access_token': 'synthetic-fixture-only'}).encode())
+        before = credentials.read_bytes()
+        result = self.collect()
+        self.assertEqual(result['file_count'], 1)
+        with zipfile.ZipFile(self.out / result['archive']) as archive:
+            payloads = [archive.read(p) for p in archive.namelist() if p.startswith('saves/')]
+        self.assertEqual(payloads, [save.read_bytes()])
+        self.assertNotIn(before, payloads)
+        self.assertEqual(credentials.read_bytes(), before)
+
+    def test_unknown_proton_location_requires_explicit_save_dir(self):
+        prefix = self.steam / 'steamapps/compatdata/123/pfx/drive_c/users/steamuser'
+        self.save(prefix / 'Documents/UnknownGame/slot.sav')
+        self.save(prefix / 'AppData/Roaming/UnrelatedLauncher/credentials.json', b'{"access_token":"fixture"}')
+        with self.assertRaisesRegex(ValueError, 'No game-specific.*--save-dir'):
+            self.collect()
+        self.assertEqual(list(self.out.iterdir()), [])
+        result = self.collect(save_dir=prefix / 'Documents/UnknownGame')
+        self.assertEqual(result['file_count'], 1)
 
     def test_explicit_directory_and_dry_run_create_nothing(self):
         folder = self.root / 'saves'

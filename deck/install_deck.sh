@@ -280,6 +280,97 @@ def _resolve_github_release(req_version: str) -> tuple[str, str, str]:
     return version, zip_url, expected_sha
 
 
+def _sync_dir(path: Path):
+    if os.name == 'nt':
+        return  # Windows regression runner; directory fsync is a POSIX primitive.
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _journal(path: Path, record):
+    temporary = _check_safe_path(path.with_name(path.name + '.tmp'))
+    with temporary.open('wb') as stream:
+        stream.write((json.dumps(record) + '\n').encode())
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.replace(temporary, path)
+    _sync_dir(path.parent)
+
+
+def _lifecycle_lock(plugins_dir: Path):
+    path = _check_safe_path(plugins_dir.with_name(plugins_dir.name + '.continue.lifecycle.lock'))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle = path.open('a+b')
+    try:
+        if os.name == 'nt':
+            import msvcrt
+            if handle.seek(0, os.SEEK_END) == 0:
+                handle.write(b'\0')
+                handle.flush()
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        handle.close()
+        raise ValueError('Another Deck lifecycle operation is running')
+    return handle
+
+
+def _recover(plugins_dir: Path, target: Path, transaction: Path):
+    if not transaction.exists():
+        # Migrate an interrupted pre-journal installation only when there is a
+        # single, identifiable public Continue backup and no active plugin.
+        backups = list(plugins_dir.glob('.Continue.bak.*'))
+        if backups:
+            if (target.exists() or len(backups) != 1
+                    or not re.fullmatch(r'\.Continue\.bak\.[0-9]+', backups[0].name)
+                    or not _is_continue_install(_check_safe_path(backups[0]))):
+                raise ValueError('Unowned or ambiguous Deck backup; files preserved')
+            os.replace(backups[0], target)
+            _sync_dir(plugins_dir)
+            print('Recovered previous Continue plugin.')
+        return
+    record = json.loads(transaction.read_text(encoding='utf-8'))
+    if (record.get('owner') != 'continue-deck' or record.get('target') != str(target)
+            or record.get('phase') not in ('prepared', 'healthy')
+            or type(record.get('had_old')) is not bool
+            or not re.fullmatch(r'\.Continue\.bak\.[0-9]+', record.get('backup', ''))
+            or not re.fullmatch(r'\.continue_stage_[A-Za-z0-9_-]+', record.get('stage', ''))):
+        raise ValueError('Invalid Deck replacement transaction; files preserved')
+    backup = _check_safe_path(plugins_dir / record['backup'])
+    stage = _check_safe_path(plugins_dir / record['stage'])
+    if backup.exists() and not _is_continue_install(backup):
+        raise ValueError('Unowned Deck backup; files preserved')
+    if target.exists() and not _is_continue_install(target):
+        raise ValueError('Unowned active Deck plugin; recovery files preserved')
+    if record['phase'] == 'healthy':
+        if not _is_continue_install(target):
+            raise ValueError('Activated Deck plugin is missing; backup preserved')
+        if backup.exists():
+            shutil.rmtree(backup)
+    else:
+        if backup.exists():
+            if target.exists():
+                shutil.rmtree(target)
+            os.replace(backup, target)
+            _sync_dir(plugins_dir)
+        elif not record['had_old'] and target.exists():
+            shutil.rmtree(target)
+        elif record['had_old'] and not target.exists():
+            raise ValueError('Previous Deck plugin missing; transaction preserved')
+        print('Recovered previous Deck installation state.')
+    if stage.exists():
+        shutil.rmtree(stage)
+    _sync_dir(plugins_dir)
+    transaction.unlink()
+    _sync_dir(plugins_dir)
+
+
 def main() -> int:
     action = os.environ["CONTINUE_DECK_ACTION"]
     local_zip = os.environ["CONTINUE_DECK_ZIP"].strip()
@@ -288,9 +379,18 @@ def main() -> int:
     plugins_dir = _check_safe_path(Path(os.environ["CONTINUE_DECK_PLUGINS_DIR"]))
     dry_run = os.environ["CONTINUE_DECK_DRY_RUN"] == "1"
     target = _check_safe_path(plugins_dir / "Continue")
+    transaction = _check_safe_path(plugins_dir / '.Continue.transaction.json')
 
     if expected_sha and not SHA_RE.match(expected_sha):
         raise ValueError("--sha256 must be a 64-character hex digest")
+
+    # Keep the handle alive until main returns. Dry runs are strictly read-only.
+    lock = None
+    if not dry_run:
+        lock = _lifecycle_lock(plugins_dir)
+        _recover(plugins_dir, target, transaction)
+    elif transaction.exists() or any(plugins_dir.glob('.Continue.bak.*')):
+        raise ValueError('Recovery pending; run status without --dry-run first')
 
     if action == "status":
         if not target.exists():
@@ -364,19 +464,41 @@ def main() -> int:
 
         backup = _check_safe_path(plugins_dir / f".Continue.bak.{os.getpid()}")
         if backup.exists():
-            shutil.rmtree(backup)
+            raise ValueError('Deck backup already exists; files preserved')
         had_old = target.exists()
+        # Both the replacement and the recovery authority reach disk before
+        # either rename. A killed process needs no in-memory exception handler.
+        for path in unpacked_dir.rglob('*'):
+            if path.is_file():
+                with path.open('r+b') as stream:
+                    os.fsync(stream.fileno())
+        for path in sorted((p for p in unpacked_dir.rglob('*') if p.is_dir()), key=lambda p: len(p.parts), reverse=True):
+            _sync_dir(path)
+        _sync_dir(unpacked_dir)
+        _sync_dir(unpacked_dir.parent)
+        _sync_dir(stage)
+        record = {'owner': 'continue-deck', 'target': str(target), 'backup': backup.name,
+                  'stage': stage.name, 'had_old': had_old, 'phase': 'prepared'}
+        _journal(transaction, record)
         try:
             if had_old:
                 os.replace(target, backup)
+                _sync_dir(plugins_dir)
             os.replace(unpacked_dir, target)
+            _sync_dir(plugins_dir)
+            _sync_dir(unpacked_dir.parent)
+            # Decky can load only a complete public plugin. Runtime restart is
+            # optional (--no-restart); confirm filesystem activation here.
+            if not _is_continue_install(target) or not all(
+                    _check_safe_path(target / Path(name).relative_to('Continue')).is_file() for name in REQUIRED_FILES):
+                raise ValueError('Replacement Deck plugin failed activation validation')
         except Exception:
-            if not target.exists() and backup.exists():
-                os.replace(backup, target)
+            _recover(plugins_dir, target, transaction)
             raise
         else:
-            if backup.exists():
-                shutil.rmtree(backup, ignore_errors=True)
+            record['phase'] = 'healthy'
+            _journal(transaction, record)
+            _recover(plugins_dir, target, transaction)
 
     print(f"Installed Continue? v{installed_ver} -> {target}")
     print("User notes, layouts, and game saves were not modified.")

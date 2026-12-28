@@ -13,7 +13,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('appid')
     parser.add_argument('--out', type=Path, help='Existing output directory (default: Desktop/Downloads)')
-    parser.add_argument('--save-dir', type=Path, help='Collect only this directory instead of discovering saves')
+    parser.add_argument('--save-dir', type=Path, help='Game save directory (required when no game-specific location is known)')
     parser.add_argument('--dry-run', action='store_true', help='List anonymous entries and hashes without writing')
     args = parser.parse_args()
     try:

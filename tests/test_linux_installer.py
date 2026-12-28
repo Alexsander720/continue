@@ -135,7 +135,8 @@ def linux(path):
 
 
 def command(args, env=None, timeout=60):
-    values = {'PYTHONIOENCODING': 'utf-8', 'PYTHONUTF8': '1', 'PYTHONDONTWRITEBYTECODE': '1', **(env or {})}
+    values = {'PYTHONIOENCODING': 'utf-8', 'PYTHONUTF8': '1', 'PYTHONDONTWRITEBYTECODE': '1',
+              'CONTINUE_NO_WIN_TOAST': '1', **(env or {})}
     if WSL:
         args = [WSL, '--exec', '/usr/bin/env', *(k + '=' + v for k, v in values.items()), *args]
         values = os.environ.copy()
@@ -161,6 +162,7 @@ if sys.argv[1] == 'stop':
 if (pathlib.Path(__file__).parent / 'fail-start').exists():
     sys.exit(7)
 (root / 'had-backup-at-start').write_text(str((root / 'app-previous').exists()))
+(root / 'had-journal-at-start').write_text(str(root.with_name(root.name + '.transaction.json').exists()))
 version = json.loads((pathlib.Path(__file__).parents[1] / 'RELEASE.json').read_text())['version']
 lock = (root / 'service.lock').open('a+b')
 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -203,9 +205,15 @@ def installation(tmp_path):
 import os, pathlib, subprocess, sys
 root = pathlib.Path(os.environ['XDG_DATA_HOME']) / 'continue-bp'
 if 'enable' in sys.argv:
-    subprocess.Popen(['bash', str(root / 'run.sh')], stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-elif 'stop' in sys.argv or 'disable' in sys.argv:
+    (root / 'fixture-unit-enabled').touch()
+    if '--now' in sys.argv:
+        subprocess.Popen(['bash', str(root / 'run.sh')], stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+elif 'is-enabled' in sys.argv:
+    sys.exit(0 if (root / 'fixture-unit-enabled').exists() else 1)
+elif 'disable' in sys.argv:
+    (root / 'fixture-unit-enabled').unlink(missing_ok=True)
+elif 'stop' in sys.argv:
     subprocess.run([sys.executable, str(root / 'app/pc/gamehub_bp.py'), 'stop', '--root', str(root)], check=True)
 ''', encoding='utf-8', newline='\n')
     env = {'XDG_DATA_HOME': linux(tmp_path / 'data'), 'XDG_CONFIG_HOME': linux(tmp_path / 'config'),
@@ -263,6 +271,137 @@ def test_failed_start_restores_previous_app_receipt_and_running_service(installa
     assert not (root / 'app-previous').exists()
 
 
+@pytest.mark.parametrize('action,point', [('status', 'backup'), ('install', 'backup'),
+                                         ('uninstall', 'backup'), ('status', 'promote'),
+                                         ('retry-recovery', 'backup')])
+@pytest.mark.parametrize('systemd', [False, True])
+def test_interrupted_replacement_recovers_durable_previous_state(installation, action, point, systemd):
+    package, root, env, invoke = installation
+    mode = [] if systemd else ['--no-systemd']
+    first = invoke('install', *mode)
+    assert first.returncode == 0, first.stdout + first.stderr
+    receipt = (root / 'install-linux.json').read_bytes()
+    launcher = (root / 'run.sh').read_bytes()
+    (root / 'app/previous.txt').write_text('previous release')
+    (root / 'data').mkdir()
+    (root / 'data/keep.json').write_text('{}')
+    (package / 'plugin/package.json').write_text('{"version":"0.2.0"}')
+    script = package / 'pc/install_linux.sh'
+    original = script.read_text()
+    # Exit the actual embedded engine immediately AFTER a successful rename.
+    # Recovery must therefore use its persisted journal in a new process.
+    fault = '''
+_rename = os.rename
+def interrupted_rename(src, dst, *args, **kwargs):
+    result = _rename(src, dst, *args, **kwargs)
+    if Path(dst).name == %r:
+        os._exit(91)
+    return result
+os.rename = interrupted_rename
+''' % ('app-previous' if point == 'backup' else 'app')
+    script.write_text(original.replace("action = os.environ['CONTINUE_LINUX_ACTION']",
+                                       fault + "\naction = os.environ['CONTINUE_LINUX_ACTION']"), newline='\n')
+    failed = invoke('install', *mode)
+    assert failed.returncode == 91, failed.stdout + failed.stderr
+    assert (root / 'app-previous/previous.txt').is_file()
+    assert (root / 'app').exists() == (point == 'promote')
+    transaction = root.with_name(root.name + '.transaction.json')
+    pending = json.loads(transaction.read_text())
+    assert pending['phase'] == 'prepared'
+    assert pending['previous'][0] is not None
+    script.write_text(original, newline='\n')
+    if action == 'retry-recovery':
+        (root / 'app-previous/pc/fail-start').touch()
+        failed_recovery = invoke('status', *mode)
+        assert failed_recovery.returncode != 0
+        assert transaction.is_file(), 'Recovery authority must survive a failed rollback health check'
+        assert (root / 'app/previous.txt').read_text() == 'previous release'
+        (root / 'app/pc/fail-start').unlink()
+        action = 'status'
+    result = invoke(action, *mode)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert 'Recovered previous Linux installation state' in result.stdout
+    assert not transaction.exists()
+    assert not (root / 'app-previous').exists()
+    assert (root / 'data/keep.json').read_text() == '{}'
+    if action == 'status':
+        assert (root / 'app/previous.txt').read_text() == 'previous release'
+        assert (root / 'install-linux.json').read_bytes() == receipt
+        assert (root / 'run.sh').read_bytes() == launcher
+        assert json.loads((root / 'service_ready.json').read_text())['version'] == '0.1.0'
+    elif action == 'install':
+        assert json.loads((root / 'service_ready.json').read_text())['version'] == '0.2.0'
+    else:
+        assert not (root / 'app').exists()
+
+
+def test_legacy_owned_backup_recovers_on_status(installation):
+    package, root, env, invoke = installation
+    first = invoke('install', '--no-systemd')
+    assert first.returncode == 0, first.stdout + first.stderr
+    result = command(['/usr/bin/python3', linux(root / 'app/pc/gamehub_bp.py'), 'stop', '--root', linux(root)], env)
+    assert result.returncode == 0, result.stderr
+    (root / 'app').rename(root / 'app-previous')
+    receipt = root / 'install-linux.json'
+    pending = json.loads(receipt.read_text())
+    pending.update(version='0.2.0', port=9999, systemd=True)
+    receipt.write_text(json.dumps(pending))
+    result = invoke('status', '--no-systemd')
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert 'Recovered previous Linux application' in result.stdout
+    assert (root / 'app/pc/gamehub_bp.py').is_file()
+    assert not (root / 'app-previous').exists()
+    restored = json.loads(receipt.read_text())
+    assert restored['version'] == '0.1.0' and restored['port'] == 8793 and restored['systemd'] is False
+
+
+def test_failed_replacement_restores_disabled_but_active_unit(installation):
+    package, root, env, invoke = installation
+    result = invoke('install')
+    assert result.returncode == 0, result.stdout + result.stderr
+    (root / 'fixture-unit-enabled').unlink()
+    (package / 'pc/fail-start').touch()
+    result = invoke('install')
+    assert result.returncode != 0
+    assert not (root / 'fixture-unit-enabled').exists()
+    assert json.loads((root / 'service_ready.json').read_text())['version'] == '0.1.0'
+    result = invoke('status')
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_first_install_failure_retains_owned_recovery_for_retry(installation):
+    package, root, env, invoke = installation
+    (package / 'pc/fail-start').touch()
+    result = invoke('install', '--no-systemd')
+    assert result.returncode != 0
+    assert not (root / 'app').exists()
+    assert json.loads((root / 'install-linux.json').read_text())['owner'] == 'continue-bp-linux'
+    assert not root.with_name(root.name + '.transaction.json').exists()
+    (package / 'pc/fail-start').unlink()
+    result = invoke('install', '--no-systemd')
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_linux_unowned_backup_and_invalid_journal_preserve_files(installation):
+    package, root, env, invoke = installation
+    root.mkdir(parents=True)
+    (root / 'install-linux.json').write_text('{"owner":"continue-bp-linux"}')
+    backup = root / 'app-previous'
+    backup.mkdir()
+    (backup / 'keep').write_text('foreign')
+    result = invoke('status', '--no-systemd')
+    assert result.returncode != 0
+    assert (backup / 'keep').read_text() == 'foreign'
+    transaction = root.with_name(root.name + '.transaction.json')
+    transaction.write_text(json.dumps({'owner': 'continue-bp-linux', 'root': linux(root),
+                           'unit': env['XDG_CONFIG_HOME'] + '/systemd/user/continue-bp.service',
+                           'phase': 'prepared', 'had_app': True, 'running': False, 'stage': '../outside'}))
+    result = invoke('uninstall', '--no-systemd')
+    assert result.returncode != 0
+    assert transaction.is_file()
+    assert (backup / 'keep').read_text() == 'foreign'
+
+
 def test_manual_instance_stops_before_migration_to_systemd(installation):
     package, root, env, invoke = installation
     first = invoke('install', '--no-systemd')
@@ -274,6 +413,7 @@ def test_manual_instance_stops_before_migration_to_systemd(installation):
     ready = json.loads((root / 'service_ready.json').read_text())
     assert ready['version'] == '0.2.0' and ready['pid'] != old_pid
     assert (root / 'had-backup-at-start').read_text() == 'True'
+    assert (root / 'had-journal-at-start').read_text() == 'True'
     assert not (root / 'app-previous').exists()
 
 

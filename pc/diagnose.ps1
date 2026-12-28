@@ -283,6 +283,13 @@ function Invoke-ContinuePythonVersionProbe([string]$PythonExe, [string]$ExtraPre
         $outTask = $proc.StandardOutput.ReadToEndAsync()
         $errTask = $proc.StandardError.ReadToEndAsync()
         if (-not $proc.WaitForExit(5000)) {
+            # Only the probe we started belongs to this diagnostic. Reap it
+            # before disposing redirected streams and the process handle.
+            try {
+                if (-not $proc.HasExited) { $proc.Kill() }
+            } finally {
+                $proc.WaitForExit()
+            }
             return $null
         }
         $ver = $outTask.Result.Trim()

@@ -20,6 +20,15 @@ def _default_data_dir() -> Path:
                 return base / "data"
             return base
     home = Path.home()
+    if sys.platform.startswith('linux'):
+        # Match gamehub_bp.default_root and install_linux.sh, including the XDG
+        # requirement that an override be absolute. An installed PC profile wins
+        # over legacy/Deck locations, even when it currently contains no notes.
+        data_home = os.environ.get('XDG_DATA_HOME', '')
+        anchor = Path(data_home) if os.path.isabs(data_home) else home / '.local/share'
+        runtime_data = anchor / 'continue-bp' / 'data'
+        if runtime_data.parent.is_dir():
+            return runtime_data
     for candidate in (
         home / "homebrew" / "data" / "Continue",
         home / ".local" / "share" / "Continue" / "data",
@@ -27,7 +36,7 @@ def _default_data_dir() -> Path:
     ):
         if candidate.is_dir():
             return candidate
-    return Path.cwd()
+    return runtime_data if sys.platform.startswith('linux') else Path.cwd()
 
 
 def main(argv=None) -> int:
@@ -60,7 +69,7 @@ def main(argv=None) -> int:
     p_ldisc.add_argument("--timeout", type=float, default=1.5, help="Scan duration in seconds (default: 1.5)")
 
     args = parser.parse_args(argv)
-    data_dir = args.data_dir or _default_data_dir() if getattr(args, "data_dir", None) is not None else _default_data_dir()
+    data_dir = getattr(args, 'data_dir', None) or _default_data_dir()
 
     try:
         if args.command == "export":

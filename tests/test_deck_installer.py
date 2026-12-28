@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -11,6 +12,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALLER = ROOT / "deck" / "install_deck.sh"
@@ -42,6 +44,75 @@ def _has_linux_bash() -> bool:
 
 
 class DeckInstallerTests(unittest.TestCase):
+    def test_desktop_exec_field_expansion_preserves_path_argument(self):
+        line = next(line[5:] for line in (ROOT / 'deck/Install-Continue.desktop').read_text().splitlines()
+                    if line.startswith('Exec='))
+        for path in ('/tmp/Continue/Install.desktop', "/tmp/space O'Connor $ & (test)/Install.desktop"):
+            # GLib shell-quotes the field value before parsing the Exec command.
+            args = shlex.split(line.replace('%k', shlex.quote(path)))
+            self.assertEqual(args[:4], ['konsole', '-e', 'bash', '-c'])
+            self.assertEqual(args[-1], path)
+            self.assertIn('dirname -- "$0"', args[4])
+
+    @unittest.skipUnless(_has_linux_bash(), 'needs Linux GLib')
+    def test_desktop_exec_with_real_glib_resolves_script_directory(self):
+        import ctypes.util
+        if not ctypes.util.find_library('gio-2.0'):
+            self.skipTest('GLib GIO unavailable')
+        # gio's CLI constructs from a keyfile without retaining its filename,
+        # so it drops %k. Desktop launchers construct from the filename instead.
+        launch = '''
+import ctypes, ctypes.util, sys
+gio = ctypes.CDLL(ctypes.util.find_library('gio-2.0'))
+gio.g_desktop_app_info_new_from_filename.argtypes = [ctypes.c_char_p]
+gio.g_desktop_app_info_new_from_filename.restype = ctypes.c_void_p
+gio.g_app_info_launch.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+gio.g_app_info_launch.restype = ctypes.c_int
+info = gio.g_desktop_app_info_new_from_filename(sys.argv[1].encode())
+assert info, 'GLib rejected the desktop entry'
+error = ctypes.c_void_p()
+assert gio.g_app_info_launch(info, None, None, ctypes.byref(error)), 'GLib launch failed'
+'''
+        with tempfile.TemporaryDirectory(prefix='deck_glib_') as td:
+            base = Path(td)
+            bindir = base / 'bin'
+            bindir.mkdir()
+            fake = bindir / 'konsole'
+            fake.write_text('''#!/usr/bin/python3
+import json, os, subprocess, sys
+# Execute only the directory calculation from the actual Exec argument.
+if len(sys.argv) != 6:
+    raise RuntimeError(repr(sys.argv))
+body = sys.argv[4].split('; bash ', 1)[0] + '; printf "%s" "$SCRIPT_DIR"'
+r = subprocess.run(['bash', '-c', body, sys.argv[5]], capture_output=True, text=True)
+with open(os.environ['CAPTURE'] + '.tmp', 'w') as out:
+    json.dump({'zero': sys.argv[5], 'directory': r.stdout, 'error': r.stderr, 'code': r.returncode}, out)
+os.replace(os.environ['CAPTURE'] + '.tmp', os.environ['CAPTURE'])
+''')
+            fake.chmod(0o755)
+            for name in ('ordinary', "space O'Connor $ & (test)"):
+                folder = base / name
+                folder.mkdir()
+                desktop = folder / 'Install-Continue.desktop'
+                desktop.write_text((ROOT / 'deck/Install-Continue.desktop').read_text().replace(
+                    'Exec=konsole ', 'Exec=' + str(fake) + ' '))
+                capture = base / 'capture.json'
+                capture.unlink(missing_ok=True)
+                result = subprocess.run([sys.executable, '-c', launch, str(desktop)], capture_output=True, text=True,
+                                        env={**os.environ, 'PATH': str(bindir) + ':' + os.environ['PATH'],
+                                             'CAPTURE': str(capture)}, timeout=15)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                import time
+                until = time.monotonic() + 5
+                while not capture.exists() and time.monotonic() < until:
+                    time.sleep(0.05)
+                self.assertTrue(capture.exists(), result.stdout + result.stderr)
+                data = json.loads(capture.read_text())
+                self.assertEqual(data['zero'], str(desktop))
+                self.assertEqual(data['directory'], str(folder))
+                self.assertEqual(data['error'], '')
+                self.assertEqual(data['code'], 0)
+
     def test_script_uses_lf_and_strict_security_guards(self):
         raw = INSTALLER.read_bytes()
         self.assertNotIn(b"\r\n", raw, "deck/install_deck.sh must use LF line endings")
@@ -81,7 +152,7 @@ class DeckInstallerTests(unittest.TestCase):
                 "CONTINUE_DECK_DRY_RUN": "1" if dry_run else "0",
             })
             return subprocess.run(
-                [sys.executable, "-B", "-c", py_body],
+                [sys.executable, "-B", "-"], input=py_body,
                 env=env,
                 capture_output=True,
                 text=True,
@@ -177,7 +248,7 @@ class DeckInstallerTests(unittest.TestCase):
                 "CONTINUE_DECK_DRY_RUN": "0",
             })
             r_perm = subprocess.run(
-                [sys.executable, "-B", "-c", wrapper],
+                [sys.executable, "-B", "-"], input=wrapper,
                 env=env,
                 capture_output=True,
                 text=True,
@@ -250,6 +321,10 @@ class DeckInstallerTests(unittest.TestCase):
             outside.mkdir()
             for linked in (target, target.parent, home / 'homebrew'):
                 with self.subTest(linked=linked):
+                    # The persistent lock inode must not be removed by the
+                    # installer (waiters may hold it). Clean it only in this
+                    # isolated fixture before replacing its parent with a link.
+                    (home / 'homebrew/plugins.continue.lifecycle.lock').unlink(missing_ok=True)
                     if linked.exists():
                         linked.rmdir()
                     linked.symlink_to(outside, target_is_directory=True)
@@ -259,6 +334,98 @@ class DeckInstallerTests(unittest.TestCase):
                         self.assertIn('symlinked path component', result.stderr)
                     self.assertEqual(list(outside.iterdir()), [])
                     linked.unlink()
+
+
+def _engine():
+    return INSTALLER.read_text().split("python3 - <<'PY'\n", 1)[1].split('\nPY\n', 1)[0]
+
+
+def _run_engine(plugins, action, archive, prefix=''):
+    return subprocess.run([sys.executable, '-B', '-'], input=prefix + _engine(), capture_output=True,
+                          text=True, timeout=30, env={**os.environ,
+                          'CONTINUE_DECK_ACTION': action, 'CONTINUE_DECK_ZIP': str(archive),
+                          'CONTINUE_DECK_SHA256': '', 'CONTINUE_DECK_VERSION': '',
+                          'CONTINUE_DECK_PLUGINS_DIR': str(plugins), 'CONTINUE_DECK_DRY_RUN': '0'})
+
+
+@pytest.mark.parametrize('action', ['status', 'install', 'uninstall'])
+@pytest.mark.parametrize('point', ['backup', 'promote'])
+def test_interrupted_deck_replacement_recovers_before_lifecycle(tmp_path, action, point):
+    archive = tmp_path / 'release.zip'
+    _make_fake_deck_zip(archive, version='0.1.0')
+    plugins = tmp_path / 'plugins'
+    result = _run_engine(plugins, 'install', archive)
+    assert result.returncode == 0, result.stderr
+    target = plugins / 'Continue'
+    (target / 'old.txt').write_text('old release')
+    data = tmp_path / 'data/Continue/notes.json'
+    data.parent.mkdir(parents=True)
+    data.write_text('{}')
+    _make_fake_deck_zip(archive, version='0.2.0')
+    prefix = '''
+import os
+_replace = os.replace
+def interrupted_replace(src, dst, *args, **kwargs):
+    result = _replace(src, dst, *args, **kwargs)
+    if %s:
+        os._exit(91)
+    return result
+os.replace = interrupted_replace
+''' % ("os.path.basename(dst).startswith('.Continue.bak.')" if point == 'backup' else "os.path.basename(dst) == 'Continue'")
+    result = _run_engine(plugins, 'install', archive, prefix)
+    assert result.returncode == 91, result.stderr
+    transaction = plugins / '.Continue.transaction.json'
+    assert json.loads(transaction.read_text())['phase'] == 'prepared'
+    assert len(list(plugins.glob('.Continue.bak.*'))) == 1
+    assert target.exists() == (point == 'promote')
+    result = _run_engine(plugins, action, archive)
+    assert result.returncode == 0, result.stderr
+    assert 'Recovered previous Deck installation state' in result.stdout
+    assert not transaction.exists()
+    assert not list(plugins.glob('.Continue.bak.*'))
+    assert not list(plugins.glob('.continue_stage_*'))
+    assert data.read_text() == '{}'
+    if action == 'status':
+        assert (target / 'old.txt').read_text() == 'old release'
+        assert 'v0.1.0' in result.stdout
+    elif action == 'install':
+        assert json.loads((target / 'RELEASE.json').read_text())['version'] == '0.2.0'
+    else:
+        assert not target.exists()
+
+
+def test_legacy_deck_backup_recovers_but_unowned_backup_is_preserved(tmp_path):
+    archive = tmp_path / 'release.zip'
+    _make_fake_deck_zip(archive)
+    plugins = tmp_path / 'plugins'
+    result = _run_engine(plugins, 'install', archive)
+    assert result.returncode == 0, result.stderr
+    (plugins / 'Continue').rename(plugins / '.Continue.bak.123')
+    result = _run_engine(plugins, 'status', archive)
+    assert result.returncode == 0, result.stderr
+    assert 'Recovered previous Continue plugin' in result.stdout
+    assert (plugins / 'Continue/main.py').is_file()
+    unrelated = plugins / '.Continue.bak.456'
+    unrelated.mkdir()
+    (unrelated / 'keep').write_text('foreign')
+    result = _run_engine(plugins, 'uninstall', archive)
+    assert result.returncode != 0
+    assert (unrelated / 'keep').read_text() == 'foreign'
+    assert (plugins / 'Continue/main.py').is_file()
+
+
+@pytest.mark.parametrize('action', ['status', 'install', 'uninstall'])
+def test_deck_lifecycle_lock_serializes_operations(tmp_path, action):
+    archive = tmp_path / 'release.zip'
+    _make_fake_deck_zip(archive)
+    plugins = tmp_path / 'plugins'
+    # Hold an independent lock handle while the real entry point runs.
+    definitions = _engine().split('\ntry:\n    raise SystemExit(main())', 1)[0]
+    prefix = definitions + '\nheld = _lifecycle_lock(Path(os.environ["CONTINUE_DECK_PLUGINS_DIR"]))\n'
+    result = _run_engine(plugins, action, archive, prefix)
+    assert result.returncode != 0
+    assert 'lifecycle operation' in result.stderr
+    assert not plugins.exists()
 
 
 if __name__ == "__main__":

@@ -83,18 +83,6 @@ receipt = root / 'install-linux.json'
 for owned_path in (receipt, root / 'app', root / 'run.sh'):
     if owned_path.is_symlink():
         sys.exit('Linked installation files are refused')
-if root.exists() and not receipt.is_file():
-    sys.exit('Destination already exists without a Linux install receipt; move it aside first')
-if receipt.exists():
-    try:
-        owned = json.loads(receipt.read_text())
-        assert owned.get('owner') == 'continue-bp-linux'
-    except (ValueError, AssertionError):
-        sys.exit('Invalid Linux install receipt; nothing changed')
-if unit.exists() and not unit.read_text().startswith('# Continue? managed Linux user service\n'):
-    sys.exit('User service belongs to another installation; nothing changed')
-if unit.exists() and os.environ['CONTINUE_LINUX_NO_SYSTEMD'] == '1':
-    sys.exit('A managed user service exists; omit --no-systemd to manage it safely')
 if os.environ['CONTINUE_LINUX_ACTION'] == 'install':
     source = Path(os.environ['CONTINUE_LINUX_SOURCE'])
     for name in ('plugin/main.py', 'plugin/dist/index.js', 'pc/gamehub_bp.py', 'plugin/package.json'):
@@ -105,7 +93,7 @@ PY
 # Hold one advisory lifecycle lock across validation, service stop, swap and health.
 # Keep it beside the profile so a first install need not claim an unreceipted root.
 python3 - <<'PY_LIFECYCLE'
-import fcntl, json, os, re, shlex, shutil, subprocess, sys, tempfile, time
+import base64, fcntl, json, os, re, secrets, shlex, shutil, subprocess, sys, time
 import urllib.request
 from pathlib import Path
 
@@ -132,12 +120,10 @@ except OSError:
 safe(root)
 safe(unit)
 receipt = root / 'install-linux.json'
+backup = root / 'app-previous'
+transaction = safe(root.with_name(root.name + '.transaction.json'))
 for path in (receipt, root / 'app', root / 'app-previous', root / 'run.sh', root / 'service.lock', root / 'service_ready.json'):
     safe(path)
-if root.exists() and not receipt.is_file():
-    sys.exit('Destination has no Linux install receipt')
-if receipt.exists() and json.loads(receipt.read_text()).get('owner') != 'continue-bp-linux':
-    sys.exit('Invalid Linux install receipt')
 if unit.exists() and not unit.read_text().startswith('# Continue? managed Linux user service\n'):
     sys.exit('User service belongs to another installation')
 if unit.exists() and not systemd:
@@ -145,6 +131,37 @@ if unit.exists() and not systemd:
 
 def ctl(*args):
     subprocess.run(['systemctl', '--user', *args], check=True)
+
+
+def sync_dir(path):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def durable_write(path, data):
+    safe(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = safe(path.with_name(path.name + '.transaction-tmp'))
+    with temporary.open('wb') as stream:
+        stream.write(data)
+        if path == root / 'run.sh':
+            os.fchmod(stream.fileno(), 0o700)
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.replace(temporary, path)
+    sync_dir(path.parent)
+
+
+def journal(record):
+    durable_write(transaction, (json.dumps(record) + '\n').encode())
+
+
+def clear_journal():
+    transaction.unlink()
+    sync_dir(transaction.parent)
 
 def idle():
     path = safe(root / 'service.lock')
@@ -202,6 +219,101 @@ def start(version, use_systemd=None):
         time.sleep(0.1)
     raise RuntimeError('Service failed fresh owned readiness')
 
+
+def recover():
+    if not transaction.exists():
+        # Upgrade path for an interruption made by an older installer. Only a
+        # receipted public Linux application may be recovered without a journal.
+        if backup.exists():
+            meta = json.loads(receipt.read_text()) if receipt.is_file() else {}
+            release = safe(backup / 'RELEASE.json')
+            old = json.loads(release.read_text()) if release.is_file() else {}
+            if (meta.get('owner') != 'continue-bp-linux' or old.get('channel') != 'public'
+                    or old.get('platform') != 'linux' or not safe(backup / 'pc/gamehub_bp.py').is_file()
+                    or not re.fullmatch(r'\d+\.\d+\.\d+', str(old.get('version', '')))
+                    or (root / 'app').exists()):
+                raise RuntimeError('Unowned or ambiguous previous application backup; files preserved')
+            # Old installers wrote the *new* receipt before the first rename.
+            # Recover its version/mode/port from the surviving old application
+            # and launcher so a later rollback does not expect a wrong version.
+            launcher = safe(root / 'run.sh')
+            args = shlex.split(launcher.read_text(), comments=True)
+            port = args[args.index('--media-port') + 1]
+            if not port.isdigit() or not 1024 <= int(port) <= 65535:
+                raise RuntimeError('Invalid previous launcher port; backup preserved')
+            meta.update(version=old['version'], systemd=unit.exists(), port=int(port))
+            durable_write(receipt, (json.dumps(meta) + '\n').encode())
+            backup.rename(root / 'app')
+            sync_dir(root)
+            print('Recovered previous Linux application.')
+        return
+    record = json.loads(transaction.read_text())
+    if (record.get('owner') != 'continue-bp-linux' or record.get('root') != str(root)
+            or record.get('unit') != str(unit) or record.get('phase') not in ('prepared', 'healthy')
+            or type(record.get('had_app')) is not bool or type(record.get('running')) is not bool
+            or not re.fullmatch(r'app-stage-[A-Za-z0-9_-]+', record.get('stage', ''))):
+        raise RuntimeError('Invalid Linux recovery transaction; files preserved')
+    paths = (receipt, root / 'run.sh', unit)
+    previous = record['previous']
+    if not isinstance(previous, list) or len(previous) != len(paths):
+        raise RuntimeError('Invalid previous Linux installation state')
+    contents = [base64.b64decode(value, validate=True) if value is not None else None for value in previous]
+    prev_meta = json.loads(contents[0]) if contents[0] is not None else None
+    if prev_meta is not None and prev_meta.get('owner') != 'continue-bp-linux':
+        raise RuntimeError('Invalid previous Linux receipt')
+    stage = safe(root / record['stage'])
+    if record['phase'] == 'healthy':
+        if not safe(root / 'app/pc/gamehub_bp.py').is_file():
+            raise RuntimeError('Healthy replacement is missing; recovery files preserved')
+        if backup.exists():
+            shutil.rmtree(safe(backup))
+    else:
+        # If the process died after the backup rename, restore a runnable path
+        # before stopping an owned service. This also makes retries idempotent.
+        if backup.exists() and not (root / 'app').exists():
+            backup.rename(root / 'app')
+            sync_dir(root)
+        stop()
+        if backup.exists():
+            if (root / 'app').exists():
+                shutil.rmtree(safe(root / 'app'))
+            backup.rename(root / 'app')
+            sync_dir(root)
+        elif not record['had_app'] and (root / 'app').exists():
+            shutil.rmtree(safe(root / 'app'))
+        if systemd and contents[2] is None and unit.exists():
+            subprocess.run(['systemctl', '--user', 'disable', 'continue-bp.service'], check=False)
+        for path, content in zip(paths, contents):
+            if content is None:
+                if path == receipt:
+                    # Like uninstall, retain ownership of any newly created
+                    # runtime data after a failed first install.
+                    durable_write(path, b'{"owner":"continue-bp-linux","recovered":true}\n')
+                    continue
+                safe(path).unlink(missing_ok=True)
+                if path.parent.exists():
+                    sync_dir(path.parent)
+            else:
+                durable_write(path, content)
+        if systemd:
+            ctl('daemon-reload')
+        if record['running'] and prev_meta is not None and (root / 'run.sh').exists():
+            start(prev_meta['version'], use_systemd=prev_meta.get('systemd', False))
+        if systemd and contents[2] is not None:
+            ctl('enable' if record.get('enabled', False) else 'disable', 'continue-bp.service')
+        print('Recovered previous Linux installation state.')
+    if stage.exists():
+        shutil.rmtree(stage)
+    sync_dir(root)
+    clear_journal()
+
+
+recover()
+if root.exists() and not receipt.is_file():
+    sys.exit('Destination has no Linux install receipt')
+if receipt.exists() and json.loads(receipt.read_text()).get('owner') != 'continue-bp-linux':
+    sys.exit('Invalid Linux install receipt')
+
 if action == 'status':
     if not (root / 'app/pc/gamehub_bp.py').is_file():
         print('Not installed (retained data may exist).')
@@ -228,18 +340,23 @@ package = json.loads((source / 'plugin/package.json').read_text())
 version = package['version']
 if not re.fullmatch(r'\d+\.\d+\.\d+', version):
     sys.exit('Invalid package version')
-backup = safe(root / 'app-previous')
-if backup.exists():
-    sys.exit('Previous application backup exists; preserve it before reinstalling')
-root.mkdir(parents=True, exist_ok=True)
 # Record ownership early so an interrupted first install remains recoverable.
 previous = {path: path.read_bytes() if path.exists() else None for path in (receipt, root / 'run.sh', unit)}
 stage = None
-swapped = False
-stopped = False
+record = None
 try:
-    stage = safe(Path(tempfile.mkdtemp(prefix='app-stage-', dir=root)))
-    receipt.write_text(json.dumps({'owner': 'continue-bp-linux', 'version': version, 'port': int(os.environ['CONTINUE_LINUX_PORT']), 'systemd': systemd}) + '\n')
+    stage = safe(root / ('app-stage-' + secrets.token_hex(8)))
+    record = {'owner': 'continue-bp-linux', 'root': str(root), 'unit': str(unit), 'phase': 'prepared',
+              'stage': stage.name, 'had_app': (root / 'app').exists(), 'running': not idle(),
+              'enabled': bool(systemd and unit.exists() and subprocess.run(
+                  ['systemctl', '--user', 'is-enabled', '--quiet', 'continue-bp.service'],
+                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0),
+              'previous': [base64.b64encode(content).decode('ascii') if content is not None else None
+                           for content in previous.values()]}
+    journal(record)
+    root.mkdir(parents=True, exist_ok=True)
+    stage.mkdir()
+    durable_write(receipt, (json.dumps({'owner': 'continue-bp-linux', 'version': version, 'port': int(os.environ['CONTINUE_LINUX_PORT']), 'systemd': systemd}) + '\n').encode())
     ignore = shutil.ignore_patterns('__pycache__', '*.pyc', '*.bak*', 'node_modules', '.git', 'logs', 'cache')
     for name in ('plugin', 'pc'):
         for path in (source / name).rglob('*'):
@@ -251,52 +368,41 @@ try:
             shutil.copyfile(source / name, stage / name)
     (stage / 'RELEASE.json').write_text(json.dumps({'version': version, 'channel': 'public', 'platform': 'linux'}) + '\n')
     (stage / 'plugin/RELEASE.json').write_text(json.dumps({'version': version, 'channel': 'public'}) + '\n')
+    # Persist the staged replacement before making its name active.
+    for path in stage.rglob('*'):
+        if path.is_file():
+            with path.open('rb') as stream:
+                os.fsync(stream.fileno())
+    for path in sorted((p for p in stage.rglob('*') if p.is_dir()), key=lambda p: len(p.parts), reverse=True):
+        sync_dir(path)
+    sync_dir(stage)
     stop()
-    stopped = True
     app = safe(root / 'app')
     if app.exists():
         app.rename(backup)
+        sync_dir(root)
     stage.rename(app)
-    swapped = True
+    sync_dir(root)
     launcher = '#!/usr/bin/env bash\nset -euo pipefail\nexec ' + ' '.join(shlex.quote(str(arg)) for arg in
         (sys.executable, root / 'app/pc/gamehub_bp.py', 'run', '--root', root,
          '--media-port', os.environ['CONTINUE_LINUX_PORT'])) + '\n'
-    (root / 'run.sh').write_text(launcher)
-    (root / 'run.sh').chmod(0o700)
+    durable_write(root / 'run.sh', launcher.encode())
     if systemd:
         unit.parent.mkdir(parents=True, exist_ok=True)
         escape = lambda text: str(text).replace('\\', '\\\\').replace('"', '\\"').replace('%', '%%').replace('$', '$$')
-        unit.write_text('# Continue? managed Linux user service\n'
+        durable_write(unit, ('# Continue? managed Linux user service\n'
             '[Unit]\nDescription=Continue? Steam Big Picture\nAfter=graphical-session.target\n\n'
             '[Service]\nType=simple\nExecStart="' + escape(root / 'run.sh') + '"\n'
-            'Restart=on-failure\nRestartSec=5\nUMask=0077\n\n[Install]\nWantedBy=default.target\n')
+            'Restart=on-failure\nRestartSec=5\nUMask=0077\n\n[Install]\nWantedBy=default.target\n').encode())
     start(version)
 except BaseException:
-    if swapped:
-        stop()
-        shutil.rmtree(safe(root / 'app'))
-    if backup.exists():
-        backup.rename(root / 'app')
-    if systemd and previous[unit] is None and unit.exists():
-        subprocess.run(['systemctl', '--user', 'disable', 'continue-bp.service'], check=False)
-    for path, content in previous.items():
-        safe(path)
-        if content is None:
-            path.unlink(missing_ok=True)
-        else:
-            path.write_bytes(content)
-    prev_meta = json.loads(previous[receipt]) if previous[receipt] is not None else None
-    prev_systemd = bool(prev_meta.get('systemd')) if prev_meta is not None else False
-    if systemd and not prev_systemd:
-        ctl('daemon-reload')
-    if stopped and prev_meta is not None and (root / 'run.sh').exists():
-        start(prev_meta['version'], use_systemd=prev_systemd)
-    elif prev_systemd:
-        ctl('daemon-reload')
+    if transaction.exists():
+        recover()
     raise
 else:
-    if backup.exists():
-        shutil.rmtree(safe(backup))
+    record['phase'] = 'healthy'
+    journal(record)
+    recover()
     print('Installed and healthy. Manual start: bash ' + shlex.quote(str(root / 'run.sh')))
 finally:
     if stage is not None and stage.exists():

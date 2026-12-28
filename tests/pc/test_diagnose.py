@@ -240,11 +240,54 @@ class TestDiagnosePs1(unittest.TestCase):
         found_bad_members = []
         for expr in members:
             target, _, method = expr.rpartition("::")
+            # The version probe owns exactly one child process. Its timeout may
+            # terminate that instance; all other mutating methods remain banned.
+            if method == 'Kill' and target == '$proc':
+                probe = SCRIPT.read_text(encoding='utf-8-sig').split('function Invoke-ContinuePythonVersionProbe', 1)[1].split('\nfunction ', 1)[0]
+                self.assertEqual(probe.count('$proc.Kill()'), 1)
+                continue
             if method in forbidden_member_names:
                 found_bad_members.append(expr)
             elif method == "Replace" and any(io_tok in target.lower() for io_tok in ("io.file", "file]")):
                 found_bad_members.append(expr)
         self.assertEqual(found_bad_members, [], f"Forbidden mutating .NET methods found: {found_bad_members}")
+
+    def test_slow_python_probe_is_terminated_and_reaped(self):
+        with tempfile.TemporaryDirectory(prefix='diagnose_probe_') as td:
+            base = Path(td)
+            probe_script = base / 'slow.py'
+            marker = base / 'probe.pid'
+            probe_script.write_text('import os, pathlib, time\n'
+                                    f'pathlib.Path({str(marker)!r}).write_text(str(os.getpid()))\n'
+                                    'time.sleep(12)\n', encoding='utf-8')
+            source = SCRIPT.read_text(encoding='utf-8-sig')
+            probe = source.split('function Invoke-ContinuePythonVersionProbe', 1)[1].split('\nfunction ', 1)[0]
+            probe = 'function Invoke-ContinuePythonVersionProbe' + probe
+            quote = lambda value: "'" + str(value).replace("'", "''") + "'"
+            # Put the script in the existing prefix argument; Python executes it
+            # before the version command. No production timeout is shortened.
+            ps = ("$ErrorActionPreference='Stop';\n" + probe + '\n'
+                  '$timer=[Diagnostics.Stopwatch]::StartNew(); '
+                  f'$value=Invoke-ContinuePythonVersionProbe {quote(sys.executable)} {quote(chr(34) + str(probe_script) + chr(34))}; '
+                  f'$childId=[int][IO.File]::ReadAllText({quote(marker)}); '
+                  '$alive=$null -ne (Get-Process -Id $childId -ErrorAction SilentlyContinue); '
+                  '[pscustomobject]@{empty=($null -eq $value); alive=$alive; elapsed=$timer.Elapsed.TotalSeconds} | ConvertTo-Json')
+            # An unrelated child must survive the diagnostic's timeout cleanup.
+            unrelated = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(45)'])
+            try:
+                result = _run_ps(['-Command', ps], timeout=20)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                data = json.loads(result.stdout)
+                self.assertTrue(data['empty'])
+                self.assertFalse(data['alive'])
+                self.assertGreaterEqual(data['elapsed'], 5)
+                self.assertLess(data['elapsed'], 15)
+                self.assertIsNone(unrelated.poll())
+                self.assertIn('$proc.WaitForExit()', probe)
+                self.assertLess(probe.index('$proc.WaitForExit()'), probe.index('$proc.Dispose()'))
+            finally:
+                unrelated.terminate()
+                unrelated.wait(timeout=10)
 
     def test_redaction_of_profiles_usernames_and_secrets_fixture(self) -> None:
         snapshot, forbidden = _synthetic_fixture()
