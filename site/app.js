@@ -515,6 +515,9 @@ toggle.onclick = () => {
   if (open) $("#nav a").focus({ preventScroll: true });
 };
 for (const link of $$("#nav a")) link.addEventListener("click", () => menu(false));
+document.addEventListener("focusin", event => {
+  if (top_.classList.contains("open") && !top_.contains(event.target)) menu(false);
+});
 addEventListener("keydown", event => { if (event.key === "Escape" && top_.classList.contains("open")) { menu(false); toggle.focus(); } });
 addEventListener("scroll", () => top_.classList.toggle("scrolled", scrollY > 8), { passive: true });
 for (const button of $$("[data-lang]")) button.onclick = () => { lang = button.dataset.lang; remember("lang", lang); showTexts(); };

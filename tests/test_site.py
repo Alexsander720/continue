@@ -98,6 +98,31 @@ def test_optional_features_and_smooth_start(data, language, account, downloads, 
         assert all(term in item for term in (title, button, off, 'Windows', 'Big Picture', 'Steam'))
 
 
+@pytest.mark.parametrize('language,key,picker', [
+    ('en', 'your own API key', 'open the artwork picker'),
+    ('uk', 'свій ключ API', 'відкриєш вікно вибору зображень'),
+    ('ru', 'свой ключ API', 'откроешь окно выбора изображений'),
+], ids=LANGUAGES)
+def test_steamgriddb_requires_a_key_and_the_artwork_picker(data, language, key, picker):
+    for section in ('POINTS', 'FAQ'):
+        mentions = [sentence for _, body in data[section][language]
+                    for sentence in body.split('.') if 'SteamGridDB' in sentence]
+        assert mentions and all(key in s and picker in s for s in mentions), (section, mentions)
+
+
+@pytest.mark.parametrize('language,buttons,confirm', [
+    ('en', ['Install / Update', 'Check status', 'Diagnostics', 'Uninstall'], 'confirm'),
+    ('uk', ['Встановити / Оновити', 'Перевірити статус', 'Діагностика', 'Видалити'], 'підтвердь'),
+    ('ru', ['Установить / Обновить', 'Проверить статус', 'Диагностика', 'Удалить'], 'подтверди'),
+], ids=LANGUAGES)
+def test_windows_setup_buttons_confirmation_and_cli(data, language, buttons, confirm):
+    strings = data['STR'][language]
+    steps = strings['in.w2'] + ' ' + strings['in.w3']
+    assert re.findall(r'<b>(.*?)</b>', steps) == buttons
+    assert confirm in steps.split(f'<b>{buttons[-1]}</b>')[1]
+    assert '<code>setup.cmd --cli</code>' in steps
+
+
 def test_install_and_hero_fallback_match_english(data):
     page = text('index.html')
     for key in ('hero.lead', 'in.d1', 'in.d2', 'in.d3', 'in.w1', 'in.w2', 'in.w3', 'in.linux.p'):

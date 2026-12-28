@@ -26,6 +26,36 @@ def demo_browser():
     server.server_close()
 
 
+def test_mobile_menu_closes_when_tab_reaches_download(demo_browser):
+    from playwright.sync_api import expect
+
+    context, address = demo_browser
+    page = context.new_page()
+    page.set_viewport_size({'width': 768, 'height': 900})
+    try:
+        page.goto(address + '?lang=en')
+        toggle = page.locator('#navToggle')
+        nav = page.locator('#nav')
+        toggle.click()
+        expect(toggle).to_have_attribute('aria-expanded', 'true')
+        # The language buttons and toggle follow the links inside the header.
+        for control in page.locator('#nav a, #top button').all():
+            expect(control).to_be_focused()
+            expect(nav).to_be_visible()
+            page.keyboard.press('Tab')
+
+        download = page.locator('.hero a[href="#install"]')
+        expect(download).to_be_focused()
+        expect(nav).to_be_hidden()
+        expect(toggle).to_have_attribute('aria-expanded', 'false')
+        assert download.evaluate("""link => {
+            const {left, top, width, height} = link.getBoundingClientRect();
+            return link.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+        }""")
+    finally:
+        page.close()
+
+
 @pytest.mark.parametrize('width', [320, 768, 1440])
 def test_install_links_and_expanded_sections_fit_in_every_language(demo_browser, width):
     from playwright.sync_api import expect
