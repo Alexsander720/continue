@@ -162,7 +162,7 @@ class Plugin:
         # Once, on 01.10.2026: a live background costs about 0.4 W and only on the page of a game (measured 3.1 against 2.7 W; it pauses
         # while a game runs), so the default became "always". A choice made by the player after that is left alone.
         with _settings_io_lock:
-            s = await self.get_settings()
+            s = self._get_settings()
             if getattr(self, "_settings_read_err", None) is None and not self._is_standalone() and not s.get("schema"):
                 if s.get("live_bg") in (None, "ac"):
                     s["live_bg"] = "always"
@@ -331,6 +331,10 @@ class Plugin:
             _atomic_json(self._settings_path(), settings)
 
     async def get_settings(self):
+        return self._get_settings()
+
+    def _get_settings(self):
+        """Synchronous snapshot for settings transactions that must never yield."""
         self._settings_read_err = None
         with _settings_io_lock:
             reader = getattr(self, "_settings_reader", None)
@@ -419,7 +423,7 @@ class Plugin:
     async def set_setting(self, key, value):
         wrote_ok = False
         with _settings_io_lock:
-            s = await self.get_settings()
+            s = self._get_settings()
             read_err = getattr(self, "_settings_read_err", None)
             if read_err is not None:
                 decky.logger.warning("settings read error: %s", type(read_err).__name__)
@@ -501,13 +505,14 @@ class Plugin:
         appid = _appid(appid)
         if appid is None or not (mode in BG_MODES or scene_packs.valid_mode(mode)):
             return None
+        cache = await self._about_cache_async()
         with _settings_io_lock:
-            s = await self.get_settings()
+            s = self._get_settings()
             read_err = getattr(self, "_settings_read_err", None)
             if read_err is not None:
                 decky.logger.warning("game background settings read error: %s", type(read_err).__name__)
                 return None
-            if await self._sfw_hidden_async(appid, s):
+            if self._sfw_hidden(appid, s, cache):
                 return None
             m = dict(s.get("game_bg") or {})
             if mode == "auto":
@@ -527,13 +532,14 @@ class Plugin:
         appid = _appid(appid)
         if appid is None or not self._is_standalone() or source not in BG_SOURCES:
             return None
+        cache = await self._about_cache_async()
         with _settings_io_lock:
-            settings = await self.get_settings()
+            settings = self._get_settings()
             read_err = getattr(self, "_settings_read_err", None)
             if read_err is not None:
                 decky.logger.warning("game source settings read error: %s", type(read_err).__name__)
                 return None
-            if await self._sfw_hidden_async(appid, settings):
+            if self._sfw_hidden(appid, settings, cache):
                 return None
             selected = dict(settings.get("game_source") or {})
             if source == settings.get("bg_source", "steam"):
@@ -557,13 +563,13 @@ class Plugin:
             try:
                 path = self._about_path()
                 st = os.stat(path)
-                key = (os.path.realpath(path), st.st_mtime_ns, st.st_size)
+                key = (os.path.realpath(path), st.st_dev, st.st_ino, st.st_ctime_ns, st.st_mtime_ns, st.st_size)
                 cached = getattr(self, "_about_snapshot", None)
                 if cached is not None and cached[0] == key:
                     return cached[1]
                 snapshot = _immutable(_read_json(path))
                 after = os.stat(path)
-                if (after.st_mtime_ns, after.st_size) != key[1:]:
+                if (after.st_dev, after.st_ino, after.st_ctime_ns, after.st_mtime_ns, after.st_size) != key[1:]:
                     raise OSError("about changed during read")
                 by_app = {}
                 for row_key, row in snapshot.items():
@@ -601,12 +607,12 @@ class Plugin:
         return any(is_adult_game(appid, row, settings) for key, row in cache.items()
                    if key == str(appid) or key.startswith(str(appid) + ":"))
 
-    def _sfw_hidden(self, appid, settings):
+    def _sfw_hidden(self, appid, settings, cache=None):
         if not isinstance(settings, dict) or settings.get("sfw_mode") is not True:
             return False
         if getattr(self, "_sfw_unverified_fail_closed", False):
             return True
-        return is_sfw_hidden_cached(appid, self._about_cache(), settings, require_verified=True)
+        return is_sfw_hidden_cached(appid, self._about_cache() if cache is None else cache, settings, require_verified=True)
 
     async def _sfw_hidden_async(self, appid, settings):
         return await asyncio.get_running_loop().run_in_executor(None, self._sfw_hidden, appid, settings)
@@ -1946,7 +1952,7 @@ class Plugin:
         if not await asyncio.get_running_loop().run_in_executor(None, self._media_work_allowed):
             return {"ok": False, "deferred": "power_or_game"}
         with _settings_io_lock:
-            settings = await self.get_settings()
+            settings = self._get_settings()
             read_err = getattr(self, "_settings_read_err", None)
             if read_err is not None:
                 return {"ok": False, "error": type(read_err).__name__}

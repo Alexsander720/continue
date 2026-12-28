@@ -948,9 +948,9 @@ class Backend:
                     return type(value) is bool
                 return main.Plugin._valid_setting(key, value, standalone)
 
-            async def get_settings(self):
+            def _get_settings(self):
                 self._pc_last_raw_settings = None
-                settings = await super().get_settings()
+                settings = super()._get_settings()
                 for key in ('pc_glyphs', 'pc_home', 'pc_pads'):
                     settings.setdefault(key, 'owner')
                 saved = getattr(self, '_pc_last_raw_settings', None)

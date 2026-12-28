@@ -2073,9 +2073,16 @@ function patchLibraryPdb() {
     }
     return null;
   };
+  let dirty = true, stopActivity = () => {};
+  const paused = () => doc.hidden || (typeof uiBusy === "function" && uiBusy(doc));
+  const resume = () => {
+    if (alive && doc && langReady && dirty && !paused() && !raf) raf = w.requestAnimationFrame(scan);
+  };
   const scan = () => {
     raf = 0;
-    if (!alive || !doc || !langReady || doc.hidden || (typeof uiBusy === "function" && uiBusy(doc))) return;
+    if (!alive || !doc) return;
+    if (!langReady || paused()) { dirty = true; return; }
+    dirty = false;
     if (!pdbPrefs.pdb_tiles) { doc.querySelectorAll(".gh-pdb-tile").forEach(e => e.remove()); return; }
     // a virtual list may show another game in the same tile
     doc.querySelectorAll(".gh-pdb-tile").forEach(e => { if (e.parentElement && Number(e.dataset.app) !== appidOf(e.parentElement)) e.remove(); });
@@ -2102,16 +2109,20 @@ function patchLibraryPdb() {
     doc = w.document;
     const own = n => n?.classList?.contains("gh-pdb-tile") || n?.parentElement?.closest?.(".gh-pdb-tile");
     obs = new w.MutationObserver(records => {
-      if (!alive || doc.hidden || (typeof uiBusy === "function" && uiBusy(doc))) return;
+      if (!alive) return;
+      if (paused()) { dirty = true; return; }
       if (records.length && records.every(r => own(r.target) || ([...r.addedNodes, ...r.removedNodes].length && [...r.addedNodes, ...r.removedNodes].every(own)))) return;
-      if (!raf) raf = w.requestAnimationFrame(scan);
+      dirty = true;
+      resume();
     });
     obs.observe(doc.body, { childList: true, subtree: true });
     if (langReady) scan();
+    doc.addEventListener("visibilitychange", resume);
+    stopActivity = watchUIActivity(resume);
     return true;
   };
   const t = setInterval(() => { if (start()) clearInterval(t); }, 1000);
-  return () => { alive = false; clearInterval(t); obs?.disconnect(); if (raf) w?.cancelAnimationFrame(raf); raf = 0; doc?.querySelectorAll(".gh-pdb-tile").forEach(e => e.remove()); };
+  return () => { alive = false; clearInterval(t); obs?.disconnect(); stopActivity(); doc?.removeEventListener("visibilitychange", resume); if (raf) w?.cancelAnimationFrame(raf); raf = 0; doc?.querySelectorAll(".gh-pdb-tile").forEach(e => e.remove()); };
 }
 
 function HubAppButtons() {

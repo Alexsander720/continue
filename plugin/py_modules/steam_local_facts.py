@@ -224,7 +224,8 @@ def _parse_localconfig_app(uid_dir: Path, userdata: Path, appid_str: str) -> Tup
         fingerprint = vdf_path.stat()
         if fingerprint.st_size > _MAX_VDF_BYTES:
             return None, None
-        key = (os.path.normcase(str(vdf_path.resolve())), fingerprint.st_mtime_ns, fingerprint.st_size)
+        key = (os.path.normcase(str(vdf_path.resolve())), fingerprint.st_dev, fingerprint.st_ino,
+               fingerprint.st_ctime_ns, fingerprint.st_mtime_ns, fingerprint.st_size)
         # Serialize cold loads as well as hits: concurrent requests share one parse.
         # Safety checks above run even on hits, including after a path is replaced.
         with _LOCALCONFIG_LOCK:
@@ -247,7 +248,8 @@ def _parse_localconfig_app(uid_dir: Path, userdata: Path, appid_str: str) -> Tup
                             values.append(None)
                     index[aid] = tuple(values)
             after = vdf_path.stat()
-            if (after.st_mtime_ns, after.st_size) != key[1:] or _ancestor_has_symlink(vdf_path, userdata):
+            if ((after.st_dev, after.st_ino, after.st_ctime_ns, after.st_mtime_ns, after.st_size) != key[1:]
+                    or _ancestor_has_symlink(vdf_path, userdata)):
                 return None, None
             # Retire older versions of the same file, keeping only small indexes.
             for old in list(_LOCALCONFIG_CACHE):

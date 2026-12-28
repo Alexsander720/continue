@@ -808,6 +808,12 @@ class TrophyWatcher:
             for path_str, (kind, sz, mt, root) in now_files.items():
                 returning = path_str in returning_paths
                 prev = seen_files.get(path_str)
+                if prev is None and path_str not in seen_ids and sz == 0:
+                    # An empty log observed after startup has a known empty baseline,
+                    # even after pruning. Its first write is a delta, not old history.
+                    seen_ids[path_str] = set()
+                    seeded.add(path_str)
+                    continue
                 # Once history was evicted, an unknown non-empty path could be an
                 # old log returning. Seed it conservatively rather than replaying
                 # its entire history. Retained paths still report genuine deltas.
@@ -828,11 +834,6 @@ class TrophyWatcher:
                             next_seen_files[path_str] = prev
                         else:
                             next_seen_files.pop(path_str, None)
-                    continue
-                if prev is None and sz == 0:
-                    # Brand-new file created empty (e.g. O_CREAT|O_TRUNC) after startup:
-                    # wait until content appears so the first unlock is not swallowed as baseline.
-                    next_seen_files.pop(path_str, None)
                     continue
                 is_new_file = prev is None and sz > 0
                 is_updated = prev is not None and (sz != prev[1] or mt != prev[2])

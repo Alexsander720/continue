@@ -22,6 +22,8 @@ def settings_plugin(tmp_path):
     path = tmp_path / 'settings.json'
     class Base:
         async def get_settings(self):
+            return self._get_settings()
+        def _get_settings(self):
             return json.loads(path.read_text()) if path.exists() else {}
         def _is_standalone(self): return True
         def _write_settings(self, value): path.write_text(json.dumps(value))
@@ -35,7 +37,7 @@ def settings_plugin(tmp_path):
     Base.set_setting = namespace['set_setting']
     tree = ast.parse((ROOT/'pc/gamehub_bp.py').read_text(encoding='utf-8'))
     pc = next(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == 'PCPlugin')
-    pc.body = [n for n in pc.body if getattr(n, 'name', '') in ('_valid_setting', 'get_settings')]
+    pc.body = [n for n in pc.body if getattr(n, 'name', '') in ('_valid_setting', '_get_settings')]
     env = {'main':types.SimpleNamespace(Plugin=Base),'config':types.SimpleNamespace(root=tmp_path),
            'read_json':lambda p, **kw:json.loads(p.read_text()) if p.exists() else {}}
     exec(compile(ast.Module(body=[pc], type_ignores=[]), '<shipped PC overrides>', 'exec'), env)

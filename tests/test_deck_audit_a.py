@@ -1,5 +1,6 @@
 """Deck audit A regressions. Synthetic inputs only; never connect to Steam."""
 import asyncio
+import ast
 import importlib.util
 import json
 import logging
@@ -322,11 +323,113 @@ def test_trophy_scan_counts_per_virtual_minute(tmp_path):
         print(f'running={running}: periodic scans/min={len(scans) - 1}; startup scans=1')
 
 
-@pytest.mark.parametrize('case', ['layout', 'proton', 'protonObserver', 'homeCache'])
+@pytest.mark.parametrize('case', ['layout', 'proton', 'protonObserver', 'protonResume', 'homeCache'])
 def test_night_game_switch_races(case):
     result = subprocess.run(['node', str(ROOT / 'tests/deck/reliability.cjs'), case],
                             cwd=ROOT, capture_output=True, text=True, encoding='utf-8', timeout=15)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize('setter,value,key', [
+    ('set_game_bg', 'image', 'game_bg'),
+    ('set_game_source', 'youtube', 'game_source'),
+])
+@pytest.mark.parametrize('setting,changed', [('sfw_mode', True), ('home_music', False)])
+def test_game_settings_merge_after_metadata_await(backend, monkeypatch, setter, value, key, setting, changed):
+    main, plugin, _ = backend
+    del plugin._sfw_hidden
+    saved = {'sfw_mode': False, 'home_music': True, 'game_bg': {}, 'game_source': {}}
+    plugin._settings_reader = lambda _: json.loads(json.dumps(saved))
+    plugin._write_settings = lambda settings: saved.update(json.loads(json.dumps(settings)))
+    plugin._sync_trophy_watcher = lambda _: None
+    cache = {'400:en': {'content_descriptors': {'ids': [3]}}}
+
+    async def exercise():
+        async def load():
+            # Both the old hidden check and the fixed preload pass this boundary.
+            await asyncio.sleep(0)
+            return cache
+
+        async def old_hidden(appid, settings):
+            return main.is_sfw_hidden_cached(appid, await load(), settings, require_verified=True)
+
+        monkeypatch.setattr(plugin, '_about_cache_async', load)
+        monkeypatch.setattr(plugin, '_sfw_hidden_async', old_hidden)
+
+        result, change, _ = await asyncio.gather(
+            getattr(plugin, setter)(400, value), plugin.set_setting(setting, changed),
+            plugin.set_setting(key, {'401': value}))
+        assert change[setting] is changed
+        assert saved[setting] is changed
+        assert saved[key]['401'] == value
+        if setting == 'sfw_mode':
+            assert result is None and '400' not in saved[key]
+        else:
+            assert result == value and saved[key]['400'] == value
+
+    asyncio.run(exercise())
+
+
+def test_settings_transactions_preserve_pc_normalization(backend):
+    main, _, root = backend
+    # Use the shipped PC settings overrides without Backend startup/discovery.
+    tree = ast.parse((ROOT / 'pc/gamehub_bp.py').read_text(encoding='utf-8'))
+    cls = next(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == 'PCPlugin')
+    cls.body = [n for n in cls.body if getattr(n, 'name', '') in
+                ('get_settings', '_get_settings', '_settings_reader')]
+    saved = {'disk_limit_gb': 64, 'preset': 'maximum', 'media_quality': 2160}
+    env = {'main': main, 'config': types.SimpleNamespace(root=root),
+           'read_json': lambda *a, **kw: dict(saved)}
+    exec(compile(ast.Module(body=[cls], type_ignores=[]), '<PC settings>', 'exec'), env)
+    plugin = env['PCPlugin']()
+    plugin._is_standalone = lambda: True
+    plugin._write_settings = lambda settings: saved.update(settings)
+    plugin._sync_trophy_watcher = lambda _: None
+    plugin._about_cache = lambda: {}
+
+    async def exercise():
+        await plugin.set_game_bg(400, 'image')
+        assert saved['disk_limit_gb'] == 64
+        await plugin.set_game_source(400, 'youtube')
+        assert saved['disk_limit_gb'] == 64
+        await plugin.set_setting('home_music', False)
+        assert saved['disk_limit_gb'] == 64
+        assert saved['media_quality'] == 2160 and saved['preset'] == 'maximum'
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize('during_read', [False, True])
+def test_about_atomic_replacement_same_mtime_size(backend, monkeypatch, during_read):
+    main, plugin, root = backend
+    del plugin._about_cache
+    del plugin._sfw_hidden
+    path = root / 'about.json'
+    path.write_text(json.dumps({'400:en': {'content_descriptors': {'ids': [1]}}}), encoding='utf-8')
+    st = path.stat()
+    replacement = root / 'about.next'
+    replacement.write_text(path.read_text(encoding='utf-8').replace('[1]', '[3]'), encoding='utf-8')
+    main.os.utime(replacement, ns=(st.st_atime_ns, st.st_mtime_ns))
+    assert replacement.stat().st_size == st.st_size
+    assert replacement.stat().st_mtime_ns == st.st_mtime_ns
+
+    if during_read:
+        original = main._read_json
+
+        def read(p):
+            result = original(p)
+            replacement.replace(path)
+            return result
+
+        with monkeypatch.context() as patch:
+            patch.setattr(main, '_read_json', read)
+            assert not plugin._about_cache()  # Never publish the replaced read.
+            assert plugin._about_snapshot is None
+    else:
+        assert not plugin._sfw_hidden(400, {'sfw_mode': True})
+        replacement.replace(path)
+    assert plugin._sfw_hidden(400, {'sfw_mode': True})
+    assert asyncio.run(plugin._get_about_raw(400))['content_descriptors']['ids'] == [3]
 
 
 def test_about_snapshot_reuse_external_change_and_executor(backend, monkeypatch):

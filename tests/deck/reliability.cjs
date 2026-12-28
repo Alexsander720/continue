@@ -93,9 +93,10 @@ async function timers() {
   const cleanup=suffix.slice(suffix.indexOf('    __ghPending.forEach('),suffix.indexOf('\n',suffix.indexOf('    __ghPending.forEach(')));
   vm.runInContext(cleanup,ctx);await Promise.all(outstanding);assert.equal(timers.size,0);assert.equal(ctx.__ghPending.size,0);
 }
-async function protonObserver() {
+async function protonObserver(resume = false) {
   for (const tier of [null, 'gold']) {
     const frames=new Map(), records=[];let serial=0, observer=null, interval, inserted=0, removed=0, calls=0, busy=false;
+    const activity=new Set(), visibility=new Set();
     class Element {
       constructor(cls='') { this.className=cls;this.dataset={};this.style={};this.children=[];this.parentElement=null; }
       get classList(){return {contains:name=>this.className===name};}
@@ -106,11 +107,14 @@ async function protonObserver() {
       set innerHTML(value){this.html=value;records.push({target:this,addedNodes:[{}],removedNodes:[]});}
     }
     const badges=Array.from({length:40},(_,i)=>{const el=new Element('badge');el.__reactFiberFixture={memoizedProps:{appid:i+1}};return el;});
-    const doc={body:{},hidden:false,createElement:()=>new Element(),querySelectorAll:sel=>sel==='.gh-pdb-tile'?badges.flatMap(b=>b.children):badges};
+    const doc={body:{},hidden:false,createElement:()=>new Element(),querySelectorAll:sel=>sel==='.gh-pdb-tile'?badges.flatMap(b=>b.children):badges,
+      addEventListener:(event,fn)=>{assert.equal(event,'visibilitychange');visibility.add(fn);},
+      removeEventListener:(event,fn)=>{assert.equal(event,'visibilitychange');assert.ok(visibility.delete(fn));}};
     const w={document:doc,MutationObserver:class {constructor(fn){observer=fn;}observe(){}disconnect(){observer=null;}},
       requestAnimationFrame:fn=>{frames.set(++serial,fn);return serial;},cancelAnimationFrame:id=>frames.delete(id)};
     const ctx=vm.createContext({window:{SteamUIStore:{WindowStore:{GamepadUIMainWindowInstance:{BrowserWindow:w}}}},
       navigator:{userAgent:'Linux'},t:x=>x,pluginSettings:{},sfwSuppressed:()=>false,uiBusy:()=>busy,
+      watchUIActivity:fn=>{activity.add(fn);fn();return ()=>assert.ok(activity.delete(fn));},
       languageReady:Promise.resolve(),DFL:{findClassModule:fn=>{const m={SteamDeckCompatInfo:'badge',SteamDeckCompatLogo:'logo'};return fn(m)?m:null;}},
       call:async()=>{calls++;return {tier};},setInterval:fn=>{interval=fn;return 1;},clearInterval:()=>{},});
     vm.runInContext(deck.slice(deck.indexOf('const IS_LINUX ='),deck.indexOf('\nfunction pdbSvg('))+'\n'+
@@ -126,6 +130,31 @@ async function protonObserver() {
     // No further DOM churn for thousands of idle virtual frames.
     for(let i=0;i<3600;i++)assert.equal(frames.size,0);
     console.log(`PROTON ${tier}: frames=${count}, insertions=${inserted}, removals=${removed}, pending=${frames.size}, RPC=${calls}`);
+    if (resume) {
+      const mutation=()=>observer([{target:doc.body,addedNodes:[{}],removedNodes:[]}]);
+      const flush=async()=>{const batch=[...frames.values()];frames.clear();batch.forEach(fn=>fn());await tick();};
+      const recycle=id=>{badges[0].__reactFiberFixture.memoizedProps.appid=id;mutation();};
+      const marker=()=>Number(badges[0].children[0].dataset.app);
+      assert.equal(activity.size,1);assert.equal(visibility.size,1);
+      busy=true;recycle(1000);assert.equal(frames.size,0);assert.equal(marker(),1);
+      busy=false;activity.forEach(fn=>fn());assert.equal(frames.size,1);
+      await flush();assert.equal(marker(),1000);assert.equal(calls,41);
+      doc.hidden=true;recycle(1001);assert.equal(frames.size,0);
+      doc.hidden=false;visibility.forEach(fn=>fn());assert.equal(frames.size,1);
+      await flush();assert.equal(marker(),1001);assert.equal(calls,42);
+      // A queued frame consumed while busy must leave dirty work for the resume signal.
+      recycle(1002);assert.equal(frames.size,1);busy=true;await flush();
+      assert.equal(marker(),1001);assert.equal(frames.size,0);
+      busy=false;activity.forEach(fn=>fn());assert.equal(frames.size,1);
+      await flush();assert.equal(marker(),1002);assert.equal(calls,43);
+      for(let i=0;i<10;i++)activity.forEach(fn=>fn());assert.equal(frames.size,0);
+      recycle(1003);assert.equal(frames.size,1);
+      const lateActivity=[...activity], lateVisibility=[...visibility];
+      stop();assert.equal(frames.size,0);assert.equal(observer,null);
+      assert.equal(activity.size,0);assert.equal(visibility.size,0);
+      [...lateActivity,...lateVisibility].forEach(fn=>fn());assert.equal(frames.size,0);
+      continue;
+    }
     doc.hidden=true;observer([{target:doc.body,addedNodes:[{}],removedNodes:[]}]);assert.equal(frames.size,0);
     doc.hidden=false;busy=true;observer([{target:doc.body,addedNodes:[{}],removedNodes:[]}]);assert.equal(frames.size,0);
     busy=false;
@@ -137,6 +166,7 @@ async function protonObserver() {
     records.length=0;
     observer([{target:doc.body,addedNodes:[{}],removedNodes:[]}]);assert.equal(frames.size,1);
     stop();assert.equal(frames.size,0);assert.equal(observer,null);
+    assert.equal(activity.size,0);assert.equal(visibility.size,0);
   }
 }
 async function homeCache() {
@@ -157,4 +187,4 @@ async function homeCache() {
   now+=365*86400000;await ctx.homeLiveInfo(2001,'fixture');assert.equal(ctx.cache.size,1);
   console.log(`HOME 180 days x 2000 games: max=${max}, after_expiry=${ctx.cache.size}`);
 }
-({layout,proton,media,timers,protonObserver,homeCache}[process.argv[2]])().catch(e=>{console.error(e);process.exitCode=1;});
+({layout,proton,media,timers,protonObserver,protonResume:()=>protonObserver(true),homeCache}[process.argv[2]])().catch(e=>{console.error(e);process.exitCode=1;});

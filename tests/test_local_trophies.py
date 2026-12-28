@@ -28,6 +28,49 @@ _MINI_PNG = (
 )
 
 
+def test_watcher_new_empty_log_after_pruning_delivers_first_and_second(tmp_path, monkeypatch):
+    import trophy_watcher as mod
+    watcher = mod.TrophyWatcher(tmp_path, sound_enabled=False, toast_enabled=False)
+    stop = threading.Event()
+    path = str(tmp_path / 'new.log')
+    old = {str(tmp_path / f'{n}.log'): ('pack_log', 250, 1, str(tmp_path)) for n in range(65)}
+    scans = [old, {}, {path: ('pack_log', 0, 1, str(tmp_path))},
+             {path: ('pack_log', 50, 2, str(tmp_path))},
+             {path: ('pack_log', 100, 3, str(tmp_path))}]
+    at = [0]
+
+    def scan():
+        if at[0] == len(scans):
+            stop.set()
+            return {}
+        result = scans[at[0]]
+        at[0] += 1
+        return result
+
+    def read(p, *args, **kwargs):
+        if p != path:
+            return {'historical'}
+        return {'first', 'second'} if at[0] == 5 else {'first'}
+
+    class Wake:
+        def wait(self, delay):
+            frame = sys._getframe(1).f_locals
+            assert len(frame['inactive']) <= 64
+            assert len(frame['seen_ids']) <= 65
+        def clear(self):
+            pass
+
+    delivered = []
+    watcher._wake = Wake()
+    monkeypatch.setattr(watcher, '_scan_files', scan)
+    monkeypatch.setattr(watcher, '_read_unlocked_ids', read)
+    monkeypatch.setattr(watcher, '_resolve_new_events', lambda p, k, r, delta: [{'id': i} for i in sorted(delta)])
+    monkeypatch.setattr(watcher, '_is_event_sfw_hidden', lambda _: False)
+    monkeypatch.setattr(watcher, '_enqueue_toast', lambda ev, **kw: delivered.append(ev['id']))
+    watcher._loop(stop)
+    assert delivered == ['first', 'second']
+
+
 def test_watcher_deleted_history_bounded_and_evicted_return_reseeded(tmp_path, monkeypatch):
     import trophy_watcher as mod
     watcher = mod.TrophyWatcher(tmp_path, sound_enabled=False, toast_enabled=False)

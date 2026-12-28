@@ -54,6 +54,44 @@ def test_localconfig_large_library_single_parse_and_fingerprint(tmp_path, monkey
         assert parse.call_count == 3
 
 
+def test_localconfig_atomic_replacement_same_mtime_size(tmp_path, monkeypatch):
+    _setup_sys_path()
+    import steam_local_facts as slf
+    monkeypatch.setattr(slf, '_LOCALCONFIG_CACHE', slf.OrderedDict())
+    uid = tmp_path / '123'
+    folder = uid / 'config'
+    folder.mkdir(parents=True)
+    path = folder / 'localconfig.vdf'
+    text = '"UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "Apps" { "400" { "Playtime" "1" } } } } } }'
+    path.write_text(text, encoding='utf-8')
+
+    def replace(value):
+        st = path.stat()
+        replacement = folder / 'localconfig.next'
+        replacement.write_text(text.replace('"Playtime" "1"', f'"Playtime" "{value}"'), encoding='utf-8')
+        os.utime(replacement, ns=(st.st_atime_ns, st.st_mtime_ns))
+        assert replacement.stat().st_size == st.st_size
+        assert replacement.stat().st_mtime_ns == st.st_mtime_ns
+        replacement.replace(path)
+
+    assert slf._parse_localconfig_app(uid, tmp_path, '400') == (None, 1)
+    replace(9)
+    assert slf._parse_localconfig_app(uid, tmp_path, '400') == (None, 9)
+    # A replacement during parsing must also fail the post-read consistency check.
+    slf._LOCALCONFIG_CACHE.clear()
+    original = slf._parse
+
+    def parse(tokens):
+        result = original(tokens)
+        replace(7)
+        return result
+
+    with mock.patch.object(slf, '_parse', side_effect=parse):
+        assert slf._parse_localconfig_app(uid, tmp_path, '400') == (None, None)
+        assert not slf._LOCALCONFIG_CACHE
+    assert slf._parse_localconfig_app(uid, tmp_path, '400') == (None, 7)
+
+
 def test_localconfig_concurrent_load_and_lru(tmp_path, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
     _setup_sys_path()
