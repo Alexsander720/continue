@@ -163,7 +163,10 @@ function pcControllerChoices() {
 }
 // Big Picture turns Enter into its own "OK"; in the ordinary window the key reaches the button itself.
 const pcPressKey = activate => e => {
-  if (!activate || e.repeat || (e.key !== 'Enter' && e.key !== ' ') || !pcDialogHost()?.desktop) return;
+  if (!activate || e.repeat || (e.key !== 'Enter' && e.key !== ' ')) return;
+  const doc = e.currentTarget?.ownerDocument;
+  const origin = [...(window.SteamUIStore?.WindowStore?.SteamUIWindows || [])].find(w => doc && w.BrowserWindow?.document === doc);
+  if (!pcDialogHost(origin)?.desktop) return;
   e.preventDefault(); e.stopPropagation(); activate();
 };
 function PcSettingsButton({ children, onClick, selected, disabled, primary, label, current }) {
@@ -341,11 +344,11 @@ function PcGameCard({appid, name, prefs, settings, run, toggle, choices, button:
     h(NonSteamAndCommunityControls,{key:'ns-'+appid,appid,name,pcStyle:true}),h(CollectSaveBundle,{appid}),
     h('div',{className:'cps-choices'},B(t('quick_reset_fields'),()=>save(async()=>{await call('reset_card_preferences',appid);return call('reset_card_layout',appid);}))));
 }
-function PcSettings({closeModal, initialSection='start', page=0}) {
+function PcSettings({closeModal, initialSection='start', page=0, desktop: hostDesktop}) {
   useLanguage(); useViewing();
   const appid = page || currentAppId();
   // Opened from the banner of the ordinary window: only what changes something there. The rest is one button away in Big Picture.
-  const desktop = useRef(!!pcDialogHost()?.desktop).current;
+  const desktop = useRef(hostDesktop ?? !!pcDialogHost()?.desktop).current;
   const name = appid ? window.appStore?.GetAppOverviewByAppID?.(appid)?.display_name || String(appid) : '';
   const [section,setSection]=useState(initialSection),[scope,setScope]=useState(appid?'game':'global');
   const [s,setS]=useState(null),[prefs,setPrefs]=useState(null),[status,setStatus]=useState(null),[themes,setThemes]=useState([]),[keyState,setKeyState]=useState(null);

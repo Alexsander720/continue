@@ -196,9 +196,9 @@ DFL.TextField = function PcTextField(p) {
 DFL.DropdownItem = p => h('div', { className: 'cps-row choices' }, h('div', { className: 'cps-label' }, p.label, pcNote(p)),
   h(F, { className: 'cps-choices', 'flow-children': 'row' }, ...p.rgOptions.map(o =>
     h(PcSettingsButton, { key: String(o.data), selected: o.data === p.selectedOption, disabled: !!p.disabled, onClick: () => p.onChange?.(o) }, o.label))));
-function openPcSettings(section='start', page=0) {
+function openPcSettings(section='start', page=0, origin) {
   const initialSection=['start','library','card','backgrounds','music','appearance','connections'].includes(section)?section:'start';
-  showPcDialog(h(PcSettings,{initialSection,page}), 'Continue?');
+  showPcDialog(h(PcSettings,{initialSection,page}), 'Continue?', origin);
 }
 // Quick menu of one game's page. The fields of the save are switched in the game's card layout, the same as in the settings;
 // the other lines of the panel are a choice of Big Picture alone and are filtered here, before fitBar measures the row.
@@ -778,7 +778,8 @@ window.__ghPC = {
     for (const [node, original] of __pcOriginalLabels) { if (node.textContent === t('pc_continue')) node.textContent = original; }
     __pcOriginalLabels.clear();
     __stopLaunchCurtain(); __stopTrophyPoller(); __stopLaunchNotice(); __stopBattery(); __stopButtons(); __stopPage(); __stopTab();
-    if (next) __ghSwap.forEach(update => update(next));
+    __ghSwap.forEach(update => update(next || (() => null)));
+    for (const close of [...__pcDialogs]) { try { close(); } catch (error) { log('dialog close', error); } }
     __ghPending.forEach(p => { clearTimeout(p.timer); p.reject(new Error('Continue? unloaded')); }); __ghPending.clear();
     // Service stop: drop the version marker so a service restarted with the same build injects again.
     if (!next && this) this.ver = null;

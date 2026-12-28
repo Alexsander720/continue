@@ -28,7 +28,8 @@ const CONTINUE_DRIVE_CSS = `
 .continue-drv-btn{appearance:none;border:none;outline:none;margin:0;padding:0 8px;height:18px;border-radius:2px;display:inline-flex;align-items:center;justify-content:center;gap:4px;font-family:inherit;font-size:11.5px;font-weight:500;line-height:1;color:#aeb5bc;background:transparent;cursor:pointer;white-space:nowrap;transition:background .12s ease,color .12s ease,box-shadow .12s ease}
 .continue-drv-btn:hover,.continue-drv-btn:focus-visible{background:rgba(255,255,255,.10);color:#fff}
 .continue-drv-btn.is-all.is-active{background:rgba(103,193,245,.18);color:#e2f3ff;box-shadow:inset 0 0 0 1px rgba(103,193,245,.32)}
-.continue-drv-btn.is-drive.is-active{background:linear-gradient(90deg,#1a9fff 0%,#0b86e3 100%);color:#fff;font-weight:600;box-shadow:0 1px 6px rgba(26,159,255,.38)}
+.continue-drv-btn.is-drive.is-active{background:linear-gradient(90deg,#0070bc 0%,#005fa4 100%);color:#fff;font-weight:600;box-shadow:0 1px 6px rgba(26,159,255,.38)}
+.continue-drv-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .continue-drv-cnt{font-size:10.5px;font-weight:500;opacity:.68;font-variant-numeric:tabular-nums}
 .continue-drv-btn.is-active .continue-drv-cnt{opacity:.92}
 .continue-drv-status{display:inline-flex;align-items:center;gap:4px;font-size:11px;white-space:nowrap;color:#ffc9b8}

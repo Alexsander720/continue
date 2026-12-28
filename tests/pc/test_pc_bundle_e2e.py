@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from test_desktop_page import mount
+
 ROOT = Path(__file__).resolve().parents[2]
 PC_DIR = ROOT / "pc"
 if str(PC_DIR) not in sys.path:
@@ -33,6 +35,38 @@ def _build_pc_bundle(tmp_path: Path) -> Path:
     bundle_file = tmp_path / "pc_bundle.js"
     bundle_file.write_text(bundle_src, encoding="utf-8", newline="\n")
     return bundle_file
+
+
+@pytest.fixture
+def completion_browser():
+    # Keep Playwright's loop out of this module's asyncio.run() backend tests.
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as engine:
+        instance = engine.chromium.launch(headless=True)
+        yield instance
+        instance.close()
+
+
+@pytest.mark.parametrize('native', [False, True])
+@pytest.mark.parametrize('got,pct', [(199, 99), (200, 100)])
+def test_assembled_bp_native_and_fallback_completion(completion_browser, native, got, pct):
+    card = {'appid': 2124490, 'standalone': True, 'progress_state': 'ready', 'block': None,
+            'facts': [], 'media': {}, 'display': {},
+            'universal': {'achievements_unlocked': 1 if native else got, 'achievements_total': 200},
+            'trophies_summary': {'unlocked': got, 'total': 200}}
+    page = mount(completion_browser, card, desktop=False, gamepad=True)
+    try:
+        if native:
+            page.evaluate('(got) => { window.appDetailsStore.GetAchievements = () => ({nAchieved:got,nTotal:200}); }', got)
+        page.evaluate('window.__dt.bp()')
+        page.locator('.gh-root[data-progress-state="ready"]').wait_for(state='attached')
+        expected = f'{got} / 200 · {pct}%'
+        page.wait_for_function('(expected) => [...document.querySelectorAll(".gh-fv")].filter(n => n.textContent === expected).length === 2', arg=expected)
+        page.locator('.gh-tr-pill').click()
+        assert page.locator('.gh-tr-pct').inner_text() == expected
+        assert not page._desktop_errors
+    finally:
+        page.close()
 
 
 def test_pc_bundle_builds_passes_node_check_and_runs_e2e_ui_flows(tmp_path):
@@ -215,12 +249,20 @@ sandbox.window.webpackChunksteamui.push = ([, , fn]) => fn(reqFn);
 const tailIdx = bundleCode.lastIndexOf('})();');
 if (tailIdx < 0) throw new Error('Expected IIFE closing })();');
 const instrumented = bundleCode.slice(0, tailIdx)
-  + '\n;window.__E2E__ = { I18N, PC_SETTINGS_TEXT, PC_SETTINGS_CSS, cardSettingsStatus, CardSettingsStatus, PcSettingsButton, DM_TEXT, psText, t, NoteEditor, ProfileSyncControls, UpdateRow, CardLayoutEditor, CustomCardFactEditor, TekkenWavuSettings, ArtPicker, MusicPicker, HubAppButtons, fmtCustomizationErr, HERO_RE, patchHomeLive, NonSteamAndCommunityControls, TrophySettingsControls, PcSettings, PcSettingsButton, QamContent, DeckMusicSection, GameBgPicker, setViewing, enablePcMusic, bgListeners, settingsListeners, pdbPrefs, pdbGet, pdbCache, hero4k, pcHeroCache, pcHeroOriginals, pcResetHeroCacheForSfw, sfwSuppressed, sfwRememberMetadata, setPluginSettings: s => { pluginSettings = s; }, getBrightBarOn: () => brightBarOn, dispatchLiveTrophyToast, sourceListeners, LANGUAGE };\n'
+  + '\n;window.__E2E__ = { completionPercent, TrophyPill, I18N, PC_SETTINGS_TEXT, PC_SETTINGS_CSS, cardSettingsStatus, CardSettingsStatus, PcSettingsButton, DM_TEXT, psText, t, NoteEditor, ProfileSyncControls, UpdateRow, CardLayoutEditor, CustomCardFactEditor, TekkenWavuSettings, ArtPicker, MusicPicker, HubAppButtons, fmtCustomizationErr, HERO_RE, patchHomeLive, NonSteamAndCommunityControls, TrophySettingsControls, PcSettings, PcSettingsButton, QamContent, DeckMusicSection, GameBgPicker, setViewing, enablePcMusic, bgListeners, settingsListeners, pdbPrefs, pdbGet, pdbCache, hero4k, pcHeroCache, pcHeroOriginals, pcResetHeroCacheForSfw, sfwSuppressed, sfwRememberMetadata, setPluginSettings: s => { pluginSettings = s; }, getBrightBarOn: () => brightBarOn, dispatchLiveTrophyToast, sourceListeners, LANGUAGE };\n'
   + bundleCode.slice(tailIdx);
 vm.runInNewContext(instrumented, sandbox);
 
 const E = sandbox.window.__E2E__;
 if (!E) throw new Error('E2E export missing');
+// Near-complete counts stay at 99 in the executed bundle; full and overfull counts reach 100.
+for (const [got,total,want] of [[0,0,0],[0,200,0],[1,200,1],[198,200,99],[199,200,99],[200,200,100],[201,200,100]]) {
+  if (E.completionPercent(got,total) !== want) throw Error('Completion boundary: '+got+'/'+total);
+  resetHooks();
+  const pill = renderTree(E.TrophyPill, {summary:{unlocked:got,total},appid:42});
+  if (!textOf(pill).includes(`${got} / ${total} \u00b7 ${want}%`)) throw Error('Pill percentage: '+textOf(pill));
+  unmountHooks();
+}
 // The generated bundle carries the shared Deck evidence mapper and all quick-menu copy.
 for (const lang of ['en','ru','uk','de','es','pt-br','zh-cn']) {
   for (const key of ['card_status_unavailable','card_status_sfw','quick_saved_scope','quick_view_scope','quick_reset_view','quick_reset_fields','quick_preset_hint','quick_saving'])

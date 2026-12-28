@@ -2354,7 +2354,7 @@ function sh2VitalMeta(hp) {
   if (hp > 70) return { key: "sh2_vital_fine", color: "#7ec89b" };
   if (hp > 35) return { key: "sh2_vital_caution", color: "#e2b25e" };
   if (hp > 15) return { key: "sh2_vital_danger", color: "#df6b3a" };
-  if (hp > 0) return { key: "sh2_vital_critical", color: "#dc2c2c" };
+  if (hp > 0) return { key: "sh2_vital_critical", color: "#ff6b6b" };
   return { key: "sh2_vital_unknown", color: "#9aa5b1" };
 }
 function sh2FmtDur(secs) {
@@ -2405,7 +2405,15 @@ function useCardDialog(ref, onClose, openedBy) {
     };
   },[]);
 }
+const completionPercent = (got, total) => total > 0 ? (got >= total ? 100 : Math.min(99, Math.round(got * 100 / total))) : 0;
+let cardTabSerial = 0;
+function useCardTabId() {
+  const id = useRef(null);
+  if (id.current === null) id.current = 'gh-card-tabs-' + ++cardTabSerial;
+  return id.current;
+}
 function TrophyModal({ appid, name, summary, onClose, opener }) {
+  const tabId = useCardTabId();
   const [data, setData] = useState(null);
   const [error, setError] = useState(false);
   const [tab, setTab] = useState("earned");
@@ -2430,7 +2438,8 @@ function TrophyModal({ appid, name, summary, onClose, opener }) {
   const visible = tab === "earned" ? earned : locked;
   const shownUnlocked = data ? data.unlocked : (summary?.unlocked || 0);
   const shownTotal = data ? data.total : (summary?.total || 0);
-  const pct = shownTotal > 0 ? Math.round(shownUnlocked * 100 / shownTotal) : 0;
+  const pct = completionPercent(shownUnlocked, shownTotal);
+  const panelProps = { id: tabId + "-panel", role: "tabpanel", "aria-labelledby": tabId + "-" + tab };
   const grades = data?.grades || summary?.grades || {};
   const isGraded = !!(data ? data.graded : summary?.graded);
   const scrollInto = e => { try { (e.currentTarget || e.target)?.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (_) {} };
@@ -2456,18 +2465,18 @@ function TrophyModal({ appid, name, summary, onClose, opener }) {
           return h("span", { key: g, className: "gh-tr-gchip", style: { color: TROPHY_GRADE_COLORS[g] } },
             `${t(TROPHY_GRADE_KEYS[g])}: ${st.got}/${st.total}`);
         })) : null,
-      h(FocusEl, { className: "gh-tr-tabs", "flow-children": "row" },
-        h(FocusEl, { className: "gh-tr-tab" + (tab === "earned" ? " active" : ""), role: "tab", tabIndex: 0, focusClassName: "gh-tr-focused",
+      h(FocusEl, { className: "gh-tr-tabs", role: "tablist", "aria-label": t("trophies_label"), "flow-children": "row" },
+        h(FocusEl, { className: "gh-tr-tab" + (tab === "earned" ? " active" : ""), role: "tab", id: tabId + "-earned", "aria-selected": String(tab === "earned"), "aria-controls": tabId + "-panel", tabIndex: 0, focusClassName: "gh-tr-focused",
           onActivate: () => setTab("earned"), onCancel: onClose, onClick: () => setTab("earned") }, `${t("trophies_earned")} (${earned.length})`),
-        h(FocusEl, { className: "gh-tr-tab" + (tab === "locked" ? " active" : ""), role: "tab", tabIndex: 0, focusClassName: "gh-tr-focused",
+        h(FocusEl, { className: "gh-tr-tab" + (tab === "locked" ? " active" : ""), role: "tab", id: tabId + "-locked", "aria-selected": String(tab === "locked"), "aria-controls": tabId + "-panel", tabIndex: 0, focusClassName: "gh-tr-focused",
           onActivate: () => setTab("locked"), onCancel: onClose, onClick: () => setTab("locked") }, `${t("trophies_locked")} (${locked.length})`),
         locked.some(x => x.hidden) ? h(FocusEl, { className: "gh-tr-tab", role: "button", tabIndex: 0, focusClassName: "gh-tr-focused",
           onActivate: () => setShowHidden(v => !v), onCancel: onClose, onClick: () => setShowHidden(v => !v) },
           showHidden ? t("trophies_hide_hidden") : t("trophies_show_hidden")) : null),
-      error ? h("div", { style: { padding: "18px 4px", color: "#f39c9c" } }, t("trophies_error"))
-      : !data ? h("div", { style: { padding: "18px 4px", color: "#9fb0c2" } }, t("trophies_loading"))
-      : !visible.length ? h("div", { style: { padding: "18px 4px", color: "#9fb0c2" } }, t("trophies_empty"))
-      : h(FocusEl, { className: "gh-tr-list", "flow-children": "column" },
+      error ? h("div", { ...panelProps, style: { padding: "18px 4px", color: "#f39c9c" } }, t("trophies_error"))
+      : !data ? h("div", { ...panelProps, style: { padding: "18px 4px", color: "#9fb0c2" } }, t("trophies_loading"))
+      : !visible.length ? h("div", { ...panelProps, style: { padding: "18px 4px", color: "#9fb0c2" } }, t("trophies_empty"))
+      : h(FocusEl, { ...panelProps, className: "gh-tr-list", "flow-children": "column" },
           ...visible.map((it, idx) => {
             const masked = !it.unlocked && it.hidden && !showHidden;
             return h(FocusEl, { key: it.id || idx, className: "gh-tr-row" + (it.unlocked ? "" : " locked"),
@@ -2489,7 +2498,7 @@ function TrophyPill({ summary, appid, name }) {
   const openerRef = useRef(null);
   const openDialog = e => { if (e?.currentTarget?.ownerDocument) openerRef.current = e.currentTarget; setOpen(true); };
   const FocusEl = (typeof DFL !== "undefined" && DFL?.Focusable) || "div";
-  const pct = summary.total > 0 ? Math.round(summary.unlocked * 100 / summary.total) : 0;
+  const pct = completionPercent(summary.unlocked, summary.total);
   return h("div", { style: { display: "contents" } },
     h(FocusEl, { className: "gh-fact gh-tr-pill", role: "button", tabIndex: 0, focusClassName: "gh-tr-focused",
       onFocus: e => { openerRef.current = e.currentTarget; }, onActivate: openDialog, onClick: openDialog,
@@ -2976,17 +2985,19 @@ function NonSteamAndCommunityControls({ appid, name = "", pcStyle = false }) {
     status ? h("div", { role: isErr ? "alert" : "status", style: { fontSize: "12px", marginTop: "6px", color: isErr ? "#f0a890" : "#b8d0e8" } }, status) : null));
 }
 
-const SH2_ECG_CSS = `@keyframes sh2EcgPulse{from{stroke-dashoffset:120}to{stroke-dashoffset:0}}.sh2-ecg-wrap{display:flex;align-items:center;gap:9px;cursor:pointer;pointer-events:auto;border-radius:6px}.sh2-ecg-focused,.sh2-dos-focused{outline:2px solid rgba(255,255,255,.78);outline-offset:2px;background:rgba(255,255,255,.12)!important}.sh2-ecg-svg path{stroke-dasharray:120;animation:sh2EcgPulse 1.8s linear infinite}.sh2-ecg-critical .sh2-ecg-svg path{animation-duration:.7s;filter:drop-shadow(0 0 3px #dc2c2c)}.sh2-dos-overlay{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:8900;display:flex;align-items:center;justify-content:center;pointer-events:auto}.sh2-dos-box{background:#0d1117;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:18px 22px;min-width:300px;max-width:460px;max-height:76vh;overflow-y:auto;color:#e4e9ef;font-size:13px;position:relative}.sh2-dos-tabs{display:flex;gap:4px;margin-bottom:14px}.sh2-dos-tab{flex:1;padding:6px 10px;border:1px solid rgba(255,255,255,.12);border-radius:4px;background:rgba(255,255,255,.05);color:#9aa5b1;cursor:pointer;text-align:center;font-size:12px;pointer-events:auto}.sh2-dos-tab.sh2-active{background:rgba(255,255,255,.14);color:#e4e9ef;border-color:rgba(255,255,255,.22)}.sh2-dos-row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06)}.sh2-dos-row:last-child{border-bottom:0}.sh2-dos-lbl{color:#8fa0b0}.sh2-dos-val{font-weight:600;text-align:right;max-width:60%}.sh2-dos-sec{margin-top:12px;margin-bottom:4px;font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:#5a6a7a}.sh2-dos-close{position:absolute;top:10px;right:14px;background:none;border:none;color:#8fa0b0;font-size:20px;cursor:pointer;pointer-events:auto;line-height:1;padding:2px 6px;border-radius:4px}.sh2-dos-title{font-size:14px;font-weight:700;margin-bottom:12px;padding-right:28px}`;
+const SH2_ECG_CSS = `@keyframes sh2EcgPulse{from{stroke-dashoffset:120}to{stroke-dashoffset:0}}.sh2-ecg-wrap{display:flex;align-items:center;gap:9px;cursor:pointer;pointer-events:auto;border-radius:6px}.sh2-ecg-focused,.sh2-dos-focused{outline:2px solid rgba(255,255,255,.78);outline-offset:2px;background:rgba(255,255,255,.12)!important}.sh2-ecg-svg path{stroke-dasharray:120;animation:sh2EcgPulse 1.8s linear infinite}.sh2-ecg-critical .sh2-ecg-svg path{animation-duration:.7s;filter:drop-shadow(0 0 3px #dc2c2c)}.sh2-dos-overlay{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:8900;display:flex;align-items:center;justify-content:center;pointer-events:auto}.sh2-dos-box{background:#0d1117;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:18px 22px;min-width:300px;max-width:460px;max-height:76vh;overflow-y:auto;color:#e4e9ef;font-size:13px;position:relative}.sh2-dos-tabs{display:flex;gap:4px;margin-bottom:14px}.sh2-dos-tab{flex:1;padding:6px 10px;border:1px solid rgba(255,255,255,.12);border-radius:4px;background:rgba(255,255,255,.05);color:#9aa5b1;cursor:pointer;text-align:center;font-size:12px;pointer-events:auto}.sh2-dos-tab.sh2-active{background:rgba(255,255,255,.14);color:#e4e9ef;border-color:rgba(255,255,255,.22)}.sh2-dos-row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06)}.sh2-dos-row:last-child{border-bottom:0}.sh2-dos-lbl{color:#8fa0b0}.sh2-dos-val{font-weight:600;text-align:right;max-width:60%}.sh2-dos-sec{margin-top:12px;margin-bottom:4px;font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:#8fa0b0}.sh2-dos-close{position:absolute;top:10px;right:14px;background:none;border:none;color:#8fa0b0;font-size:20px;cursor:pointer;pointer-events:auto;line-height:1;padding:2px 6px;border-radius:4px}.sh2-dos-title{font-size:14px;font-weight:700;margin-bottom:12px;padding-right:28px}@media(prefers-reduced-motion:reduce){.sh2-ecg-svg path{animation:none}}`;
 function Sh2EcgSvg({ hp }) {
   const { color } = sh2VitalMeta(hp);
   return h("svg", { className: "sh2-ecg-svg", width: 66, height: 28, viewBox: "0 0 66 28", fill: "none" },
     h("path", { d: "M2 17 H14 L19 12 L23 20 L29 4 L35 25 L41 11 L46 17 H64", stroke: color, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round" }));
 }
 function Sh2DossierModal({ dossier, onClose, opener }) {
+  const tabId = useCardTabId();
   const [tab, setTab] = useState(0);
   const dialogRef = useRef(null);
   useCardDialog(dialogRef, onClose, opener);
   const FocusEl = (typeof DFL !== "undefined" && DFL?.Focusable) || "div";
+  const panelProps = { id: tabId + "-panel", role: "tabpanel", "aria-labelledby": tabId + "-" + tab };
   const dos = dossier || {};
   const vm = sh2VitalMeta(dos.health);
   return cardDialogPortal(h("dialog", { ref: dialogRef, className: "sh2-dos-overlay", role: "dialog", "aria-modal": "true", "aria-label": t("sh2_dossier_label"), tabIndex: -1,
@@ -2997,14 +3008,14 @@ function Sh2DossierModal({ dossier, onClose, opener }) {
       h(FocusEl, { className: "sh2-dos-close", role: "button", tabIndex: 0, focusClassName: "sh2-dos-focused",
         onActivate: onClose, onCancel: onClose, onClick: onClose, "aria-label": t("close") }, "×"),
       h("div", { className: "sh2-dos-title" }, t("sh2_dossier_label")),
-      h(FocusEl, { className: "sh2-dos-tabs", "flow-children": "row" },
-        h(FocusEl, { className: "sh2-dos-tab" + (tab === 0 ? " sh2-active" : ""), role: "tab", tabIndex: 0,
+      h(FocusEl, { className: "sh2-dos-tabs", role: "tablist", "aria-label": t("sh2_dossier_label"), "flow-children": "row" },
+        h(FocusEl, { className: "sh2-dos-tab" + (tab === 0 ? " sh2-active" : ""), role: "tab", id: tabId + "-0", "aria-selected": String(tab === 0), "aria-controls": tabId + "-panel", tabIndex: 0,
           focusClassName: "sh2-dos-focused", onActivate: () => setTab(0), onCancel: onClose, onClick: () => setTab(0) }, t("sh2_vitals_tab")),
-        h(FocusEl, { className: "sh2-dos-tab" + (tab === 1 ? " sh2-active" : ""), role: "tab", tabIndex: 0,
+        h(FocusEl, { className: "sh2-dos-tab" + (tab === 1 ? " sh2-active" : ""), role: "tab", id: tabId + "-1", "aria-selected": String(tab === 1), "aria-controls": tabId + "-panel", tabIndex: 0,
           focusClassName: "sh2-dos-focused", onActivate: () => setTab(1), onCancel: onClose, onClick: () => setTab(1) }, t("sh2_pocket_tab"))
       ),
       tab === 0
-        ? h("div", null,
+        ? h("div", panelProps,
             h("div", { className: "sh2-dos-row", style: { alignItems: "center" } },
               h(Sh2EcgSvg, { hp: dos.health }),
               h("span", { className: "sh2-dos-val", style: { color: vm.color } },
@@ -3042,7 +3053,7 @@ function Sh2DossierModal({ dossier, onClose, opener }) {
               ))
             ) : null
           )
-        : h("div", null,
+        : h("div", panelProps,
             (dos.pocket || []).length > 0 ? h("div", null,
               h("div", { className: "sh2-dos-sec" }, t("sh2_pocket_label")),
               ...(dos.pocket || []).map((p, i) => h("div", { key: i, className: "sh2-dos-row" },
@@ -3325,9 +3336,9 @@ function GameHubPanel({ appid }) {
   const facts = [];
   let promotedNextAch = false, promotedRecMarker = false;
   if (card.layout_sections?.achievements !== false) {
-  if (ach?.got > 0) facts.push({ icon: card.ach_icon || "trophy", label: t("achievements"), value: `${ach.got} / ${ach.total} · ${Math.round(ach.got * 100 / ach.total)}%`, full: ach.got >= ach.total });
+  if (ach?.got > 0) facts.push({ icon: card.ach_icon || "trophy", label: t("achievements"), value: `${ach.got} / ${ach.total} · ${completionPercent(ach.got, ach.total)}%`, full: ach.got >= ach.total });
   if (!ach && card.universal?.achievements_total > 0 && card.universal?.achievements_unlocked > 0 && card.display?.achievements !== false)
-    facts.push({ icon: card.ach_icon || "trophy", label: t("achievements"), value: `${card.universal.achievements_unlocked} / ${card.universal.achievements_total} · ${Math.round(card.universal.achievements_unlocked * 100 / card.universal.achievements_total)}%` });
+    facts.push({ icon: card.ach_icon || "trophy", label: t("achievements"), value: `${card.universal.achievements_unlocked} / ${card.universal.achievements_total} · ${completionPercent(card.universal.achievements_unlocked, card.universal.achievements_total)}%` });
   if (!ach?.latest && card.universal?.last_achievement_name && card.display?.latest_achievement !== false && isUniversalCard && !facts.some(f => f.label === t("last_achievement")))
     facts.push({ bpField: "last_achievement", icon: "trophy", label: t("last_achievement"), value: card.universal.last_achievement_name });
   if (isUniversalCard && card.universal?.next_achievement_name && card.display?.achievements !== false && facts.length < 4) {

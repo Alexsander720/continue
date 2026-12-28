@@ -751,7 +751,7 @@ def build_bundle(config):
     body, count = re.subn(r'^const DATA = .*;$', 'const DATA = %s;' % json.dumps(config.media_url), body, flags=re.M)
     if count != 1:
         raise ValueError('Expected single DATA declaration')
-    achievement_row = '  if (ach?.got > 0) facts.push({ icon: card.ach_icon || "trophy", label: t("achievements"), value: `${ach.got} / ${ach.total} · ${Math.round(ach.got * 100 / ach.total)}%`, full: ach.got >= ach.total });'
+    achievement_row = '  if (ach?.got > 0) facts.push({ icon: card.ach_icon || "trophy", label: t("achievements"), value: `${ach.got} / ${ach.total} · ${completionPercent(ach.got, ach.total)}%`, full: ach.got >= ach.total });'
     if body.count(achievement_row) != 1:
         raise ValueError('Expected single native achievement fact row')
     body = body.replace(
@@ -1517,12 +1517,17 @@ class Session:
                 elif self.backend is not None and self.pool is not None and msg.get('method') == 'Runtime.bindingCalled' and msg.get('params', {}).get('name') == '__ghBridge':
                     raw_payload = msg['params'].get('payload', '{}')
                     target_pool = self.pool
-                    if self.slow_pool is not self.pool and len(raw_payload) <= 65536:
-                        try:
-                            if json.loads(raw_payload).get('method') in SLOW_BRIDGE_METHODS:
-                                target_pool = self.slow_pool
-                        except ValueError:
-                            pass
+                    if not isinstance(raw_payload, str) or len(raw_payload) > 65536:
+                        continue
+                    try:
+                        envelope = json.loads(raw_payload)
+                    except (ValueError, RecursionError):
+                        continue
+                    if not isinstance(envelope, dict):
+                        continue
+                    method = envelope.get('method')
+                    if self.slow_pool is not self.pool and isinstance(method, str) and method in SLOW_BRIDGE_METHODS:
+                        target_pool = self.slow_pool
                     target_pool.submit(self.handle, raw_payload, msg['params'].get('executionContextId'), self.cleared)
         except Exception as error:
             log.info('CDP disconnected (%s)', type(error).__name__)

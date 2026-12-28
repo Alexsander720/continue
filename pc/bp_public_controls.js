@@ -390,7 +390,8 @@ function ArtPicker({ appid, name, closeModal }) {
 }
 
 // Big Picture has its own window and dialog manager. The ordinary window opens the same dialogs inside itself.
-function pcDialogHost() {
+function pcDialogHost(origin) {
+  if (origin?.BrowserWindow) return { window: origin.BrowserWindow, manager: origin.m_ModalManager, desktop: !origin.IsGamepadUIWindow?.() };
   const store = window.SteamUIStore?.WindowStore, pad = store?.GamepadUIMainWindowInstance;
   if (pad?.BrowserWindow) return { window: pad.BrowserWindow, manager: pad.m_ModalManager, desktop: false };
   for (const item of store?.SteamUIWindows || []) {
@@ -402,11 +403,33 @@ function pcDialogHost() {
   }
   return null;
 }
-function showPcDialog(element, title) {
-  const host = pcDialogHost();
+const __pcDialogs = new Set();
+function showPcDialog(element, title, origin) {
+  const host = pcDialogHost(origin);
   if (!DFL.showModalRaw || !DFL.ModalRoot || !host) return log('dialog: no Steam window for ' + title);
-  if (host.desktop) return DFL.showModalRaw(element, host.window);
-  return DFL.showModalRaw(element, host.window, title, { strTitle: title, bHideMainWindowForPopouts: false }, undefined, { bHideActions: false }, host.manager);
+  let modal, steamClose, dismiss, closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    __pcDialogs.delete(close);
+    dismiss?.();
+    if (steamClose) steamClose();
+    else modal?.Close?.();
+  };
+  function PcDialog({ closeModal }) {
+    const [open, setOpen] = useState(!closed);
+    steamClose = closeModal;
+    dismiss = () => setOpen(false);
+    useEffect(() => () => { closed = true; __pcDialogs.delete(close); }, []);
+    return open ? React.cloneElement(element, { closeModal: close, onClose: close, desktop: host.desktop }) : null;
+  }
+  __pcDialogs.add(close);
+  const content = h(PcDialog, element.props);
+  try {
+    modal = host.desktop ? DFL.showModalRaw(content, host.window)
+      : DFL.showModalRaw(content, host.window, title, { strTitle: title, bHideMainWindowForPopouts: false }, undefined, { bHideActions: false }, host.manager);
+    return modal;
+  } catch (error) { close(); throw error; }
 }
 
 function openArtPicker(appid) {

@@ -104,14 +104,14 @@ function installDesktopPage() {
     }
     const count = counted && display.achievements !== false && sections.achievements !== false
       ? {id:'achievements',icon:c.ach_icon || 'trophy',label:t('achievements'),quiet:facts.length > 0 || cardFieldRows(c).length > 0,full:got >= total,
-        value:`${number(got,0)} / ${number(total,0)} · ${number(got*100/total,0)}%`} : null;
+        value:`${number(got,0)} / ${number(total,0)} · ${number(completionPercent(got,total),0)}%`} : null;
     if (count && !count.quiet) facts.push(count);
     if (universal && display.achievements !== false && sections.achievements !== false && u.next_achievement_name)
       facts.push({id:'next_goal',icon:'target',label:t('fact_next_goal'),value:u.next_achievement_name + (u.next_achievement_progress ? ` · ${u.next_achievement_progress}` : '')});
     if (universal && u.last_recording_marker) facts.push({id:'recording',icon:'camera',label:t('fact_recording'),value:u.last_recording_marker});
     if (display.achievements !== false && sections.achievements !== false && c.trophies_summary?.total > 0) {
       const summary=c.trophies_summary;
-      facts.push({id:'trophies',icon:'trophy',label:t('trophies_label'),value:`${number(summary.unlocked,0)} / ${number(summary.total,0)} · ${number(summary.unlocked*100/summary.total,0)}%`});
+      facts.push({id:'trophies',icon:'trophy',label:t('trophies_label'),value:`${number(summary.unlocked,0)} / ${number(summary.total,0)} · ${number(completionPercent(summary.unlocked,summary.total),0)}%`});
     }
     if (display.facts !== false && c.sh2_dossier) {
       // The SH2 reader already reports condition as a group; never show the same health twice.
@@ -918,7 +918,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
       const resetFields = make('button',t('quick_reset_fields')); resetFields.type = 'button'; resetFields.dataset.field = 'reset-fields';
       resetFields.onclick = () => change('details',null,null); savedControls.append(resetFields);
     } else savedControls.hidden = true;
-    everything.onclick = () => { open(false); openPcSettings('card',appid); };
+    everything.onclick = () => { open(false); openPcSettings('card',appid,target); };
     host.addEventListener('click',e => e.stopPropagation());
     doc.addEventListener('pointerdown',outside,true);
     doc.addEventListener('keydown',escape,true);

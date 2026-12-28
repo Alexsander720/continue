@@ -28,6 +28,37 @@ def test_frontend(case):
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def test_completion_formatters_only_show_100_for_completed_counts():
+    script = r"""
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const source=fs.readFileSync('plugin/dist/index.js','utf8');
+const h=(type,props,...children)=>({type,props:props||{},children:children.flat(Infinity)});
+const text=node=>node&&typeof node==='object'?(node.children||[]).map(text).join(''):String(node??'');
+const c=vm.createContext({h,Math,Number,String,window:{},DFL:{Focusable:'div'},
+  useState:initial=>[initial,()=>{}],useRef:value=>({current:value}),useEffect(){},useCardDialog(){},
+  cardDialogPortal:node=>node,t:key=>key,Icon:'icon',TROPHY_MODAL_CSS:'',TROPHY_GRADE_COLORS:{},TROPHY_GRADE_KEYS:{}});
+vm.runInContext(source.slice(source.indexOf('const completionPercent ='),source.indexOf('// Live in-game trophy toast')),c);
+const start=source.indexOf('  if (ach?.got > 0) facts.push(');
+const end=source.indexOf('  if (isUniversalCard && card.universal?.last_recording_marker',start);
+const rows=source.slice(start,end); // Includes the layout_sections guard's closing brace.
+for(const [got,total,want] of [[0,0,0],[0,200,0],[1,200,1],[198,200,99],[199,200,99],[200,200,100],[201,200,100]]) {
+  const summary={unlocked:got,total}, expected=`${got} / ${total} · ${want}%`;
+  assert(text(c.TrophyModal({summary,onClose(){}})).includes(expected),'modal '+expected);
+  assert(text(c.TrophyPill({summary})).includes(expected),'pill '+expected);
+  for(const native of [false,true]) {
+    c.ach=native?{got,total}:null;
+    c.card={universal:{achievements_unlocked:got,achievements_total:total}};
+    const facts=vm.runInContext('(()=>{const facts=[];const isUniversalCard=false;let promotedNextAch=false;if(true){'+rows+'return facts;})()',c);
+    assert.equal(facts.length,got>0?1:0);
+    if(got>0)assert.equal(facts[0].value,expected,(native?'native':'fallback')+' fact');
+  }
+}
+"""
+    result = subprocess.run(['node', '-e', script], cwd=ROOT, capture_output=True,
+                            text=True, encoding='utf-8', timeout=15)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 @pytest.fixture
 def backend(tmp_path, monkeypatch):
     monkeypatch.setenv('CONTINUE_HOME', str(tmp_path))

@@ -248,6 +248,45 @@ def test_reader_tracks_lost_contexts():
     assert session.context_revision == 2 and session.gone_contexts == {5} and session.cleared == 0
 
 
+@pytest.mark.parametrize('shared_pool', [False, True])
+@pytest.mark.parametrize('payload,dispatch', [
+    ('[]', None), ('null', None), ('1', None), ('"hi"', None), ('{bad', None),
+    (None, None), ([], None), (1, None), (' ' * 65537, None),
+    ('[' * 2000 + '0' + ']' * 2000, None),
+    ('{"method":[]}', 'fast'), ('{"method":{}}', 'fast'),
+    ('{"method":"get_settings"}', 'fast'), ('{"method":"get_about"}', 'slow'),
+], ids=['array', 'null', 'number', 'string', 'malformed', 'nonstring-null', 'nonstring-list',
+        'nonstring-number', 'oversized', 'recursive', 'method-list', 'method-dict', 'fast', 'slow'])
+def test_binding_payload_cannot_disconnect_reader(payload, dispatch, shared_pool):
+    from concurrent.futures import Future
+    from types import SimpleNamespace
+
+    mod = module()
+    session = mod.Session.__new__(mod.Session)
+    session.alive, session.context_revision, session.cleared, session.gone_contexts = True, 0, 0, set()
+    pending, queued = Future(), []
+    session.lock, session.waiting, session.backend = threading.Lock(), {7: pending}, object()
+    session.pool = SimpleNamespace(submit=lambda *args: queued.append(('fast', args)))
+    session.slow_pool = session.pool if shared_pool else SimpleNamespace(submit=lambda *args: queued.append(('slow', args)))
+    events = [
+        {'method': 'Runtime.bindingCalled', 'params': {'name': '__ghBridge', 'payload': payload, 'executionContextId': 5}},
+        {'method': 'Runtime.executionContextCreated', 'params': {'context': {'id': 5}}},
+        {'id': 7, 'result': {'fixture': True}},
+    ]
+    def recv():
+        if events:
+            return json.dumps(events.pop(0))
+        session.alive = False
+        return '{}'
+    session.ws = SimpleNamespace(recv=recv)
+    session.read_loop()
+    assert session.context_revision == 1
+    assert pending.result(timeout=0)['result'] == {'fixture': True}
+    assert [name for name, _ in queued] == ([] if dispatch is None else ['fast' if shared_pool else dispatch])
+    if queued:
+        assert queued[0][1][1:] == (payload, 5, 0)
+
+
 def test_send_deadline_interrupts_stalled_writer():
     import time
     mod=module();s=mod.Session.__new__(mod.Session)

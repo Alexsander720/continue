@@ -88,6 +88,7 @@ def mount(browser, card=None, settings=None, desktop=True, gamepad=False, power=
                   {"card": CARD if card is None else card, "settings": settings or SETTINGS,
                    "desktop": desktop, "gamepad": gamepad, "power": power or {"ac": True}, "realMedia": bool(real_media), "route": route,
                    "installed": installed})
+    page.locator('body').wait_for()  # Install Playwright's own global listeners before resource-counting probes.
     source, _ = bundle()
     page.add_script_tag(content=source)
     page.wait_for_function("window.__dt && window.__ghPC")
@@ -1063,9 +1064,17 @@ def test_both_quick_menus_offer_the_same_lines(browser, language, names):
     bp.close()
 
 
-def test_banner_menu_opens_all_settings_in_the_ordinary_window(browser):
+@pytest.mark.parametrize("other_bp", [False, True])
+def test_banner_menu_opens_all_settings_in_the_ordinary_window(browser, other_bp):
     page = mount(browser)
     hero(page)
+    if other_bp:
+        page.evaluate("""() => {
+            window.SteamUIStore.WindowStore.GamepadUIMainWindowInstance = {
+                BrowserWindow: {document: {hidden: true}}, m_ModalManager: {id: 'other-bp'}, IsGamepadUIWindow: () => true
+            };
+            window.SteamUIStore.GetFocusedWindowInstance = () => window.SteamUIStore.WindowStore.SteamUIWindows[0];
+        }""")
     page.evaluate("""() => {
         DFL.ModalRoot = p => SP_REACT.createElement('div', {className:'DialogContent'}, p.children);
         DFL.showModalRaw = (node, ...rest) => { window.__modal = {node, rest}; window.__PW_MOUNT__('bp', node.type, node.props); };
@@ -1400,4 +1409,26 @@ def test_save_picture_in_big_picture(browser, size, shots):
                 assert box["bar"]["right"] <= shot["left"] and abs(box["bar"]["bottom"] - shot["bottom"]) < 3, box
         page.screenshot(path=str(shots / f"bp_picture_{name}_{size[0]}x{size[1]}.png"))
         assert page._desktop_errors == []
+        page.close()
+
+
+@pytest.mark.parametrize('got,total,pct', [(0, 0, 0), (1, 200, 1), (198, 200, 99), (199, 200, 99), (200, 200, 100), (201, 200, 100)])
+@pytest.mark.parametrize('native', [False, True])
+def test_desktop_completion_only_reaches_100_when_complete(browser, got, total, pct, native):
+    card = {**CARD, 'block': None, 'facts': [], 'media': {},
+            'universal': {'achievements_unlocked': got, 'achievements_total': total},
+            'trophies_summary': {'unlocked': got, 'total': total}}
+    page = mount(browser, card)
+    try:
+        if native:
+            page.evaluate('(counts) => { window.appDetailsStore.GetAchievements = () => ({nAchieved: counts[0], nTotal: counts[1]}); window.__dt.source(); }', [got, total])
+        page.wait_for_function('window.__cardReplies > 0')
+        if total:
+            page.wait_for_function("document.querySelectorAll('.continue-desktop-fact').length >= 2")
+            values = page.locator(SHOWN_FACTS).all_text_contents()
+            assert len(values) == 2 and all(f'{got} / {total} \u00b7 {pct}%' in value for value in values)
+        else:
+            assert page.locator(SHOWN_FACTS).count() == 0
+        assert not page._desktop_errors
+    finally:
         page.close()

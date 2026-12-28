@@ -6,6 +6,170 @@ import pytest
 from test_desktop_page import mount
 
 
+def wave_bundle(monkeypatch):
+    """Expose shipped components and count only bundle-owned resources, offline."""
+    import test_desktop_page
+    original = test_desktop_page.bundle
+    def bundle():
+        source, version = original()
+        tracker = r"""
+window.__intervals = new Map(); window.__events = new Map();
+const realInterval = window.setInterval, realClear = window.clearInterval;
+window.setInterval = (fn, ms, ...args) => {
+  const id = realInterval(fn, ms, ...args); window.__intervals.set(id, ms); return id;
+};
+window.clearInterval = id => { window.__intervals.delete(id); realClear(id); };
+const add = EventTarget.prototype.addEventListener, remove = EventTarget.prototype.removeEventListener;
+EventTarget.prototype.addEventListener = function(type, fn, options) {
+  if (this === window || this === document) {
+    const key = (this === window ? 'window:' : 'document:') + type;
+    if (!window.__events.has(key)) window.__events.set(key, new Set());
+    window.__events.get(key).add(fn);
+  }
+  return add.call(this, type, fn, options);
+};
+EventTarget.prototype.removeEventListener = function(type, fn, options) {
+  window.__events.get((this === window ? 'window:' : 'document:') + type)?.delete(fn);
+  return remove.call(this, type, fn, options);
+};
+"""
+        extra = r"""
+DFL.ModalRoot = p => h('div', null, p.children);
+window.__closed = 0;
+DFL.showModalRaw = node => {
+  const closeModal = () => window.__closed++;
+  window.__PW_MOUNT__('bp', node.type, {...node.props, closeModal});
+  return {Close: closeModal};
+};
+const bridge = window.__ghBridge;
+window.__ghBridge = raw => {
+  const request = JSON.parse(raw);
+  if (request.method !== 'get_trophies') return bridge(raw);
+  Promise.resolve().then(() => window.__ghPC.reply(request.id, true, {
+    ok:true, unlocked:199, total:200, items:[
+      {id:'earned', name:'Fixture earned', unlocked:true}, {id:'locked', name:'Fixture locked', unlocked:false}
+    ]
+  }, request.generation));
+};
+window.__wave = {
+  dialogs: () => __pcDialogs.size,
+  close: () => [...__pcDialogs][0]?.(),
+  swap: () => window.__ghPC.unload(() => h('div', {id:'replacement'}, 'replacement')),
+  open(kind) {
+    const element = kind === 'settings' ? h(PcSettings, {initialSection:'backgrounds'})
+      : kind === 'art' ? h(ArtPicker, {appid:2124490, name:'Fixture'})
+      : h(TrophyModal, {appid:2124490, summary:{unlocked:199,total:200}});
+    showPcDialog(element, kind);
+  },
+  dossier: () => window.__PW_MOUNT__('bp', Sh2DossierModal, {
+    dossier:{health:5,weapons:[{name:'Fixture weapon',total_ammo:3}],pocket:[{name:'Fixture key',qty:1}]}, onClose() {}
+  })
+};
+"""
+        return tracker + source.rsplit('})();', 1)[0] + extra + '})();', version
+    monkeypatch.setattr(test_desktop_page, 'bundle', bundle)
+
+
+@pytest.mark.parametrize('replacement', [False, True])
+def test_bp_unload_unmounts_page_effects_without_external_unmount(art_browser, monkeypatch, replacement):
+    wave_bundle(monkeypatch)
+    page = mount(art_browser, desktop=False, gamepad=True)
+    try:
+        page.evaluate('window.__dt.bp()')
+        page.locator('.gh-root[data-progress-state="ready"]').wait_for(state='attached')
+        assert page.evaluate('window.__dt.listeners().some(n => n > 0)')
+        page.evaluate('window.__wave.swap()' if replacement else 'window.__ghPC.unload()')
+        page.locator('.gh-root').wait_for(state='detached')
+        if replacement:
+            assert page.locator('#replacement').inner_text() == 'replacement'
+        page.wait_for_function('window.__intervals.size === 0', timeout=10000)
+        assert page.evaluate('window.__dt.listeners()') == [0, 0, 0]
+        assert page.evaluate('[...window.__events].filter(([key, fns]) => fns.size).map(([key]) => key)') == []
+        assert not page._desktop_errors
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize('kind,selector', [('settings', '.cps'), ('art', '.gh-art'), ('trophy', '.gh-tr-overlay')])
+@pytest.mark.parametrize('close_mode', ['unload', 'close', 'unmount'])
+def test_bp_dialogs_close_and_unregister_then_unload(art_browser, monkeypatch, kind, selector, close_mode):
+    wave_bundle(monkeypatch)
+    page = mount(art_browser, desktop=False, gamepad=True)
+    try:
+        page.evaluate('(kind) => window.__wave.open(kind)', kind)
+        page.locator(selector).wait_for(state='attached')
+        assert page.evaluate('window.__wave.dialogs()') == 1
+        expected_closes = 0 if close_mode == 'unmount' else 1
+        if close_mode != 'unload':
+            page.evaluate('window.__PW_UNMOUNT__()' if close_mode == 'unmount' else 'window.__wave.close()')
+            page.locator(selector).wait_for(state='detached')
+            assert page.evaluate('[window.__wave.dialogs(), window.__closed]') == [0, expected_closes]
+        page.evaluate('window.__ghPC.unload()')
+        page.locator(selector).wait_for(state='detached')
+        assert page.evaluate('[window.__wave.dialogs(), window.__closed]') == [0, expected_closes]
+        page.wait_for_function('window.__intervals.size === 0', timeout=10000)
+        assert page.evaluate('window.__dt.listeners()') == [0, 0, 0]
+        assert page.evaluate('[...window.__events.values()].every(fns => fns.size === 0)')
+        assert not page._desktop_errors
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize('kind', ['trophy', 'dossier'])
+@pytest.mark.parametrize('language', ['en', 'ru', 'uk', 'de', 'es', 'pt-br', 'zh-cn'])
+def test_dialog_tabs_connect_selected_state_to_localized_panels(art_browser, monkeypatch, kind, language):
+    wave_bundle(monkeypatch)
+    page = mount(art_browser, desktop=False, gamepad=True)
+    try:
+        page.evaluate('(language) => window.__dt.language(language)', language)
+        page.evaluate('window.__wave.dossier()' if kind == 'dossier' else 'window.__wave.open("trophy")')
+        if kind == 'trophy':
+            page.locator('.gh-tr-list .gh-tr-row').wait_for()
+            assert page.locator('.gh-tr-pct').inner_text().endswith('99%')
+        tablist = page.get_by_role('tablist')
+        key = 'sh2_dossier_label' if kind == 'dossier' else 'trophies_label'
+        assert tablist.get_attribute('aria-label') == page.evaluate('(key) => window.__dt.text(key)', key)
+        tabs = tablist.get_by_role('tab')
+        assert tabs.count() == 2
+        ids = [tabs.nth(i).get_attribute('id') for i in range(2)]
+        assert ids[0] and ids[1] and ids[0] != ids[1]
+        for selected in [0, 1, 0]:
+            tabs.nth(selected).click()
+            assert [tabs.nth(i).get_attribute('aria-selected') for i in range(2)] == [str(i == selected).lower() for i in range(2)]
+            assert [tabs.nth(i).get_attribute('id') for i in range(2)] == ids
+            panel = page.get_by_role('tabpanel')
+            assert panel.get_attribute('aria-labelledby') == ids[selected]
+            assert all(tabs.nth(i).get_attribute('aria-controls') == panel.get_attribute('id') for i in range(2))
+        assert not page._desktop_errors
+    finally:
+        page.close()
+
+
+def test_sh2_text_contrast_and_reduced_motion_in_dialog(art_browser, monkeypatch):
+    wave_bundle(monkeypatch)
+    page = mount(art_browser, desktop=False, gamepad=True)
+    try:
+        page.evaluate('window.__wave.dossier()')
+        path = page.locator('.sh2-ecg-svg path')
+        assert path.evaluate('n => getComputedStyle(n).animationName') == 'sh2EcgPulse'
+        for selector in ['.sh2-dos-val', '.sh2-dos-sec']:
+            assert page.locator(selector).first.evaluate(r"""el => {
+                const rgb = value => value.match(/[\d.]+/g).slice(0,3).map(Number).map(v => v/255);
+                const lum = color => rgb(color).map(v => v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4)
+                  .reduce((sum,v,i) => sum+v*[.2126,.7152,.0722][i],0);
+                const fg = lum(getComputedStyle(el).color), bg = lum(getComputedStyle(el.closest('.sh2-dos-box')).backgroundColor);
+                return (Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05) >= 4.5;
+            }""")
+        page.emulate_media(reduced_motion='reduce')
+        assert path.evaluate('n => getComputedStyle(n).animationName') == 'none'
+        assert path.evaluate('n => n.getAnimations().length') == 0
+        page.emulate_media(reduced_motion='no-preference')
+        assert path.evaluate('n => getComputedStyle(n).animationName') == 'sh2EcgPulse'
+        assert not page._desktop_errors
+    finally:
+        page.close()
+
+
 @pytest.fixture
 def art_browser():
     from playwright.sync_api import sync_playwright

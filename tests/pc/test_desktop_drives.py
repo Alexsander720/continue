@@ -666,3 +666,29 @@ def test_release_requires_working_bubblewrap_before_local_ci():
     verify = ci[ci.index('      - name: Verify Linux bubblewrap'):ci.index('      - name: Check local Markdown')]
     assert install in release and verify in release
     assert release.index('assert t.HAVE_BWRAP') < release.index('python tools/local_ci.py')
+
+
+@pytest.mark.parametrize('container', ['.continue-drv-sidebar', '.continue-drv-shelf'])
+def test_selected_drive_keyboard_ring_and_text_contrast(browser, container):
+    page = mount(browser)
+    try:
+        button = page.locator(container + ' [data-drive="E:"]')
+        button.focus()
+        page.keyboard.press('Enter')
+        page.keyboard.press('Tab')
+        page.keyboard.press('Shift+Tab')
+        assert button.evaluate("el => el.matches(':focus-visible') && el.classList.contains('is-active')")
+        style = button.evaluate("""el => {
+            const s = getComputedStyle(el);
+            return [s.outlineStyle, s.outlineWidth, s.outlineColor, s.outlineOffset, s.backgroundImage, s.color];
+        }""")
+        assert style[:4] == ['solid', '2px', 'rgb(255, 255, 255)', '2px']
+        assert 'rgb(0, 112, 188)' in style[4] and 'rgb(0, 95, 164)' in style[4]
+        assert style[5] == 'rgb(255, 255, 255)'
+        # Both endpoints of this monotone gradient must meet WCAG AA with white text.
+        for rgb in [(0, 112, 188), (0, 95, 164)]:
+            linear = [v / 255 / 12.92 if v / 255 <= .04045 else ((v / 255 + .055) / 1.055) ** 2.4 for v in rgb]
+            luminance = sum(v * w for v, w in zip(linear, [.2126, .7152, .0722]))
+            assert 1.05 / (luminance + .05) >= 4.5
+    finally:
+        page.close()
