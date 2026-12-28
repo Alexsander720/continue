@@ -29,8 +29,14 @@ from resume_notes import ResumeNotes
 
 
 @pytest.mark.parametrize("slow_request", [0, 1])
-@pytest.mark.parametrize("prefix", [b"HTTP/1.1 200 ", b"HTTP/1.1 200 OK\r\nX-Delay: "])
-def test_receive_deadline_interrupts_trickling_status_and_headers(tmp_path, slow_request, prefix):
+@pytest.mark.parametrize("prefix,suffix", [
+    (b"HTTP/1.1 200 ", b"\r\nContent-Length: 2\r\n\r\n{}"),
+    (b"HTTP/1.1 200 OK\r\nX-Delay: ", b"\r\nContent-Length: 2\r\n\r\n{}"),
+    (b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1;", b"\r\nx\r\n0\r\n\r\n"),
+    (b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\nX-Trailer: ", b"\r\n\r\n"),
+    (b"HTTP/1.1 403 Forbidden\r\nTransfer-Encoding: chunked\r\n\r\n0\r\nX-Trailer: ", b"\r\n\r\n"),
+])
+def test_receive_deadline_interrupts_trickling_response_metadata(tmp_path, slow_request, prefix, suffix):
     stopped = threading.Event()
     disconnected = threading.Event()
     errors = []
@@ -65,7 +71,7 @@ def test_receive_deadline_interrupts_trickling_status_and_headers(tmp_path, slow
                             if stopped.wait(0.03):
                                 return
                             conn.sendall(b"x")
-                        conn.sendall(b"\r\nContent-Length: 2\r\n\r\n{}")
+                        conn.sendall(suffix)
                     except OSError:
                         disconnected.set()
         except Exception as exc:
@@ -78,13 +84,76 @@ def test_receive_deadline_interrupts_trickling_status_and_headers(tmp_path, slow
         result = lan_sync.receive_profile_from_lan(
             tmp_path, f"127.0.0.1:{listener.getsockname()[1]}", "123456", timeout=0.15)
         elapsed = time.monotonic() - started
-        assert result == {"ok": False, "error": "unreachable"}
+        error = "invalid_pin" if slow_request and prefix.startswith(b"HTTP/1.1 403") else "unreachable"
+        assert result == {"ok": False, "error": error}
         assert 0.08 <= elapsed < 0.5, f"deadline took {elapsed:.3f}s"
-        assert disconnected.wait(0.4), "the active header socket was left open"
+        assert disconnected.wait(0.4), "the active response socket was left open"
         assert not list(tmp_path.iterdir())
         assert not errors
     finally:
         stopped.set()
+        listener.close()
+        worker.join(2)
+    assert not worker.is_alive()
+
+
+@pytest.mark.parametrize('status', [b'200 OK', b'403 Forbidden'])
+@pytest.mark.parametrize('framing,body', [
+    (b'Content-Length: 2', b'{}'),
+    (b'Transfer-Encoding: chunked', b'2;test=yes\r\n{}\r\n0\r\nX-Trailer: done\r\n\r\n'),
+])
+def test_fast_responses_leave_no_deadline_timer_threads(monkeypatch, status, framing, body):
+    timers = []
+    real_timer = threading.Timer
+
+    def record_timer(*args, **kwargs):
+        timer = real_timer(*args, **kwargs)
+        timers.append(timer)
+        return timer
+
+    monkeypatch.setattr(lan_sync.threading, 'Timer', record_timer)
+    errors = []
+    listener = socket.socket()
+    listener.bind(('127.0.0.1', 0))
+    listener.listen(2)
+    listener.settimeout(2)
+
+    def serve():
+        try:
+            for _ in range(12):
+                conn, _ = listener.accept()
+                with conn:
+                    conn.settimeout(1)
+                    request = b''
+                    while b'\r\n\r\n' not in request:
+                        part = conn.recv(4096)
+                        if not part:
+                            raise AssertionError('incomplete request')
+                        request += part
+                    conn.sendall(b'HTTP/1.1 ' + status + b'\r\n' + framing + b'\r\n\r\n' + body)
+        except Exception as exc:
+            errors.append(exc)
+
+    worker = threading.Thread(target=serve, daemon=True)
+    worker.start()
+    try:
+        opener = lan_sync._lan_opener()
+        for _ in range(12):
+            deadline = time.monotonic() + 5
+            req = urllib.request.Request(f'http://127.0.0.1:{listener.getsockname()[1]}/')
+            req._continue_deadline = deadline
+            try:
+                resp = opener.open(req, timeout=5)
+            except urllib.error.HTTPError as exc:
+                resp = exc
+            with resp:
+                assert lan_sync._read_limited(resp, 1024, deadline) == b'{}'
+        assert len(timers) == 12
+        for timer in timers:
+            timer.join(0.2)
+            assert not timer.is_alive(), 'response close left a Timer thread running'
+        assert not errors
+    finally:
         listener.close()
         worker.join(2)
     assert not worker.is_alive()

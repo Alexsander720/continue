@@ -77,7 +77,9 @@ def test_entries_are_revalidated_and_valid_cache_stays_offline(client):
 @pytest.mark.parametrize('title,candidate,match', [
     ('Portal', 'Portal 2', False), ('Portal 2', 'Portal', False),
     ('Dark Souls II', 'Dark Souls III', False),
+    ('Dark Souls III', 'Dark Souls II', False),
     ('Final Fantasy VII', 'Final Fantasy VIII', False),
+    ('Final Fantasy VIII', 'Final Fantasy VII', False),
     ('Dark Souls II', 'Dark Souls 2', True),
     ('Final Fantasy VII', 'Final Fantasy 7', True),
     ('NieR:Automata Game of the YoRHa Edition', 'NieR:Automata', True),
@@ -86,6 +88,15 @@ def test_entries_are_revalidated_and_valid_cache_stays_offline(client):
     ('Persona 5 Royal', 'Persona 5', False), ('Persona 5', 'Persona 5 Royal', False),
     ('Cyberpunk 2077', 'Cyberpunk 2077', True),
     ('Cyberpunk 2077: Phantom Liberty', 'Cyberpunk 2077', False),
+    ('Cyberpunk 2077', 'Cyberpunk 2077: Phantom Liberty', False),
+    ('Silent Hill 2', 'Silent Hill f', False), ('Silent Hill f', 'Silent Hill 2', False),
+    ('Little Nightmares', 'Little Nightmares II', False),
+    ('Little Nightmares II', 'Little Nightmares', False),
+    ('Resident Evil 2', 'Resident Evil 3', False), ('Resident Evil 3', 'Resident Evil 2', False),
+    ('God of War Ragnarök', 'God of War: Ragnarok', True),
+    ('God of War: Ragnarok', 'God of War Ragnarök', True),
+    ('God of War Ragnaro\u0308k', 'God of War: Ragnarok', True),
+    ('Ōkami HD', 'Okami HD', True),
     ('Expedition 33', 'Clair Obscur: Expedition 33', True),
     ('Clair Obscur: Expedition 33', 'Expedition 33', True),
     ('Portal 2 Game of the Year Edition', 'Portal 2', True),
@@ -107,3 +118,29 @@ def test_title_identity(client, title, candidate, match):
         h._json = lambda *args: {'token': 'fixture', 'data': [game]}
         assert bool(h._lookup(400, title, False)) is match
     assert (mod._score(title, candidate) >= .6) is match
+
+
+def test_ragnarok_lookup_accepts_diacritics_without_alias(client, monkeypatch):
+    mod, data, calls = client
+    game = {'game_name': 'God of War: Ragnarok', 'comp_main': 93600}
+    if hasattr(mod.HLTB, '_best'):
+        async def search(self, session, name):
+            calls.append(name)
+            return [game]
+        async def english(*args):
+            return 'God of War Ragnarök'
+        monkeypatch.setattr(mod.HLTB, '_search', search)
+        monkeypatch.setattr(mod.HLTB, '_english_name', english)
+    else:
+        def response(url, *args):
+            calls.append(url)
+            return {'2322010': {'data': {'name': 'God of War Ragnarök'}},
+                    'token': 'fixture', 'data': [game]}
+        monkeypatch.setattr(mod.HLTB, '_json', staticmethod(response))
+    h = mod.HLTB(data)
+    entry = asyncio.run(h.get(2322010, 'God of War Ragnarök'))
+    assert entry is not None
+    assert entry['main'] == 26.0
+    assert entry['match'] == 1
+    assert h.cached(2322010) == entry
+    assert json.loads((data / 'hltb.json').read_text(encoding='utf-8'))['2322010'] == entry

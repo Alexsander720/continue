@@ -7,6 +7,7 @@ import re
 import tempfile
 import threading
 import time
+import unicodedata
 import urllib.request
 
 UA = 'Continue-PC/0.1'
@@ -16,6 +17,7 @@ BASE = {'Content-Type': 'application/json', 'Origin': 'https://howlongtobeat.com
 
 def norm(value):
     s = re.sub(r"[™®©]", "", str(value or "")).lower()
+    s = "".join(ch for ch in unicodedata.normalize("NFKD", s) if unicodedata.category(ch) != "Mn")
     s = re.sub(r"[^\w\s]", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
     s = re.sub(r"(?:\s+(?:game of the (?:yorha|year)(?: edition)?|director s cut|goty(?: edition)?|"

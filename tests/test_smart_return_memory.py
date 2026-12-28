@@ -439,5 +439,43 @@ def test_intermediate_clock_rollback_above_recap_baseline_is_not_progress(tmp_pa
         assert sd._load_store(root)['400']['last_save']['save_seconds'] == 2100
 
 
+def test_confirmed_rollback_rebases_with_steam_playtime(tmp_path, monkeypatch):
+    import session_delta as sd
+    monkeypatch.setenv('CONTINUE_LANG', 'en')
+    for run_id in ('', 'stable_run'):
+        root = tmp_path / (run_id or 'fixed_slot')
+        for index, (place, seconds, observed, minutes) in enumerate([
+                ('A', 1000, 1000, 100), ('A', 1600, 1600, 102),
+                ('A', 2200, 2200, 104), ('Earlier', 2100, 2300, 104)]):
+            slot = str(index) if run_id else 'one'
+            assert sd.observe_and_recap(root, 400, place=place, slot=slot, run_id=run_id,
+                                        save_seconds=seconds, observed_at=observed, now=observed,
+                                        playtime_min=minutes, ach_unlocked=2) == ''
+        baseline = sd._load_store(root)['400']
+        assert (baseline['place'], baseline['save_seconds'], baseline['save_min'],
+                baseline['save_observed_at']) == ('Earlier', 2100, 104, 2300)
+        assert baseline['slot'] == slot
+        assert baseline['last_save']['save_seconds'] == 2100
+        assert baseline['ach_unlocked'] == 2
+        recap = sd.observe_and_recap(root, 400, place='Next', slot='4' if run_id else 'one',
+                                    run_id=run_id, save_seconds=2110, observed_at=2400, now=2400,
+                                    playtime_min=104, ach_unlocked=2)
+        assert recap == 'Last session: Earlier → Next'
+
+
+def test_fast_save_clock_waits_for_delayed_steam_playtime(tmp_path, monkeypatch):
+    import session_delta as sd
+    monkeypatch.setenv('CONTINUE_LANG', 'en')
+    sd.observe_and_recap(tmp_path, 400, place='A', slot='one', save_seconds=1000,
+                         observed_at=1000, now=1000, playtime_min=100)
+    assert sd.observe_and_recap(tmp_path, 400, place='B', slot='one', save_seconds=2200,
+                                observed_at=2200, now=2200, playtime_min=100) == ''
+    assert sd._load_store(tmp_path)['400']['place'] == 'A'
+    recap = sd.observe_and_recap(tmp_path, 400, place='B', slot='one', save_seconds=2200,
+                                 observed_at=2300, now=2300, playtime_min=120)
+    assert 'A → B' in recap
+    assert '+20 min' in recap
+
+
 if __name__ == "__main__":
     unittest.main()

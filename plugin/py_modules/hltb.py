@@ -5,6 +5,7 @@ x-auth-token (checked on 01.10.2026). HLTB does not find Russian titles, so for 
 from the Steam store (appdetails?l=english).
 """
 import json, math, os, re, ssl, time, tempfile
+import unicodedata
 
 import aiohttp
 
@@ -22,6 +23,7 @@ MISS_TTL = 3 * 86400
 
 def norm(s):
     s = re.sub(r"[™®©]", "", str(s or "")).lower()
+    s = "".join(ch for ch in unicodedata.normalize("NFKD", s) if unicodedata.category(ch) != "Mn")
     s = re.sub(r"[^\w\s]", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
     s = re.sub(r"(?:\s+(?:game of the (?:yorha|year)(?: edition)?|director s cut|goty(?: edition)?|"

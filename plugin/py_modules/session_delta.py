@@ -171,6 +171,13 @@ def _same_identity(prev: dict[str, Any], save: dict[str, Any]) -> bool:
     return bool(prev.get("slot") and prev.get("slot") == save.get("slot"))
 
 
+def _save_clock_decreased(prev: dict[str, Any], save: dict[str, Any]) -> bool:
+    latest = prev.get("last_save", prev)
+    before = _safe_pos_int(latest.get("save_seconds"))
+    after = _safe_pos_int(save.get("save_seconds"))
+    return _same_identity(latest, save) and before is not None and after is not None and after < before
+
+
 def _same_playthrough(prev: dict[str, Any], save: dict[str, Any], elapsed: float) -> bool:
     """The save continues the one seen before: not another slot, a new game or an older save.
 
@@ -179,10 +186,7 @@ def _same_playthrough(prev: dict[str, Any], save: dict[str, Any], elapsed: float
     the very same file is a continuation."""
     if not _same_identity(prev, save):
         return False
-    latest = prev.get("last_save", prev)
-    last_clock = _safe_pos_int(latest.get("save_seconds"))
-    if (_same_identity(latest, save) and last_clock is not None
-            and save.get("save_seconds") is not None and save["save_seconds"] < last_clock):
+    if _save_clock_decreased(prev, save):
         return False
     before, after = _safe_pos_int(prev.get("save_seconds")), save.get("save_seconds")
     if after is None or before is None:
@@ -335,8 +339,9 @@ def observe_and_recap(
                 return format_recap(updated, show_place=show_place, show_ach=show_ach)
 
             if cur_place and (save_advanced or cur_obs == prev_obs) and not same and (
-                    not _same_identity(prev, cur_save) or cur_pt is None or prev_pt is None):
-                # Another identity starts here. A known run with lagging Steam hours waits for those hours instead.
+                    _save_clock_decreased(prev, cur_save) or not _same_identity(prev, cur_save)
+                    or cur_pt is None or prev_pt is None):
+                # A rollback or another identity starts here. Only a forward clock with lagging Steam hours waits.
                 # Steam hours and achievements belong to the player, even when the save's run is unknown.
                 first.update({key: prev[key] for key in ("delta_playtime_min", "delta_ach", "delta_ts") if key in prev})
                 store[aid] = first

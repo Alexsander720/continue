@@ -225,8 +225,22 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
         raise urllib.error.HTTPError(req.full_url, code, "Redirects blocked", headers, fp)
 
 
+class _DeadlineHTTPResponse(http.client.HTTPResponse):
+    _deadline_timer = None
+
+    def close(self):
+        try:
+            super().close()
+        finally:
+            if self._deadline_timer is not None:
+                self._deadline_timer.cancel()
+                self._deadline_timer = None
+
+
 class _DeadlineHTTPConnection(http.client.HTTPConnection):
-    """Interrupt status/header reads even when the peer never stops trickling bytes."""
+    """Interrupt all response reads even when the peer never stops trickling bytes."""
+
+    response_class = _DeadlineHTTPResponse
 
     def __init__(self, *args, deadline, **kwargs):
         self._deadline = deadline
@@ -260,12 +274,17 @@ class _DeadlineHTTPConnection(http.client.HTTPConnection):
         super().close()
 
     def getresponse(self):
+        # HTTPConnection detaches Connection: close sockets during getresponse;
+        # the response must own the watchdog until its body (including chunk metadata) is closed.
+        timer, self._deadline_timer = self._deadline_timer, None
         try:
-            return super().getresponse()
-        finally:
-            # Body reads use _read_limited's checks against the very same deadline.
-            if self._deadline_timer is not None:
-                self._deadline_timer.cancel()
+            response = super().getresponse()
+        except BaseException:
+            if timer is not None:
+                timer.cancel()
+            raise
+        response._deadline_timer = timer
+        return response
 
 
 class _DeadlineHTTPHandler(urllib.request.HTTPHandler):
