@@ -158,6 +158,76 @@ Object.assign(PC_SETTINGS_TEXT["de"],{desktop_rest:"Musik, Bibliotheks-Tabs und 
 Object.assign(PC_SETTINGS_TEXT["es"],{desktop_rest:"La música, las pestañas de la biblioteca y el aspecto de Big Picture se ajustan en el propio Big Picture: Continue? en su menú principal.",desktop_page_back:"Para recuperarla, abre Continue? en el menú principal de Big Picture."});
 Object.assign(PC_SETTINGS_TEXT["pt-br"],{desktop_rest:"A música, as abas da biblioteca e a aparência do Big Picture são configuradas no próprio Big Picture: Continue? no menu principal.",desktop_page_back:"Para trazê-la de volta, abra Continue? no menu principal do Big Picture."});
 Object.assign(PC_SETTINGS_TEXT["zh-cn"],{desktop_rest:"音乐、库标签页和大屏幕模式的外观请在大屏幕模式中设置：主菜单里的 Continue?。",desktop_page_back:"要恢复显示，请在大屏幕模式的主菜单中打开 Continue?。"});
+Object.assign(PC_SETTINGS_TEXT.en,{
+  active_now:"What's active right now", desktop_window:'Ordinary Steam window', storage_heading:'Storage',
+  optional:'Optional', automatic_music:'Automatic music', artwork_connections:'Artwork & connections',
+  sfw_mode_detail:'Hide cards, videos and music for games Steam marks as adult.',
+  sfw_hide_game_detail:'Mark this game as adult to hide its card, video and music when the adult filter is on.',
+  home_installed_first_detail:'Show installed games before uninstalled games on Home.',
+  needs_desktop:'Turn on Desktop Steam game page first.', needs_live:'Turn on Live backgrounds first.',
+  needs_achievements:'Turn on Achievement count first.', tabs_managed:'TabMaster already manages your library tabs.',
+  art_needs_game:'Open a game page first to choose artwork for it.'
+});
+Object.assign(PC_SETTINGS_TEXT.ru,{
+  active_now:'Что сейчас включено', desktop_window:'Обычное окно Steam', storage_heading:'Хранилище',
+  optional:'По желанию', automatic_music:'Автоматическая музыка', artwork_connections:'Обложки и подключения',
+  sfw_mode_detail:'Скрывает карточки, видео и музыку в играх, которые Steam помечает как игры для взрослых.',
+  sfw_hide_game_detail:'Пометь игру как взрослую, чтобы при включённом фильтре скрыть её карточку, видео и музыку.',
+  home_installed_first_detail:'На главной установленные игры идут перед теми, которые ты ещё не установил.',
+  needs_desktop:'Сначала включи «Страница игры в обычном Steam».', needs_live:'Сначала включи «Живые фоны».',
+  needs_achievements:'Сначала включи счётчик достижений.', tabs_managed:'Вкладками библиотеки уже управляет TabMaster.',
+  art_needs_game:'Сначала открой страницу игры, чтобы выбрать для неё обложку или логотип.'
+});
+Object.assign(PC_SETTINGS_TEXT.uk,{
+  active_now:'Що зараз увімкнено', desktop_window:'Звичайне вікно Steam', storage_heading:'Сховище',
+  optional:'За бажанням', automatic_music:'Автоматична музика', artwork_connections:'Обкладинки й підключення',
+  sfw_mode_detail:'Приховує картки, відео й музику в іграх, які Steam позначає як ігри для дорослих.',
+  sfw_hide_game_detail:'Познач гру як дорослу, щоб за ввімкненого фільтра приховати її картку, відео й музику.',
+  home_installed_first_detail:'На головній встановлені ігри йдуть перед тими, які ти ще не встановив.',
+  needs_desktop:'Спершу ввімкни «Сторінка гри у звичайному Steam».', needs_live:'Спершу ввімкни «Живе тло».',
+  needs_achievements:'Спершу ввімкни лічильник досягнень.', tabs_managed:'Вкладками бібліотеки вже керує TabMaster.',
+  art_needs_game:'Спершу відкрий сторінку гри, щоб вибрати для неї обкладинку чи логотип.'
+});
+Object.assign(PC_SETTINGS_TEXT.de,{
+  active_now:'Was gerade aktiv ist', desktop_window:'Normales Steam-Fenster', storage_heading:'Speicherplatz',
+  optional:'Freiwillig', automatic_music:'Automatische Musik', artwork_connections:'Bilder und Verbindungen',
+  sfw_mode_detail:'Blendet Karten, Videos und Musik bei Spielen aus, die Steam als Spiele für Erwachsene kennzeichnet.',
+  sfw_hide_game_detail:'Markiere dieses Spiel als Spiel für Erwachsene. Bei aktivem Filter werden Karte, Video und Musik ausgeblendet.',
+  home_installed_first_detail:'Auf der Startseite erscheinen installierte Spiele vor nicht installierten.',
+  needs_desktop:'Aktiviere zuerst die Spielseite im normalen Steam-Fenster.', needs_live:'Aktiviere zuerst die Live-Hintergründe.',
+  needs_achievements:'Aktiviere zuerst die Anzahl der Erfolge.', tabs_managed:'TabMaster verwaltet bereits deine Bibliotheks-Tabs.',
+  art_needs_game:'Öffne zuerst eine Spielseite, um Bilder für das Spiel auszuwählen.'
+});
+Object.assign(PC_SETTINGS_TEXT.es,{
+  active_now:'Qué está activo ahora', desktop_window:'Ventana normal de Steam', storage_heading:'Almacenamiento',
+  optional:'Opcional', automatic_music:'Música automática', artwork_connections:'Imágenes y conexiones',
+  sfw_mode_detail:'Oculta las tarjetas, los vídeos y la música de los juegos que Steam marca para adultos.',
+  sfw_hide_game_detail:'Marca este juego para adultos para ocultar su tarjeta, vídeo y música cuando el filtro esté activo.',
+  home_installed_first_detail:'En Inicio, los juegos instalados aparecen antes que los que no están instalados.',
+  needs_desktop:'Activa primero la página del juego en la ventana normal de Steam.', needs_live:'Activa primero los fondos animados.',
+  needs_achievements:'Activa primero el contador de logros.', tabs_managed:'TabMaster ya gestiona las pestañas de tu biblioteca.',
+  art_needs_game:'Abre primero la página de un juego para elegir sus imágenes.'
+});
+Object.assign(PC_SETTINGS_TEXT['pt-br'],{
+  active_now:'O que está ativo agora', desktop_window:'Janela normal do Steam', storage_heading:'Armazenamento',
+  optional:'Opcional', automatic_music:'Música automática', artwork_connections:'Artes e conexões',
+  sfw_mode_detail:'Oculta cartões, vídeos e músicas de jogos que o Steam marca como conteúdo adulto.',
+  sfw_hide_game_detail:'Marque este jogo como adulto para ocultar o cartão, o vídeo e a música quando o filtro estiver ativo.',
+  home_installed_first_detail:'Na página inicial, os jogos instalados aparecem antes dos que não estão instalados.',
+  needs_desktop:'Ative primeiro a página do jogo na janela normal do Steam.', needs_live:'Ative primeiro os fundos animados.',
+  needs_achievements:'Ative primeiro o contador de conquistas.', tabs_managed:'O TabMaster já gerencia as abas da sua biblioteca.',
+  art_needs_game:'Abra primeiro a página de um jogo para escolher as imagens dele.'
+});
+Object.assign(PC_SETTINGS_TEXT['zh-cn'],{
+  active_now:'当前启用的功能', desktop_window:'Steam 普通窗口', storage_heading:'存储空间',
+  optional:'可选', automatic_music:'自动播放音乐', artwork_connections:'游戏美术与连接',
+  sfw_mode_detail:'对 Steam 标记为成人内容的游戏隐藏卡片和视频，并关闭音乐。',
+  sfw_hide_game_detail:'将此游戏标记为成人游戏。开启成人内容过滤后，将隐藏其卡片和视频，并关闭音乐。',
+  home_installed_first_detail:'在主页上将已安装的游戏排在未安装的游戏前面。',
+  needs_desktop:'请先启用 Steam 普通窗口的游戏页面。', needs_live:'请先启用动态背景。',
+  needs_achievements:'请先启用成就计数。', tabs_managed:'TabMaster 已在管理你的游戏库标签页。',
+  art_needs_game:'请先打开任意游戏页面，再为该游戏选择图片。'
+});
 function pcControllerChoices() {
   return [['owner',psText('custom')],['native',psText('steam')],['xbox',psText('pad_xbox')],['playstation',psText('pad_sense')],['dualshock',psText('pad_shock')],['steam',psText('pad_deck')],['steam_controller',psText('pad_controller')]];
 }
@@ -352,23 +422,49 @@ function PcSettings({closeModal, initialSection='start', page=0, desktop: hostDe
   const name = appid ? window.appStore?.GetAppOverviewByAppID?.(appid)?.display_name || String(appid) : '';
   const [section,setSection]=useState(initialSection),[scope,setScope]=useState(appid?'game':'global');
   const [s,setS]=useState(null),[prefs,setPrefs]=useState(null),[status,setStatus]=useState(null),[themes,setThemes]=useState([]),[keyState,setKeyState]=useState(null);
-  const [notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[consent,setConsent]=useState(null),[movie,setMovie]=useState(startupMovieOn());
+  const [notice,setNotice]=useState(null),[busy,setBusy]=useState(false),[consent,setConsent]=useState(null),[movie,setMovie]=useState(startupMovieOn());
   const [report,setReport]=useState(null),[reportSaved,setReportSaved]=useState('');
   const mounted=useRef(true);
   const refresh=async()=>{
     const jobs=[call('get_settings'),call('get_card_preferences',appid || null),call('get_pc_media_status',appid || null),call('themes_list'),call('sgdb_status')];
     const results=await Promise.allSettled(jobs); if(!mounted.current)return;
     const setters=[setS,setPrefs,setStatus,setThemes,setKeyState];
-    results.forEach((r,i)=>{if(r.status==='fulfilled')setters[i](r.value);else setNotice(psText('error'));});
+    results.forEach((r,i)=>{if(r.status==='fulfilled')setters[i](r.value);else setNotice({kind:'error',text:psText('error')});});
   };
   useEffect(()=>{mounted.current=true;refresh();return()=>{mounted.current=false;};},[appid,LANGUAGE]);
   useEffect(()=>{if(!['music','backgrounds'].includes(section))return;const timer=setInterval(()=>call('get_pc_media_status',appid||null).then(r=>mounted.current&&setStatus(r)).catch(()=>{}),3000);return()=>clearInterval(timer);},[section,appid]);
-  const run=async(fn)=>{if(busy)return false;setBusy(true);setNotice('');try{const r=await fn();if(r?.status==='usable_old')throw new Error(psText('loader_old'));if(r?.ok===false)throw new Error(r.deferred?psText('paused'):psText('error'));await refresh();return true;}catch(e){log('settings action',e);if(mounted.current)setNotice(Object.values(PC_SETTINGS_TEXT[LANGUAGE]||PC_SETTINGS_TEXT.en).includes(e.message)?e.message:psText('error'));return false;}finally{if(mounted.current)setBusy(false);}};
+  const openSection=k=>{setSection(k);setConsent(null);setReport(null);setNotice(null);};
+  const run=async(fn)=>{
+    if(busy)return false;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const r=await fn();
+      if(r?.status==='usable_old')throw new Error(psText('loader_old'));
+      if(r?.ok===false)throw new Error(r.deferred?psText('paused'):psText('error'));
+      await refresh();
+      return true;
+    } catch(e) {
+      log('settings action',e);
+      const text=Object.values(PC_SETTINGS_TEXT[LANGUAGE]||PC_SETTINGS_TEXT.en).includes(e?.message)?e.message:psText('error');
+      if(mounted.current)setNotice({kind:'error',text});
+      return false;
+    } finally {
+      if(mounted.current)setBusy(false);
+    }
+  };
   const update=(key,value)=>run(async()=>{const ns=await call('set_setting',key,value);if(ns?.write_error){const clean={...ns};delete clean.write_error;if(mounted.current)setS(clean);throw new Error(psText('error'));}await publishPcSettings(ns);if(mounted.current)setS(ns);});
   const pref=(key,value)=>run(async()=>{setPrefs(await call('set_card_preference',null,key,value));await publishPcSettings(await call('get_settings'));});
   const B=(label,fn,options={})=>h(PcSettingsButton,{onClick:fn,disabled:busy,...options},label);
   const note=text=>h('p',null,text);
   const toggle=(label,checked,fn,detail,disabled=false)=>h('div',{className:'cps-row'},h('div',{className:'cps-label'},label,detail?h('small',null,detail):null),B(psText(checked?'on':'off'),()=>fn(!checked),{selected:checked,disabled:disabled||busy,label:label+': '+psText(checked?'on':'off')}));
+  const dependentToggle=(label,checked,fn,detail,...reasons)=>{
+    const hints=reasons.filter(Boolean);
+    return toggle(label,checked,fn,[detail,...hints].filter(Boolean).join(' '),hints.length>0);
+  };
+  const overviewRow=(title,detail,target)=>h('div',{className:'cps-row'},
+    h('div',{className:'cps-label'},psText(title),h('small',null,detail)),
+    B(psText(target),()=>openSection(target),{label:psText(title)+' · '+psText(target)}));
   const choices=(label,value,options,fn,detail)=>h('div',{className:'cps-row choices'},h('div',{className:'cps-label'},label,detail?h('small',null,detail):null),h(DFL.Focusable,{className:'cps-choices','flow-children':'row'},...options.map(([v,text])=>B(text,()=>fn(v),{key:String(v),selected:value===v}))));
   const scopePicker=()=>h(React.Fragment,null,h(DFL.Focusable,{className:'cps-choices cps-scope','flow-children':'row'},B(psText('defaults'),()=>setScope('global'),{selected:scope==='global'}),B(psText('this_game')+(name?' · '+name:''),()=>setScope('game'),{selected:scope==='game',disabled:!appid})),note(psText(scope==='game'?'game_detail':'card_detail')));
   const mediaState=kind=>{
@@ -390,40 +486,67 @@ function PcSettings({closeModal, initialSection='start', page=0, desktop: hostDe
   }),{primary:true}),B(psText('cancel'),()=>setConsent(null))));
   else if(!s)content=section==='card'&&appid?h(CardSettingsStatus,{
     state:sfwSuppressed(appid,null,pluginSettings)?'sfw':notice?'unavailable':'loading',
-    retry:()=>{setNotice('');refresh();}}):note(t('pc_loading'));
+    retry:()=>{setNotice(null);refresh();}}):note(t('pc_loading'));
   else if(report)content=h(React.Fragment,null,h('h2',null,t('report_title')),note(t('report_privacy')),h(ReviewText,{text:report.preview}),
     h(DFL.Focusable,{className:'cps-choices','flow-children':'row'},B(t('report_save'),saveReport,{primary:true}),B(psText('cancel'),()=>setReport(null))));
   else if(section==='start')content=h(React.Fragment,null,h('h2',null,psText('intro')),note(psText('intro_detail')),
     h('div',{className:'cps-status'},'✓ '+psText('core_ready')),
-    h('div',{className:'cps-row'},h('div',{className:'cps-label'},psText('start_universal'),h('small',null,psText('start_universal_detail'))),B(psText('card'),()=>setSection('card'))),
-    desktop?null:h('div',{className:'cps-row'},h('div',{className:'cps-label'},psText(s.theme_music_consent&&s.hub_music?'music_ready':'setup_optional'),h('small',null,psText('no_manual'))),B(psText('music'),()=>setSection('music'),{primary:true})),
-    h('div',{className:'cps-row'},h('div',{className:'cps-label'},psText('art_optional'),h('small',null,'SteamGridDB')),B(psText('connections'),()=>setSection('connections'))),
+    h('h3',null,psText('active_now')),
+    overviewRow('start_universal',psText('ready')+' · '+psText('start_universal_detail'),'card'),
+    overviewRow('desktop_window',psText(s.desktop_page!==false?'on':'off'),'backgrounds'),
+    overviewRow('launch_curtain',psText(s.launch_curtain===true?'on':'off')+' · '+psText('optional'),'backgrounds'),
+    desktop?null:overviewRow('automatic_music',psText(s.theme_music_consent&&(s.hub_music||s.home_music)?'music_ready':'setup_optional'),'music'),
+    overviewRow('artwork_connections',keyState?.configured?psText('key_ready'):psText('optional')+' · '+psText('key_missing'),'connections'),
     h(UpdateRow),
     h('div',{className:'cps-row'},h('div',{className:'cps-label',role:'status'},h('small',null,reportSaved||t('report_description'))),B(t('report_collect'),collectReport)),
     desktop?note(psText('desktop_rest')):null);
   else if(section==='card')content=h(React.Fragment,null,h('h2',null,psText('card')),scopePicker(),
     scope==='game'&&appid?h(PcGameCard,{key:appid,appid,name,prefs,settings:s,run,toggle,choices,button:B}):h(React.Fragment,null,
       choices(t('card_details'),s.card_details||'main',cardDetailChoices(),v=>update('card_details',v),t('card_details_desc')),
-      ...['story','facts','characters','achievements','latest_achievement','playtime','description'].map(k=>toggle(psText(k),prefs?.global?.[k]!==false,v=>pref(k,v),null,k==='latest_achievement'&&prefs?.global?.achievements===false)),
+      ...['story','facts','characters','achievements','latest_achievement','playtime','description'].map(k=>
+        dependentToggle(psText(k),prefs?.global?.[k]!==false,v=>pref(k,v),null,
+          k==='latest_achievement'&&prefs?.global?.achievements===false&&psText('needs_achievements'))),
       h('div',{className:'cps-choices'},B(psText('reset'),()=>run(async()=>{
         await call('reset_card_preferences',null);
         const saved=await call('set_setting','card_details','main');if(saved?.write_error)throw new Error(psText('error'));
         await publishPcSettings(await call('get_settings'));
       })))));
-  else if(section==='backgrounds')content=h(React.Fragment,null,h('h2',null,psText('backgrounds')),
-    toggle(psText('live'),s.live_bg!=='off',v=>update('live_bg',v?'always':'off'),psText('live_detail')),
-    toggle(t('desktop_page'),s.desktop_page!==false,v=>update('desktop_page',v),t('desktop_page_desc')+(desktop?' '+psText('desktop_page_back'):'')),
-    toggle(t('desktop_video'),s.desktop_video!==false,v=>update('desktop_video',v),t('desktop_video_desc'),s.desktop_page===false||s.live_bg==='off'),
-    toggle(t('drive_filter'),s.desktop_drive_filter!==false,v=>update('desktop_drive_filter',v),t('drive_filter_desc'),s.desktop_page===false),
-    toggle(t('desktop_tidy'),s.desktop_tidy===true,v=>update('desktop_tidy',v),t(tidyAvailable()?'desktop_tidy_desc':'desktop_tidy_unsupported'),s.desktop_page===false||!tidyAvailable()),
-    desktop?null:toggle(psText('home_video'),s.home_live!==false,v=>update('home_live',v),psText('home_video_detail'),s.live_bg==='off'),
-    toggle(psText('launch_curtain'),s.launch_curtain===true,v=>update('launch_curtain',v),psText('launch_curtain_detail')),
-    s.launch_curtain===true?h('div',{className:'cps-choices'},B(psText('launch_curtain_test'),()=>run(async()=>{const r=await _pcTestLaunchCurtain(desktop);if(r?.ok)setNotice(psText('launch_curtain_tested'));return r;}))):null,
-    choices(psText('quality'),s.media_quality||1080,[[720,'720p'],[1080,'1080p'],[2160,'4K']],v=>update('media_quality',v),psText('quality_detail')),
-    choices(psText('cache'),s.disk_limit_gb||2,[2,4,8,16,64].map(v=>[v,v+' '+psText('gb')]),v=>update('disk_limit_gb',v),psText('cache_detail')),
-    toggle(psText('fallback'),!!s.media_fallback&&!!s.youtube_consent,v=>v&&!s.youtube_consent?setConsent('video'):update('media_fallback',v),psText('fallback_detail')),
-    appid?h(React.Fragment,null,h('h3',null,name),choices(psText('mode'),viewing?.appid===appid?viewing.mode:s.game_bg?.[appid]||'auto',[['auto',psText('automatic')],['image',psText('still')],...sceneOptions(viewing?.appid===appid?viewing.media:null).map(o=>[o.data,o.label]),['steam',psText('native')]],v=>run(async()=>{const res=await call('set_game_bg',appid,v);if(!res)throw new Error(psText('error'));bgListeners.forEach(f=>f(appid,v));})),h(ScenePacks,{appid,media:viewing?.appid===appid?viewing.media:null,Button:PcSettingsButton}),viewing?.appid===appid&&String(viewing.mode||'').startsWith('scene:')?null:mediaState('background'),B(psText('request'),()=>run(async()=>{const r=await refreshMediaLatest(appid,name,null,()=>mounted.current);sourceListeners.forEach(f=>f(appid));return r;}))):null,
-    h('div',{className:'cps-row'},h('div',{className:'cps-label'},psText('storage')+': '+Math.round((status?.bytes||0)/1048576)+' '+psText('mb'),h('small',null,psText('clear_detail'))),B(psText('clear'),()=>run(async()=>{const r=await call('clear_media_cache');homeLiveRefresh();sourceListeners.forEach(f=>f(appid));return r;}))));
+  else if(section==='backgrounds'){
+    const needsDesktop=s.desktop_page===false&&psText('needs_desktop');
+    const needsLive=s.live_bg==='off'&&psText('needs_live');
+    const tidy=tidyAvailable();
+    content=h(React.Fragment,null,h('h2',null,psText('backgrounds')),
+      h('h3',null,psText('live')),
+      toggle(psText('live'),s.live_bg!=='off',v=>update('live_bg',v?'always':'off'),psText('live_detail')),
+      desktop?null:dependentToggle(psText('home_video'),s.home_live!==false,v=>update('home_live',v),psText('home_video_detail'),needsLive),
+      choices(psText('quality'),s.media_quality||1080,[[720,'720p'],[1080,'1080p'],[2160,'4K']],v=>update('media_quality',v),psText('quality_detail')),
+      toggle(psText('fallback'),!!s.media_fallback&&!!s.youtube_consent,v=>v&&!s.youtube_consent?setConsent('video'):update('media_fallback',v),psText('fallback_detail')),
+
+      h('h3',null,psText('desktop_window')),
+      toggle(t('desktop_page'),s.desktop_page!==false,v=>update('desktop_page',v),t('desktop_page_desc')+(desktop?' '+psText('desktop_page_back'):'')),
+      dependentToggle(t('desktop_video'),s.desktop_video!==false,v=>update('desktop_video',v),t('desktop_video_desc'),needsDesktop,needsLive),
+      dependentToggle(t('drive_filter'),s.desktop_drive_filter!==false,v=>update('desktop_drive_filter',v),t('drive_filter_desc'),needsDesktop),
+      dependentToggle(t('desktop_tidy'),s.desktop_tidy===true,v=>update('desktop_tidy',v),
+        tidy?t('desktop_tidy_desc'):null,!tidy&&t('desktop_tidy_unsupported'),needsDesktop),
+
+      h('h3',null,psText('launch_curtain')),
+      toggle(psText('launch_curtain'),s.launch_curtain===true,v=>update('launch_curtain',v),psText('launch_curtain_detail')),
+      s.launch_curtain===true?h('div',{className:'cps-choices'},B(psText('launch_curtain_test'),()=>run(async()=>{
+        const r=await _pcTestLaunchCurtain(desktop);
+        if(r?.ok&&mounted.current)setNotice({kind:'info',text:psText('launch_curtain_tested')});
+        return r;
+      }))):null,
+
+      appid?h(React.Fragment,null,h('h3',null,psText('this_game')+' · '+name),
+        choices(psText('mode'),viewing?.appid===appid?viewing.mode:s.game_bg?.[appid]||'auto',[['auto',psText('automatic')],['image',psText('still')],...sceneOptions(viewing?.appid===appid?viewing.media:null).map(o=>[o.data,o.label]),['steam',psText('native')]],v=>run(async()=>{const res=await call('set_game_bg',appid,v);if(!res)throw new Error(psText('error'));bgListeners.forEach(f=>f(appid,v));})),
+        h(ScenePacks,{appid,media:viewing?.appid===appid?viewing.media:null,Button:PcSettingsButton}),
+        viewing?.appid===appid&&String(viewing.mode||'').startsWith('scene:')?null:mediaState('background'),
+        B(psText('request'),()=>run(async()=>{const r=await refreshMediaLatest(appid,name,null,()=>mounted.current);sourceListeners.forEach(f=>f(appid));return r;}))):null,
+
+      h('h3',null,psText('storage_heading')),
+      choices(psText('cache'),s.disk_limit_gb||2,[2,4,8,16,64].map(v=>[v,v+' '+psText('gb')]),v=>update('disk_limit_gb',v),psText('cache_detail')),
+      h('div',{className:'cps-row'},h('div',{className:'cps-label'},psText('storage')+': '+Math.round((status?.bytes||0)/1048576)+' '+psText('mb'),h('small',null,psText('clear_detail'))),B(psText('clear'),()=>run(async()=>{const r=await call('clear_media_cache');homeLiveRefresh();sourceListeners.forEach(f=>f(appid));return r;}))));
+  }
   else if(section==='music')content=h(React.Fragment,null,h('h2',null,psText('music')),note(psText('music_detail')),
     !s.theme_music_consent?B(psText('enable_music'),()=>setConsent('music'),{primary:true}):h(React.Fragment,null,
       toggle(psText('music_card'),s.hub_music!==false,v=>update('hub_music',v)),toggle(psText('music_home'),s.home_music!==false,v=>update('home_music',v)),
@@ -431,12 +554,12 @@ function PcSettings({closeModal, initialSection='start', page=0, desktop: hostDe
     s.theme_music_consent?h('div',{className:'cps-choices'},B(psText('loader_update'),()=>run(async()=>resolvePcMediaJob(await call('update_music_loader',true,false)))),status?.rollback_available?B(psText('loader_rollback'),()=>run(async()=>resolvePcMediaJob(await call('update_music_loader',true,true)))):null):null,
     appid?h(React.Fragment,null,h('h3',null,name),mediaState('music'),h('div',{className:'cps-choices'},B(psText('choose_track'),()=>openMusicPicker(appid)),B(psText('refresh'),()=>run(async()=>{const r=await refreshMediaLatest(appid,name,null,()=>mounted.current,true);sourceListeners.forEach(f=>f(appid));return r;})))):null);
   else if(section==='library')content=h(React.Fragment,null,h('h2',null,psText('library')),
-    desktop?null:toggle(psText('tabs'),s.library_tabs===true,v=>update('library_tabs',v),psText('tabs_detail'),otherTabMaster()),
-    desktop?null:toggle(psText('installed'),!!s.home_installed_first,v=>update('home_installed_first',v)),
+    desktop?null:dependentToggle(psText('tabs'),s.library_tabs===true,v=>update('library_tabs',v),psText('tabs_detail'),otherTabMaster()&&psText('tabs_managed')),
+    desktop?null:toggle(psText('installed'),!!s.home_installed_first,v=>update('home_installed_first',v),psText('home_installed_first_detail')),
     toggle(psText('universal_steam_facts'),s.universal_steam_facts!==false,v=>update('universal_steam_facts',v),t('universal_facts_desc')),
     typeof useCommunityCatalog==='function'?h(PcCommunityCatalog,{settings:s,update,toggle,button:B}):null,
-    toggle(psText('sfw_mode'),s.sfw_mode===true,v=>update('sfw_mode',v)),
-    appid?toggle(psText('sfw_hide_game'),(s.sfw_hidden_appids||[]).some(id=>String(id)===String(appid)),v=>update('sfw_hidden_appids',v?[...new Set([...(s.sfw_hidden_appids||[]),appid])]:(s.sfw_hidden_appids||[]).filter(id=>String(id)!==String(appid)))):null,
+    toggle(psText('sfw_mode'),s.sfw_mode===true,v=>update('sfw_mode',v),psText('sfw_mode_detail')),
+    appid?toggle(psText('sfw_hide_game'),(s.sfw_hidden_appids||[]).some(id=>String(id)===String(appid)),v=>update('sfw_hidden_appids',v?[...new Set([...(s.sfw_hidden_appids||[]),appid])]:(s.sfw_hidden_appids||[]).filter(id=>String(id)!==String(appid))),psText('sfw_hide_game_detail')):null,
     typeof ProfileSyncControls==='function'?h(ProfileSyncControls,{pcStyle:true}):null);
   else if(section==='appearance')content=h(React.Fragment,null,h('h2',null,psText('appearance')),
     toggle(psText('rounded'),!!themes.find(x=>x.name==='Round')?.active,v=>run(async()=>setThemes(await call('themes_set','Round',null,v)))),
@@ -450,13 +573,15 @@ function PcSettings({closeModal, initialSection='start', page=0, desktop: hostDe
     h(TekkenWavuSettings,{settings:s,update,text:psText}),
     h('h3',null,psText('artwork')),note(psText('artwork_detail')),h('div',{className:'cps-status'},psText(keyState?.configured?'key_ready':'key_missing')),
     h('div',{className:'cps-choices'},B(psText('api_page'),()=>DFL.Navigation.NavigateToExternalWeb('https://www.steamgriddb.com/profile/preferences/api')),
-      B(psText('art_picker'),()=>openArtPicker(appid||0),{disabled:!appid})));
+      B(psText('art_picker'),()=>openArtPicker(appid||0),{disabled:!appid})),
+    appid?null:note(psText('art_needs_game')));
   return h(DFL.ModalRoot,{closeModal,onCancel:closeModal,bAllowFullSize:true},h('style',null,PC_SETTINGS_CSS),
     h(DFL.Focusable,{className:'cps','flow-children':'column',onCancelButton:closeModal},
       h('div',{className:'cps-header'},h('div',{className:'cps-brand'},'Continue?'),h('div',{className:'cps-sub'},psText('settings'))),
       h(DFL.Focusable,{className:'cps-layout','flow-children':'row'},
-        h(DFL.Focusable,{className:'cps-nav','flow-children':'column'},...['start','library','card','backgrounds','music','appearance','connections'].filter(k=>!desktop||(k!=='music'&&k!=='appearance')).map(k=>B(psText(k),()=>{setSection(k);setConsent(null);setReport(null);setNotice('');},{key:k,selected:section===k,current:section===k}))),
-        h(DFL.Focusable,{className:'cps-content','flow-children':'column'},content,notice?h('div',{className:'cps-status error',role:'alert'},notice):null,busy?h('div',{className:'cps-status busy',role:'status'},psText('preparing')):null)),
+        h(DFL.Focusable,{className:'cps-nav','flow-children':'column'},...['start','library','card','backgrounds','music','appearance','connections'].filter(k=>!desktop||(k!=='music'&&k!=='appearance')).map(k=>B(psText(k),()=>openSection(k),{key:k,selected:section===k,current:section===k}))),
+        h(DFL.Focusable,{className:'cps-content','flow-children':'column'},content,notice?h('div',notice.kind==='error'
+          ?{className:'cps-status error',role:'alert'}:{className:'cps-status',role:'status'},notice.text):null,busy?h('div',{className:'cps-status busy',role:'status'},psText('preparing')):null)),
       h('div',{className:'cps-footer'},h('small',null,psText('info'),h('br'),'Continue? by Doctor_Nerd — github.com/Alexsander720/continue'),B(psText('back'),closeModal,{disabled:false}))));
 }
 

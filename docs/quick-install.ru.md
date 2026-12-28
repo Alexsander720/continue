@@ -2,6 +2,8 @@
 
 [English](quick-install.md) · [Українська](quick-install.uk.md) · **Русский**
 
+Карточки работают сразу, отдельный аккаунт не нужен. Автоматическая музыка, модули чтения сохранений от сообщества, синхронизация профиля и плавный переход в игру (только на Windows) по умолчанию выключены. Включи только то, что тебе нужно, в [настройках на ПК](pc-first-start.ru.md) или через **… → Decky → Continue** на Deck.
+
 ### Steam Deck (4 шага)
 
 1. Скачай [`continue-deck-0.3.0.zip`](https://github.com/Alexsander720/continue/releases/download/v0.3.0/continue-deck-0.3.0.zip) из [релиза v0.3.0](https://github.com/Alexsander720/continue/releases/latest) (распаковывать не нужно).

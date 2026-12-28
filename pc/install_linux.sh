@@ -404,6 +404,15 @@ else:
     journal(record)
     recover()
     print('Installed and healthy. Manual start: bash ' + shlex.quote(str(root / 'run.sh')))
+    print('Next steps')
+    print('1. Once Steam is running with -cef-enable-debugging, open any game page in Big Picture.')
+    print('   Cards work right away without an extra account.')
+    print('2. Open Continue? in the Steam menu or use … on a game page in Big Picture.')
+    print('   In the ordinary Steam window, use the small button on the game banner > All settings.')
+    print('3. Automatic music, Community readers and Profile sync are off by default.')
+    print('   Enable each one separately. Smooth start of a game is optional on Windows only.')
+    print('Check status with bash pc/install_linux.sh status')
+    print('Remove Continue? with bash pc/install_linux.sh uninstall')
 finally:
     if stage is not None and stage.exists():
         shutil.rmtree(safe(stage))

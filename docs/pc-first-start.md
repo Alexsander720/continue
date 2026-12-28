@@ -2,7 +2,7 @@
 
 **English** · [Українська](pc-first-start.uk.md) · [Русский](pc-first-start.ru.md)
 
-You do not have to set anything up: open the page of a game and the card is there. This page is for when you want to change something.
+Open a game page to see your card. No extra account is needed. Smooth start of a game, automatic music, community readers and profile sync are off by default. Turn on just the features you want.
 
 ## How to open them
 
@@ -15,10 +15,10 @@ A change applies at once. **B** or **Esc** closes the settings.
 
 | Section | What you can change |
 |---|---|
-| **Start here** | Look for a new version, collect a report for the developer |
+| **Start here** | See which features are active, jump to their settings, check for updates or collect a report |
 | **Library** | Library tabs, installed games first on Home, data from Steam, [games added by the community](community-readers.md), adult games, [card settings on the PC and the Deck](profile-sync.md) |
 | **Game card** | What the card shows, in every game or in one |
-| **Backgrounds** | Video, the ordinary Steam window, quality, disk space |
+| **Backgrounds** | Live backgrounds, Ordinary Steam window, Smooth start of a game, This game and Storage |
 | **Music** | Theme music and how loud it is |
 | **Appearance** | Rounded controls, button symbols, the startup video, themes |
 | **Connections** | [Trophies in emulators and non-Steam games](non-steam-and-trophies.md), [your TEKKEN 8 rank](tekken-wavu.md), your own covers |
@@ -40,12 +40,11 @@ The save of the game is never changed.
 
 ## Backgrounds
 
-Continue? takes the trailer from Steam and downloads it only for the games you open. Until the video is ready, or when there is none, you see a picture.
-
-- **Find missing backgrounds on YouTube** is off until you allow it.
-- **Video quality limit** is only an upper limit. Most trailers on Steam are 1080p at best, so 4K rarely changes anything.
-- **Media storage limit** covers backgrounds and music together. When the space runs out, the oldest files go first. Games and saves are not touched.
-- **Background for this game** chooses a video, a still picture, Steam's own artwork or a [scene from a pack](scene-packs.md).
+- **Live backgrounds** play muted Steam trailers for games you open. A still image appears while a trailer loads or if none is available. You can also enable video on Home in Big Picture and set a quality limit. Most trailers top out at 1080p. YouTube searches require your permission.
+- **Ordinary Steam window** controls the game page, banner video, library drive filter and optional two-column layout.
+- **Smooth start of a game** fades the card background into the game on Windows, in both Big Picture and the ordinary Steam window. Turn it on to reveal **Test transition** and preview the effect without launching a game.
+- **This game** appears when you open a game page. Under **Background for this game**, choose a video, a still picture, Steam's own artwork or a [scene from a pack](scene-packs.md).
+- **Storage** shows how much you’ve downloaded and lets you clear the cache. **Media storage limit** covers backgrounds and music together. When the space runs out, the oldest files go first. Games and saves are not touched.
 
 Downloads wait while a game is running and while a laptop is on battery.
 

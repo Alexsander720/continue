@@ -179,6 +179,15 @@ try {
     Write-Host 'Steam has to restart once. After that Continue? is on game pages, in Big Picture and in the ordinary window.'
     if ($RestartSteam -or (Confirm-ContinueChoice 'Restart Steam now? Close your games first.' $false -NonInteractive:$NonInteractive)) { Restart-ContinueSteam $steam }
     else { Write-Host 'Restart Steam yourself when your games are closed: Steam > Exit, then start it again.' }
+    Write-Host 'Next steps'
+    Write-Host '1. After Steam restarts, open any game page. Cards work right away without an extra account.'
+    Write-Host '2. In Big Picture, open Continue? in the Steam menu or use ... on a game page.'
+    Write-Host '   In the ordinary Steam window, click the small button on the game banner > All settings.'
+    Write-Host '3. Choose what to enable. Smooth start of a game, Automatic music, Community readers'
+    Write-Host '   and Profile sync are off by default. You can turn each one on separately.'
+    Write-Host 'To check status or uninstall, run the corresponding command in PowerShell.'
+    Write-Host '  powershell -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Continue\app\pc\status.ps1"'
+    Write-Host '  powershell -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Continue\app\pc\uninstall.ps1"'
     exit 0
 } catch {
     [Console]::Error.WriteLine('Continue installation: ' + $_.Exception.Message)

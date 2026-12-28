@@ -540,6 +540,13 @@ def main() -> int:
 
     print(f"Installed Continue? v{installed_ver} -> {target}")
     print("User notes, layouts, and game saves were not modified.")
+    print("Next steps")
+    print("1. Once Decky reloads, open any game page in Steam. Cards work without an extra account.")
+    print("2. Press … for Quick Access, then open Decky > Continue.")
+    print("3. Automatic music, Community readers and Profile sync are off by default.")
+    print("   Enable each one separately. Smooth start of a game is optional on Windows only.")
+    print("Check status with bash deck/install_deck.sh status")
+    print("Remove Continue? with bash deck/install_deck.sh uninstall")
     return 0
 
 

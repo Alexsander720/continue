@@ -2,6 +2,8 @@
 
 **English** · [Українська](quick-install.uk.md) · [Русский](quick-install.ru.md)
 
+Cards work right away without an extra account. Automatic music, community readers, profile sync and Smooth start of a game (Windows only) are off by default. Choose each feature separately in [PC settings](pc-first-start.md) or on Deck under **… → Decky → Continue**.
+
 ### Steam Deck (4 steps)
 
 1. Download [`continue-deck-0.3.0.zip`](https://github.com/Alexsander720/continue/releases/download/v0.3.0/continue-deck-0.3.0.zip) from [Release v0.3.0](https://github.com/Alexsander720/continue/releases/latest) (do not unpack).

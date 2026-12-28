@@ -26,6 +26,10 @@ The small button in the upper right corner opens a menu for this one game:
 - One line for every field: tick what you want to see. A card starts with the main things, so some fields of the save are off at first. The play time and the achievement count are off too: Steam shows nearly the same next to them.
 - **All settings** opens [everything else](pc-first-start.md). The order of the fields is there too, under **Game card**.
 
+## Smooth start of a game
+
+On Windows, the card background can fade into the game when you launch it from the ordinary Steam window or Big Picture. This is off by default. Open **All settings → Backgrounds → Smooth start of a game**, turn it on and choose **Test transition** to preview the current artwork without starting the game.
+
 ## Tidy game page
 
 This one is off at first. Turn it on under **All settings → Backgrounds**, and the rest of the page gets two columns:

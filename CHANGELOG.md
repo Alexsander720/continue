@@ -72,7 +72,7 @@ What each card shows is in the [table of games](docs/supported-games.md).
 - **Background scenes** ([guide](docs/scene-packs.md)): your own looping videos as a pack, pinned or changing with the time of day. No footage comes with Continue?.
 - **The same card on the PC and the Deck** ([guide](docs/profile-sync.md)): settings go over in a file or over your Wi-Fi with a PIN.
 - **TEKKEN 8**: your rank from the public Wavu Wank statistics, off by default ([guide](docs/tekken-wavu.md)).
-- **Smooth start of a game** in Big Picture: the background of the card fades into the game. Off by default.
+- **Smooth start of a game** works in both Big Picture and the ordinary Steam window on Windows. It fades the card background into the game and is off by default. Turn it on and choose **Test transition** to preview the effect with the current game artwork.
 
 ### Better: settings and speed
 
