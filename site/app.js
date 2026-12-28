@@ -295,10 +295,18 @@ const clips = new IntersectionObserver(entries => {
 for (const clip of $$(".clips video")) clips.observe(clip);
 
 /* ── demo: device, comparison, choice of the game ── */
+let screenFitFrame = null;
 function fitScreen() {
   const width = big ? 1280 : 854, smallest = $("#big").open || innerWidth > 820 ? 0 : big ? .46 : .62;
   device.style.setProperty("--s", Math.max(wrap.clientWidth / width, smallest));
-  requestAnimationFrame(showSwipeHint);
+  // Touch-target minimums depend on --s. Refit after the new layout applies,
+  // coalescing resize/device/dialog changes without resizing the observed wrap.
+  if (screenFitFrame !== null) return;
+  screenFitFrame = requestAnimationFrame(() => {
+    screenFitFrame = null;
+    fit();
+    showSwipeHint();
+  });
 }
 function showSwipeHint() {
   const overflow = innerWidth <= 820 && !$("#big").open && wrap.scrollWidth > wrap.clientWidth + 1;

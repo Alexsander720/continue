@@ -140,6 +140,8 @@ def test_enlarged_demo_fits_viewport(demo_browser, language, device):
 @pytest.mark.parametrize('game', ['2322010', '532210', '2215430'])
 @pytest.mark.parametrize('device', ['deck', 'pc'])
 def test_modal_traps_tab_and_returns_focus(demo_browser, game, device):
+    from playwright.sync_api import expect
+
     context, address = demo_browser
     page = context.new_page()
     try:
@@ -147,7 +149,8 @@ def test_modal_traps_tab_and_returns_focus(demo_browser, game, device):
             page.set_viewport_size({'width': width, 'height': height})
             page.goto(address + f'?lang=en&game={game}&device={device}')
             page.locator('#expand').click()
-            assert page.locator('#bigClose').evaluate('n => n === document.activeElement')
+            expect(page.locator('#big')).to_be_visible()
+            expect(page.locator('#bigClose')).to_be_focused()
             # Include hidden and disabled controls: neither may become a wrap target.
             page.evaluate('''() => {
                 const dialog = document.querySelector('#big');
@@ -175,10 +178,11 @@ def test_modal_traps_tab_and_returns_focus(demo_browser, game, device):
             page.keyboard.press('Tab')
             assert page.evaluate('document.activeElement.dataset.tabOrder') == '0'
             page.keyboard.press('Shift+Tab')
-            assert page.locator('#bigClose').evaluate('n => n === document.activeElement')
+            expect(page.locator('#bigClose')).to_be_focused()
             page.keyboard.press('Escape')
-            assert not page.locator('#big').evaluate('n => n.open')
-            assert page.locator('#expand').evaluate('n => n === document.activeElement')
+            expect(page.locator('#big')).not_to_be_visible()
+            # Native close dispatches the focus-restoring onclose handler as a task.
+            expect(page.locator('#expand')).to_be_focused()
     finally:
         page.close()
 
@@ -424,7 +428,32 @@ def test_lower_clips_have_localized_pause_and_resume(demo_browser, language, mot
         page.close()
 
 
-@pytest.mark.parametrize('width', [320, 390])
+def assert_counter_geometry(page, game, expanded):
+    # Allow ResizeObserver and the following layout frame to run before measuring.
+    page.evaluate('() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+    counters = page.locator('#facts .gh-ic[role="button"]').evaluate_all('''nodes => nodes.map(n => {
+        const r = n.getBoundingClientRect();
+        return {x:r.x, y:r.y, width:r.width, height:r.height};
+    })''')
+    assert counters
+    # Inline screens can be swiped, but their own overflow:hidden still clips.
+    bounds = [page.locator('#screen').bounding_box()]
+    if expanded:
+        bounds.append(page.locator('#screenWrap').bounding_box())
+    for i, box in enumerate(counters):
+        assert box['width'] >= 23.9 and box['height'] >= 23.9, (game, box)
+        for bound in bounds:
+            assert box['x'] >= bound['x'] - 0.1 and box['y'] >= bound['y'] - 0.1, (game, box, bound)
+            assert box['x'] + box['width'] <= bound['x'] + bound['width'] + 0.1, (game, box, bound)
+            assert box['y'] + box['height'] <= bound['y'] + bound['height'] + 0.1, (game, box, bound)
+        for other in counters[i + 1:]:
+            overlap_x = min(box['x'] + box['width'], other['x'] + other['width']) - max(box['x'], other['x'])
+            overlap_y = min(box['y'] + box['height'], other['y'] + other['height']) - max(box['y'], other['y'])
+            assert overlap_x < 0.1 or overlap_y < 0.1, (game, box, other)
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+
+
+@pytest.mark.parametrize('width', [320, 390, 768])
 @pytest.mark.parametrize('device', ['deck', 'pc'])
 @pytest.mark.parametrize('expanded', [False, True])
 def test_mobile_counter_targets_survive_screen_scaling(demo_browser, width, device, expanded):
@@ -438,21 +467,38 @@ def test_mobile_counter_targets_survive_screen_scaling(demo_browser, width, devi
             if expanded:
                 page.locator('#expand').click()
             page.wait_for_function('document.querySelector("#facts .gh-ic[role=button]") !== null')
-            counters = page.locator('#facts .gh-ic[role="button"]').evaluate_all('''nodes => nodes.filter(n => n.getClientRects().length).map(n => {
-                const r = n.getBoundingClientRect();
-                return {x:r.x, y:r.y, width:r.width, height:r.height};
-            })''')
-            assert counters
-            for i, box in enumerate(counters):
-                assert box['width'] >= 23.9 and box['height'] >= 23.9, (game, box)
-                for other in counters[i + 1:]:
-                    overlap_x = min(box['x'] + box['width'], other['x'] + other['width']) - max(box['x'], other['x'])
-                    overlap_y = min(box['y'] + box['height'], other['y'] + other['height']) - max(box['y'], other['y'])
-                    assert overlap_x < 0.1 or overlap_y < 0.1, (game, box, other)
+            assert_counter_geometry(page, game, expanded)
             counter = page.locator('#facts .gh-ic[role="button"]').first
             counter.tap()
             assert counter.get_attribute('aria-expanded') == 'true'
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize('game', ['860510', '731490'])
+def test_counter_geometry_survives_live_resize_and_device_switch(demo_browser, game):
+    from playwright.sync_api import expect
+
+    context, address = demo_browser
+    page = context.new_page()
+    page.set_viewport_size({'width': 768, 'height': 900})
+    try:
+        page.goto(address + f'?lang=en&game={game}&device=pc')
+        page.locator('[data-level="all"]').click()
+        for device in ('deck', 'pc'):
+            page.locator(f'[data-device="{device}"]').click()
+            for expanded in (False, True):
+                if expanded:
+                    page.locator('#expand').click()
+                # Resize existing counters; no showGame() or reload to mask stale fitting.
+                for width in (390, 320, 768):
+                    page.set_viewport_size({'width': width, 'height': 900})
+                    assert_counter_geometry(page, game, expanded)
+                if expanded:
+                    page.locator('#bigClose').click()
+                    expect(page.locator('#expand')).to_be_focused()
+                    assert_counter_geometry(page, game, False)
     finally:
         page.close()
 
