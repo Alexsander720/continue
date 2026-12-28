@@ -300,6 +300,21 @@ def test_r5_bug2_wsl_lx_symlink_and_permission_error_in_profile_sync_and_pc_modu
     assert res2["filename"] == valid_export.name
 
 
+@pytest.mark.parametrize("entry", ["sgdb", "sgdb/1.png"])
+@pytest.mark.parametrize("reparse_stat", [_cloud_stat(), _junction_stat(), _legacy_mock_stat()])
+def test_sgdb_eviction_refuses_all_reparse_points(tmp_path, monkeypatch, entry, reparse_stat):
+    import sgdb_cache
+
+    folder = tmp_path / "sgdb"
+    folder.mkdir()
+    thumb = folder / "1.png"
+    thumb.write_bytes(b"keep")
+    original = Path.lstat
+    monkeypatch.setattr(Path, "lstat", lambda p: reparse_stat if p == tmp_path / entry else original(p))
+    assert sgdb_cache.prune(tmp_path, limit=0) == {"removed": 0, "bytes": 0}
+    assert thumb.read_bytes() == b"keep"
+
+
 def test_r5_bug2_and_item7_repo_wide_no_raw_0x400_or_missing_name_surrogate_bit():
     import re
 
@@ -315,7 +330,11 @@ def test_r5_bug2_and_item7_repo_wide_no_raw_0x400_or_missing_name_surrogate_bit(
             if re.search(r"0x0*400\b|FILE_ATTRIBUTE_REPARSE_POINT", line):
                 ctx = "\n".join(lines[max(0, idx - 6) : min(len(lines), idx + 2)])
                 is_zip_attr = "external_attr" in line or "flags & 0x400" in line
-                if "0x20000000" not in ctx and not is_zip_attr:
+                # Eviction is deliberately stricter than save reads: no cloud
+                # placeholders or other reparse tags are eligible for deletion.
+                strict_eviction = (p == ROOT / "plugin/py_modules/sgdb_cache.py"
+                                   and 'getattr(st, "st_reparse_tag", 0)' in line)
+                if "0x20000000" not in ctx and not is_zip_attr and not strict_eviction:
                     violations.append(f"raw 0x400 without 0x20000000 guard: {p.relative_to(ROOT)}:{idx + 1}")
             if re.search(r"\bin\s+_WIN_LINK_TAGS\b", line):
                 ctx = "\n".join(lines[max(0, idx - 2) : min(len(lines), idx + 2)])

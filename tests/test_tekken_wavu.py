@@ -354,7 +354,7 @@ class WavuTests(unittest.TestCase):
                     if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
                     and node.targets[0].id in ('DEFAULTS', 'STANDALONE_DEFAULTS')}
         cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'Plugin')
-        methods = {'get_settings', 'set_setting', '_valid_setting', '_tekken_card',
+        methods = {'get_settings', '_get_settings', 'set_setting', '_valid_setting', '_tekken_card',
                    'refresh_tekken_wavu', 'get_card'}
         cls.body = [n for n in cls.body if getattr(n, 'name', '') in methods]
         env = {**defaults, 'tekken_wavu': wavu, 'asyncio': asyncio, 'DATA': str(self.directory),
@@ -370,7 +370,9 @@ class WavuTests(unittest.TestCase):
         plugin._is_standalone = lambda: False
         plugin._settings_path = lambda: str(settings_file)
         plugin._write_settings = lambda s: settings_file.write_text(json.dumps(s), encoding='utf-8')
-        plugin._adult_game = lambda appid, s: appid in s.get('sfw_hidden_appids', [])
+        plugin._adult_game = lambda appid, s, cache=None: appid in s.get('sfw_hidden_appids', [])
+        plugin._about_cache_async = AsyncMock(return_value={})
+        plugin._shortcut_userdata_dirs = lambda: []
         plugin._hub_index = lambda: {}
         plugin._apply_icons = Mock()
         plugin._read_card_save = AsyncMock(return_value=None)

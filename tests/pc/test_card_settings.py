@@ -212,7 +212,7 @@ def test_how_much_one_game_shows_and_its_reset(settings):
     fields.nth(1).fill("3")
     settings.click("Save")
     assert settings.rows()["Runs"] == "On" and fields.nth(0).input_value() == ""
-    settings.click("Use global settings")
+    settings.click("Use default saved-card fields")
     rows = settings.rows()
     assert chosen() == ["Essentials"] and rows["Objective"] == rows["Silver"] == rows["Playtime and completion estimates"] == "On"
     assert "Runs" in rows, "the field the player wrote must survive a reset"

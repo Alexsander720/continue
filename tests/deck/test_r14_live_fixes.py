@@ -132,7 +132,7 @@ def test_pc_localized_reason_and_close_during_preparation():
         pytest.skip('Node required')
     harness = Path(__file__).with_name('r14_music_lifecycle.cjs')
     bundle = MODULES.parent if (MODULES.parent / 'dist/index.js').is_file() else PC.parent.parent / 'continue-public/plugin'
-    result = subprocess.run([node, str(harness), str(PC), str(bundle)], capture_output=True, text=True, encoding='utf-8')
+    result = subprocess.run([node, str(harness), str(PC), str(bundle)], capture_output=True, text=True, encoding='utf-8', timeout=20)
     assert result.returncode == 0, result.stdout + result.stderr
     assert 'closed-modal playback PASS' in result.stdout
 

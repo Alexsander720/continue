@@ -170,7 +170,8 @@ class FileTests(unittest.TestCase):
         for change in ({'st_size': 4}, {'st_mtime_ns': info.st_mtime_ns + 1}):
             requests = []
             with self.subTest(change=change), self.tracking_open(requests):
-                with patch.object(reader.os, 'fstat', return_value=changed_stat(info, **change)):
+                # Leave os.fstat intact for POSIX tempfile cleanup.
+                with patch.object(reader, 'os', SimpleNamespace(**{**vars(os), 'fstat': lambda fd: changed_stat(info, **change)})):
                     with self.assertRaisesRegex(ValueError, 'before copy'):
                         reader.snapshot_bytes(self.save)
             self.assertEqual(requests, [])

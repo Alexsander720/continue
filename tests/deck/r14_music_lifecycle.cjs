@@ -8,19 +8,24 @@ function section(s,a,b){assert(s.includes(a),a);return s.slice(s.indexOf(a),s.in
 const music=section(bundle,'// Music: setup of the downloader','// Shared Deck / PC controls.');
 let ready=false,mounted=true,plays=0,cardUpdates=0,cleanups=[];
 let useStandaloneMusic,refreshMediaLatest,LANGUAGE='en',IS_LINUX=false;
-const settingsListeners=new Set(),useRef=v=>({current:v});
+const settingsListeners=new Set(),musicHost={refs:[],effects:[]};
+let hookHost={refs:[],effects:[]},hookIndex=0;
+const useRef=v=>hookHost.refs[hookIndex++]??={current:v};
 const sourceListeners=new Set(),DATA='http://fixture/',window={SteamUIStore:{WindowStore:{GamepadUIMainWindowInstance:{BrowserWindow:{document:{
   createElement(){return {dataset:{},volume:0,paused:true,play(){this.paused=false;plays++;return Promise.resolve();},pause(){this.paused=true;},removeAttribute(){},remove(){},load(){}};},body:{appendChild(){}}
 }}}}}};
 const continueMusicAllowed=()=>true,pcBusy=()=>false,uiBusy=()=>false,homeLiveRefresh=()=>{},seekResume=()=>{},notePos=()=>{};
 const uiDocument=()=>window.SteamUIStore.WindowStore.GamepadUIMainWindowInstance.BrowserWindow.document;
 const settings={standalone:true,theme_music_consent:true,hub_music:true},appid=42,name='Fixture',language='en';
-function useEffect(fn){const cleanup=fn();if(cleanup)cleanups.push(cleanup);}
-function setCard(card){cardUpdates++;cleanups.splice(1).forEach(f=>f());useStandaloneMusic(appid,settings,card.media);}
+function useEffect(fn,deps=[]){const i=hookIndex++,old=hookHost.effects[i];if(old&&deps.length===old.deps.length&&deps.every((v,j)=>Object.is(v,old.deps[j])))return;
+  old?.cleanup?.();const cleanup=fn();hookHost.effects[i]={deps,cleanup};if(cleanup)cleanups.push(cleanup);}
+function renderMusic(media){hookHost=musicHost;hookIndex=0;useStandaloneMusic(appid,settings,media);}
+function setCard(card){cardUpdates++;renderMusic(card.media);}
 async function localizedCall(){return {media:ready?{theme:'42_theme.m4a'}:{}};}
 eval(section(bundle,'// BEGIN EMPTY STATE UX','// END EMPTY STATE UX')
   .replace('const EMPTY_TEXT','var EMPTY_TEXT'));
 async function call(method){
+  if(method==='refresh_media')return {pending:true,job:'fixture'};
   if(method==='media_job_status')return ready?{done:true,result:{ok:true}}:{done:false};
   if(method==='get_pc_media_status')return {music:{file:ready?'42_theme.m4a':null}};
   if(method==='get_music_files')return ready?{'42':'media/42_theme.m4a'}:{};
@@ -31,11 +36,13 @@ setTimeout=(fn,ms)=>nativeTimeout(()=>{mounted=false;ready=true;fn();},1);
 setInterval=(fn,ms)=>nativeInterval(fn,1);
 eval(section(music,'function createDeckMusicPlayer','\nif(IS_LINUX)useStandaloneMusic=useDeckMusic;'));
 eval(section(controls,'useStandaloneMusic = function','\nfunction '));
-eval(section(settingsSource,'async function resolvePcMediaJob','\nfunction PcSettings'));
+// The card owns its preparation request; closing settings only cancels the
+// settings caller. Exercise the actual shared preparation/cancellation path.
+eval(section(settingsSource,'refreshMediaLatest = async function','\nfunction PcCommunityCatalog'));
 const start=bundle.indexOf('useEffect(() => {  // the source was changed');
 assert(start>=0,'real card listener');
 eval(bundle.slice(start,bundle.indexOf('\n\n',start)));
-useStandaloneMusic(appid,settings,{});
+renderMusic({});
 (async()=>{
   await resolvePcMediaJob({pending:true,job:'fixture'},()=>mounted,appid);
   await new Promise(resolve=>nativeTimeout(resolve,30));

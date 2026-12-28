@@ -180,7 +180,8 @@ class FileTests(unittest.TestCase):
         fake = SimpleNamespace(st_mode=info.st_mode, st_dev=info.st_dev,
                                st_ino=info.st_ino + 1, st_size=info.st_size,
                                st_mtime_ns=info.st_mtime_ns)
-        with patch.object(reader.os, "fstat", return_value=fake):
+        # Scope the fake to this reader; POSIX tempfile cleanup also uses os.fstat.
+        with patch.object(reader, "os", SimpleNamespace(**{**vars(os), "fstat": lambda fd: fake})):
             with self.assertRaisesRegex(ValueError, "before copy"):
                 reader.snapshot_bytes(self.save)
 

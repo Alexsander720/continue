@@ -138,9 +138,11 @@ def test_reanimal_valid_profile_keeps_collectible_counts(tmp_path, monkeypatch):
     from ddsaves import reanimal
     (tmp_path / 'UserMetaData.sav').write_bytes(b'GVAS')
     # GVAS represents maps as lists of key/value pairs, not integer-keyed JSON objects.
+    # Only rows in the shipped mask table are valid collectibles.
+    mask_row = next(iter(reanimal.get_data()['masks']))
     meta = {'PlayerProfile': {'LastSaveSlot': 0, 'SaveSlotToMetadata': [[0, {}]],
                               # A known base-game row: unknown rows do not prove base-game totals.
-                              'CollectibleRowNames': ['DefaultRabbitMask', 'Poster_1']}}
+                              'CollectibleRowNames': [mask_row, 'Poster_1']}}
     monkeypatch.setattr(reanimal.gvas, 'records', lambda _: meta)
     card = reanimal.read(tmp_path)
     assert card['progress']['collected'] == 2

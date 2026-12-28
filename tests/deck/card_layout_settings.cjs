@@ -5,6 +5,7 @@ const start=source.indexOf('function cardLayoutChange('),end=source.indexOf('fun
 let cursor=0,layout={details:null,hidden_facts:[],shown_facts:[],fact_order:[],sections:{place:true,objective:true,achievements:true,note:true,screenshot:true},custom_facts:[]};
 const defaults=JSON.parse(JSON.stringify(layout)),slots=[],effects=[],requests=[],changes=[];
 const context={h:(type,props,...children)=>({type,props:props||{},children}),t:k=>k,React:{Fragment:'fragment'},
+ I18N:Object.fromEntries(['en','ru','uk','de','es','pt-br','zh-cn'].map(lang=>[lang,{}])),window:{},
  DFL:{ButtonItem:'button',ToggleField:'toggle',TextField:'input',DropdownItem:'dropdown',Focusable:'focusable'},sourceListeners:new Set(),
  useState(value){const i=cursor++;if(!(i in slots))slots[i]=value;return [slots[i],v=>slots[i]=v];},
  useRef(value){const i=cursor++;if(!(i in slots))slots[i]={current:value};return slots[i];},
@@ -12,11 +13,14 @@ const context={h:(type,props,...children)=>({type,props:props||{},children}),t:k
  call:async(method,...args)=>{requests.push([method,...args]);
   if(method==='set_card_layout')layout=JSON.parse(JSON.stringify(args[1]));
   if(method==='reset_card_layout')layout=JSON.parse(JSON.stringify(defaults));
-  if(method==='get_card')return {available_facts:[{id:'silver',label:'Silver',value:'42',hidden:layout.hidden_facts.includes('silver')},
+  if(method==='get_card')return {progress_state:'ready',available_facts:[{id:'silver',label:'Silver',value:'42',hidden:layout.hidden_facts.includes('silver')},
    {id:'playtime',label:'Playtime',value:'2h',hidden:!layout.shown_facts.includes('playtime')},...layout.custom_facts.map(f=>({...f,custom:true}))]};
   return layout;
  }};
-vm.createContext(context);vm.runInContext(source.slice(start,end),context);
+vm.createContext(context);
+vm.runInContext(source.slice(source.indexOf('// BEGIN CARD SETTINGS STATUS'),source.indexOf('// END CARD SETTINGS STATUS')),context);
+vm.runInContext(source.match(/^const completionPercent = [^\n]+/m)[0],context);
+vm.runInContext(source.slice(start,end),context);
 const plain=x=>JSON.parse(JSON.stringify(x));
 // Execute the hero's real chip assembly: layout-filtered chips must survive
 // even when they are playtime or custom text matching the location title.
@@ -26,7 +30,7 @@ for(const hideAchievements of [false,true]) {
  const card={layout_sections:{achievements:!hideAchievements},block:{title:'Checkpoint'},facts:[
   {id:'play_seconds',icon:'clock',label:'Playtime',value:'2h'},
   {id:'custom_1',custom:true,label:'Next stop',value:'Checkpoint'}]};
- const shown=vm.runInNewContext(source.slice(heroStart,heroEnd)+'\nfacts;',{card,block:card.block,appid:42,name:'Fixture',ach:{got:1,total:2},t:k=>k});
+ const shown=vm.runInNewContext(source.slice(heroStart,heroEnd)+'\nfacts;',{card,block:card.block,appid:42,name:'Fixture',ach:{got:1,total:2},t:k=>k,completionPercent:vm.runInContext('completionPercent',context)});
  assert.equal(shown.length,hideAchievements?2:3);
  assert.deepEqual(plain(shown.slice(0,2)),card.facts);   // the save speaks first, Steam's counter follows
 }
@@ -67,7 +71,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  const inputs=nodes(tree,'input');inputs[0].props.onChange({target:{value:'<b>Runs</b>'}});inputs[1].props.onChange({target:{value:'0'}});
  tree=render();await nodes(tree,'button').find(n=>n.children[0]==='card_layout_add').props.onClick();await tick();
  assert.equal(layout.custom_facts[0].label,'<b>Runs</b>');assert.equal(layout.custom_facts[0].value,'0');
- tree=render();await nodes(tree,'button').find(n=>n.children[0]==='card_layout_reset').props.onClick();await tick();
+ tree=render();await nodes(tree,'button').find(n=>n.children[0]==='quick_reset_fields').props.onClick();await tick();
  assert.deepEqual(layout,defaults);
  console.log('Card layout shared Deck/PC handlers: PASS');
 })().catch(e=>{console.error(e);process.exitCode=1;});

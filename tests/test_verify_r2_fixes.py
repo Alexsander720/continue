@@ -166,7 +166,8 @@ class VerifyR2FixesTests(unittest.TestCase):
 
     def test_bug6_and_bug7_site_guards(self):
         app_js = (ROOT / "site" / "app.js").read_text(encoding="utf-8")
-        self.assertIn('event.target.closest("input,pre")', app_js)         # an arrow inside a field moves the caret, not the games
+        # Arrow keys belong to every editable field, including the newer picker.
+        self.assertIn('event.target.closest("input,select,textarea,pre,[contenteditable]:not([contenteditable=false])")', app_js)
         self.assertEqual(app_js.count(".play()"), app_js.count(".play().catch(() => {})"))
 
 

@@ -111,7 +111,9 @@ def audit_backend(tmp_path, monkeypatch):
     plugin._is_standalone = lambda: False
     plugin._hub_index = lambda: {}
     plugin._apply_icons = lambda *a: None
-    plugin._adult_game = lambda appid, settings: appid in settings.get('sfw_hidden_appids', [])
+    plugin._adult_game = lambda appid, settings, cache=None: appid in settings.get('sfw_hidden_appids', [])
+    plugin._about_cache_async = AsyncMock(return_value={})
+    plugin._shortcut_userdata_dirs = lambda: []
     plugin._resume_notes = types.SimpleNamespace(get_entry=lambda _: {'note': '', 'controls': ''})
     return main, plugin
 
@@ -274,13 +276,14 @@ def test_real_runtime_modules_tables_and_icons_packaged(tmp_path, monkeypatch, b
 
 
 @pytest.mark.parametrize('payload', ['[]', 'null', '7', '"note"'])
-def test_resume_notes_recovers_nonobject_storage(tmp_path, payload):
+def test_resume_notes_preserves_nonobject_storage(tmp_path, payload):
     path = tmp_path / 'notes.json'
     path.write_text(payload, encoding='utf-8')
     notes = resume_notes.ResumeNotes(path)
     assert notes.get('42') is None
-    assert notes.set_entry('42', 'Continue here', 'Jump') is not None
-    assert notes.get('42') == 'Continue here'
+    with pytest.raises(ValueError, match='Expected notes object'):
+        notes.set_entry('42', 'Continue here', 'Jump')
+    assert path.read_bytes() == payload.encode('utf-8')
 
 
 @pytest.mark.parametrize('entry', [7, [], {'note': 7, 'controls': ['x']}])

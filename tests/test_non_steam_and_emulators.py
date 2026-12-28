@@ -850,16 +850,20 @@ class NonSteamAndEmulatorsTests(unittest.TestCase):
 
                     # Regression (VERIFY-R11 #4): built-in reader AppID (367520 Hollow Knight) honors
                     # user-configured custom emulator & ra_game_id link in get_card() when PC save is absent.
+                    # Credential changes invalidate old caches; seed the current user's envelope afterwards.
+                    self.assertTrue((await plugin.set_ra_credentials("TestUser", "TESTKEY1234567890ABCD"))["ok"])
                     ra_cache = temporary / "ra_cache"
                     ra_cache.mkdir(parents=True, exist_ok=True)
                     (ra_cache / "9911.json").write_text(json.dumps({
-                        "Title": "Hollow Knight Custom",
-                        "Achievements": {
-                            "1": {"Title": "First Boss", "Description": "Win", "Points": 10, "DateEarned": "2026-12-01 10:00:00"},
-                            "2": {"Title": "Second Boss", "Description": "Win", "Points": 25},
+                        "username": "testuser",
+                        "payload": {
+                            "Title": "Hollow Knight Custom",
+                            "Achievements": {
+                                "1": {"Title": "First Boss", "Description": "Win", "Points": 10, "DateEarned": "2026-12-01 10:00:00"},
+                                "2": {"Title": "Second Boss", "Description": "Win", "Points": 25},
+                            },
                         },
                     }), encoding="utf-8")
-                    await plugin.set_ra_credentials("TestUser", "TESTKEY1234567890ABCD")
                     await plugin.set_setting("ra_enabled", True)
                     await plugin.set_non_steam_link(
                         367520, {"emulator": "custom", "title_id": "A1B2C3D4E5F60001", "ra_game_id": 9911}

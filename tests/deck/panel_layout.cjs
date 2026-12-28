@@ -28,7 +28,7 @@ const render=()=>{cursor=0;return c.QamContent();},tick=()=>new Promise(r=>setIm
   const titles=all(tree).filter(n=>n.type==='section'||n.type===c.DeckMusicSection).map(n=>n.type===c.DeckMusicSection?'music':n.props.title).filter(Boolean);
   assert.deepEqual(titles,['group_look','group_backgrounds','music','trophy_alerts_title','group_help']);
   assert(all(tree).some(n=>n.props.rgOptions?.some(o=>/^2\sГБ$/.test(o.label))),'sizes are written the way the language writes them');
-  const fold=all(tree).find(n=>n.type===c.PanelFold);assert.equal(fold.props.title,'card_layout_title');assert.equal(fold.children[0].type,c.CardLayoutEditor);
+  const fold=all(tree).find(n=>n.type===c.PanelFold);assert.equal(fold.props.title,'quick_saved_scope');assert.equal(fold.children[0].type,c.CardLayoutEditor);
   const at=where=>all(all(tree).find(n=>n.type==='section'&&n.props.title===where)).some(n=>n.props.role==='status');
   const press=async label=>{await all(tree).find(n=>n.type==='button'&&n.children.includes(label)).props.onClick();await tick();tree=render();};
   await press('clear_cache');assert(at('group_backgrounds')&&!at('group_help'),'cache result must appear beside the button');

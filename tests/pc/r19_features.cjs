@@ -1,7 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'../..');
 const context=vm.createContext({console,URL,encodeURIComponent,Map,Set,
-  I18N:{en:{},ru:{},uk:{}},Icon:()=>null,fitBar:()=>{},useAchievements:()=>{},useStandaloneMusic:()=>{},HubAppButtons:()=>{},
+  I18N:Object.fromEntries(['en','ru','uk','de','es','pt-br','zh-cn'].map(lang=>[lang,{}])),Icon:()=>null,fitBar:()=>{},useAchievements:()=>{},useStandaloneMusic:()=>{},HubAppButtons:()=>{},
   __PC_ICON_NAMES__:[],DATA:'/',h:(type,props,...children)=>({type,props:{...props,children}}),
   React:{Fragment:'fragment'},DFL:{Focusable:'focus',ModalRoot:'modal'},LANGUAGE:'en',
   livePolicy:()=>{},refreshMediaLatest:()=>{},startupMovieOn:()=>false,currentAppId:()=>42,
@@ -11,6 +11,9 @@ const glyphPack=path.join(root,'pc/assets/controller_glyphs');
 const glyphManifest=JSON.parse(fs.readFileSync(path.join(glyphPack,'manifest.json'),'utf8'));
 context.__PC_CONTROLLER_GLYPHS__=Object.fromEntries(Object.entries(glyphManifest.sets).map(([family,buttons])=>[family,Object.fromEntries(Object.entries(buttons).map(([key,file])=>[key,'data:image/svg+xml,'+encodeURIComponent(fs.readFileSync(path.join(glyphPack,file),'utf8'))]))]));
 vm.runInContext(fs.readFileSync(path.join(root,'pc/bp_public_controls.js'),'utf8'),context);
+// PC settings use the shared status helpers from the shipped Deck bundle.
+const deck=fs.readFileSync(path.join(root,'plugin/dist/index.js'),'utf8');
+vm.runInContext(deck.slice(deck.indexOf('// BEGIN CARD SETTINGS STATUS'),deck.indexOf('// END CARD SETTINGS STATUS')),context);
 vm.runInContext(fs.readFileSync(process.env.R19_SETTINGS_SOURCE||path.join(root,'pc/bp_public_settings.js'),'utf8'),context);
 for(const family of ['xbox','playstation','steam']) {
   for(const source of ['xbox_button_a','xbox_button_b','xbox_button_x','xbox_button_y','ps_button_x','ps_button_circle','ps_button_square','ps_button_triangle','xbox_button_start','xbox_button_back','xbox_button_lb','xbox_button_rb','xbox_button_lt','xbox_button_rt']) {
@@ -70,9 +73,9 @@ function hasText(nodes,text){return nodes.some(n=>n.props.children.includes(text
   Object.assign(context,{NoteEditor(){},NonSteamAndCommunityControls(){},CollectSaveBundle(){},CustomCardFactEditor(){},sourceListeners:new Set(),button,
     toggle:(label,on)=>({type:'toggle',props:{children:[label],on}})});
   const row=(hidden_facts,effective)=>{
-    const state=[{sections:{},hidden_facts,custom_facts:[]},{available_facts:[{id:'people',label:'Alive',people:[{}],hidden:hidden_facts.includes('people')}]},false,'','',''];let i=0;
-    context.useState=()=>[state[i++],()=>{}];context.prefs={effective};
-    return walk(vm.runInContext('PcGameCard({appid:42,name:"Fixture",prefs,run(){},toggle,button,choices(){}})',context)).find(n=>n.type==='button'&&n.props.label?.startsWith('Alive: O'));
+    const state=[{sections:{},hidden_facts,custom_facts:[]},{progress_state:'ready',display:effective,available_facts:[{id:'people',label:'Alive',people:[{}],hidden:hidden_facts.includes('people')}]},false,'','',''];let i=0;
+    context.useState=()=>[state[i++],()=>{}];context.prefs={effective};context.fixtureSettings=settings;
+    return walk(vm.runInContext('PcGameCard({appid:42,name:"Fixture",prefs,settings:fixtureSettings,run(){},toggle,button,choices(){}})',context)).find(n=>n.type==='button'&&n.props.label?.startsWith('Alive: O'));
   };
   assert.equal(row([],{}).props.label,'Alive: On');
   assert.equal(row(['people'],{}).props.label,'Alive: Off');

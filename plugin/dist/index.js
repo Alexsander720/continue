@@ -5108,7 +5108,7 @@ function subscribeContinueMusicSettings(apply) {
 function useDeckMusic(appid,settings,media,busy=uiBusy) {
   const settingsRef=useRef(settings),applyRef=useRef(null);
   useEffect(()=>{
-    let alive=true,player=null,file=null,generation=0,enabled=false;
+    let alive=true,player=null,file=null,generation=0,preparation=0,enabled=false;
     const allowed=()=>!!settingsRef.current?.standalone && settingsRef.current.hub_music!==false &&
       !settingsRef.current.sfw_suppressed && !(typeof sfwSuppressed === "function" && sfwSuppressed(appid,null,settingsRef.current)) &&
       !!settingsRef.current.theme_music_consent && continueMusicAllowed(settingsRef.current) &&
@@ -5121,10 +5121,13 @@ function useDeckMusic(appid,settings,media,busy=uiBusy) {
         if(!valid())return;
         const next=files?.[appid]||null;
         if(!next&&prepare){
+          // Source notifications refresh file reads while this job is pending.
+          // Only a new preparation, disabling music or unmounting cancels it.
+          const task=++preparation,preparing=()=>alive&&task===preparation&&allowed();
           const name=window.appStore?.GetAppOverviewByAppID?.(Number(appid))?.display_name||'';
-          if(IS_LINUX)await prepareDeckTheme(appid,name,false,valid);
-          else await refreshMediaLatest(appid,name,null,valid);
-          if(valid())return refresh(appid);
+          if(IS_LINUX)await prepareDeckTheme(appid,name,false,preparing);
+          else await refreshMediaLatest(appid,name,null,preparing);
+          if(preparing())return refresh(appid);
           return;
         }
         if(next===file&&(player||!next))return;
@@ -5144,14 +5147,14 @@ function useDeckMusic(appid,settings,media,busy=uiBusy) {
       const sfw_adult=next.sfw_adult??settingsRef.current?.sfw_adult;
       settingsRef.current={...next,sfw_adult,sfw_suppressed:next.sfw_suppressed===true||(typeof sfwSuppressed === "function" && sfwSuppressed(appid,{adult_game:sfw_adult},next))};
       const wasEnabled=enabled;enabled=allowed();
-      if(!enabled){++generation;player?.close();player=null;file=null;return;}
+      if(!enabled){++generation;++preparation;player?.close();player=null;file=null;return;}
       if(player)player.setVolume(next.music_volume??.4,200);
       else if(!wasEnabled)refresh(appid,true);
     };
     applyRef.current=apply;settingsListeners.add(apply);sourceListeners.add(refresh);
     const unsubscribe=subscribeContinueMusicSettings(apply);
     apply(settingsRef.current);
-    return ()=>{alive=false;++generation;unsubscribe();settingsListeners.delete(apply);sourceListeners.delete(refresh);
+    return ()=>{alive=false;++generation;++preparation;unsubscribe();settingsListeners.delete(apply);sourceListeners.delete(refresh);
       if(applyRef.current===apply)applyRef.current=null;player?.close(600);};
   },[appid]);
   useEffect(()=>{settingsRef.current=settings;applyRef.current?.(settings);},[appid,settings?.standalone,settings?.hub_music,settings?.theme_music_consent,settings?.music_provider,settings?.music_choices?.[appid],settings?.music_volume,settings?.sfw_mode,settings?.sfw_hidden_appids,settings?.sfw_suppressed]);

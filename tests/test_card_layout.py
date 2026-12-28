@@ -341,8 +341,12 @@ class CardLayoutTests(unittest.TestCase):
             return {'universal_steam_facts': False}
         async def save(appid, places):
             return None
+        async def about_cache():
+            return {}
         plugin.get_settings = settings
         plugin._read_card_save = save
+        plugin._about_cache_async = about_cache
+        plugin._shortcut_userdata_dirs = lambda: []
         plugin._is_standalone = lambda: False
         plugin._adult_game = lambda *a: False
         plugin._hub_index = lambda: {'cards': {}}

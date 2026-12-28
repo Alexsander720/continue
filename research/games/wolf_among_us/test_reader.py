@@ -158,7 +158,9 @@ class ReaderSafetyTests(unittest.TestCase):
 
     def test_mutation_during_copy_is_rejected(self):
         info = self.source.stat()
-        with mock.patch.object(reader.os, "fstat", side_effect=[info, changed(info, st_size=25)]):
+        # The two source probes must not replace os.fstat during POSIX cleanup.
+        probes = mock.Mock(side_effect=[info, changed(info, st_size=25)])
+        with mock.patch.object(reader, "os", SimpleNamespace(**{**vars(os), "fstat": probes})):
             card = reader.read(self.source)
         self.assertNotIn("diagnostics", card)
 
