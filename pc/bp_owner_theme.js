@@ -9,6 +9,7 @@
   const view = window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance;
   const doc = view?.BrowserWindow?.document;
   const root = doc?.querySelector('.gh-root');
+  const motion = doc?.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)');
   const owner = window.__ghPC, bridge = window.__ghBridge;
   const path = () => view?.m_history?.location?.pathname;
   if (!root || doc.querySelectorAll('.gh-root').length !== 1 || !owner || typeof bridge !== 'function' || path() !== '/library/app/' + payload.app) return false;
@@ -32,6 +33,7 @@
     if (!alive) return true;
     alive = false;
     clearInterval(timer);
+    motion?.removeEventListener('change', syncVideo);
     releaseVideo();
     for (const [el, rec] of records) restore(el, rec);
     for (const el of owned) el.remove();
@@ -46,15 +48,21 @@
   let video;
   function releaseVideo() {
     if (!video) return;
+    video.onloadeddata = null; video.onerror = null;
     video.pause(); video.removeAttribute('src'); video.load();
     video.remove(); owned.delete(video); video = null;
   }
   // A hidden Big Picture window rejects play() to save power; that is not a
   // broken file. Keep the layer and resume once the window is visible again.
   function playVideo() {
-    video?.play()?.catch(error => { if (error?.name === 'NotSupportedError') releaseVideo(); });
+    if (!alive || motion?.matches) return;
+    const playing = video;
+    playing?.play()?.catch(error => { if (video === playing && error?.name === 'NotSupportedError') releaseVideo(); });
   }
-  if (/^http:\/\/127\.0\.0\.1:[0-9]+\/recordings\/[1-9][0-9]*\.mp4\?key=[a-f0-9]{64}(?:&v=[0-9]+)?$/.test(payload.recording || '')) {
+  function syncVideo() {
+    if (!alive) return;
+    if (motion?.matches) { releaseVideo(); return; }
+    if (video || !/^http:\/\/127\.0\.0\.1:[0-9]+\/recordings\/[1-9][0-9]*\.mp4\?key=[a-f0-9]{64}(?:&v=[0-9]+)?$/.test(payload.recording || '')) return;
     video = own(doc.createElement('video'));
     video.className = 'gh-bg continue-owner-recording';
     video.muted = true; video.defaultMuted = true; video.loop = true; video.autoplay = true; video.playsInline = true;
@@ -67,6 +75,8 @@
     if (shade) shade.before(video); else if (bg) bg.after(video); else root.prepend(video);
     playVideo();
   }
+  motion?.addEventListener('change', syncVideo);
+  syncVideo();
   let rail;
   if (payload.rail) {
     rail = own(doc.createElement('img'));

@@ -882,3 +882,25 @@ def test_night_media_cancellation_and_rpc_timers(case):
     result = subprocess.run(['node', str(root / 'tests/deck/reliability.cjs'), case],
                             cwd=root, capture_output=True, text=True, encoding='utf-8', timeout=15)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_hero_reveal_css_respects_reduced_motion():
+    import re
+    from playwright.sync_api import sync_playwright
+    source = (Path(__file__).resolve().parents[2] / 'plugin/dist/index.js').read_text(encoding='utf-8')
+    css = source[source.index('const CSS ='):source.index('// The row with Play')]
+    # Exercise every shipped hero reveal selector, so a sibling cannot escape the guard.
+    selectors = re.findall(r'([^{}\n]+)\{[^{}]*animation:gh-(?:fade|in)\b', css)
+    assert set(selectors) == {'.gh-bg', '.gh-panel', '.gh-factbar', '.gh-shot'}
+    with sync_playwright() as engine:
+        browser = engine.chromium.launch(headless=True)
+        try:
+            page = browser.new_page()
+            page.set_content(''.join(f'<div class="{selector[1:]}"></div>' for selector in selectors))
+            page.evaluate("const DFL={}, GAME_RAIL_CSS='', playBarCss=()=>'';" + css + ";document.head.appendChild(Object.assign(document.createElement('style'),{textContent:CSS('#7ec0ff',false)}));")
+            for motion in ('no-preference', 'reduce', 'no-preference'):
+                page.emulate_media(reduced_motion=motion)
+                animations = page.locator('body>div').evaluate_all('els=>els.map(el=>getComputedStyle(el).animationName)')
+                assert animations == (['none'] * 4 if motion == 'reduce' else ['gh-fade', 'gh-in', 'gh-in', 'gh-in'])
+        finally:
+            browser.close()

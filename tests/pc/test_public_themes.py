@@ -10,6 +10,73 @@ SOURCE = Path(__file__).resolve().parents[2] / 'pc'
 MODNAME = "continue_public_themes"
 
 
+def test_theme_picker_serializes_intents_ignores_stale_lists_and_unmount():
+    import subprocess
+    script = r"""
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
+const source=fs.readFileSync('pc/bp_public_controls.js','utf8');
+let cursor=0,slots=[],effects=[],pending=[],writes=[],updates=0;
+const c=vm.createContext({Promise,console,React:{},DFL:{Focusable:'f',ModalRoot:'modal'},
+ useLanguage(){},startupMovieOn:()=>false,t:k=>k,I18N:{en:{}},LANGUAGE:'en',fmtCustomizationErr:String,
+ h:(type,props,...children)=>({type,props:props||{},children:children.flat(Infinity)}),
+ useState:v=>{const i=cursor++;if(!(i in slots))slots[i]=v;return [slots[i],v=>{updates++;slots[i]=v}];},
+ useRef:v=>{const i=cursor++;return slots[i]??= {current:v};},
+ useEffect:fn=>{cursor++;effects.push(fn)},
+ call:(...args)=>{writes.push(args);return new Promise((resolve,reject)=>pending.push({args,resolve,reject}))}
+});
+vm.runInContext(source.slice(source.indexOf('function ThemePicker('),source.indexOf('function openThemes(')),c);
+const render=()=>{cursor=0;effects=[];return c.ThemePicker({})};
+const flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve()};
+const themes=()=>['Round','Outline'].map(name=>({name,active:false,required_by:[],patches:name==='Round'?[{name:'Corners',values:['Square','Round','Soft'],value:'Square'}]:[]}));
+const nodes=n=>n&&typeof n==='object'?[n,...n.children.flatMap(nodes)]:[];
+const toggle=(tree,key)=>nodes(tree).find(n=>n.props.key===key).children[0].props.onClick();
+(async()=>{
+ render();const firstEffect=effects[0],cleanup=firstEffect();
+ let backend=themes();pending.shift().resolve(backend);await flush();let tree=render();
+ // An obsolete list request (effect replay) must not overwrite subsequent writes.
+ cleanup();const replayCleanup=firstEffect();const staleList=pending.shift();
+ const a=toggle(tree,'Round'),b=toggle(tree,'Outline');await flush();
+ assert.equal(pending.length,1,'second mutation waits for the first');
+ assert.deepEqual(writes.filter(x=>x[0]==='themes_set').map(x=>x[1]),['Round']);
+ backend=backend.map(t=>({...t,active:t.name==='Round'}));pending.shift().resolve(backend);await flush();
+ assert.equal(pending.length,1);assert.equal(pending[0].args[1],'Outline');
+ assert.equal(slots[0][0].active,false,'superseded intermediate snapshot is not displayed');
+ backend=backend.map(t=>({...t,active:true}));pending.shift().resolve(backend);await Promise.all([a,b]);
+ staleList.resolve(themes());await flush();assert(slots[0].every(t=>t.active));
+ // Two same-theme clicks use the previous backend reply rather than the rendered closure.
+ tree=render();const one=toggle(tree,'Round'),two=toggle(tree,'Round');await flush();
+ assert.equal(pending[0].args[3],false);backend=backend.map(t=>({...t,active:t.name!=='Round'}));
+ pending.shift().resolve(backend);await flush();assert.equal(pending[0].args[3],true);
+ backend=backend.map(t=>({...t,active:true}));pending.shift().resolve(backend);await Promise.all([one,two]);
+ // Rapid variant cycles also compute from the preceding backend snapshot.
+ tree=render();nodes(tree).find(n=>n.props.key==='Round').children[2].props.onClick();tree=render();
+ const advance=nodes(tree).find(n=>n.props.key==='Round/Corners').children[1].props.onClick;
+ const p1=advance(),p2=advance();await flush();assert.equal(pending[0].args[3],'Round');
+ backend=backend.map(t=>({...t,patches:t.patches.map(p=>({...p,value:'Round'}))}));pending.shift().resolve(backend);await flush();
+ assert.equal(pending[0].args[3],'Soft');backend=backend.map(t=>({...t,patches:t.patches.map(p=>({...p,value:'Soft'}))}));
+ pending.shift().resolve(backend);await Promise.all([p1,p2]);
+ // If the last intent fails, display the most recent successful snapshot.
+ tree=render();const saved=toggle(tree,'Round'),broken=toggle(tree,'Outline');await flush();
+ backend=backend.map(t=>({...t,active:t.name!=='Round'}));pending.shift().resolve(backend);await flush();
+ pending.shift().reject(Error('last failed'));await Promise.all([saved,broken]);
+ assert.equal(slots[0][0].active,false);assert.equal(slots[0][1].active,true);assert(slots[2]);
+ // A rejected write cannot poison the queue.
+ tree=render();const failed=toggle(tree,'Round'),next=toggle(tree,'Outline');await flush();
+ pending.shift().reject(Error('fixture'));await flush();assert.equal(pending[0].args[1],'Outline');
+ pending.shift().resolve(backend);await Promise.all([failed,next]);
+ tree=render();const inflight=toggle(tree,'Round'),queued=toggle(tree,'Outline');await flush();
+ replayCleanup();cleanup();const before=updates;pending.shift().resolve(themes());
+ await Promise.all([inflight,queued]);assert.equal(updates,before);assert.equal(pending.length,0);
+ // Unmounted initial list responses and errors are inert too.
+ render();const close=effects[0]();const list=pending.shift();close();const old=updates;
+ list.resolve(themes());await flush();assert.equal(updates,old);
+})().catch(e=>{console.error(e);process.exitCode=1});
+"""
+    result = subprocess.run(['node', '-e', script], cwd=SOURCE.parent, capture_output=True,
+                            text=True, encoding='utf-8', timeout=15)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 def load_mod():
     assert (SOURCE / "public_themes.py").exists(), "public_themes.py missing"
     sys.path.insert(0, str(SOURCE))

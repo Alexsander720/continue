@@ -1153,6 +1153,13 @@ Object.assign(I18N["de"], {"catalog_title": "Spiele aus der Community", "catalog
 Object.assign(I18N["es"], {"catalog_title": "Juegos añadidos por la comunidad", "catalog_desc": "Tarjetas para más juegos, descritas por otros jugadores. Continue? descarga una lista de su página de GitHub y comprueba los cambios una vez por semana. No se envía nada sobre ti.", "catalog_checking": "Obteniendo la lista…", "catalog_state": "Juegos en la lista: {0}. Comprobado: {1}.", "catalog_empty": "La lista todavía está vacía.", "catalog_failed": "No se pudo obtener la lista. Inténtalo más tarde.", "catalog_kept": "No se pudieron comprobar los cambios. La lista guardada sigue funcionando, juegos: {0}.", "catalog_now": "Comprobar ahora", "community_by": "Compatibilidad con este juego creada por la comunidad, autor: {0}"});
 Object.assign(I18N["pt-br"], {"catalog_title": "Jogos adicionados pela comunidade", "catalog_desc": "Cartões para mais jogos, descritos por outros jogadores. O Continue? baixa uma lista da sua página no GitHub e verifica mudanças uma vez por semana. Nada sobre você é enviado.", "catalog_checking": "Obtendo a lista…", "catalog_state": "Jogos na lista: {0}. Verificado: {1}.", "catalog_empty": "A lista ainda está vazia.", "catalog_failed": "Não foi possível obter a lista. Tente mais tarde.", "catalog_kept": "Não foi possível verificar mudanças. A lista salva continua funcionando, jogos: {0}.", "catalog_now": "Verificar agora", "community_by": "Suporte a este jogo criado pela comunidade, autor: {0}"});
 Object.assign(I18N["zh-cn"], {"catalog_title": "社区添加的游戏", "catalog_desc": "为更多游戏显示卡片，内容由其他玩家提供。Continue? 会从其 GitHub 页面下载一份列表，并每周检查一次更新。不会发送任何关于你的信息。", "catalog_checking": "正在获取列表…", "catalog_state": "列表中的游戏：{0}。检查时间：{1}。", "catalog_empty": "列表目前是空的。", "catalog_failed": "无法获取列表，请稍后重试。", "catalog_kept": "无法检查更新。已保存的列表仍可使用，游戏数：{0}。", "catalog_now": "立即检查", "community_by": "此游戏由社区提供支持，作者：{0}"});
+Object.assign(I18N.en, {scene_failed:"Could not change the background pack. Try again."});
+Object.assign(I18N.ru, {scene_failed:"Не удалось изменить набор фонов. Попробуй ещё раз."});
+Object.assign(I18N.uk, {scene_failed:"Не вдалося змінити набір фонів. Спробуй ще раз."});
+Object.assign(I18N.de, {scene_failed:"Hintergrundpaket konnte nicht geändert werden. Erneut versuchen."});
+Object.assign(I18N.es, {scene_failed:"No se pudo cambiar el paquete de fondos. Inténtalo de nuevo."});
+Object.assign(I18N["pt-br"], {scene_failed:"Não foi possível alterar o pacote de fundos. Tente novamente."});
+Object.assign(I18N["zh-cn"], {scene_failed:"无法更改背景包，请重试。"});
 Object.assign(I18N["en"], {settings_save_error:"Could not save setting. Try again."});
 Object.assign(I18N["ru"], {settings_save_error:"Не удалось сохранить настройку. Попробуй ещё раз."});
 Object.assign(I18N["uk"], {settings_save_error:"Не вдалося зберегти налаштування. Спробуй ще раз."});
@@ -1491,12 +1498,17 @@ function Icon({ name }) {
 // page redraws.
 
 let viewing = null;                       // { appid, name, media, mode, source, standalone }
+// Invalidate requests even when React batches an A -> B -> A navigation.
+let viewingGeneration = 0;
 const viewListeners = new Set();
 const bgListeners = new Set();
 const sourceListeners = new Set();
 const settingsListeners = new Set();
 let standaloneIcons = false;
-function setViewing(v) { viewing = v; viewListeners.forEach(f => f(v)); }
+function setViewing(v) {
+  if (viewing?.appid !== v?.appid) ++viewingGeneration;
+  viewing = v; viewListeners.forEach(f => f(v));
+}
 function useViewing() {
   const [v, setV] = useState(viewing);
   useEffect(() => { viewListeners.add(setV); setV(viewing); return () => viewListeners.delete(setV); }, []);
@@ -1706,6 +1718,7 @@ const CSS = (accent, hideSteamLogo) => `
 .gh-shot img{display:block;width:100%;height:100%;object-fit:cover}
 .gh-shot div{position:absolute;left:0;right:0;bottom:0;padding:12px 9px 4px;background:linear-gradient(180deg,rgba(6,8,12,0),rgba(6,8,12,.9));display:flex;align-items:center;gap:5px;font:700 8.5px/1.2 "Motiva Sans",Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#d0d8e2}
 .gh-shot svg{width:12px;height:12px;color:${accent};flex:none}
+@media (prefers-reduced-motion: reduce){.gh-bg,.gh-panel,.gh-factbar,.gh-shot{animation:none!important}}
 ${hideSteamLogo ? `.${DFL.appDetailsHeaderClasses?.BoxSizerContainer || "gh-none"},.${DFL.appDetailsHeaderClasses?.TopCapsule || "gh-none"}>div:has(svg>text){opacity:0!important}` : ""}
 .hltb-info{display:none!important}
 ${playBarCss()}
@@ -4197,31 +4210,40 @@ function ScenePacks({ appid, media, Button }) {
   useEffect(() => { setArmed(null); setState({ busy: false, text: "", error: false }); }, [appid]);
   const reload = () => sourceListeners.forEach(f => { try { f(appid); } catch {} });
   const done = (text, error = false) => { if (live.current) setState({ busy: false, text, error }); };
+  const changeBackground = async mode => {
+    // The shared helper converts bridge rejections to false.
+    if (!await setGameBackground(appid, mode)) throw new Error("background");
+  };
   const add = async () => {
     if (state.busy) return;
     setArmed(null); setState({ busy: true, text: t("scene_copying"), error: false });
-    const current = viewing?.appid === appid ? String(viewing.mode || "") : "", playing = current.startsWith("scene:");
-    if (playing) await setGameBackground(appid, "auto");   // an update replaces files that may be on screen
-    let r;
-    try { r = await call("import_scene_pack", appid); } catch { return done(t("scene_copying")); }   // a big pack outlives the bridge timeout
-    if (!r?.ok) {
-      if (playing) await setGameBackground(appid, current);
-      return done(t({ not_found: "scene_not_found", no_space: "scene_no_space", busy: "scene_busy", limit: "scene_limit" }[r?.error] || "scene_damaged"), true);
-    }
-    await setGameBackground(appid, r.mode);
-    reload(); done(t("scene_import_ok"));
+    try {
+      const current = viewing?.appid === appid ? String(viewing.mode || "") : "", playing = current.startsWith("scene:");
+      if (playing) await changeBackground("auto");   // an update replaces files that may be on screen
+      const r = await call("import_scene_pack", appid);
+      if (!r?.ok) {
+        if (playing) await changeBackground(current);
+        return done(t({ not_found: "scene_not_found", no_space: "scene_no_space", busy: "scene_busy", limit: "scene_limit" }[r?.error] || "scene_damaged"), true);
+      }
+      await changeBackground(r.mode);
+      reload(); done(t("scene_import_ok"));
+    } catch { done(t("scene_failed"), true); }
+    finally { if (live.current) setState(s => ({ ...s, busy: false })); }
   };
   const remove = async pack => {
     if (state.busy) return;
     const id = pack.scenes[0].mode.slice(6).split("/")[0];
     if (armed !== id) { setArmed(id); return; }
     setArmed(null); setState({ busy: true, text: "", error: false });
-    const current = String(viewing?.mode || "");
-    const mine = current === `scene:${id}` || current.startsWith(`scene:${id}/`);
-    if (mine) await setGameBackground(appid, "auto");   // Windows cannot remove a video that is playing
-    const r = await call("remove_scene_pack", appid, id).catch(() => null);
-    if (!r?.ok && mine) await setGameBackground(appid, current);
-    reload(); done(r?.ok ? "" : t("scene_busy"), !r?.ok);
+    try {
+      const current = viewing?.appid === appid ? String(viewing.mode || "") : "";
+      const mine = current === `scene:${id}` || current.startsWith(`scene:${id}/`);
+      if (mine) await changeBackground("auto");   // Windows cannot remove a video that is playing
+      const r = await call("remove_scene_pack", appid, id);
+      if (!r?.ok && mine) await changeBackground(current);
+      reload(); done(r?.ok ? "" : t("scene_busy"), !r?.ok);
+    } catch { done(t("scene_failed"), true); }
+    finally { if (live.current) setState(s => ({ ...s, busy: false })); }
   };
   const buttons = [item("add", add, t("scene_import")),
     ...(media?.scene_packs || []).map(pack => {
@@ -4237,6 +4259,8 @@ function ScenePacks({ appid, media, Button }) {
 function GameBgPicker() {
   useLanguage();
   const v = useViewing();
+  const request = useRef(0), mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; ++request.current; }; }, [v?.appid]);
   if (!v) return null;
   const m = v.media || {};
   const opts = [{ data: "auto", label: BG_LABELS.auto.label }];
@@ -4248,11 +4272,13 @@ function GameBgPicker() {
   const pick = o => setGameBackground(v.appid, o.data);
   const sourceOpts = ["steam", "youtube", "recording"].map(key => ({ data: key, label: SOURCE_LABELS[key].label }));
   const pickSource = async o => {
+    const generation = viewingGeneration, id = ++request.current;
+    const active = () => mounted.current && generation === viewingGeneration && id === request.current && viewing?.appid === v.appid;
     const res = await call("set_game_source", v.appid, o.data).catch(() => null);
-    if (!res) return;
-    setViewing({ ...v, source: o.data });
+    if (!res || !active()) return;
+    setViewing({ ...viewing, source: o.data });
     sourceListeners.forEach(f => f(v.appid, o.data));
-    const valid = () => viewing?.appid === v.appid && viewing?.source === o.data;
+    const valid = () => active() && viewing?.source === o.data;
     refreshMediaLatest(v.appid, v.name || "", o.data, valid).then(r => { if (valid() && r?.ok) sourceListeners.forEach(f => f(v.appid, o.data)); }).catch(() => {});
   };
   return h(DFL.PanelSection, { title: t("background", v.name || "") },
@@ -5189,12 +5215,16 @@ function DeckMusicSection({ provider = null } = {}) {
   useLanguage();
   const [settings,setSettings]=useState(null),[status,setStatus]=useState(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[consent,setConsent]=useState(false);
   const mounted=useRef(true);const target=viewing?.appid;
+  const request=useRef(0),generation=viewingGeneration;
+  const current=()=>mounted.current&&generation===viewingGeneration&&viewing?.appid===target;
   const refresh=async()=>{
+    if(!current())return;
+    const id=++request.current;
     const [s,st]=await Promise.all([call('get_settings'),call('get_deck_music_status',target||null)]);
-    if(mounted.current){setSettings(s);setStatus(st);}
+    if(current()&&id===request.current){setSettings(s);setStatus(st);}
   };
   useEffect(()=>{mounted.current=true;refresh().catch(()=>{});const timer=setInterval(()=>refresh().catch(()=>{}),2500);
-    return ()=>{mounted.current=false;clearInterval(timer);};},[target]);
+    return ()=>{mounted.current=false;++request.current;clearInterval(timer);};},[target,generation]);
   // Decky's dropdown trampoline may unmount this section before onChange's RPC
   // resolves. Only local React state belongs behind the mounted guard.
   const publish=(s,restartHome=true)=>{pluginSettings=s;publishContinueMusicSettings(s);settingsListeners.forEach(f=>{try{f(s);}catch{}});if(restartHome){homeLiveRefresh();sourceListeners.forEach(f=>target&&f(target));}if(mounted.current)setSettings(s);};

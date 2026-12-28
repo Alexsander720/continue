@@ -19,7 +19,9 @@ const context={h:(type,props,...children)=>({type,props:props||{},children}),t:k
  }};
 vm.createContext(context);
 vm.runInContext(source.slice(source.indexOf('// BEGIN CARD SETTINGS STATUS'),source.indexOf('// END CARD SETTINGS STATUS')),context);
-vm.runInContext(source.match(/^const completionPercent = [^\n]+/m)[0],context);
+const completionStart=source.indexOf('const completionPercent ='),completionEnd=source.indexOf('let cardTabSerial =',completionStart);
+assert(completionStart>=0&&completionEnd>completionStart,'complete completion helper section');
+vm.runInContext(source.slice(completionStart,completionEnd),context);
 vm.runInContext(source.slice(start,end),context);
 const plain=x=>JSON.parse(JSON.stringify(x));
 // Execute the hero's real chip assembly: layout-filtered chips must survive

@@ -13,6 +13,63 @@ from test_installer import layout, run_script, read_json
 ROOT = Path(__file__).resolve().parents[2]
 
 
+@pytest.mark.parametrize('reduced', [True, False])
+def test_recording_uses_owner_motion_query_and_removes_listener(reduced):
+    mod = module()
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        try:
+            page = browser.new_page()
+            page.route('**/*', lambda route: route.abort())
+            page.route('**/recordings/**', lambda route: None)
+            init(page)
+            page.emulate_media(reduced_motion='reduce' if reduced else 'no-preference')
+            page.evaluate('''() => {
+              const frame=document.createElement('iframe');document.body.append(frame);
+              const w=frame.contentWindow,d=w.document;
+              d.body.append(document.querySelector('.gh-root'));
+              SteamUIStore.WindowStore.GamepadUIMainWindowInstance.BrowserWindow={document:d};
+              window.motionStats={created:0,plays:0,pauses:0,listeners:0};
+              const query=w.matchMedia('(prefers-reduced-motion: reduce)');
+              w.matchMedia=()=>({get matches(){return query.matches},
+                addEventListener:(n,f)=>{motionStats.listeners++;query.addEventListener(n,f)},
+                removeEventListener:(n,f)=>{motionStats.listeners--;query.removeEventListener(n,f)}});
+              // The shared window must never be queried for the owner's preference.
+              window.matchMedia=()=>{throw Error('wrong window')};
+              const create=d.createElement.bind(d);
+              d.createElement=tag=>{const el=create(tag);if(tag==='video'){
+                motionStats.created++;el.play=()=>{motionStats.plays++;return Promise.resolve()};
+                el.pause=()=>motionStats.pauses++;el.load=()=>{};
+                Object.defineProperty(el,'paused',{get:()=>true});
+              }return el};
+            }''')
+            payload = {**mod.payload(ROOT, '108710'), 'recording': 'http://127.0.0.1:12345/recordings/108710.mp4?key=' + 'a' * 64}
+            assert page.evaluate(mod.script(ROOT, payload, 'motion-test', lease_ms=10000))
+            assert page.evaluate('motionStats.created') == (0 if reduced else 1)
+            if reduced:
+                page.wait_for_timeout(300)  # interval must not create/resume it either
+                assert page.evaluate('motionStats.plays') == 0
+            page.emulate_media(reduced_motion='no-preference')
+            page.wait_for_function('motionStats.plays>0')
+            page.emulate_media(reduced_motion='reduce')
+            page.wait_for_function('motionStats.pauses>0')
+            count = page.evaluate('motionStats.plays')
+            page.wait_for_timeout(300)
+            assert page.evaluate('motionStats.plays') == count
+            assert page.evaluate("SteamUIStore.WindowStore.GamepadUIMainWindowInstance.BrowserWindow.document.querySelectorAll('video').length") == 0
+            page.emulate_media(reduced_motion='no-preference')
+            page.wait_for_function('(count)=>motionStats.plays>count', arg=count)
+            page.evaluate('window.__continueOwnerTheme.unload()')
+            assert page.evaluate('motionStats.listeners') == 0
+            created = page.evaluate('motionStats.created')
+            page.emulate_media(reduced_motion='reduce')
+            page.emulate_media(reduced_motion='no-preference')
+            page.wait_for_timeout(100)
+            assert page.evaluate('motionStats.created') == created
+        finally:
+            browser.close()
+
+
 def module():
     path = ROOT / 'pc/public_owner_theme.py'
     assert path.is_file(), 'The public visual-only service is missing'

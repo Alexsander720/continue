@@ -574,8 +574,28 @@ function ThemePicker({ closeModal }) {
   const [list, setList] = useState(null);
   const [open, setOpen] = useState(null);
   const [err, setErr] = useState(null);
-  useEffect(() => { call("themes_list").then(setList).catch(e => setErr(fmtCustomizationErr(e.message || e))); }, []);
-  const set = (name, patch, value) => call("themes_set", name, patch, value).then(setList).catch(e => setErr(fmtCustomizationErr(e.message || e)));
+  const requests = useRef({ active: false, generation: 0, queue: Promise.resolve(), list: [] });
+  useEffect(() => {
+    const owner = requests.current;
+    owner.active = true;
+    const generation = ++owner.generation;
+    call("themes_list").then(value => {
+      if (owner.active && generation === owner.generation) { owner.list = value; setList(value); }
+    }).catch(e => { if (owner.active && generation === owner.generation) setErr(fmtCustomizationErr(e.message || e)); });
+    return () => { owner.active = false; ++owner.generation; };
+  }, []);
+  const set = (name, patch, next) => {
+    const owner = requests.current, generation = ++owner.generation;
+    // Compute each intent from the preceding reply, including repeated toggles.
+    owner.queue = owner.queue.then(async () => {
+      if (!owner.active) return;
+      const value = await call("themes_set", name, patch, next(owner.list.find(theme => theme.name === name)));
+      if (!owner.active) return;
+      owner.list = value;
+      if (generation === owner.generation) { setList(value); setErr(null); }
+    }).catch(e => { if (owner.active && generation === owner.generation) { setList(owner.list); setErr(fmtCustomizationErr(e.message || e)); } });
+    return owner.queue;
+  };
   const F = DFL.Focusable;
   const [movie, setMovie] = useState(startupMovieOn());  // Steam's startup movie (index.js: setStartupMovie)
   const toggleMovie = () => setStartupMovie(!movie).then(setMovie).catch(e => setErr(fmtCustomizationErr(e.message || e)));
@@ -583,7 +603,7 @@ function ThemePicker({ closeModal }) {
     h(F, { className: "gh-th-btn gh-th-on" + (movie ? " on" : ""), onActivate: toggleMovie, onClick: toggleMovie }, movie ? t('pc_on') : t('pc_off')),
     h("div", { className: "gh-th-name" }, I18N[LANGUAGE].startup_movie, h("small", null, I18N[LANGUAGE].startup_movie_desc)))];
   for (const t of (list || []).filter(x=>!x.pc_note)) {
-    const toggle = () => set(t.name, null, !t.active);
+    const toggle = () => set(t.name, null, theme => !theme.active);
     const more = () => setOpen(open === t.name ? null : t.name);
     const sub = t.required_by.length ? I18N[LANGUAGE].pc_required + t.required_by.join(", ") : '';
     rows.push(h(F, { key: t.name, className: "gh-th-row", "flow-children": "row" },
@@ -591,7 +611,10 @@ function ThemePicker({ closeModal }) {
       h("div", { className: "gh-th-name" }, t.name, sub ? h("small", null, sub) : null),
       t.patches.length && t.active ? h(F, { className: "gh-th-btn", onActivate: more, onClick: more }, open === t.name ? I18N[LANGUAGE].pc_collapse : `${I18N[LANGUAGE].pc_configure} (${t.patches.length})`) : null));
     if (open === t.name && t.active) for (const p of t.patches) {
-      const next = () => set(t.name, p.name, p.values[(p.values.indexOf(p.value) + 1) % p.values.length]);
+      const next = () => set(t.name, p.name, theme => {
+        const patch = theme.patches.find(value => value.name === p.name);
+        return patch.values[(patch.values.indexOf(patch.value) + 1) % patch.values.length];
+      });
       rows.push(h(F, { key: t.name + "/" + p.name, className: "gh-th-row gh-th-patch", "flow-children": "row" },
         h("div", { className: "gh-th-name" }, p.name),
         h(F, { className: "gh-th-btn gh-th-val", onActivate: next, onClick: next }, p.value + "  ›")));

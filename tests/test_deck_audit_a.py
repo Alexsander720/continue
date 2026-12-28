@@ -18,6 +18,101 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'plugin/py_modules'))
 
 
+@pytest.mark.parametrize('case', ['source', 'music', 'scenes'])
+def test_qam_async_generations_and_scene_failure_recovery(case):
+    script = r"""
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
+const source=fs.readFileSync('plugin/dist/index.js','utf8');
+let cursor=0,slots=[],effects=[],setups=[],pending=[],intervals=new Set(),refreshes=0;
+const c=vm.createContext({Promise,console,React:{Fragment:'fragment'},DFL:{DropdownItem:'dropdown',PanelSection:'section',PanelSectionRow:'row',ButtonItem:'button'},
+ useLanguage(){},t:k=>k,dm:k=>k,sceneOptions:()=>[],
+ h:(type,props,...children)=>({type,props:props||{},children:children.flat(Infinity)}),
+ useState:v=>{const i=cursor++;if(!(i in slots))slots[i]=v;return [slots[i],v=>slots[i]=typeof v==='function'?v(slots[i]):v];},
+ useRef:v=>{const i=cursor++;return slots[i]??={current:v}},
+ useEffect:(fn,deps)=>{const i=cursor++,old=effects[i];if(!old||deps.some((v,j)=>v!==old.deps[j]))setups.push(()=>{
+   old?.cleanup?.();effects[i]={deps,cleanup:fn()};
+ });},
+ setInterval:fn=>{intervals.add(fn);return fn},clearInterval:fn=>intervals.delete(fn),
+ call:(...args)=>new Promise((resolve,reject)=>pending.push({args,resolve,reject})),
+ refreshMediaLatest:()=>{refreshes++;return Promise.resolve({ok:true})},
+ setGameBackground:(...args)=>new Promise((resolve,reject)=>pending.push({args:['background',...args],resolve,reject})),
+});
+vm.runInContext(source.slice(source.indexOf('let viewing ='),source.indexOf('// ─',source.indexOf('const SOURCE_LABELS'))),c);
+vm.runInContext(source.slice(source.indexOf('function ScenePacks('),source.indexOf('// BEGIN SAVE REQUEST UX')),c);
+vm.runInContext(source.slice(source.indexOf('function DeckMusicSection('),source.indexOf('// Shared Deck / PC controls.')),c);
+const render=fn=>{cursor=0;const tree=fn();for(const setup of setups.splice(0))setup();return tree};
+const unmount=()=>{for(const effect of effects)effect?.cleanup?.()};
+const view=id=>c.setViewing({appid:id,mode:'scene:city/day',source:'steam',standalone:true,media:{}});
+const flush=async()=>{for(let i=0;i<12;i++)await Promise.resolve()};
+const nodes=n=>n&&typeof n==='object'?[n,...n.children.flatMap(nodes)]:[];
+const sourcePick=()=>nodes(render(()=>c.GameBgPicker())).find(n=>n.props.label==='source_for_game').props.onChange;
+const music=()=>render(()=>c.DeckMusicSection());
+const replyMusic=(requests,app,state)=>{for(const r of requests)r.resolve(r.args[0]==='get_settings'?{theme_music_consent:true}:{app,state,runtime:{ready:true}})};
+(async()=>{
+ const kind=process.argv[1];view(101);
+ if(kind==='source'){
+   let pick=sourcePick();const a=pick({data:'youtube'}),old=pending.shift();
+   view(202);sourcePick();view(101);pick=sourcePick();
+   old.resolve({ok:true});await a;assert.equal(vm.runInContext('viewing.source',c),'steam');assert.equal(refreshes,0);
+   const batched=pick({data:'youtube'}),obsolete=pending.shift();view(202);view(101);pick=sourcePick();
+   obsolete.resolve({ok:true});await batched;assert.equal(vm.runInContext('viewing.source',c),'steam');
+   const first=pick({data:'youtube'}),second=pick({data:'recording'});
+   const one=pending.shift(),two=pending.shift();two.resolve({ok:true});await second;
+   one.resolve({ok:true});await first;assert.equal(vm.runInContext('viewing.source',c),'recording');assert.equal(refreshes,1);
+   pick=sourcePick();const gone=pick({data:'youtube'});unmount();pending.shift().resolve({ok:true});await gone;
+   assert.equal(vm.runInContext('viewing.source',c),'recording');
+ }else if(kind==='music'){
+   music();const a=pending.splice(0);
+   view(202);music();const b=pending.splice(0);replyMusic(b,202,'ready');await flush();assert.equal(slots[1].app,202);
+   replyMusic(a,101,'error');await flush();assert.equal(slots[1].app,202);
+   view(101);music();const old=pending.splice(0);
+   view(202);music();const middle=pending.splice(0);view(101);music();const latest=pending.splice(0);
+   replyMusic(latest,101,'ready');await flush();replyMusic(old,101,'error');replyMusic(middle,202,'error');await flush();
+   assert.equal(slots[1].app,101);assert.equal(slots[1].state,'ready');
+   [...intervals][0]();const batched=pending.splice(0);view(202);view(101);music();
+   replyMusic(pending.splice(0),101,'ready');await flush();
+   replyMusic(batched,101,'error');await flush();assert.equal(slots[1].state,'ready');
+   // Overlapping polls within one target also obey newest-request order.
+   const poll=[...intervals][0];poll();const early=pending.splice(0);poll();const late=pending.splice(0);
+   replyMusic(late,101,'ready');await flush();replyMusic(early,101,'error');await flush();assert.equal(slots[1].state,'ready');
+   poll();const gone=pending.splice(0);unmount();replyMusic(gone,101,'error');await flush();assert.equal(slots[1].state,'ready');assert.equal(intervals.size,0);
+ }else{
+   const pack={name:'City',scenes:[{mode:'scene:city/day'}]};
+   const scenes=()=>render(()=>c.ScenePacks({appid:101,media:{scene_packs:[pack]}}));
+   const click=key=>nodes(scenes()).find(n=>n.props.key===key).props.onClick();
+   // Every await boundary: initial background RPC, mutation, final background RPC, restoration.
+   for(const action of ['add','pack-city'])for(const failure of ['initial','initial-false','rpc','final','final-false']){
+     if(action!=='add')await click(action); // arm removal
+     const work=click(action);await flush();let request=pending.shift();assert.equal(request.args[0],'background');
+     if(failure.startsWith('initial')){
+       if(failure==='initial-false')request.resolve(false);else request.reject(Error('switch failed'));
+     }
+     else{
+       request.resolve({});await flush();request=pending.shift();
+       if(failure==='rpc')request.reject(Error('bridge failed'));
+       else{
+         request.resolve(action==='add'?{ok:true,mode:'scene:city/night'}:{ok:false});await flush();
+         request=pending.shift();if(failure==='final-false')request.resolve(false);else request.reject(Error('final switch failed'));
+       }
+     }
+     await work;const tree=scenes();assert.equal(slots[0].busy,false);assert.equal(slots[0].error,true);
+     assert(nodes(tree).some(n=>n.props.role==='alert'));assert(nodes(tree).filter(n=>n.type==='button').every(n=>!n.props.disabled));
+   }
+   const restore=click('add');await flush();pending.shift().resolve({});await flush();
+   pending.shift().resolve({ok:false,error:'not_found'});await flush();pending.shift().reject(Error('restore failed'));await restore;
+   assert.equal(slots[0].busy,false);assert.equal(slots[0].error,true);
+   // Controls can successfully retry after all preceding failures.
+   const success=click('add');await flush();pending.shift().resolve({});await flush();
+   pending.shift().resolve({ok:true,mode:'scene:city/day'});await flush();pending.shift().resolve({});await success;
+   assert.equal(slots[0].busy,false);assert.equal(slots[0].error,false);assert.equal(slots[0].text,'scene_import_ok');
+ }
+})().catch(e=>{console.error(e);process.exitCode=1});
+"""
+    result = subprocess.run(['node', '-e', script, case], cwd=ROOT, capture_output=True,
+                            text=True, encoding='utf-8', timeout=15)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 @pytest.mark.parametrize('case', [
     'noteRace', 'hltbIndependent', 'playbackReplacement', 'homePower',
     'cacheFeedback', 'lanExpiry', 'lanPendingExpiry', 'unsupported', 'trophyIdle', 'cardSettings',

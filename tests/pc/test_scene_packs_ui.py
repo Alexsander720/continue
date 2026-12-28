@@ -25,7 +25,7 @@ window.__ghBridge=raw=>{const r=JSON.parse(raw);if(r.method!=='set_game_bg')retu
   Promise.resolve().then(()=>window.__ghPC.reply(r.id,true,window.__refuse?null:{},r.generation));};
 window.__scene={view:media=>setViewing({appid:2124490,name:'Fixture',media,mode:'scene:city'}),
   button:()=>window.__PW_MOUNT__('bp',BpSceneButton,{appid:2124490}),dialog:()=>window.__PW_MOUNT__('bp',BpSceneDialog,{appid:2124490}),
-  packs:()=>window.__PW_MOUNT__('bp',ScenePacks,{appid:2124490,Button:p=>h('button',p,p.children)})};
+  packs:media=>window.__PW_MOUNT__('bp',ScenePacks,{appid:2124490,media,Button:p=>h('button',p,p.children)})};
 """
         return source.rsplit("})();", 1)[0] + extra + "})();", version
 
@@ -81,6 +81,41 @@ def prepare_big_picture_video(page):
     # Hold synthetic media requests until the test dispatches an error. No codec or network
     # timing should decide this lifecycle test; page.close disposes of the pending requests.
     page.route('**/scenes/**', lambda route: None)
+
+
+def test_pack_bridge_errors_restore_controls_in_all_languages(browser, writes):
+    page = mount(browser, SCENE_CARD, SETTINGS, desktop=False, gamepad=True)
+    try:
+        page.evaluate('''() => {
+          const bridge=window.__ghBridge;
+          window.__packCalls=[];
+          window.__ghBridge=raw=>{const r=JSON.parse(raw);
+            if(['import_scene_pack','remove_scene_pack'].includes(r.method))window.__packCalls.push(r.method);
+            if(r.method!=='set_game_bg')return bridge(raw);
+            Promise.resolve().then(()=>window.__ghPC.reply(r.id,false,'fixture failure',r.generation));};
+        }''')
+        messages = set()
+        for language in ('en', 'ru', 'uk', 'de', 'es', 'pt-br', 'zh-cn'):
+            page.evaluate('([language,media])=>{window.__dt.language(language);window.__scene.view(media);window.__scene.packs(media)}',
+                          [language, SCENE_CARD['media']])
+            buttons = page.locator('#bp').get_by_role('button')
+            for action in ('import', 'remove'):
+                if action == 'import':
+                    buttons.first.click()
+                else:
+                    buttons.nth(1).click()
+                    buttons.nth(1).click()
+                alert = page.get_by_role('alert')
+                alert.wait_for()
+                message = alert.inner_text()
+                assert message == page.evaluate("window.__dt.text('scene_failed')")
+                assert message != 'scene_failed'
+                messages.add(message)
+                assert buttons.evaluate_all('nodes=>nodes.every(n=>!n.disabled)')
+                assert page.evaluate('window.__packCalls') == []
+        assert len(messages) == 7 and page._desktop_errors == []
+    finally:
+        page.close()
 
 
 def test_pack_limit_is_visible_in_all_languages(browser, writes):  # noqa: F811
