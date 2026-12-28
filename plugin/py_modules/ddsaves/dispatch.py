@@ -33,8 +33,10 @@ TOTAL_EPISODES = 8
 TOTAL_SHIFTS = 13
 
 _SLOT_RE = re.compile(r"SaveSlot([0-9]+)\.sav\Z", re.IGNORECASE)
+_SHIFT_RE = re.compile(r"EShiftName::Shift_(?:[1267]|[345][ab]|8[abc])")
 
 _SGP_FIELDS = frozenset({"BranchRating", "CurrentCareerRank", "FinishedHackingLevels", "SavedShiftStats"})
+_HERO_FIELDS = {"Level": None, "ScenarioData": {"ScenariosSent", "ScenariosPassed"}}
 
 _HERO_LITERAL_JOIN_KEYS = frozenset({
     "PHD_95aKZaF6Zkane31zuLSOTQ",
@@ -180,6 +182,81 @@ def find(path_or_dir=None):
     return next(iter(save_candidates(_candidates(path_or_dir))), None)
 
 
+class _StatsReader(gvas.Reader):
+    """Validate the UE4 tags before the generic decoder discards their types."""
+
+    def tag(self):
+        start = self.p
+        tag = super().tag()
+        if tag is None and self.p - start > 4:
+            self._struct_end = self.p
+        return tag
+
+    def props(self, end=None, only=None):
+        self._struct_end = None
+        result = super().props(end, only)
+        # Each struct needs its own None tag. Neither the enclosing byte
+        # limit nor the final nested struct's terminator can stand in for it.
+        if self._struct_end != self.p:
+            raise ValueError("unterminated stats struct")
+        self._struct_end = None
+        return result
+
+    def value(self, tree, size, t=None, in_container=False, only=None):
+        if t is None:
+            # Only the shift keys matter. Walk the tagged struct boundaries.
+            return super().value(tree, size, t, in_container, only=())
+
+        name = t["name"]
+        if name == "BranchRating":
+            valid = (t["type"], size) in (("FloatProperty", 4), ("DoubleProperty", 8))
+        elif name in ("CurrentCareerRank", "Level", "ScenariosSent", "ScenariosPassed"):
+            valid = tree == ["IntProperty"] and size == 4
+        elif name == "ScenarioData":
+            valid = tree == ["StructProperty", ["PersistentHeroScenarioData"]]
+        elif name in ("SavedShiftStats", "FinishedHackingLevels"):
+            expected = (["MapProperty", ["EnumProperty"], ["StructProperty"]]
+                        if name == "SavedShiftStats" else ["SetProperty", ["StrProperty"]])
+            if tree != expected or size < 8:
+                return None
+            # These are full snapshots. A delta with removed keys would need
+            # a base collection and has a different layout.
+            removed, count = struct.unpack_from("<ii", self.b, self.p)
+            valid = removed == 0 and 0 <= count <= MAX_KV_PAIRS
+        else:
+            return None
+        if not valid or t["index"] != 0:
+            return None
+        end = self.p + size
+        value = super().value(tree, size, t, in_container, only)
+        return value if self.p == end else None
+
+
+def _stats(data, fields, limit):
+    if not isinstance(data, (bytes, bytearray, list)) or not 4 <= len(data) <= limit:
+        return {}
+    try:
+        reader = _StatsReader(bytes(data))
+        props = reader.props(only=fields)
+        return props if reader.p == len(data) else {}
+    except (ValueError, TypeError, struct.error):
+        return {}
+
+
+def _scenario_totals(heroes):
+    passed_total = sent_total = 0
+    for hero in heroes:
+        stats = hero.get("ScenarioData")
+        if not isinstance(stats, dict):
+            return None, None
+        passed, sent = stats.get("ScenariosPassed"), stats.get("ScenariosSent")
+        if type(passed) is not int or type(sent) is not int or not 0 <= passed <= sent <= 100_000:
+            return None, None
+        passed_total += passed
+        sent_total += sent
+    return (passed_total, sent_total) if sent_total else (None, None)
+
+
 def _parse_slot(raw: bytes) -> dict:
     if len(raw) < 32 or len(raw) > MAX_BYTES or raw[:4] != b"GVAS":
         raise SaveFormatError("not a GVAS Dispatch slot")
@@ -232,90 +309,69 @@ def _parse_slot(raw: bytes) -> dict:
     bool_vars: dict[str, bool] = {}
     named_vars: dict[str, float] = {}
     sgp_data = None
-    ec_seen: list[str] = []
+    hero_data = {}
+    ec_seen: set[str] = set()
 
     for snap in snapshots:
-        if not isinstance(snap, dict):
-            continue
-        pairs = snap.get("KeyDataPairs")
+        pairs = snap.get("KeyDataPairs") if isinstance(snap, dict) else None
         if not isinstance(pairs, list) or len(pairs) > MAX_KV_PAIRS:
-            continue
+            raise SaveFormatError("invalid snapshot pairs")
         for item in pairs:
             if not isinstance(item, (list, tuple)) or len(item) != 2:
-                continue
+                raise SaveFormatError("invalid snapshot entry")
             k, v = item
-            if not isinstance(k, str):
-                continue
+            if not isinstance(k, str) or not isinstance(v, dict):
+                raise SaveFormatError("invalid snapshot key or value")
             if k.startswith("EC_"):
-                if k not in ec_seen:
-                    ec_seen.append(k)
+                ec_seen.add(k)
             elif k.startswith("CHOICE_"):
                 choices_set.add(k)
             elif k.startswith("PLAYED_"):
                 played_set.add(k)
-            elif k.startswith("BV_") and isinstance(v, dict):
+            elif k.startswith("BV_"):
                 db = v.get("Data")
                 if isinstance(db, (bytes, bytearray, list)) and len(db) >= 1:
                     bool_vars[k[3:]] = bool(db[0])
-            elif k.startswith("NV_") and isinstance(v, dict):
+            elif k.startswith("NV_"):
                 db = v.get("Data")
                 if isinstance(db, (bytes, bytearray, list)) and len(db) >= 4:
                     fval = struct.unpack("<f", bytes(db[:4]))[0]
                     if math.isfinite(fval):
                         named_vars[k[3:]] = round(fval, 2)
-            elif k.startswith("SGP_") and isinstance(v, dict):
+            elif k.startswith("SGP_"):
                 sgp_data = v.get("Data")
+            elif k in _HERO_LITERAL_JOIN_KEYS:
+                hero_data[k] = v.get("Data")
 
     # Only the last SGP_ snapshot describes current progress. Skip unrelated
     # SavedEpisodeStats by tag size: its binary map keys are not tagged structs.
-    sgp_props = {}
-    if isinstance(sgp_data, (bytes, bytearray, list)) and 4 <= len(sgp_data) <= MAX_BYTES:
-        sgp_props = gvas.Reader(bytes(sgp_data)).props(only=_SGP_FIELDS)
-
-    heroes_props: dict[str, dict] = {}
-    for snap in reversed(snapshots):
-        if not isinstance(snap, dict):
-            continue
-        pairs = snap.get("KeyDataPairs")
-        if not isinstance(pairs, list):
-            continue
-        for item in pairs:
-            if not isinstance(item, (list, tuple)) or len(item) != 2:
-                continue
-            k, v = item
-            if k in _HERO_LITERAL_JOIN_KEYS and k not in heroes_props and isinstance(v, dict):
-                db = v.get("Data")
-                if isinstance(db, (bytes, bytearray, list)) and 4 <= len(db) <= 512 * 1024:
-                    try:
-                        heroes_props[k] = gvas.Reader(bytes(db)).props()
-                    except Exception:
-                        pass
-        if len(heroes_props) == len(_HERO_LITERAL_JOIN_KEYS):
-            break
+    sgp_props = _stats(sgp_data, _SGP_FIELDS, MAX_BYTES)
+    heroes_props = [_stats(data, _HERO_FIELDS, 512 * 1024) for data in hero_data.values()]
 
     raw_rating = sgp_props.get("BranchRating")
-    branch_rating = None
-    if raw_rating is not None:
-        if type(raw_rating) not in (int, float) or not 0.0 <= raw_rating <= 5.0:
-            raise SaveFormatError("invalid BranchRating")
-        branch_rating = float(raw_rating)
+    branch_rating = raw_rating if type(raw_rating) is float and 0 <= raw_rating <= 5 else None
 
     raw_rank = sgp_props.get("CurrentCareerRank")
     career_rank = raw_rank if type(raw_rank) is int and 0 <= raw_rank <= 100 else None
 
     raw_hacks = sgp_props.get("FinishedHackingLevels")
-    hacks_completed = len(raw_hacks) if isinstance(raw_hacks, list) else None
+    hacks_completed = None
+    if isinstance(raw_hacks, list) and all(isinstance(key, str) and key.strip() for key in raw_hacks):
+        hacks_completed = len(set(raw_hacks))
 
     raw_shifts = sgp_props.get("SavedShiftStats")
-    shift_ids: list[str] = []
+    last_shift = None
     shifts_completed = None
     if isinstance(raw_shifts, list):
-        for entry in raw_shifts[:64]:
-            sname = entry[0] if isinstance(entry, (list, tuple)) and entry else entry
-            if isinstance(sname, str) and sname:
-                shift_ids.append(sname.split("::")[-1])
-        if len(shift_ids) == len(raw_shifts):
-            shifts_completed = len(shift_ids)
+        shift_ids = set()
+        for key, stats in raw_shifts:
+            if not isinstance(key, str) or not _SHIFT_RE.fullmatch(key) or not isinstance(stats, dict):
+                break
+            shift_ids.add(key)
+        else:
+            if len(shift_ids) <= TOTAL_SHIFTS:
+                shifts_completed = len(shift_ids)
+                last_shift = raw_shifts[-1][0].split("::")[-1] if raw_shifts else None
 
     # Effective episode count: unlocked episodes in GlobalDataSection, bounded by [1..8]
     # Note: on post-finale slots that reset Episode choice replay menu to 1 while retaining all 8 EC_ snapshots,
@@ -324,26 +380,19 @@ def _parse_slot(raw: bytes) -> dict:
     if episodes_reached == 0 and not shifts_completed and not choices_set:
         raise SaveFormatError("empty Dispatch progression")
 
+    scenarios_passed, scenarios_sent = _scenario_totals(heroes_props)
     hero_levels_sum = 0
-    scenarios_sent = 0
-    scenarios_passed = 0
-    for h in heroes_props.values():
-        lvl = h.get("Level", 1)
-        if type(lvl) is int and 0 <= lvl <= 100:
-            hero_levels_sum += lvl
-        sc = h.get("ScenarioData")
-        if isinstance(sc, dict):
-            sent = sc.get("ScenariosSent", 0)
-            passed = sc.get("ScenariosPassed", 0)
-            if type(sent) is int and 0 <= sent <= 100_000:
-                scenarios_sent += sent
-            if type(passed) is int and 0 <= passed <= 100_000:
-                scenarios_passed += passed
+    for h in heroes_props:
+        lvl = h.get("Level")
+        if type(lvl) is not int or not 0 <= lvl <= 100:
+            hero_levels_sum = None
+            break
+        hero_levels_sum += lvl
 
     return {
         "episodes_reached": episodes_reached,
         "shifts_completed": shifts_completed,
-        "last_shift": shift_ids[-1] if shift_ids else None,
+        "last_shift": last_shift,
         "branch_rating": branch_rating,
         "career_rank": career_rank,
         "scenarios_passed": scenarios_passed,
@@ -397,7 +446,8 @@ def _read_one(path_or_dir=None, *, language=None) -> dict:
             rating = progress["branch_rating"]
             shown = 5.0 if rating == 5.0 else min(round(rating, 2), 4.99)
             add_fact("branch_rating", "branch_rating", num(shown, code, 2) + " / 5")
-        add_fact("dispatches", "scenarios_passed", f"{progress['scenarios_passed']} / {progress['scenarios_sent']}")
+        if "scenarios_passed" in progress and "scenarios_sent" in progress:
+            add_fact("dispatches", "scenarios_passed", f"{progress['scenarios_passed']} / {progress['scenarios_sent']}")
         if "hacks_completed" in progress:
             add_fact("hacks", "hacks_completed", str(progress["hacks_completed"]))
         # The names of the episodes sit in the encrypted part of the game, so the card counts them in our own words.
