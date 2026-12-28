@@ -11,8 +11,9 @@ Here each read() runs in a short-lived child that sees only:
 - an empty tmpfs /tmp, no network, no other home content, no write access to any of the above.
 
 The child prints one JSON card; this module validates its shape and size before it is used.
-If bwrap or a system Python is missing, or the sandbox itself cannot start (user namespaces
-disabled), the reader runs in-process exactly as before and status() says why.
+If bwrap or a system Python is missing, or a trusted runtime probe cannot create namespaces,
+the reader runs in-process exactly as before and status() says why. Once a reader is launched,
+any execution failure returns an error without rerunning it in-process.
 """
 from __future__ import annotations
 import ast
@@ -72,6 +73,20 @@ def _probe() -> None:
     with _state_lock:
         if not _state["checked"]:
             bwrap, python, reason = _find_tools()
+            if bwrap and python:
+                # Only trusted code runs here. Reader stderr cannot establish
+                # whether namespaces are available or authorize host fallback.
+                command = [bwrap, "--unshare-all", "--die-with-parent", "--new-session",
+                           "--ro-bind", "/", "/", "--", "/bin/true"]
+                try:
+                    probe = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                           stderr=subprocess.DEVNULL, env=_clean_child_env(), timeout=5)
+                    if probe.returncode != 0:
+                        reason = f"bwrap runtime probe exit {probe.returncode}"
+                except (OSError, subprocess.TimeoutExpired) as error:
+                    reason = f"bwrap runtime probe failed: {type(error).__name__}"
+                if reason:
+                    bwrap = None
             _state.update(checked=True, bwrap=bwrap, python=python, reason=reason)
 
 
@@ -480,14 +495,10 @@ def _read_card(slug: str, appid: Optional[int], lang: Optional[str]) -> Optional
     except ReaderOutputLimit as error:
         return {"error": str(error)}
     except OSError as error:
-        disable(f"bwrap could not start: {type(error).__name__}")
-        return _in_process(slug)
+        return {"error": f"sandbox execution failed: {type(error).__name__}"}
     out = proc.stdout[:MAX_OUTPUT + 1]
     if proc.returncode != 0:
         err = proc.stderr.decode("utf-8", "replace").strip()
-        if not out.strip() and err.startswith("bwrap:"):   # the sandbox itself failed to start -> fallback
-            disable(err.splitlines()[0][:200])
-            return _in_process(slug)
         return {"error": f"sandbox exit {proc.returncode}: {err[-300:]}"}
     if len(out) > MAX_OUTPUT:
         return {"error": "reader output exceeds the sandbox limit"}

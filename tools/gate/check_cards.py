@@ -38,12 +38,20 @@ def static_errors(path: Path) -> list[str]:
     display_fields = {"place", "chapter", "objective", "value"}
     bindings = {target.id: node.value for node in ast.walk(tree) if isinstance(node, ast.Assign)
                 for target in node.targets if isinstance(target, ast.Name)}
+
+    def resolve_alias(expression):
+        visited = set()
+        while isinstance(expression, ast.Name) and expression.id in bindings and expression.id not in visited:
+            visited.add(expression.id)
+            expression = bindings[expression.id]
+        return expression
+
     # Source identifiers are proof metadata, even when a source key is "place".
-    source_maps = {id(value) for node in ast.walk(tree) if isinstance(node, ast.Dict)
+    source_maps = {id(resolve_alias(value)) for node in ast.walk(tree) if isinstance(node, ast.Dict)
                    for key, value in zip(node.keys, node.values)
                    if isinstance(key, ast.Constant) and key.value == "fact_sources"}
     if "fact_sources" in bindings:
-        source_maps.add(id(bindings["fact_sources"]))
+        source_maps.add(id(resolve_alias(bindings["fact_sources"])))
     def display_literal(expression, visited=frozenset()):
         if isinstance(expression, ast.Constant):
             return isinstance(expression.value, str) and bool(WORDS.search(expression.value))
@@ -57,7 +65,8 @@ def static_errors(path: Path) -> list[str]:
         if isinstance(node, ast.Dict) and id(node) not in source_maps:
             pairs = zip(node.keys, node.values)
         elif isinstance(node, ast.Assign):
-            pairs = [(target.slice, node.value) for target in node.targets if isinstance(target, ast.Subscript)]
+            pairs = [(target.slice, node.value) for target in node.targets if isinstance(target, ast.Subscript)
+                     and id(resolve_alias(target.value)) not in source_maps]
         for key, value in pairs:
             if isinstance(key, ast.Constant) and key.value in display_fields:
                 if display_literal(value):

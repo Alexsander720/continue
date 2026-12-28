@@ -129,6 +129,7 @@ for fd, remaining in [(1, {reader_sandbox.MAX_OUTPUT}), (2, {reader_sandbox.MAX_
 
 @pytest.mark.parametrize("code,stdout,phrase", [
     (7, b'{"place":"accepted"}', "sandbox exit 7"),
+    (-9, b'{"place":"accepted"}', "sandbox exit -9"),
     (0, b'{"place":"\xff"}', "invalid UTF-8"),
     (0, b'{"place":"\xe2\x9c\x93"}', None),
 ])
@@ -142,6 +143,92 @@ def test_parent_requires_success_and_strict_utf8(monkeypatch, code, stdout, phra
         assert phrase in card["error"] and "place" not in card
     else:
         assert card["place"] == "✓"
+
+
+@pytest.mark.parametrize("stdout", [b"", b" \n", b'{"place":"accepted"}'])
+def test_child_bwrap_stderr_never_triggers_host_fallback(monkeypatch, stdout):
+    command = [sys.executable, "-I", "-B", "-c",
+               f'import os; os.write(1, {stdout!r}); os.write(2, b"bwrap: reader-controlled failure"); os._exit(7)']
+    monkeypatch.setattr(reader_sandbox, "status", lambda: {"sandboxed": True, "python": sys.executable})
+    monkeypatch.setattr(reader_sandbox, "bind_targets", lambda *args: ([], []))
+    monkeypatch.setattr(reader_sandbox, "sandbox_argv", lambda *args: command)
+    with mock.patch.object(reader_sandbox, "disable") as disable, \
+            mock.patch.object(reader_sandbox, "_in_process") as fallback:
+        card = reader_sandbox._read_card("undertale", None, None)
+        disable.assert_not_called()
+        fallback.assert_not_called()
+    assert card == {"error": "sandbox exit 7: bwrap: reader-controlled failure"}
+
+
+@pytest.mark.parametrize("failure", [1, subprocess.TimeoutExpired(["bwrap"], 5), OSError("unavailable")])
+def test_trusted_probe_failure_allows_fallback_before_reader_launch(monkeypatch, failure):
+    monkeypatch.setattr(reader_sandbox, "_state", dict(
+        checked=False, bwrap=None, python=None, reason=None, fallbacks=0))
+    monkeypatch.setattr(reader_sandbox, "_find_tools", lambda: ("bwrap", "python3", None))
+    with mock.patch.object(reader_sandbox.subprocess, "run") as probe, \
+            mock.patch.object(reader_sandbox, "sandbox_exec") as execute, \
+            mock.patch.object(reader_sandbox, "_in_process", return_value={"place": "host"}) as fallback:
+        if isinstance(failure, int):
+            probe.return_value = subprocess.CompletedProcess([], failure)
+        else:
+            probe.side_effect = failure
+        assert reader_sandbox._read_card("undertale", None, None) == {"place": "host"}
+        sandbox = reader_sandbox.status()
+        assert not sandbox["sandboxed"] and "runtime probe" in sandbox["reason"]
+        execute.assert_not_called()
+        fallback.assert_called_once_with("undertale")
+        probe.assert_called_once_with(
+            ["bwrap", "--unshare-all", "--die-with-parent", "--new-session", "--ro-bind", "/", "/", "--", "/bin/true"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            env=reader_sandbox._clean_child_env(), timeout=5)
+
+
+def test_trusted_probe_success_is_cached_before_reader_launch(monkeypatch):
+    monkeypatch.setattr(reader_sandbox, "_state", dict(
+        checked=False, bwrap=None, python=None, reason=None, fallbacks=0))
+    monkeypatch.setattr(reader_sandbox, "_find_tools", lambda: ("bwrap", "python3", None))
+    monkeypatch.setattr(reader_sandbox, "bind_targets", lambda *args: ([], []))
+    events = []
+
+    def probe(*args, **kwargs):
+        events.append("probe")
+        return subprocess.CompletedProcess([], 0)
+
+    def execute(*args):
+        events.append("reader")
+        return subprocess.CompletedProcess([], 0, b'{"place":"sandbox"}', b"")
+
+    monkeypatch.setattr(reader_sandbox.subprocess, "run", probe)
+    monkeypatch.setattr(reader_sandbox, "sandbox_exec", execute)
+    monkeypatch.setattr(reader_sandbox, "_in_process", lambda *args: pytest.fail("unexpected fallback"))
+    for _ in range(2):
+        assert reader_sandbox._read_card("undertale", None, None)["place"] == "sandbox"
+    assert events == ["probe", "reader", "reader"]
+
+
+def test_missing_sandbox_tools_use_fallback_without_probe(monkeypatch):
+    monkeypatch.setattr(reader_sandbox, "_state", dict(
+        checked=False, bwrap=None, python=None, reason=None, fallbacks=0))
+    monkeypatch.setattr(reader_sandbox, "_find_tools", lambda: (None, None, "bwrap not installed"))
+    with mock.patch.object(reader_sandbox.subprocess, "run") as probe, \
+            mock.patch.object(reader_sandbox, "sandbox_exec") as execute, \
+            mock.patch.object(reader_sandbox, "_in_process", return_value={"place": "host"}) as fallback:
+        assert reader_sandbox._read_card("undertale", None, None) == {"place": "host"}
+        assert reader_sandbox.status()["reason"] == "bwrap not installed"
+        probe.assert_not_called()
+        execute.assert_not_called()
+        fallback.assert_called_once_with("undertale")
+
+
+def test_sandbox_oserror_never_triggers_host_fallback(monkeypatch):
+    monkeypatch.setattr(reader_sandbox, "status", lambda: {"sandboxed": True, "python": sys.executable})
+    monkeypatch.setattr(reader_sandbox, "bind_targets", lambda *args: ([], []))
+    with mock.patch.object(reader_sandbox, "sandbox_exec", side_effect=OSError("pipe failed")), \
+            mock.patch.object(reader_sandbox, "disable") as disable, \
+            mock.patch.object(reader_sandbox, "_in_process") as fallback:
+        assert reader_sandbox._read_card("undertale", None, None) == {"error": "sandbox execution failed: OSError"}
+        disable.assert_not_called()
+        fallback.assert_not_called()
 
 
 def test_output_overflow_is_reader_error_without_fallback(monkeypatch):
@@ -536,6 +623,7 @@ class StaticTests(unittest.TestCase):
         with mock.patch.object(reader_sandbox, "_state", state), \
                 mock.patch.object(reader_sandbox, "os", host), \
                 mock.patch.object(reader_sandbox.shutil, "which", side_effect=which), \
+                mock.patch.object(reader_sandbox.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)), \
                 mock.patch.object(reader_sandbox, "bind_targets", return_value=([], [])), \
                 mock.patch.object(reader_sandbox._common, "deck_home", return_value=Path(tempfile.gettempdir())), \
                 mock.patch.object(reader_sandbox, "sandbox_exec", return_value=child), \

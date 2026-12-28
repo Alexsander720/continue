@@ -157,6 +157,29 @@ class ReleaseTools(unittest.TestCase):
 
 
 class CardsGate(unittest.TestCase):
+    def test_static_heading_sources_allow_aliases_and_subscript_assignments(self):
+        tool = load_tool("heading_source_aliases", "tools/gate/check_cards.py")
+        for heading in ("place", "chapter", "objective"):
+            for setup, name in (
+                    (f'    sources = {{"{heading}": "scene"}}\n', "sources"),
+                    (f'    sources = {{"{heading}": "scene"}}\n    alias = sources\n', "alias"),
+                    (f'    fact_sources = {{}}\n    fact_sources["{heading}"] = "scene"\n', "fact_sources"),
+                    (f'    sources = {{}}\n    sources["{heading}"] = "scene"\n', "sources"),
+                    (f'    sources = {{}}\n    alias = sources\n    alias["{heading}"] = "scene"\n', "sources")):
+                with self.subTest(heading=heading, setup=setup), tempfile.TemporaryDirectory() as temporary:
+                    path = Path(temporary) / "reader.py"
+                    source = ('def read(p):\n' + setup +
+                              f'    return {{"{heading}": p["name"], "fact_sources": {name}}}\n')
+                    path.write_text(source, encoding="utf-8")
+                    self.assertEqual(tool.static_errors(path), [])
+                    # Metadata aliases must not exempt a separate displayed dictionary or assignment.
+                    for displayed in (f'    return {{"{heading}": "Garden", "fact_sources": {name}}}\n',
+                                      f'    card = {{"fact_sources": {name}}}\n'
+                                      f'    card["{heading}"] = "Garden"\n    return card\n',
+                                      f'    return {{"facts": [{{"value": "Garden"}}], "fact_sources": {name}}}\n'):
+                        path.write_text('def read(p):\n' + setup + displayed, encoding="utf-8")
+                        self.assertTrue(any("display literal" in error for error in tool.static_errors(path)))
+
     def test_empty_skeleton_with_two_stages_still_fails(self):
         tool = load_tool("empty_game", "tools/new_game.py")
         with tempfile.TemporaryDirectory() as temporary:
