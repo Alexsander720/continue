@@ -23,7 +23,15 @@ MISS_TTL = 3 * 86400
 
 def norm(s):
     s = re.sub(r"[™®©]", "", str(s or "")).lower()
-    s = "".join(ch for ch in unicodedata.normalize("NFKD", s) if unicodedata.category(ch) != "Mn")
+    # Fold Latin accents only; decomposing other scripts can change their letters.
+    folded = []
+    for ch in unicodedata.normalize("NFC", s):
+        decomposed = unicodedata.normalize("NFKD", ch)
+        base = decomposed[0]
+        if base.isalpha() and "LATIN" in unicodedata.name(base, ""):
+            ch = "".join(c for c in decomposed if unicodedata.category(c) != "Mn")
+        folded.append(ch)
+    s = "".join(folded)
     s = re.sub(r"[^\w\s]", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
     s = re.sub(r"(?:\s+(?:game of the (?:yorha|year)(?: edition)?|director s cut|goty(?: edition)?|"

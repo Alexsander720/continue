@@ -4,6 +4,7 @@ import importlib.util
 import json
 import sys
 import types
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -97,6 +98,15 @@ def test_entries_are_revalidated_and_valid_cache_stays_offline(client):
     ('God of War: Ragnarok', 'God of War Ragnarök', True),
     ('God of War Ragnaro\u0308k', 'God of War: Ragnarok', True),
     ('Ōkami HD', 'Okami HD', True),
+    *[(unicodedata.normalize(form, title), candidate, match)
+      for form in ('NFC', 'NFD')
+      for title, candidate, match in [
+          ('God of War Ragnarök', 'God of War: Ragnarok', True),
+          ('Pokémon', 'Pokemon', True), ('Ōkami', 'Okami', True),
+          ('Café', 'Cafe', True),
+          ('Май', 'Маи', False), ('Всё', 'Все', False),
+          ('バベル', 'パベル', False), ('한글', '한국', False),
+      ]],
     ('Expedition 33', 'Clair Obscur: Expedition 33', True),
     ('Clair Obscur: Expedition 33', 'Expedition 33', True),
     ('Portal 2 Game of the Year Edition', 'Portal 2', True),
@@ -118,6 +128,13 @@ def test_title_identity(client, title, candidate, match):
         h._json = lambda *args: {'token': 'fixture', 'data': [game]}
         assert bool(h._lookup(400, title, False)) is match
     assert (mod._score(title, candidate) >= .6) is match
+
+
+@pytest.mark.parametrize('form', ['NFC', 'NFD'])
+@pytest.mark.parametrize('title', ['Май', 'Всё', 'バベル', '한글'])
+def test_non_latin_normalization_preserves_letters(client, form, title):
+    mod, _, _ = client
+    assert mod.norm(unicodedata.normalize(form, title)) == title.lower()
 
 
 def test_ragnarok_lookup_accepts_diacritics_without_alias(client, monkeypatch):
