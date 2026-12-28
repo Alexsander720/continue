@@ -255,6 +255,16 @@ vm.runInNewContext(instrumented, sandbox);
 
 const E = sandbox.window.__E2E__;
 if (!E) throw new Error('E2E export missing');
+// Reject nonnumeric/nonfinite counts on either side, and never show negative completion.
+for (const [got,total,want] of [
+  [NaN,200,0],[Infinity,200,0],[-Infinity,200,0],[null,200,0],
+  [50,NaN,0],[50,Infinity,0],[50,-Infinity,0],[50,null,0],[50,-200,0],
+  [undefined,200,0],[50,undefined,0],['50',200,0],[50,'200',0],[-50,200,0],
+  [0,0,0],[0,200,0],[199,200,99],[200,200,100],[205,200,100],
+  [Number.MAX_VALUE / 2,Number.MAX_VALUE,50]
+]) {
+  if (E.completionPercent(got,total) !== want) throw Error('Invalid completion: '+got+'/'+total);
+}
 // Near-complete counts stay at 99 in the executed bundle; full and overfull counts reach 100.
 for (const [got,total,want] of [[0,0,0],[0,200,0],[1,200,1],[198,200,99],[199,200,99],[200,200,100],[201,200,100]]) {
   if (E.completionPercent(got,total) !== want) throw Error('Completion boundary: '+got+'/'+total);

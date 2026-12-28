@@ -2416,7 +2416,10 @@ function useCardDialog(ref, onClose, openedBy) {
     };
   },[]);
 }
-const completionPercent = (got, total) => total > 0 ? (got >= total ? 100 : Math.min(99, Math.round(got * 100 / total))) : 0;
+const completionPercent = (got, total) => {
+  if (!Number.isFinite(got) || !Number.isFinite(total) || total <= 0) return 0;
+  return got >= total ? 100 : Math.min(99, Math.round(Math.max(0, got) / total * 100));
+};
 let cardTabSerial = 0;
 function useCardTabId() {
   const id = useRef(null);

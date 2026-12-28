@@ -387,7 +387,7 @@ function BpFieldButton({appid}) {
     const win = bpGamepadWindow();
     if (!win || Date.now()-bpFieldOpenAt < 400) return;
     bpFieldOpenAt = Date.now();
-    DFL.showModalRaw(h(BpFieldDialog,{appid}),win.BrowserWindow,title,{strTitle:title},undefined,{bHideActions:false},win.m_ModalManager);
+    showPcDialog(h(BpFieldDialog,{appid}),title,win,{strTitle:title});
   };
   return h(DFL.Focusable,{className:DFL.playSectionClasses?.MenuButton || '',role:'button',title,'aria-label':title,
       onClick:open,onActivate:open,style:{marginRight:'10px',display:'flex',alignItems:'center',justifyContent:'center'}},
@@ -442,7 +442,7 @@ function BpSceneButton({appid}) {
     const win = bpGamepadWindow();
     if (!win || Date.now()-bpFieldOpenAt < 400) return;
     bpFieldOpenAt = Date.now();
-    DFL.showModalRaw(h(BpSceneDialog,{appid:id}),win.BrowserWindow,title,{strTitle:title},undefined,{bHideActions:false},win.m_ModalManager);
+    showPcDialog(h(BpSceneDialog,{appid:id}),title,win,{strTitle:title});
   };
   return h(DFL.Focusable,{className:DFL.playSectionClasses?.MenuButton || '',role:'button',title,'aria-label':title,
       onClick:open,onActivate:open,style:{marginRight:'10px',display:'flex',alignItems:'center',justifyContent:'center'}},
@@ -766,6 +766,9 @@ window.__ghPC = {
   debug: { FIT, settings: openPcSettings, art: openArtPicker, music: openMusicPicker, themes: openThemes,
     movie: setStartupMovie, movieState: () => { const s = steamSettingsApi()?.store.m_ClientSettings || {}; return {id:String(s.startup_movie_id ?? '0'),path:s.startup_movie_local_path || '',shuffle:!!s.startup_movie_shuffle}; } },
   unload(next) {
+    __pcDialogsDisposed = true;
+    for (const timer of __pcDialogTimers) clearTimeout(timer);
+    __pcDialogTimers.clear();
     __stopVisuals();
     settingsListeners.delete(__pcGlyphSettingsChanged);
     pcRestoreVisualSettings();

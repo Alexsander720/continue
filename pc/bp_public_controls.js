@@ -404,7 +404,18 @@ function pcDialogHost(origin) {
   return null;
 }
 const __pcDialogs = new Set();
-function showPcDialog(element, title, origin) {
+const __pcDialogTimers = new Set();
+let __pcDialogsDisposed = false;
+function schedulePcDialogOpen(open) {
+  if (__pcDialogsDisposed) return;
+  const timer = setTimeout(() => {
+    __pcDialogTimers.delete(timer);
+    if (!__pcDialogsDisposed) open();
+  }, 350);
+  __pcDialogTimers.add(timer);
+}
+function showPcDialog(element, title, origin, options = { strTitle: title, bHideMainWindowForPopouts: false }) {
+  if (__pcDialogsDisposed) return;
   const host = pcDialogHost(origin);
   if (!DFL.showModalRaw || !DFL.ModalRoot || !host) return log('dialog: no Steam window for ' + title);
   let modal, steamClose, dismiss, closed = false;
@@ -421,13 +432,13 @@ function showPcDialog(element, title, origin) {
     steamClose = closeModal;
     dismiss = () => setOpen(false);
     useEffect(() => () => { closed = true; __pcDialogs.delete(close); }, []);
-    return open ? React.cloneElement(element, { closeModal: close, onClose: close, desktop: host.desktop }) : null;
+    return open && !__pcDialogsDisposed ? React.cloneElement(element, { closeModal: close, onClose: close, desktop: host.desktop }) : null;
   }
   __pcDialogs.add(close);
   const content = h(PcDialog, element.props);
   try {
     modal = host.desktop ? DFL.showModalRaw(content, host.window)
-      : DFL.showModalRaw(content, host.window, title, { strTitle: title, bHideMainWindowForPopouts: false }, undefined, { bHideActions: false }, host.manager);
+      : DFL.showModalRaw(content, host.window, title, options, undefined, { bHideActions: false }, host.manager);
     return modal;
   } catch (error) { close(); throw error; }
 }
@@ -491,7 +502,7 @@ function MusicPicker({ appid, name, closeModal }) {
   if (gate?.consent_required || gate?.setup_required) return h(DFL.ModalRoot,{closeModal,onCancel:closeModal,bAllowFullSize:true},
     h('style',null,PC_SETTINGS_CSS+'\n.DialogContent:has(.gh-mu-setup){width:min(760px,88vw)!important}.gh-mu-setup{padding:28px}'),
     h(F,{className:'cps gh-mu-setup','flow-children':'column'},h('h2',null,t('pc_music')),h('p',null,psText('music_detail')),
-      h(PcSettingsButton,{primary:true,onClick:()=>{closeModal?.();setTimeout(()=>openPcSettings('music'),350);}},psText('enable_music'))));
+      h(PcSettingsButton,{primary:true,onClick:()=>{closeModal?.();schedulePcDialogOpen(()=>openPcSettings('music'));}},psText('enable_music'))));
   return h(DFL.ModalRoot, { closeModal, onCancel: closeModal, bAllowFullSize: true },
     h("style", null, `
 .DialogContent:has(.gh-mu){width:auto!important;max-width:94vw!important}
@@ -612,9 +623,10 @@ function ThemePicker({ closeModal }) {
 }
 
 function openThemes() {
+  if (__pcDialogsDisposed) return;
   try { window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.MenuStore?.CloseSideMenus?.(); } catch (e) {}
   // the menu closes with an animation and takes a window opened at the same moment with it: open it a little later
-  setTimeout(() => showPcDialog(h(ThemePicker, {}), t('pc_themes')), 350);
+  schedulePcDialogOpen(() => showPcDialog(h(ThemePicker, {}), t('pc_themes')));
 }
 
 // The items of the main menu are elements with a key (home, library, …, settings, power) in one array. Themes goes after Settings and uses the
@@ -627,7 +639,7 @@ function withThemesItem(arr) {
   if (!chat) return null;
   const item = h(chat.type, { key: "continue-themes", label: 'Continue?', icon: THEMES_SVG, action: () => {
     try {window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.MenuStore?.CloseSideMenus?.();} catch (_) {}
-    setTimeout(openPcSettings,350);
+    schedulePcDialogOpen(openPcSettings);
   }, active: false,
     onGamepadFocus: s.props.onGamepadFocus });
   return [...arr.slice(0, i + 1), item, ...arr.slice(i + 1)];

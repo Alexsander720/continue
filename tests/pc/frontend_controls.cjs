@@ -2,6 +2,8 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const pc=path.resolve(__dirname,'../../pc');
 let modal;
+let nextTimer = 0;
+const timers = new Map();
 const manager={fixture:true},win={BrowserWindow:{document:{}},m_ModalManager:manager};
 const h=(type,props,...children)=>({type,props:{...props,children}});
 const context=vm.createContext({URL,Map,Set,Date,console,
@@ -13,11 +15,16 @@ const context=vm.createContext({URL,Map,Set,Date,console,
   currentAppId:()=>42,DFL:{Focusable:'NativeFocus',ModalRoot:'NativeModal',showModalRaw(...args){modal=args;}},
   window:{SteamUIStore:{WindowStore:{GamepadUIMainWindowInstance:win}},appStore:{GetAppOverviewByAppID:()=>({display_name:'Fixture'})}},
   __PC_GAME_STYLES__:{},
-  setTimeout(fn){fn();},clearTimeout(){},log(){},DATA:'http://127.0.0.1/',
+  setTimeout(fn){const id=++nextTimer;timers.set(id,fn);return id;},clearTimeout(id){timers.delete(id);},log(){},DATA:'http://127.0.0.1/',
 });
 vm.runInContext(fs.readFileSync(path.join(pc,'bp_public_controls.js'),'utf8'),context);
 for(const name of ['openArtPicker','openMusicPicker','openThemes']) {
+  modal=null;
   vm.runInContext(name+'(42)',context);
+  assert.equal(timers.size,name==='openThemes'?1:0,'Only Themes waits for the menu animation');
+  assert.equal(vm.runInContext('__pcDialogTimers.size',context),timers.size);
+  for(const [id,fn] of [...timers]) {timers.delete(id);fn();}
+  assert.equal(vm.runInContext('__pcDialogTimers.size',context),0,'Fired dialog timers unregister');
   assert.equal(modal[6],manager,'Control must use the native Big Picture modal manager');
 }
 // The ordinary Steam window: the dialog opens inside it, never in the overlay window of a running game.

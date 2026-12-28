@@ -3,7 +3,7 @@ import subprocess
 from pathlib import Path
 import pytest
 
-from test_desktop_page import mount
+from test_desktop_page import CARD, mount
 
 
 def wave_bundle(monkeypatch):
@@ -35,8 +35,26 @@ EventTarget.prototype.removeEventListener = function(type, fn, options) {
 """
         extra = r"""
 DFL.ModalRoot = p => h('div', null, p.children);
-window.__closed = 0;
-DFL.showModalRaw = node => {
+window.__closed = 0; window.__modalCalls = 0;
+DFL.showModalRaw = (node, host, title, options, unused, actions, manager) => {
+  window.__modalCalls++;
+  if (window.__independentDialogs) {
+    // Steam modals have their own root: mounting one must leave PcPage alive.
+    const pageRoot = window.__PW_ROOT__, container = document.createElement('div');
+    container.id = 'steam-modal'; document.body.append(container);
+    window.__PW_ROOT__ = null;
+    let root;
+    const closeModal = () => {
+      window.__closed++;
+      const previous = window.__PW_ROOT__; window.__PW_ROOT__ = root;
+      window.__PW_UNMOUNT__(); window.__PW_ROOT__ = previous; container.remove();
+    };
+    window.__PW_MOUNT__(container.id, node.type, {...node.props, closeModal});
+    root = window.__PW_ROOT__; window.__PW_ROOT__ = pageRoot;
+    const win = bpGamepadWindow();
+    window.__hostArgs = {origin:host === win.BrowserWindow, title, options, actions, manager:manager === win.m_ModalManager};
+    return {Close:closeModal};
+  }
   const closeModal = () => window.__closed++;
   window.__PW_MOUNT__('bp', node.type, {...node.props, closeModal});
   return {Close: closeModal};
@@ -51,8 +69,19 @@ window.__ghBridge = raw => {
     ]
   }, request.generation));
 };
+const pageInner = PcPageInner;
+PcPageInner = props => h(React.Fragment, null, h(pageInner, props), window.__buttons ? h(HubAppButtons) : null);
 window.__wave = {
   dialogs: () => __pcDialogs.size,
+  timers: () => __pcDialogTimers.size,
+  subscribers: () => [settingsListeners.size, languageListeners.size, sourceListeners.size,
+    cardFieldFeedbackListeners.size, bpFieldListeners.size, viewListeners.size],
+  buttons() { window.__buttons = true; window.__independentDialogs = true; window.__dt.bp(); },
+  menu() {
+    const items = withThemesItem([{...h('div', {route:'/settings'}),key:'settings'}, {...h('div', {action(){}}),key:'chat'}]);
+    items.find(item => item.key === 'continue-themes' || item.props.key === 'continue-themes').props.action();
+  },
+  music: () => openMusicPicker(2124490),
   close: () => [...__pcDialogs][0]?.(),
   swap: () => window.__ghPC.unload(() => h('div', {id:'replacement'}, 'replacement')),
   open(kind) {
@@ -109,6 +138,80 @@ def test_bp_dialogs_close_and_unregister_then_unload(art_browser, monkeypatch, k
         assert page.evaluate('[window.__wave.dialogs(), window.__closed]') == [0, expected_closes]
         page.wait_for_function('window.__intervals.size === 0', timeout=10000)
         assert page.evaluate('window.__dt.listeners()') == [0, 0, 0]
+        assert page.evaluate('[...window.__events.values()].every(fns => fns.size === 0)')
+        assert not page._desktop_errors
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize('kind', ['field', 'scene'])
+def test_bp_field_and_scene_buttons_track_independent_dialogs_on_unload(art_browser, monkeypatch, kind):
+    wave_bundle(monkeypatch)
+    card = {**CARD, 'media': {'scene_packs': [{'name': 'Fixture', 'scenes': [
+        {'mode': 'scene:day', 'name': 'Day'}, {'mode': 'scene:night', 'name': 'Night'}]}]}}
+    page = mount(art_browser, card, desktop=False, gamepad=True)
+    try:
+        page.evaluate('window.__wave.buttons()')
+        ready = page.locator('.gh-root[data-progress-state="ready"]')
+        ready.wait_for(state='attached')
+        title = page.evaluate("window.__dt.text('card_layout_title')" if kind == 'field'
+                              else "window.__dt.text('scene_change') + ' (F8)'")
+        button = page.get_by_role('button', name=title, exact=True)
+        button.wait_for()
+        before = page.evaluate('window.__wave.subscribers()')
+        button.click()
+        page.locator('#steam-modal .cb-options').wait_for(state='attached')
+        assert ready.count() == 1  # The host root is independent of the page.
+        assert page.evaluate('window.__wave.dialogs()') == 1
+        assert page.evaluate('window.__hostArgs') == {
+            'origin': True, 'title': title, 'options': {'strTitle': title},
+            'actions': {'bHideActions': False}, 'manager': True}
+        after = page.evaluate('window.__wave.subscribers()')
+        for index in ([2, 3, 4] if kind == 'field' else [5]):
+            assert after[index] == before[index] + 1
+        page.evaluate('window.__ghPC.unload()')
+        page.locator('.cb-options,.gh-root').wait_for(state='detached')
+        assert page.evaluate('[window.__wave.dialogs(), window.__closed]') == [0, 1]
+        assert page.evaluate('window.__wave.subscribers()') == [0] * 6
+        assert page.evaluate('[...window.__events.values()].every(fns => fns.size === 0)')
+        assert not page._desktop_errors
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize('opener', ['themes', 'menu', 'music', 'disposed'])
+def test_delayed_dialog_openers_cancel_on_unload_and_reject_disposed_calls(art_browser, monkeypatch, opener):
+    wave_bundle(monkeypatch)
+    page = mount(art_browser, desktop=False, gamepad=True)
+    try:
+        if opener == 'music':
+            page.evaluate("""() => {
+                const bridge = window.__ghBridge;
+                window.__ghBridge = raw => {
+                    const r = JSON.parse(raw);
+                    if (r.method !== 'music_search') return bridge(raw);
+                    Promise.resolve().then(() => window.__ghPC.reply(r.id,true,{consent_required:true},r.generation));
+                };
+                window.__wave.music();
+            }""")
+            page.locator('.gh-mu-setup .cps-btn').wait_for()
+        page.evaluate("""opener => {
+            if (opener === 'themes') window.__ghPC.debug.themes();
+            if (opener === 'menu') window.__wave.menu();
+            if (opener === 'music') document.querySelector('.gh-mu-setup .cps-btn').click();
+            window.__pendingBefore = window.__wave.timers();
+            window.__ghPC.unload();
+            window.__ghPC.debug.themes(); window.__ghPC.debug.settings();
+            window.__ghPC.debug.art(2124490); window.__ghPC.debug.music(2124490);
+            window.__wave.menu();
+        }""", opener)
+        assert page.evaluate('window.__pendingBefore') == (0 if opener == 'disposed' else 1)
+        assert page.evaluate('window.__wave.timers()') == 0
+        page.wait_for_timeout(500)
+        assert page.locator('.gh-th,.cps,.gh-art,.gh-mu').count() == 0
+        assert page.evaluate('window.__modalCalls') == (1 if opener == 'music' else 0)
+        assert page.evaluate('window.__wave.dialogs()') == 0
+        assert page.evaluate('window.__wave.subscribers()') == [0] * 6
         assert page.evaluate('[...window.__events.values()].every(fns => fns.size === 0)')
         assert not page._desktop_errors
     finally:
