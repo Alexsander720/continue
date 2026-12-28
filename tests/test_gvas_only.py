@@ -6,6 +6,8 @@ import sys
 import unittest
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "plugin" / "py_modules"))
 from ddsaves import gvas  # noqa: E402
@@ -96,3 +98,63 @@ class GvasOptimizationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _struct(name, payload):
+    return _tag_ue4(name, "StructProperty", payload, _fstr("Custom") + b"\0" * 16)
+
+
+def test_zero_sized_structs_are_empty_and_linear():
+    # Formerly these 16 tags produced 65,536 nested dict nodes by reparsing siblings.
+    raw = _build_ue4_gvas(b"".join(_struct(f"s{i}", b"") for i in range(16)))
+    assert gvas.read(raw)["props"] == {f"s{i}": {} for i in range(16)}
+
+
+@pytest.mark.parametrize("only", [None, {"outer": {"other"}}])
+def test_child_payload_cannot_escape_parent_even_when_skipped(only):
+    child = _fstr("child") + _fstr("IntProperty") + struct.pack("<ii", 40, 0) + b"\0"
+    raw = _build_ue4_gvas(_struct("outer", child) + b"\0" * 40)
+    with pytest.raises(gvas.BoundsError, match="payload exceeds"):
+        gvas.read(raw, only=only)
+
+
+def test_child_header_cannot_use_bytes_after_parent():
+    raw = _build_ue4_gvas(_struct("outer", _fstr("child")[:5]) + _fstr("tail"))
+    with pytest.raises(gvas.BoundsError, match="header exceeds"):
+        gvas.read(raw)
+
+
+def test_depth_budget_is_not_swallowed():
+    body = _fstr("None")
+    for i in range(70):
+        body = _struct(f"s{i}", body) + _fstr("None")
+    with pytest.raises(gvas.BudgetError, match="nesting budget"):
+        gvas.read(_build_ue4_gvas(body))
+
+
+@pytest.mark.parametrize("inner,payload", [
+    ("IntProperty", struct.pack("<i3i", 3, 1, 2, 3)),
+    ("StrProperty", struct.pack("<i", 3) + _fstr("a") * 3),
+])
+def test_node_budget_is_shared_across_sibling_containers(monkeypatch, inner, payload):
+    monkeypatch.setattr(gvas, "MAX_VALUE_NODES", 8)
+    body = b"".join(_tag_ue4(n, "ArrayProperty", payload, _fstr(inner)) for n in ("a", "b"))
+    with pytest.raises(gvas.BudgetError, match="node budget"):
+        gvas.read(_build_ue4_gvas(body))
+
+
+def test_unknown_length_struct_array_elements_still_parse():
+    item = _tag_ue4("n", "IntProperty", struct.pack("<i", 7)) + _fstr("None")
+    dummy = _struct("element", b"")
+    body = _tag_ue4("items", "ArrayProperty", struct.pack("<i", 2) + dummy + item * 2,
+                    _fstr("StructProperty"))
+    assert gvas.read(_build_ue4_gvas(body))["props"] == {"items": [{"n": 7}, {"n": 7}]}
+
+
+def test_cursor_overrun_is_rejected_before_reset(monkeypatch):
+    def overrun(self, *args):
+        self.p += 5
+    monkeypatch.setattr(gvas.Reader, "_value", overrun)
+    raw = _build_ue4_gvas(_tag_ue4("n", "IntProperty", struct.pack("<i", 7)))
+    with pytest.raises(gvas.BoundsError, match="cursor overrun"):
+        gvas.read(raw)

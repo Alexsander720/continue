@@ -213,6 +213,7 @@ def _bmff(path, *, audio=False, init_only=False):
         fragmented = bool(_one(children, b"mvex"))
         duration, codec, matching, width, height = 0.0, None, [], 0, 0
         scales, fragment_ticks = {}, {}
+        remaining_samples = 2000000
         for track in tracks:
             tkhd = _one(_children(stream, track), b"tkhd")
             mdia = _one(_children(stream, track), b"mdia")
@@ -270,6 +271,9 @@ def _bmff(path, *, audio=False, init_only=False):
                     raise ValueError("empty media track")
                 matching.append(True)
                 continue
+            if samples > remaining_samples:
+                raise ValueError("media sample budget exceeded")
+            remaining_samples -= samples
             sizes = _uints(stsz, 12) if not constant else ()
             if not constant and any(value <= 0 for value in sizes):
                 raise ValueError("empty media samples")
@@ -352,28 +356,37 @@ def _bmff(path, *, audio=False, init_only=False):
                         count = struct.unpack(">I", raw[4:8])[0]
                         if not 0 < count <= 2000000:
                             raise ValueError("invalid fragment sample count")
+                        if count > remaining_samples:
+                            raise ValueError("media sample budget exceeded")
+                        remaining_samples -= count
                         pos, length = 8, 0
                         if flags & 1:
                             cursor = base + struct.unpack(">i", raw[pos:pos + 4])[0]
                             pos += 4
                         if flags & 4:
                             pos += 4
-                        for _ in range(count):
-                            d, n = tick, default_size
-                            if flags & 0x100:
-                                d = struct.unpack(">I", raw[pos:pos + 4])[0]
-                                pos += 4
-                            if flags & 0x200:
-                                n = struct.unpack(">I", raw[pos:pos + 4])[0]
-                                pos += 4
-                            if flags & 0x400:
-                                pos += 4
-                            if flags & 0x800:
-                                pos += 4
-                            if n <= 0 or d <= 0:
+                        if not flags & 0xF00:
+                            if default_size <= 0 or tick <= 0:
                                 raise ValueError("empty or untimed fragment sample")
-                            length += n
-                            fragment_ticks[trackid] = fragment_ticks.get(trackid, 0) + d
+                            length = count * default_size
+                            fragment_ticks[trackid] = fragment_ticks.get(trackid, 0) + count * tick
+                        else:
+                            for _ in range(count):
+                                d, n = tick, default_size
+                                if flags & 0x100:
+                                    d = struct.unpack(">I", raw[pos:pos + 4])[0]
+                                    pos += 4
+                                if flags & 0x200:
+                                    n = struct.unpack(">I", raw[pos:pos + 4])[0]
+                                    pos += 4
+                                if flags & 0x400:
+                                    pos += 4
+                                if flags & 0x800:
+                                    pos += 4
+                                if n <= 0 or d <= 0:
+                                    raise ValueError("empty or untimed fragment sample")
+                                length += n
+                                fragment_ticks[trackid] = fragment_ticks.get(trackid, 0) + d
                         if pos != len(raw) or not any(a <= cursor and cursor + length <= b for a, b in mdats):
                             raise ValueError("fragment sample bytes extend outside mdat")
                         cursor += length
@@ -468,17 +481,27 @@ class MediaManager:
         with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
             proc = subprocess.Popen(command, stdout=stdout, stderr=stderr, **kwargs)
             started = time.monotonic()
+
+            def check_output_sizes():
+                for output in (stdout, stderr):
+                    try:
+                        size = os.fstat(output.fileno()).st_size
+                    except (OSError, ValueError, AttributeError):
+                        size = output.tell()  # In-memory spools used by offline callers.
+                    if size > MAX_STDIO_BYTES:
+                        raise RuntimeError("subprocess output exceeds bounded metadata limit")
+
             try:
                 while proc.poll() is None:
+                    check_output_sizes()
                     self._checkpoint()
                     self._check_space(0)
                     if time.monotonic() - started > timeout:
                         raise subprocess.TimeoutExpired(command, timeout)
                     time.sleep(0.2)
                 self._checkpoint()
+                check_output_sizes()
                 for output in (stdout, stderr):
-                    if output.tell() > MAX_STDIO_BYTES:
-                        raise RuntimeError("subprocess output exceeds bounded metadata limit")
                     output.seek(0)
                 out, err = stdout.read(MAX_STDIO_BYTES + 1), stderr.read(MAX_STDIO_BYTES + 1)
                 if max(len(out), len(err)) > MAX_STDIO_BYTES:
@@ -761,18 +784,25 @@ class MediaManager:
     def _relative(self, path):
         return Path(path).relative_to(self.data).as_posix() if path else None
 
-    def media_for(self, appid, settings):
-        appid = int(appid)
+    @staticmethod
+    def _select_video(appid, settings, assets):
+        """Return the active (path, source), requested source and trailer."""
         source = str((settings.get("game_source") or {}).get(str(appid)) or settings.get("bg_source") or "steam")
         if source not in SOURCES:
             source = "steam"
-        steam = self._asset(appid, "steam")
-        youtube = self._asset(appid, "youtube")
-        recording = self._asset(appid, "recording")
-        trailer = youtube if source == "youtube" and youtube else steam or youtube
-        chosen = recording if source == "recording" else trailer
-        if chosen is None:
-            chosen = steam or youtube or recording
+        trailer_source = "youtube" if source == "youtube" and assets.get("youtube") else "steam"
+        if not assets.get(trailer_source):
+            trailer_source = "youtube"
+        chosen_source = "recording" if source == "recording" else trailer_source
+        if not assets.get(chosen_source):
+            chosen_source = next((s for s in ("steam", "youtube", "recording") if assets.get(s)), None)
+        return assets.get(chosen_source), chosen_source, source, assets.get(trailer_source)
+
+    def media_for(self, appid, settings):
+        appid = int(appid)
+        assets = {s: self._asset(appid, s) for s in ("steam", "youtube", "recording")}
+        steam, youtube, recording = (assets[s] for s in ("steam", "youtube", "recording"))
+        chosen, _, source, trailer = self._select_video(appid, settings, assets)
         out = {
             "loop": self._relative(chosen),
             "trl": self._relative(trailer),

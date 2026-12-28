@@ -86,7 +86,7 @@ def sanitize(value, names=None):
     text = re.sub(r'(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])', '<address>', text)
     text = re.sub(r'(?i)\b[0-9a-f]{2}(?::[0-9a-f]{2}){5}\b', '<address>', text)
     text = re.sub(r'[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}', '<email>', text)
-    text = re.sub(r'(?i)\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9_]{30,}|AIza[A-Za-z0-9_-]{30,}|\d{8,10}:[A-Za-z0-9_-]{35,})\b', '<secret>', text)
+    text = re.sub(r'(?i)\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9_]{30,}|github_pat_[A-Za-z0-9_]{20,255}|AIza[A-Za-z0-9_-]{30,}|\d{8,10}:[A-Za-z0-9_-]{35,})\b', '<secret>', text)
     text = re.sub(r'(?i)(\bauthorization\s*[=:]\s*)(?:Bearer\s+)?[^\s,;]+', r'\1<secret>', text)
     text = re.sub(r'(?i)((?:token|password|secret|api[_-]?key|authorization)\s*[=:]\s*)[^\s,;]+', r'\1<secret>', text)
     for name in sorted(names, key=len, reverse=True):

@@ -83,7 +83,9 @@ class ResumeNotes:
         for attempt in range(5):
             try:
                 data = json.loads(self._path.read_text(encoding="utf-8-sig"))
-                return data if isinstance(data, dict) else {}
+                if not isinstance(data, dict):
+                    raise ValueError("Expected notes object")
+                return data
             except FileNotFoundError:
                 return {}
             except PermissionError as exc:

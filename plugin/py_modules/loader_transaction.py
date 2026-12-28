@@ -59,8 +59,9 @@ def _recover_unlocked(m):
         committed=(state.get('yt_dlp') or {}).get('sha256')==j['new'].get('sha256') and valid(m,current,j['new'])
         if committed:
             if j.get('had_old'):
-                if not valid(m,old,j['old']):raise ValueError('invalid old loader recovery')
-                os.replace(old,m.bin/'yt-dlp.previous')
+                previous=m.bin/'yt-dlp.previous'
+                if valid(m,old,j['old']):os.replace(old,previous)
+                elif not valid(m,previous,j['old']):raise ValueError('invalid old loader recovery')
                 state['yt_dlp_previous']=j['old'];put_state(m,state)
         else:
             if j.get('had_old'):

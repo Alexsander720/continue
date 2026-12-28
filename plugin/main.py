@@ -1820,6 +1820,8 @@ class Plugin:
             return {"note": "", "controls": "", "updated_at": None}
 
     async def set_resume_note(self, appid, note="", controls=None):
+        if not isinstance(note, str) or (controls is not None and not isinstance(controls, str)):
+            return {"error": "invalid_input"}
         appid = _appid(appid)
         if appid is None:
             return {"error": "invalid_appid"} if controls is not None else None
@@ -1830,11 +1832,7 @@ class Plugin:
         except Exception as e:
             decky.logger.warning("resume_notes sfw check %s: %s", appid, e)
             return {"error": "write_failed"} if controls is not None else None
-        if not isinstance(note, str):
-            note = ""
         if controls is not None:
-            if not isinstance(controls, str):
-                controls = ""
             try:
                 notes = getattr(self, "_resume_notes", None) or ResumeNotes(os.path.join(DATA, "resume_notes.json"))
                 stored = notes.set_entry(str(appid), note, controls)

@@ -16,6 +16,8 @@ MAX_TYPE_DEPTH = 32
 MAX_TYPE_CHILDREN = 16
 MAX_ARRAY_ITEMS = 1_000_000
 MAX_STRING_BYTES = 64 * 1024 * 1024
+MAX_VALUE_DEPTH = 128
+MAX_VALUE_NODES = 2_000_000
 
 _UNWRAP_RE = re.compile(r"_\d+(_[0-9A-F]{32})?$")
 _RECORD_RE = re.compile(rb"(.{4})([A-Za-z][A-Za-z0-9_]{2,63})\x00(.{4})\x00", re.S)
@@ -49,11 +51,31 @@ _ARRAY_PACK = {
 }
 
 
+class BudgetError(ValueError):
+    """The shared recursive parsing budget was exhausted."""
+
+
+class BoundsError(ValueError):
+    """A property extends beyond its enclosing payload."""
+
+
 class Reader:
-    __slots__ = ("b", "p", "ue5", "_n")
+    __slots__ = ("b", "p", "ue5", "_n", "_depth", "_remaining")
 
     def __init__(self, b: bytes, ue5: int = 0):
         self.b, self.p, self.ue5, self._n = b, 0, ue5, len(b)
+        self._depth, self._remaining = 0, MAX_VALUE_NODES
+
+    def _charge(self, nodes=1):
+        if nodes > self._remaining:
+            raise BudgetError("gvas: node budget exceeded")
+        self._remaining -= nodes
+
+    def _enter(self):
+        self._charge()
+        if self._depth >= MAX_VALUE_DEPTH:
+            raise BudgetError("gvas: nesting budget exceeded")
+        self._depth += 1
 
     def i32(self):
         p = self.p
@@ -158,14 +180,36 @@ class Reader:
 
     # -- values --
     def props(self, end: Optional[int] = None, only: Any = None) -> Dict[str, Any]:
+        limit = self._n if end is None else end
+        if not self.p <= limit <= self._n:
+            raise BoundsError("gvas: invalid property bounds")
+        self._enter()
+        enclosing = self._n
+        self._n = limit
+        try:
+            return self._props(limit, only)
+        finally:
+            self._n = enclosing
+            self._depth -= 1
+
+    def _props(self, end, only):
         out: Dict[str, Any] = {}
         only_map = only if isinstance(only, dict) else None
         while end is None or self.p < end:
-            t = self.tag()
+            try:
+                t = self.tag()
+            except BudgetError:
+                raise
+            except (ValueError, IndexError, struct.error) as exc:
+                raise BoundsError("gvas: property header exceeds enclosing bounds") from exc
+            if self.p > end:
+                raise BoundsError("gvas: property header exceeds enclosing bounds")
             if t is None:
                 break
             start = self.p
             size = t["size"]
+            if start + size > end:
+                raise BoundsError("gvas: property payload exceeds enclosing bounds")
             sub_only = None
             if only is not None:
                 name = t["name"]
@@ -182,8 +226,12 @@ class Reader:
                         continue
             try:
                 v = self.value(t["tree"], size, t, False, sub_only)
+            except (BudgetError, BoundsError):
+                raise
             except Exception:
                 v = None
+            if self.p > start + size:
+                raise BoundsError("gvas: property cursor overrun")
             self.p = start + size
             idx = t.get("index")
             key = f"{t['name']}[{idx}]" if idx else t["name"]
@@ -195,7 +243,24 @@ class Reader:
             return tree[1][0]
         return ""
 
-    def value(self, tree, size: int, t: Optional[dict] = None, in_container: bool = False, only: Any = None):
+    def value(self, tree, size: Optional[int], t: Optional[dict] = None, in_container: bool = False, only: Any = None):
+        # None means an unknown-length container element; zero is an empty tagged payload.
+        limit = self._n if size is None else self.p + size
+        if not self.p <= limit <= self._n:
+            raise BoundsError("gvas: value exceeds enclosing bounds")
+        self._enter()
+        enclosing = self._n
+        self._n = limit
+        try:
+            return self._value(tree, size, t, in_container, only)
+        finally:
+            overrun = self.p > limit
+            self._n = enclosing
+            self._depth -= 1
+            if overrun:
+                raise BoundsError("gvas: value cursor overrun")
+
+    def _value(self, tree, size, t, in_container, only):
         ty = tree[0]
         if ty == "BoolProperty":
             return bool(t.get("bool")) if (t and not in_container) else bool(self.u8())
@@ -268,7 +333,7 @@ class Reader:
                 v = unpack_fn(self.b, p)
                 self.p = p + nsz
                 return v[0] if len(v) == 1 else list(v)
-            return self.props(self.p + size if (size and not in_container) else None, only=only)
+            return self.props(None if size is None else self.p + size, only=only)
         if ty in ("ArrayProperty", "SetProperty"):
             if ty == "SetProperty":
                 self.i32()
@@ -290,12 +355,14 @@ class Reader:
                     if p + n > self._n:
                         raise ValueError(f"gvas: ByteProperty[{n}] cut short at {p}")
                     self.p = p + n
+                    self._charge(n)
                     return list(self.b[p:p + n])
             elif ity == "BoolProperty":
                 p = self.p
                 if p + n > self._n:
                     raise ValueError(f"gvas: BoolProperty[{n}] cut short at {p}")
                 self.p = p + n
+                self._charge(n)
                 return [bool(x) for x in self.b[p:p + n]]
             elif ity in _ARRAY_PACK:
                 code, item_sz = _ARRAY_PACK[ity]
@@ -304,8 +371,9 @@ class Reader:
                 if p + need > self._n:
                     raise ValueError(f"gvas: {ity}[{n}] cut short at {p}")
                 self.p = p + need
+                self._charge(n)
                 return list(struct.unpack_from(f"<{n}{code}", self.b, p))
-            return [self.value(inner, 0, None, True) for _ in range(n)]
+            return [self.value(inner, None, None, True) for _ in range(n)]
         if ty == "MapProperty":
             self.i32()  # removed ones
             n = self.i32()
@@ -313,7 +381,7 @@ class Reader:
                 raise ValueError(f"gvas: invalid number of pairs {n}")
             kt = tree[1] if len(tree) > 1 else ["?"]
             vt = tree[2] if len(tree) > 2 else ["?"]
-            return [[self.value(kt, 0, None, True), self.value(vt, 0, None, True)] for _ in range(n)]
+            return [[self.value(kt, None, None, True), self.value(vt, None, None, True)] for _ in range(n)]
         raise ValueError(ty)
 
     def text(self):
@@ -394,6 +462,8 @@ def records(b: bytes) -> Dict[str, Any]:
         r.p = m.end()
         try:
             props = r.props(m.end() + size)
+        except BudgetError:
+            raise
         except Exception:
             continue
         if props:

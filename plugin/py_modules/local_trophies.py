@@ -816,6 +816,20 @@ def load_ra_credentials(data_dir: Path | str) -> tuple[str, str]:
         return user, key
 
 
+def _invalidate_ra_cache(root: Path) -> None:
+    """Discard progress on an identity change; never use credentials in cache names."""
+    cache_dir = root / "ra_cache"
+    if _is_unsafe_path(cache_dir, root) or not cache_dir.is_dir():
+        return
+    with _RA_LOCK:
+        for path in cache_dir.glob("*.json"):
+            if not _is_unsafe_path(path, root):
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError:
+                    pass  # Username-bound envelopes also reject leftover entries.
+
+
 def save_ra_credentials(data_dir: Path | str, username: str, api_key: str) -> dict[str, Any]:
     root = Path(data_dir)
     if _is_unsafe_path(root):
@@ -828,6 +842,7 @@ def save_ra_credentials(data_dir: Path | str, username: str, api_key: str) -> di
     k = str(api_key or "").strip()
     if not u and not k:
         with _RA_CRED_LOCK:
+            _invalidate_ra_cache(root)
             try:
                 dest.unlink(missing_ok=True)
             except OSError:
@@ -839,6 +854,7 @@ def save_ra_credentials(data_dir: Path | str, username: str, api_key: str) -> di
         raise ValueError("Invalid RetroAchievements API key")
     payload = json.dumps({"username": u, "api_key": k}, sort_keys=True).encode("utf-8")
     with _RA_CRED_LOCK:
+        previous_user, _ = load_ra_credentials(root)
         fd, tmp_name = tempfile.mkstemp(prefix=".ra_secret.", suffix=".tmp", dir=str(root))
         tmp = Path(tmp_name)
         try:
@@ -850,6 +866,8 @@ def save_ra_credentials(data_dir: Path | str, username: str, api_key: str) -> di
                 except OSError:
                     pass
             _replace_with_retry(str(tmp), str(dest))
+            if previous_user.casefold() != u.casefold():
+                _invalidate_ra_cache(root)
         except Exception:
             try:
                 tmp.unlink(missing_ok=True)
@@ -908,24 +926,26 @@ def read_retroachievements(
     if not isinstance(ra_game_id, int) or isinstance(ra_game_id, bool) or ra_game_id <= 0:
         return None
     root = Path(data_dir)
+    user, key = load_ra_credentials(root)
+    if not user or not key:
+        return None
+    cache_user = user.casefold()
     cache_path = _ra_cache_path(root, ra_game_id)
     cached_doc = None
     cache_fresh = False
     if not _is_unsafe_path(cache_path, root) and cache_path.is_file():
         try:
             age = time.time() - cache_path.stat().st_mtime
-            cached_doc = json.loads(bounded_read_bytes(cache_path, max_bytes=_MAX_RA_RESPONSE_BYTES).decode("utf-8"))
-            cache_fresh = age < _RA_CACHE_TTL_SEC
+            envelope = json.loads(bounded_read_bytes(cache_path, max_bytes=_MAX_RA_RESPONSE_BYTES).decode("utf-8"))
+            if isinstance(envelope, dict) and envelope.get("username") == cache_user:
+                cached_doc = envelope.get("payload")
+                cache_fresh = age < _RA_CACHE_TTL_SEC
         except (OSError, ValueError, UnicodeDecodeError):
             cached_doc = None
 
     if cache_fresh and cached_doc is not None:
         return _parse_ra_payload(cached_doc, include_items=include_items)
     if not enabled:
-        return _parse_ra_payload(cached_doc, include_items=include_items) if cached_doc is not None else None
-
-    user, key = load_ra_credentials(root)
-    if not user or not key:
         return _parse_ra_payload(cached_doc, include_items=include_items) if cached_doc is not None else None
 
     now = time.time()
@@ -957,6 +977,9 @@ def read_retroachievements(
         doc = json.loads(bytes(raw).decode("utf-8"))
         parsed = _parse_ra_payload(doc, include_items=include_items)
         if parsed is not None:
+            # An in-flight request must not publish a previous user's progress.
+            if load_ra_credentials(root)[0].casefold() != cache_user:
+                return None
             try:
                 cache_path.parent.mkdir(parents=True, exist_ok=True)
                 if not _is_unsafe_path(cache_path, root):
@@ -964,9 +987,13 @@ def read_retroachievements(
                     tmp = Path(tmp_name)
                     try:
                         with os.fdopen(fd, "wb") as fh:
-                            fh.write(json.dumps(doc, ensure_ascii=False).encode("utf-8"))
-                        with _RA_LOCK:
-                            _replace_with_retry(str(tmp), str(cache_path))
+                            fh.write(json.dumps({"username": cache_user, "payload": doc}, ensure_ascii=False).encode("utf-8"))
+                        with _RA_CRED_LOCK, _RA_LOCK:
+                            if load_ra_credentials(root)[0].casefold() == cache_user:
+                                _replace_with_retry(str(tmp), str(cache_path))
+                            else:
+                                tmp.unlink(missing_ok=True)
+                                return None
                     except Exception:
                         tmp.unlink(missing_ok=True)
             except OSError:

@@ -124,7 +124,9 @@ def get_game_media_status(
     steam_asset = media_manager._asset(appid_int, "steam")
     yt_asset = media_manager._asset(appid_int, "youtube")
     rec_asset = media_manager._asset(appid_int, "recording")
-    active_video = steam_asset or yt_asset or rec_asset
+    active_video, video_source, _, _ = _sm.MediaManager._select_video(appid_int, settings, {
+        "steam": steam_asset, "youtube": yt_asset, "recording": rec_asset,
+    })
     actual_height = None
     if active_video:
         try:
@@ -133,14 +135,6 @@ def get_game_media_status(
                 actual_height = height
         except (OSError,ValueError,RuntimeError,TypeError):
             pass
-
-    video_source = None
-    if steam_asset:
-        video_source = "steam"
-    elif yt_asset:
-        video_source = "youtube"
-    elif rec_asset:
-        video_source = "recording"
 
     attempts = (media_manager._state().get("attempts") or {}).get(f"{appid_int}:{video_source or 'steam'}") or {}
 

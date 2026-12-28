@@ -697,7 +697,7 @@ def _read_sqlite_fields(content, paths, source_path=None):
                 if not (re.fullmatch(r'[A-Za-z0-9_]+', tbl) and re.fullmatch(r'[A-Za-z0-9_]+', col)):
                     continue
                 try:
-                    row = cur.execute(f'SELECT "{col}" FROM "{tbl}" LIMIT 1').fetchone()
+                    row = cur.execute(f'SELECT "{tbl}"."{col}" FROM "{tbl}" LIMIT 1').fetchone()
                 except sqlite3.Error:
                     continue
                 if row and row[0] is not None and not isinstance(row[0], bytes):

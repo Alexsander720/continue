@@ -56,6 +56,31 @@ def backend(tmp_path, monkeypatch):
     return main, plugin, tmp_path
 
 
+@pytest.mark.parametrize('note,controls', [({}, None), (None, None), (7, ''), ('keep', []), ('', False)])
+def test_invalid_resume_note_rpc_preserves_existing_entry(backend, note, controls):
+    main, plugin, root = backend
+    plugin._resume_notes = main.ResumeNotes(str(root / 'resume_notes.json'))
+    plugin._resume_notes.set_entry('400', 'keep note', 'keep controls')
+    path = root / 'resume_notes.json'
+    before = path.read_bytes()
+    assert asyncio.run(plugin.set_resume_note(400, note, controls)) == {'error': 'invalid_input'}
+    assert path.read_bytes() == before
+
+
+def test_explicit_empty_resume_note_rpc_still_clears(backend):
+    main, plugin, root = backend
+    async def settings():
+        return {}
+    plugin.get_settings = settings
+    plugin._resume_notes = main.ResumeNotes(str(root / 'resume_notes.json'))
+    plugin._resume_notes.set('400', 'keep note')
+    assert asyncio.run(plugin.set_resume_note(400, '')) is None
+    assert plugin._resume_notes.get('400') is None
+    plugin._resume_notes.set_entry('400', 'keep note', 'keep controls')
+    assert asyncio.run(plugin.set_resume_note(400, '', ''))['note'] == ''
+    assert plugin._resume_notes.get_entry('400')['controls'] == ''
+
+
 def deck_release(backend, monkeypatch, *, tag='v0.3.1', flags=None, checksum=None, missing=False):
     _, plugin, _ = backend
     assets = []
