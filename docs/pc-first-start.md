@@ -2,7 +2,9 @@
 
 **English** · [Українська](pc-first-start.uk.md) · [Русский](pc-first-start.ru.md)
 
-Open a game page to see your card. No extra account is needed. Smooth start of a game, automatic music, community readers and profile sync are off by default. Turn on just the features you want.
+Open a game page to see your card. No extra account is needed. Smooth start of a game (Windows only), automatic music and community readers stay off until you turn them on.
+
+[Profile sync](profile-sync.md) transfers your card settings only when you choose to share them. Use a file or a temporary Wi-Fi connection.
 
 ## How to open them
 

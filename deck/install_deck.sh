@@ -56,6 +56,7 @@ export CONTINUE_DECK_ACTION="$action"
 export CONTINUE_DECK_ZIP="$local_zip"
 export CONTINUE_DECK_SHA256="$expected_sha256"
 export CONTINUE_DECK_VERSION="$req_version"
+export CONTINUE_DECK_SCRIPT="$0"
 export CONTINUE_DECK_PLUGINS_DIR="$plugins_dir"
 export CONTINUE_DECK_HOME="$home"
 export CONTINUE_DECK_DRY_RUN="$dry_run"
@@ -65,6 +66,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import stat
 import sys
@@ -542,11 +544,16 @@ def main() -> int:
     print("User notes, layouts, and game saves were not modified.")
     print("Next steps")
     print("1. Once Decky reloads, open any game page in Steam. Cards work without an extra account.")
-    print("2. Press … for Quick Access, then open Decky > Continue.")
-    print("3. Automatic music, Community readers and Profile sync are off by default.")
-    print("   Enable each one separately. Smooth start of a game is optional on Windows only.")
-    print("Check status with bash deck/install_deck.sh status")
-    print("Remove Continue? with bash deck/install_deck.sh uninstall")
+    print("2. Press ... for Quick Access, then open Decky > Continue.")
+    print("3. Automatic music and Community readers stay off until you enable them.")
+    print("   Smooth start of a game is optional on Windows only.")
+    print("   Profile sync runs only when you choose a file or a temporary Wi-Fi transfer.")
+    script = os.environ.get("CONTINUE_DECK_SCRIPT") or "install_deck.sh"
+    directory = os.environ["CONTINUE_DECK_PLUGINS_DIR"]
+    default = Path(os.environ.get("CONTINUE_DECK_HOME") or Path.home()) / "homebrew" / "plugins"
+    options = [] if Path(directory) == default else ["--plugins-dir", directory]
+    print("Check status with " + shlex.join(["bash", script, "status", *options]))
+    print("Remove Continue? with " + shlex.join(["bash", script, "uninstall", *options]))
     return 0
 
 

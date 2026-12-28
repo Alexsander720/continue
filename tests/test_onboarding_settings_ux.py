@@ -1,9 +1,13 @@
 """Exercise the settings component without a Steam client or an installer run."""
 import ast
+import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
+import sys
+from textwrap import dedent
 
 import pytest
 
@@ -75,7 +79,12 @@ async function mount({page=0,desktop=false,settings={},key=false,achievements=tr
     otherTabMaster:()=>tabs, sceneOptions:()=>[], cardDetailChoices:()=>[],
     ScenePacks:noop, UpdateRow:noop, TekkenWavuSettings:noop, call:async k=>data[k],
     h:(type,props,...children)=>({type,props:props||{},children}),
-    useRef:current=>({current}), useEffect:fn=>{if(first) fn();},
+    useRef:current=>{
+      const i=index++;
+      if(first) state[i]={current};
+      return state[i];
+    },
+    useEffect:fn=>{if(first) fn();},
     useState:init=>{
       const i=index++;
       if(first) state[i]=init;
@@ -104,6 +113,7 @@ const nav=(tree,key)=>nodes(byClass(tree,'cps-nav')[0]).find(x=>x.props.key===ke
 const go=(render,key)=>{nav(render(),key).props.onClick(); return render();};
 const row=(tree,label)=>rows(tree).find(r=>r.children[0].children[0]===label);
 const headings=tree=>nodes(content(tree)).filter(n=>n.type==='h3').map(text);
+const preview=tree=>nodes(tree).find(n=>n.props.onClick && text(n)===w.launch_curtain_test);
 """
 
 
@@ -150,16 +160,19 @@ for (const desktop of [false,true]) {
   assert.equal(!!row(tree,w.home_video),!desktop);
   assert(text(tree).includes('3 MB'));
   assert(nodes(tree).some(n=>n.type===ctx.ScenePacks));
-  const test=()=>nodes(render()).find(n=>n.props.onClick && text(n)===w.launch_curtain_test);
-  for (const ok of [true,false]) {
-    ctx._pcTestLaunchCurtain=async fromDesktop=>{assert.equal(fromDesktop,desktop);return {ok};};
-    const pending=test().props.onClick();
+  for (const [response,success] of [
+    [{ok:true,started:true},true], [{ok:true,started:false},false],
+    [{ok:true},false], [{ok:true,started:1},false], [{ok:false,started:true},false]
+  ]) {
+    ctx._pcTestLaunchCurtain=async fromDesktop=>{assert.equal(fromDesktop,desktop);return response;};
+    const pending=preview(render()).props.onClick();
     assert(!text(render()).includes(w.launch_curtain_tested));
-    await pending;
-    const message=ok?w.launch_curtain_tested:w.error;
+    assert.equal(await pending,success);
+    assert.equal(text(content(render())).includes(w.launch_curtain_tested),success);
+    const message=success?w.launch_curtain_tested:w.error;
     const notice=nodes(content(render())).find(n=>text(n)===message);
-    assert.equal(notice.props.className,ok?'cps-status':'cps-status error');
-    assert.equal(notice.props.role,ok?'status':'alert');
+    assert.equal(notice.props.className,success?'cps-status':'cps-status error');
+    assert.equal(notice.props.role,success?'status':'alert');
   }
   assert(!text(go(render,'start')).includes(w.error));
 }
@@ -168,6 +181,48 @@ const tree=go(render,'backgrounds');
 assert.deepEqual(headings(tree),[w.live,w.desktop_window,w.launch_curtain,w.storage_heading]);
 assert(!text(tree).includes(w.launch_curtain_test));
 assert(!text(tree).includes(w.request));
+""")
+
+
+def test_preview_blocks_reentry_before_render_and_releases_after_failure():
+    ui(r"""
+const render=await mount({settings:{launch_curtain:true}});
+const click=preview(go(render,'backgrounds')).props.onClick;
+let calls=0, reject;
+const deferred=new Promise((_,fail)=>{reject=fail;});
+ctx._pcTestLaunchCurtain=()=>{calls++;return deferred;};
+const first=click(), second=click();
+assert.equal(calls,1);
+assert(preview(render()).props.disabled);
+reject(new Error('preview failed'));
+assert.deepEqual(await Promise.all([first,second]),[false,false]);
+assert(text(content(render())).includes(w.error));
+assert(!preview(render()).props.disabled);
+ctx._pcTestLaunchCurtain=async()=>({ok:true,started:true});
+assert(await preview(render()).props.onClick());
+assert(!text(content(render())).includes(w.error));
+""")
+
+
+def test_section_change_discards_late_action_and_refresh_notices():
+    ui(r"""
+for (const outcome of ['error','success','refresh error']) {
+  const render=await mount({settings:{launch_curtain:true}});
+  const tree=go(render,'backgrounds');
+  let finish;
+  ctx._pcTestLaunchCurtain=()=>new Promise(resolve=>{finish=resolve;});
+  if(outcome==='refresh error') ctx.call=async()=>{throw new Error('offline');};
+  const pending=preview(tree).props.onClick();
+  // Navigation was already dispatched before React could disable the buttons.
+  nav(tree,'start').props.onClick();
+  assert(nav(render(),'start').props.current);
+  finish({ok:outcome!=='error',started:true});
+  await pending;
+  const current=content(render());
+  assert(!text(current).includes(w.error),outcome);
+  assert(!text(current).includes(w.launch_curtain_tested),outcome);
+  assert.equal(byClass(current,'cps-status busy').length,0);
+}
 """)
 
 
@@ -223,9 +278,55 @@ def test_next_steps(script):
     assert re.findall(r"""['"](\d)\. """, summary) == ["1", "2", "3"]
     for feature in ("Smooth start of a game", "Automatic music", "Community readers", "Profile sync"):
         assert feature in summary
-    for action in ("status", "uninstall"):
-        command = f"{action}.ps1" if script.endswith(".ps1") else f"bash {script} {action}"
-        assert command in summary
+    assert re.search(r"Profile sync .*only when .*file .*temporary Wi-Fi", summary)
+    if script.endswith(".ps1"):
+        assert "status.ps1" in summary and "uninstall.ps1" in summary
+
+
+def run_summary(script, **env):
+    """Execute only the post-install summary, without touching files or services."""
+    source = (ROOT / script).read_text(encoding="utf-8")
+    deck = script.startswith("deck/")
+    start = source.index('    print(f"Installed Continue?' if deck else "    print('Installed and healthy.")
+    end = source.index("    return 0" if deck else "\nfinally:", start)
+    setup = dedent("""\
+        import os, shlex
+        from pathlib import Path
+        root = Path('continue-bp')
+        installed_ver = '1.0.0'
+        target = Path('plugins/Continue')
+    """)
+    result = subprocess.run(
+        [sys.executable, "-c", setup + dedent(source[start:end])], capture_output=True, timeout=10,
+        env={**os.environ, **env, "LC_ALL": "C", "PYTHONIOENCODING": "ascii:strict"},
+    )
+    assert result.returncode == 0, result.stderr.decode("ascii", "replace")
+    return result.stdout.decode("ascii")
+
+
+def test_linux_summary_ascii_stdout():
+    output = run_summary("pc/install_linux.sh")
+    assert "use ... on a game page" in output
+    assert "bash pc/install_linux.sh status" in output
+    assert "bash pc/install_linux.sh uninstall" in output
+
+
+@pytest.mark.parametrize("invoked,custom", [
+    ("", None),
+    ("install_deck.sh", None),
+    ("deck/install_deck.sh", None),
+    ("Downloads/O'Brien $test/setup script.sh", "/tmp/O'Brien $test/plugins & more"),
+])
+def test_deck_summary_ascii_stdout_and_commands(invoked, custom):
+    script = "deck/install_deck.sh"
+    assert 'export CONTINUE_DECK_SCRIPT="$0"' in (ROOT / script).read_text(encoding="utf-8")
+    home = "/home/deck"
+    output = run_summary(script, CONTINUE_DECK_SCRIPT=invoked, CONTINUE_DECK_HOME=home,
+                         CONTINUE_DECK_PLUGINS_DIR=custom or home + "/homebrew/plugins")
+    assert "Press ... for Quick Access" in output
+    hints = [shlex.split(line.split(" with ", 1)[1]) for line in output.splitlines() if " with bash " in line]
+    options = ["--plugins-dir", custom] if custom else []
+    assert hints == [["bash", invoked or "install_deck.sh", action, *options] for action in ("status", "uninstall")]
 
 
 @pytest.mark.parametrize("script", ["pc/install_linux.sh", "deck/install_deck.sh"])

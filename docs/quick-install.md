@@ -2,7 +2,9 @@
 
 **English** · [Українська](quick-install.uk.md) · [Русский](quick-install.ru.md)
 
-Cards work right away without an extra account. Automatic music, community readers, profile sync and Smooth start of a game (Windows only) are off by default. Choose each feature separately in [PC settings](pc-first-start.md) or on Deck under **… → Decky → Continue**.
+Cards work right away without an extra account. Automatic music, community readers and Smooth start of a game (Windows only) stay off until you turn them on. Choose each feature separately in [PC settings](pc-first-start.md) or on Deck under **… → Decky → Continue**.
+
+[Profile sync](profile-sync.md) transfers your card settings only when you choose to share them. Use a file or a temporary Wi-Fi connection.
 
 ### Steam Deck (4 steps)
 

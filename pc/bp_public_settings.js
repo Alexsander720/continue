@@ -424,32 +424,39 @@ function PcSettings({closeModal, initialSection='start', page=0, desktop: hostDe
   const [s,setS]=useState(null),[prefs,setPrefs]=useState(null),[status,setStatus]=useState(null),[themes,setThemes]=useState([]),[keyState,setKeyState]=useState(null);
   const [notice,setNotice]=useState(null),[busy,setBusy]=useState(false),[consent,setConsent]=useState(null),[movie,setMovie]=useState(startupMovieOn());
   const [report,setReport]=useState(null),[reportSaved,setReportSaved]=useState('');
-  const mounted=useRef(true);
-  const refresh=async()=>{
+  const mounted=useRef(true),busyRef=useRef(false),noticeEpochRef=useRef(0);
+  const clearNotice=()=>{noticeEpochRef.current++;setNotice(null);};
+  const showNotice=(epoch,kind,text)=>{
+    if(mounted.current&&epoch===noticeEpochRef.current)setNotice({kind,text});
+  };
+  const refresh=async(epoch=noticeEpochRef.current)=>{
     const jobs=[call('get_settings'),call('get_card_preferences',appid || null),call('get_pc_media_status',appid || null),call('themes_list'),call('sgdb_status')];
     const results=await Promise.allSettled(jobs); if(!mounted.current)return;
     const setters=[setS,setPrefs,setStatus,setThemes,setKeyState];
-    results.forEach((r,i)=>{if(r.status==='fulfilled')setters[i](r.value);else setNotice({kind:'error',text:psText('error')});});
+    results.forEach((r,i)=>{if(r.status==='fulfilled')setters[i](r.value);else showNotice(epoch,'error',psText('error'));});
   };
   useEffect(()=>{mounted.current=true;refresh();return()=>{mounted.current=false;};},[appid,LANGUAGE]);
   useEffect(()=>{if(!['music','backgrounds'].includes(section))return;const timer=setInterval(()=>call('get_pc_media_status',appid||null).then(r=>mounted.current&&setStatus(r)).catch(()=>{}),3000);return()=>clearInterval(timer);},[section,appid]);
-  const openSection=k=>{setSection(k);setConsent(null);setReport(null);setNotice(null);};
+  const openSection=k=>{setSection(k);setConsent(null);setReport(null);clearNotice();};
   const run=async(fn)=>{
-    if(busy)return false;
+    if(busyRef.current)return false;
+    busyRef.current=true;
     setBusy(true);
-    setNotice(null);
+    clearNotice();
+    const epoch=noticeEpochRef.current;
     try {
-      const r=await fn();
+      const r=await fn(epoch);
       if(r?.status==='usable_old')throw new Error(psText('loader_old'));
       if(r?.ok===false)throw new Error(r.deferred?psText('paused'):psText('error'));
-      await refresh();
+      await refresh(epoch);
       return true;
     } catch(e) {
       log('settings action',e);
       const text=Object.values(PC_SETTINGS_TEXT[LANGUAGE]||PC_SETTINGS_TEXT.en).includes(e?.message)?e.message:psText('error');
-      if(mounted.current)setNotice({kind:'error',text});
+      showNotice(epoch,'error',text);
       return false;
     } finally {
+      busyRef.current=false;
       if(mounted.current)setBusy(false);
     }
   };
@@ -486,7 +493,7 @@ function PcSettings({closeModal, initialSection='start', page=0, desktop: hostDe
   }),{primary:true}),B(psText('cancel'),()=>setConsent(null))));
   else if(!s)content=section==='card'&&appid?h(CardSettingsStatus,{
     state:sfwSuppressed(appid,null,pluginSettings)?'sfw':notice?'unavailable':'loading',
-    retry:()=>{setNotice(null);refresh();}}):note(t('pc_loading'));
+    retry:()=>{clearNotice();refresh();}}):note(t('pc_loading'));
   else if(report)content=h(React.Fragment,null,h('h2',null,t('report_title')),note(t('report_privacy')),h(ReviewText,{text:report.preview}),
     h(DFL.Focusable,{className:'cps-choices','flow-children':'row'},B(t('report_save'),saveReport,{primary:true}),B(psText('cancel'),()=>setReport(null))));
   else if(section==='start')content=h(React.Fragment,null,h('h2',null,psText('intro')),note(psText('intro_detail')),
@@ -531,9 +538,10 @@ function PcSettings({closeModal, initialSection='start', page=0, desktop: hostDe
 
       h('h3',null,psText('launch_curtain')),
       toggle(psText('launch_curtain'),s.launch_curtain===true,v=>update('launch_curtain',v),psText('launch_curtain_detail')),
-      s.launch_curtain===true?h('div',{className:'cps-choices'},B(psText('launch_curtain_test'),()=>run(async()=>{
+      s.launch_curtain===true?h('div',{className:'cps-choices'},B(psText('launch_curtain_test'),()=>run(async epoch=>{
         const r=await _pcTestLaunchCurtain(desktop);
-        if(r?.ok&&mounted.current)setNotice({kind:'info',text:psText('launch_curtain_tested')});
+        if(!r?.ok||r.started!==true)throw new Error(psText('error'));
+        showNotice(epoch,'info',psText('launch_curtain_tested'));
         return r;
       }))):null,
 
