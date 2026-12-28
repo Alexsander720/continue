@@ -38,6 +38,12 @@ def static_errors(path: Path) -> list[str]:
     display_fields = {"place", "chapter", "objective", "value"}
     bindings = {target.id: node.value for node in ast.walk(tree) if isinstance(node, ast.Assign)
                 for target in node.targets if isinstance(target, ast.Name)}
+    # Source identifiers are proof metadata, even when a source key is "place".
+    source_maps = {id(value) for node in ast.walk(tree) if isinstance(node, ast.Dict)
+                   for key, value in zip(node.keys, node.values)
+                   if isinstance(key, ast.Constant) and key.value == "fact_sources"}
+    if "fact_sources" in bindings:
+        source_maps.add(id(bindings["fact_sources"]))
     def display_literal(expression, visited=frozenset()):
         if isinstance(expression, ast.Constant):
             return isinstance(expression.value, str) and bool(WORDS.search(expression.value))
@@ -48,7 +54,7 @@ def static_errors(path: Path) -> list[str]:
         return False  # lookup keys / input paths are not displayed text
     for node in ast.walk(tree):
         pairs = []
-        if isinstance(node, ast.Dict):
+        if isinstance(node, ast.Dict) and id(node) not in source_maps:
             pairs = zip(node.keys, node.values)
         elif isinstance(node, ast.Assign):
             pairs = [(target.slice, node.value) for target in node.targets if isinstance(target, ast.Subscript)]
@@ -277,6 +283,12 @@ def check_game(root: Path, slug: str, timeout: float, *, allow_missing_stages: b
             for key in ("place", "chapter", "objective"):
                 if card.get(key) and key in card["unproven"]:
                     errors.append(f"{slug}: {index} gives {key} and calls it unproven, so the card would hide it")
+                if card.get(key):
+                    source = key if key in card["proven"] else card["fact_sources"].get(key)
+                    if not isinstance(source, str) or source not in card["proven"] or source in card["unproven"]:
+                        errors.append(f"{slug}: {index} visible {key} source is not proven")
+                    elif source != key and card.get(source, card["progress"].get(source)) is None:
+                        errors.append(f"{slug}: {index} visible {key} source {source} is absent")
             for fact in card["facts"]:
                 if not isinstance(fact, dict) or not isinstance(fact.get("id"), str):
                     errors.append(f"{slug}: {index} fact needs stable id")

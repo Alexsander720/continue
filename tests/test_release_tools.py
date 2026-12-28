@@ -178,9 +178,9 @@ from pathlib import Path
 def read(path):
     save = json.loads(Path(path).read_text())
     tables = json.loads((Path(__file__).resolve().parents[2] / "data/demo.en.json").read_text())
-    return {"place": tables["place"], "chapter": None, "objective": None,
+    return {"place": tables["place"] + str(save["count"]), "chapter": None, "objective": None,
             "progress": {"count": save["count"]}, "facts": [{"id": "count", "icon": "gem", "value": str(save["count"])}],
-            "proven": ["count"], "unproven": [], "fact_sources": {"count": "count"}}
+            "proven": ["count"], "unproven": [], "fact_sources": {"count": "count", "place": "count"}}
 '''
         (folder / "reader.py").write_text(source, encoding="utf-8")
         stages = []
@@ -272,7 +272,7 @@ def read(path):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             folder = self.make_game(root)
-            source = (folder / "reader.py").read_text().replace('"fact_sources": {"count": "count"}', '"fact_sources": {"count": "unknown"}')
+            source = (folder / "reader.py").read_text().replace('"count": "count"', '"count": "unknown"')
             (folder / "reader.py").write_text(source)
             result = self.run_gate(root)
             self.assertEqual(result.returncode, 1)
@@ -285,9 +285,9 @@ def read(path):
     save = json.loads(Path(path).read_text())
     tables = json.loads((Path(__file__).resolve().parents[2] / "data/demo.en.json").read_text())
     counter = {"key": "count", "name": tables["place"], "done": save["count"], "total": 9, "value": f"{save['count']}/9"}
-    return {"place": tables["place"], "chapter": None, "objective": None, "progress": {"count": save["count"], "same": 1},
+    return {"place": tables["place"] + str(save["count"]), "chapter": None, "objective": None, "progress": {"count": save["count"], "same": 1},
             "facts": [{"id": "found", "groups": [{"kind": "fav", "label": tables["place"], "people": [counter]}]}],
-            "proven": ["count"], "unproven": ["same"], "fact_sources": {"count": "count"}}
+            "proven": ["count"], "unproven": ["same"], "fact_sources": {"count": "count", "place": "count"}}
 """
         extra = ', "people": [counter, {"key": "same", "name": tables["place"], "value": "1"}]'
         for change, phrase in ((None, "PASSED"),
@@ -302,6 +302,63 @@ def read(path):
                 result = self.run_gate(root)
                 self.assertEqual(result.returncode, 0 if change is None else 1, result.stdout + result.stderr)
                 self.assertIn(phrase, result.stdout)
+
+    def test_gate_requires_proof_for_every_visible_heading(self):
+        for heading in ("place", "chapter", "objective"):
+            for mapping, proven, expect_ok in ((None, ["count"], False),
+                                                ("count", ["count"], True),
+                                                (None, ["count", heading], True),
+                                                ("unused", ["count", heading], True),
+                                                ("unknown", ["count"], False),
+                                                ([], ["count"], False)):
+                with self.subTest(heading=heading, mapping=mapping, proven=proven), tempfile.TemporaryDirectory() as temporary:
+                    root = Path(temporary)
+                    folder = self.make_game(root)
+                    source = (folder / "reader.py").read_text()
+                    source = source.replace('"place": tables["place"] + str(save["count"]), "chapter": None, "objective": None',
+                                            ', '.join(f'"{key}": ' + ('tables["place"] + str(save["count"])' if key == heading else 'None')
+                                                      for key in ("place", "chapter", "objective")))
+                    sources = {"count": "count", **({heading: mapping} if mapping is not None else {})}
+                    source = source.replace('"fact_sources": {"count": "count", "place": "count"}', '"fact_sources": ' + repr(sources))
+                    source = source.replace('"proven": ["count"]', '"proven": ' + repr(proven))
+                    (folder / "reader.py").write_text(source)
+                    result = self.run_gate(root)
+                    self.assertEqual(result.returncode, 0 if expect_ok else 1, result.stdout + result.stderr)
+                    if not expect_ok:
+                        self.assertIn(f"visible {heading} source is not proven", result.stdout)
+
+    def test_gate_heading_sources_must_exist_and_change_or_have_code_proof(self):
+        for mode, expected in (("constant", "never changes"), ("absent", "absent"),
+                               ("code_absent", "absent"), ("code", "PASSED"), ("unproven", "not proven")):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                folder = self.make_game(root)
+                source = (folder / "reader.py").read_text()
+                source = source.replace('"place": "count"', '"place": "scene"')
+                source = source.replace('"proven": ["count"]', '"proven": ["count", "scene"]')
+                if mode not in ("absent", "code_absent"):
+                    source = source.replace('"progress": {"count": save["count"]}', '"progress": {"count": save["count"], "scene": 1}')
+                if mode == "unproven":
+                    source = source.replace('"unproven": []', '"unproven": ["scene"]')
+                (folder / "reader.py").write_text(source)
+                if mode in ("code", "code_absent"):
+                    config = json.loads((folder / "stages.json").read_text())
+                    config["proven_by_code"] = {"scene": "Synthetic journal uses this scene identifier"}
+                    (folder / "stages.json").write_text(json.dumps(config))
+                result = self.run_gate(root)
+                self.assertEqual(result.returncode, 0 if mode == "code" else 1, result.stdout + result.stderr)
+                self.assertIn(expected, result.stdout)
+
+    def test_gate_rejects_omitted_proof_for_constant_visible_place(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            folder = self.make_game(root)
+            source = (folder / "reader.py").read_text().replace(' + str(save["count"])', '')
+            source = source.replace(', "place": "count"', '')
+            (folder / "reader.py").write_text(source)
+            result = self.run_gate(root)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("visible place source is not proven", result.stdout)
 
     def test_gate_contains_reader_timeout(self):
         with tempfile.TemporaryDirectory() as temporary:

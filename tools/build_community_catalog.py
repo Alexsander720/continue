@@ -34,7 +34,7 @@ def collect(folder: Path) -> dict:
                 raise ValueError("the file name must be <appid>.json")
             if int(path.stem) in deck_saves.READERS:
                 raise ValueError("this game already has a built-in reader")
-            spec = json.loads(path.read_text(encoding="utf-8"))
+            spec = json.loads(path.read_text(encoding="utf-8-sig"))
             community_readers.check_shared(spec)
             title = normalize_title(spec["name"])   # a non-Steam copy is found by it
             if not title or titles.setdefault(title, path.name) != path.name:

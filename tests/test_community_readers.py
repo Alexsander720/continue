@@ -487,6 +487,145 @@ def test_validator_schema_preview_null_and_partial_results(tmp_path):
     assert proc.returncode != 0 and result['schema_ok'] is False
 
 
+def _load_contributor_tool(name):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('_fix37_' + name, ROOT / 'tools' / (name + '.py'))
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    return tool
+
+
+@pytest.mark.parametrize('root', [[], {}, 1, None])
+def test_validator_invalid_root_is_structured_json(tmp_path, root):
+    import community_readers as cr
+    spec = {'version': 1, 'format': 'json', 'root': root, 'path': 'Game/save.json'}
+    with pytest.raises(ValueError, match='root'):
+        cr._schema(spec)
+    definition = tmp_path / '999999.json'
+    definition.write_text(json.dumps(spec), encoding='utf-8')
+    result = subprocess.run([sys.executable, '-B', str(ROOT / 'tools/validate_community_reader.py'), str(definition)],
+                            capture_output=True, text=True, encoding='utf-8', timeout=15)
+    assert result.returncode == 1 and not result.stdout
+    assert json.loads(result.stderr)['schema_ok'] is False
+    assert 'Traceback' not in result.stderr
+
+
+def test_validator_schema_typeerror_is_structured(tmp_path, monkeypatch, capsys):
+    validator = _load_contributor_tool('validate_community_reader')
+
+    def invalid(*args, **kwargs):
+        raise TypeError('invalid schema value')
+
+    monkeypatch.setattr(validator, 'validate_definition', invalid)
+    assert validator.main([str(tmp_path / '999999.json')]) == 1
+    assert json.loads(capsys.readouterr().err)['error'] == 'invalid schema value'
+
+
+def test_bom_definitions_validate_preview_build_and_runtime(env, tmp_path):
+    spec, save = fixture(env)
+    spec.update(name='Synthetic BOM Game', author='Test Author')
+    folder = tmp_path / 'catalog'
+    folder.mkdir()
+    definition = folder / '999999.json'
+    raw = json.dumps(spec, ensure_ascii=False).encode('utf-8-sig')
+    definition.write_bytes(raw)
+    (env[1] / 'community_readers/999999.json').write_bytes(raw)
+    assert read(env)['place'] == 'Forest'
+    validator = _load_contributor_tool('validate_community_reader')
+    assert validator.validate_definition(definition, save_sample=save)['card']['place'] == 'Forest'
+    builder = _load_contributor_tool('build_community_catalog')
+    assert builder.collect(folder) == {'999999': spec}
+    for tool, args in [('validate_community_reader', [str(definition), '--save', str(save)]),
+                       ('build_community_catalog', ['--folder', str(folder)])]:
+        proc = subprocess.run([sys.executable, '-B', str(ROOT / 'tools' / (tool + '.py')), *args],
+                              capture_output=True, text=True, encoding='utf-8', timeout=15)
+        assert proc.returncode == 0, proc.stderr
+    assert json.loads((folder / 'catalog-v1.json').read_text(encoding='utf-8'))['readers']['999999'] == spec
+
+
+@pytest.mark.parametrize('alias_input', ['before', 'after'])
+def test_inspector_rejects_output_hardlink_to_either_save(tmp_path, alias_input):
+    first, last, draft = [tmp_path / name for name in ('before.json', 'after.json', 'draft.json')]
+    first.write_bytes(b'{"gold":1}')
+    last.write_bytes(b'{"gold":2}')
+    source = first if alias_input == 'before' else last
+    os.link(source, draft)
+    result = subprocess.run([sys.executable, '-B', str(ROOT / 'tools/inspect_save.py'), str(first), str(last),
+                             '--include', 'gold', '--out', str(draft)],
+                            capture_output=True, text=True, encoding='utf-8', timeout=15)
+    assert result.returncode == 1 and not result.stdout
+    assert json.loads(result.stderr)['ok'] is False
+    assert first.read_bytes() == b'{"gold":1}' and last.read_bytes() == b'{"gold":2}'
+    assert os.path.samefile(source, draft)
+
+
+def test_inspector_atomic_replace_preserves_link_created_after_check(tmp_path, monkeypatch):
+    inspector = _load_contributor_tool('inspect_save')
+    first, last, draft = [tmp_path / name for name in ('before.json', 'after.json', 'draft.json')]
+    first.write_bytes(b'{"gold":1}')
+    last.write_bytes(b'{"gold":2}')
+    replace = os.replace
+
+    def race(source, destination):
+        os.link(first, destination)
+        return replace(source, destination)
+
+    monkeypatch.setattr(inspector.os, 'replace', race)
+    assert inspector.main([str(first), str(last), '--include', 'gold', '--out', str(draft)]) == 0
+    assert first.read_bytes() == b'{"gold":1}' and last.read_bytes() == b'{"gold":2}'
+    assert json.loads(draft.read_text(encoding='utf-8'))['facts'][0]['path'] == 'gold'
+    assert not os.path.samefile(first, draft)
+    assert not list(tmp_path.glob('.reader-draft-*'))
+
+
+@pytest.mark.parametrize('tail_only', [True, False])
+def test_inspector_duplicate_xml_paths_roundtrip(tmp_path, tail_only):
+    inspector = _load_contributor_tool('inspect_save')
+    validator = _load_contributor_tool('validate_community_reader')
+    first, last, draft = [tmp_path / name for name in ('before.xml', 'after.xml', '999999.json')]
+    first.write_text('<save><level>1</level><level>10</level></save>', encoding='utf-8')
+    last.write_text(f'<save><level>{1 if tail_only else 2}</level><level>20</level></save>', encoding='utf-8')
+    diff = inspector.diff_saves(first, last)
+    assert any('duplicate_xml_paths' in warning for warning in diff['warnings'])
+    if tail_only:
+        assert diff['changed_count'] == 0
+        with pytest.raises(ValueError, match='not a supported changed candidate'):
+            inspector.build_community_reader_spec(diff, include=['save/level'])
+    else:
+        assert diff['changes'] == [{'path': 'save/level', 'before': 1, 'after': 2, 'kind': 'increased'}]
+        draft.write_text(json.dumps(inspector.build_community_reader_spec(diff, include=['save/level'])), encoding='utf-8')
+        for sample, expected in ((first, '1'), (last, '2')):
+            card = validator.validate_definition(draft, save_sample=sample)['card']
+            assert card['facts'][0]['value'] == expected
+
+
+@pytest.mark.parametrize('duplicate', ['[Player]\nlevel=1\nlevel=2\n', '[Player]\nlevel=1\n[Player]\nlevel=2\n'])
+def test_inspector_ini_duplicates_fail_before_drafting(tmp_path, duplicate):
+    first, last, draft = [tmp_path / name for name in ('before.ini', 'after.ini', 'draft.json')]
+    first.write_text('[Player]\nlevel=0\n', encoding='utf-8')
+    last.write_text(duplicate, encoding='utf-8')
+    proc = subprocess.run([sys.executable, '-B', str(ROOT / 'tools/inspect_save.py'), str(first), str(last),
+                           '--include', 'Player.level', '--out', str(draft)],
+                          capture_output=True, text=True, encoding='utf-8', timeout=15)
+    assert proc.returncode == 1 and not draft.exists()
+    assert 'Invalid INI' in json.loads(proc.stderr)['error']
+
+
+@pytest.mark.parametrize('value', ['NaN', 'Infinity', '-Infinity', '1e999', '-1e999'])
+def test_inspector_rejects_nonfinite_json_with_structured_error(tmp_path, value):
+    first, last, draft = [tmp_path / name for name in ('before.json', 'after.json', 'draft.json')]
+    content = '{"gold":' + value + '}'
+    first.write_text(content, encoding='utf-8')
+    last.write_text(content, encoding='utf-8')
+    proc = subprocess.run([sys.executable, '-B', str(ROOT / 'tools/inspect_save.py'), str(first), str(last),
+                           '--auto-draft', '--out', str(draft)],
+                          capture_output=True, text=True, encoding='utf-8', timeout=15)
+    assert proc.returncode == 1 and not proc.stdout and not draft.exists()
+    assert json.loads(proc.stderr)['ok'] is False
+    assert 'Nonfinite' in json.loads(proc.stderr)['error']
+    assert first.read_text(encoding='utf-8') == last.read_text(encoding='utf-8') == content
+
+
 def test_inspector_explicit_selection_labels_bounds_and_guidance(tmp_path):
     import importlib.util
     import subprocess

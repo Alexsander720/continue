@@ -7,6 +7,8 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
+import tracemalloc
 import types
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -55,6 +57,117 @@ def read(path_or_dir=None):
     return finish({{"place": None, "chapter": None, "objective": None, "progress": {{"day": data["day"]}},
                    "facts": [fact("sun", "День", data["day"], id="day")], "proven": ["day"], "unproven": []}}, path)
 '''
+
+
+@pytest.mark.parametrize("stream", ["stdout", "stderr"])
+def test_parent_bounds_noisy_child_and_reaps_it(monkeypatch, stream):
+    # Keep writing and then sleep: a successful test must actively kill the child.
+    command = [sys.executable, "-I", "-B", "-c",
+               f"import os,time\nfor i in range(1024): os.write({1 if stream == 'stdout' else 2}, b'x'*65536)\ntime.sleep(30)"]
+    monkeypatch.setattr(reader_sandbox, "sandbox_argv", lambda *args: command)
+    original = subprocess.Popen
+    children = []
+
+    def start(*args, **kwargs):
+        child = original(*args, **kwargs)
+        children.append(child)
+        return child
+
+    monkeypatch.setattr(reader_sandbox.subprocess, "Popen", start)
+    started = time.monotonic()
+    tracemalloc.start()
+    try:
+        with pytest.raises(reader_sandbox.ReaderOutputLimit, match=stream):
+            reader_sandbox.sandbox_exec(command, [], [], {}, timeout=10)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert time.monotonic() - started < 5
+    assert peak < 8 * 1024 * 1024  # 64 MiB emitted; only pipe budgets retained.
+    assert len(children) == 1 and children[0].returncode not in (None, 0)
+    if os.name != "nt":
+        with pytest.raises(ChildProcessError):
+            os.waitpid(children[0].pid, os.WNOHANG)
+
+
+def test_parent_timeout_kills_and_reaps_child(monkeypatch):
+    command = [sys.executable, "-I", "-B", "-c", "import time; time.sleep(30)"]
+    monkeypatch.setattr(reader_sandbox, "sandbox_argv", lambda *args: command)
+    original = subprocess.Popen
+    children = []
+
+    def start(*args, **kwargs):
+        child = original(*args, **kwargs)
+        children.append(child)
+        return child
+
+    monkeypatch.setattr(reader_sandbox.subprocess, "Popen", start)
+    started = time.monotonic()
+    with pytest.raises(subprocess.TimeoutExpired):
+        reader_sandbox.sandbox_exec(command, [], [], {}, timeout=0.2)
+    assert time.monotonic() - started < 5
+    assert children[0].returncode not in (None, 0)
+    if os.name != "nt":
+        with pytest.raises(ChildProcessError):
+            os.waitpid(children[0].pid, os.WNOHANG)
+
+
+def test_parent_accepts_exact_pipe_budgets(monkeypatch):
+    script = f"""import os
+for fd, remaining in [(1, {reader_sandbox.MAX_OUTPUT}), (2, {reader_sandbox.MAX_STDERR})]:
+    while remaining:
+        remaining -= os.write(fd, b'x' * min(remaining, 4096))
+"""
+    command = [sys.executable, "-I", "-B", "-c",
+               script]
+    monkeypatch.setattr(reader_sandbox, "sandbox_argv", lambda *args: command)
+    result = reader_sandbox.sandbox_exec(command, [], [], {})
+    assert result.returncode == 0
+    assert len(result.stdout) == reader_sandbox.MAX_OUTPUT
+    assert len(result.stderr) == reader_sandbox.MAX_STDERR
+
+
+@pytest.mark.parametrize("code,stdout,phrase", [
+    (7, b'{"place":"accepted"}', "sandbox exit 7"),
+    (0, b'{"place":"\xff"}', "invalid UTF-8"),
+    (0, b'{"place":"\xe2\x9c\x93"}', None),
+])
+def test_parent_requires_success_and_strict_utf8(monkeypatch, code, stdout, phrase):
+    monkeypatch.setattr(reader_sandbox, "status", lambda: {"sandboxed": True, "python": sys.executable})
+    monkeypatch.setattr(reader_sandbox, "bind_targets", lambda *args: ([], []))
+    monkeypatch.setattr(reader_sandbox, "sandbox_exec", lambda *args: subprocess.CompletedProcess([], code, stdout, b""))
+    monkeypatch.setattr(reader_sandbox, "_in_process", lambda *args: pytest.fail("unexpected fallback"))
+    card = reader_sandbox._read_card("undertale", None, None)
+    if phrase:
+        assert phrase in card["error"] and "place" not in card
+    else:
+        assert card["place"] == "✓"
+
+
+def test_output_overflow_is_reader_error_without_fallback(monkeypatch):
+    monkeypatch.setattr(reader_sandbox, "status", lambda: {"sandboxed": True, "python": sys.executable})
+    monkeypatch.setattr(reader_sandbox, "bind_targets", lambda *args: ([], []))
+
+    def fail(*args):
+        raise reader_sandbox.ReaderOutputLimit("reader stderr exceeds the sandbox limit")
+
+    monkeypatch.setattr(reader_sandbox, "sandbox_exec", fail)
+    monkeypatch.setattr(reader_sandbox, "_in_process", lambda *args: pytest.fail("unexpected fallback"))
+    assert "stderr" in reader_sandbox._read_card("undertale", None, None)["error"]
+
+
+def test_runner_discards_import_and_read_prints(tmp_path):
+    shutil.copy2(reader_sandbox.RUNNER, tmp_path)
+    readers = tmp_path / "ddsaves"
+    readers.mkdir()
+    (readers / "synthetic.py").write_text(
+        'import sys\nprint("import noise")\nprint("import error", file=sys.stderr)\n'
+        'def read(path):\n print("x" * (4*1024*1024))\n print("e" * (4*1024*1024), file=sys.stderr)\n return {"place":"ok"}\n',
+        encoding="utf-8")
+    result = subprocess.run([sys.executable, "-I", "-B", str(tmp_path / reader_sandbox.RUNNER.name), "synthetic"],
+                            capture_output=True, timeout=10)
+    assert result.returncode == 0 and result.stderr == b""
+    assert json.loads(result.stdout) == {"place": "ok"}
 
 
 @pytest.mark.parametrize("linked", ["steamuser", "prefix-parent", "userdata", "game", "vdf", "vdf-parent"])
@@ -381,7 +494,12 @@ class StaticTests(unittest.TestCase):
         save = Path("/transient/library/save")
         with mock.patch.dict(os.environ, env, clear=True), \
                 mock.patch.object(reader_sandbox, "_state", {"checked": True, "bwrap": "bwrap"}), \
-                mock.patch.object(reader_sandbox.subprocess, "run") as run:
+                mock.patch.object(reader_sandbox.subprocess, "Popen") as run:
+            run.return_value.stdout.read.return_value = b""
+            run.return_value.stderr.read.return_value = b""
+            run.return_value.stdout.__enter__.return_value = run.return_value.stdout
+            run.return_value.stderr.__enter__.return_value = run.return_value.stderr
+            run.return_value.returncode = 0
             reader_sandbox.sandbox_exec(["python3"], [save], [], {"HOME": "/reader-home"})
             os.environ.pop("LD_LIBRARY_PATH_ORIG")
             reader_sandbox.sandbox_exec(["python3"], [], [], {})

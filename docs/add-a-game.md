@@ -100,7 +100,7 @@ Every reader is one file in `plugin/py_modules/ddsaves/`. Look at one that reads
 ### Where the saves are
 
 - **Windows game on the Deck or on Linux:** `proton_user(APPID)` looks through every Steam library, the microSD card too.
-- **Linux version of a game:** `deck_home()` gives the home folder. Name the folders of the saves in `NATIVE_DIRS`, otherwise the reader cannot see them: on Linux it runs in a sandbox (`plugin/py_modules/reader_sandbox.py`).
+- **Linux version of a game:** `deck_home()` gives the home folder. Name the folders of the saves in `NATIVE_DIRS`, otherwise the reader cannot see them: on Linux it runs in a sandbox (when available) (`plugin/py_modules/reader_sandbox.py`).
 - **Steam Cloud folder:** `steam_userdata(APPID, sub)`.
 
 [One JSON file](community-readers.md) · [Rules for readers](../AGENTS.md) · [Contributing](../CONTRIBUTING.md) · [README](../README.md)

@@ -13,13 +13,14 @@ from __future__ import annotations
 import argparse
 import configparser
 import json
+import math
+import os
 import re
 import sqlite3
 import sys
 import tempfile
 from pathlib import Path
 from typing import Any, Optional
-from xml.parsers import expat
 
 ROOT = Path(__file__).resolve().parents[1]
 PY_MODULES = ROOT / "plugin" / "py_modules"
@@ -135,7 +136,7 @@ def _flatten_mapping(obj: Any, prefix: str = "", out: Optional[dict[str, Any]] =
 
 def _flatten_ini(data: bytes) -> dict[str, Any]:
     text = data.decode("utf-8", errors="replace").lstrip("\ufeff")
-    cp = configparser.RawConfigParser(interpolation=None, strict=False)
+    cp = configparser.RawConfigParser(interpolation=None, strict=True)
     cp.optionxform = str  # preserve exact key casing
     try:
         cp.read_string(text)
@@ -157,57 +158,22 @@ def _flatten_ini(data: bytes) -> dict[str, Any]:
 
 def _flatten_xml(data: bytes) -> dict[str, Any]:
     out = FieldMap()
-    stack: list[str] = []
-    buf: list[str] = []
-
-    def _reject_dtd(*_args: Any, **_kwargs: Any) -> None:
-        raise ValueError("XML DOCTYPE/ENTITY declarations are not allowed")
-
-    def start(name: str, attrs: dict[str, str]):
-        if attrs:
-            _warn(out, "skipped_xml_attribute_candidates: draft generation uses plain element paths only; review attributes manually in the schema")
-        stack.append(name)
-        buf.clear()
-        prefix = "/".join(stack)
-        # Unity PlayerPrefs style <pref name="key">val</pref>
-        if attrs.get("name"):
-            stack[-1] = f"{name}[@name={attrs['name']}]"
-        else:
-            for ak, av in attrs.items():
-                if len(out) < _MAX_FLAT_KEYS:
-                    out[f"{prefix}/@{ak}"] = av
-                else:
-                    _warn(out, "flattening_truncated: field limit reached")
-
-    def chars(chunk: str):
-        if len(buf) < 128:
-            buf.append(chunk)
-        else:
-            _warn(out, "flattening_truncated: XML text chunk limit reached")
-
-    def end(_name: str):
+    # Use exactly the runtime's first-nonempty-element and mixed-text rules.
+    duplicates = set()
+    try:
+        values = community_readers._xml(data, duplicate_paths=duplicates)
+    except ValueError as exc:
+        raise ValueError(f"Invalid XML save: {exc}") from exc
+    for path, text in values.items():
         if len(out) >= _MAX_FLAT_KEYS:
             _warn(out, "flattening_truncated: field limit reached")
-        text = "".join(buf).strip()
-        if text and stack and len(out) < _MAX_FLAT_KEYS:
-            path = "/".join(stack)
-            out[path] = int(text) if re.fullmatch(r"-?\d+", text) else text
-        buf.clear()
-        if stack:
-            stack.pop()
-
-    parser = expat.ParserCreate("utf-8")
-    parser.StartDoctypeDeclHandler = _reject_dtd
-    parser.EntityDeclHandler = _reject_dtd
-    parser.UnparsedEntityDeclHandler = _reject_dtd
-    parser.ExternalEntityRefHandler = lambda *_a: 0
-    parser.StartElementHandler = start
-    parser.EndElementHandler = end
-    parser.CharacterDataHandler = chars
-    try:
-        parser.Parse(data.lstrip(b"\xef\xbb\xbf"), True)
-    except expat.ExpatError as exc:
-        raise ValueError(f"Invalid XML save: {exc}") from exc
+            break
+        if "/@" in path:
+            _warn(out, "skipped_xml_attribute_candidates: draft generation uses plain element paths only; review attributes manually in the schema")
+        out[path] = int(text) if re.fullmatch(r"-?\d+", text) else text
+    if duplicates:
+        _warn(out, "duplicate_xml_paths: using first nonempty value, matching runtime preview; review: " +
+              ", ".join(path[:256] for path in sorted(duplicates)[:12]))
     return out
 
 
@@ -249,6 +215,17 @@ def _flatten_sqlite(data: bytes) -> dict[str, Any]:
     return out
 
 
+def _reject_constant(value):
+    raise ValueError(f"Nonfinite JSON value: {value}")
+
+
+def _finite_float(value):
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("Nonfinite JSON number")
+    return number
+
+
 def extract_fields(path: Path, fmt: str = "auto") -> tuple[str, dict[str, Any]]:
     if _is_unsafe_path(path) or not path.is_file():
         raise ValueError("Save file missing or unsafe path")
@@ -256,7 +233,7 @@ def extract_fields(path: Path, fmt: str = "auto") -> tuple[str, dict[str, Any]]:
     resolved_fmt = detect_format(path, data) if fmt == "auto" else fmt
     if resolved_fmt == "json":
         try:
-            doc = json.loads(data.decode("utf-8-sig"))
+            doc = json.loads(data.decode("utf-8-sig"), parse_constant=_reject_constant, parse_float=_finite_float)
         except (UnicodeDecodeError, ValueError) as exc:
             raise ValueError(f"Invalid JSON save: {exc}") from exc
         return "json", _flatten_mapping(doc)
@@ -282,6 +259,9 @@ def extract_fields(path: Path, fmt: str = "auto") -> tuple[str, dict[str, Any]]:
 def diff_saves(before_path: Path, after_path: Path, fmt: str = "auto") -> dict[str, Any]:
     fmt1, fields1 = extract_fields(before_path, fmt=fmt)
     fmt2, fields2 = extract_fields(after_path, fmt=fmt if fmt != "auto" else fmt1)
+    if any(isinstance(value, float) and not math.isfinite(value)
+           for fields in (fields1, fields2) for value in fields.values()):
+        raise ValueError("Nonfinite save value")
     if fmt1 != fmt2:
         raise ValueError(f"Format mismatch between saves: {fmt1} vs {fmt2}")
 
@@ -477,33 +457,50 @@ def main(argv: Optional[list[str]] = None) -> int:
     try:
         diff_res = diff_saves(args.before, args.after, fmt=args.format)
     except (OSError, ValueError) as exc:
-        print(json.dumps({"ok": False, "error": str(exc)}), file=sys.stderr)
+        print(json.dumps({"ok": False, "error": str(exc)}, allow_nan=False), file=sys.stderr)
         return 1
 
     output: dict[str, Any] = {"ok": True, **diff_res}
     if args.out is not None:
-        if args.out.resolve() in (args.before.resolve(), args.after.resolve()) or _is_unsafe_path(args.out):
-            print(json.dumps({"ok": False, "error": "Draft output must be a separate ordinary file; saves are read-only"}), file=sys.stderr)
-            return 1
         rel = args.rel_path or f"MyGame/{args.after.name}"
         try:
+            if (_is_unsafe_path(args.out) or any(
+                    args.out.resolve() == source.resolve() or
+                    (args.out.exists() and os.path.samefile(args.out, source))
+                    for source in (args.before, args.after))):
+                raise ValueError("Draft output must be a separate ordinary file; saves are read-only")
             spec = build_community_reader_spec(diff_res, root_kind=args.root, rel_path=rel,
                                                include=args.include, place=args.place,
                                                objective=args.objective, auto_draft=args.auto_draft,
                                                max_facts=32 if args.include else 5)
             output["warnings"].append("Draft only: check every field locally against the game. Unknown labels use an English 'Review label' placeholder; replace it and add reviewed translations before sharing.")
             args.out.parent.mkdir(parents=True, exist_ok=True)
-            args.out.write_text(json.dumps(spec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            # Never open the destination for writing: even an alias introduced
+            # after the identity check can only have its directory entry replaced.
+            draft = None
+            try:
+                with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=args.out.parent,
+                                                 prefix=".reader-draft-", delete=False) as stream:
+                    draft = Path(stream.name)
+                    stream.write(json.dumps(spec, ensure_ascii=False, indent=2, allow_nan=False) + "\n")
+                os.replace(draft, args.out)
+            finally:
+                if draft is not None:
+                    draft.unlink(missing_ok=True)
             output["generated_spec"] = str(args.out.name)
         except (OSError, ValueError) as exc:
-            print(json.dumps({"ok": False, "error": str(exc), "warnings": diff_res["warnings"]}), file=sys.stderr)
+            print(json.dumps({"ok": False, "error": str(exc), "warnings": diff_res["warnings"]}, allow_nan=False), file=sys.stderr)
             return 1
 
     output["changes"] = output["changes"][:100]
     output["changes_shown"] = len(output["changes"])
     if output["changes_shown"] < output["changed_count"]:
         output["warnings"].append("candidate_output_truncated: showing first 100 changes")
-    print(json.dumps(output, ensure_ascii=False, indent=2))
+    try:
+        print(json.dumps(output, ensure_ascii=False, indent=2, allow_nan=False))
+    except (TypeError, ValueError) as exc:
+        print(json.dumps({"ok": False, "error": str(exc)}, allow_nan=False), file=sys.stderr)
+        return 1
     return 0
 
 

@@ -355,7 +355,7 @@ def _schema(spec):
         'json', 'ini', 'xml', 'regex', 'gvas', 'sqlite', 'msgpack'
     ):
         raise ValueError('unsupported definition')
-    if spec.get('root') not in ROOTS:
+    if not isinstance(spec.get('root'), str) or spec['root'] not in ROOTS:
         raise ValueError('unknown root')
     parts = _parts(spec.get('path'))
     if spec['root'] == 'proton' and parts[0] not in ('AppData', 'Documents', 'Saved Games'):
@@ -538,13 +538,18 @@ def _regex(pattern, text, budget=None):
     return text[best[1]:best[2]] if best is not None else None
 
 
-def _xml(data):
+def _xml(data, *, duplicate_paths=None):
     # Expat is independent of ElementTree on Decky's reduced Python runtime.
     import pyexpat as expat
 
     def _run_parse(payload):
         parser = expat.ParserCreate()
         values, stack, chunks = {}, [], []
+
+        def keep_first(path, value):
+            if path in values and duplicate_paths is not None:
+                duplicate_paths.add(path)
+            values.setdefault(path, value)
 
         def reject(*args):
             raise ValueError('XML declarations/entities forbidden')
@@ -561,12 +566,12 @@ def _xml(data):
                         raise ValueError('XML bounds')
                     av_s = av.strip()
                     if av_s:
-                        values.setdefault(f'{prefix}/@{ak}', av_s)
+                        keep_first(f'{prefix}/@{ak}', av_s)
 
         def end(tag):
             txt = ''.join(chunks.pop()).strip()
             if txt:
-                values.setdefault('/'.join(stack), txt)
+                keep_first('/'.join(stack), txt)
             stack.pop()
 
         parser.StartElementHandler = start

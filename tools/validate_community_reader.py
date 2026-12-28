@@ -28,7 +28,7 @@ def validate_definition(
     raw = spec_path.read_bytes()
     if len(raw) > community_readers.MAX_SPEC:
         raise ValueError(f"Definition exceeds {community_readers.MAX_SPEC} bytes")
-    spec = json.loads(raw.decode("utf-8"))
+    spec = json.loads(raw.decode("utf-8-sig"))
     parts = community_readers._schema(spec)
 
     warnings: list[str] = []
@@ -114,7 +114,7 @@ def main(argv=None) -> int:
 
     try:
         res = validate_definition(args.definition, appid_override=args.appid, save_sample=args.save, lang=args.lang)
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, TypeError) as exc:
         msg = type(exc).__name__ if isinstance(exc, OSError) else str(exc)
         print(json.dumps({"ok": False, "schema_ok": False, "preview_ok": None, "error": msg}, indent=2, ensure_ascii=False), file=sys.stderr)
         return 1

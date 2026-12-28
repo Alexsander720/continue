@@ -23,6 +23,7 @@ import re
 import shutil
 import subprocess
 import threading
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -44,6 +45,12 @@ MAX_NATIVE_DIRS = 16
 MAX_NATIVE_DEPTH = 8
 MAX_NATIVE_PATH = 512
 TIMEOUT = 10.0
+MAX_STDERR = 64 * 1024
+_PIPE_CHUNK = 64 * 1024
+
+
+class ReaderOutputLimit(ValueError):
+    """A child exceeded one of the parent's bounded protocol pipes."""
 
 _state: Dict[str, Any] = {"checked": False, "bwrap": None, "python": None, "reason": None, "fallbacks": 0}
 _state_lock = threading.Lock()
@@ -236,9 +243,74 @@ def sandbox_argv(argv: List[str], dirs: List[Path], files: List[Path], env: Dict
 
 
 def sandbox_exec(argv: List[str], dirs: List[Path], files: List[Path], env: Dict[str, str], timeout: float = TIMEOUT) -> subprocess.CompletedProcess:
-    """Run argv inside the sandbox; raises OSError/TimeoutExpired like subprocess.run."""
-    return subprocess.run(sandbox_argv(argv, dirs, files, env), capture_output=True, timeout=timeout,
-                          stdin=subprocess.DEVNULL, env=_clean_child_env())
+    """Drain both binary pipes concurrently, retaining at most their byte budgets.
+
+    A reader cannot spend the host's memory by logging. Overflow and timeout
+    kill and reap the child before returning; neither triggers in-process fallback.
+    """
+    command = sandbox_argv(argv, dirs, files, env)
+    proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0,
+                            stdin=subprocess.DEVNULL, env=_clean_child_env())
+    deadline = time.monotonic() + timeout
+    buffers = {"stdout": bytearray(), "stderr": bytearray()}
+    failures = []
+    lock = threading.Lock()
+    done = threading.Event()
+    finished = 0
+
+    def kill():
+        try:
+            proc.kill()
+        except OSError:  # It may already have exited.
+            pass
+
+    def drain(name, pipe, budget):
+        nonlocal finished
+        try:
+            with pipe:
+                while True:
+                    chunk = pipe.read(min(_PIPE_CHUNK, budget - len(buffers[name]) + 1))
+                    if not chunk:
+                        break
+                    room = budget - len(buffers[name])
+                    buffers[name].extend(chunk[:room])
+                    if len(chunk) > room:
+                        with lock:
+                            failures.append(name)
+                        kill()
+                        done.set()
+                        break
+        except OSError:
+            with lock:
+                failures.append(name + " read")
+            kill()
+            done.set()
+        finally:
+            with lock:
+                finished += 1
+                if finished == 2:
+                    done.set()
+
+    threads = [threading.Thread(target=drain, args=(name, pipe, budget), daemon=True)
+               for name, pipe, budget in (("stdout", proc.stdout, MAX_OUTPUT), ("stderr", proc.stderr, MAX_STDERR))]
+    try:
+        for thread in threads:
+            thread.start()
+        if not done.wait(max(0, deadline - time.monotonic())):
+            raise subprocess.TimeoutExpired(command, timeout)
+        proc.wait(timeout=max(0, deadline - time.monotonic()))
+        if failures:
+            raise ReaderOutputLimit(f"reader {failures[0]} exceeds the sandbox limit or pipe failed")
+    finally:
+        if proc.poll() is None:
+            kill()
+        proc.wait()
+        # bubblewrap tears down its namespace with the child. A stray inherited
+        # descriptor must not hold up the caller on hosts without that guarantee.
+        for thread in threads:
+            if thread.ident is not None:
+                thread.join(timeout=0.2)
+    return subprocess.CompletedProcess(command, proc.returncode, bytes(buffers["stdout"]), bytes(buffers["stderr"]))
 
 
 def _clean(value: Any, depth: int = 0) -> Any:
@@ -390,7 +462,8 @@ def _read_card(slug: str, appid: Optional[int], lang: Optional[str]) -> Optional
     dirs, files = bind_targets(appids, slug)
     home = str(_common.deck_home())
     env = {"HOME": home, "CONTINUE_HOME": home, "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8",
-           "PYTHONDONTWRITEBYTECODE": "1", "CONTINUE_LANG": lang or os.environ.get("CONTINUE_LANG", "en")}
+           "PYTHONDONTWRITEBYTECODE": "1", "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1",
+           "CONTINUE_LANG": lang or os.environ.get("CONTINUE_LANG", "en")}
     for name in ("XDG_CONFIG_HOME", "XDG_DATA_HOME"):
         env[name] = str(_common.xdg_base(name))
     libraries = _common.steam_libraries()
@@ -404,20 +477,24 @@ def _read_card(slug: str, appid: Optional[int], lang: Optional[str]) -> Optional
         proc = sandbox_exec([sandbox["python"], "-I", "-B", str(RUNNER), slug], dirs, files, env)
     except subprocess.TimeoutExpired:
         return {"error": f"reader timeout after {TIMEOUT:g}s (sandbox)"}
+    except ReaderOutputLimit as error:
+        return {"error": str(error)}
     except OSError as error:
         disable(f"bwrap could not start: {type(error).__name__}")
         return _in_process(slug)
     out = proc.stdout[:MAX_OUTPUT + 1]
-    if proc.returncode != 0 and not out.strip():
+    if proc.returncode != 0:
         err = proc.stderr.decode("utf-8", "replace").strip()
-        if err.startswith("bwrap:"):   # the sandbox itself failed to start -> fallback
+        if not out.strip() and err.startswith("bwrap:"):   # the sandbox itself failed to start -> fallback
             disable(err.splitlines()[0][:200])
             return _in_process(slug)
         return {"error": f"sandbox exit {proc.returncode}: {err[-300:]}"}
     if len(out) > MAX_OUTPUT:
         return {"error": "reader output exceeds the sandbox limit"}
     try:
-        raw = json.loads(out.decode("utf-8", "replace") or "null")
+        raw = json.loads(out.decode("utf-8", "strict") or "null")
+    except UnicodeDecodeError:
+        return {"error": "reader returned invalid UTF-8 protocol output"}
     except ValueError:
         return {"error": "reader returned no JSON card"}
     if isinstance(raw, dict) and isinstance(raw.get("error"), str) and len(raw) == 1:
