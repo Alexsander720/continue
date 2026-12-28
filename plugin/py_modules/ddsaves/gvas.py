@@ -409,11 +409,11 @@ class Reader:
         raise ValueError(f"FText history {ht}")
 
 
-def read(b: bytes, *, only: Any = None) -> Dict[str, Any]:
+def read(b: bytes, *, only: Any = None, reader_cls=Reader) -> Dict[str, Any]:
     if b[:4] != b"GVAS":
         raise ValueError("not GVAS")
     try:
-        r = Reader(b)
+        r = reader_cls(b)
         r.p = 4
         h: Dict[str, Any] = {"save_version": r.i32(), "ue4": r.i32()}
         if h["save_version"] >= 3:

@@ -112,7 +112,7 @@ def test_steamgriddb_requires_a_key_and_the_artwork_picker(data, language, key, 
 
 @pytest.mark.parametrize('language,buttons,confirm', [
     ('en', ['Install / Update', 'Check status', 'Diagnostics', 'Uninstall'], 'confirm'),
-    ('uk', ['Встановити / Оновити', 'Перевірити статус', 'Діагностика', 'Видалити'], 'підтвердь'),
+    ('uk', ['Встановити / Оновити', 'Перевірити стан', 'Діагностика', 'Видалити'], 'підтвердь'),
     ('ru', ['Установить / Обновить', 'Проверить статус', 'Диагностика', 'Удалить'], 'подтверди'),
 ], ids=LANGUAGES)
 def test_windows_setup_buttons_confirmation_and_cli(data, language, buttons, confirm):

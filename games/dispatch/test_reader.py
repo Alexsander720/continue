@@ -325,6 +325,47 @@ class DispatchReaderTests(unittest.TestCase):
                 self.assertTrue(set(fields).issubset(card["proven"]))
                 self.assertEqual(tuple(card["progress"][key] for key in fields), values)
 
+    def test_malformed_key_data_pairs_zero_count_with_trailing_bytes_rejected(self):
+        first = _snapshot([("SGP_Main", _progress(rating=2.0)), (HERO_KEY, _hero())])
+        # Build a second snapshot whose KeyDataPairs declares 0 entries while its
+        # byte size still wraps a full newer progress entry (rating 4.0).
+        inner = _fstr("SGP_Main") + _property(
+            "Data", "ArrayProperty",
+            struct.pack("<i", len(_progress(rating=4.0))) + _progress(rating=4.0),
+            "ByteProperty",
+        ) + _fstr("None")
+        malformed_kv = struct.pack("<ii", 0, 0) + inner
+        second = _property("KeyDataPairs", "MapProperty", malformed_kv, "StrProperty", "StructProperty") + _fstr("None")
+        raw = _build_minimal_dispatch_gvas(snapshots=[first, second])
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "SaveSlot1.sav").write_bytes(raw)
+            card = read(tmp, language="en")
+            self.assertEqual(card["progress"], {})
+            self.assertEqual(card["facts"], [])
+            self.assertEqual(card["proven"], [])
+            self.assertEqual(card["reason"], "dispatch: SaveFormatError")
+
+    def test_stats_struct_requires_strict_null_terminated_none(self):
+        base = _progress(rating=3.5)
+        none_suffix = _fstr("None")
+        self.assertTrue(base.endswith(none_suffix))
+        stem = base[:-len(none_suffix)]
+        bad_terminators = {
+            "empty_utf8_fstr": struct.pack("<i", 1) + b"\x00",
+            "empty_utf16_fstr": struct.pack("<i", -1) + b"\x00\x00",
+            "non_null_none": struct.pack("<i", 5) + b"None!",
+        }
+        for label, term in bad_terminators.items():
+            with self.subTest(terminator=label):
+                snap = _snapshot([("SGP_Main", stem + term), (HERO_KEY, _hero())])
+                raw = _build_minimal_dispatch_gvas(snapshots=[snap])
+                with tempfile.TemporaryDirectory() as tmp:
+                    (Path(tmp) / "SaveSlot1.sav").write_bytes(raw)
+                    card = read(tmp, language="en")
+                    self.assertIsNotNone(card)
+                    self.assertNotIn("branch_rating", card["progress"])
+                    self.assertNotIn("branch_rating", card["proven"])
+
 
 if __name__ == "__main__":
     unittest.main()

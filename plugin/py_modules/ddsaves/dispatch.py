@@ -185,10 +185,15 @@ def find(path_or_dir=None):
 class _StatsReader(gvas.Reader):
     """Validate the UE4 tags before the generic decoder discards their types."""
 
+    _NONE_TERMINATORS = (
+        b"\x05\x00\x00\x00None\x00",
+        b"\xfb\xff\xff\xffN\x00o\x00n\x00e\x00\x00\x00",
+    )
+
     def tag(self):
         start = self.p
         tag = super().tag()
-        if tag is None and self.p - start > 4:
+        if tag is None and self.b[start:self.p] in self._NONE_TERMINATORS:
             self._struct_end = self.p
         return tag
 
@@ -257,11 +262,31 @@ def _scenario_totals(heroes):
     return (passed_total, sent_total) if sent_total else (None, None)
 
 
+class _SlotReader(gvas.Reader):
+    """Reject KeyDataPairs maps whose declared size leaves unread trailing bytes."""
+
+    def value(self, tree, size, t=None, in_container=False, only=None):
+        if t is not None and t.get("name") == "KeyDataPairs" and size is not None:
+            if tree[:1] != ["MapProperty"] or size < 8:
+                raise SaveFormatError("malformed KeyDataPairs map")
+            removed = struct.unpack_from("<i", self.b, self.p)[0]
+            if removed != 0:
+                raise SaveFormatError("unexpected KeyDataPairs delta map")
+            end = self.p + size
+            val = super().value(tree, size, t, in_container, only)
+            if self.p != end:
+                raise SaveFormatError("malformed KeyDataPairs map length")
+            return val
+        return super().value(tree, size, t, in_container, only)
+
+
 def _parse_slot(raw: bytes) -> dict:
     if len(raw) < 32 or len(raw) > MAX_BYTES or raw[:4] != b"GVAS":
         raise SaveFormatError("not a GVAS Dispatch slot")
     try:
-        parsed = gvas.read(raw)
+        parsed = gvas.read(raw, reader_cls=_SlotReader)
+    except SaveFormatError:
+        raise
     except Exception as exc:
         raise SaveFormatError("invalid GVAS stream") from exc
     cls = str(parsed.get("class") or "")

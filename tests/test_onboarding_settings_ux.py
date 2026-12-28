@@ -287,7 +287,7 @@ def run_summary(script, **env):
     """Execute only the post-install summary, without touching files or services."""
     source = (ROOT / script).read_text(encoding="utf-8")
     deck = script.startswith("deck/")
-    start = source.index('    print(f"Installed Continue?' if deck else "    print('Installed and healthy.")
+    start = source.index('    import sys as _sys' if deck else "    print('Installed and healthy.")
     end = source.index("    return 0" if deck else "\nfinally:", start)
     setup = dedent("""\
         import os, shlex
@@ -327,6 +327,19 @@ def test_deck_summary_ascii_stdout_and_commands(invoked, custom):
     hints = [shlex.split(line.split(" with ", 1)[1]) for line in output.splitlines() if " with bash " in line]
     options = ["--plugins-dir", custom] if custom else []
     assert hints == [["bash", invoked or "install_deck.sh", action, *options] for action in ("status", "uninstall")]
+
+
+def test_deck_summary_cyrillic_path_under_ascii_stdout():
+    home = "/home/deck"
+    output = run_summary(
+        "deck/install_deck.sh",
+        CONTINUE_DECK_SCRIPT="/home/deck/Загрузки/install_deck.sh",
+        CONTINUE_DECK_HOME=home,
+        CONTINUE_DECK_PLUGINS_DIR=home + "/homebrew/plugins",
+    )
+    assert "Installed Continue?" in output
+    assert "Check status with bash " in output
+    assert "Remove Continue? with bash " in output
 
 
 @pytest.mark.parametrize("script", ["pc/install_linux.sh", "deck/install_deck.sh"])

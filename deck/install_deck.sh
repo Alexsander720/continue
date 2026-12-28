@@ -540,7 +540,16 @@ def main() -> int:
             _journal(transaction, record)
             _recover(plugins_dir, target, transaction)
 
-    print(f"Installed Continue? v{installed_ver} -> {target}")
+    import sys as _sys
+
+    def _print_safe(line):
+        try:
+            print(line)
+        except UnicodeEncodeError:
+            enc = _sys.stdout.encoding or "ascii"
+            print(line.encode(enc, "backslashreplace").decode(enc))
+
+    _print_safe(f"Installed Continue? v{installed_ver} -> {target}")
     print("User notes, layouts, and game saves were not modified.")
     print("Next steps")
     print("1. Once Decky reloads, open any game page in Steam. Cards work without an extra account.")
@@ -552,8 +561,8 @@ def main() -> int:
     directory = os.environ["CONTINUE_DECK_PLUGINS_DIR"]
     default = Path(os.environ.get("CONTINUE_DECK_HOME") or Path.home()) / "homebrew" / "plugins"
     options = [] if Path(directory) == default else ["--plugins-dir", directory]
-    print("Check status with " + shlex.join(["bash", script, "status", *options]))
-    print("Remove Continue? with " + shlex.join(["bash", script, "uninstall", *options]))
+    _print_safe("Check status with " + shlex.join(["bash", script, "status", *options]))
+    _print_safe("Remove Continue? with " + shlex.join(["bash", script, "uninstall", *options]))
     return 0
 
 
