@@ -38,7 +38,8 @@ def bundle():
 window.__dt = {publish: publishPcSettings, text: t, i18n: I18N,
   listeners: () => [settingsListeners.size, languageListeners.size, sourceListeners.size],
   language(code) { LANGUAGE=code; languageListeners.forEach(f=>f(code)); },
-  settings() { window.__PW_MOUNT__('bp', PcSettings, {initialSection:'backgrounds'}); },
+  settings(desktop) { window.__PW_MOUNT__('bp', PcSettings, {initialSection:'backgrounds',desktop}); },
+  curtainRefresh() { __stopLaunchCurtain.refresh(); },
   cardSettings() { window.__PW_MOUNT__('bp', PcSettings, {initialSection:'card',page:2124490}); },
   source() { sourceListeners.forEach(f=>f(2124490)); },
   bp() { window.__PW_MOUNT__('bp', PcPage, {appid:2124490}); },
@@ -1093,7 +1094,7 @@ def test_banner_menu_opens_all_settings_in_the_ordinary_window(browser, other_bp
     content.get_by_text("Tidy game page").wait_for()
     shown = content.inner_text()
     assert "To bring it back, open Continue? in the main menu of Big Picture." in shown
-    assert "Live background on Home" not in shown and "Smooth start of a game" not in shown
+    assert "Live background on Home" not in shown and "Smooth start of a game" in shown
     nav.filter(has_text="Library").click()
     content.get_by_text("No card or video in adult games").wait_for()
     assert "library tabs" not in content.inner_text() and "Treat this game as adult" in content.inner_text()
@@ -1202,6 +1203,102 @@ def test_big_picture_settings_keep_every_section(browser):
         "Start here", "Library", "Game card", "Backgrounds", "Music", "Appearance", "Connections"]
     shown = page.locator(".cps-content").inner_text()
     assert "Smooth start of a game" in shown and "To bring it back" not in shown
+    page.close()
+
+
+@pytest.mark.parametrize('language,toggle,test', [
+    ('en', 'Smooth start of a game', 'Test transition'),
+    ('ru', 'Плавный переход в игру', 'Проверить переход'),
+    ('uk', 'Плавний перехід у гру', 'Перевірити перехід'),
+    ('de', 'Sanfter Übergang ins Spiel', 'Übergang testen'),
+    ('es', 'Paso suave al juego', 'Probar transición'),
+    ('pt-br', 'Passagem suave para o jogo', 'Testar transição'),
+    ('zh-cn', '平滑进入游戏', '测试过渡效果'),
+])
+def test_desktop_curtain_settings_seven_languages_fit(browser, language, toggle, test):
+    page = mount(browser, settings={**SETTINGS, 'launch_curtain': True})
+    page.evaluate('code=>window.__dt.language(code)', language)
+    page.evaluate('window.__dt.settings(true)')
+    content = page.locator('.cps-content')
+    label = content.locator('.cps-label').filter(has_text=re.compile('^' + re.escape(toggle)))
+    label.wait_for()
+    assert label.evaluate('n=>n.firstChild.textContent') == toggle
+    button = content.get_by_role('button', name=test, exact=True)
+    assert button.count() == 1
+    for width in [853, 1280, 1920]:
+        page.set_viewport_size({'width':width, 'height':900})
+        assert content.evaluate('n=>n.scrollWidth<=n.clientWidth')
+        assert button.evaluate('n=>n.scrollWidth<=n.clientWidth')
+    assert not page._desktop_errors
+    page.close()
+
+
+def test_desktop_curtain_native_input_lifetime_art_preview_sfw_and_unload(browser):
+    import struct
+    page = mount(browser, settings={**SETTINGS, 'launch_curtain': True})
+    hero(page)
+    page.evaluate("""() => {
+      window.__curtainRequests=[];window.__curtainRPC=[];window.__unregistered=0;
+      window.fetch=(url,args)=>{window.__curtainRequests.push(JSON.parse(args.body));return Promise.resolve({ok:true,json:async()=>({ok:true})});};
+      const bridge=window.__ghBridge;
+      window.__ghBridge=raw=>{const r=JSON.parse(raw);if(r.method!=='test_launch_curtain')return bridge(raw);
+        window.__curtainRPC.push(r.args);window.__ghPC.reply(r.id,true,{ok:true},r.generation);};
+      window.SteamClient.GameSessions={RegisterForAppLifetimeNotifications:fn=>{
+        window.__lifetime=fn;return {unregister:()=>window.__unregistered++};}};
+      window.__dt.curtainRefresh();
+      window.__now=10000;Date.now=()=>window.__now;
+      Object.defineProperties(window,{screenX:{value:-1920},screenY:{value:0},outerWidth:{value:1920},outerHeight:{value:1080}});
+      const image=(w,h,color)=>{const c=document.createElement('canvas');c.width=w;c.height=h;
+        const ctx=c.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,w,h);
+        const img=new Image();img.src=c.toDataURL();return img;};
+      document.querySelector('.fixture_HeaderBackgroundImage').append(image(1280,720,'#2666cc'));
+      document.querySelector('#logo').replaceChildren(image(300,100,'#fff'));
+    }""")
+    page.wait_for_function("document.querySelector('.continue-desktop-logo')?.naturalWidth > 0")
+    page.emulate_media(reduced_motion='reduce')
+    page.locator('#play').click()
+    assert page.evaluate('__curtainRequests.length') == 1
+    first = page.evaluate('__curtainRequests[0]')
+    assert first['appid'] == 2124490 and first['title'] == 'Fixture game'
+    assert first['monitor_rect'] == {'x':-1920,'y':0,'w':1920,'h':1080}
+    assert first['fade_s'] == .2
+    bmp = base64.b64decode(first['bmp_b64'])
+    assert bmp[:2] == b'BM' and struct.unpack_from('<ii',bmp,18) == (1280,720)
+    assert len(bmp) == 54+1280*720*3
+    pixel = 54+((719-500)*1280+220)*3
+    assert bmp[pixel:pixel+3] == b'\xff\xff\xff', 'the visible logo is composed over the hero'
+    assert bmp[54:57] != b'\0\0\0', 'real background pixels, not a dark title frame'
+    page.evaluate('__lifetime({bRunning:true,unAppID:2124490})')
+    assert page.evaluate('__curtainRequests.length') == 1
+    for key in ['Enter','Space']:
+        page.evaluate('__now+=3500')
+        page.locator('#play').focus()
+        page.keyboard.press(key)
+    assert page.evaluate('__curtainRequests.length') == 3
+    page.evaluate('__now+=3500;__lifetime({bRunning:true,unAppID:2124490})')
+    assert page.evaluate('__curtainRequests.length') == 4
+    page.evaluate('window.__dt.settings(true)')
+    page.get_by_role('button',name='Test transition',exact=True).click()
+    page.wait_for_function('__curtainRequests.length===5')
+    preview = page.evaluate('__curtainRequests[4]')
+    assert preview['title'] == 'Fixture game' and preview['bmp_b64'] == first['bmp_b64']
+    assert preview['preview_only'] is True and preview['monitor_rect'] == first['monitor_rect']
+    assert page.evaluate('__curtainRPC.length') == 0, 'large frames must bypass the 64 KB RPC bridge'
+    page.evaluate("""async () => {
+      await window.__dt.publish({...__fixture.settings,sfw_mode:true,sfw_hidden_appids:[2124490]});
+      HTMLCanvasElement.prototype.getContext=()=>{throw Error('SFW capture attempted');};
+      __now+=3500;document.querySelector('#play').click();__lifetime({bRunning:true,unAppID:2124490});
+    }""")
+    assert page.evaluate('__curtainRequests.length') == 5
+    page.get_by_role('button',name='Test transition',exact=True).click()
+    page.wait_for_function('__curtainRPC.length===1')
+    hidden = page.evaluate('__curtainRPC[0]')
+    assert hidden[0] == 'Continue?' and hidden[1]['bmp_b64'] is None and hidden[1]['appid'] is None
+    page.evaluate("window.__PW_UNMOUNT__();window.__ghPC.unload()")
+    assert page.evaluate('__unregistered') == 1
+    page.evaluate('__now+=3500;document.querySelector("#play").click();__lifetime({bRunning:true,unAppID:2124490})')
+    assert page.evaluate('__curtainRequests.length') == 5
+    assert not page._desktop_errors
     page.close()
 
 

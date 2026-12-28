@@ -207,6 +207,28 @@ def test_bp_unload_unmounts_page_effects_without_external_unmount(art_browser, m
         page.close()
 
 
+def test_desktop_curtain_unload_leaves_zero_listeners_and_timers(art_browser, monkeypatch):
+    wave_bundle(monkeypatch)
+    page = mount(art_browser, settings={'launch_curtain':True,'desktop_page':True,'live_bg':'off'})
+    try:
+        page.locator('.continue-desktop-overlay').wait_for()
+        page.evaluate("""() => {
+          window.__unregistered=0;
+          SteamClient.GameSessions={RegisterForAppLifetimeNotifications:()=>({unregister:()=>window.__unregistered++})};
+          window.__dt.curtainRefresh();
+        }""")
+        assert page.evaluate("window.__events.get('document:click').size") > 0
+        assert page.evaluate("window.__events.get('document:keydown').size") > 0
+        page.evaluate('window.__ghPC.unload()')
+        page.wait_for_function('window.__intervals.size===0')
+        assert page.evaluate('__unregistered') == 1
+        assert page.evaluate('window.__dt.listeners()') == [0, 0, 0]
+        assert page.evaluate('[...window.__events].filter(([key,fns])=>fns.size).map(([key])=>key)') == []
+        assert not page._desktop_errors
+    finally:
+        page.close()
+
+
 @pytest.mark.parametrize('kind,selector', [('settings', '.cps'), ('art', '.gh-art'), ('trophy', '.gh-tr-overlay')])
 @pytest.mark.parametrize('close_mode', ['unload', 'close', 'unmount'])
 def test_bp_dialogs_close_and_unregister_then_unload(art_browser, monkeypatch, kind, selector, close_mode):

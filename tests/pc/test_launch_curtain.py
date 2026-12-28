@@ -280,7 +280,8 @@ def test_window_snapshot_and_detection_skip_hidden_cloaked_small_and_other_monit
 
 
 @pytest.mark.parametrize("mode", ["timeout", "stable", "vanished", "dismiss", "failure"])
-def test_worker_physical_monitor_placement_dpi_restore_and_bounded_lifetime(monkeypatch, mode):
+@pytest.mark.parametrize('bounds', [(-3840, -240, 3840, 2160), (-1920, 0, 1920, 1080)])
+def test_worker_physical_monitor_placement_dpi_restore_and_bounded_lifetime(monkeypatch, mode, bounds):
     from unittest.mock import Mock
     import types
     user, gdi, kernel = Mock(), Mock(), Mock()
@@ -290,7 +291,6 @@ def test_worker_physical_monitor_placement_dpi_restore_and_bounded_lifetime(monk
     clock, alpha, checks = [0.0], [], []
     event = threading.Event()
     hint = {"x": -1280, "y": 0, "w": 1280, "h": 720}
-    bounds = (-3840, -240, 3840, 2160)
     monkeypatch.setattr(launch_curtain, "_get_win32", lambda: (user, gdi, kernel))
     monkeypatch.setattr(launch_curtain, "_ensure_wnd_class", lambda: True)
     monkeypatch.setattr(launch_curtain, "_resolve_monitor_rect", lambda u, r: bounds if r == hint else None)
@@ -402,7 +402,7 @@ def test_launch_curtain_http_route_csrf_disabled_and_sfw(tmp_path: Path, monkeyp
     try:
         url = f"http://127.0.0.1:{port}/api/launch_curtain"
         bmp_b64 = base64.b64encode(_make_bmp24(1280, 720)).decode("ascii")
-        monitor = {"x": -3840, "y": 0, "w": 3840, "h": 2160}
+        monitor = {"x": -1920, "y": 0, "w": 1920, "h": 1080}
         payload = json.dumps({"appid": 12345, "title": "Demo", "bmp_b64": bmp_b64,
                               "monitor_rect": monitor, "padding": " " * 600000}).encode("utf-8")
         assert 4 * 1024 * 1024 < len(payload) < 6 * 1024 * 1024
@@ -410,7 +410,7 @@ def test_launch_curtain_http_route_csrf_disabled_and_sfw(tmp_path: Path, monkeyp
 
         # 1. Cross-site Origin must be rejected with 403 CSRF
         req_csrf = urllib.request.Request(
-            url, data=payload, method="POST",
+            url, data=b'{}', method="POST",
             headers={"Content-Type": "application/json", "Origin": "https://evil.example"},
         )
         with pytest.raises(urllib.error.HTTPError) as exc_csrf:
@@ -447,6 +447,13 @@ def test_launch_curtain_http_route_csrf_disabled_and_sfw(tmp_path: Path, monkeyp
         assert started_calls[0]["title"] == "Demo"
         assert started_calls[0]["bmp_b64"] == bmp_b64
         assert started_calls[0]["monitor_rect"] == monitor
+
+        req_preview = urllib.request.Request(url, data=json.dumps({'appid':12345,
+            'preview_only':True, 'fade_s':.2, 'monitor_rect':monitor}).encode(), method='POST')
+        with urllib.request.urlopen(req_preview, timeout=5) as resp:
+            assert json.load(resp)['started']
+        assert started_calls[-1]['preview_only'] is True
+        assert started_calls[-1]['max_wait_s'] == 1.4 and started_calls[-1]['fade_s'] == .2
 
         # Invalid geometry is discarded; it never reaches native coordinates.
         req_rect = urllib.request.Request(url, data=json.dumps({"appid": 12345,
@@ -668,7 +675,7 @@ doc.activeElement={closest:()=>null}; key('Enter');assert.equal(requests.length,
 key(' '); assert.equal(requests.length,3);click();assert.equal(requests.length,3);
 now=10500; lifetime({bRunning:false,unAppID:app}); lifetime({bRunning:true,unAppID:999});
 assert.equal(requests.length,3);lifetime({bRunning:true,unAppID:app});assert.equal(requests.length,4);
-now=14000; doc.defaultView.closed=true; interval(); assert.equal(Object.keys(callbacks).length,2);
+now=14000; doc.defaultView.closed=true; interval(); assert.equal(Object.keys(callbacks).length,0);
 // Switching documents must detach both old listeners, not leak a dead CEF document.
 activeDoc={defaultView:{},addEventListener(){},removeEventListener(){}};
 interval();assert.equal(Object.keys(callbacks).length,0);
@@ -682,6 +689,7 @@ def test_js_capture_crisp_bmp_vignette_logo_taint_and_correct_app():
 const assert = require('node:assert/strict');
 const btoa = s => Buffer.from(s,'binary').toString('base64');
 let taintLogo=false, taintVideo=false, wrongApp=false, hideLogo=false, fallbackImage=false;
+const window={};
 let canvases=[], gradients=[];
 const video={videoWidth:1920,videoHeight:1080,readyState:2,kind:'video'};
 const cleanImage={naturalWidth:1920,naturalHeight:1080,kind:'image'};
@@ -716,6 +724,17 @@ fallbackImage=true;assert.ok(_pcCaptureStageBmpB64(doc,12345));fallbackImage=fal
 taintVideo=false;wrongApp=true;
 assert.equal(_pcCaptureStageBmpB64(doc,12345),null);
 assert.equal(_pcCaptureStageBmpB64(doc,'bad-id'),null);
+// The Desktop adapter identifies native hero/logo nodes even with no BP root.
+window.__continueDesktopPage={launchContext:()=>({doc,appid:12345,background:cleanImage,logo})};
+canvases=[];assert.ok(_pcCaptureStageBmpB64(doc,12345));assert.equal(canvases[0].draws.length,2);
+assert.equal(canvases[0].draws[0][0],cleanImage);
+taintLogo=true;canvases=[];assert.ok(_pcCaptureStageBmpB64(doc,12345));assert.equal(canvases[0].draws.length,1);
+taintLogo=false;
+// Steam's route may update a frame before its native hero image does.
+cleanImage.src='https://fixture.invalid/steam/apps/999/library_hero.jpg';
+assert.equal(_pcCaptureStageBmpB64(doc,12345),null);
+cleanImage.src='https://fixture.invalid/steam/apps/12345/library_hero.jpg';
+assert.ok(_pcCaptureStageBmpB64(doc,12345));
 // An encoder fixture proves BMP BGR order, bottom-up rows and row padding.
 const rgba=Uint8ClampedArray.from({length:17*16*4},(_,i)=>i%251);
 const encoded=_pcEncodeCanvasBmp24({width:17,height:16,getContext:()=>({getImageData:()=>({data:rgba})})});
@@ -724,6 +743,196 @@ assert.equal(padded.length,54+stride*16);
 assert.deepEqual([...padded.subarray(54,57)],[rgba[15*17*4+2],rgba[15*17*4+1],rgba[15*17*4]]);
 assert.equal(padded[54+51],0);
 assert.equal(_pcEncodeCanvasBmp24({width:2000,height:16,getContext:()=>({})}),null);
+""")
+
+
+@pytest.mark.parametrize('sfw,appid,legacy,allowed', [
+    (False, 123, False, True), (True, 123, False, True),
+    (True, 999, False, False), (True, None, False, False),
+    (False, None, True, True), (True, None, True, False),
+])
+def test_preview_rpc_art_policy_legacy_and_monitor(monkeypatch, sfw, appid, legacy, allowed):
+    """Execute the actual nested RPC method without starting the backend or Windows."""
+    import ast
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    tree = ast.parse((PC_DIR / 'gamehub_bp.py').read_text(encoding='utf-8'))
+    method = next(n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef) and n.name == 'test_launch_curtain')
+    namespace = {'asyncio': asyncio}
+    exec(compile(ast.fix_missing_locations(ast.Module(body=[method], type_ignores=[])), 'RPC', 'exec'), namespace)
+    settings = {'sfw_mode': sfw, 'launch_curtain': True}
+    async def get_settings():
+        return settings
+    backend = SimpleNamespace(is_sfw_hidden=lambda aid: aid == 999)
+    plugin = SimpleNamespace(get_settings=get_settings, _pc_backend=backend)
+    start = Mock(return_value={'ok': True, 'started': True})
+    monkeypatch.setattr(launch_curtain, 'start_curtain', start)
+    rect = {'x': -1920, 'y': 0, 'w': 1920, 'h': 1080}
+    payload = {'appid': appid, 'bmp_b64': 'FRAME', 'monitor_rect': rect, 'fade_s': .2}
+    async def run():
+        args = [] if legacy else [payload]
+        await namespace['test_launch_curtain'](plugin, 'Private title', *args)
+        options = start.call_args.kwargs
+        assert options['title'] == ('Private title' if allowed else 'Continue?')
+        assert options['bmp_b64'] == ('FRAME' if allowed and not legacy else None)
+        assert options['monitor_rect'] == (None if legacy else rect)
+        assert options['preview_only'] is True and options['max_wait_s'] == 1.4
+        assert options['fade_s'] == (.55 if legacy else .2)
+        start.reset_mock()
+        settings['launch_curtain'] = False
+        assert (await namespace['test_launch_curtain'](plugin, 'Private title', *args))['disabled']
+        start.assert_not_called()
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('failure', [None, 'dc', 'bitmap', 'select', 'draw'])
+def test_offscreen_cache_releases_every_resource_even_on_failure(monkeypatch, failure):
+    from unittest.mock import Mock, call
+    user, gdi = Mock(), Mock()
+    user.GetDC.return_value = 10
+    gdi.CreateCompatibleDC.return_value = 0 if failure == 'dc' else 20
+    gdi.CreateCompatibleBitmap.return_value = 0 if failure == 'bitmap' else 30
+    gdi.SelectObject.return_value = 0 if failure == 'select' else 40
+    draw = Mock(side_effect=OSError('paint failure') if failure == 'draw' else None)
+    monkeypatch.setattr(launch_curtain, '_draw_frame', draw)
+    if failure == 'draw':
+        with pytest.raises(OSError):
+            launch_curtain._create_frame_cache(user, gdi, 1, None, 'Title', 3840, 2160)
+        cache = None
+    else:
+        cache = launch_curtain._create_frame_cache(user, gdi, 1, None, 'Title', 3840, 2160)
+    if failure is None:
+        assert cache == (20, 30, 40)
+        draw.assert_called_once_with(user, gdi, 20, None, 'Title', 3840, 2160)
+        launch_curtain._delete_frame_cache(gdi, cache)
+    else:
+        assert cache is None
+    user.ReleaseDC.assert_called_once_with(1, 10)
+    assert gdi.DeleteDC.call_args_list == ([] if failure == 'dc' else [call(20)])
+    assert gdi.DeleteObject.call_args_list == ([] if failure in ('dc', 'bitmap') else [call(30)])
+    if failure in (None, 'draw'):
+        assert gdi.mock_calls.index(call.SelectObject(20, 40)) < gdi.mock_calls.index(call.DeleteObject(30))
+
+
+def test_repeated_wm_paint_uses_cached_blit_and_no_gdi_allocations(monkeypatch):
+    from unittest.mock import Mock
+    user, gdi, kernel = Mock(), Mock(), Mock()
+    user.BeginPaint.return_value = 50
+    user.RegisterClassExW.return_value = 1
+    kernel.GetModuleHandleW.return_value = 7
+    monkeypatch.setattr(launch_curtain, '_CLASS_REGISTERED', False)
+    monkeypatch.setattr(launch_curtain, '_GLOBAL_WNDPROC', None)
+    monkeypatch.setattr(launch_curtain, '_get_win32', lambda: (user, gdi, kernel))
+    monkeypatch.setattr(launch_curtain, '_PAINT_STATE', {42: (None, 'Title', 3840, 2160)})
+    monkeypatch.setattr(launch_curtain, '_PAINT_CACHE', {42: (60, 70, 80)})
+    assert launch_curtain._ensure_wnd_class()
+    for _ in range(60):
+        assert launch_curtain._GLOBAL_WNDPROC(42, 0x000F, 0, 0) == 0
+    assert gdi.BitBlt.call_count == user.EndPaint.call_count == 60
+    assert gdi.BitBlt.call_args.args == (50, 0, 0, 3840, 2160, 60, 0, 0, 0x00CC0020)
+    gdi.StretchDIBits.assert_not_called()
+    gdi.CreateSolidBrush.assert_not_called()
+    gdi.CreateFontW.assert_not_called()
+    gdi.CreateCompatibleBitmap.assert_not_called()
+
+
+@pytest.mark.parametrize('failure', ['fill', 'text'])
+def test_title_frame_deletes_brush_and_font_after_draw_failure(failure):
+    from unittest.mock import Mock, call
+    user, gdi = Mock(), Mock()
+    gdi.CreateSolidBrush.return_value = 80
+    gdi.CreateFontW.return_value = 60
+    gdi.SelectObject.return_value = 70
+    getattr(user, 'FillRect' if failure == 'fill' else 'DrawTextW').side_effect = OSError('draw failed')
+    with pytest.raises(OSError):
+        launch_curtain._draw_frame(user, gdi, 10, None, 'Title', 3840, 2160)
+    assert call(80) in gdi.DeleteObject.call_args_list
+    if failure == 'text':
+        assert call(60) in gdi.DeleteObject.call_args_list
+        assert gdi.SelectObject.call_args.args == (10, 70)
+
+
+def test_reduced_motion_shortens_both_native_fades(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    user = Mock()
+    user.CreateWindowExW.return_value = 4242
+    user.PeekMessageW.return_value = 0
+    clock = [0.0]
+    def sleep(seconds):
+        clock[0] += seconds
+    monkeypatch.setattr(launch_curtain, '_get_win32', lambda: (user, Mock(), Mock()))
+    monkeypatch.setattr(launch_curtain, '_ensure_wnd_class', lambda: True)
+    monkeypatch.setattr(launch_curtain, '_resolve_monitor_rect', lambda *args: (-1920, 0, 1920, 1080))
+    monkeypatch.setattr(launch_curtain, 'time', SimpleNamespace(monotonic=lambda:clock[0], sleep=sleep))
+    launch_curtain._run_curtain_window(None, 'Title', 1.4, .4, .2, True, threading.Event())
+    assert 1.8 <= clock[0] < 1.9
+    assert user.SetLayeredWindowAttributes.call_args.args[2] == 0
+    assert 4242 not in launch_curtain._PAINT_CACHE
+
+
+def test_negative_monitor_game_window_intersection(monkeypatch):
+    from unittest.mock import Mock
+    user = Mock()
+    bounds = (-1920, 0, 1920, 1080)
+    boxes = {1: (-1920, 0, 0, 1080), 2: (0, 0, 1920, 1080), 3: (-1920, 0, 0, 1080)}
+    user.EnumWindows.side_effect = lambda cb, lp: [cb(h, lp) for h in boxes]
+    user.IsIconic.return_value = False
+    def rect(hwnd, ptr):
+        ptr._obj.left, ptr._obj.top, ptr._obj.right, ptr._obj.bottom = boxes[hwnd]
+        return True
+    user.GetWindowRect.side_effect = rect
+    monkeypatch.setattr(launch_curtain, '_get_win32', lambda: (user, Mock(), Mock()))
+    monkeypatch.setattr(launch_curtain, '_is_cloaked', lambda h: False)
+    monkeypatch.setattr(launch_curtain, '_hwnd_exe_name', lambda h: 'game.exe')
+    assert launch_curtain._snapshot_large_windows(monitor_rect=bounds) == {1, 3}
+    assert launch_curtain._find_new_game_window({1}, 42, bounds) == 3
+
+
+def test_js_desktop_shared_debounce_focus_preview_sfw_and_disposal():
+    _run_curtain_js(r"""
+const assert=require('node:assert/strict');
+let now=0, hidden=false, requests=[], rpc=[], interval, lifetime, removed=0, captures=0;
+let pluginSettings={launch_curtain:true};
+const Date={now:()=>now}, DATA='/';
+const sfwSuppressed=()=>hidden, t=()=> 'Continue', currentAppId=()=>99;
+const DFL={appActionButtonClasses:{PlayButtonContainer:'bpPlay'}};
+const makeDoc=focus=>({hidden:false,defaultView:{screenX:-1920,screenY:0,outerWidth:1920,outerHeight:1080,
+  matchMedia:()=>({matches:true})},hasFocus:()=>focus,callbacks:{},
+  addEventListener(k,f){this.callbacks[k]=f;}, removeEventListener(k,f){assert.equal(this.callbacks[k],f);delete this.callbacks[k];}});
+const bp=makeDoc(false), desktop=makeDoc(true);
+let context={doc:desktop,appid:123,action:{PlayButtonContainer:'desktopPlay',Disabled:'disabled'}};
+const window={__continueDesktopPage:{launchContext:()=>context},appStore:{GetAppOverviewByAppID:()=>({display_name:'Title'})},
+  SteamClient:{GameSessions:{RegisterForAppLifetimeNotifications:f=>{lifetime=f;return()=>removed++;}}}};
+const uiDocument=()=>bp, setInterval=f=>(interval=f,1), clearInterval=()=>{};
+const fetch=(u,r)=>(requests.push(JSON.parse(r.body)),Promise.resolve({ok:true,json:()=>Promise.resolve({ok:true})}));
+const call=(...args)=>(rpc.push(args),Promise.resolve({ok:true}));
+_pcCaptureStageBmpB64=(d,id)=>{assert.equal(d,desktop);assert.equal(id,123);captures++;return 'FRAME';};
+const button={ownerDocument:desktop,textContent:'Continue',getAttribute:()=>null,
+  closest:s=>s==='.desktopPlay'?{}:s==='.disabled'?null:button};
+desktop.activeElement=button;
+const stop=patchLaunchCurtain();
+desktop.callbacks.click({target:button});
+assert.equal(requests.length,1);assert.equal(requests[0].appid,123);assert.equal(requests[0].fade_s,.2);
+assert.deepEqual(requests[0].monitor_rect,{x:-1920,y:0,w:1920,h:1080});
+lifetime({bRunning:true,unAppID:123});assert.equal(requests.length,1);
+now=3500;desktop.callbacks.keydown({target:button,key:'Enter'});assert.equal(requests.length,2);
+now=7000;desktop.callbacks.keydown({target:button,key:' '});assert.equal(requests.length,3);
+now=10500;lifetime({bRunning:true,unAppID:99});assert.equal(requests.length,3);
+lifetime({bRunning:true,unAppID:123});assert.equal(requests.length,4);
+_pcTestLaunchCurtain(true);assert.equal(requests[4].bmp_b64,'FRAME');
+assert.equal(requests[4].preview_only,true);assert.equal(rpc.length,0);
+pluginSettings.launch_curtain=false;let before=captures;_pcTestLaunchCurtain(true);
+assert.equal(captures,before);assert.equal(requests.length,5);assert.equal(rpc.length,0);
+pluginSettings.launch_curtain=true;
+hidden=true;let count=captures;now=14000;
+desktop.callbacks.click({target:button});lifetime({bRunning:true,unAppID:123});_pcTestLaunchCurtain(true);
+assert.equal(captures,count);assert.equal(requests.length,5);
+assert.equal(rpc[0][1],'Continue?');assert.equal(rpc[0][2].appid,null);assert.equal(rpc[0][2].bmp_b64,null);
+context=null;stop.refresh();assert.equal(Object.keys(desktop.callbacks).length,0);
+stop();stop();assert.equal(removed,1);assert.equal(Object.keys(bp.callbacks).length,0);
+lifetime({bRunning:true,unAppID:123});interval();assert.equal(requests.length,5);
 """)
 
 

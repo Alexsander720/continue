@@ -664,20 +664,27 @@ function _pcCaptureStageBmpB64(doc, aid) {
   try {
     if (!Number.isInteger(Number(aid)) || Number(aid) <= 0) return null;
     // Never borrow a cached root/logo from a different app (including SFW-hidden art).
+    const desktop = typeof window === 'undefined' ? null : window.__continueDesktopPage?.launchContext?.();
+    const ownDesktop = desktop?.doc === doc && desktop.appid === Number(aid) ? desktop : null;
     const root = doc?.querySelector?.(`.gh-root[data-appid="${Number(aid)}"]`);
     const vid = root?.querySelector('video.gh-bg');
     const img = root?.querySelector('img.gh-bg');
-    const hero = doc?.querySelector?.(`img[src*="/${Number(aid)}/"][src*="library_hero"]`);
+    const hero = ownDesktop?.background || ownDesktop?.hero?.querySelector('img.gh-bg, .gh-d-hero img, img[src*="library_hero"]')
+      || doc?.querySelector?.(`img[src*="/${Number(aid)}/"][src*="library_hero"]`);
     const nativeLogo = doc?.querySelector?.(`img[src*="/${Number(aid)}/"][src*="logo"]`);
+    const belongsToApp = src => {
+      const id = /\/apps\/(\d+)\//.exec(src?.currentSrc || src?.src || '');
+      return !id || Number(id[1]) === Number(aid);
+    };
     const visibleLogo = (logo) => {
-      if (!logo?.complete || !logo.naturalWidth || !logo.naturalHeight) return false;
+      if (!logo?.complete || !logo.naturalWidth || !logo.naturalHeight || !belongsToApp(logo)) return false;
       const rect = logo.getBoundingClientRect?.();
       const style = doc.defaultView?.getComputedStyle?.(logo);
       return rect?.width > 0 && rect?.height > 0 && style?.display !== 'none'
         && style?.visibility !== 'hidden' && Number(style?.opacity ?? 1) > 0;
     };
     for (const src of [vid?.readyState >= 2 ? vid : null, img, hero]) {
-      if (!src) continue;
+      if (!src || !belongsToApp(src)) continue;
       const sw = src.videoWidth || src.naturalWidth || 0, sh = src.videoHeight || src.naturalHeight || 0;
       if (sw < 32 || sh < 32) continue;
       try {
@@ -699,7 +706,7 @@ function _pcCaptureStageBmpB64(doc, aid) {
         const bottom = ctx.createLinearGradient(0, 240, 0, 720);
         bottom.addColorStop(0, 'rgba(0,0,0,0)'); bottom.addColorStop(1, 'rgba(0,0,0,0.58)');
         ctx.fillStyle = bottom; ctx.fillRect(0, 0, 1280, 720);
-        for (const logo of [root?.querySelector('img.gh-logo'), nativeLogo]) {
+        for (const logo of [root?.querySelector('img.gh-logo'), ownDesktop?.logo, nativeLogo]) {
           if (!visibleLogo(logo)) continue;
           try {
             // A foreign logo may taint its own scratch canvas, never the hero frame.
@@ -724,26 +731,49 @@ function _pcCaptureStageBmpB64(doc, aid) {
     return null;
   } catch { return null; }
 }
+function _pcCurtainPayload(doc, aid, preview_only = false) {
+  const win = doc?.defaultView;
+  const candidate = { x: win?.screenX, y: win?.screenY, w: win?.outerWidth, h: win?.outerHeight };
+  const monitor_rect = Object.values(candidate).every(Number.isFinite) && candidate.w > 0 && candidate.h > 0 ? candidate : null;
+  const safe = aid > 0 && typeof sfwSuppressed === 'function' && !sfwSuppressed(aid, null, pluginSettings);
+  return { appid: safe ? aid : null, preview_only, monitor_rect,
+    title: safe ? window.appStore?.GetAppOverviewByAppID?.(aid)?.display_name || '' : 'Continue?',
+    bmp_b64: safe ? _pcCaptureStageBmpB64(doc, aid) : null,
+    fade_s: win?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 0.2 : 0.55 };
+}
+function _pcTestLaunchCurtain(desktop = false) {
+  if (pluginSettings?.launch_curtain !== true) return Promise.resolve({ok:true, started:false, disabled:true});
+  const context = desktop ? window.__continueDesktopPage?.launchContext?.() : null;
+  const doc = desktop ? context?.doc : uiDocument();
+  const aid = desktop ? context?.appid || 0 : currentAppId();
+  const payload = _pcCurtainPayload(doc, aid, true);
+  // The RPC bridge deliberately caps messages at 64 KB. A live BMP belongs on
+  // the existing bounded media route, which repeats the opt-in and SFW checks.
+  if (payload.appid) return fetch(DATA + 'api/launch_curtain', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  }).then(response => { if (!response.ok) throw new Error('Preview unavailable'); return response.json(); });
+  return call('test_launch_curtain', payload.title, payload);
+}
 function patchLaunchCurtain() {
   let lastTrigger = -Infinity, disposed = false, lifetimeReg = null, lifetimeRegistered = false;
+  const contextFor = doc => {
+    const desktop = window.__continueDesktopPage?.launchContext?.();
+    return desktop?.doc === doc ? desktop : {doc, appid: currentAppId(), action: DFL?.appActionButtonClasses};
+  };
   const trigger = (doc) => {
     try {
       if (disposed || pluginSettings?.launch_curtain !== true) return;
       const now = Date.now();
       if (now - lastTrigger < 3500) return;
-      const aid = currentAppId();
+      doc = doc || uiDocument();
+      const aid = contextFor(doc).appid;
       if (!aid) return;
       if (typeof sfwSuppressed !== 'function' || sfwSuppressed(aid, null, pluginSettings)) return;
       lastTrigger = now;
-      doc = doc || uiDocument();
-      const win = doc?.defaultView;
-      const candidate = { x: win?.screenX, y: win?.screenY, w: win?.outerWidth, h: win?.outerHeight };
-      const monitor_rect = Object.values(candidate).every(Number.isFinite) && candidate.w > 0 && candidate.h > 0 ? candidate : null;
-      const title = window.appStore?.GetAppOverviewByAppID?.(aid)?.display_name || '';
-      const bmp_b64 = _pcCaptureStageBmpB64(doc, aid);
+      const payload = _pcCurtainPayload(doc, aid);
       fetch(DATA + 'api/launch_curtain', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ appid: aid, title, bmp_b64, monitor_rect }),
+        body: JSON.stringify(payload),
       }).catch(() => {});
     } catch {}
   };
@@ -752,9 +782,10 @@ function patchLaunchCurtain() {
       const btn = ev.target?.closest?.('button, [role="button"], .Focusable');
       if (!btn) return;
       if (btn.disabled || btn.getAttribute?.('aria-disabled') === 'true') return;
-      const playCls = DFL?.appActionButtonClasses?.PlayButtonContainer;
-      if (playCls && !btn.closest?.('.' + playCls)) return;
-      const disCls = DFL?.appActionButtonClasses?.Disabled;
+      const action = contextFor(btn.ownerDocument).action;
+      const playCls = action?.PlayButtonContainer;
+      if (!playCls || !btn.closest?.('.' + playCls)) return;
+      const disCls = action?.Disabled;
       if (disCls && btn.closest?.('.' + disCls)) return;
       const txt = String(btn.textContent || '').trim().toLowerCase();
       if (!txt || txt.length > 40) return;
@@ -769,12 +800,17 @@ function patchLaunchCurtain() {
       || (!['Enter', ' ', 'Space', 'Spacebar'].includes(ev.key) && ev.code !== 'Space')) return;
     const doc = ev.target?.ownerDocument || uiDocument();
     const focused = doc?.activeElement;
-    const playCls = DFL?.appActionButtonClasses?.PlayButtonContainer;
+    const playCls = contextFor(doc).action?.PlayButtonContainer;
     if (!playCls || !focused?.closest?.('.' + playCls)) return;
     onClick({ target: focused });
   };
   const onLifetime = (e) => {
-    if (e?.bRunning === true && e.unAppID === currentAppId()) trigger(uiDocument());
+    if (e?.bRunning !== true) return;
+    // Desktop selection can differ from Big Picture. Only the focused owning window wins.
+    for (const doc of docs) {
+      if (doc.hidden || doc.defaultView?.closed || doc.hasFocus?.() === false) continue;
+      if (Number(e.unAppID) === contextFor(doc).appid) { trigger(doc); break; }
+    }
   };
   const docs = new Set();
   const detach = (d) => {
@@ -783,11 +819,12 @@ function patchLaunchCurtain() {
   };
   const attach = () => {
     if (disposed) return;
-    for (const old of Array.from(docs)) {
-      try { if (!old?.defaultView || old.defaultView.closed) detach(old); } catch { detach(old); }
+    const current = new Set();
+    for (const d of [uiDocument(), window.__continueDesktopPage?.launchContext?.()?.doc]) {
+      try { if (d?.defaultView && !d.defaultView.closed) current.add(d); } catch {}
     }
-    const d = uiDocument();
-    if (d && typeof d.addEventListener === 'function' && !docs.has(d)) {
+    for (const old of Array.from(docs)) if (!current.has(old)) detach(old);
+    for (const d of current) if (d && typeof d.addEventListener === 'function' && !docs.has(d)) {
       d.addEventListener('click', onClick, true);
       d.addEventListener('keydown', onKeyDown, true);
       docs.add(d);
@@ -802,7 +839,7 @@ function patchLaunchCurtain() {
   };
   attach();
   const timer = setInterval(attach, 2500);
-  return () => {
+  const dispose = () => {
     disposed = true;
     clearInterval(timer);
     for (const d of Array.from(docs)) detach(d);
@@ -810,6 +847,8 @@ function patchLaunchCurtain() {
     try { if (typeof lifetimeReg === 'function') lifetimeReg(); else lifetimeReg?.unregister?.(); } catch {}
     lifetimeReg = null;
   };
+  dispose.refresh = attach;
+  return dispose;
 }
 try { window.__ghPC?.unload?.(PcPage); } catch (error) { log('unload', error); }
 const __stopTab = patchLibraryDefaultTab(), __stopPage = patchAppPagePC(), __stopButtons = patchAppButtons(), __stopVisuals = patchPcVisuals(), __stopBattery = patchPadBattery(), __stopLaunchNotice = ensureLaunchNoticeHidden(), __stopTrophyPoller = startTrophyToastPoller(), __stopLaunchCurtain = patchLaunchCurtain();

@@ -1,7 +1,7 @@
-"""Universal PS5-style Launch Curtain for Steam Big Picture on Windows (pure stdlib).
+"""Universal PS5-style Launch Curtain for Desktop Steam and Big Picture (pure stdlib).
 
 Opt-in feature (OFF by default). When enabled and a user launches ANY game from
-Steam Big Picture, Steam CEF captures the current live background frame (video or
+Desktop Steam or Big Picture, Steam CEF captures the current background frame (video or
 hero art) as a compact 24-bit BMP and hands off to a topmost, click-through,
 non-focus-stealing Win32 layered window. As soon as any new fullscreen/large game
 window appears and settles (or after a strict safety timeout), the curtain
@@ -46,6 +46,7 @@ _ACTIVE_THREAD: Optional[threading.Thread] = None
 _CLASS_REGISTERED = False
 _CLASS_NAME = "ContinueUniversalLaunchCurtainWnd"
 _PAINT_STATE: dict[int, tuple[Optional[tuple[int, int, bytes, bytes]], str, int, int]] = {}
+_PAINT_CACHE: dict[int, tuple[Any, Any, Any]] = {}
 _GLOBAL_WNDPROC = None
 _WIN32_APIS: Optional[tuple[Any, Any, Any]] = None
 
@@ -80,6 +81,10 @@ def _get_win32() -> tuple[Any, Any, Any]:
     user32.BeginPaint.restype = wt.HDC
     user32.EndPaint.argtypes = [wt.HWND, ctypes.c_void_p]
     user32.EndPaint.restype = wt.BOOL
+    user32.GetDC.argtypes = [wt.HWND]
+    user32.GetDC.restype = wt.HDC
+    user32.ReleaseDC.argtypes = [wt.HWND, wt.HDC]
+    user32.ReleaseDC.restype = ctypes.c_int
     user32.FillRect.argtypes = [wt.HDC, ctypes.POINTER(wt.RECT), wt.HBRUSH]
     user32.FillRect.restype = ctypes.c_int
     user32.DrawTextW.argtypes = [wt.HDC, wt.LPCWSTR, ctypes.c_int, ctypes.POINTER(wt.RECT), wt.UINT]
@@ -124,6 +129,15 @@ def _get_win32() -> tuple[Any, Any, Any]:
 
     gdi32.SetStretchBltMode.argtypes = [wt.HDC, ctypes.c_int]
     gdi32.SetStretchBltMode.restype = ctypes.c_int
+    gdi32.CreateCompatibleDC.argtypes = [wt.HDC]
+    gdi32.CreateCompatibleDC.restype = wt.HDC
+    gdi32.CreateCompatibleBitmap.argtypes = [wt.HDC, ctypes.c_int, ctypes.c_int]
+    gdi32.CreateCompatibleBitmap.restype = wt.HBITMAP
+    gdi32.DeleteDC.argtypes = [wt.HDC]
+    gdi32.DeleteDC.restype = wt.BOOL
+    gdi32.BitBlt.argtypes = [wt.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                           wt.HDC, ctypes.c_int, ctypes.c_int, wt.DWORD]
+    gdi32.BitBlt.restype = wt.BOOL
     gdi32.SetBrushOrgEx.argtypes = [wt.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_void_p]
     gdi32.SetBrushOrgEx.restype = wt.BOOL
     gdi32.StretchDIBits.argtypes = [
@@ -182,24 +196,10 @@ def _ensure_wnd_class():
                 try:
                     with _PAINT_LOCK:
                         state = _PAINT_STATE.get(int(hwnd))
+                        cache = _PAINT_CACHE.get(int(hwnd))
                     parsed_bmp, title, mon_w, mon_h = state if state else (None, "", 1920, 1080)
-                    if not _blit_cover(gdi32, hdc, parsed_bmp, mon_w, mon_h):
-                        brush = gdi32.CreateSolidBrush(0x001B140E)
-                        rc = wt.RECT(0, 0, mon_w, mon_h)
-                        user32.FillRect(hdc, ctypes.byref(rc), brush)
-                        gdi32.DeleteObject(brush)
-                        if title:
-                            gdi32.SetBkMode(hdc, 1)
-                            gdi32.SetTextColor(hdc, 0x00F2ECE4)
-                            hfont = gdi32.CreateFontW(
-                                -max(28, mon_h // 24), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI"
-                            )
-                            old_f = gdi32.SelectObject(hdc, hfont) if hfont else None
-                            user32.DrawTextW(hdc, title[:80], -1, ctypes.byref(rc), 0x0825)  # DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX
-                            if old_f:
-                                gdi32.SelectObject(hdc, old_f)
-                            if hfont:
-                                gdi32.DeleteObject(hfont)
+                    if not cache or not gdi32.BitBlt(hdc, 0, 0, mon_w, mon_h, cache[0], 0, 0, 0x00CC0020):
+                        _draw_frame(user32, gdi32, hdc, parsed_bmp, title, mon_w, mon_h)
                 finally:
                     user32.EndPaint(hwnd, ctypes.byref(ps))
             return 0
@@ -351,6 +351,77 @@ def _blit_cover(gdi32, hdc, parsed_bmp, mon_w, mon_h) -> bool:
         return result not in (0, -1, 0xFFFFFFFF)
     except (ValueError, TypeError, OSError):
         return False
+
+
+def _draw_frame(user32, gdi32, hdc, parsed_bmp, title, width, height):
+    if _blit_cover(gdi32, hdc, parsed_bmp, width, height):
+        return
+    rc = wt.RECT(0, 0, width, height)
+    brush = gdi32.CreateSolidBrush(0x001B140E)
+    try:
+        user32.FillRect(hdc, ctypes.byref(rc), brush)
+    finally:
+        if brush:
+            gdi32.DeleteObject(brush)
+    if title:
+        gdi32.SetBkMode(hdc, 1)
+        gdi32.SetTextColor(hdc, 0x00F2ECE4)
+        font = gdi32.CreateFontW(-max(28, height // 24), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI")
+        old = None
+        try:
+            if font:
+                old = gdi32.SelectObject(hdc, font)
+            user32.DrawTextW(hdc, title[:80], -1, ctypes.byref(rc), 0x0825)
+        finally:
+            try:
+                if old and old != wt.HGDIOBJ(-1).value:
+                    gdi32.SelectObject(hdc, old)
+            finally:
+                if font:
+                    gdi32.DeleteObject(font)
+
+
+def _delete_frame_cache(gdi32, cache):
+    if cache:
+        dc, bitmap, old = cache
+        try:
+            if old:
+                gdi32.SelectObject(dc, old)
+        finally:
+            try:
+                if bitmap:
+                    gdi32.DeleteObject(bitmap)
+            finally:
+                gdi32.DeleteDC(dc)
+
+
+def _create_frame_cache(user32, gdi32, hwnd, parsed_bmp, title, width, height):
+    """Scale and compose once while hidden; WM_PAINT only copies the finished frame."""
+    screen = user32.GetDC(hwnd)
+    if not screen:
+        return None
+    dc = bitmap = old = None
+    ready = False
+    try:
+        dc = gdi32.CreateCompatibleDC(screen)
+        if not dc:
+            return None
+        bitmap = gdi32.CreateCompatibleBitmap(screen, width, height)
+        if not bitmap:
+            return None
+        old = gdi32.SelectObject(dc, bitmap)
+        if not old or old == wt.HGDIOBJ(-1).value:
+            old = None
+            return None
+        _draw_frame(user32, gdi32, dc, parsed_bmp, title, width, height)
+        ready = True
+        return dc, bitmap, old
+    finally:
+        try:
+            user32.ReleaseDC(hwnd, screen)
+        finally:
+            if dc and not ready:
+                _delete_frame_cache(gdi32, (dc, bitmap, old))
 
 
 def _ease_out_cubic(t: float) -> float:
@@ -531,6 +602,10 @@ def _run_curtain_window(
     with _PAINT_LOCK:
         _PAINT_STATE[int(hwnd)] = (parsed_bmp, title, mon_w, mon_h)
     try:
+        cache = _create_frame_cache(user32, _gdi32, hwnd, parsed_bmp, title, mon_w, mon_h)
+        if cache:
+            with _PAINT_LOCK:
+                _PAINT_CACHE[int(hwnd)] = cache
         user32.SetLayeredWindowAttributes(hwnd, 0, 0, 2)  # LWA_ALPHA
         user32.ShowWindow(hwnd, 4)  # SW_SHOWNOACTIVATE
         user32.UpdateWindow(hwnd)
@@ -541,15 +616,16 @@ def _run_curtain_window(
                 user32.TranslateMessage(ctypes.byref(msg))
                 user32.DispatchMessageW(ctypes.byref(msg))
 
-        # Smooth fade-in (0.28s)
+        # Reduced-motion requests shorten both edges of the transition.
+        fade_in_s = min(0.28, fade_s)
         a = 0
         t_in = time.monotonic()
         while not stop_ev.is_set():
             el = time.monotonic() - t_in
-            a = int(round(255.0 * _ease_out_cubic(el / 0.28)))
+            a = int(round(255.0 * _ease_out_cubic(el / fade_in_s)))
             user32.SetLayeredWindowAttributes(hwnd, 0, a, 2)
             _pump()
-            if el >= 0.28:
+            if el >= fade_in_s:
                 break
             time.sleep(0.014)
 
@@ -592,10 +668,14 @@ def _run_curtain_window(
     finally:
         with _PAINT_LOCK:
             _PAINT_STATE.pop(int(hwnd), None)
+            cache = _PAINT_CACHE.pop(int(hwnd), None)
         try:
-            user32.DestroyWindow(hwnd)
-        except Exception:
-            pass
+            _delete_frame_cache(_gdi32, cache)
+        finally:
+            try:
+                user32.DestroyWindow(hwnd)
+            except Exception:
+                pass
 
 
 _GENERATION = 0

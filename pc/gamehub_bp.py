@@ -550,8 +550,9 @@ class MediaHandler(BaseHTTPRequestHandler):
                     res = launch_curtain.start_curtain(
                         bmp_b64=data.get('bmp_b64'),
                         title=str(data.get('title') or ''),
-                        max_wait_s=9.0,
-                        preview_only=False,
+                        max_wait_s=1.4 if data.get('preview_only') is True else 9.0,
+                        preview_only=data.get('preview_only') is True,
+                        fade_s=0.2 if data.get('fade_s') == 0.2 else 0.55,
                         monitor_rect=launch_curtain.validate_monitor_rect(data.get('monitor_rect')),
                     )
             except (ValueError, KeyError, UnicodeDecodeError, OverflowError, RecursionError):
@@ -1166,15 +1167,29 @@ class Backend:
                     return result
                 return await asyncio.get_running_loop().run_in_executor(None, aggregate)
 
-            async def test_launch_curtain(self, name=''):
+            async def test_launch_curtain(self, name='', payload=None):
                 import launch_curtain
-                return await asyncio.get_running_loop().run_in_executor(
-                    None,
-                    lambda: launch_curtain.start_curtain(
-                        title=str(name or 'Continue?'),
+                from sfw import valid_appid
+                settings = await self.get_settings()
+                if settings.get('launch_curtain') is not True:
+                    return {'ok': True, 'started': False, 'disabled': True}
+                data = payload if isinstance(payload, dict) else {}
+                def preview():
+                    aid = data.get('appid')
+                    safe = valid_appid(aid) and not self._pc_backend.is_sfw_hidden(int(aid))
+                    # Legacy title-only callers remain supported. With SFW enabled,
+                    # an unidentified title/art is never trusted.
+                    legacy = payload is None and settings.get('sfw_mode') is not True
+                    return launch_curtain.start_curtain(
+                        title=str(name or 'Continue?') if safe or legacy else 'Continue?',
+                        bmp_b64=data.get('bmp_b64') if safe else None,
+                        monitor_rect=launch_curtain.validate_monitor_rect(data.get('monitor_rect')),
+                        fade_s=0.2 if data.get('fade_s') == 0.2 else 0.55,
                         max_wait_s=1.4,
                         preview_only=True,
-                    ),
+                    )
+                return await asyncio.get_running_loop().run_in_executor(
+                    None, preview,
                 )
 
             async def check_update(self, force=False):

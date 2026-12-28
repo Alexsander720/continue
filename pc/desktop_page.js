@@ -1140,6 +1140,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     removers.splice(0).forEach(stop=>guard(stop));
     if (frame != null) guard(()=>target.BrowserWindow.cancelAnimationFrame(frame)); frame=null;
     target=doc=null; appid=0; card=hltb=null; loading=false; forgetAchievements();
+    if (typeof __stopLaunchCurtain !== 'undefined') __stopLaunchCurtain.refresh?.();
   }
   function tick() {
     if (disposed) return;
@@ -1160,6 +1161,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
       listen(doc,'visibilitychange',()=>{playback();if(doc.visibilityState!=='hidden')refreshPower();});
       listen(target.BrowserWindow,'blur',()=>{focused=false;playback();});
       listen(target.BrowserWindow,'focus',()=>{focused=true;playback();refreshPower();});
+      if (typeof __stopLaunchCurtain !== 'undefined') __stopLaunchCurtain.refresh?.();
     }
     if (idle()) return;
     resetRoute(); refreshPower(); render(); loadIfNeeded();
@@ -1182,7 +1184,14 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
   // Suffix already fetches settings. Awaiting its publication prevents a default-on flash.
   if (Object.keys(pluginSettings || {}).length) onSettings(pluginSettings);
   timer=setInterval(tick,750); tick();
-  return {dispose() {
+  return {launchContext() {
+    if (disposed || !doc) return null;
+    const hero = query(doc,header.TopCapsule);
+    const background = query(hero,header.HeaderBackgroundImage);
+    return {doc, appid:currentId(), action, hero,
+      background:background?.tagName === 'IMG' ? background : background?.querySelector('img'),
+      logo:hero?.querySelector('.continue-desktop-logo, .gh-logo') || query(hero,header.TitleImageContainer)?.querySelector('img')};
+  }, dispose() {
     if(disposed) return; disposed=true; clearInterval(timer); detach(); paletteCache.clear();
     settingsListeners.delete(onSettings); languageListeners.delete(onLanguage); sourceListeners.delete(onSource); bgListeners.delete(onBackground);
   }};
@@ -1190,6 +1199,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
 guardDesktopDisposal();
 function guardDesktopDisposal() { try { window.__continueDesktopPage?.dispose?.(); } catch (_) {} }
 window.__continueDesktopPage=installDesktopPage();
+__stopLaunchCurtain.refresh?.();
 // Bundle reload invokes the old suffix unload first; chain cleanup without changing BP's implementation.
 const __desktopOriginalUnload=window.__ghPC.unload;
 window.__ghPC.unload=function(...args) { window.__continueDesktopPage.dispose(); return __desktopOriginalUnload.apply(this,args); };
