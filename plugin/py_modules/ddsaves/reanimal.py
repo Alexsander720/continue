@@ -7,8 +7,8 @@ game (data/reanimal/). New tables are not made that way: see "Proof" in AGENTS.m
 Fields:
   chapter / place: title of the chapter (chapters.json)
   chapter_num: 1..9 from chapter row in DT_ChapterSelect / chapters.json
-  collected: total collectibles (masks + posters)
-  masks: total masks found
+  collected: total base-game collectibles (masks + posters), only if every row is recognized
+  masks: total masks found, only if every collectible row is recognized
   posters: total posters found
   active_gameplay_seconds: TotalPlayTime from Default_<N>.sav
 """
@@ -113,13 +113,17 @@ def _read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
     if any(not isinstance(rows, list) or not all(isinstance(row, str) for row in rows)
            for rows in (unlocked, found)):
         raise ValueError("invalid profile row names")
+    if len(found) > data["total_collectibles"] or any(not row.strip() for row in found):
+        raise ValueError("invalid collectible rows")
     if len(set(found)) != len(found):
         raise ValueError("duplicate collectible rows")
     posters = [x for x in found if str(x).startswith("Poster_")]
     masks = [x for x in found if x in data["masks"]]
-    if (len(found) != len(posters) + len(masks) or len(masks) > data["total_masks"]
-            or len(posters) > data["total_posters"] or len(found) > data["total_collectibles"]):
+    if len(masks) > data["total_masks"] or len(posters) > data["total_posters"]:
         raise ValueError("invalid collectible counts")
+    # Extra/DLC rows need not be in the base-game table. Their membership in the
+    # 21 masks / 41 collectibles is unproven, so omit only those aggregates.
+    collection_known = len(found) == len(posters) + len(masks)
 
     boy_mask_row = prof.get("BoyEquippedMaskName")
     girl_mask_row = prof.get("GirlEquippedMaskName")
@@ -153,9 +157,9 @@ def _read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
         "chapters_total": len(data["chapters"]),
         "chapters_unlocked": len(unlocked),
         "chapter_row": chapter_row,
-        "collected": len(found),
+        "collected": len(found) if collection_known else None,
         "posters": len(posters),
-        "masks": len(masks),
+        "masks": len(masks) if collection_known else None,
         "total_masks": data["total_masks"],
         "total_posters": data["total_posters"],
         "total_collectibles": data["total_collectibles"],
@@ -168,8 +172,9 @@ def _read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
     if num:
         F.sfact("chapter_num", "flag", "Глава", f"{num}/{len(data['chapters'])}")
     if found:
-        F.sfact("collected", "gem", "Находки", f"{len(found)}/{data['total_collectibles']}")
-        F.sfact("masks", "mask", "Маски", f"{len(masks)}/{data['total_masks']}")
+        if collection_known:
+            F.sfact("collected", "gem", "Находки", f"{len(found)}/{data['total_collectibles']}")
+            F.sfact("masks", "mask", "Маски", f"{len(masks)}/{data['total_masks']}")
         F.sfact("posters", "scroll", "Плакаты", f"{len(posters)}/{data['total_posters']}")
     if play and play >= 60:
         F.sfact("active_gameplay_seconds", "clock", "В этом сейве", dur(play))
@@ -177,6 +182,8 @@ def _read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
     proven = ["place", "chapter", "chapter_num", "collected", "masks", "posters", "active_gameplay_seconds"]
     proven = [key for key in proven if key not in progress or progress[key] is not None]
     unproven = ["chapters_unlocked", "boy_equipped_mask", "girl_equipped_mask"]
+    if not collection_known:
+        unproven += ["collected", "masks"]
 
     return finish({
         "place": place,

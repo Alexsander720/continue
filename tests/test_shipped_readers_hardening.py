@@ -8,6 +8,7 @@ import json
 import math
 import os
 from pathlib import Path
+import shutil
 import sqlite3
 import struct
 import sys
@@ -273,8 +274,55 @@ def test_p2_03_gow_local_and_world_proof_and_icons(tmp_path):
         assert card["fact_sources"][key] == key and key in card["proven"]
         assert card["progress"][key] == expected
     manifest = json.loads((ROOT / "plugin/assets/game_icons/manifest.json").read_text("utf-8"))[str(gow.APPID)]
-    assert counters["here_nornir_chests"]["icon"] == "img:icons/" + manifest["nornir_chests"]
+    assert manifest["here_nornir_chests"] == manifest["nornir_chests"]
     assert "here_nornir_chests" in card["nonmonotonic"]
+
+
+def test_gow_all_local_icons_resolve_with_reader_assets_hidden(tmp_path, monkeypatch):
+    from test_god_of_war import slot
+    from reader_sandbox import validate_card
+    from tools.build_site_cards import _apply_icons, Pictures, site_facts
+
+    # Exercise the actual backend method through the site's existing loader.
+    assets = ROOT / "plugin/assets/game_icons"
+    icons = tmp_path / "data/icons"
+    icons.mkdir(parents=True)
+    shutil.copyfile(assets / "manifest.json", icons / "manifest.json")
+    shutil.copytree(assets / str(gow.APPID), icons / str(gow.APPID))
+    apply_icons = _apply_icons(icons.parent)
+    pictures = Pictures(tmp_path / "media", icons.parent)
+    manifest = json.loads((icons / "manifest.json").read_text("utf-8"))[str(gow.APPID)]
+    regions = table("god_of_war_ragnarok")["regions"]
+    kinds = {kind for rows in regions.values() for kind, _, _ in rows}
+    seen = set()
+    open_path = Path.open
+
+    def sandbox_open(path, *args, **kwargs):
+        if path == assets / "manifest.json":
+            raise FileNotFoundError("plugin/assets is not mounted in the reader sandbox")
+        return open_path(path, *args, **kwargs)
+
+    path = tmp_path / "GOWRSAVE0"
+    for area in regions:
+        # Unlock spoiler-sensitive kinds elsewhere while leaving this area empty.
+        found = {key: 1 for other, rows in regions.items() if other != area for _, key, _ in rows}
+        path.write_bytes(slot(area=int(area), found=found))
+        with monkeypatch.context() as sandbox:
+            sandbox.setattr(Path, "open", sandbox_open)
+            card = validate_card(gow.read(path))
+        assert card is not None and card["place"]
+        apply_icons(card, gow.APPID)
+        local = [cell for key, cell in cells(card).items() if key.startswith("here_")]
+        for cell in local:
+            key = cell["key"]
+            seen.add(key.removeprefix("here_"))
+            assert manifest[key] == manifest[key.removeprefix("here_")]
+            assert cell["icon"].startswith("img:icons/" + manifest[key] + "?v=")
+        site = site_facts(card["facts"], pictures, str(gow.APPID), {})
+        site_local = [cell for fact in site if fact["id"] == "here" for cell in fact.get("cells", [])]
+        assert len(site_local) == len(local)
+        assert all(cell["icon"] and (pictures.media / cell["icon"]).is_file() for cell in site_local)
+    assert seen == kinds  # Includes rifts, even though the 25 real saves do not show here_rifts.
 
 
 BAD_NUMBERS = [True, -1, 1.5, "2", float("nan"), float("inf"), -float("inf")]
@@ -449,12 +497,33 @@ def reanimal_card(tmp_path, monkeypatch):
     return profile, time, lambda: strict(reanimal.read(tmp_path))
 
 
-def test_p2_05_reanimal_duplicate_unknown_and_over_total_rows(reanimal_card):
+def test_p2_05_reanimal_duplicate_malformed_and_over_total_rows(reanimal_card):
     profile, _, read = reanimal_card
-    for rows in (["NotACollectible"] * 42, ["NotACollectible"], ["Poster_1"] * 2,
+    for rows in (["NotACollectible"] * 42, ["Poster_1"] * 2, [""], ["   "],
+                 [1], "BirdHead", [f"Unknown_{n}" for n in range(42)],
                  [f"Poster_{n}" for n in range(21)]):
         profile["CollectibleRowNames"] = rows
         assert read()["facts"] == []
+
+
+@pytest.mark.parametrize("rows", [["NotACollectible"], ["Mask_1", "Poster_1"],
+                                  ["BugCatcherMask", "DefaultRabbitMask", "BirdHead"]])
+def test_reanimal_unknown_collectibles_preserve_unaffected_fields(reanimal_card, rows):
+    profile, time, read = reanimal_card
+    profile["CollectibleRowNames"] = rows
+    profile["SaveSlotToMetadata"] = [[0, {"CurrentChapterRowName": "DeadInTheWater"}]]
+    time["TotalPlayTime"] = 720.0
+    card = read()
+    assert card["place"] == card["chapter"] == "Dead in the Water"
+    assert facts(card)["chapter_num"]["value"] == "1/9"
+    assert card["play_seconds"] == card["progress"]["active_gameplay_seconds"] == 720
+    assert "active_gameplay_seconds" in facts(card)
+    assert card["progress"]["posters"] == rows.count("Poster_1")
+    assert "posters" in facts(card) and "posters" in card["proven"]
+    for key in ("masks", "collected"):
+        assert card["progress"][key] is None
+        assert key not in facts(card) and key not in card["proven"]
+        assert key not in card["fact_sources"] and key in card["unproven"]
 
 
 def test_p2_05_reanimal_masks_only_from_table(reanimal_card):

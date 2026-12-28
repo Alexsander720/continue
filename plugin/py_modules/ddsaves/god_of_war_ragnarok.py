@@ -16,7 +16,6 @@ The words, the totals and the keys come from the files of the game: tools/god_of
 from __future__ import annotations
 
 import os
-import json
 import struct
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
@@ -198,17 +197,12 @@ def _card(data: bytes, h: Dict[str, Any], path: Path) -> Dict[str, Any]:
         local = {kind: row for kind, row in left.items() if kind in KNOWN or world[kind][0]}
         F.counters("here", select(word["here"]), cells(local))
         if local:
-            # Keep the existing packaged pictures while giving local counts their own provenance.
-            try:
-                icon_map = json.loads((Path(__file__).resolve().parents[2] / "assets/game_icons/manifest.json").read_text(encoding="utf-8")).get(str(APPID), {})
-            except (OSError, ValueError):
-                icon_map = {}
+            # Local counts have their own provenance; the backend resolves their
+            # packaged icons, which are not mounted in the reader sandbox.
             for cell in F.items[-1]["groups"][0]["people"]:
                 kind = cell["key"]
                 key = "here_" + kind
                 cell["key"] = key
-                if kind in icon_map:
-                    cell["icon"] = "img:icons/" + icon_map[kind]
                 F.sources.pop(kind, None)
                 F.sources[key] = key
                 progress[key] = local[kind][0]
