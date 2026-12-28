@@ -11,20 +11,20 @@ pause
 exit /b %continue_result%
 
 :cli
-rem SHIFT does not change %%*. Rebuild only when removing a standalone --cli.
+rem SHIFT does not change %%*. Rebuild both CLI routes one argument at a time.
 set "forward="
-set "strip="
 :next
 if [%1]==[] goto run
-if /i "%~1"=="--cli" set "strip=1"
-if /i not "%~1"=="--cli" set forward=%forward% %1
+if /i "%~1"=="--cli" goto skip
+set "arg=%~1"
+rem A single final backslash escapes the closing quote in native argv parsing.
+rem Keep an already escaped pair from callers such as subprocess.list2cmdline.
+if "%arg:~-1%"=="\" if not "%arg:~-2%"=="\\" set "arg=%arg%\"
+set forward=%forward% "%arg%"
+:skip
 shift /1
 goto next
 
 :run
-if defined strip goto stripped
-"%powershell%" -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1" %*
-exit /b %ERRORLEVEL%
-:stripped
 "%powershell%" -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1" %forward%
 exit /b %ERRORLEVEL%

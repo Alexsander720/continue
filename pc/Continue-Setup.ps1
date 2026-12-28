@@ -4,7 +4,7 @@ using namespace System.Drawing
 
 [CmdletBinding()]
 param(
-    [ValidateSet('en', 'uk', 'ru')][string]$Lang,
+    [string]$Lang = [System.Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName,
     [switch]$SelfTest
 )
 $ErrorActionPreference = 'Stop'
@@ -31,6 +31,20 @@ $strings = @{
         Closed = 'Closed'
         Other = 'Other listener'
         Unknown = 'Unavailable'
+        Checking = 'Checking status…'
+        NeedInstall = 'Continue? is not installed. Choose Install / Update to get started.'
+        StartSteam = 'Start Steam and open a game page.'
+        MediaBusy = 'Another program is using port 8793. Close it and run setup again.'
+        DebugBusy = 'Port 8080 is busy or Steam returned an unexpected response. Check the port and restart Steam.'
+        NeedFlag = 'The Steam debug flag is missing. Run setup again, then restart Steam.'
+        NeedRestart = 'Steam has not opened the debug port. Close your games and restart Steam.'
+        NeedTask = 'The startup task is missing. Run setup again.'
+        NeedHelper = 'Continue? is stopped. Run setup again. If it stops again, check the log.'
+        OwnerOffline = 'Continue? is not responding. Keep your personal card service running and run setup again.'
+        Offline = 'Continue? is not responding. Run setup again or check Diagnostics.'
+        Waiting = 'Waiting for Steam. Open a game page. If nothing changes, check Diagnostics.'
+        OwnerReady = 'Continue? is working alongside your personal card service. Open Big Picture.'
+        Ready = 'Continue? is working. Open a game page in Steam or Big Picture.'
         Safe = 'No admin rights needed. Your Steam games and saves stay untouched.'
         Options = 'Smooth start, music and the community list stay off until you turn them on in Steam.'
         Install = 'Install / Update'
@@ -45,7 +59,7 @@ $strings = @{
         Done = 'Done'
         Failed = 'Failed. Check the log.'
         Wait = 'Please wait for the current operation to finish before closing Setup.'
-        Consent = "Enable Steam's local debugging port (127.0.0.1:8080) and install or update Continue? Any program on this PC can use the port to control Steam.`n`nSetup adds a debug flag in Steam, files under %LOCALAPPDATA%\Continue and a sign-in task. Restart Steam yourself after closing your games."
+        Consent = "Enable Steam's local debugging port (127.0.0.1:8080) and install or update Continue? Any program on this PC can use the port to control Steam.`n`nSetup adds a debug flag in Steam, files under %LOCALAPPDATA%\Continue and a sign-in task.`n`nAfter installation finishes, close your games and restart Steam yourself."
         Remove = 'Remove Continue? Your Steam games, saves, Continue? settings and downloads will stay. Restart Steam yourself after closing your games.'
         Movie = 'Removed. Check your Steam startup movie.'
         Privacy = 'Privacy warning. Review before sharing.'
@@ -62,6 +76,20 @@ $strings = @{
         Closed = 'Закрито'
         Other = 'Інший процес'
         Unknown = 'Немає даних'
+        Checking = 'Перевіряємо стан…'
+        NeedInstall = 'Continue? не встановлено. Натисни «Встановити / Оновити».'
+        StartSteam = 'Запусти Steam і відкрий сторінку гри.'
+        MediaBusy = 'Порт 8793 зайнятий іншою програмою. Закрий її й повтори встановлення.'
+        DebugBusy = 'Порт 8080 зайнятий або Steam відповів неочікувано. Перевір порт і перезапусти Steam.'
+        NeedFlag = 'Немає файлу налагодження Steam. Повтори встановлення й перезапусти Steam.'
+        NeedRestart = 'Steam ще не відкрив порт налагодження. Закрий ігри й перезапусти Steam.'
+        NeedTask = 'Немає завдання для автозапуску. Повтори встановлення.'
+        NeedHelper = 'Continue? не працює. Повтори встановлення. Якщо це не допоможе, перевір журнал.'
+        OwnerOffline = 'Continue? не відповідає. Залиш особисту службу карток увімкненою й повтори встановлення.'
+        Offline = 'Continue? не відповідає. Повтори встановлення або запусти діагностику.'
+        Waiting = 'Чекаємо на Steam. Відкрий сторінку гри. Якщо нічого не зміниться, запусти діагностику.'
+        OwnerReady = 'Continue? працює разом з особистою службою карток. Відкрий Big Picture.'
+        Ready = 'Continue? працює. Відкрий сторінку гри у Steam або Big Picture.'
         Safe = 'Права адміністратора не потрібні. Твої ігри в Steam і збереження залишаться без змін.'
         Options = 'Плавний запуск, музика й список спільноти вимкнені, доки ти не ввімкнеш їх у Steam.'
         Install = 'Встановити / Оновити'
@@ -76,7 +104,7 @@ $strings = @{
         Done = 'Готово'
         Failed = 'Помилка. Перевір журнал.'
         Wait = 'Зачекай, доки завершиться операція, і тоді закрий вікно.'
-        Consent = "Увімкнути локальний порт налагодження Steam (127.0.0.1:8080) і встановити чи оновити Continue? Будь-яка програма на цьому ПК зможе керувати Steam через цей порт.`n`nІнсталятор додасть файл налагодження в Steam, файли в %LOCALAPPDATA%\Continue і завдання для запуску під час входу. Закрий ігри й перезапусти Steam самостійно."
+        Consent = "Увімкнути локальний порт налагодження Steam (127.0.0.1:8080) і встановити чи оновити Continue? Будь-яка програма на цьому ПК зможе керувати Steam через цей порт.`n`nІнсталятор додасть файл налагодження в Steam, файли в %LOCALAPPDATA%\Continue і завдання для запуску під час входу.`n`nПісля завершення встановлення закрий ігри й перезапусти Steam самостійно."
         Remove = 'Видалити Continue? Твої ігри в Steam, збереження, налаштування й завантаження Continue? залишаться. Закрий ігри й перезапусти Steam самостійно.'
         Movie = 'Видалено. Перевір заставку Steam.'
         Privacy = 'Перевір особисті дані перед публікацією.'
@@ -93,6 +121,20 @@ $strings = @{
         Closed = 'Закрыт'
         Other = 'Другой процесс'
         Unknown = 'Нет данных'
+        Checking = 'Проверяем статус…'
+        NeedInstall = 'Continue? не установлено. Нажми «Установить / Обновить».'
+        StartSteam = 'Запусти Steam и открой страницу игры.'
+        MediaBusy = 'Порт 8793 занят другой программой. Закрой её и повтори установку.'
+        DebugBusy = 'Порт 8080 занят или Steam ответил неожиданно. Проверь порт и перезапусти Steam.'
+        NeedFlag = 'Нет файла отладки Steam. Повтори установку и перезапусти Steam.'
+        NeedRestart = 'Steam ещё не открыл порт отладки. Закрой игры и перезапусти Steam.'
+        NeedTask = 'Нет задания для автозапуска. Повтори установку.'
+        NeedHelper = 'Continue? не работает. Повтори установку. Если это не поможет, проверь журнал.'
+        OwnerOffline = 'Continue? не отвечает. Оставь личную службу карточек включённой и повтори установку.'
+        Offline = 'Continue? не отвечает. Повтори установку или запусти диагностику.'
+        Waiting = 'Ждём Steam. Открой страницу игры. Если ничего не изменится, запусти диагностику.'
+        OwnerReady = 'Continue? работает вместе с личной службой карточек. Открой Big Picture.'
+        Ready = 'Continue? работает. Открой страницу игры в Steam или Big Picture.'
         Safe = 'Права администратора не нужны. Твои игры в Steam и сохранения останутся без изменений.'
         Options = 'Плавный запуск, музыка и список сообщества выключены, пока ты не включишь их в Steam.'
         Install = 'Установить / Обновить'
@@ -107,13 +149,12 @@ $strings = @{
         Done = 'Готово'
         Failed = 'Ошибка. Проверь журнал.'
         Wait = 'Дождись завершения операции, потом закрой окно.'
-        Consent = "Включить локальный порт отладки Steam (127.0.0.1:8080) и установить или обновить Continue? Любая программа на этом ПК сможет управлять Steam через этот порт.`n`nУстановщик добавит файл отладки в Steam, файлы в %LOCALAPPDATA%\Continue и задание для запуска при входе. Закрой игры и перезапусти Steam самостоятельно."
+        Consent = "Включить локальный порт отладки Steam (127.0.0.1:8080) и установить или обновить Continue? Любая программа на этом ПК сможет управлять Steam через этот порт.`n`nУстановщик добавит файл отладки в Steam, файлы в %LOCALAPPDATA%\Continue и задание для запуска при входе.`n`nПосле завершения установки закрой игры и перезапусти Steam самостоятельно."
         Remove = 'Удалить Continue? Твои игры в Steam, сохранения, настройки и загрузки Continue? останутся. Закрой игры и перезапусти Steam самостоятельно.'
         Movie = 'Удалено. Проверь заставку Steam.'
         Privacy = 'Проверь данные перед публикацией.'
     }
 }
-if (-not $Lang) { $Lang = [System.Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName }
 if (-not $strings.ContainsKey($Lang)) { $Lang = 'en' }
 
 function Get-Guide {
@@ -199,10 +240,11 @@ function Update-Layout {
         Set-Box $key $x 248 $width 48
         $x += $width+10
     }
-    Set-Box Log 24 315 138 38
-    Set-Box Indicator 166 315 ($w-512) 38
-    Set-Box Guide ($w-338) 315 126 38
-    Set-Box Copy ($w-204) 315 180 38
+    Set-Box Hint 24 298 ($w-48) 24
+    Set-Box Log 24 324 138 38
+    Set-Box Indicator 166 324 ($w-512) 38
+    Set-Box Guide ($w-338) 324 126 38
+    Set-Box Copy ($w-204) 324 180 38
     Set-Box Output 24 366 ($w-48) ($h-390)
     $panel.ResumeLayout()
 }
@@ -211,6 +253,29 @@ function Set-Badge($key, $message, $ok, $suffix = '') {
     $badge = $ui["Value$key"]
     $badge.Text = $strings[$Lang][$message] + $suffix
     $badge.ForeColor = if ($ok) { $green } elseif ($message -eq 'Other') { $amber } else { $ink }
+}
+
+# Match status.ps1's priority using its JSON fields, independent of its English hint.
+function Get-StatusHintKey {
+    if (-not $snapshot) {
+        if ($resultKey -eq 'Failed' -and -not $job) { return 'Unknown' }
+        return 'Checking'
+    }
+    if (-not $snapshot.installed) { return 'NeedInstall' }
+    if (-not $snapshot.steam_running) { return 'StartSteam' }
+    if ($snapshot.media -eq 'other' -and $snapshot.mode -eq 'full') { return 'MediaBusy' }
+    if ($snapshot.cdp -eq 'other') { return 'DebugBusy' }
+    if (-not $snapshot.debug_flag) { return 'NeedFlag' }
+    if ($snapshot.cdp -eq 'closed') { return 'NeedRestart' }
+    if (-not $snapshot.task_owned) { return 'NeedTask' }
+    if (-not $snapshot.service_running) { return 'NeedHelper' }
+    if ($snapshot.mode -eq 'owner-theme') {
+        if ($snapshot.media -ne 'continue') { return 'OwnerOffline' }
+        return 'OwnerReady'
+    }
+    if (-not $snapshot.health_owned) { return 'Offline' }
+    if ($snapshot.injection -ne 'injected') { return 'Waiting' }
+    return 'Ready'
 }
 
 function Update-Text {
@@ -225,6 +290,8 @@ function Update-Text {
         $ui[$code].ForeColor = if ($code -eq $Lang) { $base } else { $ink }
     }
     if ($feedback.Enabled) { $ui.Copy.Text = $t.Copied }
+    $ui.Copy.Enabled = ($job.Name -ne 'Diagnose')
+    $ui.Hint.Text = $t[(Get-StatusHintKey)]
     foreach ($key in $actions.Keys) { $ui[$key].Enabled = ($null -eq $job) }
     $ui.Indicator.Text = if ($job) { $t.Working } elseif ($resultKey) { $t[$resultKey] } else { '' }
     $ui.Indicator.ForeColor = if ($job -or $resultKey -eq 'Done') { $accent } else { $amber }
@@ -254,10 +321,14 @@ function Start-Action([string]$name, [switch]$Refresh) {
     if ($job -or $SelfTest) { return }
     $action = $actions[$name]
     if (-not $Refresh) {
+        $feedback.Stop()
         $script:resultKey = ''
-        Write-Log ("--- " + $strings[$Lang][$name] + " ---")
+        $script:diagnosticReport = $null
+        $ui.Output.Clear()
+        if ($name -ne 'Diagnose') { Write-Log ("--- " + $strings[$Lang][$name] + " ---") }
     }
     $process = [Diagnostics.Process]::new()
+    $started = $false
     try {
         $info = $process.StartInfo
         $info.FileName = Join-Path $PSHOME 'powershell.exe'
@@ -272,13 +343,14 @@ function Start-Action([string]$name, [switch]$Refresh) {
         $info.StandardOutputEncoding = [Text.Encoding]::UTF8
         $info.StandardErrorEncoding = [Text.Encoding]::UTF8
         $info.EnvironmentVariables['PYTHONIOENCODING'] = 'utf-8'
-        [void]$process.Start()
+        $started = $process.Start()
+        if (-not $started) { throw "Could not start $($action.File)" }
         $process.StandardInput.Close()
         $script:job = @{
             Name = $name
             Refresh = [bool]$Refresh
             Process = $process
-            Json = [Text.StringBuilder]::new()
+            Stdout = [Text.StringBuilder]::new()
             Streams = @(
                 @{ Reader = $process.StandardOutput; Task = $process.StandardOutput.ReadLineAsync(); Error = $false }
                 @{ Reader = $process.StandardError; Task = $process.StandardError.ReadLineAsync(); Error = $true }
@@ -286,10 +358,16 @@ function Start-Action([string]$name, [switch]$Refresh) {
         }
         $timer.Start()
     } catch {
-        Write-Log $_.Exception.Message
+        $message = $_.Exception.Message
+        $script:job = $null
+        try { $timer.Stop() } catch { Write-Log $_.Exception.Message }
+        try {
+            if ($started -and -not $process.HasExited) { $process.Kill() }
+        } catch { Write-Log $_.Exception.Message }
+        finally { $process.Dispose() }
+        Write-Log $message
         if ($name -eq 'Status') { $script:snapshot = $null }
         $script:resultKey = 'Failed'
-        $process.Dispose()
     }
     Update-Text
 }
@@ -300,15 +378,19 @@ function Complete-Action {
     $code = $job.Process.ExitCode
     $job.Process.Dispose()
     if ($name -eq 'Status') { $script:snapshot = $null }
+    if ($name -eq 'Diagnose' -and $code -in 0,2) {
+        # Only diagnose.ps1 stdout belongs to the report. Neither stderr nor
+        # the automatic status refresh is covered by its privacy check.
+        $script:diagnosticReport = $job.Stdout.ToString()
+    }
     try {
         if ($code -eq 0) {
             if ($name -eq 'Status') {
-                $data = $job.Json.ToString() | ConvertFrom-Json
+                $data = $job.Stdout.ToString() | ConvertFrom-Json
                 foreach ($field in 'installed','service_running','steam_running') {
                     if ($data.$field -isnot [bool]) { throw "status.ps1: $field" }
                 }
                 $script:snapshot = $data
-                if (-not $job.Refresh -or -not $ui.Output.TextLength) { Write-Log $data.hint }
                 if (-not $job.Refresh) {
                     Write-Log ($data | Select-Object version, service_running, task_owned, injection, steam_running, debug_flag, cdp, cdp_port, media, media_port, mode | ConvertTo-Json)
                 }
@@ -338,9 +420,10 @@ function Read-Action {
             try { $line = $stream.Task.GetAwaiter().GetResult() }
             catch { Write-Log $_.Exception.Message; $line = $null }
             if ($null -eq $line) { $stream.Task = $null; break }
-            if ($job.Name -eq 'Status' -and -not $stream.Error) {
-                [void]$job.Json.AppendLine($line)
-            } else { Write-Log $line }
+            if (-not $stream.Error -and $job.Name -in 'Status','Diagnose') {
+                [void]$job.Stdout.AppendLine($line)
+            }
+            if ($stream.Error -or $job.Name -ne 'Status') { Write-Log $line }
             $stream.Task = $stream.Reader.ReadLineAsync()
         }
     }
@@ -396,6 +479,7 @@ function Initialize-Window {
     New-SetupControl Status button 15 $card $ink $true
     New-SetupControl Diagnose button 15 $card $ink $true
     New-SetupControl Uninstall button 15 $card $rose $true
+    New-SetupControl Hint label 14 $base $ink
     New-SetupControl Log label 17 $base $ink $true
     New-SetupControl Indicator label 14 $base $accent
     New-SetupControl Guide button 14 $card $accent
@@ -415,9 +499,10 @@ function Initialize-Window {
         } catch { Write-Log $_.Exception.Message }
     })
     $ui.Copy.Add_Click({
-        if (-not $ui.Output.TextLength) { return }
+        $text = if ($null -ne $diagnosticReport) { $diagnosticReport } else { $ui.Output.Text }
+        if (-not $text) { return }
         try {
-            [Clipboard]::SetText($ui.Output.Text)
+            [Clipboard]::SetText($text)
             $feedback.Stop()
             $feedback.Start()
             Update-Text
@@ -511,6 +596,7 @@ public static extern bool SetProcessDPIAware();
     $amber = Get-Color '#ffcd89'
     $rose = Get-Color '#ffaca9'
     $job = $null
+    $diagnosticReport = $null
     $snapshot = $null
     $resultKey = ''
     if ($SelfTest) { $scales = 1.0, 1.25, 1.5, 2.0 }

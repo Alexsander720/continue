@@ -40,7 +40,7 @@ def test_gui_utf8_bom_and_launcher_contract():
     assert "127.0.0.1:8080" in text
     batch = CMD.read_text(encoding="ascii")
     assert '-STA -File "%~dp0Continue-Setup.ps1"' in batch
-    assert '-File "%~dp0install.ps1" %*' in batch
+    assert '-File "%~dp0install.ps1" %forward%' in batch
     assert "--cli" in batch
     assert "runas" not in batch.lower()
 
@@ -82,22 +82,50 @@ def test_ps51_ast_and_every_child_parameter():
 
 
 @windows
-@pytest.mark.parametrize("lang", ["en", "ru", "uk"])
-def test_selftest(lang):
+@pytest.mark.parametrize("lang, expected", [
+    ("en", "en"), ("ru", "ru"), ("uk", "uk"), ("de", "en"), ("invalid", "en"), ("", "en"),
+])
+def test_selftest(lang, expected):
     out = run_ps("-File", str(GUI), "-SelfTest", "-Lang", lang)
-    assert f"SelfTest OK: {lang} (100%, 125%, 150%, 200%)" in out
+    assert f"SelfTest OK: {expected} (100%, 125%, 150%, 200%)" in out
+
+
+@windows
+@pytest.mark.parametrize("culture", ["de-DE", "fr-FR"])
+def test_selftest_unsupported_ui_culture(culture):
+    out = run_ps("-Command", rf"""
+        [Threading.Thread]::CurrentThread.CurrentUICulture = [cultureinfo]::GetCultureInfo('{culture}')
+        & .\pc\Continue-Setup.ps1 -SelfTest
+        exit $LASTEXITCODE
+    """)
+    assert "SelfTest OK: en " in out
 
 
 @windows
 @pytest.mark.parametrize("args", [
     [], ["--cli"], ["/h"], ["-NoRestart", "-Silent"],
     ["--cli", "-SourceRoot", "a & b! (2)", "-NonInteractive"],
+    ["--cli", "-SourceRoot", "a & b! (2)\\", "-NonInteractive"],
     ["-SourceRoot", "a --cli folder", "--cli", "-AcceptDebugPort"],
     ["-a", "-b", "-c", "-d", "--cli", "-e", "-f", "-g", "-h", "-i", "-j"],
 ])
 def test_cmd_routes_arguments_to_recorders(tmp_path, args):
+    check_launcher(tmp_path, args)
+
+
+@windows
+@pytest.mark.parametrize("prefix", [[], ["--cli"]])
+def test_cmd_literal_trailing_backslash(tmp_path, prefix):
+    # An interactive cmd user types one final backslash. Passing an argv list
+    # to subprocess would double it before setup.cmd ever sees the argument.
+    directory = str(tmp_path / "My Dir & files! (2)") + "\\"
+    args = [*prefix, "-InstallDir", directory, "-NoRestart"]
+    check_launcher(tmp_path, args, raw=True)
+
+
+def check_launcher(tmp_path, args, raw=False):
     # Never put a real install.ps1 or GUI alongside the copied launcher.
-    package = tmp_path / "test package"
+    package = tmp_path / "test & package!"
     package.mkdir()
     batch = CMD.read_text(encoding="ascii").replace("install.ps1", "record.ps1")
     (package / CMD.name).write_text(batch, encoding="ascii", newline="\n")
@@ -107,8 +135,15 @@ def test_cmd_routes_arguments_to_recorders(tmp_path, args):
                 sta=[Threading.Thread]::CurrentThread.ApartmentState.ToString()} | ConvertTo-Json -Compress))
             if ($MyInvocation.MyCommand.Name -eq 'record.ps1') { exit 17 }
         """, encoding="ascii")
+    command = ["cmd.exe", "/d", "/v:off", "/c", "call", str(package / CMD.name)]
+    if raw:
+        command = subprocess.list2cmdline(command) + " " + " ".join(
+            f'"{arg}"' if " " in arg else arg for arg in args
+        )
+    else:
+        command.extend(args)
     result = subprocess.run(
-        ["cmd.exe", "/d", "/c", "call", str(package / CMD.name), *args],
+        command,
         stdin=subprocess.DEVNULL, capture_output=True, timeout=30, cwd=tmp_path,
     )
     assert result.returncode == (17 if args else 0), (result.stdout, result.stderr)
@@ -117,6 +152,17 @@ def test_cmd_routes_arguments_to_recorders(tmp_path, args):
     assert recorded["args"] == [a for a in args if a != "--cli"]
     if not args:
         assert recorded["sta"] == "STA"
+
+
+def run_window_probe(tmp_path, harness, lang="uk"):
+    # Replace the message loop and clipboard sink only in this isolated copy.
+    source = GUI.read_text(encoding="utf-8-sig")
+    assert source.count("[Application]::Run($form)") == 1
+    assert source.count("[Clipboard]::SetText(") == 1
+    source = source.replace("[Clipboard]::SetText(", "$script:copied = (")
+    probe = tmp_path / GUI.name
+    probe.write_text(source.replace("[Application]::Run($form)", harness), encoding="utf-8-sig")
+    return run_ps("-File", str(probe), "-Lang", lang)
 
 
 @windows
@@ -134,7 +180,7 @@ def test_async_utf8_two_pipes_and_followup_status(tmp_path):
         param([switch]$Json, [switch]$NonInteractive)
         if (-not ($Json -and $NonInteractive)) { exit 1 }
         @{installed=$true; version='0.3.0'; service_running=$true; steam_running=$false;
-            cdp='closed'; hint='Перевірка'} | ConvertTo-Json
+            cdp='closed'; hint='English CLI hint'} | ConvertTo-Json
     """, encoding="utf-8-sig")
     harness = r"""
         Start-Action Diagnose
@@ -153,16 +199,107 @@ def test_async_utf8_two_pipes_and_followup_status(tmp_path):
         }
         Start-Action Status
         while ($job) { [Application]::DoEvents(); Start-Sleep -Milliseconds 20 }
-        if (-not $ui.Output.Text.Contains('Перевірка')) { throw 'missing details' }
+        if (-not $ui.Output.Text.Contains('service_running') -or $ui.Output.Text.Contains('English CLI hint') -or
+            $ui.Hint.Text -ne 'Запусти Steam і відкрий сторінку гри.') { throw 'wrong status details' }
         $click = [Button].GetMethod('OnClick', [Reflection.BindingFlags]'Instance,NonPublic')
         $click.Invoke($ui.ru, @([EventArgs]::Empty))
-        if ($ui.Install.Text -ne $strings.ru.Install -or $ui.ValuePort.Text -ne $strings.ru.Closed) {
+        if ($ui.Install.Text -ne $strings.ru.Install -or $ui.ValuePort.Text -ne $strings.ru.Closed -or
+            $ui.Hint.Text -ne 'Запусти Steam и открой страницу игры.') {
             throw 'live language switch failed'
         }
         Write-Output 'pump OK'
     """
-    source = GUI.read_text(encoding="utf-8-sig")
-    assert source.count("[Application]::Run($form)") == 1
-    probe = tmp_path / GUI.name
-    probe.write_text(source.replace("[Application]::Run($form)", harness), encoding="utf-8-sig")
-    assert run_ps("-File", str(probe), "-Lang", "uk") == "pump OK"
+    assert run_window_probe(tmp_path, harness) == "pump OK"
+
+
+@windows
+def test_timer_start_failure_releases_child_and_form(tmp_path):
+    (tmp_path / "status.ps1").write_text("Start-Sleep -Seconds 15", encoding="ascii")
+    harness = r"""
+        $timer | Add-Member -Force -MemberType ScriptMethod -Name Start -Value {
+            $script:original = $job.Process
+            $script:child = [Diagnostics.Process]::GetProcessById($original.Id)
+            [void]$child.Handle
+            throw 'poll startup failure'
+        }
+        try {
+            Start-Action Status
+            if (-not $child -or -not $child.WaitForExit(3000)) { throw 'child still running' }
+            if ($null -ne $original.Id) { throw 'process handle not disposed' }
+            if ($job -or $timer.Enabled -or $resultKey -ne 'Failed' -or
+                -not $ui.Output.Text.Contains('poll startup failure')) { throw 'failed startup state' }
+            foreach ($key in $actions.Keys) {
+                if (-not $ui[$key].Enabled) { throw "$key still disabled" }
+            }
+            $closing = [FormClosingEventArgs]::new([CloseReason]::UserClosing, $false)
+            $close = [Form].GetMethod('OnFormClosing', [Reflection.BindingFlags]'Instance,NonPublic')
+            $close.Invoke($form, @($closing))
+            if ($closing.Cancel) { throw 'close blocked' }
+            Write-Output 'cleanup OK'
+        } finally {
+            if ($child) {
+                if (-not $child.HasExited) { $child.Kill() }
+                $child.Dispose()
+            }
+        }
+    """
+    assert run_window_probe(tmp_path, harness) == "cleanup OK"
+
+
+@windows
+def test_copy_after_diagnostics_excludes_previous_and_followup_output(tmp_path):
+    (tmp_path / "diagnose.ps1").write_text("""
+        [Console]::Error.WriteLine('private stderr path')
+        Write-Output 'Privacy check : PASS'
+    """, encoding="ascii")
+    (tmp_path / "status.ps1").write_text("""
+        [Console]::Error.WriteLine('private refresh path')
+        exit 1
+    """, encoding="ascii")
+    harness = r"""
+        Write-Log 'private install path'
+        Start-Action Diagnose
+        if ($ui.Output.TextLength -or $ui.Copy.Enabled) { throw 'old or incomplete report available' }
+        while ($job) { [Application]::DoEvents(); Start-Sleep -Milliseconds 20 }
+        if (-not $ui.Copy.Enabled -or -not $ui.Output.Text.Contains('private stderr path') -or
+            -not $ui.Output.Text.Contains('private refresh path')) { throw 'missing fixture output' }
+        $click = [Button].GetMethod('OnClick', [Reflection.BindingFlags]'Instance,NonPublic')
+        $click.Invoke($ui.Copy, @([EventArgs]::Empty))
+        if ($copied.Trim() -ne 'Privacy check : PASS') { throw "unsafe copy: $copied" }
+        Start-Action Status
+        while ($job) { [Application]::DoEvents(); Start-Sleep -Milliseconds 20 }
+        $click.Invoke($ui.Copy, @([EventArgs]::Empty))
+        if (-not $copied.Contains('private refresh path') -or $copied.Contains('PASS')) {
+            throw 'stale diagnostics after another action'
+        }
+        Write-Output 'copy OK'
+    """
+    assert run_window_probe(tmp_path, harness) == "copy OK"
+
+
+@windows
+@pytest.mark.parametrize("lang", ["en", "uk", "ru"])
+def test_initial_hint_and_install_guidance(tmp_path, lang):
+    (tmp_path / "status.ps1").write_text("""
+        @{installed=$false; service_running=$false; steam_running=$false;
+            hint='English CLI hint'} | ConvertTo-Json
+    """, encoding="ascii")
+    harness = r"""
+        $t = $strings[$Lang]
+        if ($ui.Hint.Text -ne $t.Checking -or $ui.ValueProduct.Text -ne $t.Unknown -or
+            $ui.Helper.Text -ne $t.Helper) { throw 'wrong initial language' }
+        Start-Action Status -Refresh
+        while ($job) { [Application]::DoEvents(); Start-Sleep -Milliseconds 20 }
+        if ($ui.Output.Text.Contains('English CLI hint') -or $ui.ValueProduct.Text -ne $t.Missing -or
+            $ui.Hint.Text -ne $t.NeedInstall -or -not $ui.Hint.Text.Contains($t.Install)) {
+            throw 'wrong startup hint'
+        }
+        $restart = @{
+            en = 'After installation finishes, close your games and restart Steam yourself.'
+            uk = 'Після завершення встановлення закрий ігри й перезапусти Steam самостійно.'
+            ru = 'После завершения установки закрой игры и перезапусти Steam самостоятельно.'
+        }
+        if (-not $t.Consent.Contains($restart[$Lang])) { throw 'missing manual restart guidance' }
+        Write-Output 'language OK'
+    """
+    assert run_window_probe(tmp_path, harness, lang) == "language OK"
