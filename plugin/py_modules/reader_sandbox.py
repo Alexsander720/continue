@@ -148,8 +148,9 @@ def reader_native_dirs(slug: str) -> List[Path]:
             resolved_home = home.resolve(strict=True)
             if any(home.joinpath(*parts[:i]).is_symlink() for i in range(1, len(parts) + 1)):
                 continue
-            if target.is_dir() and target.resolve(strict=True) == resolved_home.joinpath(*parts):
-                dirs.append(target)
+            canonical = resolved_home.joinpath(*parts)
+            if target.is_dir() and target.resolve(strict=True) == canonical and not _common.is_unsafe_path(canonical):
+                dirs.append(canonical)
         except (OSError, RuntimeError):
             continue
     return dirs
@@ -166,6 +167,36 @@ def _installdir(appid: int) -> Optional[str]:
         if m:
             return m.group(1)
     return None
+
+
+def _safe_mount_targets(paths) -> List[Path]:
+    """Resolve trusted anchors only; never resolve away links below them."""
+    if not paths:
+        return []
+    anchors = [_common.deck_home(), _common.xdg_base("XDG_DATA_HOME"), _common.xdg_base("XDG_CONFIG_HOME"),
+               *_common.steam_roots(), *_common.steam_libraries()]
+    roots = []
+    for anchor in anchors:
+        try:
+            roots.append((anchor, anchor.resolve()))
+        except (OSError, RuntimeError):
+            continue
+    roots.sort(key=lambda pair: len(pair[0].parts), reverse=True)
+    safe = []
+    for path in paths:
+        target = Path(path)
+        if ".." in target.parts or "\x00" in str(target):
+            continue
+        for anchor, canonical in roots:
+            try:
+                tail = target.relative_to(anchor)
+            except ValueError:
+                continue
+            target = canonical / tail
+            break
+        if not _common.is_unsafe_path(target):
+            safe.append(target)
+    return _common._uniq(safe)
 
 
 def bind_targets(appids: List[int], slug: Optional[str] = None) -> Tuple[List[Path], List[Path]]:
@@ -187,7 +218,7 @@ def bind_targets(appids: List[int], slug: Optional[str] = None) -> Tuple[List[Pa
             vdf = root / rel_vdf
             if vdf.is_file():
                 files.append(vdf)
-    return _common._uniq(dirs), _common._uniq(files)
+    return _safe_mount_targets(dirs), _safe_mount_targets(files)
 
 
 def sandbox_argv(argv: List[str], dirs: List[Path], files: List[Path], env: Dict[str, str]) -> List[str]:
@@ -197,7 +228,7 @@ def sandbox_argv(argv: List[str], dirs: List[Path], files: List[Path], env: Dict
            "--symlink", "usr/bin", "/bin", "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
            "--ro-bind-try", "/etc/localtime", "/etc/localtime",   # local time for save timestamps
            "--ro-bind", str(PY_MODULES), str(PY_MODULES)]
-    for target in (*dirs, *files):
+    for target in _safe_mount_targets([*dirs, *files]):
         cmd += ["--ro-bind-try", str(target), str(target)]
     for key, value in env.items():
         cmd += ["--setenv", key, value]

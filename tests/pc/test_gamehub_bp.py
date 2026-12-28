@@ -7,6 +7,20 @@ import pytest
 import gamehub_bp
 
 
+@pytest.mark.parametrize("xdg", ["", "relative-data/", "./data", "../data"])
+def test_default_root_ignores_relative_xdg_data_home(tmp_path, monkeypatch, xdg):
+    monkeypatch.setattr(gamehub_bp, "is_windows", lambda: False)
+    monkeypatch.setattr(gamehub_bp.Path, "home", lambda: tmp_path)
+    monkeypatch.setenv("XDG_DATA_HOME", xdg)
+    assert gamehub_bp.default_root() == tmp_path / ".local/share/continue-bp"
+
+
+def test_default_root_accepts_absolute_xdg_data_home(tmp_path, monkeypatch):
+    monkeypatch.setattr(gamehub_bp, "is_windows", lambda: False)
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "custom-data"))
+    assert gamehub_bp.default_root() == tmp_path / "custom-data/continue-bp"
+
+
 @pytest.mark.parametrize("values,expected", [
     ([], 403), ([""], 403), (["\u00e9"], 403), (["a" * 63], 403),
     (["a" * 64, "a" * 64], 403), (["A" * 64], 403),

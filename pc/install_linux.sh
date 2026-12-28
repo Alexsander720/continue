@@ -40,8 +40,12 @@ if any(ord(c) < 32 for c in raw):
 print(os.path.realpath(raw))
 PY_ANCHOR
 }
-data_home=$(canonical_anchor "${XDG_DATA_HOME:-$HOME/.local/share}")
-config_home=$(canonical_anchor "${XDG_CONFIG_HOME:-$HOME/.config}")
+data_home=${XDG_DATA_HOME:-}
+config_home=${XDG_CONFIG_HOME:-}
+[[ "$data_home" == /* ]] || data_home=$HOME/.local/share
+[[ "$config_home" == /* ]] || config_home=$HOME/.config
+data_home=$(canonical_anchor "$data_home")
+config_home=$(canonical_anchor "$config_home")
 root=$data_home/continue-bp
 unit=$config_home/systemd/user/continue-bp.service
 export CONTINUE_LINUX_SOURCE="$source_root" CONTINUE_LINUX_ROOT="$root" CONTINUE_LINUX_UNIT="$unit"

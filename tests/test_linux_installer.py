@@ -220,6 +220,27 @@ elif 'stop' in sys.argv or 'disable' in sys.argv:
         assert result.returncode == 0, result.stderr
 
 
+def test_relative_xdg_paths_use_home_defaults_from_any_working_directory(installation):
+    package, _, env, _ = installation
+    home = package.parent / 'home with spaces'
+    home.mkdir()
+    env.update(HOME=linux(home), XDG_DATA_HOME='relative-data/', XDG_CONFIG_HOME='relative-config/')
+    root = home / '.local/share/continue-bp'
+    unit = home / '.config/systemd/user/continue-bp.service'
+    for name in ('caller-one', 'caller two'):
+        caller = package.parent / name
+        caller.mkdir()
+        for args in (['status', '--no-systemd'], ['install', '--dry-run']):
+            result = command(['bash', '-c', 'cd -- "$1" && shift && exec bash "$@"',
+                              'test', linux(caller), linux(package / 'pc/install_linux.sh'), *args], env)
+            assert result.returncode == 0, result.stdout + result.stderr
+            assert f'Continue? {args[0]}: {linux(root)}' in result.stdout
+            if '--dry-run' in args:
+                assert f'User service path: {linux(unit)}' in result.stdout
+        assert list(caller.iterdir()) == []
+    assert root.with_name(root.name + '.lifecycle.lock').is_file()
+
+
 @pytest.mark.parametrize('systemd', [False, True])
 def test_failed_start_restores_previous_app_receipt_and_running_service(installation, systemd):
     package, root, env, invoke = installation

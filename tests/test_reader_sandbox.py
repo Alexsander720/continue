@@ -13,6 +13,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 PY_MODULES = ROOT / "plugin" / "py_modules"
 sys.path.insert(0, str(PY_MODULES))
@@ -53,6 +55,114 @@ def read(path_or_dir=None):
     return finish({{"place": None, "chapter": None, "objective": None, "progress": {{"day": data["day"]}},
                    "facts": [fact("sun", "День", data["day"], id="day")], "proven": ["day"], "unproven": []}}, path)
 '''
+
+
+@pytest.mark.parametrize("linked", ["steamuser", "prefix-parent", "userdata", "game", "vdf", "vdf-parent"])
+def test_mount_sources_reject_links_and_linked_ancestors(tmp_path, monkeypatch, linked):
+    common = reader_sandbox._common
+    home = tmp_path / "home"
+    steam = home / ".local/share/Steam"
+    user = steam / "steamapps/compatdata/413150/pfx/drive_c/users/steamuser"
+    cloud = steam / "userdata/12345/413150"
+    game = steam / "steamapps/common/Probe"
+    vdf = steam / "config/libraryfolders.vdf"
+    for path in (user, cloud, game, vdf.parent):
+        path.mkdir(parents=True)
+    vdf.write_text('"libraryfolders" {}', encoding="utf-8")
+    (steam / "steamapps/appmanifest_413150.acf").write_text('"installdir" "Probe"', encoding="utf-8")
+    targets = {"steamuser": user, "prefix-parent": user.parents[3], "userdata": cloud,
+               "game": game, "vdf": vdf, "vdf-parent": vdf.parent}
+    link = targets[linked]
+    outside = tmp_path / "unrelated"
+    outside.mkdir()
+    (outside / "private-marker").write_text("private", encoding="utf-8")
+    if link.is_dir():
+        shutil.copytree(link, outside, dirs_exist_ok=True)
+        shutil.rmtree(link)
+    else:
+        shutil.copyfile(link, outside / link.name)
+        link.unlink()
+    try:
+        link.symlink_to(outside if linked != "vdf" else outside / link.name,
+                        target_is_directory=linked != "vdf")
+    except OSError as error:
+        pytest.skip(f"symlinks unavailable: {error}")
+    monkeypatch.setattr(common, "deck_home", lambda: home)
+    monkeypatch.setattr(common, "steam_roots", lambda: [steam])
+    monkeypatch.setattr(common, "steam_libraries", lambda: [steam])
+    monkeypatch.setattr(common, "steam_userdata", lambda appid: [cloud])
+    monkeypatch.setattr(common, "current_places", lambda: None)
+    monkeypatch.setattr(reader_sandbox, "_state", {"checked": True, "bwrap": "bwrap"})
+    unsafe = {"steamuser": user, "prefix-parent": user, "userdata": cloud,
+              "game": game, "vdf": vdf, "vdf-parent": vdf}[linked]
+    assert common.is_unsafe_path(unsafe)
+    dirs, files = reader_sandbox.bind_targets([413150])
+    assert dirs == [path for path in (user, cloud, game) if path != unsafe]
+    assert files == ([] if unsafe == vdf else [vdf])
+    # Bypass collection as well: argv must independently reject unsafe inputs.
+    argv = reader_sandbox.sandbox_argv(["test"], [user, cloud, game], [vdf], {})
+    mounts = [argv[i + 1] for i, word in enumerate(argv) if word == "--ro-bind-try"]
+    assert str(unsafe) not in mounts
+    assert str(outside) not in mounts
+    for path in (*dirs, *files):
+        assert str(path) in mounts
+
+
+@pytest.mark.parametrize("anchor", ["home", "steam", "xdg"])
+def test_mount_sources_allow_linked_trusted_anchors(tmp_path, monkeypatch, anchor):
+    common = reader_sandbox._common
+    real = tmp_path / "real"
+    real.mkdir()
+    alias = tmp_path / "alias"
+    try:
+        alias.symlink_to(real, target_is_directory=True)
+    except OSError as error:
+        pytest.skip(f"symlinks unavailable: {error}")
+    home = alias if anchor == "home" else tmp_path / "home"
+    steam = alias if anchor == "steam" else home / ".local/share/Steam"
+    user = steam / "steamapps/compatdata/413150/pfx/drive_c/users/steamuser"
+    user.mkdir(parents=True)
+    config = alias if anchor == "xdg" else home / ".config"
+    native = config / "StardewValley/Saves"
+    native.mkdir(parents=True)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(config))
+    monkeypatch.setattr(common, "deck_home", lambda: home)
+    monkeypatch.setattr(common, "steam_roots", lambda: [steam])
+    monkeypatch.setattr(common, "steam_libraries", lambda: [steam])
+    monkeypatch.setattr(common, "steam_userdata", lambda appid: [])
+    monkeypatch.setattr(common, "current_places", lambda: None)
+    monkeypatch.setattr(reader_sandbox, "_state", {"checked": True, "bwrap": "bwrap"})
+    dirs, files = reader_sandbox.bind_targets([413150], "stardew_valley")
+    assert dirs == [native.resolve(), user.resolve()]
+    argv = reader_sandbox.sandbox_argv(["test"], dirs, files, {})
+    for path in dirs:
+        assert argv[argv.index(str(path)) - 1] == "--ro-bind-try"
+
+
+@pytest.mark.parametrize("source", ["native", "own-folder"])
+def test_native_and_nonsteam_mount_sources_reject_links(tmp_path, monkeypatch, source):
+    common = reader_sandbox._common
+    unsafe = tmp_path / ".config/UNDERTALE"
+    valid = tmp_path / ".local/share/UNDERTALE"
+    outside = tmp_path / "private"
+    unsafe.parent.mkdir()
+    valid.mkdir(parents=True)
+    outside.mkdir()
+    try:
+        unsafe.symlink_to(outside, target_is_directory=True)
+    except OSError as error:
+        pytest.skip(f"symlinks unavailable: {error}")
+    places = {"folders": [str(unsafe), str(valid)]} if source == "own-folder" else None
+    monkeypatch.setattr(common, "deck_home", lambda: tmp_path)
+    monkeypatch.setattr(common, "steam_roots", lambda: [])
+    monkeypatch.setattr(common, "steam_libraries", lambda: [])
+    monkeypatch.setattr(common, "current_places", lambda: places)
+    monkeypatch.setattr(reader_sandbox, "_state", {"checked": True, "bwrap": "bwrap"})
+    dirs, files = reader_sandbox.bind_targets([], "undertale" if source == "native" else None)
+    assert dirs == [valid] and files == []
+    argv = reader_sandbox.sandbox_argv(["test"], [unsafe, valid], [], {})
+    assert str(unsafe) not in argv and str(outside) not in argv
+    assert argv[argv.index(str(valid)) - 1] == "--ro-bind-try"
 
 
 class StaticTests(unittest.TestCase):

@@ -121,7 +121,9 @@ def is_windows():
 def default_root():
     if is_windows():
         return Path(os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData/Local') / 'Continue'
-    return Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share') / 'continue-bp'
+    data_home = os.environ.get('XDG_DATA_HOME', '')
+    anchor = Path(data_home) if os.path.isabs(data_home) else Path.home() / '.local/share'
+    return anchor / 'continue-bp'
 
 
 def steam_registry_path():
