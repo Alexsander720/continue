@@ -92,6 +92,14 @@ class InspectionTests(unittest.TestCase):
 
 
 class FileTests(unittest.TestCase):
+    def test_non_directory_optional_children_do_not_hide_root_save(self):
+        for name in ('LocalOnly', 'win64_save'):
+            with self.subTest(child=name):
+                (self.root / name).write_bytes(b'unrelated file')
+                card = reader.read(self.root)
+                self.assert_blank(card)
+                self.assertEqual(card['diagnostics']['byte_count'], 3)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

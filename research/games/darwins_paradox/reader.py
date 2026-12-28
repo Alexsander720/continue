@@ -70,7 +70,9 @@ def candidate_files(directory: Path) -> list[Path]:
     roots = [directory]
     local = directory / "LocalOnly"
     if local.exists():
-        roots.append(checked_path(local))
+        local = checked_path(local)
+        if local.is_dir():
+            roots.append(local)
     count = 0
     for root in roots:
         with os.scandir(root) as entries:

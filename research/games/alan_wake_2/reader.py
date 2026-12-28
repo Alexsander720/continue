@@ -13,7 +13,7 @@ from pathlib import Path
 import re
 import struct
 
-from ddsaves._common import LANGUAGES, lang, table
+from ddsaves._common import LANGUAGES, lang, steam_libraries, table
 from ddsaves._engines import SaveFormatError, bounded_read_bytes
 
 def _is_reparse_link(info):
@@ -303,12 +303,16 @@ def _candidate_slot_dirs(path_or_dir=None) -> list[Path]:
         roots.append(Path(os.environ["LOCALAPPDATA"]) / "Remedy" / "AlanWake2")
     if os.environ.get("APPDATA"):
         roots.append(Path(os.environ["APPDATA"]) / "Goldberg EpicEmu Saves" / "Remedy" / "AlanWake2")
-    steam_compat = Path.home() / ".local/share/Steam/steamapps/compatdata"
-    if not _unsafe(steam_compat) and steam_compat.is_dir():
-        for cdir in steam_compat.iterdir():
-            cand = cdir / "pfx/drive_c/users/steamuser/AppData/Local/Remedy/AlanWake2"
-            if not _unsafe(cand) and cand.is_dir():
-                roots.append(cand)
+    # Non-Steam shortcut IDs vary. Check prefixes in every discovered library,
+    # including external Deck libraries, rather than assuming one Steam root.
+    libraries = list(steam_libraries()) + [Path.home() / ".local/share/Steam"]
+    for library in dict.fromkeys(libraries):
+        steam_compat = library / "steamapps/compatdata"
+        if not _unsafe(steam_compat) and steam_compat.is_dir():
+            for cdir in steam_compat.iterdir():
+                cand = cdir / "pfx/drive_c/users/steamuser/AppData/Local/Remedy/AlanWake2"
+                if not _unsafe(cand) and cand.is_dir():
+                    roots.append(cand)
 
     slots: list[Path] = []
     for r in roots:
@@ -336,6 +340,9 @@ def find(path_or_dir=None) -> Path | None:
             continue
         try:
             hdr = parse_header_chunk(bounded_read_bytes(hp, max_bytes=MAX_HEADER_BYTES))
+            # A usable slot consists of both chunks. Do not let a newer header
+            # hide an older complete slot while its persistent chunk is corrupt.
+            parse_persistent_chunk(bounded_read_bytes(pp, max_bytes=MAX_PERSISTENT_BYTES))
             mt = hp.stat().st_mtime
         except (OSError, ValueError):
             continue

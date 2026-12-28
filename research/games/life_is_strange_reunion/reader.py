@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 import re
 import struct
-from ddsaves._common import documents_dirs, newest, proton_user
+from ddsaves._common import documents_dirs, proton_user
 from ddsaves._engines import SaveFormatError, bounded_read_bytes
 
 def _is_reparse_link(info):
@@ -70,7 +70,27 @@ def find(path_or_dir=None) -> Path | None:
             for f in folder.iterdir():
                 if _SLOT.fullmatch(f.name) and not _unsafe(f) and f.is_file():
                     cands.append(f)
-    return newest(cands)
+    eligible = []
+    for path in cands:
+        try:
+            eligible.append((path.stat().st_mtime_ns, str(path), path))
+        except OSError:
+            continue
+    for _, _, path in sorted(eligible, reverse=True):
+        try:
+            _header(path)
+            return path
+        except (OSError, ValueError, struct.error):
+            continue
+    return None
+
+
+def _header(path) -> dict:
+    raw = bounded_read_bytes(path, max_bytes=MAX_BYTES)
+    if len(raw) < 32 or raw[:4] != b"GVAS":
+        raise SaveFormatError("not a GVAS save")
+    gvas_ver, pkg_ver = struct.unpack_from("<II", raw, 4)
+    return {"gvas_version": gvas_ver, "package_version": pkg_ver, "slot_bytes": len(raw)}
 
 
 def read(path_or_dir=None, *, language=None) -> dict:
@@ -78,12 +98,8 @@ def read(path_or_dir=None, *, language=None) -> dict:
         path = find(path_or_dir)
         if path is None:
             return _empty()
-        raw = bounded_read_bytes(path, max_bytes=MAX_BYTES)
-        if len(raw) < 32 or raw[:4] != b"GVAS":
-            raise SaveFormatError("not a GVAS save")
-        gvas_ver, pkg_ver = struct.unpack_from("<II", raw, 4)
         out = _empty()
-        out["progress"] = {"gvas_version": gvas_ver, "package_version": pkg_ver, "slot_bytes": len(raw)}
+        out["progress"] = _header(path)
         return out
     except (OSError, ValueError, TypeError, struct.error):
         return _empty()

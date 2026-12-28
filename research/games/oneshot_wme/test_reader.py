@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "plugin/py_modules"))
@@ -15,6 +16,43 @@ import tables
 
 
 class OneShotWmeBlueprintTests(unittest.TestCase):
+    def test_corrupt_optional_perma_data_preserves_main_save(self) -> None:
+        valid = b'{"tileMapSaveData":{"currentMap":67},"inventoryData":[true,false],"flagData":[0,0,0,0,0,0,0,0]}'
+        bad_values = (b"", b"\xff", b'{"permaVarData":[0,NaN]}',
+                      b'{"permaVarData":[0,Infinity]}', b'{"permaVarData":[0,-Infinity]}',
+                      b'{"permaVarData":[0,1e999]}', b"[" * 2000 + b"]" * 2000,
+                      b'{"permaVarData":[0,-1]}', b'{"permaVarData":[0,100001]}',
+                      b'{"permaVarData":[0,true]}', b"x" * 256)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "save.dat").write_bytes(valid)
+            for bad in bad_values:
+                with self.subTest(prefix=bad[:32]):
+                    (root / "p-settings.dat").write_bytes(bad)
+                    with patch.object(reader, "MAX_BYTES", 128):
+                        card = reader.read(root)
+                    self.assertEqual(card["progress"]["current_map"], 67)
+                    self.assertEqual(card["progress"]["inventory_count"], 1)
+                    self.assertNotIn("times_cleared", card["progress"])
+                    self.assertEqual(card["facts"], [])
+
+    def test_optional_parser_recursion_error_is_isolated(self) -> None:
+        main = {"tileMapSaveData": {"currentMap": 7}, "inventoryData": [], "flagData": []}
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "save.dat").write_text("{}", encoding="utf-8")
+            (root / "p-settings.dat").write_text("{}", encoding="utf-8")
+            with patch.object(reader, "parse_json_safe", side_effect=[main, RecursionError()]):
+                self.assertEqual(reader.read(root)["progress"]["current_map"], 7)
+
+    def test_invalid_main_numbers_remain_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "save.dat"
+            for value in (-1, 10001, True, float("nan"), float("inf")):
+                obj = {"tileMapSaveData": {"currentMap": value}, "inventoryData": [], "flagData": []}
+                path.write_text(json.dumps(obj), encoding="utf-8")
+                self.assertEqual(reader.read(path)["progress"], {})
+
     def test_decodes_json_save_and_redacts_player_name(self) -> None:
         words = [0] * 8
         words[401 // 64] |= 1 << (401 % 64)  # 1 wallpaper

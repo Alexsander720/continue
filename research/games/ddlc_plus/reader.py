@@ -22,10 +22,10 @@ def _is_reparse_link(info):
     return bool(getattr(info, "st_file_attributes", 0) & 0x400)
 
 try:
-    from ddsaves._common import deck_home, newest, proton_user
+    from ddsaves._common import deck_home, proton_user
 except ModuleNotFoundError:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "plugin/py_modules"))
-    from ddsaves._common import deck_home, newest, proton_user
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "plugin/py_modules"))
+    from ddsaves._common import deck_home, proton_user
 
 APPID = 1388880
 MAX_BYTES = 64 * 1024 * 1024
@@ -152,7 +152,7 @@ def discover(path_or_dir=None) -> Path | None:
             root = guarded_path(directory)
             if root.is_file():
                 if path_or_dir is not None:
-                    candidates.append(root)
+                    return root
                 continue
             for name in SAVE_NAMES:
                 try:
@@ -163,7 +163,21 @@ def discover(path_or_dir=None) -> Path | None:
                     continue
         except (OSError, ValueError):
             continue
-    return newest(candidates)
+    # Explicit files still report corruption through read(); directory discovery
+    # chooses the newest readable envelope, never a corrupt shadowing sibling.
+    eligible = []
+    for candidate in candidates:
+        try:
+            eligible.append((candidate.stat().st_mtime_ns, str(candidate), candidate))
+        except OSError:
+            continue
+    for _, _, candidate in sorted(eligible, reverse=True):
+        try:
+            inspect_container(snapshot(candidate))
+            return candidate
+        except (OSError, ValueError, EOFError, OverflowError, zlib.error):
+            continue
+    return None
 
 
 def read(path_or_dir=None) -> dict:

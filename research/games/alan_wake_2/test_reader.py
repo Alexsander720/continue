@@ -6,6 +6,7 @@ import struct
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "plugin/py_modules"))
@@ -86,6 +87,47 @@ def _make_synthetic_slot(
 
 
 class AlanWake2BlueprintTests(unittest.TestCase):
+    def test_proton_discovery_in_external_steam_library(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            library = Path(td) / "external-library"
+            slot = library / "steamapps/compatdata/123/pfx/drive_c/users/steamuser/AppData/Local/Remedy/AlanWake2/aw2-savegame-slot-00"
+            slot.mkdir(parents=True)
+            header, persistent = _make_synthetic_slot()
+            (slot / "header.chunk").write_bytes(header)
+            (slot / "persistent.chunk").write_bytes(persistent)
+            with patch.object(reader, "steam_libraries", return_value=[library]), patch.object(reader.Path, "home", return_value=Path(td)), patch.dict(reader.os.environ, {}, clear=True):
+                self.assertEqual(reader.find(), slot)
+
+    def test_corrupt_newer_chunk_does_not_hide_complete_older_slot(self) -> None:
+        for bad_chunk in ("header.chunk", "persistent.chunk"):
+            with self.subTest(chunk=bad_chunk), tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                for index in (0, 1):
+                    slot = root / f"aw2-savegame-slot-{index:02d}"
+                    slot.mkdir()
+                    header, persistent = _make_synthetic_slot(ts=index + 1)
+                    (slot / "header.chunk").write_bytes(header)
+                    (slot / "persistent.chunk").write_bytes(persistent)
+                (slot / bad_chunk).write_bytes(b"corrupt")
+                self.assertEqual(reader.find(root), root / "aw2-savegame-slot-00")
+                self.assertEqual(reader.read(root)["progress"]["placed_clues"], 1)
+                self.assertEqual(reader.read(slot)["progress"], {})
+
+    def test_nonfinite_play_time_and_forged_counts_fail_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            header, persistent = _make_synthetic_slot()
+            (root / "persistent.chunk").write_bytes(persistent)
+            for value in (float("nan"), float("inf"), -float("inf")):
+                (root / "header.chunk").write_bytes(_make_synthetic_slot(play_sec=value)[0])
+                self.assertEqual(reader.read(root)["progress"], {})
+            (root / "header.chunk").write_bytes(header)
+            # Case count immediately follows envelope and schema versions.
+            forged = bytearray(persistent)
+            struct.pack_into("<I", forged, 34, 0xffffffff)
+            (root / "persistent.chunk").write_bytes(forged)
+            self.assertEqual(reader.read(root)["progress"], {})
+
     def test_synthetic_slot_parses_and_sorts_by_header_timestamp(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             acct = Path(td) / "76d896143a294b33b870215a99e16da5"

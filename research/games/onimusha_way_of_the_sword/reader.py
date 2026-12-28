@@ -64,7 +64,9 @@ def candidate_files(directory: Path) -> list[Path]:
     for child in ("LocalOnly", "win64_save"):
         local = directory / child
         if local.exists():
-            roots.append(checked_path(local))
+            local = checked_path(local)
+            if local.is_dir():
+                roots.append(local)
     count = 0
     for root in roots:
         with os.scandir(root) as entries:

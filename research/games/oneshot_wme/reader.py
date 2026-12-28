@@ -107,23 +107,25 @@ def read(path_or_dir=None, *, language=None) -> dict:
         if any(type(x) is not int or not 0 <= x < (1 << 64) for x in flags):
             raise SaveFormatError("invalid flagData")
 
-        # Merge perma flags (151..175) if p-settings.dat sits next to save.dat
-        merged_flags = list(flags)
+        # Optional perma data must not invalidate a readable main save.
         perma_path = path.with_name("p-settings.dat")
         times_cleared = None
-        if not _unsafe(perma_path) and perma_path.is_file():
-            pdata = parse_json_safe(bounded_read_bytes(perma_path, max_bytes=MAX_BYTES), max_bytes=MAX_BYTES)
-            if isinstance(pdata, dict) and isinstance(pdata.get("permaVarData"), list):
-                pvars = pdata["permaVarData"]
-                if len(pvars) > 1 and type(pvars[1]) is int and 0 <= pvars[1] <= 100_000:
-                    times_cleared = pvars[1]  # var 77 = 76 + 1 ('times game cleared')
+        try:
+            if not _unsafe(perma_path) and perma_path.is_file():
+                pdata = parse_json_safe(bounded_read_bytes(perma_path, max_bytes=MAX_BYTES), max_bytes=MAX_BYTES)
+                if isinstance(pdata, dict) and isinstance(pdata.get("permaVarData"), list):
+                    pvars = pdata["permaVarData"]
+                    if len(pvars) > 1 and type(pvars[1]) is int and 0 <= pvars[1] <= 100_000:
+                        times_cleared = pvars[1]  # var 77 = 76 + 1 ('times game cleared')
+        except (OSError, ValueError, TypeError, OverflowError, RecursionError):
+            pass
 
         progress = {
             "current_map": cur_map,
             "inventory_count": sum(x is True for x in inv),
-            "wallpapers_unlocked": sum(_flag_set(merged_flags, b) for b in _WALLPAPER_FLAGS),
-            "friends_unlocked": sum(_flag_set(merged_flags, b) for b in _FRIEND_FLAGS),
-            "themes_unlocked": sum(_flag_set(merged_flags, b) for b in _THEME_FLAGS),
+            "wallpapers_unlocked": sum(_flag_set(flags, b) for b in _WALLPAPER_FLAGS),
+            "friends_unlocked": sum(_flag_set(flags, b) for b in _FRIEND_FLAGS),
+            "themes_unlocked": sum(_flag_set(flags, b) for b in _THEME_FLAGS),
         }
         if times_cleared is not None:
             progress["times_cleared"] = times_cleared

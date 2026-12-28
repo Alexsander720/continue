@@ -4,6 +4,8 @@ import hashlib
 import os
 import stat
 import struct
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -19,6 +21,24 @@ ENVELOPE = bytes((0,)) + struct.pack("<iiii", 1, -1, 1, 0) + bytes((11,))
 
 
 class ReaderTests(unittest.TestCase):
+    def test_corrupt_newer_sibling_does_not_shadow_valid_older_envelope(self):
+        for bad in (b"", b"invalid", gzip.compress(ENVELOPE)[:-5]):
+            with self.subTest(prefix=bad[:10]):
+                old = self.save(name="save_0.sav")
+                new = self.save(bad, name="save_1.sav")
+                os.utime(old, (10, 10))
+                os.utime(new, (20, 20))
+                self.assertEqual(reader.discover(self.root), old)
+                card = reader.read(self.root)
+                self.assertEqual(card["diagnostics"]["expanded_bytes"], 18)
+                self.assert_hidden(card)
+                self.assertEqual(reader.read(new)["reason"], "unsupported_or_corrupt_save")
+
+    def test_standalone_import_finds_repository_helpers(self):
+        result = subprocess.run([sys.executable, "-I", "-B", str(Path(reader.__file__).resolve())],
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.root = Path(self.temporary.name)

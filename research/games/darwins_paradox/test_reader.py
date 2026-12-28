@@ -100,6 +100,12 @@ class InspectionTests(unittest.TestCase):
 
 
 class FileTests(unittest.TestCase):
+    def test_non_directory_localonly_does_not_hide_root_save(self):
+        (self.root / 'LocalOnly').write_bytes(b'unrelated file')
+        card = reader.read(self.root)
+        self.assert_blank(card)
+        self.assertEqual(card['diagnostics']['byte_count'], 3)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
