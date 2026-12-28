@@ -16,6 +16,8 @@ import base64
 import ctypes
 import ctypes.wintypes as wt
 import logging
+import math
+import ntpath
 import os
 import struct
 import threading
@@ -31,9 +33,14 @@ _IGNORED_EXES = frozenset({
     "explorer.exe", "dwm.exe", "shellexperiencehost.exe", "startmenuexperiencehost.exe",
     "searchhost.exe", "textinputhost.exe", "applicationframehost.exe", "taskmgr.exe",
     "python.exe", "pythonw.exe", "conhost.exe", "cmd.exe", "powershell.exe",
+    "beservice.exe", "crashpad_handler.exe", "epicwebhelper.exe", "upc.exe",
+    "eadesktop.exe", "ealauncher.exe", "easteamproxy.exe", "ubisoftconnect.exe",
+    "battle.net.exe", "launcher.exe",
 })
+_IGNORED_PREFIXES = ("easyanticheat", "r5apex_eac")
 
 _LOCK = threading.Lock()
+_PAINT_LOCK = threading.Lock()
 _ACTIVE_STOP: Optional[threading.Event] = None
 _ACTIVE_THREAD: Optional[threading.Thread] = None
 _CLASS_REGISTERED = False
@@ -93,6 +100,21 @@ def _get_win32() -> tuple[Any, Any, Any]:
     user32.GetSystemMetrics.restype = ctypes.c_int
     user32.IsWindowVisible.argtypes = [wt.HWND]
     user32.IsWindowVisible.restype = wt.BOOL
+    user32.IsIconic.argtypes = [wt.HWND]
+    user32.IsIconic.restype = wt.BOOL
+    user32.GetForegroundWindow.argtypes = []
+    user32.GetForegroundWindow.restype = wt.HWND
+    user32.MonitorFromWindow.argtypes = [wt.HWND, wt.DWORD]
+    user32.MonitorFromWindow.restype = wt.HANDLE
+    user32.MonitorFromRect.argtypes = [ctypes.POINTER(wt.RECT), wt.DWORD]
+    user32.MonitorFromRect.restype = wt.HANDLE
+    user32.GetMonitorInfoW.argtypes = [wt.HANDLE, ctypes.c_void_p]
+    user32.GetMonitorInfoW.restype = wt.BOOL
+    try:
+        user32.SetThreadDpiAwarenessContext.argtypes = [wt.HANDLE]
+        user32.SetThreadDpiAwarenessContext.restype = wt.HANDLE
+    except AttributeError:
+        pass  # Pre-Windows 10: leave the host's DPI context alone.
     user32.GetWindowRect.argtypes = [wt.HWND, ctypes.POINTER(wt.RECT)]
     user32.GetWindowRect.restype = wt.BOOL
     user32.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
@@ -102,6 +124,8 @@ def _get_win32() -> tuple[Any, Any, Any]:
 
     gdi32.SetStretchBltMode.argtypes = [wt.HDC, ctypes.c_int]
     gdi32.SetStretchBltMode.restype = ctypes.c_int
+    gdi32.SetBrushOrgEx.argtypes = [wt.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_void_p]
+    gdi32.SetBrushOrgEx.restype = wt.BOOL
     gdi32.StretchDIBits.argtypes = [
         wt.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
         ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
@@ -156,16 +180,10 @@ def _ensure_wnd_class():
             hdc = user32.BeginPaint(hwnd, ctypes.byref(ps))
             if hdc:
                 try:
-                    state = _PAINT_STATE.get(int(hwnd))
+                    with _PAINT_LOCK:
+                        state = _PAINT_STATE.get(int(hwnd))
                     parsed_bmp, title, mon_w, mon_h = state if state else (None, "", 1920, 1080)
-                    if parsed_bmp is not None:
-                        bw, bh, bmi_hdr, pixels = parsed_bmp
-                        gdi32.SetStretchBltMode(hdc, 4)  # HALFTONE
-                        gdi32.StretchDIBits(
-                            hdc, 0, 0, mon_w, mon_h, 0, 0, bw, bh,
-                            pixels, bmi_hdr, 0, 0x00CC0020,
-                        )
-                    else:
+                    if not _blit_cover(gdi32, hdc, parsed_bmp, mon_w, mon_h):
                         brush = gdi32.CreateSolidBrush(0x001B140E)
                         rc = wt.RECT(0, 0, mon_w, mon_h)
                         user32.FillRect(hdc, ctypes.byref(rc), brush)
@@ -258,8 +276,129 @@ def decode_bmp_b64(b64_text: Any) -> Optional[bytes]:
     return raw if parse_bmp24(raw) is not None else None
 
 
-def _snapshot_large_windows(min_w: int = 640, min_h: int = 360) -> set[int]:
-    """Return HWNDs of currently visible large top-level windows (Windows only)."""
+def validate_monitor_rect(value: Any) -> Optional[dict[str, int]]:
+    """Bound untrusted browser coordinates; Win32 resolves the actual monitor bounds."""
+    if not isinstance(value, dict):
+        return None
+    result = {}
+    for key in ("x", "y", "w", "h"):
+        n = value.get(key)
+        if isinstance(n, bool) or not isinstance(n, (int, float)):
+            return None
+        if abs(n) > 131072 or not math.isfinite(n):
+            return None
+        result[key] = int(round(n))
+    if not (16 <= result["w"] <= 32768 and 16 <= result["h"] <= 32768):
+        return None
+    return result
+
+
+def _resolve_monitor_rect(user32, monitor_rect=None) -> tuple[int, int, int, int]:
+    """Resolve native full bounds, preferring Steam's HWND over CSS/DPI-scaled hints.
+
+    Called in the curtain worker's per-monitor-aware DPI context. Never changes
+    process DPI awareness or the foreground window.
+    """
+    class MONITORINFO(ctypes.Structure):
+        _fields_ = [("cbSize", wt.DWORD), ("rcMonitor", wt.RECT),
+                    ("rcWork", wt.RECT), ("dwFlags", wt.DWORD)]
+
+    try:
+        hwnd = user32.GetForegroundWindow()
+        monitor = None
+        if hwnd and _hwnd_exe_name(int(hwnd)) in {"steam.exe", "steamwebhelper.exe"}:
+            monitor = user32.MonitorFromWindow(hwnd, 2)  # MONITOR_DEFAULTTONEAREST
+        hint = validate_monitor_rect(monitor_rect)
+        if not monitor and hint:
+            rc = wt.RECT(hint["x"], hint["y"], hint["x"] + hint["w"], hint["y"] + hint["h"])
+            monitor = user32.MonitorFromRect(ctypes.byref(rc), 2)
+        if not monitor:
+            monitor = user32.MonitorFromWindow(None, 1)  # MONITOR_DEFAULTTOPRIMARY
+        info = MONITORINFO()
+        info.cbSize = ctypes.sizeof(info)
+        if monitor and user32.GetMonitorInfoW(monitor, ctypes.byref(info)):
+            rc = info.rcMonitor
+            bounds = validate_monitor_rect({"x": rc.left, "y": rc.top,
+                                            "w": rc.right - rc.left, "h": rc.bottom - rc.top})
+            if bounds:
+                return tuple(bounds[k] for k in ("x", "y", "w", "h"))
+    except (AttributeError, OSError, TypeError, ValueError):
+        pass
+    return (0, 0, int(user32.GetSystemMetrics(0) or 1920), int(user32.GetSystemMetrics(1) or 1080))
+
+
+def _cover_crop(sw: int, sh: int, dw: int, dh: int) -> tuple[int, int, int, int]:
+    """Centered source crop for cover, to the nearest source pixel (no stretching)."""
+    if min(sw, sh, dw, dh) <= 0:
+        raise ValueError("Invalid image dimensions")
+    if sw * dh > sh * dw:
+        cw, ch = max(1, round(sh * dw / dh)), sh
+    else:
+        cw, ch = sw, max(1, round(sw * dh / dw))
+    return (sw - cw) // 2, (sh - ch) // 2, cw, ch
+
+
+def _blit_cover(gdi32, hdc, parsed_bmp, mon_w, mon_h) -> bool:
+    if parsed_bmp is None:
+        return False
+    try:
+        bw, bh, bmi_hdr, pixels = parsed_bmp
+        sx, sy, cw, ch = _cover_crop(bw, bh, mon_w, mon_h)
+        gdi32.SetStretchBltMode(hdc, 4)  # HALFTONE requires resetting brush origin.
+        gdi32.SetBrushOrgEx(hdc, 0, 0, None)
+        result = gdi32.StretchDIBits(hdc, 0, 0, mon_w, mon_h, sx, sy, cw, ch,
+                                    pixels, bmi_hdr, 0, 0x00CC0020)
+        return result not in (0, -1, 0xFFFFFFFF)
+    except (ValueError, TypeError, OSError):
+        return False
+
+
+def _ease_out_cubic(t: float) -> float:
+    t = max(0.0, min(1.0, t))
+    return 1.0 - (1.0 - t) ** 3
+
+
+def _ease_in_out_cubic(t: float) -> float:
+    t = max(0.0, min(1.0, t))
+    return 4.0 * t ** 3 if t < 0.5 else 1.0 - (-2.0 * t + 2.0) ** 3 / 2.0
+
+
+_DWM_API = None
+_DWM_CHECKED = False
+
+
+def _is_cloaked(hwnd: int) -> bool:
+    global _DWM_API, _DWM_CHECKED
+    if not _DWM_CHECKED:
+        try:
+            dll = ctypes.WinDLL("dwmapi", use_last_error=True)
+            api = dll.DwmGetWindowAttribute
+            api.argtypes = [wt.HWND, wt.DWORD, ctypes.c_void_p, wt.DWORD]
+            api.restype = ctypes.c_long  # HRESULT
+            _DWM_API = api
+        except (AttributeError, OSError):
+            _DWM_API = None
+        _DWM_CHECKED = True
+    if _DWM_API is not None:
+        cloaked = wt.DWORD()
+        try:
+            if _DWM_API(hwnd, 14, ctypes.byref(cloaked), ctypes.sizeof(cloaked)) == 0:
+                return bool(cloaked.value)
+        except OSError:
+            pass
+    return False
+
+
+def _substantial_window(rc, monitor_rect) -> bool:
+    mx, my, mw, mh = monitor_rect
+    # Measure only the portion on the curtain's monitor, not a neighbouring TV.
+    w = max(0, min(rc.right, mx + mw) - max(rc.left, mx))
+    h = max(0, min(rc.bottom, my + mh) - max(rc.top, my))
+    return w * h >= mw * mh * 0.45 or (w >= 960 and h >= 540)
+
+
+def _snapshot_large_windows(min_w: int = 640, min_h: int = 360, *, monitor_rect=None) -> set[int]:
+    """Visible, non-minimized, non-cloaked substantial top-level windows."""
     if os.name != "nt":
         return set()
     user32, _gdi32, _kernel32 = _get_win32()
@@ -267,11 +406,12 @@ def _snapshot_large_windows(min_w: int = 640, min_h: int = 360) -> set[int]:
     WNDENUMPROC = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
 
     def _cb(hwnd, _lp):
-        if not user32.IsWindowVisible(hwnd):
+        if not user32.IsWindowVisible(hwnd) or user32.IsIconic(hwnd) or _is_cloaked(hwnd):
             return 1
         rc = wt.RECT()
         if user32.GetWindowRect(hwnd, ctypes.byref(rc)):
-            if (rc.right - rc.left) >= min_w and (rc.bottom - rc.top) >= min_h:
+            if (_substantial_window(rc, monitor_rect) if monitor_rect else
+                    (rc.right - rc.left) >= min_w and (rc.bottom - rc.top) >= min_h):
                 found.add(int(hwnd))
         return 1
 
@@ -303,12 +443,17 @@ def _hwnd_exe_name(hwnd: int) -> str:
     return ""
 
 
-def _find_new_game_window(baseline: set[int], own_hwnd: int) -> Optional[int]:
-    for hwnd in _snapshot_large_windows():
+def _ignored_exe(exe: str) -> bool:
+    name = ntpath.basename(exe).lower()
+    return name in _IGNORED_EXES or name == "self" or name.startswith(_IGNORED_PREFIXES)
+
+
+def _find_new_game_window(baseline: set[int], own_hwnd: int, monitor_rect=None) -> Optional[int]:
+    for hwnd in sorted(_snapshot_large_windows(min_w=960, min_h=540, monitor_rect=monitor_rect)):
         if hwnd == own_hwnd or hwnd in baseline:
             continue
         exe = _hwnd_exe_name(hwnd)
-        if exe and exe != "self" and exe not in _IGNORED_EXES:
+        if exe and not _ignored_exe(exe):
             return hwnd
     return None
 
@@ -321,6 +466,43 @@ def _run_curtain_win32(
     fade_s: float,
     preview_only: bool,
     stop_ev: threading.Event,
+    monitor_rect=None,
+) -> None:
+    global _ACTIVE_STOP, _ACTIVE_THREAD
+    if os.name != "nt" or stop_ev.is_set():
+        return
+    old_dpi = None
+    try:
+        user32, _, _ = _get_win32()
+        try:
+            old_dpi = user32.SetThreadDpiAwarenessContext(wt.HANDLE(-4))  # PER_MONITOR_AWARE_V2
+        except (AttributeError, OSError):
+            pass
+        _run_curtain_window(bmp_bytes, title, max_wait_s, settle_s, fade_s,
+                            preview_only, stop_ev, monitor_rect)
+    except Exception as exc:
+        log.debug("curtain worker failed: %s", type(exc).__name__)
+    finally:
+        if old_dpi:
+            try:
+                user32.SetThreadDpiAwarenessContext(old_dpi)
+            except (AttributeError, OSError):
+                pass
+        with _LOCK:
+            if _ACTIVE_STOP is stop_ev:
+                _ACTIVE_STOP = None
+                _ACTIVE_THREAD = None
+
+
+def _run_curtain_window(
+    bmp_bytes: Optional[bytes],
+    title: str,
+    max_wait_s: float,
+    settle_s: float,
+    fade_s: float,
+    preview_only: bool,
+    stop_ev: threading.Event,
+    monitor_rect=None,
 ) -> None:
     if os.name != "nt" or stop_ev.is_set():
         return
@@ -334,19 +516,20 @@ def _run_curtain_win32(
         return
 
     parsed_bmp = parse_bmp24(bmp_bytes) if bmp_bytes else None
-    mon_w = int(user32.GetSystemMetrics(0) or 1920)
-    mon_h = int(user32.GetSystemMetrics(1) or 1080)
-    baseline = set() if preview_only else _snapshot_large_windows()
+    bounds = _resolve_monitor_rect(user32, monitor_rect)
+    mon_x, mon_y, mon_w, mon_h = bounds
+    baseline = set() if preview_only else _snapshot_large_windows(monitor_rect=bounds)
 
     hinst = kernel32.GetModuleHandleW(None)
     ex_style = 0x00080000 | 0x00000020 | 0x00000008 | 0x00000080 | 0x08000000
     style = 0x80000000  # WS_POPUP
     hwnd = user32.CreateWindowExW(
-        ex_style, _CLASS_NAME, "", style, 0, 0, mon_w, mon_h, None, None, hinst, None
+        ex_style, _CLASS_NAME, "", style, mon_x, mon_y, mon_w, mon_h, None, None, hinst, None
     )
     if not hwnd:
         return
-    _PAINT_STATE[int(hwnd)] = (parsed_bmp, title, mon_w, mon_h)
+    with _PAINT_LOCK:
+        _PAINT_STATE[int(hwnd)] = (parsed_bmp, title, mon_w, mon_h)
     try:
         user32.SetLayeredWindowAttributes(hwnd, 0, 0, 2)  # LWA_ALPHA
         user32.ShowWindow(hwnd, 4)  # SW_SHOWNOACTIVATE
@@ -363,7 +546,7 @@ def _run_curtain_win32(
         t_in = time.monotonic()
         while not stop_ev.is_set():
             el = time.monotonic() - t_in
-            a = min(255, int(round(255.0 * min(1.0, el / 0.28))))
+            a = int(round(255.0 * _ease_out_cubic(el / 0.28)))
             user32.SetLayeredWindowAttributes(hwnd, 0, a, 2)
             _pump()
             if el >= 0.28:
@@ -373,6 +556,7 @@ def _run_curtain_win32(
         # Hold until new game window appears & settles, or max_wait_s expires
         t_hold = time.monotonic()
         game_seen_at: Optional[float] = None
+        game_hwnd = None
         while not stop_ev.is_set():
             _pump()
             now_m = time.monotonic()
@@ -382,11 +566,13 @@ def _run_curtain_win32(
             else:
                 if (now_m - t_hold) >= max_wait_s:
                     break
-                if game_seen_at is None and (now_m - t_hold) >= 0.8:
-                    if _find_new_game_window(baseline, int(hwnd)) is not None:
-                        game_seen_at = now_m
-                elif game_seen_at is not None and (now_m - game_seen_at) >= settle_s:
-                    break
+                if (now_m - t_hold) >= 0.8:
+                    candidate = _find_new_game_window(baseline, int(hwnd), bounds)
+                    if candidate != game_hwnd:
+                        game_hwnd = candidate
+                        game_seen_at = now_m if candidate is not None else None
+                    if game_seen_at is not None and (now_m - game_seen_at) >= settle_s:
+                        break
             time.sleep(0.05)
 
         # A cancellation during fade-in must continue from the visible opacity.
@@ -397,14 +583,15 @@ def _run_curtain_win32(
         dur = max(0.15, float(fade_s))
         while True:
             el = time.monotonic() - t_out
-            frac = max(0.0, 1.0 - el / dur)
+            frac = 1.0 - _ease_in_out_cubic(el / dur)
             user32.SetLayeredWindowAttributes(hwnd, 0, int(round(start_alpha * frac)), 2)
             _pump()
             if el >= dur:
                 break
             time.sleep(0.014)
     finally:
-        _PAINT_STATE.pop(int(hwnd), None)
+        with _PAINT_LOCK:
+            _PAINT_STATE.pop(int(hwnd), None)
         try:
             user32.DestroyWindow(hwnd)
         except Exception:
@@ -432,6 +619,7 @@ def start_curtain(
     settle_s: float = 1.4,
     fade_s: float = 0.55,
     preview_only: bool = False,
+    monitor_rect: Any = None,
 ) -> dict[str, Any]:
     """Start a non-blocking Win32 launch transition curtain. Pure no-op on non-Windows."""
     if os.name != "nt" or os.environ.get("CONTINUE_NO_LAUNCH_CURTAIN") == "1":
@@ -445,6 +633,7 @@ def start_curtain(
     th = threading.Thread(
         target=_run_curtain_win32,
         args=(bmp, clean_title, mw, st, fd, bool(preview_only), stop_ev),
+        kwargs={"monitor_rect": validate_monitor_rect(monitor_rect)},
         name="continue-launch-curtain",
         daemon=True,
     )

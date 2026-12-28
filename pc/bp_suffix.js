@@ -629,10 +629,11 @@ function patchPcVisuals() {
 function _pcEncodeCanvasBmp24(cv) {
   const w = cv.width, h = cv.height;
   const ctx = cv.getContext('2d');
-  if (!ctx || w < 16 || h < 16) return null;
+  if (!ctx || !Number.isInteger(w) || !Number.isInteger(h) || w < 16 || h < 16 || w > 1920 || h > 1920) return null;
   const rgba = ctx.getImageData(0, 0, w, h).data;
   const stride = ((w * 3 + 3) & ~3);
   const imgSize = stride * h;
+  if (54 + imgSize > 8 * 1024 * 1024) return null;
   const buf = new ArrayBuffer(54 + imgSize);
   const dv = new DataView(buf);
   const u8 = new Uint8Array(buf);
@@ -661,37 +662,93 @@ function _pcEncodeCanvasBmp24(cv) {
 }
 function _pcCaptureStageBmpB64(doc, aid) {
   try {
-    const sel = aid ? `.gh-root[data-appid="${Number(aid)}"]` : '.gh-root';
-    const root = doc?.querySelector?.(sel) || doc?.querySelector?.('.gh-root');
+    if (!Number.isInteger(Number(aid)) || Number(aid) <= 0) return null;
+    // Never borrow a cached root/logo from a different app (including SFW-hidden art).
+    const root = doc?.querySelector?.(`.gh-root[data-appid="${Number(aid)}"]`);
     const vid = root?.querySelector('video.gh-bg');
     const img = root?.querySelector('img.gh-bg');
-    const src = (vid && vid.readyState >= 2 && vid.videoWidth >= 32 && vid.videoHeight >= 32) ? vid : img;
-    if (!src) return null;
-    const sw = src.videoWidth || src.naturalWidth || 0;
-    const sh = src.videoHeight || src.naturalHeight || 0;
-    if (sw < 32 || sh < 32) return null;
-    const cv = doc.createElement('canvas');
-    cv.width = 640; cv.height = 360;
-    const ctx = cv.getContext('2d');
-    if (!ctx) return null;
-    const sr = sw / sh, tr = 640 / 360;
-    let sx = 0, sy = 0, cw = sw, ch = sh;
-    if (sr > tr) { cw = sh * tr; sx = (sw - cw) * 0.5; }
-    else { ch = sw / tr; sy = (sh - ch) * 0.5; }
-    ctx.drawImage(src, sx, sy, cw, ch, 0, 0, 640, 360);
-    return _pcEncodeCanvasBmp24(cv);
+    const hero = doc?.querySelector?.(`img[src*="/${Number(aid)}/"][src*="library_hero"]`);
+    const nativeLogo = doc?.querySelector?.(`img[src*="/${Number(aid)}/"][src*="logo"]`);
+    const visibleLogo = (logo) => {
+      if (!logo?.complete || !logo.naturalWidth || !logo.naturalHeight) return false;
+      const rect = logo.getBoundingClientRect?.();
+      const style = doc.defaultView?.getComputedStyle?.(logo);
+      return rect?.width > 0 && rect?.height > 0 && style?.display !== 'none'
+        && style?.visibility !== 'hidden' && Number(style?.opacity ?? 1) > 0;
+    };
+    for (const src of [vid?.readyState >= 2 ? vid : null, img, hero]) {
+      if (!src) continue;
+      const sw = src.videoWidth || src.naturalWidth || 0, sh = src.videoHeight || src.naturalHeight || 0;
+      if (sw < 32 || sh < 32) continue;
+      try {
+        const cv = doc.createElement('canvas');
+        cv.width = 1280; cv.height = 720;
+        const ctx = cv.getContext('2d');
+        if (!ctx) continue;
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+        const tr = cv.width / cv.height;
+        let sx = 0, sy = 0, cw = sw, ch = sh;
+        if (sw / sh > tr) { cw = sh * tr; sx = (sw - cw) * 0.5; }
+        else { ch = sw / tr; sy = (sh - ch) * 0.5; }
+        ctx.drawImage(src, sx, sy, cw, ch, 0, 0, cv.width, cv.height);
+        // Check origin cleanliness before doing any more work on this background.
+        ctx.getImageData(0, 0, 1, 1);
+        const edge = ctx.createRadialGradient(640, 290, 180, 640, 360, 760);
+        edge.addColorStop(0, 'rgba(0,0,0,0)'); edge.addColorStop(1, 'rgba(0,0,0,0.38)');
+        ctx.fillStyle = edge; ctx.fillRect(0, 0, 1280, 720);
+        const bottom = ctx.createLinearGradient(0, 240, 0, 720);
+        bottom.addColorStop(0, 'rgba(0,0,0,0)'); bottom.addColorStop(1, 'rgba(0,0,0,0.58)');
+        ctx.fillStyle = bottom; ctx.fillRect(0, 0, 1280, 720);
+        for (const logo of [root?.querySelector('img.gh-logo'), nativeLogo]) {
+          if (!visibleLogo(logo)) continue;
+          try {
+            // A foreign logo may taint its own scratch canvas, never the hero frame.
+            const layer = doc.createElement('canvas');
+            const scale = Math.min(448 / logo.naturalWidth, 180 / logo.naturalHeight);
+            layer.width = Math.max(1, Math.round(logo.naturalWidth * scale));
+            layer.height = Math.max(1, Math.round(logo.naturalHeight * scale));
+            const lc = layer.getContext('2d');
+            if (!lc) continue;
+            const filter = doc.defaultView?.getComputedStyle?.(logo)?.filter;
+            if (filter && filter !== 'none') lc.filter = filter;
+            lc.drawImage(logo, 0, 0, layer.width, layer.height);
+            lc.getImageData(0, 0, 1, 1);
+            // Keep the mark inside the shared 4:3 / 21:9 center-crop safe area.
+            ctx.drawImage(layer, 192, 600 - layer.height);
+            break;
+          } catch { /* Skip unavailable/CORS-tainted logo while retaining clean art. */ }
+        }
+        return _pcEncodeCanvasBmp24(cv);
+      } catch { /* A tainted video can still fall back to clean hero art. */ }
+    }
+    return null;
   } catch { return null; }
 }
 function patchLaunchCurtain() {
-  let lastTrigger = 0;
-  const onClick = (ev) => {
+  let lastTrigger = -Infinity, disposed = false, lifetimeReg = null, lifetimeRegistered = false;
+  const trigger = (doc) => {
     try {
-      if (!pluginSettings || pluginSettings.launch_curtain !== true) return;
+      if (disposed || pluginSettings?.launch_curtain !== true) return;
       const now = Date.now();
       if (now - lastTrigger < 3500) return;
       const aid = currentAppId();
       if (!aid) return;
-      if (typeof sfwSuppressed === 'function' && sfwSuppressed(aid, null, pluginSettings)) return;
+      if (typeof sfwSuppressed !== 'function' || sfwSuppressed(aid, null, pluginSettings)) return;
+      lastTrigger = now;
+      doc = doc || uiDocument();
+      const win = doc?.defaultView;
+      const candidate = { x: win?.screenX, y: win?.screenY, w: win?.outerWidth, h: win?.outerHeight };
+      const monitor_rect = Object.values(candidate).every(Number.isFinite) && candidate.w > 0 && candidate.h > 0 ? candidate : null;
+      const title = window.appStore?.GetAppOverviewByAppID?.(aid)?.display_name || '';
+      const bmp_b64 = _pcCaptureStageBmpB64(doc, aid);
+      fetch(DATA + 'api/launch_curtain', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ appid: aid, title, bmp_b64, monitor_rect }),
+      }).catch(() => {});
+    } catch {}
+  };
+  const onClick = (ev) => {
+    try {
       const btn = ev.target?.closest?.('button, [role="button"], .Focusable');
       if (!btn) return;
       if (btn.disabled || btn.getAttribute?.('aria-disabled') === 'true') return;
@@ -704,34 +761,54 @@ function patchLaunchCurtain() {
       const isPlay = txt === String(t('pc_continue') || '').toLowerCase()
         || /^(play|играть|грати|spielen|jugar|jogar|开始游戏|continue|продолжить|продовжити)$/i.test(txt);
       if (!isPlay) return;
-      lastTrigger = now;
-      const doc = btn.ownerDocument || uiDocument();
-      const title = window.appStore?.GetAppOverviewByAppID?.(aid)?.display_name || '';
-      const bmp_b64 = _pcCaptureStageBmpB64(doc, aid);
-      fetch(DATA + 'api/launch_curtain', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ appid: aid, title, bmp_b64 }),
-      }).catch(() => {});
+      trigger(btn.ownerDocument);
     } catch {}
   };
+  const onKeyDown = (ev) => {
+    if (ev.repeat || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey
+      || (!['Enter', ' ', 'Space', 'Spacebar'].includes(ev.key) && ev.code !== 'Space')) return;
+    const doc = ev.target?.ownerDocument || uiDocument();
+    const focused = doc?.activeElement;
+    const playCls = DFL?.appActionButtonClasses?.PlayButtonContainer;
+    if (!playCls || !focused?.closest?.('.' + playCls)) return;
+    onClick({ target: focused });
+  };
+  const onLifetime = (e) => {
+    if (e?.bRunning === true && e.unAppID === currentAppId()) trigger(uiDocument());
+  };
   const docs = new Set();
+  const detach = (d) => {
+    try { d.removeEventListener?.('click', onClick, true); d.removeEventListener?.('keydown', onKeyDown, true); } catch {}
+    docs.delete(d);
+  };
   const attach = () => {
+    if (disposed) return;
     for (const old of Array.from(docs)) {
-      try { if (!old?.defaultView || old.defaultView.closed) docs.delete(old); } catch { docs.delete(old); }
+      try { if (!old?.defaultView || old.defaultView.closed) detach(old); } catch { detach(old); }
     }
     const d = uiDocument();
     if (d && typeof d.addEventListener === 'function' && !docs.has(d)) {
       d.addEventListener('click', onClick, true);
+      d.addEventListener('keydown', onKeyDown, true);
       docs.add(d);
     }
+    try {
+      const sessions = window.SteamClient?.GameSessions;
+      if (!lifetimeRegistered && typeof sessions?.RegisterForAppLifetimeNotifications === 'function') {
+        lifetimeReg = sessions.RegisterForAppLifetimeNotifications(onLifetime);
+        lifetimeRegistered = true;
+      }
+    } catch {}
   };
   attach();
   const timer = setInterval(attach, 2500);
   return () => {
+    disposed = true;
     clearInterval(timer);
-    for (const d of docs) { try { d.removeEventListener?.('click', onClick, true); } catch {} }
+    for (const d of Array.from(docs)) detach(d);
     docs.clear();
+    try { if (typeof lifetimeReg === 'function') lifetimeReg(); else lifetimeReg?.unregister?.(); } catch {}
+    lifetimeReg = null;
   };
 }
 try { window.__ghPC?.unload?.(PcPage); } catch (error) { log('unload', error); }

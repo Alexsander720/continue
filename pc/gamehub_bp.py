@@ -508,27 +508,36 @@ class MediaHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.server.stop_event.set()
             return
-        if self.path.split('?', 1)[0] == '/api/launch_curtain':
+        if self.path.split('?', 1)[0] in ('/api/launch_curtain', '/api/launch_curtain/dismiss'):
             try:
                 length = int(self.headers.get('Content-Length') or 0)
-                if length < 0 or length > 4 * 1024 * 1024:
+                if length < 0 or length > 6 * 1024 * 1024:
+                    MediaHandler._drop_unread_body(self)
                     self.send_error(413)
                     return
                 body = self.rfile.read(length) if length > 0 else b'{}'
                 data = json.loads(body.decode('utf-8', 'replace'))
                 if not isinstance(data, dict):
                     raise ValueError('Expected JSON object')
+                import launch_curtain
+                # Dismiss is always safe, including after opt-out/SFW changes.
+                # The same cross-site POST guard above still applies.
+                if self.path.split('?', 1)[0] == '/api/launch_curtain/dismiss':
+                    launch_curtain.dismiss()
+                    res = {'ok': True, 'started': False, 'dismissed': True}
+                else:
+                    res = None
                 aid_raw = data.get('appid')
                 from sfw import valid_appid
-                if not valid_appid(aid_raw):
+                if res is None and not valid_appid(aid_raw):
                     self.send_error(400)
                     return
-                if MediaHandler._is_sfw_hidden(self, int(aid_raw)):
+                if res is None and MediaHandler._is_sfw_hidden(self, int(aid_raw)):
                     self.send_error(404)
                     return
                 backend_obj = getattr(self.server, 'backend', None)
-                settings_obj = backend_obj.call('get_settings', []) if backend_obj is not None else {}
-                if not isinstance(settings_obj, dict) or settings_obj.get('launch_curtain') is not True:
+                settings_obj = backend_obj.call('get_settings', []) if res is None and backend_obj is not None else {}
+                if res is None and (not isinstance(settings_obj, dict) or settings_obj.get('launch_curtain') is not True):
                     raw = json.dumps({'ok': True, 'started': False, 'disabled': True}).encode('utf-8')
                     self.send_response(200)
                     self.send_header('Content-Type', 'application/json')
@@ -537,13 +546,14 @@ class MediaHandler(BaseHTTPRequestHandler):
                     self.end_headers()
                     self.wfile.write(raw)
                     return
-                import launch_curtain
-                res = launch_curtain.start_curtain(
-                    bmp_b64=data.get('bmp_b64'),
-                    title=str(data.get('title') or ''),
-                    max_wait_s=9.0,
-                    preview_only=False,
-                )
+                if res is None:
+                    res = launch_curtain.start_curtain(
+                        bmp_b64=data.get('bmp_b64'),
+                        title=str(data.get('title') or ''),
+                        max_wait_s=9.0,
+                        preview_only=False,
+                        monitor_rect=launch_curtain.validate_monitor_rect(data.get('monitor_rect')),
+                    )
             except (ValueError, KeyError, UnicodeDecodeError, OverflowError, RecursionError):
                 self.send_error(400)
                 return
