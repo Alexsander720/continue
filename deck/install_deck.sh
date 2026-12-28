@@ -348,14 +348,27 @@ def _recover(plugins_dir: Path, target: Path, transaction: Path):
     deleting = {'deleting_backup': backup, 'deleting_target': target}.get(phase)
     if deleting is not None and record.get('deleting_path') != str(deleting):
         raise ValueError('Invalid Deck deletion path; files preserved')
+    if deleting is not None and deleting.exists():
+        cur = os.lstat(deleting)
+        if not (type(record.get('deleting_dev')) is int
+                and type(record.get('deleting_ino')) is int
+                and record['deleting_ino'] != 0
+                and int(cur.st_dev) == record['deleting_dev']
+                and int(cur.st_ino) == record['deleting_ino']):
+            raise ValueError('Unowned replacement directory at Deck deletion path; files preserved')
     if backup.exists() and phase != 'deleting_backup' and not _is_continue_install(backup):
         raise ValueError('Unowned Deck backup; files preserved')
     if target.exists() and phase != 'deleting_target' and not _is_continue_install(target):
         raise ValueError('Unowned active Deck plugin; recovery files preserved')
 
     def delete_owned(path, deletion_phase, next_phase):
-        # Ownership was checked above, or this exact path was authorized before
-        # an interrupted rmtree removed its markers. Persist before unlinking.
+        # Ownership/identity was checked above. Bind a new deletion to this
+        # directory before rmtree can remove its ownership markers.
+        if path.exists():
+            st = os.lstat(path)
+            if not stat.S_ISDIR(st.st_mode) or st.st_ino == 0:
+                raise ValueError('Cannot identify Deck deletion directory; files preserved')
+            record.update(deleting_dev=int(st.st_dev), deleting_ino=int(st.st_ino))
         record.update(phase=deletion_phase, deleting_path=str(path))
         _journal(transaction, record)
         if path.exists():
@@ -365,6 +378,8 @@ def _recover(plugins_dir: Path, target: Path, transaction: Path):
         # back onto the target, including when retrying after a complete rmtree.
         record['phase'] = next_phase
         record.pop('deleting_path')
+        record.pop('deleting_dev', None)
+        record.pop('deleting_ino', None)
         _journal(transaction, record)
 
     if phase in ('healthy', 'deleting_backup'):

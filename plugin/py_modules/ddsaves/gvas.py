@@ -18,6 +18,10 @@ MAX_ARRAY_ITEMS = 1_000_000
 MAX_STRING_BYTES = 64 * 1024 * 1024
 MAX_VALUE_DEPTH = 128
 MAX_VALUE_NODES = 2_000_000
+# Packed bytes reuse Python's byte integers, but their result lists still cost
+# one pointer per byte. Bound that allocation across the entire reader, apart
+# from recursive/other primitive nodes (photo albums contain megabytes of JPEGs).
+MAX_BYTE_ARRAY_ITEMS = 8_000_000
 
 _UNWRAP_RE = re.compile(r"_\d+(_[0-9A-F]{32})?$")
 _RECORD_RE = re.compile(rb"(.{4})([A-Za-z][A-Za-z0-9_]{2,63})\x00(.{4})\x00", re.S)
@@ -60,11 +64,12 @@ class BoundsError(ValueError):
 
 
 class Reader:
-    __slots__ = ("b", "p", "ue5", "_n", "_depth", "_remaining")
+    __slots__ = ("b", "p", "ue5", "_n", "_depth", "_remaining", "_byte_remaining")
 
     def __init__(self, b: bytes, ue5: int = 0):
         self.b, self.p, self.ue5, self._n = b, 0, ue5, len(b)
         self._depth, self._remaining = 0, MAX_VALUE_NODES
+        self._byte_remaining = MAX_BYTE_ARRAY_ITEMS
 
     def _charge(self, nodes=1):
         if nodes > self._remaining:
@@ -355,7 +360,9 @@ class Reader:
                     if p + n > self._n:
                         raise ValueError(f"gvas: ByteProperty[{n}] cut short at {p}")
                     self.p = p + n
-                    self._charge(n)
+                    if n > self._byte_remaining:
+                        raise BudgetError("gvas: byte array budget exceeded")
+                    self._byte_remaining -= n
                     return list(self.b[p:p + n])
             elif ity == "BoolProperty":
                 p = self.p

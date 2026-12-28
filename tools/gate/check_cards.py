@@ -36,29 +36,118 @@ def static_errors(path: Path) -> list[str]:
         return [f"cannot inspect reader: {type(error).__name__}"]
     errors = []
     display_fields = {"place", "chapter", "objective", "value"}
-    bindings = {target.id: node.value for node in ast.walk(tree) if isinstance(node, ast.Assign)
-                for target in node.targets if isinstance(target, ast.Name)}
+    # Resolve each use when it is visited, rather than using the last assignment
+    # to a spelling anywhere in the file. Metadata exemptions follow dictionary
+    # identities, so aliases survive reassignment without crossing local scopes.
+    resolved = {}
+    source_maps = set()
 
     def resolve_alias(expression):
-        visited = set()
-        while isinstance(expression, ast.Name) and expression.id in bindings and expression.id not in visited:
-            visited.add(expression.id)
-            expression = bindings[expression.id]
-        return expression
+        return resolved.get(id(expression), expression)
 
-    # Source identifiers are proof metadata, even when a source key is "place".
-    source_maps = {id(resolve_alias(value)) for node in ast.walk(tree) if isinstance(node, ast.Dict)
-                   for key, value in zip(node.keys, node.values)
-                   if isinstance(key, ast.Constant) and key.value == "fact_sources"}
-    if "fact_sources" in bindings:
-        source_maps.add(id(resolve_alias(bindings["fact_sources"])))
-    def display_literal(expression, visited=frozenset()):
+    class LocalNames(ast.NodeVisitor):
+        def __init__(self):
+            self.names = set()
+
+        def visit_Name(self, node):
+            if isinstance(node.ctx, (ast.Store, ast.Del)):
+                self.names.add(node.id)
+
+        def visit_FunctionDef(self, node):
+            self.names.add(node.name)
+
+        visit_AsyncFunctionDef = visit_FunctionDef
+        visit_ClassDef = visit_FunctionDef
+
+        def visit_Lambda(self, node):
+            pass
+
+    class Aliases(ast.NodeVisitor):
+        def __init__(self):
+            self.scopes = [({}, set(), "module")]
+
+        def visit_Name(self, node):
+            for scope in reversed(self.scopes):
+                bindings, local, kind = scope
+                # Class locals are visible only in that class's own body.
+                if kind == "class" and scope is not self.scopes[-1]:
+                    continue
+                if node.id in bindings:
+                    resolved[id(node)] = bindings[node.id]
+                    break
+                if node.id in local:
+                    break
+
+        def bind(self, target, value):
+            if isinstance(target, ast.Name):
+                value = resolve_alias(value)
+                self.scopes[-1][0][target.id] = value
+                if target.id == "fact_sources" and isinstance(value, ast.Dict):
+                    source_maps.add(id(value))
+
+        def visit_Assign(self, node):
+            self.visit(node.value)
+            for target in node.targets:
+                self.visit(target)
+                self.bind(target, node.value)
+
+        def visit_AnnAssign(self, node):
+            if node.value is not None:
+                self.visit(node.value)
+                self.visit(node.target)
+                self.bind(node.target, node.value)
+
+        def visit_Dict(self, node):
+            self.generic_visit(node)
+            for key, value in zip(node.keys, node.values):
+                if isinstance(key, ast.Constant) and key.value == "fact_sources":
+                    source_maps.add(id(resolve_alias(value)))
+
+        def visit_FunctionDef(self, node):
+            # Defaults and decorators execute in the enclosing scope.
+            for child in [*node.decorator_list, *node.args.defaults,
+                          *(item for item in node.args.kw_defaults if item is not None)]:
+                self.visit(child)
+            local = LocalNames()
+            for child in node.body:
+                local.visit(child)
+            local.names.update(arg.arg for arg in ast.walk(node.args) if isinstance(arg, ast.arg))
+            self.scopes.append(({}, local.names, "function"))
+            for child in node.body:
+                self.visit(child)
+            self.scopes.pop()
+            self.scopes[-1][0][node.name] = node
+
+        visit_AsyncFunctionDef = visit_FunctionDef
+
+        def visit_Lambda(self, node):
+            for child in [*node.args.defaults,
+                          *(item for item in node.args.kw_defaults if item is not None)]:
+                self.visit(child)
+            local = LocalNames()
+            local.visit(node.body)
+            local.names.update(arg.arg for arg in ast.walk(node.args) if isinstance(arg, ast.arg))
+            self.scopes.append(({}, local.names, "function"))
+            self.visit(node.body)
+            self.scopes.pop()
+
+        def visit_ClassDef(self, node):
+            for child in [*node.decorator_list, *node.bases, *node.keywords]:
+                self.visit(child)
+            self.scopes.append(({}, set(), "class"))
+            for child in node.body:
+                self.visit(child)
+            self.scopes.pop()
+            self.scopes[-1][0][node.name] = node
+
+    Aliases().visit(tree)
+
+    def display_literal(expression):
+        expression = resolve_alias(expression)
         if isinstance(expression, ast.Constant):
             return isinstance(expression.value, str) and bool(WORDS.search(expression.value))
-        if isinstance(expression, ast.Name) and expression.id in bindings and expression.id not in visited:
-            return display_literal(bindings[expression.id], visited | {expression.id})
         if isinstance(expression, (ast.BinOp, ast.BoolOp, ast.JoinedStr, ast.IfExp, ast.FormattedValue)):
-            return any(display_literal(child, visited) for child in ast.iter_child_nodes(expression))
+            return any(display_literal(child) for child in ast.iter_child_nodes(expression))
         return False  # lookup keys / input paths are not displayed text
     for node in ast.walk(tree):
         pairs = []
@@ -331,9 +420,11 @@ def check_game(root: Path, slug: str, timeout: float, *, allow_missing_stages: b
         if field in by_code:
             notes.append(f"{slug}: {field} is proven by the code of the game ({by_code[field]}); human review needed")
         else:
-            if any(value is None for value in values):
+            distinct = {json.dumps(value, sort_keys=True, ensure_ascii=False) for value in values if value is not None}
+            optional_objective = field == "objective" and len(distinct) >= 2
+            if any(value is None for value in values) and not optional_objective:
                 errors.append(f"{slug}: proven field {field} absent in a stage")
-            if len({json.dumps(value, sort_keys=True, ensure_ascii=False) for value in values if value is not None}) < 2:
+            if len(distinct) < 2:
                 errors.append(f"{slug}: proven field {field} never changes")
         numeric = [value for value in values if isinstance(value, (int, float)) and not isinstance(value, bool)]
         if any(later < earlier for earlier, later in zip(numeric, numeric[1:])):

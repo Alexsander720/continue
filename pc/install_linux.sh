@@ -198,7 +198,7 @@ def start(version, use_systemd=None):
     else:
         child = subprocess.Popen(['bash', str(root / 'run.sh')], stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    until = time.monotonic() + 15
+    until = time.monotonic() + 30
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     while time.monotonic() < until:
         if child is not None and child.poll() is not None:

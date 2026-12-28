@@ -25,6 +25,51 @@ import standalone_media as sm
 import tester_report
 
 
+def test_gvas_large_photo_album_uses_bounded_byte_budget(tmp_path):
+    from ddsaves import life_is_strange_double_exposure as lis
+    from test_gvas_only import _build_ue4_gvas, _fstr, _tag_ue4
+
+    # 33 synthetic photographs exceed the recursive node limit when bytes are
+    # charged as individual nodes, like the real 2 MB end-of-game album.
+    photo = _tag_ue4('Image', 'ArrayProperty', struct.pack('<i', 64000) + bytes(64000), _fstr('ByteProperty'))
+    entries = b''.join(_fstr(f'photo{i}') + photo + _fstr('None') for i in range(33))
+    body = _tag_ue4('PhotoData', 'MapProperty', struct.pack('<ii', 0, 33) + entries,
+                    _fstr('StrProperty') + _fstr('StructProperty'))
+    body += _tag_ue4('PlayerSaveSlotName', 'StrProperty', _fstr('PhotoSave_2'))
+    path = tmp_path / 'PhotoSave_2.sav'
+    path.write_bytes(_build_ue4_gvas(body))
+    before = path.read_bytes()
+    assert lis._album(path) == 33
+    assert path.read_bytes() == before
+
+
+def test_gvas_byte_budget_is_shared_across_nested_sibling_arrays(monkeypatch):
+    from ddsaves import gvas
+    from test_gvas_only import _build_ue4_gvas, _fstr, _struct, _tag_ue4
+
+    monkeypatch.setattr(gvas, 'MAX_BYTE_ARRAY_ITEMS', 8)
+    array = _tag_ue4('image', 'ArrayProperty', struct.pack('<i', 5) + bytes(5), _fstr('ByteProperty'))
+    assert gvas.read(_build_ue4_gvas(array))['props']['image'] == [0] * 5
+    nested = _struct('first', array + _fstr('None')) + _struct('second', array + _fstr('None'))
+    with pytest.raises(gvas.BudgetError, match='byte array budget'):
+        gvas.read(_build_ue4_gvas(nested))
+
+
+@pytest.mark.parametrize('inner,payload', [
+    ('IntProperty', struct.pack('<i3i', 3, 1, 2, 3)),
+    ('StrProperty', struct.pack('<i', 3) + struct.pack('<i', 2) + b'a\0' +
+     struct.pack('<i', 2) + b'b\0' + struct.pack('<i', 2) + b'c\0'),
+])
+def test_gvas_recursive_node_budget_remains_shared(monkeypatch, inner, payload):
+    from ddsaves import gvas
+    from test_gvas_only import _build_ue4_gvas, _fstr, _tag_ue4
+
+    monkeypatch.setattr(gvas, 'MAX_VALUE_NODES', 8)
+    body = b''.join(_tag_ue4(name, 'ArrayProperty', payload, _fstr(inner)) for name in ('a', 'b'))
+    with pytest.raises(gvas.BudgetError, match='node budget'):
+        gvas.read(_build_ue4_gvas(body))
+
+
 def _u(n):
     return struct.pack('>I', n)
 

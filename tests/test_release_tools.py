@@ -20,6 +20,46 @@ def load_tool(name, relative):
 
 
 class ReleaseTools(unittest.TestCase):
+    def test_linux_readiness_waits_for_slow_start_and_returns_immediately(self):
+        import ast
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        script = (ROOT / 'pc/install_linux.sh').read_text()
+        block = script.split("<<'PY_LIFECYCLE'\n", 1)[1].split('\nPY_LIFECYCLE', 1)[0]
+        start = next(node for node in ast.parse(block).body if isinstance(node, ast.FunctionDef) and node.name == 'start')
+        code = compile(ast.Module(body=[start], type_ignores=[]), '<linux readiness>', 'exec')
+        for delay in (0, 16, 31):
+            with self.subTest(delay=delay):
+                elapsed = [0.0]
+                def sleep(seconds):
+                    self.assertEqual(seconds, 0.1)
+                    elapsed[0] += seconds
+                ready = {'at': 1000, 'version': '0.3.0', 'media_port': 8888, 'pid': 123}
+                def read_ready():
+                    if elapsed[0] < delay:
+                        raise FileNotFoundError('not ready yet')
+                    return json.dumps(ready)
+                marker = Mock()
+                marker.read_text.side_effect = read_ready
+                response = Mock()
+                response.read.return_value = json.dumps({**ready, 'service': 'ContinueBigPicture'}).encode()
+                request = Mock()
+                request.build_opener.return_value.open.return_value.__enter__ = Mock(return_value=response)
+                request.build_opener.return_value.open.return_value.__exit__ = Mock(return_value=False)
+                namespace = dict(systemd=True, root=Path('/fixture'), safe=lambda path: marker,
+                                 time=SimpleNamespace(time=lambda: 1000, monotonic=lambda: elapsed[0], sleep=sleep),
+                                 ctl=Mock(), json=json, urllib=SimpleNamespace(request=request), idle=lambda: False)
+                exec(code, namespace)
+                if delay > 30:
+                    with self.assertRaisesRegex(RuntimeError, 'failed fresh owned readiness'):
+                        namespace['start']('0.3.0')
+                    self.assertLess(elapsed[0], 30.2)
+                else:
+                    namespace['start']('0.3.0')
+                    self.assertGreaterEqual(elapsed[0], delay)
+                    self.assertLess(elapsed[0], delay + 0.2)
+
     def test_author_credit_allowance_does_not_allow_account_metadata(self):
         scanner = load_tool("credit_scanner", "tools/scan_private.py")
         with tempfile.TemporaryDirectory() as temporary:
@@ -157,6 +197,87 @@ class ReleaseTools(unittest.TestCase):
 
 
 class CardsGate(unittest.TestCase):
+    def test_static_aliases_do_not_cross_functions_or_reassignments(self):
+        tool = load_tool("scoped_heading_sources", "tools/gate/check_cards.py")
+        collision = '''def place_from_save(p):
+    result = {}
+    result["place"] = "Garden"
+    return result["place"]
+
+def read(p):
+    result = {"place": "scene"}
+    return {"place": place_from_save(p), "fact_sources": result}
+'''
+        cases = [collision,
+                 '''def read(p):
+    result = {}
+    result["place"] = "Garden"
+    result = {"place": "scene"}
+    return {"place": p["name"], "fact_sources": result}
+''',
+                 '''def read(p):
+    value = "Garden"
+    card = {"place": value}
+    value = p["name"]
+    return card
+''',
+                 '''class Card:
+    result = {"place": "Garden"}
+    def read(self, p):
+        result = {"place": "scene"}
+        return {"place": p["name"], "fact_sources": result}
+''',
+                 '''result = "Garden"
+lookup = lambda result: {"place": result}
+card = {"place": result}
+''']
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "reader.py"
+            for source in cases:
+                with self.subTest(source=source):
+                    path.write_text(source, encoding="utf-8")
+                    self.assertTrue(any("display literal for place" in error for error in tool.static_errors(path)))
+            # An alias keeps its original object when the source name is rebound.
+            path.write_text('''def read(p):
+    result = {"place": "scene"}
+    metadata = result
+    result = {}
+    result["place"] = "Garden"
+    return {"place": result["place"], "fact_sources": metadata}
+''', encoding="utf-8")
+            self.assertEqual(tool.static_errors(path), ["reader.py:5 display literal for place"])
+            # Lambda arguments and nested class bodies cannot inherit class
+            # bindings; an unresolved input must remain a lookup, not a literal.
+            for source in (
+                    'result = "Garden"\nlookup = lambda result: {"place": result}\n',
+                    'class Outer:\n    result = "Garden"\n    class Inner:\n        card = {"place": result}\n'):
+                path.write_text(source, encoding="utf-8")
+                self.assertEqual(tool.static_errors(path), [])
+
+    def test_gate_allows_optional_objective_only_with_two_present_values(self):
+        for field, values, ok in (
+                ("objective", [None, None, "Garden1", "Garden2"], True),
+                ("objective", [None, "Garden1", "Garden1"], False),
+                ("count", [None, 1, 2], False)):
+            with self.subTest(field=field, values=values), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                folder = self.make_game(root, counts=range(len(values)))
+                source = (folder / "reader.py").read_text()
+                if field == "objective":
+                    source = source.replace('"objective": None', '"objective": save["objective"]')
+                    source = source.replace('"proven": ["count"]',
+                                            '"proven": ["count"] + (["objective"] if save["objective"] else [])')
+                (folder / "reader.py").write_text(source)
+                for index, value in enumerate(values):
+                    data = {"count": index, field: value}
+                    (folder / "stages" / f"{index}.json").write_text(json.dumps(data))
+                result = self.run_gate(root)
+                self.assertEqual(result.returncode, 0 if ok else 1, result.stdout + result.stderr)
+                if not ok:
+                    self.assertIn(f"proven field {field} absent in a stage", result.stdout)
+                if field == "objective" and not ok:
+                    self.assertIn("proven field objective never changes", result.stdout)
+
     def test_static_heading_sources_allow_aliases_and_subscript_assignments(self):
         tool = load_tool("heading_source_aliases", "tools/gate/check_cards.py")
         for heading in ("place", "chapter", "objective"):

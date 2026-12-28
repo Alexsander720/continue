@@ -441,6 +441,10 @@ shutil.rmtree = interrupted_rmtree
     doomed = plugins / record['backup'] if phase == 'backup' else target
     assert record['phase'] == ('deleting_backup' if phase == 'backup' else 'deleting_target')
     assert record['deleting_path'] == str(doomed)
+    assert type(record['deleting_dev']) is int
+    assert type(record['deleting_ino']) is int and record['deleting_ino'] != 0
+    if not completed:
+        assert (record['deleting_dev'], record['deleting_ino']) == (doomed.stat().st_dev, doomed.stat().st_ino)
     assert doomed.exists() is not completed
     assert not (doomed / 'plugin.json').exists()
     assert not (doomed / 'RELEASE.json').exists()
@@ -468,6 +472,44 @@ def test_interrupted_deck_deletion_resumes_after_marker_removal(tmp_path, phase,
         assert json.loads((target / 'RELEASE.json').read_text())['version'] == expected
         if expected == '0.1.0':
             assert (target / 'old.txt').read_text() == 'old release'
+
+
+@pytest.mark.parametrize('phase', ['backup', 'target', 'first-target'])
+def test_deck_deletion_preserves_replacement_directory(tmp_path, phase):
+    archive, plugins, target, transaction = _interrupt_deck_deletion(tmp_path, phase)
+    record = json.loads(transaction.read_text())
+    doomed = plugins / record['backup'] if phase == 'backup' else target
+    moved = tmp_path / 'partial-owned'
+    doomed.rename(moved)
+    doomed.mkdir()
+    sentinel = doomed / 'foreign-keep.txt'
+    sentinel.write_text('foreign: preserve me')
+    assert (doomed.stat().st_dev, doomed.stat().st_ino) != (record['deleting_dev'], record['deleting_ino'])
+    before = {p.relative_to(tmp_path): p.read_bytes() for p in tmp_path.rglob('*') if p.is_file()}
+    result = _run_engine(plugins, 'status', archive)
+    assert result.returncode != 0
+    assert 'Unowned replacement directory at Deck deletion path; files preserved' in result.stderr
+    assert sentinel.read_text() == 'foreign: preserve me'
+    assert (moved / 'main.py').is_file()
+    assert {p.relative_to(tmp_path): p.read_bytes() for p in tmp_path.rglob('*') if p.is_file()} == before
+
+
+@pytest.mark.parametrize('identity,value', [('deleting_dev', None), ('deleting_ino', None),
+                                         ('deleting_dev', True), ('deleting_ino', True),
+                                         ('deleting_ino', 0), ('deleting_ino', '1')])
+def test_deck_deletion_requires_valid_journaled_identity(tmp_path, identity, value):
+    archive, plugins, target, transaction = _interrupt_deck_deletion(tmp_path, 'target')
+    record = json.loads(transaction.read_text())
+    if value is None:
+        record.pop(identity)
+    else:
+        record[identity] = value
+    transaction.write_text(json.dumps(record))
+    before = {p.relative_to(plugins): p.read_bytes() for p in plugins.rglob('*') if p.is_file()}
+    result = _run_engine(plugins, 'status', archive)
+    assert result.returncode != 0
+    assert 'Unowned replacement directory' in result.stderr
+    assert {p.relative_to(plugins): p.read_bytes() for p in plugins.rglob('*') if p.is_file()} == before
 
 
 @pytest.mark.parametrize('phase', ['backup', 'target'])
@@ -512,6 +554,8 @@ os.replace = interrupted_replace
     pending = json.loads(transaction.read_text())
     assert pending['phase'] == 'prepared'
     assert 'deleting_path' not in pending
+    assert 'deleting_dev' not in pending
+    assert 'deleting_ino' not in pending
     assert (target / 'old.txt').read_text() == 'old release'
     result = _run_engine(plugins, 'status', archive)
     assert result.returncode == 0, result.stderr
