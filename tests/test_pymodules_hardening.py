@@ -2,10 +2,12 @@
 import io
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import sqlite3
 import struct
 import sys
+import threading
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -276,6 +278,92 @@ def test_ra_changed_credentials_during_fetch_cannot_publish_old_progress(tmp_pat
         return json.dumps(RA_DOC).encode()
     assert trophies.read_retroachievements(tmp_path, 99, enabled=True, fetcher=fetch) is None
     assert not trophies._ra_cache_path(tmp_path, 99).exists()
+
+
+def _ra_cached_progress(tmp_path, monkeypatch, *, fresh=False):
+    monkeypatch.setattr(trophies, '_RA_BACKOFF_UNTIL', {})
+    trophies.save_ra_credentials(tmp_path, 'PlayerOne', 'Z' * 32)
+    path = trophies._ra_cache_path(tmp_path, 99)
+    path.parent.mkdir()
+    path.write_text(json.dumps({'username': 'playerone', 'payload': RA_DOC}), encoding='utf-8')
+    age = 0 if fresh else trophies._RA_CACHE_TTL_SEC + 1
+    os.utime(path, (trophies.time.time() - age,) * 2)
+    return path
+
+
+def _ra_change_credentials(tmp_path, change):
+    if change == 'switch':
+        trophies.save_ra_credentials(tmp_path, 'OtherUser', 'Y' * 32)
+    elif change == 'clear':
+        trophies.save_ra_credentials(tmp_path, '', '')
+    elif change == 'invalid':
+        trophies._ra_secret_path(tmp_path).write_text(
+            json.dumps({'username': 'PlayerOne', 'api_key': ''}), encoding='utf-8')
+    else:
+        # Case changes and key rotation must still allow the same user's cache.
+        trophies.save_ra_credentials(tmp_path, 'playerone', 'Y' * 32)
+
+
+@pytest.mark.parametrize('change', ['switch', 'clear', 'invalid', 'same_user'])
+@pytest.mark.parametrize('response', ['error', 'invalid_json', 'empty_bytes', 'empty_payload'])
+def test_ra_fetch_fallback_revalidates_cached_identity(tmp_path, monkeypatch, change, response):
+    _ra_cached_progress(tmp_path, monkeypatch)
+    parse = Mock(wraps=trophies._parse_ra_payload)
+    monkeypatch.setattr(trophies, '_parse_ra_payload', parse)
+
+    def fetch(url):
+        _ra_change_credentials(tmp_path, change)
+        if response == 'error':
+            raise OSError('offline')
+        return {'invalid_json': b'{', 'empty_bytes': b'',
+                'empty_payload': b'{"Achievements": {}}'}[response]
+
+    result = trophies.read_retroachievements(tmp_path, 99, enabled=True, fetcher=fetch)
+    if change == 'same_user':
+        assert result['unlocked'] == 1
+        assert parse.call_args.args[0] == RA_DOC
+    else:
+        assert result is None
+        assert all(call.args[0] != RA_DOC for call in parse.call_args_list)
+
+
+@pytest.mark.parametrize('change', ['switch', 'clear', 'invalid', 'same_user'])
+@pytest.mark.parametrize('mode', ['fresh', 'offline', 'backoff'])
+def test_ra_concurrent_cache_read_revalidates_identity(tmp_path, monkeypatch, change, mode):
+    path = _ra_cached_progress(tmp_path, monkeypatch, fresh=mode == 'fresh')
+    if mode == 'backoff':
+        trophies._RA_BACKOFF_UNTIL[99] = trophies.time.time() + 60
+    read = trophies.bounded_read_bytes
+    cache_read = threading.Event()
+    resume = threading.Event()
+
+    def paused_read(candidate, **kwargs):
+        raw = read(candidate, **kwargs)
+        if candidate == path:
+            cache_read.set()
+            assert resume.wait(5), 'cache reader was not resumed'
+        return raw
+
+    monkeypatch.setattr(trophies, 'bounded_read_bytes', paused_read)
+    parse = Mock(wraps=trophies._parse_ra_payload)
+    monkeypatch.setattr(trophies, '_parse_ra_payload', parse)
+    fetch = Mock(side_effect=AssertionError('cache path must not fetch'))
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(trophies.read_retroachievements, tmp_path, 99,
+                             enabled=mode != 'offline', fetcher=fetch)
+        try:
+            assert cache_read.wait(5), 'reader did not reach the cache'
+            _ra_change_credentials(tmp_path, change)
+        finally:
+            resume.set()
+        result = future.result(timeout=5)
+    fetch.assert_not_called()
+    if change == 'same_user':
+        assert result['unlocked'] == 1
+        parse.assert_called_once()
+    else:
+        assert result is None
+        parse.assert_not_called()
 
 
 @pytest.mark.parametrize('length', [20, 82, 255])

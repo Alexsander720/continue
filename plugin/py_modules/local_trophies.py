@@ -943,15 +943,25 @@ def read_retroachievements(
         except (OSError, ValueError, UnicodeDecodeError):
             cached_doc = None
 
+    def cached_result() -> Optional[dict[str, Any]]:
+        # Keep identity validation and parsing atomic with credential changes.
+        with _RA_CRED_LOCK:
+            current_user, current_key = load_ra_credentials(root)
+            if not current_key or current_user.casefold() != cache_user:
+                return None
+            return _parse_ra_payload(cached_doc, include_items=include_items) if cached_doc is not None else None
+
     if cache_fresh and cached_doc is not None:
-        return _parse_ra_payload(cached_doc, include_items=include_items)
+        return cached_result()
     if not enabled:
-        return _parse_ra_payload(cached_doc, include_items=include_items) if cached_doc is not None else None
+        return cached_result()
 
     now = time.time()
     with _RA_LOCK:
-        if now < _RA_BACKOFF_UNTIL.get(ra_game_id, 0.0):
-            return _parse_ra_payload(cached_doc, include_items=include_items) if cached_doc is not None else None
+        backed_off = now < _RA_BACKOFF_UNTIL.get(ra_game_id, 0.0)
+    # Credential writers acquire _RA_CRED_LOCK before _RA_LOCK.
+    if backed_off:
+        return cached_result()
 
     url = (
         "https://retroachievements.org/API/API_GetGameInfoAndUserProgress.php?"
@@ -1002,7 +1012,7 @@ def read_retroachievements(
     except Exception:
         with _RA_LOCK:
             _RA_BACKOFF_UNTIL[ra_game_id] = time.time() + _RA_BACKOFF_SEC
-    return _parse_ra_payload(cached_doc, include_items=include_items) if cached_doc is not None else None
+    return cached_result()
 
 
 def _ssl_context() -> ssl.SSLContext:
