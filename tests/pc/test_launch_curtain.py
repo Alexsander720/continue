@@ -695,7 +695,9 @@ const video={videoWidth:1920,videoHeight:1080,readyState:2,kind:'video'};
 const cleanImage={naturalWidth:1920,naturalHeight:1080,kind:'image'};
 const logo={complete:true,naturalWidth:900,naturalHeight:300,kind:'logo',
   getBoundingClientRect:()=>({width:hideLogo?0:200,height:70})};
-const root={querySelector:s=>s==='video.gh-bg'?video:s==='img.gh-logo'?logo:s==='img.gh-bg'&&fallbackImage?cleanImage:null};
+const root={getAttribute:a=>a==='data-appid'?'12345':null,
+  querySelector:s=>s==='video.gh-bg'?video:s==='img.gh-logo'?logo:s==='img.gh-bg'&&fallbackImage?cleanImage:null};
+for(const src of [video,cleanImage,logo])src.closest=()=>wrongApp?null:root;
 const doc={defaultView:{getComputedStyle:()=>({display:'block',visibility:'visible',opacity:'1'})},
   querySelector:s=>s==='.gh-root[data-appid="12345"]'&&!wrongApp?root:null,
   createElement:()=>{
@@ -725,6 +727,8 @@ taintVideo=false;wrongApp=true;
 assert.equal(_pcCaptureStageBmpB64(doc,12345),null);
 assert.equal(_pcCaptureStageBmpB64(doc,'bad-id'),null);
 // The Desktop adapter identifies native hero/logo nodes even with no BP root.
+cleanImage.src='https://steamloopback.host/assets/12345/library_hero.jpg';
+logo.src='https://steamloopback.host/assets/12345/logo.png';
 window.__continueDesktopPage={launchContext:()=>({doc,appid:12345,background:cleanImage,logo})};
 canvases=[];assert.ok(_pcCaptureStageBmpB64(doc,12345));assert.equal(canvases[0].draws.length,2);
 assert.equal(canvases[0].draws[0][0],cleanImage);
@@ -743,6 +747,76 @@ assert.equal(padded.length,54+stride*16);
 assert.deepEqual([...padded.subarray(54,57)],[rgba[15*17*4+2],rgba[15*17*4+1],rgba[15*17*4]]);
 assert.equal(padded[54+51],0);
 assert.equal(_pcEncodeCanvasBmp24({width:2000,height:16,getContext:()=>({})}),null);
+""")
+
+
+def test_js_capture_requires_consistent_url_and_element_art_owners():
+    _run_curtain_js(r"""
+const assert = require('node:assert/strict');
+const window={};
+_pcEncodeCanvasBmp24=()=>'BMP';
+let draws=[];
+const doc={baseURI:'https://steamloopback.host/',querySelector:()=>null,
+  defaultView:{getComputedStyle:()=>({display:'block',visibility:'visible',opacity:'1'})},
+  createElement:()=>({getContext:()=>({drawImage:src=>draws.push(src),getImageData:()=>({}),
+    createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>({addColorStop(){}}),fillRect(){}})})};
+const node=(src,attrs={},owned=false,parent=null)=>({src,currentSrc:src,complete:true,naturalWidth:640,naturalHeight:360,
+  getAttribute:a=>attrs[a]??null,matches:()=>owned,closest:()=>parent,
+  getBoundingClientRect:()=>({width:200,height:100})});
+const root=attrs=>({getAttribute:a=>attrs[a]??null});
+const check=(candidate,allowed,label)=>{
+  for(const asLogo of [false,true]) {
+    draws=[];
+    window.__continueDesktopPage={launchContext:()=>({doc,appid:12345,
+      background:asLogo?node('/assets/12345/library_hero.jpg'):candidate,logo:asLogo?candidate:null})};
+    const bmp=_pcCaptureStageBmpB64(doc,12345);
+    assert.equal(!!bmp,asLogo||allowed,label+' BMP');
+    assert.equal(draws.includes(candidate),allowed,label+(asLogo?' logo':' background'));
+  }
+};
+for(const form of [
+  id=>`https://cdn.invalid/steam/apps/${id}/library_hero.jpg`,
+  id=>`https://cdn.invalid/store_item_assets/steam/apps/${id}/hash/logo.png`,
+  id=>`https://steamloopback.host/assets/${id}/library_hero.jpg`,
+  id=>`https://steamloopback.host/assets/${id}/hash/logo.png`,
+  id=>`http://127.0.0.1:8793/hero4k/${id}`,
+  id=>`http://127.0.0.1:8793/hero4k/${id}.jpg`,
+  id=>`http://127.0.0.1:8793/media/${id}/loop.webm`,
+  id=>`http://127.0.0.1:8793/media/${id}_hero.jpg`,
+  id=>`/art?appid=${id}`,id=>`/art?v=1&APPID=${id}`,
+  id=>`/assets/%${String(id).charCodeAt(0).toString(16)}${String(id).slice(1)}/hero.jpg`,
+]) {
+  for(const id of [12345,999]) {
+    const url=form(id);
+    check(node(url),id===12345,url);
+    check(node(url,{'data-appid':'12345'},true),id===12345,'owned '+url);
+  }
+}
+for(const attr of ['data-appid','data-continue-appid']) {
+  for(const id of ['12345','999','','invalid','0']) {
+    check(node('data:image/png;base64,opaque',{[attr]:id},true),id==='12345',attr+' '+id);
+    check(node('/assets/12345/hero.jpg',{[attr]:id}),id==='12345','native '+attr+' '+id);
+    check(node('blob:https://fixture.invalid/opaque',{},true,root({[attr]:id})),id==='12345','root '+attr+' '+id);
+  }
+}
+check(node('data:image/png;base64,opaque'),false,'unproven native');
+check(node('/custom/opaque.webm',{},true),false,'unproven Continue video');
+check(node('/apps/12345/hero.jpg',{},true),false,'Continue URL without owner');
+check(node('/apps/12345/hero.jpg',{},true,root({})),false,'unproven root');
+check(node('/custom/opaque.jpg',{'data-appid':'12345'}),true,'explicit native owner');
+check(node('/custom/opaque.jpg',{'data-continue-appid':'12345'},true),true,'explicit Continue owner');
+check(node('/apps/12345/hero.jpg',{'data-appid':'12345','data-continue-appid':'999'}),false,'conflicting attributes');
+check(node('/apps/12345/hero.jpg',{'data-appid':'12345'},true,root({'data-appid':'999'})),false,'conflicting root');
+check(node('/apps/12345/assets/999/hero.jpg',{'data-appid':'12345'}),false,'conflicting paths');
+check(node('/apps/12345/hero.jpg?appid=999'),false,'conflicting query');
+check(node('/art?appid=12345&appid=999'),false,'repeated query');
+check(node('/art?appid=bad',{'data-appid':'12345'}),false,'invalid query');
+check(node('http://[',{'data-appid':'12345'}),false,'malformed URL');
+const pending=node('/assets/12345/hero.jpg');pending.currentSrc='/assets/999/hero.jpg';
+check(pending,false,'loaded previous app');
+const requested=node('/assets/999/hero.jpg');requested.currentSrc='/assets/12345/hero.jpg';
+check(requested,false,'requested previous app');
+check(node('/hero4k/12345.jpg',{'data-continue-hero-original':'/assets/999/hero.jpg'}),false,'stale original marker');
 """)
 
 

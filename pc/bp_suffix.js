@@ -667,14 +667,45 @@ function _pcCaptureStageBmpB64(doc, aid) {
     const desktop = typeof window === 'undefined' ? null : window.__continueDesktopPage?.launchContext?.();
     const ownDesktop = desktop?.doc === doc && desktop.appid === Number(aid) ? desktop : null;
     const root = doc?.querySelector?.(`.gh-root[data-appid="${Number(aid)}"]`);
-    const vid = root?.querySelector('video.gh-bg');
+    const videos = [ownDesktop?.video, root?.querySelector('video.gh-bg')];
     const img = root?.querySelector('img.gh-bg');
     const hero = ownDesktop?.background || ownDesktop?.hero?.querySelector('img.gh-bg, .gh-d-hero img, img[src*="library_hero"]')
       || doc?.querySelector?.(`img[src*="/${Number(aid)}/"][src*="library_hero"]`);
     const nativeLogo = doc?.querySelector?.(`img[src*="/${Number(aid)}/"][src*="logo"]`);
     const belongsToApp = src => {
-      const id = /\/apps\/(\d+)\//.exec(src?.currentSrc || src?.src || '');
-      return !id || Number(id[1]) === Number(aid);
+      try {
+        const owner = src?.closest?.('.gh-root');
+        let explicitOwner = false, identified = false;
+        const matches = id => /^\d+$/.test(id) && Number(id) === Number(aid);
+        // Route/context alone cannot prove which pixels a cached node contains.
+        for (const node of new Set([src, owner])) {
+          for (const attr of ['data-appid', 'data-continue-appid']) {
+            const id = node?.getAttribute?.(attr);
+            if (id == null) continue;
+            if (!matches(id)) return false;
+            explicitOwner = true;
+          }
+        }
+        // Check both the loaded and requested URL: Steam may update src before
+        // currentSrc, or replace a hero while keeping its original source marker.
+        for (const raw of new Set([src?.currentSrc, src?.src, src?.getAttribute?.('data-continue-hero-original')])) {
+          if (!raw) continue;
+          const url = new URL(raw, doc.baseURI || 'https://steamloopback.host/');
+          if (url.protocol === 'data:' || url.protocol === 'blob:') continue;
+          const path = decodeURIComponent(url.pathname);
+          for (const id of path.matchAll(/\/(?:apps|assets|hero4k|media)\/(\d+)(?=[/_.-]|$)/gi)) {
+            if (!matches(id[1])) return false;
+            identified = true;
+          }
+          for (const [key, id] of url.searchParams) {
+            if (key.toLowerCase() !== 'appid') continue;
+            if (!matches(id)) return false;
+            identified = true;
+          }
+        }
+        const continued = owner || src?.matches?.('video.continue-desktop-video, .gh-bg, .gh-logo, .gh-root');
+        return (explicitOwner || identified) && (!continued || explicitOwner);
+      } catch { return false; }
     };
     const visibleLogo = (logo) => {
       if (!logo?.complete || !logo.naturalWidth || !logo.naturalHeight || !belongsToApp(logo)) return false;
@@ -683,7 +714,7 @@ function _pcCaptureStageBmpB64(doc, aid) {
       return rect?.width > 0 && rect?.height > 0 && style?.display !== 'none'
         && style?.visibility !== 'hidden' && Number(style?.opacity ?? 1) > 0;
     };
-    for (const src of [vid?.readyState >= 2 ? vid : null, img, hero]) {
+    for (const src of [...videos.filter(video => video?.readyState >= 2), img, hero]) {
       if (!src || !belongsToApp(src)) continue;
       const sw = src.videoWidth || src.naturalWidth || 0, sh = src.videoHeight || src.naturalHeight || 0;
       if (sw < 32 || sh < 32) continue;

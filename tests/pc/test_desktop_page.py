@@ -1250,7 +1250,7 @@ def test_desktop_curtain_native_input_lifetime_art_preview_sfw_and_unload(browse
       Object.defineProperties(window,{screenX:{value:-1920},screenY:{value:0},outerWidth:{value:1920},outerHeight:{value:1080}});
       const image=(w,h,color)=>{const c=document.createElement('canvas');c.width=w;c.height=h;
         const ctx=c.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,w,h);
-        const img=new Image();img.src=c.toDataURL();return img;};
+        const img=new Image();img.dataset.appid='2124490';img.src=c.toDataURL();return img;};
       document.querySelector('.fixture_HeaderBackgroundImage').append(image(1280,720,'#2666cc'));
       document.querySelector('#logo').replaceChildren(image(300,100,'#fff'));
     }""")
@@ -1300,6 +1300,122 @@ def test_desktop_curtain_native_input_lifetime_art_preview_sfw_and_unload(browse
     assert page.evaluate('__curtainRequests.length') == 5
     assert not page._desktop_errors
     page.close()
+
+
+def _curtain_capture_recorder(page):
+    """Origin-clean synthetic Steam art; every URL stays inside the offline fixture."""
+    png = page.evaluate("""() => {
+      const cv=document.createElement('canvas');cv.width=1280;cv.height=720;
+      const ctx=cv.getContext('2d');ctx.fillStyle='#2666cc';ctx.fillRect(0,0,1280,720);
+      return cv.toDataURL().split(',')[1];
+    }""")
+    page.route('https://steamloopback.host/assets/**', lambda route: route.fulfill(
+        status=200, content_type='image/png', body=base64.b64decode(png),
+        headers={'Access-Control-Allow-Origin': '*'}))
+    page.evaluate("""() => {
+      window.__curtainRequests=[];window.__captureSources=[];window.__capturing=false;
+      window.fetch=(url,args)=>{window.__curtainRequests.push(JSON.parse(args.body));
+        return Promise.resolve({ok:true,json:async()=>({ok:true})});};
+      const draw=CanvasRenderingContext2D.prototype.drawImage;
+      const read=CanvasRenderingContext2D.prototype.getImageData;
+      const tainted=new WeakSet();
+      CanvasRenderingContext2D.prototype.drawImage=function(src,...args) {
+        if(window.__capturing && ['IMG','VIDEO'].includes(src.tagName))
+          window.__captureSources.push({tag:src.tagName,id:src.id,url:src.currentSrc||src.src});
+        if(src.tagName==='VIDEO') {
+          // The fixture fakes media readiness. Draw known pixels while exercising
+          // the production canvas/export path, including post-draw CORS failure.
+          draw.call(this,document.querySelector('#capture-hero'),...args);
+          if(window.__taintVideo)tainted.add(this.canvas);
+          return;
+        }
+        return draw.call(this,src,...args);
+      };
+      CanvasRenderingContext2D.prototype.getImageData=function(...args) {
+        if(tainted.has(this.canvas))throw new DOMException('Tainted video','SecurityError');
+        return read.apply(this,args);
+      };
+    }""")
+
+
+def _click_curtain_preview(page):
+    page.get_by_role('button', name='Test transition', exact=True).evaluate("""button => {
+      window.__captureSources=[];window.__capturing=true;
+      try {button.click();} finally {window.__capturing=false;}
+    }""")
+
+
+def test_desktop_curtain_never_captures_stale_sfw_art_after_navigation(browser):
+    page = mount(browser, card={**CARD, 'media': {}}, route='/library/app/999',
+                 settings={**SETTINGS, 'launch_curtain': True, 'sfw_mode': True,
+                           'sfw_hidden_appids': [999], 'live_bg': 'off'})
+    try:
+        _curtain_capture_recorder(page)
+        page.evaluate("""() => {
+          const hero=new Image();hero.id='capture-hero';hero.crossOrigin='anonymous';
+          hero.src='https://steamloopback.host/assets/999/library_hero.jpg';
+          document.querySelector('.fixture_HeaderBackgroundImage').append(hero);
+          const logo=new Image();logo.src='https://steamloopback.host/assets/999/logo.png';
+          document.querySelector('#logo').replaceChildren(logo);
+        }""")
+        page.wait_for_function("document.querySelector('#capture-hero').naturalWidth>0 && document.querySelector('#logo img').naturalWidth>0")
+        assert page.locator('.continue-desktop-overlay, video.continue-desktop-video').count() == 0
+        page.evaluate("window.__navigate('/library/app/2124490')")
+        hero(page)
+        page.wait_for_function("document.querySelector('.continue-desktop-logo')?.naturalWidth>0")
+        page.evaluate('window.__dt.settings(true)')
+        _click_curtain_preview(page)
+        page.wait_for_function('__curtainRequests.length===1')
+        assert page.evaluate('__curtainRequests[0].appid') == 2124490
+        assert page.evaluate('__curtainRequests[0].bmp_b64') is None
+        assert page.evaluate('__captureSources') == [], 'hidden 999 art must never be drawn under 2124490'
+        # Once Steam supplies current hero art it is safe, but the old logo is still rejected.
+        page.evaluate("document.querySelector('#capture-hero').src='https://steamloopback.host/assets/2124490/library_hero.jpg'")
+        page.wait_for_function("document.querySelector('#capture-hero').currentSrc.includes('/assets/2124490/') && document.querySelector('#capture-hero').complete")
+        _click_curtain_preview(page)
+        page.wait_for_function('__curtainRequests.length===2')
+        assert page.evaluate('!!__curtainRequests[1].bmp_b64')
+        sources = page.evaluate('__captureSources')
+        assert sources and all('/assets/2124490/' in src['url'] for src in sources)
+        assert not page._desktop_errors
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize('tainted', [False, True], ids=['live-frame-first', 'tainted-video-still-fallback'])
+def test_desktop_curtain_captures_owned_live_video_before_still(browser, tainted):
+    page = mount(browser, settings={**SETTINGS, 'launch_curtain': True})
+    try:
+        hero(page)
+        _curtain_capture_recorder(page)
+        page.evaluate("""tainted => {
+          window.__taintVideo=tainted;
+          const still=new Image();still.id='capture-hero';still.crossOrigin='anonymous';
+          still.src='https://steamloopback.host/assets/2124490/library_hero.jpg';
+          document.querySelector('.fixture_HeaderBackgroundImage').append(still);
+          const video=document.querySelector('video.continue-desktop-video');
+          Object.defineProperties(video,{readyState:{value:4},videoWidth:{value:1280},videoHeight:{value:720}});
+        }""", tainted)
+        page.wait_for_function("document.querySelector('#capture-hero').naturalWidth>0")
+        context = page.evaluate("""() => {
+          const c=window.__continueDesktopPage.launchContext();
+          return {appid:c.appid,owner:c.video?.dataset.appid,live:c.video===document.querySelector('video.continue-desktop-video')};
+        }""")
+        assert context == {'appid': 2124490, 'owner': '2124490', 'live': True}
+        page.evaluate('window.__dt.settings(true)')
+        _click_curtain_preview(page)
+        page.wait_for_function('__curtainRequests.length===1')
+        request = page.evaluate('__curtainRequests[0]')
+        assert request['appid'] == 2124490 and request['preview_only'] is True
+        assert base64.b64decode(request['bmp_b64'])[:2] == b'BM'
+        assert [src['tag'] for src in page.evaluate('__captureSources')] == (['VIDEO', 'IMG'] if tainted else ['VIDEO'])
+        # Normal launches use the same video-first capture path as the preview.
+        page.locator('#play').click()
+        page.wait_for_function('__curtainRequests.length===2')
+        assert page.evaluate('__curtainRequests[1].bmp_b64===__curtainRequests[0].bmp_b64')
+        assert not page._desktop_errors
+    finally:
+        page.close()
 
 
 def test_desktop_motion_without_reader(browser):

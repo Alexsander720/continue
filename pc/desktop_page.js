@@ -1000,6 +1000,13 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     // One stack, bottom-left: logo -> where you left off -> facts.
     if (logoSrc) {
       const logo = element('img','continue-desktop-logo'); logo.alt = appName; view.ownLogo = logo;
+      // Native art may still be from the previous route. Preserve its owner;
+      // only card media is known to belong to the current view.
+      if (!nativeLogo) logo.dataset.appid = String(appid);
+      else for (const attr of ['data-appid','data-continue-appid']) {
+        const owner = nativeLogo.getAttribute(attr);
+        if (owner != null) logo.setAttribute(attr,owner);
+      }
       // Preserve crop/dark-logo analysis when CORS is available; retry Steam's
       // ordinary image request if a custom host refuses readable pixels.
       if (!/^https:\/\/steamloopback\.host\//i.test(logoSrc) && !logoSrc.startsWith('data:')) logo.crossOrigin = 'anonymous';
@@ -1074,6 +1081,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
       if (!enabled) return stopVideo();
       if (view.video) return;
       const video = element('video','continue-desktop-video'); view.video=video; view.videoRel=videoRel;
+      video.dataset.appid = String(appid);
       video.dataset.continueMotion = '1';
       video.crossOrigin='anonymous'; video.muted=true; video.defaultMuted=true; video.volume=0; video.loop=true; video.playsInline=true; video.preload='metadata';
       const trim = () => limitVideoWindow(video,card?.media,videoRel,true);
@@ -1189,6 +1197,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     const hero = query(doc,header.TopCapsule);
     const background = query(hero,header.HeaderBackgroundImage);
     return {doc, appid:currentId(), action, hero,
+      video:view?.video,
       background:background?.tagName === 'IMG' ? background : background?.querySelector('img'),
       logo:hero?.querySelector('.continue-desktop-logo, .gh-logo') || query(hero,header.TitleImageContainer)?.querySelector('img')};
   }, dispose() {
