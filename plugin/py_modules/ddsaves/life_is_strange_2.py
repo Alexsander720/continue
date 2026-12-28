@@ -90,6 +90,12 @@ def _read(path_or_dir: Optional[Union[Path, str]] = None) -> dict:
     game_progress = parsed.get("game_progress", 0)
     brotherhood = parsed.get("brotherhood")
     morality = parsed.get("morality")
+    for value, minimum, maximum in ((episode, 1, 5), (episodes_completed, 0, 5),
+                                     (collectibles_count, 0, 30), (journal_pages, 0, 98), (game_progress, 0, 100)):
+        if type(value) is not int or not minimum <= value <= maximum:
+            raise ValueError("invalid episode or progress count")
+    if any(value is not None and type(value) is not int for value in (brotherhood, morality)):
+        raise ValueError("invalid relationship score")
 
     progress = {
         "story_chapter": chapter,

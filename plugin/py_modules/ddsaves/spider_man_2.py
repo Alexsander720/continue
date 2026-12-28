@@ -131,6 +131,8 @@ def read(path_or_dir=None):
         for g in COUNTED_GROUPS:
             total = sum((d["estimates"].get(g) or 0) for d in districts)
             done = (col.get(str(crc32(g))) or {}).get("NumCompleted")
+            if type(done) is not int or not 0 <= done <= total:
+                done = None
             collect[g] = {"done": done, "total": total}
 
         # mission groups per district (config lists x save states)
@@ -151,7 +153,9 @@ def read(path_or_dir=None):
         diff_id = S["DifficultySystem"].get("Difficulty")
         difficulty = ru(T["meta"]["difficulty"].get(diff_id)) if diff_id else None
 
-        game_percent = float(sf["GamePercent"]) * 100
+        if type(sf["GamePercent"]) not in (int, float):
+            raise ValueError("invalid game percentage type")
+        game_percent = sf["GamePercent"] * 100
         if not math.isfinite(game_percent) or game_percent < 0:
             raise ValueError("invalid game percentage")
 
@@ -159,7 +163,7 @@ def read(path_or_dir=None):
             "story_done": story_done,
             "story_total": len(story),
             "game_percent": game_percent,
-            "level": hero.get("DisplayLevel"),
+            "level": hero.get("DisplayLevel") if type(hero.get("DisplayLevel")) is int and hero["DisplayLevel"] > 0 else None,
             "spiderbots_done": collect["SpiderBots"]["done"],
             "photos_done": collect["Photos"]["done"],
             "prowler_done": collect["ProwlerTech"]["done"],
@@ -176,7 +180,15 @@ def read(path_or_dir=None):
             "new_game_plus": sf.get("NewGamePlus"),
             "mission_graph_matches_dump": graph_ok,
         }
-    except (KeyError, IndexError, TypeError, ValueError, StopIteration, AttributeError) as e:
+        def finite(value):
+            if isinstance(value, dict):
+                return all(finite(v) for v in value.values())
+            if isinstance(value, list):
+                return all(finite(v) for v in value)
+            return type(value) is not float or math.isfinite(value)
+        if not finite(progress):
+            raise ValueError("nonfinite save field")
+    except (KeyError, IndexError, TypeError, ValueError, StopIteration, AttributeError, OverflowError) as e:
         return finish({**empty(f"Spider-Man 2: an incomplete or damaged story slot ({type(e).__name__})"),
                        "proven": [], "fact_sources": {}}, path)
 
@@ -196,8 +208,10 @@ def read(path_or_dir=None):
               "spiderbots_done", "photos_done", "prowler_done"]
     unproven = ["difficulty", "mission_groups", "district_groups", "act_raw", "checkpoint_raw", "new_game_plus"]
     if not graph_ok:  # different game build: names may not match the save's graph
+        place = chapter = objective = None
         unproven += [p for p in ("chapter", "objective", "place") if p in proven]
         proven = [p for p in proven if p not in ("chapter", "objective", "place")]
+    proven = [p for p in proven if p not in progress or progress[p] is not None]
     return finish({"place": place, "chapter": chapter, "objective": objective, "progress": progress,
                    "facts": F.items, "fact_sources": F.sources, "proven": proven, "unproven": unproven,
                    "difficulty": difficulty}, path, extra=("level",))

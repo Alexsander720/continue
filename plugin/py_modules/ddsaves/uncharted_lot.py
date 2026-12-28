@@ -22,6 +22,15 @@ def tables():
 def default_dirs():
     home = Path(os.environ['USERPROFILE']) if os.environ.get('USERPROFILE') else Path.home()
     roots = [home / 'Saved Games/Uncharted Legacy of Thieves Collection']
+    if os.name == 'nt':
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                                r'Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders') as key:
+                saved = os.path.expandvars(winreg.QueryValueEx(key, '{4C5C32FF-BB9D-43b0-B5B4-2D72E54EAAA4}')[0])
+                roots.insert(0, Path(saved) / 'Uncharted Legacy of Thieves Collection')
+        except OSError:
+            pass
     roots.extend(user / 'Saved Games/Uncharted Legacy of Thieves Collection' for user in proton_user(APPID))
     return own_saves(path for root in roots for path in root.glob('users/*/*/saves') if path.is_dir())
 
@@ -44,12 +53,13 @@ def decode(path, names):
         lines = [line.strip() for line in text.splitlines()]
         if len(lines) != 3 or not lines[0]:
             return None
-        percent = re.findall(r'(\d{1,3})\s*[%٪]|[%٪]\s*(\d{1,3})', lines[1])
-        treasures = re.findall(r'\d+', lines[2])
+        percent = re.findall(r'(-?\d+)\s*[%٪]|[%٪]\s*(-?\d+)', lines[1])
+        treasures = re.findall(r'-?\d+', lines[2])
         minutes = struct.unpack_from('<I', raw, 0x9F0)[0] // 60000
-        if len(percent) != 1 or len(treasures) != 1 or not 0 <= int(max(percent[0])) <= 100:
+        if (len(percent) != 1 or len(treasures) != 1 or not 0 <= int(max(percent[0])) <= 100
+                or int(treasures[0]) < 0):
             return None
-        shown = [int(number) for number in re.findall(r'\d+', lines[1])]
+        shown = [int(number) for number in re.findall(r'-?\d+', lines[1])]
         shown.remove(int(max(percent[0])))
         hours, minute = divmod(minutes, 60)
         if shown not in ([hours, minute], [hours or minute] if not hours or not minute else None):

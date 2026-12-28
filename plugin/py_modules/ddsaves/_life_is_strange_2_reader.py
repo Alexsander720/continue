@@ -27,6 +27,7 @@ import struct
 from typing import Any, Dict, Optional, Union
 import zlib
 from ddsaves._common import localize, read_bytes
+from ddsaves.gvas import Reader
 
 DUMPS_DIR = Path(__file__).resolve().parent / "data" / "life_is_strange_2"
 
@@ -114,6 +115,30 @@ def _parse_header(decomp: bytes) -> dict:
     return props
 
 
+def _array(decomp, name, start, inner, maximum):
+    """Read a framed UE4 array, never treating its declared count as proof of its payload."""
+    marker = struct.pack("<i", len(name) + 1) + name.encode("ascii") + b"\0"
+    at = decomp.find(marker, start)
+    if at < 0:
+        return []
+    rd = Reader(decomp)
+    rd.p = at
+    tag = rd.tag()
+    if not tag or tag["tree"] != ["ArrayProperty", [inner]]:
+        raise ValueError("invalid array type")
+    end = rd.p + tag["size"]
+    if tag["size"] < 4 or end > len(decomp):
+        raise ValueError("truncated array")
+    payload = Reader(decomp[rd.p:end])
+    count = struct.unpack_from("<i", payload.b)[0]
+    if not 0 <= count <= maximum:
+        raise ValueError("invalid array count")
+    values = payload.value(tag["tree"], tag["size"], tag)
+    if payload.p != tag["size"]:
+        raise ValueError("array payload size mismatch")
+    return values
+
+
 def dump(path: Union[Path, str]) -> Dict[str, Any]:
     p = Path(path)
     if p.is_file():
@@ -147,6 +172,8 @@ def dump(path: Union[Path, str]) -> Dict[str, Any]:
 
     hdr = _parse_header(decomp)
     ep_num = hdr.get("EpisodeNumber")
+    if type(ep_num) is not int or not 1 <= ep_num <= 5:
+        return {"has_save": False, "error": "Invalid episode number"}
     sub_key = hdr.get("SubContextName")
     sub_id = hdr.get("SubContextId")
     cp_name = hdr.get("CheckpointName")
@@ -173,14 +200,7 @@ def dump(path: Union[Path, str]) -> Dict[str, Any]:
     comp_count = 0
     s_idx = decomp.find(b"StatsSaveData\x00")
     if s_idx != -1:
-        arr_idx = decomp.find(b"EpisodeCompletion\x00", s_idx)
-        if arr_idx != -1:
-            b_idx = decomp.find(b"BoolProperty\x00", arr_idx)
-            if b_idx != -1:
-                o = b_idx + len(b"BoolProperty\x00") + 1
-                cnt = struct.unpack_from("<i", decomp, o)[0]
-                o += 4
-                comp_count = sum(bool(decomp[o + i]) for i in range(cnt))
+        comp_count = sum(_array(decomp, "EpisodeCompletion", s_idx, "BoolProperty", 5))
 
     # Collectibles in current context
     col_count = 0
@@ -188,26 +208,13 @@ def dump(path: Union[Path, str]) -> Dict[str, Any]:
     if curr_idx != -1:
         col_idx = decomp.find(b"CollectiblesSaveData\x00", curr_idx)
         if col_idx != -1 and col_idx < curr_idx + 475887:
-            items_idx = decomp.find(b"Items\x00", col_idx)
-            if items_idx != -1:
-                sp_idx = decomp.find(b"StructProperty\x00", items_idx)
-                if sp_idx != -1:
-                    cnt = struct.unpack_from("<I", decomp, sp_idx + len(b"StructProperty\x00") + 1)[0]
-                    if 0 <= cnt < 500:
-                        col_count = cnt
+            col_count = len(_array(decomp, "Items", col_idx, "StructProperty", 30))
 
     # Journal pages seen
     seen_pages_count = 0
     j_idx = decomp.find(b"JournalSaveData\x00")
     if j_idx != -1:
-        sp_arr = decomp.find(b"SeenPages\x00", j_idx)
-        if sp_arr != -1 and sp_arr < j_idx + 2000:
-            sp_type = decomp.find(b"StructProperty\x00", sp_arr)
-            if sp_type != -1:
-                o = sp_type + len(b"StructProperty\x00") + 1
-                cnt = struct.unpack_from("<i", decomp, o)[0]
-                if 0 <= cnt < 500:
-                    seen_pages_count = cnt
+        seen_pages_count = len(_array(decomp, "SeenPages", j_idx, "StructProperty", 98))
 
     game_progress = comp_count * 20 if comp_count else 0
 

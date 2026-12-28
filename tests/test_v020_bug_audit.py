@@ -2,6 +2,8 @@
 import ast
 import asyncio
 import importlib.util
+import importlib.machinery
+from email.message import Message
 import io
 import json
 import os
@@ -196,7 +198,9 @@ def test_bundle_actual_home_honors_redirected_desktop(tmp_path, monkeypatch):
 def test_pc_note_endpoint_rejects_invalid_json_types(body):
     module = load_file('audit_pc_http', 'pc/gamehub_bp.py')
     encoded = json.dumps(body).encode()
-    handler = types.SimpleNamespace(path='/api/note/42', headers={'Content-Length': str(len(encoded))},
+    headers = Message()
+    headers['Content-Length'] = str(len(encoded))
+    handler = types.SimpleNamespace(path='/api/note/42', headers=headers,
                                     rfile=io.BytesIO(encoded), server=types.SimpleNamespace(notes=Mock()),
                                     _card_layout_request=lambda **_: False,
                                     send_error=Mock(), send_response=Mock())
@@ -237,7 +241,7 @@ def test_note_writes_through_two_instances_do_not_lose_other_games(tmp_path, mon
 
 
 @pytest.mark.parametrize('builder,prefix', [('build_deck_zip', 'Continue/'), ('build_pc_zip', 'Continue/plugin/')])
-def test_real_runtime_modules_tables_and_icons_packaged(tmp_path, builder, prefix):
+def test_real_runtime_modules_tables_and_icons_packaged(tmp_path, monkeypatch, builder, prefix):
     fixtures = load_file('audit_real_build_fixture', 'tests/test_pc_build.py')
     fixtures.create_fixture(tmp_path)
     plugin = ROOT / 'plugin'
@@ -250,6 +254,17 @@ def test_real_runtime_modules_tables_and_icons_packaged(tmp_path, builder, prefi
     required += ['py_modules/ddsaves/' + row['slug'] + '.py' for row in manifest.values()]
     required += [path.relative_to(plugin).as_posix() for path in (plugin / 'py_modules/ddsaves/data').rglob('*.json')]
     required += [path.relative_to(plugin).as_posix() for path in (plugin / 'assets/game_icons').rglob('*.png')]
+    # Builders scan a plugin subtree; reviewed examples use repository-relative
+    # paths. Keep the exact hash checks and give this packaging fixture the same
+    # approved examples under its narrower scan root (no blanket scan bypass).
+    execute = importlib.machinery.SourceFileLoader.exec_module
+    def scoped_examples(loader, module):
+        execute(loader, module)
+        if module.__name__ == 'continue_private_scan':
+            module.PUBLIC_EXAMPLES = {**module.PUBLIC_EXAMPLES, **{
+                path.removeprefix('plugin/'): rules for path, rules in module.PUBLIC_EXAMPLES.items()
+                if path.startswith('plugin/')}}
+    monkeypatch.setattr(importlib.machinery.SourceFileLoader, 'exec_module', scoped_examples)
     archive, _ = tool.build(tmp_path, '0.2.0')
     with zipfile.ZipFile(archive) as zipped:
         for relative in required:

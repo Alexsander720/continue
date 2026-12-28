@@ -61,8 +61,8 @@ def _text(raw: bytes, start: int, end: int) -> Optional[str]:
 
 def _level(value: str) -> Optional[int]:
     """The middle part of the caption is the level, worded in the language of the game: "Level 12", "Stufe 12"."""
-    numbers = re.findall(r"\d+", value)
-    return int(numbers[0]) if len(numbers) == 1 else None
+    numbers = re.findall(r"-?\d+", value)
+    return int(numbers[0]) if len(numbers) == 1 and int(numbers[0]) >= 0 else None
 
 
 def _play_time(value: str) -> Optional[int]:
@@ -72,7 +72,8 @@ def _play_time(value: str) -> Optional[int]:
     hours, minutes, seconds = map(int, match.groups())
     if minutes >= 60 or seconds >= 60:
         return None
-    return hours * 3600 + minutes * 60 + seconds
+    total = hours * 3600 + minutes * 60 + seconds
+    return total if total <= 0x7fffffff else None
 
 
 def _slot(path: Path) -> Optional[dict]:

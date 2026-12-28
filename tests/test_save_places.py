@@ -206,7 +206,7 @@ def test_latest_save_across_default_directories(tmp_path, monkeypatch, slug, fil
         os.utime(directory / filename, (mtime, mtime))
     monkeypatch.setattr(reader, 'default_dirs', lambda: [new, old] if reverse else [old, new])
     monkeypatch.setattr(reader.reader, 'dump', lambda path: {
-        'has_save': True, 'episode_title': path.parent.name, 'location_name': path.parent.name})
+        'has_save': True, 'episode_num': 1, 'episode_title': path.parent.name, 'location_name': path.parent.name})
     assert reader.find() == [new / filename, old / filename]
     assert reader.read()['place'] == 'new'
 

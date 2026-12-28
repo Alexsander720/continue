@@ -15,7 +15,8 @@ APPID = 2172010
 FOUND = {"Unseen", "Seen", "UpdatedUnseen", "UpdatedSeen"}
 _ONLY = {"GameSaveVersionData": None, "GlobalStateSaveData": frozenset({"StateBools"}),
          "GameSaveData": frozenset({"TotemTracker", "ClueTracker", "ButterflyTracker"})}
-_BY_CHOICE = {"alive_count": "a choice can cost a life, and a new game starts with everyone alive"}
+_BY_CHOICE = {key: "a choice can cost a life, and a new game starts with everyone alive"
+              for key in ("alive_count", "alive_states")}
 
 
 def default_files():
@@ -36,7 +37,11 @@ def find(path_or_dir=None):
 def _found(tracker, known):
     """The found entries of a list, or None when the game says something these tables do not know."""
     found = []
+    seen = set()
     for key, status in tracker:
+        if key in seen:
+            return None
+        seen.add(key)
         status = str(status).split("::")[-1]
         if status in FOUND and key in known:
             found.append(key)
@@ -74,11 +79,13 @@ def _card(props, path):
 
     alive = _friends((props.get("GlobalStateSaveData") or {}).get("StateBools") or [], names["characters"])
     if alive is not None:
+        progress["alive_states"] = {names["characters"][key]["key"]: lives for key, lives in alive.items()}
         progress["alive_count"] = sum(alive.values())
         facts.sfact("alive_count", "heart", None, f"{num(progress['alive_count'])} / {num(len(alive))}")
         # The card draws a portrait of everyone and dims those who are dead.
         facts.items[-1]["people"] = [{"key": names["characters"][key]["key"], "name": select(names["characters"][key]["name"]), "alive": lives}
                                      for key, lives in alive.items()]
+        facts.sources.update({key: "alive_states" for key in progress["alive_states"]})
     rows = []
     for field, icon, tracker, groups, row in (("clues", "book", "ClueTracker", "lines", "clue_lines"),
                                               ("totems", "eye", "TotemTracker", "kinds", "totem_kinds")):
@@ -88,8 +95,8 @@ def _card(props, path):
         progress[field] = len(found)
         facts.sfact(field, icon, None, f"{num(len(found))} / {num(len(names[field]))}")
         rows.append((row, select(common[row]), _kinds(found, names[field], names[groups]), field))
-    happened = {key for key, _ in game["ButterflyTracker"]}
-    if happened <= set(names["butterflies"]):
+    happened = [key for key, _ in game["ButterflyTracker"]]
+    if len(set(happened)) == len(happened) and set(happened) <= set(names["butterflies"]):
         progress["butterflies"] = len(happened)
         facts.sfact("butterflies", "leaf", None, f"{num(len(happened))} / {num(len(names['butterflies']))}")
     for row, label, cells, field in rows:

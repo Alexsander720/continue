@@ -5,6 +5,7 @@ Names and enum values come only from the game's own assets (data/inscryption.jso
 """
 from __future__ import annotations
 import json
+import math
 from pathlib import Path
 import re
 import sys
@@ -125,13 +126,22 @@ def _stats(value,refs):
         key=str(row.get('type'))
         if key in seen:raise ValueError('Duplicate ascension stat')
         seen.add(key)
-        if key in T['stat_types']:result[T['stat_types'][key]['enum_name']]=row.get('value')
+        if key in T['stat_types']:
+            count=row.get('value')
+            if type(count) is not int or count < 0:raise ValueError('Invalid ascension stat')
+            result[T['stat_types'][key]['enum_name']]=count
     return result
 
 def _run_summary(run,refs,seed=None):
     T = localize(globals()["T"])
     run=_resolve(run,refs)
     if not isinstance(run,dict):return None
+    run=dict(run)
+    for key in ('currency','skullTeeth'):
+        if type(run.get(key)) is not int or run[key]<0:run[key]=None
+    lives,maximum=run.get('playerLives'),run.get('maxPlayerLives')
+    if type(lives) is not int or type(maximum) is not int or not 0<=lives<=maximum or maximum<=0:
+        run['playerLives']=run['maxPlayerLives']=None
     deck=_resolve(run.get('playerDeck') or run.get('deck') or {},refs)
     ids=_list(deck.get('cardIds'),refs)
     names=[T['cards'].get(cid,{}).get('name') for cid in ids]
@@ -151,6 +161,13 @@ def _run_summary(run,refs,seed=None):
             'current_node':{k:node.get(k) for k in ('id','gridX','gridY')} if node else None}
 
 def _read_data(data,refs,path):
+    def check_finite(value):
+        if isinstance(value,dict):
+            for item in value.values():check_finite(item)
+        elif isinstance(value,list):
+            for item in value:check_finite(item)
+        elif type(value) is float and not math.isfinite(value):raise ValueError('Nonfinite save value')
+    check_finite(data)
     T = localize(globals()["T"])
     ascension=bool(data.get(T['ascension_flag'],False))
     label=T['ascension_label']['ru'] or T['ascension_label']['en']
@@ -181,10 +198,14 @@ def _read_data(data,refs,path):
     challenge_rows=[T['challenges'].get(str(x)) for x in challenges]
     unlocked=[tier for tier in T['unlock_schedule'] if isinstance(level,int) and tier['index']<level]
     gbc=data.get('gbcData') or {}
+    currency=gbc.get('currency')
+    if type(currency) is not int or currency<0:currency=None
+    play_time=data.get('playTime')
+    if type(play_time) not in (int,float) or play_time<0:play_time=None
     progress={'ascension_active':ascension,'mode_name':label if ascension else None,
               'saved_scene':scene,'saved_scene_predicates':predicates,
               'saved_scene_is_current':False if ascension else None,
-              'play_seconds':data.get('playTime'),'story_events_raw':story_raw,'story_events':story,
+              'play_seconds':play_time,'story_events_raw':story_raw,'story_events':story,
               'last_story_event_raw':story[-1] if story else None,
               'dialogue_events':dialogue,'dialogue_names_mapped':sum(v.get('eventId') in T['dialogue_events'] for v in dialogue),
               'last_new_dialogue_id_raw':dialogue[-1].get('eventId') if dialogue else None,
@@ -204,7 +225,7 @@ def _read_data(data,refs,path):
               'ascension_conquered_challenges':_list(asc.get('conqueredChallenges'),refs),
               'ascension_conquered_starter_decks':_list(asc.get('conqueredStarterDecks'),refs),
               'gbc_cards_collected':_list(data.get('gbcCardsCollected'),refs),
-              'gbc':{'currency':gbc.get('currency'),'overworld_scene':gbc.get('overworldScene'),
+              'gbc':{'currency':currency,'overworld_scene':gbc.get('overworldScene'),
                      'overworld_node':gbc.get('overworldNode'),'card_ids':_list((gbc.get('deck') or {}).get('cardIds'),refs)},
               'part3':_run_summary(data.get('part3Data'),refs)}
     facts=[]   # the mode is not a fact of its own, nor is a story finished long ago or the number of achievements
@@ -227,7 +248,7 @@ def _read_data(data,refs,path):
     if ascension:
         proven+=['ascension_run_available','ascension_run_continue_available']
         if run is not None:
-            proven += ['ascension_run.'+k for k in ('deck_count','currency','playerLives','maxPlayerLives')]
+            proven += ['ascension_run.'+k for k in ('deck_count','currency','playerLives','maxPlayerLives') if run[k] is not None]
             if not run['unknown_card_ids'] and not run['card_name_replacements']:proven.append('ascension_run.card_names')
             else:unproven.append('ascension_run.card_names')
             unproven+=['ascension_run.'+k for k in ('regionTier','regionOrder','currentNodeId','current_node','seed','skullTeeth')]

@@ -27,7 +27,8 @@
     }
   ],
   "proven_by_code": {
-    "alive_count": "the save keeps one switch for every friend, Callforward<Name>Dead; nobody has died in these stages, in the cross check of Resolution four switches are on"
+    "alive_count": "the save keeps one switch for every friend, Callforward<Name>Dead; nobody has died in these stages, in the cross check of Resolution four switches are on",
+    "alive_states": "the same individual Callforward<Name>Dead booleans prove each portrait's alive state; the four story stages keep everyone alive, while Resolution changes four named states"
   },
   "cross_checks": [
     {

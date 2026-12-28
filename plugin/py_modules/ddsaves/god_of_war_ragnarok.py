@@ -16,6 +16,7 @@ The words, the totals and the keys come from the files of the game: tools/god_of
 from __future__ import annotations
 
 import os
+import json
 import struct
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
@@ -194,7 +195,23 @@ def _card(data: bytes, h: Dict[str, Any], path: Path) -> Dict[str, Any]:
     if values is not None:
         here, world = _lists(names, h["area"], values)
         left = {kind: row for kind, row in here.items() if row[0] < row[1]}
-        F.counters("here", select(word["here"]), cells({kind: row for kind, row in left.items() if kind in KNOWN or world[kind][0]}), source="here")
+        local = {kind: row for kind, row in left.items() if kind in KNOWN or world[kind][0]}
+        F.counters("here", select(word["here"]), cells(local))
+        if local:
+            # Keep the existing packaged pictures while giving local counts their own provenance.
+            try:
+                icon_map = json.loads((Path(__file__).resolve().parents[2] / "assets/game_icons/manifest.json").read_text(encoding="utf-8")).get(str(APPID), {})
+            except (OSError, ValueError):
+                icon_map = {}
+            for cell in F.items[-1]["groups"][0]["people"]:
+                kind = cell["key"]
+                key = "here_" + kind
+                cell["key"] = key
+                if kind in icon_map:
+                    cell["icon"] = "img:icons/" + icon_map[kind]
+                F.sources.pop(kind, None)
+                F.sources[key] = key
+                progress[key] = local[kind][0]
         if here and not left:
             F.sfact("here", "check", select(word["area"]), select(word["all_found"]))
         if here:
@@ -220,7 +237,8 @@ def _card(data: bytes, h: Dict[str, Any], path: Path) -> Dict[str, Any]:
         progress["objective_desc"] = goal
     return finish({"place": place, "chapter": quest, "objective": goal, "progress": progress, "facts": F.items,
                    "play_seconds": h["play_seconds"], "proven": proven, "unproven": [], "fact_sources": F.sources,
-                   "nonmonotonic": {"silver": "spent at the forge", "here": "another area has a list of its own"}}, path,
+                   "nonmonotonic": {"silver": "spent at the forge", **{key: "another area has a list of its own"
+                                     for key in progress if key == "here" or key.startswith("here_")}}}, path,
                   extra=("found", "silver"))
 
 

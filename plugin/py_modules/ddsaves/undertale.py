@@ -64,6 +64,8 @@ def _card(lines, path):
     place = names["rooms"].get(str(save["room"]))
     carried = [thing for slot in CARRIED if (thing := names["items"].get(str(save[slot])))]
     progress = {**{field: save[field] for field in whole[:8]}, "items": carried, "play_seconds": save["frames"] / FRAMES_PER_SECOND}
+    if not 0 <= progress["play_seconds"] <= 0x7fffffff:
+        progress.pop("play_seconds")
     facts.sfact("lv", "level", None, num(save["lv"]))
     facts.sfact("max_hp", "heart", None, num(save["max_hp"]))
     facts.sfact("g", "coins", None, num(save["gold"]), source="gold")
@@ -74,7 +76,7 @@ def _card(lines, path):
         facts.sfact("items", "bag", ui("in_pocket", n=len(carried)), listing(name if count == 1 else f"{name} ×{count}" for name, count in Counter(carried).items()))
     if save["kills"]:
         facts.sfact("kills", "skull", None, num(save["kills"]))
-    if progress["play_seconds"] >= 60:
+    if progress.get("play_seconds", 0) >= 60:
         facts.sfact("save_time", "clock", None, dur(progress["play_seconds"]), source="play_seconds")
     return finish({"place": place, "chapter": None, "objective": None, "progress": progress, "facts": facts.items,
                    "fact_sources": facts.sources, "unproven": [], "proven": (["place"] if place else []) + list(progress)}, path,

@@ -125,8 +125,14 @@ def _card(database, path):
     progress = {field: sum(point.startswith(start) for point in done) for field, start in ON_MAP.items()}
     owned = {item.casefold() for item, in rows("SELECT ItemID FROM CollectionDynamic WHERE ItemState = 'Obtained'") if isinstance(item, str)}
     progress.update({category: len(owned & set(items)) for category, items in names["collections"].items()})
-    progress.update({field: rows("SELECT coalesce(sum(Count), 0) FROM InventoryDynamic WHERE CharacterID = 'Player0' AND ItemID = ? AND HolderID = ?",
-                                 *where)[0][0] for field, where in IN_BAG.items()})
+    for field, where in IN_BAG.items():
+        value, invalid = rows("SELECT coalesce(sum(Count), 0), "
+                              "coalesce(sum(CASE WHEN typeof(Count) != 'integer' OR Count < 0 THEN 1 ELSE 0 END), 0) "
+                              "FROM InventoryDynamic WHERE CharacterID = 'Player0' AND ItemID = ? AND HolderID = ?",
+                              *where)[0]
+        if invalid or type(value) is not int or value < 0:
+            raise ValueError("invalid inventory aggregate")
+        progress[field] = value
 
     if 0 < level <= TOP_LEVEL:
         progress["player_level"] = level
@@ -135,6 +141,8 @@ def _card(database, path):
         progress["house"] = house
         facts.sfact("house", "shield", None, house, picture="house_" + misc("HouseID").casefold())
     total = {**names["map"], **{category: len(items) for category, items in names["collections"].items()}}
+    if any(not 0 <= progress[key] <= limit for key, limit in total.items() if key in progress):
+        raise ValueError("invalid collection aggregate")
     for row, cells in (("exploration", ["Exploration", *ON_MAP]), ("collections", [key for key in names["collections"] if key != "Exploration"])):
         # A kind of find is named only after the first one turns up; a row with one kind bears its name.
         found = [key for key in cells if progress[key]]

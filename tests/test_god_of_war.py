@@ -99,13 +99,13 @@ class Counters(Case):
     def test_what_is_left_in_the_area(self):
         found = {APPLECORE_LIST["nornir_chests"][0]: 1, APPLECORE_LIST["lore"][0]: 3, APPLECORE_LIST["artifacts"][0]: 9}
         here = self.cells(self.card(found=found), "here")
-        self.assertEqual((here["nornir_chests"], here["legendary_chests"]), ("1/2", "0/2"))
-        self.assertFalse({"lore", "artifacts"} & set(here), "found in full")
+        self.assertEqual((here["here_nornir_chests"], here["here_legendary_chests"]), ("1/2", "0/2"))
+        self.assertFalse({"here_lore", "here_artifacts"} & set(here), "found in full")
 
     def test_an_area_does_not_tell_what_is_still_to_come(self):
-        self.assertNotIn("rifts", self.cells(self.card(), "here"))
+        self.assertNotIn("here_rifts", self.cells(self.card(), "here"))
         elsewhere = next(key for number, rows in TABLE["regions"].items() if int(number) != APPLECORE for kind, key, _ in rows if kind == "rifts")
-        self.assertEqual(self.cells(self.card(found={elsewhere: 1}), "here")["rifts"], "0/1")
+        self.assertEqual(self.cells(self.card(found={elsewhere: 1}), "here")["here_rifts"], "0/1")
         found = {key: total for kind, (key, total) in APPLECORE_LIST.items() if kind in reader.KNOWN}
         card = self.card(found=found)
         self.assertIsNone(self.cells(card, "here"), "neither a riddle nor a lie that everything is found")
@@ -121,7 +121,7 @@ class Counters(Case):
         area, rows = next((area, rows) for area, rows in TABLE["regions"].items() if [kind for kind, *_ in rows].count("favor") > 1)
         favors = [(key, total) for kind, key, total in rows if kind == "favor"]
         found = {favors[0][0]: favors[0][1] + 7}
-        self.assertEqual(self.cells(self.card(found=found, area=int(area)), "here")["favor"], f"1/{len(favors)}")
+        self.assertEqual(self.cells(self.card(found=found, area=int(area)), "here")["here_favor"], f"1/{len(favors)}")
 
     def test_all_realms_together(self):
         totals = {}

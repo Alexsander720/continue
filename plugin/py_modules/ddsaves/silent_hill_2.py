@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import math
 import os
 import re
 import struct
@@ -15,7 +16,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from _card import Facts, empty, finish  # noqa: E402
-from ddsaves._common import lang as _lang, listing, localize, own_saves, proton_user, read_bytes, ui  # noqa: E402
+from ddsaves._common import lang as _lang, listing, localize, own_saves, percent, proton_user, read_bytes, select, ui  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("silent_hill_2_save", HERE / "_silent_hill_2_reader.py")
 reader = importlib.util.module_from_spec(_spec)
@@ -65,16 +66,36 @@ def find(path_or_dir: Optional[Union[Path, str]] = None) -> Optional[Path]:
 
 
 def read(path_or_dir=None) -> dict:
-    lg = "ru" if _lang() == "ru" else "en"
-    loc_names = localize(globals()["NAMES"])
     path = find(path_or_dir)
     if path is None:
         return empty("SH2 gameplay slot not found")
     try:
         s = reader.state(path)
-    except (OSError, ValueError, KeyError, IndexError, struct.error, zlib.error, RuntimeError):
+        return _card(s, path)
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError,
+            OverflowError, struct.error, zlib.error, RuntimeError):
         return finish(empty("SH2 unknown or incomplete slot"), path)
 
+
+def _card(s, path):
+    lg = "ru" if _lang() == "ru" else "en"
+    loc_names = localize(globals()["NAMES"])
+    s = dict(s)
+    for key in ("items", "ammo_loaded", "weapon_kills"):
+        values = s.get(key)
+        if values is not None and (not isinstance(values, dict) or any(type(v) is not int or v < 0 for v in values.values())):
+            raise ValueError("invalid inventory or weapon counts")
+    for key in ("map_items_investigated", "kills_melee", "kills_ranged", "shots_fired", "dodges",
+                "locked_doors_checked", "broken_glass", "heals_applied", "distance_cm", "playtime_seconds", "consumables_picked"):
+        value = s.get(key)
+        s[key] = value if type(value) is int and value >= 0 else None
+    for key in ("health", "damage_received"):
+        value = s.get(key)
+        s[key] = value if type(value) in (int, float) and math.isfinite(value) and value >= 0 else None
+    if s["health"] is not None and s["health"] > 100:
+        s["health"] = None
+    if s.get("glimpses_count") is not None and (type(s["glimpses_count"]) is not int or not 0 <= s["glimpses_count"] <= 26):
+        raise ValueError("invalid glimpse count")
     names = loc_names["items"]
     items = s["items"] or {}
     loc_tag = s["location_tag"]
@@ -87,7 +108,7 @@ def read(path_or_dir=None) -> dict:
         p_ext = (ICONS_DOC.get("places_extra") or {}).get(loc_tag) or {}
         place = p_ext.get(lg)
 
-    health = int(round(s["health"])) if isinstance(s["health"], (int, float)) else None
+    health = s["health"]
     drinks = items.get("HealthDrink", 0) if s["items"] is not None else None
     syringes = items.get("Syringe", 0) if s["items"] is not None else None
 
@@ -177,7 +198,7 @@ def read(path_or_dir=None) -> dict:
         rk = f"Reflections_Photo_{i}"
         if items.get(rk, 0) > 0:
             pm = photos_doc.get(rk) or {}
-            title = pm.get(lg) or names.get(rk) or f"#{i}"
+            title = names.get(rk) or pm.get(lg) or f"#{i}"
             photos_list.append({
                 "id": rk,
                 "num": i,
@@ -233,8 +254,14 @@ def read(path_or_dir=None) -> dict:
 
     distance_km = round(float(s["distance_cm"]) / 100_000.0, 1) if isinstance(s.get("distance_cm"), int) else None
     play_sec = s.get("playtime_seconds")
-    cdiff = DIFF_LABELS[lg].get(s.get("combat_difficulty_id"))
-    pdiff = DIFF_LABELS[lg].get(s.get("puzzle_difficulty_id"))
+    def difficulty(key):
+        number = s.get(key)
+        if type(number) is not int:
+            return None
+        entry = NAMES.get("difficulty", {}).get(str(number))
+        return select(entry) or select({code: values.get(number) for code, values in DIFF_LABELS.items()})
+    cdiff = difficulty("combat_difficulty_id")
+    pdiff = difficulty("puzzle_difficulty_id")
 
     sh2_dossier = {
         "place": place,
@@ -285,8 +312,8 @@ def read(path_or_dir=None) -> dict:
         med_people.append({
             "key": "sh2:health",
             "name": ui("health"),
-            "value": f"{health}%",
-            "done": health,
+            "value": percent(health),
+            "done": math.floor(health),
             "total": 100,
             "icon_rel": _icon_rel("_health_cross"),
         })
@@ -395,7 +422,7 @@ def read(path_or_dir=None) -> dict:
     for field, source in (("condition", "health"), ("arsenal", "weapons"), ("pocket", "pocket_count")):
         if field in groups:
             F.items.append({"id": field, "groups": [groups[field]]})
-            F.sources[field] = source
+            F.sources[field] = source if progress.get(source) is not None else "sh2_dossier"
     if photos_count > 0:
         F.sfact("photos_count", "camera", ui("strange_photos"), f"{photos_count} / 26")
     if glimpses_count > 0:

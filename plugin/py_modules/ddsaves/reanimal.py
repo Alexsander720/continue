@@ -15,6 +15,7 @@ Fields:
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 from pathlib import Path
@@ -105,16 +106,25 @@ def _read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
         raise ValueError("invalid slot metadata")
     slot_meta = slots.get(slot, {})
     chapter_row = slot_meta.get("CurrentChapterRowName")
+    if chapter_row is not None and not isinstance(chapter_row, str):
+        raise ValueError("invalid chapter row name")
     unlocked = prof.get("UnlockedChapterRowNames", [])
     found = prof.get("CollectibleRowNames", [])
     if any(not isinstance(rows, list) or not all(isinstance(row, str) for row in rows)
            for rows in (unlocked, found)):
         raise ValueError("invalid profile row names")
+    if len(set(found)) != len(found):
+        raise ValueError("duplicate collectible rows")
     posters = [x for x in found if str(x).startswith("Poster_")]
-    masks = [x for x in found if not str(x).startswith("Poster_")]
+    masks = [x for x in found if x in data["masks"]]
+    if (len(found) != len(posters) + len(masks) or len(masks) > data["total_masks"]
+            or len(posters) > data["total_posters"] or len(found) > data["total_collectibles"]):
+        raise ValueError("invalid collectible counts")
 
     boy_mask_row = prof.get("BoyEquippedMaskName")
     girl_mask_row = prof.get("GirlEquippedMaskName")
+    if any(row is not None and not isinstance(row, str) for row in (boy_mask_row, girl_mask_row)):
+        raise ValueError("invalid equipped mask row name")
     boy_mask_name = (data["masks"].get(boy_mask_row) or {}).get("ru") if boy_mask_row else None
     girl_mask_name = (data["masks"].get(girl_mask_row) or {}).get("ru") if girl_mask_row else None
 
@@ -128,6 +138,8 @@ def _read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
             source_file = newest([game_file, meta_file]) or meta_file
         except Exception:
             pass
+    if type(play) not in (int, float) or not math.isfinite(play) or play < 0:
+        play = None
 
     ch_info = data["chapter_by_row"].get(chapter_row)
     num = ch_info["num"] if ch_info else None
@@ -163,6 +175,7 @@ def _read(path_or_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
         F.sfact("active_gameplay_seconds", "clock", "В этом сейве", dur(play))
 
     proven = ["place", "chapter", "chapter_num", "collected", "masks", "posters", "active_gameplay_seconds"]
+    proven = [key for key in proven if key not in progress or progress[key] is not None]
     unproven = ["chapters_unlocked", "boy_equipped_mask", "girl_equipped_mask"]
 
     return finish({

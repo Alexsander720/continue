@@ -104,7 +104,7 @@ def read(path_or_dir=None):
     if episode and left is not None:
         n = prog["episode_achievements_left_count"]
         label = ui("episode_left", n=n) if n else ui("episode_all_done")
-        facts.append(dict(id="episode_left", groups=[dict(kind="ach", label=label, people=[])]))
+        facts.append(fact("trophy", select(labels()["labels"]["achievements"]), label, id="episode_left"))
     icons = _item_icons()
     pocket = [dict(key=f"item:{it['id']}", name=(_t(data["items"][str(it["id"])], lang) + (f" ×{it['quantity']}" if it["quantity"] > 1 else "")),
                    icon_rel=icons.get(str(it["id"]))) for it in state["inventory"] if str(it["id"]) in data["items"]]

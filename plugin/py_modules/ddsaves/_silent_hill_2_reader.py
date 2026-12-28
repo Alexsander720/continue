@@ -109,8 +109,15 @@ def _extract_ucasave_file(uca_path: Path) -> set[str]:
         if pos == -1:
             return set()
         p = pos + 8
-        for _ in range(struct.unpack_from("<i", raw, p)[0]):
-            _, p = _read_fstr(raw, p + 4 if False else p)
+        count, = struct.unpack_from("<i", raw, p)
+        p += 4
+        if not 0 <= count <= min(10000, (len(raw) - p) // 4):
+            raise ValueError("invalid UcaSave count")
+        for _ in range(count):
+            previous = p
+            _, p = _read_fstr(raw, p)
+            if not previous < p <= len(raw):
+                raise ValueError("UcaSave cursor did not advance")
         # Simpler direct scan around "GlimpsesOfPast\x00" inside VHCA
     except Exception:
         pass
@@ -219,7 +226,7 @@ def state(path: Path) -> dict:
     collected = _unique(payload, "CollectedItems", ["ArrayProperty", ["StructProperty"]])
     items = None
     if isinstance(collected, list) and all(
-        isinstance(v, dict) and isinstance(v.get("ItemRowName"), str) and type(v.get("Quantity")) is int
+        isinstance(v, dict) and isinstance(v.get("ItemRowName"), str) and type(v.get("Quantity")) is int and v["Quantity"] >= 0
         for v in collected
     ):
         items = {v["ItemRowName"]: v["Quantity"] for v in collected}
@@ -231,18 +238,19 @@ def state(path: Path) -> dict:
         memos = None
 
     wac_raw = _unique(payload, "WeaponsAmmoCounts", MAP_NAME_INT)
-    ammo_loaded = (
-        {str(k): int(v) for k, v in wac_raw if isinstance(k, str) and type(v) is int}
-        if isinstance(wac_raw, list)
-        else {}
-    )
+    def counts(rows):
+        if rows is None:
+            return {}
+        if not isinstance(rows, list) or any(not isinstance(k, str) or type(v) is not int or v < 0 for k, v in rows):
+            raise ValueError("invalid weapon counts")
+        result = dict(rows)
+        if len(result) != len(rows):
+            raise ValueError("duplicate weapon counts")
+        return result
+    ammo_loaded = counts(wac_raw)
 
     wtk_raw = _unique(payload, "WeaponToKillsMap", MAP_NAME_INT)
-    weapon_kills = (
-        {str(k): int(v) for k, v in wtk_raw if isinstance(k, str) and type(v) is int}
-        if isinstance(wtk_raw, list)
-        else {}
-    )
+    weapon_kills = counts(wtk_raw)
 
     eq_raw = _unique(payload, "EquipmentStateValues", MAP_NAME_BOOL)
     equipment = (
