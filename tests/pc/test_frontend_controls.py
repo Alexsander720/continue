@@ -95,6 +95,102 @@ window.__art = {open: () => window.__PW_MOUNT__('bp', ArtPicker, {
         page.close()
 
 
+@pytest.mark.parametrize('desktop', [True, False], ids=['desktop', 'big_picture'])
+def test_artwork_reset_after_reopen_waits_for_inflight_set(art_browser, monkeypatch, desktop):
+    import test_desktop_page
+
+    original = test_desktop_page.bundle
+
+    def bundle():
+        source, version = original()
+        extra = r"""
+DFL.ModalRoot = p => h('div', null, p.children);
+window.__art = {open: () => window.__PW_MOUNT__('bp', ArtPicker, {
+  appid: 2124490, name: 'Fixture', closeModal: () => { window.__closed++; window.__PW_UNMOUNT__(); }
+})};
+"""
+        return source.rsplit('})();', 1)[0] + extra + '})();', version
+
+    monkeypatch.setattr(test_desktop_page, 'bundle', bundle)
+    page = mount(art_browser, desktop=desktop, gamepad=not desktop)
+    try:
+        page.evaluate(r"""() => {
+          window.__writes = []; window.__closed = 0; window.__artState = 'default';
+          const bridge = window.__ghBridge;
+          window.__ghBridge = raw => {
+            const r = JSON.parse(raw), reply = value => window.__ghPC.reply(r.id, true, value, r.generation);
+            if (r.method === 'sgdb_list') return Promise.resolve().then(() => reply({items:[{id:7,thumb:'fixture.png'}]}));
+            if (r.method === 'sgdb_image') return Promise.resolve().then(() => reply({b64:'fixture',fmt:'png'}));
+            return bridge(raw);
+          };
+          window.SteamClient.Apps = {
+            SetCustomArtworkForApp: () => {
+              window.__writes.push('set');
+              return new Promise(resolve => window.__finishSet = () => {
+                window.__artState = 'custom'; window.__writes.push('set-complete'); resolve();
+              });
+            },
+            ClearCustomArtworkForApp: () => {
+              window.__writes.push('clear'); window.__artState = 'default'; return Promise.resolve();
+            }
+          };
+          window.__art.open();
+        }""")
+        page.locator('.gh-art-it').click()
+        page.wait_for_function('!!window.__finishSet')
+        page.evaluate('window.__PW_UNMOUNT__(); window.__art.open()')
+        page.locator('.gh-art-it').wait_for()
+        page.locator('.gh-art-reset').last.click()
+        # Drain queued promise callbacks while the old Steam write is still blocked.
+        page.evaluate('async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); }')
+        assert page.evaluate('window.__writes') == ['set']
+        assert page.evaluate('window.__closed') == 0
+        page.evaluate('window.__finishSet()')
+        page.wait_for_function('window.__closed === 1')
+        assert page.evaluate('window.__writes') == ['set', 'set-complete', 'clear']
+        assert page.evaluate('window.__artState') == 'default'
+        assert page._desktop_errors == []
+    finally:
+        page.close()
+
+
+def test_artwork_write_queue_isolates_keys_recovers_and_cleans_up():
+    script = r"""
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const source=fs.readFileSync('pc/bp_public_controls.js','utf8');
+const c=vm.createContext({Promise,Map});
+vm.runInContext(source.slice(source.indexOf('const artworkWrites ='),source.indexOf('const ART_SVG ='))+
+  ';this.pending=artworkWrites;',c);
+const flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
+(async()=>{
+  const calls=[];let finishFirst,finishLast;
+  const first=c.queueArtworkWrite(1,0,()=>new Promise(resolve=>{calls.push('first');finishFirst=resolve;}));
+  const last=c.queueArtworkWrite(1,0,()=>new Promise(resolve=>{calls.push('last');finishLast=resolve;}));
+  await c.queueArtworkWrite(1,1,()=>calls.push('other asset'));
+  await c.queueArtworkWrite(2,0,()=>calls.push('other app'));
+  assert.deepEqual(calls,['first','other asset','other app']);
+  assert.equal(c.pending.size,1);
+  finishFirst();await first;await flush();
+  assert.equal(calls.at(-1),'last');
+  assert.equal(c.pending.size,1,'settled predecessor must retain the pending tail');
+  finishLast();await last;
+  assert.equal(c.pending.size,0,'fulfilled tail must be removed');
+
+  const failed=c.queueArtworkWrite(1,0,()=>Promise.reject(Error('fixture')));
+  const observed=assert.rejects(failed,/fixture/);
+  const recovered=c.queueArtworkWrite(1,0,()=>calls.push('recovered'));
+  await observed;await recovered;
+  assert.equal(calls.at(-1),'recovered','rejected predecessor must not block the next write');
+  assert.equal(c.pending.size,0);
+  await assert.rejects(c.queueArtworkWrite(1,0,()=>{throw Error('sync fixture');}),/sync fixture/);
+  assert.equal(c.pending.size,0,'rejected tail must be removed');
+})().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+    result = subprocess.run(['node', '-e', script], cwd=Path(__file__).resolve().parents[2],
+                            capture_output=True, text=True, encoding='utf-8', timeout=15)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 def test_deck_and_pc_playback_gates_observe_target_motion_and_cleanup():
     script = r"""
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');

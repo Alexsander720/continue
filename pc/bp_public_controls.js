@@ -233,6 +233,17 @@ async function resolveCustomizationJob(value, alive=()=>true) {
 }
 const ART_TABS = [  // tab, caption, Steam's type (SetCustomArtworkForApp), preview w×h, per row
   ["grid", "pc_grid", 0, 116, 174, 7], ["hero", "pc_hero", 1, 330, 106, 3], ["logo", "pc_logo", 2, 240, 110, 4], ["wide", "pc_wide", 3, 240, 112, 4]];
+// Steam writes outlive dialogs. Keep their order across ArtPicker unmounts.
+const artworkWrites = new Map();
+function queueArtworkWrite(appid, asset, write) {
+  const key = appid + ':' + asset;
+  const previous = artworkWrites.get(key) || Promise.resolve();
+  const tail = previous.catch(() => {}).then(write);
+  artworkWrites.set(key, tail);
+  const cleanup = () => { if (artworkWrites.get(key) === tail) artworkWrites.delete(key); };
+  tail.then(cleanup, cleanup);
+  return tail;
+}
 const ART_SVG = h("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", style: { width: "26px", height: "26px" } },
   h("rect", { x: 3, y: 4, width: 18, height: 16, rx: 2, style: { fill: "none" } }), h("circle", { cx: 8.5, cy: 9.5, r: 1.6 }),
   h("path", { d: "M21 16l-5-5-8 8", style: { fill: "none" } }));  // Steam fills the shapes inside buttons, so the frame is an outline
@@ -309,7 +320,7 @@ function ArtPicker({ appid, name, closeModal }) {
       if (!current()) return;
       if (sfwBlocked()) { setBusy(null); return; }
       writing.current = true;
-      await SteamClient.Apps.SetCustomArtworkForApp(appid, r.b64, r.fmt, asset);
+      await queueArtworkWrite(appid, asset, () => SteamClient.Apps.SetCustomArtworkForApp(appid, r.b64, r.fmt, asset));
       if (current()) closeModal?.();
     } catch (e) { if (current()) { setBusy(null); setSt(s => ({ ...s, failed: t("pc_art_failed") + fmtCustomizationErr(e.message || e) })); } }
     finally { if (current()) writing.current = false; }
@@ -320,7 +331,7 @@ function ArtPicker({ appid, name, closeModal }) {
     const current = () => mounted.current && token === operation.current;
     writing.current = true;
     setBusy('reset');
-    try { await SteamClient.Apps.ClearCustomArtworkForApp(appid, asset); if (current()) closeModal?.(); }
+    try { await queueArtworkWrite(appid, asset, () => SteamClient.Apps.ClearCustomArtworkForApp(appid, asset)); if (current()) closeModal?.(); }
     catch (e) { if (current()) { log("artwork reset", e); setSt(s => ({ ...s, failed: t("pc_art_failed") + fmtCustomizationErr(e.message || e) })); } }
     finally { if (current()) { writing.current = false; setBusy(null); } }
   };
