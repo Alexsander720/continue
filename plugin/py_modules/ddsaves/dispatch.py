@@ -34,6 +34,8 @@ TOTAL_SHIFTS = 13
 
 _SLOT_RE = re.compile(r"SaveSlot([0-9]+)\.sav\Z", re.IGNORECASE)
 
+_SGP_FIELDS = frozenset({"BranchRating", "CurrentCareerRank", "FinishedHackingLevels", "SavedShiftStats"})
+
 _HERO_LITERAL_JOIN_KEYS = frozenset({
     "PHD_95aKZaF6Zkane31zuLSOTQ",
     "PHD_-p-VsXbF0kSrSTXW_cJ1Rw",
@@ -229,7 +231,7 @@ def _parse_slot(raw: bytes) -> dict:
     played_set: set[str] = set()
     bool_vars: dict[str, bool] = {}
     named_vars: dict[str, float] = {}
-    sgp_props: dict = {}
+    sgp_data = None
     ec_seen: list[str] = []
 
     for snap in snapshots:
@@ -262,12 +264,13 @@ def _parse_slot(raw: bytes) -> dict:
                     if math.isfinite(fval):
                         named_vars[k[3:]] = round(fval, 2)
             elif k.startswith("SGP_") and isinstance(v, dict):
-                db = v.get("Data")
-                if isinstance(db, (bytes, bytearray, list)) and 4 <= len(db) <= MAX_BYTES:
-                    try:
-                        sgp_props = gvas.Reader(bytes(db)).props()
-                    except Exception:
-                        pass
+                sgp_data = v.get("Data")
+
+    # Only the last SGP_ snapshot describes current progress. Skip unrelated
+    # SavedEpisodeStats by tag size: its binary map keys are not tagged structs.
+    sgp_props = {}
+    if isinstance(sgp_data, (bytes, bytearray, list)) and 4 <= len(sgp_data) <= MAX_BYTES:
+        sgp_props = gvas.Reader(bytes(sgp_data)).props(only=_SGP_FIELDS)
 
     heroes_props: dict[str, dict] = {}
     for snap in reversed(snapshots):
@@ -290,34 +293,35 @@ def _parse_slot(raw: bytes) -> dict:
         if len(heroes_props) == len(_HERO_LITERAL_JOIN_KEYS):
             break
 
-    raw_rating = sgp_props.get("BranchRating", 0.0)
-    if not isinstance(raw_rating, (int, float)) or isinstance(raw_rating, bool) or not math.isfinite(raw_rating):
-        raise SaveFormatError("invalid BranchRating")
-    branch_rating = float(raw_rating)
-    if not 0.0 <= branch_rating <= 5.0:
-        raise SaveFormatError("out-of-range BranchRating")
+    raw_rating = sgp_props.get("BranchRating")
+    branch_rating = None
+    if raw_rating is not None:
+        if type(raw_rating) not in (int, float) or not 0.0 <= raw_rating <= 5.0:
+            raise SaveFormatError("invalid BranchRating")
+        branch_rating = float(raw_rating)
 
-    raw_rank = sgp_props.get("CurrentCareerRank", 0)
-    career_rank = int(raw_rank) if type(raw_rank) is int and 0 <= raw_rank <= 100 else 0
+    raw_rank = sgp_props.get("CurrentCareerRank")
+    career_rank = raw_rank if type(raw_rank) is int and 0 <= raw_rank <= 100 else None
 
-    raw_hacks = sgp_props.get("FinishedHackingLevels", [])
-    hacks_completed = len(raw_hacks) if isinstance(raw_hacks, list) else 0
+    raw_hacks = sgp_props.get("FinishedHackingLevels")
+    hacks_completed = len(raw_hacks) if isinstance(raw_hacks, list) else None
 
-    raw_shifts = sgp_props.get("SavedShiftStats", [])
-    if not isinstance(raw_shifts, list):
-        raw_shifts = []
+    raw_shifts = sgp_props.get("SavedShiftStats")
     shift_ids: list[str] = []
-    for entry in raw_shifts[:64]:
-        sname = entry[0] if isinstance(entry, (list, tuple)) and entry else entry
-        if isinstance(sname, str) and sname:
-            shift_ids.append(sname.split("::")[-1])
-    shifts_completed = len(shift_ids)
+    shifts_completed = None
+    if isinstance(raw_shifts, list):
+        for entry in raw_shifts[:64]:
+            sname = entry[0] if isinstance(entry, (list, tuple)) and entry else entry
+            if isinstance(sname, str) and sname:
+                shift_ids.append(sname.split("::")[-1])
+        if len(shift_ids) == len(raw_shifts):
+            shifts_completed = len(shift_ids)
 
     # Effective episode count: unlocked episodes in GlobalDataSection, bounded by [1..8]
     # Note: on post-finale slots that reset Episode choice replay menu to 1 while retaining all 8 EC_ snapshots,
     # max(len(unlocked_eps), min(TOTAL_EPISODES, len(ec_seen))) reflects reached episode progress monotonically.
     episodes_reached = max(len(unlocked_eps), min(TOTAL_EPISODES, len(ec_seen)))
-    if episodes_reached == 0 and shifts_completed == 0 and not choices_set:
+    if episodes_reached == 0 and not shifts_completed and not choices_set:
         raise SaveFormatError("empty Dispatch progression")
 
     hero_levels_sum = 0
@@ -370,51 +374,32 @@ def _read_one(path_or_dir=None, *, language=None) -> dict:
         if path is None:
             return _empty("dispatch: save slot not found")
         parsed = _parse_slot(bounded_read_bytes(path, max_bytes=MAX_BYTES))
-        progress = {
-            "episodes_reached": parsed["episodes_reached"],
-            "shifts_completed": parsed["shifts_completed"],
-            "branch_rating": parsed["branch_rating"],
-            "career_rank": parsed["career_rank"],
-            "scenarios_passed": parsed["scenarios_passed"],
-            "scenarios_sent": parsed["scenarios_sent"],
-            "hacks_completed": parsed["hacks_completed"],
-            "hero_levels_sum": parsed["hero_levels_sum"],
-            "heroes_count": parsed["heroes_count"],
-            "decisions_count": parsed["decisions_count"],
-            "choices_count": parsed["choices_count"],
-            "played_lines_count": parsed["played_lines_count"],
-            "artbook_chapters": parsed["artbook_chapters"],
-            "comics_count": parsed["comics_count"],
-        }
+        fields = (
+            "episodes_reached", "shifts_completed", "branch_rating", "career_rank",
+            "scenarios_passed", "scenarios_sent", "hacks_completed", "hero_levels_sum",
+            "heroes_count", "decisions_count", "choices_count", "played_lines_count",
+            "artbook_chapters", "comics_count",
+        )
+        progress = {key: parsed[key] for key in fields if parsed[key] is not None}
         requested = language.strip().lower() if isinstance(language, str) else ""
         code = lang() if language is None else (requested if requested in LANGUAGES else "en")
         names, own = labels()["labels"], labels()["ui"]
-        facts = [
-            {
-                "id": "shifts",
-                "icon": "shifts",
-                "label": names["shifts"][code],
-                "value": f"{parsed['shifts_completed']} / {TOTAL_SHIFTS}",
-            },
-            {
-                "id": "branch_rating",
-                "icon": "branch_rating",
-                "label": names["branch_rating"][code],
-                "value": num(5.0 if parsed["branch_rating"] == 5.0 else min(round(parsed["branch_rating"], 2), 4.99), code, 2) + " / 5",
-            },
-            {
-                "id": "dispatches",
-                "icon": "dispatches",
-                "label": names["dispatches"][code],
-                "value": f"{parsed['scenarios_passed']} / {parsed['scenarios_sent']}",
-            },
-            {
-                "id": "hacks",
-                "icon": "hacks",
-                "label": names["hacks"][code],
-                "value": str(parsed["hacks_completed"]),
-            },
-        ]
+        facts = []
+        fact_sources = {}
+
+        def add_fact(key, source, value):
+            facts.append({"id": key, "icon": key, "label": names[key][code], "value": value})
+            fact_sources[key] = source
+
+        if "shifts_completed" in progress:
+            add_fact("shifts", "shifts_completed", f"{progress['shifts_completed']} / {TOTAL_SHIFTS}")
+        if "branch_rating" in progress:
+            rating = progress["branch_rating"]
+            shown = 5.0 if rating == 5.0 else min(round(rating, 2), 4.99)
+            add_fact("branch_rating", "branch_rating", num(shown, code, 2) + " / 5")
+        add_fact("dispatches", "scenarios_passed", f"{progress['scenarios_passed']} / {progress['scenarios_sent']}")
+        if "hacks_completed" in progress:
+            add_fact("hacks", "hacks_completed", str(progress["hacks_completed"]))
         # The names of the episodes sit in the encrypted part of the game, so the card counts them in our own words.
         chapter = own["episode_of"][code].format(n=parsed["episodes_reached"], total=TOTAL_EPISODES) if parsed["episodes_reached"] else None
         proven = [*progress, "chapter"] if chapter else list(progress)
@@ -430,12 +415,7 @@ def _read_one(path_or_dir=None, *, language=None) -> dict:
             path,
         )
         card["proven"] = proven
-        card["fact_sources"] = {
-            "shifts": "shifts_completed",
-            "branch_rating": "branch_rating",
-            "dispatches": "scenarios_passed",
-            "hacks": "hacks_completed",
-        }
+        card["fact_sources"] = fact_sources
         card["field_sources"] = {k: "SaveSlot GVAS" for k in proven}
         return card
     except (OSError, ValueError, TypeError, KeyError, struct.error, SaveFormatError) as exc:

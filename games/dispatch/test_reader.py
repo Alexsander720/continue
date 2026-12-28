@@ -32,11 +32,11 @@ def _build_minimal_dispatch_gvas(
     sgp += _fstr("BranchRating") + _fstr("FloatProperty") + struct.pack("<iiB", 4, 0, 0) + struct.pack("<f", rating)
     # CurrentCareerRank IntProperty
     sgp += _fstr("CurrentCareerRank") + _fstr("IntProperty") + struct.pack("<iiB", 4, 0, 0) + struct.pack("<i", 2)
-    # FinishedHackingLevels ArrayProperty of StrProperty
-    hack_body = struct.pack("<i", hacks) + b"".join(_fstr(f"LV_Hacking_{i}") for i in range(hacks))
+    # FinishedHackingLevels SetProperty of StrProperty (removed count, live count)
+    hack_body = struct.pack("<ii", 0, hacks) + b"".join(_fstr(f"LV_Hacking_{i}") for i in range(hacks))
     sgp += (
         _fstr("FinishedHackingLevels")
-        + _fstr("ArrayProperty")
+        + _fstr("SetProperty")
         + struct.pack("<ii", len(hack_body), 0)
         + _fstr("StrProperty")
         + b"\x00"
@@ -54,6 +54,18 @@ def _build_minimal_dispatch_gvas(
         + _fstr("StructProperty")
         + b"\x00"
         + map_body
+    )
+    # UE4 omits the struct type for map keys. SavedEpisodeStats starts with
+    # a binary GUID, which cannot be read as a tagged property list.
+    episode_body = struct.pack("<ii", 0, 1) + bytes(range(16)) + _fstr("None")
+    sgp += (
+        _fstr("SavedEpisodeStats")
+        + _fstr("MapProperty")
+        + struct.pack("<ii", len(episode_body), 0)
+        + _fstr("StructProperty")
+        + _fstr("StructProperty")
+        + b"\x00"
+        + episode_body
     )
     sgp += _fstr("None")
 
@@ -155,6 +167,7 @@ class DispatchReaderTests(unittest.TestCase):
             card = read(tmp, language="en")
             self.assertIsNone(card["place"])
             self.assertEqual(card["chapter"], "Episode 3 of 8")
+            self.assertEqual(card["progress"]["career_rank"], 2)
             self.assertEqual(read(tmp, language="ru")["chapter"], "Эпизод 3 из 8")
             self.assertEqual(read(tmp, language="ru")["facts"][1]["value"], "3,5 / 5")
             self.assertEqual(
@@ -167,6 +180,29 @@ class DispatchReaderTests(unittest.TestCase):
                 ],
             )
 
+    def test_missing_progress_is_omitted_but_explicit_zero_is_shown(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            slot = Path(tmp) / "SaveSlot0.sav"
+            raw = _build_minimal_dispatch_gvas(shifts=[], rating=0.0, hacks=0)
+            slot.write_bytes(raw)
+            card = read(slot, language="en")
+            self.assertEqual([item["value"] for item in card["facts"]], ["0 / 13", "0 / 5", "17 / 20", "0"])
+
+            # Rename one property at a time without changing any tag lengths.
+            for tag, field, fact in (
+                ("BranchRating", "branch_rating", "branch_rating"),
+                ("CurrentCareerRank", "career_rank", None),
+                ("FinishedHackingLevels", "hacks_completed", "hacks"),
+                ("SavedShiftStats", "shifts_completed", "shifts"),
+            ):
+                with self.subTest(tag=tag):
+                    slot.write_bytes(raw.replace(_fstr(tag), _fstr("X" + tag[1:])))
+                    partial = read(slot, language="en")
+                    self.assertNotIn(field, partial["progress"])
+                    self.assertNotIn(field, partial["proven"])
+                    self.assertEqual(partial["facts"], [f for f in card["facts"] if f["id"] != fact])
+                    self.assertNotIn(fact, partial["fact_sources"])
+
     def test_corrupt_and_index_only_fail_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
             idx = Path(tmp) / "Index.sav"
@@ -175,18 +211,24 @@ class DispatchReaderTests(unittest.TestCase):
             self.assertEqual(card["facts"], [])
             self.assertIsNone(card.get("source_path"))
 
-    def test_real_stages_monotonic_when_present(self):
-        s1 = HERE / "stages/stage_01"
-        s4 = HERE / "stages/stage_04"
-        if not s1.is_dir() or not s4.is_dir():
+    def test_real_progress_when_present(self):
+        # Scalar values and collection counts from the last SGP_ in each slot.
+        expected = {
+            "stage_01": (2, 2.423076868057251, 1, 1, 2),
+            "stage_02": (4, 3.1878788471221924, 2, 4, 6),
+            "stage_03": (6, 4.219630241394043, 4, 8, 9),
+            "stage_04": (8, 5.0, 4, 8, 13),
+            "crosscheck_hero": (8, 5.0, 4, 8, 13),
+        }
+        stages = HERE / "stages"
+        if not any((stages / name).is_dir() for name in expected):
             self.skipTest("local gitignored stages absent")
-        c1 = read(s1, language="en")
-        c4 = read(s4, language="ru")
-        self.assertEqual(c1["progress"]["episodes_reached"], 2)
-        self.assertEqual(c4["progress"]["episodes_reached"], 8)
-        self.assertEqual(c1["progress"]["shifts_completed"], 2)
-        self.assertEqual(c4["progress"]["shifts_completed"], 13)
-        self.assertLess(c1["progress"]["branch_rating"], c4["progress"]["branch_rating"])
+        fields = ("episodes_reached", "branch_rating", "career_rank", "hacks_completed", "shifts_completed")
+        for name, values in expected.items():
+            with self.subTest(stage=name):
+                card = read(stages / name, language="en")
+                self.assertTrue(set(fields).issubset(card["proven"]))
+                self.assertEqual(tuple(card["progress"][key] for key in fields), values)
 
 
 if __name__ == "__main__":
