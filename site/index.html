@@ -48,7 +48,7 @@
 </header>
 
 <main>
-<noscript><p class="no-script">Continue? reads your last save and adds a card to the game's Steam page. JavaScript enables the interactive demo and language controls. You can still <a href="#install">install Continue?</a> or read the <a href="https://github.com/Alexsander720/continue/blob/main/docs/supported-games.md">supported games list</a>.</p><style>.demo,.lang,.nav-toggle{display:none!important}.top nav{display:flex;flex-wrap:wrap}</style></noscript>
+<noscript><p class="no-script">Continue? reads your last save and adds a card to the game's Steam page. JavaScript enables the interactive demo and language controls. You can still <a href="#install">install Continue?</a> or read the <a href="https://github.com/Alexsander720/continue/blob/main/docs/supported-games.md">supported games list</a>.</p><style>.demo,.lang,.nav-toggle,#catalogMore{display:none!important}.top{position:static;flex-wrap:wrap}.top nav{display:flex;position:static;flex-wrap:wrap;flex-basis:100%;margin:0}</style></noscript>
 
 <section class="hero">
   <h1 data-i18n="hero.h1">Your games remember where you stopped</h1>
@@ -169,6 +169,7 @@
       <video muted loop playsinline preload="none" poster="media/2322010/poster.jpg" src="media/2322010/loop.mp4#t=.8"></video>
       <video muted loop playsinline preload="none" poster="media/1778820/poster.jpg" src="media/1778820/loop.mp4#t=.8"></video>
     </div>
+    <button class="btn small" id="clipsPause" aria-pressed="false" hidden></button>
     <figcaption data-i18n="rec.caption">God of War Ragnarök and TEKKEN 8: my own sessions, recorded by Steam.</figcaption>
   </figure>
 </section>
@@ -182,7 +183,7 @@
   <h2 data-i18n="desk.h2">In the ordinary Steam window too</h2>
   <p class="intro" data-i18n="desk.p">On Windows the page of a game in the usual library gets the same card, a tidier row with Play and a filter by drive. You can leave Steam's own page as it was: every part has a switch.</p>
   <figure>
-    <img src="media/desktop-steam/desktop-sh2.jpg" width="2982" height="495" loading="lazy" data-i18n-alt="desk.alt">
+    <img src="media/desktop-steam/desktop-sh2.jpg" width="2982" height="495" loading="lazy" alt="SILENT HILL 2 in the Steam desktop library with a Continue? save card" data-i18n-alt="desk.alt">
     <figcaption data-i18n="desk.caption">SILENT HILL 2 in the ordinary window of Steam.</figcaption>
   </figure>
 </section>

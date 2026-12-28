@@ -61,7 +61,7 @@ What each card shows is in the [table of games](docs/supported-games.md).
 - **UNDERTALE**: the things you carry can be switched on.
 - **Life is Strange 2** names a chapter only when the save points to exactly one. Marvel's Spider-Man 2, NieR:Automata and UNCHARTED show the chapter as the title when the save has no place.
 - Counters look alike in every game, finished ones are coloured, and one that is still at zero does not take a place.
-- Numbers, fractions, percentages and lists are written the way each language does it, and "100%" never appears too early.
+- Numbers, fractions, percentages and lists are written the way each language does it, with guarded save-completion percentages kept below 100% until complete. Some achievement and health displays still round to whole percentages.
 
 ### New: beside the card
 
@@ -78,7 +78,7 @@ What each card shows is in the [table of games](docs/supported-games.md).
 
 - The settings are sorted into sections with plain names. In the ordinary window they open from the banner of the game, and the page of card fields shows one row per field with a toggle and arrows.
 - The developer report can be made in Big Picture on the PC as well, and it names the installed Steam version again.
-- Long cards keep their facts. They take up to three lines, the text over a video uses the full width, portraits get smaller before they touch the text, and a soft shade keeps everything readable on a bright picture.
+- Long cards use up to three lines; narrow previews may hide enabled facts when space runs out. In the full card layout, the text over a video uses the full width, portraits get smaller before they touch the text, and a soft shade keeps everything readable on a bright picture.
 - Logos that are black or partly black (Ghost of Tsushima, Forza Horizon, Portal) are readable on the dark card.
 - On the Deck the settings fit into Quick Access, are grouped under titles and say next to the button what happened.
 - Most saves are read in a few hundredths of a second, and a slow one can no longer hold up the page.
@@ -89,12 +89,12 @@ What each card shows is in the [table of games](docs/supported-games.md).
 
 ### Fixed
 
-- **Several people on one Deck or PC.** Hours, achievements, screenshots, recordings and saves belong to the Steam account that is signed in. They could come from whoever played last.
+- **Several people on one Deck or PC.** Account-scoped Steam data follows the signed-in account. Saves in shared game folders follow the game's own account handling. If Steam cannot identify the account, the newest local data may be used, or ambiguous sources may be omitted.
 - After an update the new pictures of the games are really shown. Until now those of the first installed version stayed.
 - No dark strip under the row with Play in Big Picture after Steam's update of 23 December, and the text on the picture has its shadow again.
 - Two dozen lines beside the card were silently missing on the Deck.
 - UNCHARTED showed a card only to those who play in English or Russian, and Horizon Forbidden West the level only in three languages. Both now work in every language of the game.
-- Bazzite and other systems where `/home` is a link, and Steam libraries on a microSD card that are reached through a link: saves and games are found. An unplugged library no longer hides the ones after it.
+- Bazzite and other systems where `/home` is a link, and Steam libraries on a microSD card that are reached through a link: saves and games are found. An unplugged library no longer hides the ones after it. Experimental desktop Linux discovery covers native, Flatpak and Snap Steam roots, custom XDG save paths, and Bazzite’s symlinked `$HOME`; real desktop Linux acceptance is still pending.
 - OneDrive: saves that Windows keeps in the cloud no longer count as links and are read.
 - Hollow Knight and Nine Sols work on a clean Windows PC. They needed a program that was not always there.
 - Saves of the native Linux versions of UNDERTALE and Life is Strange 2 are found, and so are saves on other drives, Until Dawn in a moved Documents folder and REANIMAL in every folder it uses.
@@ -110,7 +110,7 @@ What each card shows is in the [table of games](docs/supported-games.md).
 
 - [AGENTS.md](AGENTS.md) describes a finished card, and `python tools/gate/check_cards.py <slug>` checks it: every counter, every name and the word for it in seven languages.
 - Tools that read the files of games: `tools/unreal_io.py`, `red_engine.py`, `sucker_punch.py`, `alchemy.py`, `lua_data.py`, `supergiant_tables.py`, `god_of_war_tables.py`, `steam_schema.py`. Where every table comes from is in [game text sources](docs/game-text-sources.md) and [NOTICE](NOTICE.md).
-- `tools/inspect_save.py` compares two saves and drafts a community definition, `tools/validate_community_reader.py` checks it, and there are [examples](examples/community_readers/). Formats: JSON, INI, XML, regular expressions, SQLite, GVAS and MessagePack. A definition can count entries, take the last one and read keys with dots.
+- `tools/inspect_save.py` compares JSON, INI, XML, GVAS and SQLite saves and generates community definition drafts for JSON, INI and XML; `tools/validate_community_reader.py` checks it, and there are [examples](examples/community_readers/). Formats: JSON, INI, XML, regular expressions, SQLite, GVAS and MessagePack. A definition can count entries, take the last one and read keys with dots.
 - A fact can name its own picture, and a row of pictures can stand without numbers. A new game no longer has to be entered in a list of allowed icons.
 - The website draws its cards with the code of the plugin: run `python tools/build_site_cards.py` after a change of the card.
 - The link checker looks at headings too, and the ZIP files are the same byte for byte on Windows and Linux.

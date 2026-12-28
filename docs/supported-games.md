@@ -45,6 +45,8 @@ Continue? has its own save reader for 38 games. The table says what the card sho
 | UNDERTALE | 391540 | Place; LV, G, weapon, armour, kills, the things you carry, HP, time in this save | 21 |
 | Until Dawn | 2172010 | Episode; who is alive, with portraits, clues, totems and butterfly effects "x of y"; clues by their three lines and totems by kind | 16 |
 
+Sally Face shows the **count** of remaining episode achievements; locked achievement names are withheld.
+
 ## Good to know
 
 - **The card shows what the game writes down.** Dead Cells keeps health and scrolls only as they were at the entrance to the biome, so they are not shown.

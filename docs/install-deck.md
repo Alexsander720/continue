@@ -23,7 +23,7 @@ Open Konsole in Desktop Mode and run:
 curl -fL https://raw.githubusercontent.com/Alexsander720/continue/main/deck/install_deck.sh -o install_deck.sh && bash install_deck.sh --version 0.3.0
 ```
 
-The command pins the ZIP to version 0.3.0; without `--version` the script uses the latest release. It compares its SHA-256 and puts the plugin into Decky's folder. If that folder belongs to the system, the script says so; run it once more with `sudo bash install_deck.sh`. It also understands `status`, `update` and `uninstall`.
+The command pins the ZIP to version 0.3.0; without `--version` the script uses the latest release. It compares its SHA-256 and puts the plugin into Decky's folder. If that folder belongs to the system, the script says so; run it once more with `sudo bash install_deck.sh --version 0.3.0`. It also understands `status`, `update` and `uninstall`.
 
 ## Settings
 

@@ -20,10 +20,10 @@
 Открой Konsole в режиме рабочего стола и выполни:
 
 ```bash
-curl -fL https://raw.githubusercontent.com/Alexsander720/continue/main/deck/install_deck.sh -o install_deck.sh && bash install_deck.sh
+curl -fL https://raw.githubusercontent.com/Alexsander720/continue/main/deck/install_deck.sh -o install_deck.sh && bash install_deck.sh --version 0.3.0
 ```
 
-Скрипт скачает ZIP из последнего релиза, сверит его SHA-256 и положит плагин в папку Decky. Если папка принадлежит системе, он об этом скажет; тогда запусти ещё раз через `sudo bash install_deck.sh`. Ещё он понимает `status`, `update` и `uninstall`.
+Скрипт скачает ZIP версии 0.3.0, сверит его SHA-256 и положит плагин в папку Decky. Если папка принадлежит системе, он об этом скажет; тогда запусти ещё раз через `sudo bash install_deck.sh --version 0.3.0`. Ещё он понимает `status`, `update` и `uninstall`.
 
 ## Настройки
 

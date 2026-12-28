@@ -34,7 +34,7 @@ function showTexts() {
   $("#questions").innerHTML = FAQ[lang].map(([question, answer]) => `<details><summary>${question}</summary><p>${answer}</p></details>`).join("");
   $("#gamePicker").replaceChildren(...DEMO.map(id => { const option = make("option", "", nameOf(id)); option.value = id; return option; }));
   resetCopyFeedback();
-  showPower(); showCatalog(); showPause(); showGame(); tick();
+  showPower(); showCatalog(); showPause(); showClipsPause(); showGame(); tick();
 }
 
 function showPower() {
@@ -270,8 +270,27 @@ new IntersectionObserver(([entry]) => {
   const video = $("#background video.on");
   if (video) seen ? video.play().catch(() => {}) : video.pause();
 }).observe(device);
+let clipsPaused = reduced;
+const visibleClips = new Set();
+function showClipsPause() {
+  const button = $("#clipsPause");
+  button.hidden = false;
+  button.textContent = T(clipsPaused ? "clips.play" : "clips.pause");
+  button.setAttribute("aria-pressed", clipsPaused);
+}
+function playClips() {
+  for (const clip of $$(".clips video")) {
+    if (visibleClips.has(clip) && !clipsPaused) clip.play().catch(() => {});
+    else clip.pause();
+  }
+}
+$("#clipsPause").onclick = () => { clipsPaused = !clipsPaused; showClipsPause(); playClips(); };
 const clips = new IntersectionObserver(entries => {
-  for (const { target, isIntersecting } of entries) isIntersecting && !reduced ? target.play().catch(() => {}) : target.pause();
+  for (const { target, isIntersecting } of entries) {
+    if (isIntersecting) visibleClips.add(target);
+    else visibleClips.delete(target);
+  }
+  playClips();
 }, { threshold: .3 });
 for (const clip of $$(".clips video")) clips.observe(clip);
 

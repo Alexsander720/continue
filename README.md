@@ -83,7 +83,7 @@ Alan Wake, Balatro, Celeste, Clair Obscur: Expedition 33, Crash Bandicoot N. San
 - Saves are only read, never written. On the Deck and Linux the readers use a network-isolated sandbox when available; otherwise they run in-process. See [SECURITY.md](docs/SECURITY.md).
 - No account, no telemetry, no server of mine. Your saves stay on your device.
 - Continue? goes online for trailers and artwork from Steam, story length from HowLongToBeat, the ProtonDB mark on the Deck and a daily look at GitHub for updates. These requests name the game, never you. YouTube, theme music, SteamGridDB, RetroAchievements, TEKKEN 8 and the community list stay off until you switch them on.
-- On Windows the debugging port listens on `127.0.0.1` only. Other computers cannot reach it, but any program running under your Windows account can. Setup asks before turning it on, and removing Continue? turns it off again.
+- On Windows the debugging port listens on `127.0.0.1` only. Other computers cannot reach it, but any program running under your Windows account can. Setup asks before turning it on. After removing Continue? and restarting Steam, debugging enabled by Continue? is disabled; pre-existing debugging configuration is preserved.
 
 More in [SECURITY.md](docs/SECURITY.md).
 

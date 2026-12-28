@@ -71,7 +71,7 @@ def test_every_language_has_every_text(data):
 def test_the_page_asks_only_for_texts_that_exist(data):
     known, page, code = set(data['STR']['en']), text('index.html'), text('app.js')
     asked = set(re.findall(r'data-i18n(?:-\w+)?="([^"]+)"', page)) | set(re.findall(r'T\("([\w.]+)"', code)) | {row[0] for row in data['POWER']}
-    asked |= set(re.findall(r'"((?:card|demo|games|src)\.[\w.]+)"', code)) | {'bg.art', *('bg.' + kind for kind in data['VIDEO'].values())}
+    asked |= set(re.findall(r'"((?:card|demo|clips|games|src)\.[\w.]+)"', code)) | {'bg.art', *('bg.' + kind for kind in data['VIDEO'].values())}
     assert asked <= known, sorted(asked - known)
     assert not known - asked, f'texts nobody shows: {sorted(known - asked)}'
 
@@ -231,3 +231,12 @@ def test_initial_html_install_metadata_and_private_save_guidance(data):
         assert not re.search(r'\?{3,}', json.dumps(data['STR'][language], ensure_ascii=False))
         assert 'discussions' not in data['STR'][language]['add.w1.p'].lower()
         assert 'community_reader.yml' in data['STR'][language]['add.w1.p']
+
+
+@pytest.mark.parametrize('suffix', ['', '.ru', '.uk'])
+def test_deck_guide_pins_primary_and_sudo_commands(data, suffix):
+    guide = (ROOT / f'docs/install-deck{suffix}.md').read_text(encoding='utf-8')
+    commands = re.findall(r'(?:sudo )?bash install_deck\.sh[^`\n]*', guide)
+    assert len(commands) == 2
+    assert any(command.startswith('sudo ') for command in commands)
+    assert all(command.strip().endswith(f'--version {data["RELEASE"]["version"]}') for command in commands)

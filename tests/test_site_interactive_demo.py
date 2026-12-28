@@ -339,6 +339,124 @@ def test_first_render_survives_missing_javascript(demo_browser, failure):
         fallback.close()
 
 
+@pytest.mark.parametrize('width', [320, 390, 768])
+def test_no_javascript_mobile_install_is_clickable(demo_browser, width):
+    context, address = demo_browser
+    fallback = context.browser.new_context(java_script_enabled=False, viewport={'width': width, 'height': 844})
+    fallback.route('https://**/*', lambda route: route.fulfill(status=200, body=''))
+    page = fallback.new_page()
+    try:
+        page.goto(address)
+        assert page.locator('#catalogMore').is_hidden()
+        assert page.locator('#desktop img').get_attribute('alt').strip()
+        assert page.locator('#clipsPause').is_hidden()
+        page.locator('noscript a[href="#install"]').click(timeout=5000)
+        page.wait_for_url('**/#install')
+        heading = page.locator('#install h2')
+        heading.scroll_into_view_if_needed()
+        bounds = heading.bounding_box()
+        assert 0 <= bounds['y'] < 844
+        # The header/nav must scroll away instead of covering the anchor target.
+        assert page.locator('header').bounding_box()['y'] < 0
+        page.locator('#nav a[href="#install"]').click(timeout=5000)
+        assert page.url.endswith('#install')
+    finally:
+        fallback.close()
+
+
+def test_search_border_has_control_boundary_contrast(demo_browser):
+    context, address = demo_browser
+    page = context.new_page()
+    try:
+        page.goto(address)
+        colors = page.locator('#search').evaluate('''node => ({
+            border: getComputedStyle(node).borderTopColor,
+            fill: getComputedStyle(node).backgroundColor,
+            page: getComputedStyle(document.body).backgroundColor
+        })''')
+
+        def luminance(color):
+            channels = [float(value) / 255 for value in color.removeprefix('rgb(').removesuffix(')').split(',')]
+            linear = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4 for value in channels]
+            return sum(value * weight for value, weight in zip(linear, [0.2126, 0.7152, 0.0722]))
+
+        border = luminance(colors['border'])
+        for neighbor in ('fill', 'page'):
+            other = luminance(colors[neighbor])
+            assert (max(border, other) + 0.05) / (min(border, other) + 0.05) >= 3, colors
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize('language', ['en', 'ru', 'uk'])
+@pytest.mark.parametrize('motion', ['reduce', 'no-preference'])
+def test_lower_clips_have_localized_pause_and_resume(demo_browser, language, motion):
+    context, address = demo_browser
+    page = context.new_page()
+    page.set_viewport_size({'width': 1280, 'height': 900})
+    page.emulate_media(reduced_motion=motion)
+    try:
+        page.goto(address + f'?lang={language}&game=1091500')
+        page.locator('#clipsPause').scroll_into_view_if_needed()
+        button = page.locator('#clipsPause')
+        if motion == 'reduce':
+            assert button.get_attribute('aria-pressed') == 'true'
+            assert page.locator('.clips video').evaluate_all('nodes => nodes.every(n => n.paused && n.currentTime === 0)')
+            button.click()
+        page.wait_for_function('[...document.querySelectorAll(".clips video")].every(n => !n.paused && n.currentTime > 0)')
+        assert button.text_content() == page.evaluate('T("clips.pause")')
+        button.click()
+        assert button.get_attribute('aria-pressed') == 'true'
+        assert button.text_content() == page.evaluate('T("clips.play")')
+        page.wait_for_function('[...document.querySelectorAll(".clips video")].every(n => n.paused)')
+        # An intersection change must preserve an explicit pause.
+        page.locator('footer').scroll_into_view_if_needed()
+        button.scroll_into_view_if_needed()
+        assert page.locator('.clips video').evaluate_all('nodes => nodes.every(n => n.paused)')
+        button.click()
+        page.wait_for_function('[...document.querySelectorAll(".clips video")].every(n => !n.paused)')
+        # Language changes keep the paused state and update the control text.
+        button.click()
+        page.locator('[data-lang="uk"]').click()
+        assert button.get_attribute('aria-pressed') == 'true'
+        assert button.text_content() == 'Відтворити записи гри'
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize('width', [320, 390])
+@pytest.mark.parametrize('device', ['deck', 'pc'])
+@pytest.mark.parametrize('expanded', [False, True])
+def test_mobile_counter_targets_survive_screen_scaling(demo_browser, width, device, expanded):
+    context, address = demo_browser
+    page = context.new_page()
+    page.set_viewport_size({'width': width, 'height': 900})
+    try:
+        for game in ('860510', '541570', '731490'):
+            page.goto(address + f'?lang=en&game={game}&device={device}')
+            page.locator('[data-level="all"]').click()
+            if expanded:
+                page.locator('#expand').click()
+            page.wait_for_function('document.querySelector("#facts .gh-ic[role=button]") !== null')
+            counters = page.locator('#facts .gh-ic[role="button"]').evaluate_all('''nodes => nodes.filter(n => n.getClientRects().length).map(n => {
+                const r = n.getBoundingClientRect();
+                return {x:r.x, y:r.y, width:r.width, height:r.height};
+            })''')
+            assert counters
+            for i, box in enumerate(counters):
+                assert box['width'] >= 23.9 and box['height'] >= 23.9, (game, box)
+                for other in counters[i + 1:]:
+                    overlap_x = min(box['x'] + box['width'], other['x'] + other['width']) - max(box['x'], other['x'])
+                    overlap_y = min(box['y'] + box['height'], other['y'] + other['height']) - max(box['y'], other['y'])
+                    assert overlap_x < 0.1 or overlap_y < 0.1, (game, box, other)
+            counter = page.locator('#facts .gh-ic[role="button"]').first
+            counter.tap()
+            assert counter.get_attribute('aria-expanded') == 'true'
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    finally:
+        page.close()
+
+
 def test_demo_url_picker_reloads_and_never_shares_spoiler_consent(demo_browser):
     context, address = demo_browser
     page = context.new_page()

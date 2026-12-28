@@ -159,10 +159,12 @@ main>section+section:not(.demo){margin-top:112px}
 .gh-ic.tip-open:not(.tip-dismissed) .counter-tip{display:block}
 body.has-dialog{overflow:hidden}
 
+#clipsPause{margin-top:12px}
+
 /* games */
 .search{position:relative;max-width:360px;margin-top:26px}
 .search svg{position:absolute;left:13px;top:11px;color:var(--dim)}
-.search input{width:100%;height:44px;padding:0 14px 0 44px;border:1px solid #39404a;border-radius:8px;background:var(--panel);color:var(--text);font:inherit;font-size:16px}
+.search input{width:100%;height:44px;padding:0 14px 0 44px;border:1px solid #707b89;border-radius:8px;background:var(--panel);color:var(--text);font:inherit;font-size:16px}
 .search input::placeholder{color:var(--dim)}
 .catalog{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:0 48px;margin-top:20px}
 .catalog li{display:grid;grid-template-columns:58px 1fr;gap:16px;align-content:start;padding:18px 0;border-top:1px solid var(--line)}
@@ -315,6 +317,10 @@ footer .dim{margin-top:6px;font-size:14px}
   .lang button{min-width:44px;min-height:44px;padding:5px}
   .nav-toggle{width:44px;height:44px;flex-shrink:0}
   .seg button,.btn.small,.catalog .foot button,.switches button,.copy,.arrow{min-height:44px}
+  /* Compensate for the scaled screen: at least 24 CSS px on the page.
+     Keep the drawings at their original size and let the card fitter wrap rows. */
+  .gh-ic[role=button]{min-width:calc(24px / var(--s,.62));min-height:calc(24px / var(--s,.62));align-items:center;justify-content:center}
+  .gh-ic-row{height:auto;min-height:34px}
   .arrow{width:44px}
   .seg button{padding-top:10px;padding-bottom:10px}
   .game-picker select{width:100%}

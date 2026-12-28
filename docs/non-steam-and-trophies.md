@@ -31,7 +31,7 @@ Games in RPCS3 and shadPS4 get a **Trophies** button on their page. It opens the
 
 The switches are in the settings under **Trophies in emulators and non-Steam games** (on the PC in **Connections**). **In-game trophy alerts** are on from the start, the sound is off. **Test trophy alert** shows what an alert looks like.
 
-**RetroAchievements** is off until you turn it on. It needs your username and the Web API key from your account on that site, and in the settings of a game its number there (**RetroAchievements Game ID**). The key stays on your device.
+**RetroAchievements** is off until you turn it on. It needs your username and the Web API key from your account on that site, and in the settings of a game its number there (**RetroAchievements Game ID**). Your username and key are stored locally and sent only to RetroAchievements when enabled. If you enable SteamGridDB artwork, its key is stored locally and sent only to SteamGridDB.
 
 ## For people who make ports and tools
 

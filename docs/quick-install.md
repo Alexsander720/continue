@@ -7,7 +7,7 @@
 1. Download [`continue-deck-0.3.0.zip`](https://github.com/Alexsander720/continue/releases/download/v0.3.0/continue-deck-0.3.0.zip) from [Release v0.3.0](https://github.com/Alexsander720/continue/releases/latest) (do not unpack).
 2. Press `…` on your Steam Deck, open Decky's settings and turn on **General → Developer mode**.
 3. Open **Developer → Install Plugin from ZIP File → Browse**, choose the downloaded file and confirm.
-4. Open any game in your library. 38 games show where you stopped, the others show achievements, the last screenshot and controls.
+4. Open any game in your library. There are 38 supported games overall; Hogwarts Legacy’s save card is PC-only. Other games show achievements, the last screenshot and controls.
 
 Full Steam Deck guide: [install-deck.md](install-deck.md).
 

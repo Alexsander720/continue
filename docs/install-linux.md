@@ -27,7 +27,7 @@ The option opens Steam's own debugging port on this PC, `127.0.0.1:8080`. Contin
 
 To have the option every time, copy the Steam launcher of your distribution (a `.desktop` file) into `~/.local/share/applications/` and add `-cef-enable-debugging` to its `Exec=steam` line. Leave the rest of the line as it is, `%U` too.
 
-With Steam from Flatpak the command is `flatpak run com.valvesoftware.Steam -cef-enable-debugging`. Nobody has checked that version yet.
+With Steam from Flatpak the command is `flatpak run com.valvesoftware.Steam -cef-enable-debugging`. Nobody has checked that version yet. Experimental desktop Linux discovery covers native, Flatpak and Snap Steam roots, custom XDG save paths, and Bazzite’s symlinked `$HOME`; real desktop Linux acceptance is still pending.
 
 ## What goes where
 
