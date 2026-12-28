@@ -1,8 +1,10 @@
 """Synthetic offline unit tests for SILENT HILL f (appid 2947440) GVAS save reader."""
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
+import shutil
 import struct
 import sys
 import tempfile
@@ -14,6 +16,10 @@ if str(ROOT / "plugin/py_modules") not in sys.path:
     sys.path.insert(0, str(ROOT / "plugin/py_modules"))
 
 from ddsaves import silent_hill_f  # noqa: E402
+
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from tools.gate.check_cards import check_game  # noqa: E402
 
 
 def _fs(text: str) -> bytes:
@@ -53,6 +59,10 @@ def make_synthetic_shf_slot(
     journal_true: int = 40,
     omamori_count: int = 11,
     endings_mask: int = 3,
+    mission_key: str | None = None,
+    gameplay_ticks: int = 717_939_326_117,
+    save_date_ticks: int = 638_943_844_064_910_000,
+    manual_saves: int = 27,
 ) -> bytes:
     inv_props = (
         _bool_array_prop("Letters", [True] * docs_true + [False] * (229 - docs_true))
@@ -92,6 +102,11 @@ def make_synthetic_shf_slot(
     )
 
     psr_blob = b"\x00" + _int_prop("FaithValue", 450) + _fs("None")
+    if mission_key is not None:
+        # Base FText carries a key and untrusted source text; only the table supplies the objective.
+        text = struct.pack("<IB", 0, 0) + _fs("MissionHints") + _fs(mission_key) + _fs("Unverified source text")
+        mission = _fs("LastMissionText") + _fs("TextProperty") + struct.pack("<iiB", len(text), 0, 0) + text
+        psr_blob = b"\x00" + _int_prop("FaithValue", 450) + mission + _fs("None")
     psr_body = comp_array + _byte_array_prop("Data", psr_blob) + _fs("None")
     psr_prop = (
         _fs("PlayerStateRecord")
@@ -124,9 +139,9 @@ def make_synthetic_shf_slot(
         header
         + tag_prop
         + _name_prop("LocationName", location)
-        + _int64_prop("GameplayTime", 717_939_326_117)
-        + _int64_prop("SaveDate", 638_943_844_064_910_000)
-        + _int_prop("ManualSaveCount", 27)
+        + _int64_prop("GameplayTime", gameplay_ticks)
+        + _int64_prop("SaveDate", save_date_ticks)
+        + _int_prop("ManualSaveCount", manual_saves)
         + _int_prop("EndingClearedBit", endings_mask)
         + psr_prop
         + _fs("None")
@@ -134,6 +149,61 @@ def make_synthetic_shf_slot(
 
 
 class SilentHillFReaderTests(unittest.TestCase):
+    def test_objective_provenance_requires_verified_mission(self) -> None:
+        cases = [
+            ("Str_MH_Ch06_000", "Proceed down the path"),
+            ("Str_MH_Ch06_010", "Find a way to open the sacred door"),
+            (None, None),
+            ("Str_MH_Ch06_unknown", None),
+            ("Str_MH_Ch11_010", None),
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            slot = Path(td) / "SaveSlot6.sav"
+            for key, expected in cases:
+                with self.subTest(mission_key=key):
+                    slot.write_bytes(make_synthetic_shf_slot(mission_key=key))
+                    card = silent_hill_f.read(slot, language="en")
+                    self.assertEqual(card["objective"], expected)
+                    if expected:
+                        source = "objective" if "objective" in card["proven"] else card["fact_sources"].get("objective")
+                        self.assertIn(source, card["proven"])
+                        self.assertNotIn(source, card["unproven"])
+                        self.assertNotIn("objective", card["unproven"])
+                    else:
+                        self.assertNotIn("objective", card["proven"])
+                        self.assertIn("objective", card["unproven"])
+
+    def test_objectives_pass_strict_cards_gate(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            game = root / "games/silent_hill_f"
+            package = root / "plugin/py_modules/ddsaves"
+            (package / "data").mkdir(parents=True)
+            game.mkdir(parents=True)
+            source = ROOT / "plugin/py_modules/ddsaves"
+            for name in ("__init__.py", "_common.py", "_engines.py", "gvas.py", "silent_hill_f.py", "data/_labels.json", "data/silent_hill_f.json"):
+                shutil.copy2(source / name, package / name)
+            shutil.copy2(ROOT / "games/silent_hill_f/reader.py", game / "reader.py")
+            stages = []
+            for index, chapter, location, mission in (
+                (1, "Ch06", "WorshipHall", "Str_MH_Ch06_000"),
+                (2, "Ch11", "TreasureHouse", "Str_MH_Ch11_010"),
+            ):
+                relative = f"stages/stage_{index}/SaveSlot6.sav"
+                slot = game / relative
+                slot.parent.mkdir(parents=True)
+                slot.write_bytes(make_synthetic_shf_slot(
+                    chapter_tag=f"Progress.Story.{chapter}", location=location,
+                    docs_true=index, journal_true=index, omamori_count=index,
+                    endings_mask=(1 << index) - 1, mission_key=mission,
+                    gameplay_ticks=index * 10_000_000, save_date_ticks=index,
+                    manual_saves=index,
+                ))
+                stages.append({"path": relative})
+            (game / "stages.json").write_text(json.dumps({"stages": stages}), encoding="utf-8")
+            errors, notes = check_game(root, "silent_hill_f", timeout=15)
+            self.assertEqual(errors, [], "\n".join(errors + notes))
+
     def test_decodes_synthetic_slot_in_en_and_ru(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             slot = Path(tmp) / "SaveSlot6.sav"

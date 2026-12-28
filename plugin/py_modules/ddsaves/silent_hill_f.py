@@ -395,6 +395,8 @@ def read(path_or_dir: str | Path | None = None, *, language: str | None = None) 
         "manual_saves",
         "save_date_ticks",
     ]
+    if selected["objective"]:   # chapter-matched LastMissionText key resolved in the game's tables
+        proven.append("objective")
     unproven = [
         "chapter",
         *([] if selected["objective"] else ["objective"]),   # the first save of the story has no mission yet

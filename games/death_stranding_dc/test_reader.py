@@ -1,9 +1,11 @@
 """Offline unit tests and guarded real-stage goldens for DEATH STRANDING DIRECTOR'S CUT (1850570)."""
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import re
+import shutil
 import sys
 import tempfile
 import unittest
@@ -14,6 +16,10 @@ if str(ROOT / "plugin/py_modules") not in sys.path:
     sys.path.insert(0, str(ROOT / "plugin/py_modules"))
 
 from ddsaves import death_stranding_dc  # noqa: E402
+
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from tools.gate.check_cards import check_game  # noqa: E402
 
 LANGUAGES = ("en", "ru", "uk", "de", "es", "pt-br", "zh-cn")
 NON_CYRILLIC = ("en", "de", "es", "pt-br", "zh-cn")
@@ -48,6 +54,63 @@ def make_checkpoint_dat(
 
 
 class DeathStrandingDCSyntheticTests(unittest.TestCase):
+    def test_objective_provenance_tracks_verified_detail(self):
+        cases = [
+            ("Head West!\nDeliver the aid package.\nCapital Knot City", "Deliver the aid package."),
+            ("Head West!\n\nCapital Knot City", "Head West!"),
+            ("\n\nCapital Knot City", None),
+            ("", None),
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            slot = Path(td) / "checkpoint.dat"
+            for detail, expected in cases:
+                slot.write_bytes(make_checkpoint_dat(detail=detail))
+                for code in LANGUAGES:
+                    with self.subTest(detail=detail, language=code):
+                        card = death_stranding_dc.read(slot, language=code)
+                        self.assertEqual(card["objective"], expected)
+                        if expected:
+                            source = "objective" if "objective" in card["proven"] else card["fact_sources"].get("objective")
+                            self.assertIn(source, card["proven"])
+                            self.assertNotIn(source, card["unproven"])
+                            self.assertNotIn("objective", card["unproven"])
+                        else:
+                            self.assertNotIn("objective", card["proven"])
+                            self.assertIn("objective", card["unproven"])
+
+    def test_objectives_pass_strict_cards_gate(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            game = root / "games/death_stranding_dc"
+            package = root / "plugin/py_modules/ddsaves"
+            (package / "data").mkdir(parents=True)
+            game.mkdir(parents=True)
+            source = ROOT / "plugin/py_modules/ddsaves"
+            for name in ("__init__.py", "_common.py", "_engines.py", "death_stranding_dc.py", "data/_labels.json", "data/death_stranding_dc.json"):
+                shutil.copy2(source / name, package / name)
+            shutil.copy2(ROOT / "games/death_stranding_dc/reader.py", game / "reader.py")
+            stages = []
+            for index in (1, 2):
+                relative = f"stages/stage_{index}/checkpoint.dat"
+                slot = game / relative
+                slot.parent.mkdir(parents=True)
+                status = "Order in Progress" if index == 1 else "Order Completed"
+                slot_type = "Checkpoint" if index == 1 else "Manual Save"
+                place = "Capital Knot City" if index == 1 else "Port Knot City"
+                slot.write_bytes(make_checkpoint_dat(
+                    title=f'{status}: No. {index} "Delivery {index}" - 0{index}:00:00',
+                    subtitle=f"DEATH STRANDING DIRECTOR'S CUT - {slot_type}",
+                    detail=f"Head West {index}!\nDeliver package {index}.\n{place}",
+                    mod_ticks=63790724771000000 + index,
+                ))
+                stages.append({"path": relative})
+            (game / "stages.json").write_text(json.dumps({
+                "stages": stages,
+                "verbatim_save_text": "ds_dc_slot",
+            }), encoding="utf-8")
+            errors, notes = check_game(root, "death_stranding_dc", timeout=15)
+            self.assertEqual(errors, [], "\n".join(errors + notes))
+
     def test_parses_english_checkpoint_and_all_7_languages_cleanly(self):
         with tempfile.TemporaryDirectory() as td:
             slot = Path(td) / "100001" / "quicksave3" / "checkpoint.dat"
@@ -207,6 +270,11 @@ class DeathStrandingDCGoldenStagesTests(unittest.TestCase):
             self.assertEqual(card["progress"]["save_slot_type"], slot_type, st)
             self.assertEqual(card["progress"]["playtime_seconds"], sec, st)
             self.assertEqual(card["place"], place, st)
+            if card["objective"]:
+                self.assertIn("objective", card["proven"], st)
+                self.assertNotIn("objective", card["unproven"], st)
+            else:
+                self.assertIn("objective", card["unproven"], st)
             self.assertGreater(sec, prev_time)
             self.assertGreaterEqual(order_id, prev_order)
             prev_time = sec

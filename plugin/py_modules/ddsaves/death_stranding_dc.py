@@ -442,7 +442,9 @@ def read(path_or_dir: str | Path | None = None, *, language: str | None = None) 
     unproven: list[str] = ["episode_number", "encrypted_payload_stats"]
     if not selected["order_name"]:
         unproven.append("chapter")
-    if not selected["objective"]:   # the first orders are saved without a task
+    if selected["objective"]:   # verified plaintext Detail task or main goal
+        proven.append("objective")
+    else:   # the first orders are saved without a task
         unproven.append("objective")
     if selected["place"]:
         proven.append("place")
