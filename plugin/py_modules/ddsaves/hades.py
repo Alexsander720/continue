@@ -7,9 +7,9 @@ from math import ceil
 
 from ddsaves import _supergiant
 from ddsaves._card import Facts, num
-from ddsaves._common import empty, finish, select, table, ui
+from ddsaves._common import empty, finish, read_candidates, select, table, ui
 from ddsaves._engines import SaveFormatError
-from ddsaves._supergiant import minutes, number, part, reach
+from ddsaves._supergiant import minutes, number, part, reach, valid_number
 
 APPID = 1145360
 VERSION = 16
@@ -93,9 +93,11 @@ def _card(save, path):
                         **{key: int(number(reach(state, f"GameState.Resources.{kind}"))) for key, (kind, _) in names["resources"].items()})
         if not home:
             hero = part(run, "Hero")
-            progress.update(chamber=number(run.get("RunDepthCache")), hit_points=ceil(number(hero.get("Health"))),
+            progress.update(chamber=number(run.get("RunDepthCache")),
                             obols=int(number(run.get("Money"))), last_stands=len(part(hero, "LastStands")))
-            facts.sfact("hit_points", "heart", ui("health"), f"{num(progress['hit_points'])} / {num(ceil(number(hero.get('MaxHealth'))))}")
+            if all(valid_number(hero.get(key)) for key in ("Health", "MaxHealth")):
+                progress["hit_points"] = ceil(hero["Health"])
+                facts.sfact("hit_points", "heart", ui("health"), f"{num(progress['hit_points'])} / {num(ceil(hero['MaxHealth']))}")
             if progress["obols"]:
                 facts.sfact("obols", "coins", select(word["obols"]), num(progress["obols"]))
             if progress["last_stands"]:
@@ -126,11 +128,16 @@ def _card(save, path):
                   extra=("best_time", "heat", "resources"))
 
 
-def read(path_or_dir=None):
+def _read_one(path_or_dir=None):
     try:
         path = _supergiant.find(path_or_dir, APPID, "Hades", VERSION)
         if path is None:
             return empty("hades: save not found")
         return _card(_supergiant.load(path, VERSION, 3, WANTED), path)
-    except (OSError, ValueError, TypeError, KeyError, SaveFormatError):
+    except (OSError, ValueError, TypeError, KeyError, OverflowError, RecursionError, SaveFormatError):
         return empty("hades: unreadable save")
+
+
+def read(path_or_dir=None):
+    return read_candidates(lambda path: _supergiant.candidates(path, APPID, "Hades", VERSION),
+                           _read_one, path_or_dir)

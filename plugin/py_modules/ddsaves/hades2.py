@@ -7,9 +7,9 @@ from math import ceil
 
 from ddsaves import _supergiant
 from ddsaves._card import Facts, num
-from ddsaves._common import empty, finish, labels, select, table, ui
+from ddsaves._common import empty, finish, labels, read_candidates, select, table, ui
 from ddsaves._engines import SaveFormatError
-from ddsaves._supergiant import minutes, number, part, reach
+from ddsaves._supergiant import minutes, number, part, reach, valid_number
 
 APPID = 1145350
 VERSION = 18
@@ -60,6 +60,8 @@ def _pin(names, state):
             name = select(names["names"][ident])
             if rank:
                 name = select(word["ranked"]).format(name=name, rank=select(names["ranks"][str(rank)]))
+            if any(thing in have and not valid_number(have[thing]) for thing in cost):
+                continue
             missing = [(thing, count) for thing, count in cost.items() if number(have.get(thing)) < count]
             line = select(word["pin" if missing else "pin_ready"]).format(name=name)
             for thing, count in missing:
@@ -111,11 +113,14 @@ def _card(save, path):
             seconds = number(reach(state, record))
             progress.update({route: number(reach(state, won)), f"best_{route}": round(seconds, 1) if seconds < NO_RECORD else 0})
         if not home:
-            progress.update(chamber=number(run.get("RunDepthCache")), hit_points=ceil(number(hero.get("Health"))),
-                            magick=int(number(hero.get("Mana"))), crowns=int(number(reach(state, "GameState.Resources.Money"))),
+            progress.update(chamber=number(run.get("RunDepthCache")), crowns=int(number(reach(state, "GameState.Resources.Money"))),
                             last_stands=len(part(hero, "LastStands")))
-            facts.sfact("hit_points", "heart", ui("health"), f"{num(progress['hit_points'])} / {num(_most(hero, 'Health'))}")
-            facts.sfact("magick", "potion", select(word["magick"]), f"{num(progress['magick'])} / {num(_most(hero, 'Mana'))}")
+            for kind, field, icon, label in (("Health", "hit_points", "heart", ui("health")),
+                                              ("Mana", "magick", "potion", select(word["magick"]))):
+                values = [hero.get(kind), hero.get("Max" + kind), *part(hero, f"Reserve{kind}Sources").values()]
+                if all(valid_number(value) for value in values):
+                    progress[field] = ceil(hero[kind]) if kind == "Health" else int(hero[kind])
+                    facts.sfact(field, icon, label, f"{num(progress[field])} / {num(_most(hero, kind))}")
             for field, icon in (("crowns", "coins"), ("last_stands", "shield")):
                 if progress[field]:
                     facts.sfact(field, icon, select(word[field]), num(progress[field]))
@@ -149,11 +154,16 @@ def _card(save, path):
                   extra=("best_underworld", "best_surface", "fear", "more", "resources"))
 
 
-def read(path_or_dir=None):
+def _read_one(path_or_dir=None):
     try:
         path = _supergiant.find(path_or_dir, APPID, "Hades II", VERSION)
         if path is None:
             return empty("hades2: save not found")
         return _card(_supergiant.load(path, VERSION, 5, WANTED), path)
-    except (OSError, ValueError, TypeError, KeyError, SaveFormatError):
+    except (OSError, ValueError, TypeError, KeyError, OverflowError, RecursionError, SaveFormatError):
         return empty("hades2: unreadable save")
+
+
+def read(path_or_dir=None):
+    return read_candidates(lambda path: _supergiant.candidates(path, APPID, "Hades II", VERSION),
+                           _read_one, path_or_dir)

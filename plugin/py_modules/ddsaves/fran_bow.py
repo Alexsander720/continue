@@ -15,7 +15,11 @@ import struct
 from pathlib import Path
 
 from ddsaves import _sally_face_reader as ac
-from ddsaves._common import deck_home, empty, finish, is_unsafe_path, labels, newest, proton_user, select, table
+from ddsaves._common import (
+    deck_home, empty, finish, is_unsafe_path, labels, proton_user, ranked_saves, read_candidates,
+    save_candidates, select, table,
+)
+
 
 APPID = 362680
 SUB = Path("AppData/LocalLow/Killmonday Games AB/Fran Bow")
@@ -51,15 +55,19 @@ def _folders():
     yield from (user / SUB for user in proton_user(APPID))
 
 
-def find(path_or_dir=None):
+def _candidates(path_or_dir=None):
     if path_or_dir is None:
-        return newest(slot for folder in _folders() for slot in _slots(folder))
+        return ranked_saves(slot for folder in _folders() for slot in _slots(folder))
     path = Path(path_or_dir)
     if is_unsafe_path(path):
         return None
     if path.is_dir():
-        return newest(_slots(path))
+        return ranked_saves(_slots(path))
     return path if path.is_file() and SLOT.fullmatch(path.name) else None
+
+
+def find(path_or_dir=None):
+    return next(iter(save_candidates(_candidates(path_or_dir))), None)
 
 
 def _purse(inventory, names):
@@ -74,7 +82,7 @@ def _row(out, field, kind, people, label, source):
     out["fact_sources"].update({person["key"]: source for person in people})
 
 
-def read(path_or_dir=None):
+def _read_one(path_or_dir=None):
     try:
         path = find(path_or_dir)
         if path is None:
@@ -101,3 +109,7 @@ def read(path_or_dir=None):
     except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError, OverflowError, RecursionError,
             struct.error):
         return _empty("fran_bow: unreadable save")
+
+
+def read(path_or_dir=None):
+    return read_candidates(_candidates, _read_one, path_or_dir)

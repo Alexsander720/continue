@@ -13,8 +13,12 @@ import re
 import struct
 from pathlib import Path
 
+from ddsaves._common import (
+    documents_dirs, empty, finish, is_unsafe_path, num, proton_user, ranked_saves, read_candidates,
+    save_candidates, select, table,
+)
+
 from ddsaves._card import Facts
-from ddsaves._common import documents_dirs, empty, finish, is_unsafe_path, newest, num, proton_user, select, table
 from ddsaves._engines import SaveFormatError, bounded_read_bytes
 
 APPID = 2215430
@@ -44,7 +48,7 @@ def _folders():
             yield from folder.iterdir()                                     # one folder for every player
 
 
-def find(path_or_dir=None):
+def _candidates(path_or_dir=None):
     folders = _folders()
     if path_or_dir is not None:
         path = Path(os.path.abspath(path_or_dir))
@@ -62,7 +66,11 @@ def find(path_or_dir=None):
                 raise SaveFormatError("too many files")
             if SLOT.fullmatch(item.name) and not is_unsafe_path(item) and item.is_file():
                 found.append(item)
-    return newest(found)
+    return ranked_saves(found)
+
+
+def find(path_or_dir=None):
+    return next(iter(save_candidates(_candidates(path_or_dir))), None)
 
 
 def _number(name):
@@ -239,7 +247,7 @@ def _card(raw, path):
                   extra=("stances", "supplies", "flowers", "activities", "collections", "iki"))
 
 
-def read(path_or_dir=None) -> dict:
+def _read_one(path_or_dir=None) -> dict:
     try:
         path = find(path_or_dir)
         if path is None:
@@ -250,3 +258,7 @@ def read(path_or_dir=None) -> dict:
         return _card(raw, path)
     except (OSError, ValueError, TypeError, KeyError, IndexError, OverflowError, struct.error, SaveFormatError):
         return empty("ghost_of_tsushima: the save could not be read")
+
+
+def read(path_or_dir=None):
+    return read_candidates(_candidates, _read_one, path_or_dir)

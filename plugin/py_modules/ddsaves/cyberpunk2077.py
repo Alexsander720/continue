@@ -8,8 +8,12 @@ import math
 import os
 from pathlib import Path
 
+from ddsaves._common import (
+    current_places, empty, finish, is_unsafe_path, num, proton_user, ranked_saves, read_candidates,
+    save_candidates, select, table,
+)
+
 from ddsaves._card import Facts
-from ddsaves._common import current_places, empty, finish, is_unsafe_path, newest, num, proton_user, select, table
 from ddsaves._engines import bounded_read_bytes, parse_json_safe, SaveFormatError
 
 APPID = 1091500
@@ -27,7 +31,7 @@ def _folders():
     yield from (user / SUB for user in proton_user(APPID))
 
 
-def find(path_or_dir=None):
+def _candidates(path_or_dir=None):
     """The description of the newest slot; a file, a slot or the folder of all slots may be given."""
     folders = _folders()
     if path_or_dir is not None:
@@ -49,7 +53,11 @@ def find(path_or_dir=None):
             candidate = slot / NAME
             if not is_unsafe_path(slot) and slot.is_dir() and not is_unsafe_path(candidate) and candidate.is_file():
                 found.append(candidate)
-    return newest(found)
+    return ranked_saves(found)
+
+
+def find(path_or_dir=None):
+    return next(iter(save_candidates(_candidates(path_or_dir))), None)
 
 
 def _whole(value):
@@ -126,7 +134,7 @@ def _card(md, path):
     return finish(out, path, extra=("life_path", "districts", "attributes"))
 
 
-def read(path_or_dir=None) -> dict:
+def _read_one(path_or_dir=None) -> dict:
     try:
         path = find(path_or_dir)
         if path is None:
@@ -135,3 +143,7 @@ def read(path_or_dir=None) -> dict:
         return _card(description["Data"]["metadata"], path)
     except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError, SaveFormatError):
         return empty("cyberpunk2077: the description of the save could not be read")
+
+
+def read(path_or_dir=None):
+    return read_candidates(_candidates, _read_one, path_or_dir)

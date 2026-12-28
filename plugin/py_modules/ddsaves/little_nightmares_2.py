@@ -12,8 +12,12 @@ import math
 import os
 from pathlib import Path
 
+from ddsaves._common import (
+    dur, game_dirs, is_unsafe_path, num, proton_user, ranked_saves, read_bytes, read_candidates,
+    save_candidates, select, table,
+)
+
 from ddsaves._card import Facts, empty, finish
-from ddsaves._common import dur, game_dirs, is_unsafe_path, newest, num, proton_user, read_bytes, select, table
 from ddsaves._nightmares_binary import Cursor, helios
 
 APPID = 860510
@@ -25,19 +29,23 @@ _COUNTS = {"Deaths": "deaths", "BrokenItems": "broken", "EnemiesKilled": "kills_
 _NONMONOTONIC = {"here_remains": "belongs to one chapter"}
 
 
-def find(path_or_dir=None):
+def _candidates(path_or_dir=None):
     if path_or_dir is None:
         roots = [Path(os.environ["LOCALAPPDATA"])] if os.environ.get("LOCALAPPDATA") else []
         roots += [user / "AppData/Local" for user in proton_user(APPID)]
         roots += [root / edition for root in game_dirs("Little Nightmares II") for edition in ("", "EnhancedEdition")]
-        return newest(slot for root in roots for slot in (root / SUB).glob(SLOTS))
+        return ranked_saves(slot for root in roots for slot in (root / SUB).glob(SLOTS))
     path = Path(path_or_dir)
     if is_unsafe_path(path):
         return None
     if path.is_file() and not path.name.startswith("ProgressionMetaData_"):
         beside = path.with_name("ProgressionMeta" + path.name)              # Data_0.sav is the slot itself
-        return beside if beside.is_file() else newest(path.parent.glob(SLOTS))
-    return path if path.is_file() else newest(path.rglob(SLOTS)) if path.is_dir() else None
+        return beside if beside.is_file() else ranked_saves(path.parent.glob(SLOTS))
+    return path if path.is_file() else ranked_saves(path.rglob(SLOTS)) if path.is_dir() else None
+
+
+def find(path_or_dir=None):
+    return next(iter(save_candidates(_candidates(path_or_dir))), None)
 
 
 def _collected(path):
@@ -105,7 +113,7 @@ def _card(path):
                   extra=("kills_total", "broken", "save_time"))
 
 
-def read(path_or_dir=None):
+def _read_one(path_or_dir=None):
     path = find(path_or_dir)
     if path is None or not path.is_file():
         return empty("little_nightmares_2: no save found")
@@ -113,3 +121,7 @@ def read(path_or_dir=None):
         return _card(path)
     except (OSError, ValueError, UnicodeError, IndexError, KeyError, TypeError, AttributeError, OverflowError):
         return empty("little_nightmares_2: unreadable save")
+
+
+def read(path_or_dir=None):
+    return read_candidates(_candidates, _read_one, path_or_dir)

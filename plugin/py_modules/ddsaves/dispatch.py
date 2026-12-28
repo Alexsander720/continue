@@ -13,7 +13,11 @@ import stat
 import struct
 
 from ddsaves import gvas
-from ddsaves._common import LANGUAGES, empty, finish, is_unsafe_path, labels, lang, num, proton_user
+from ddsaves._common import (
+    empty, finish, is_unsafe_path, labels, lang, LANGUAGES, num, proton_user, read_candidates,
+    save_candidates,
+)
+
 from ddsaves._engines import SaveFormatError, bounded_read_bytes
 
 APPID = 2592160
@@ -144,7 +148,7 @@ def _folder_slots(folder: Path) -> list[tuple[tuple[int, int, int], Path]]:
     return ranked
 
 
-def find(path_or_dir=None) -> Path | None:
+def _candidates(path_or_dir=None):
     if path_or_dir is not None:
         raw = Path(path_or_dir)
         if _unsafe(raw):
@@ -158,7 +162,7 @@ def find(path_or_dir=None) -> Path | None:
             sub_sg = resolved / "Saved/SaveGames"
             target_dir = sub_sg if (not _unsafe(sub_sg) and sub_sg.is_dir()) else resolved
             ranked = _folder_slots(target_dir)
-            return ranked[0][1] if ranked else None
+            return [path for _, path in ranked]
         return None
 
     all_ranked: list[tuple[tuple[int, int, int], Path]] = []
@@ -167,7 +171,11 @@ def find(path_or_dir=None) -> Path | None:
     if not all_ranked:
         return None
     all_ranked.sort(key=lambda item: item[0], reverse=True)
-    return all_ranked[0][1]
+    return [path for _, path in all_ranked]
+
+
+def find(path_or_dir=None):
+    return next(iter(save_candidates(_candidates(path_or_dir))), None)
 
 
 def _parse_slot(raw: bytes) -> dict:
@@ -285,7 +293,7 @@ def _parse_slot(raw: bytes) -> dict:
     raw_rating = sgp_props.get("BranchRating", 0.0)
     if not isinstance(raw_rating, (int, float)) or isinstance(raw_rating, bool) or not math.isfinite(raw_rating):
         raise SaveFormatError("invalid BranchRating")
-    branch_rating = round(float(raw_rating), 2)
+    branch_rating = float(raw_rating)
     if not 0.0 <= branch_rating <= 5.0:
         raise SaveFormatError("out-of-range BranchRating")
 
@@ -356,7 +364,7 @@ def _empty(reason: str) -> dict:
     return out
 
 
-def read(path_or_dir=None, *, language=None) -> dict:
+def _read_one(path_or_dir=None, *, language=None) -> dict:
     try:
         path = find(path_or_dir)
         if path is None:
@@ -378,7 +386,8 @@ def read(path_or_dir=None, *, language=None) -> dict:
             "artbook_chapters": parsed["artbook_chapters"],
             "comics_count": parsed["comics_count"],
         }
-        code = lang() if language is None else (language if language in LANGUAGES else "en")
+        requested = language.strip().lower() if isinstance(language, str) else ""
+        code = lang() if language is None else (requested if requested in LANGUAGES else "en")
         names, own = labels()["labels"], labels()["ui"]
         facts = [
             {
@@ -391,7 +400,7 @@ def read(path_or_dir=None, *, language=None) -> dict:
                 "id": "branch_rating",
                 "icon": "branch_rating",
                 "label": names["branch_rating"][code],
-                "value": num(parsed["branch_rating"], code, 2) + " / 5",
+                "value": num(5.0 if parsed["branch_rating"] == 5.0 else min(round(parsed["branch_rating"], 2), 4.99), code, 2) + " / 5",
             },
             {
                 "id": "dispatches",
@@ -431,3 +440,7 @@ def read(path_or_dir=None, *, language=None) -> dict:
         return card
     except (OSError, ValueError, TypeError, KeyError, struct.error, SaveFormatError) as exc:
         return _empty(f"dispatch: {type(exc).__name__}")
+
+
+def read(path_or_dir=None, *, language=None):
+    return read_candidates(_candidates, _read_one, path_or_dir, language=language)

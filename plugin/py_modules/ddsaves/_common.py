@@ -212,9 +212,23 @@ def read_text(path, encoding: str = "utf-8", errors: str = "strict") -> str:
 
 
 def newest(paths: Iterable[Path]) -> Optional[Path]:
-    best: Optional[Path] = None
-    best_mtime: Optional[float] = None
-    # Cache parent ancestor link checks within a single newest() call so scanning
+    return max(_save_times(paths), key=lambda item: item[0], default=(None, None))[1]
+
+
+def ranked_saves(paths: Iterable[Path]) -> List[Path]:
+    """Eligible candidates, newest first, retaining the readers' discovery bounds."""
+    def bounded():
+        for count, path in enumerate(paths):
+            if count >= 4096:
+                raise ValueError("too many save candidates")
+            yield path
+
+    ranked = sorted(_save_times(bounded()), key=lambda item: item[0], reverse=True)
+    return list(dict.fromkeys(path for _, path in ranked))
+
+
+def _save_times(paths):
+    # Cache parent ancestor link checks within a single call so scanning
     # a directory with dozens of save files does not lstat the same parents N times.
     checked_parents: Dict[Path, bool] = {}
     others = other_accounts()
@@ -244,9 +258,46 @@ def newest(paths: Iterable[Path]) -> Optional[Path]:
             mtime = st.st_mtime
         except (OSError, ValueError):
             continue
-        if best is None or mtime > best_mtime:
-            best, best_mtime = p, mtime
-    return best
+        yield mtime, p
+
+
+def save_candidates(found):
+    """Normalize explicit-file and ranked-directory discovery without mixing slots."""
+    if found is None:
+        return []
+    return [found] if isinstance(found, Path) else found
+
+
+def read_candidates(discover, read_one, path_or_dir=None, **kwargs):
+    """Try each ranked slot once; an unreadable newest slot cannot hide an older one."""
+    broken = (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError,
+              OverflowError, RecursionError)
+    try:
+        paths = save_candidates(discover(path_or_dir))
+        last_card = None
+        for path in paths:
+            try:
+                card = read_one(path, **kwargs)
+            except broken:
+                continue
+            last_card = card
+            if card and not card.get("reason") and any(card.get(key) for key in
+                    ("progress", "facts", "place", "chapter", "objective")):
+                return card
+        return last_card if last_card is not None else read_one(path_or_dir, **kwargs)
+    except broken:
+        pass
+    return empty("no readable save found")
+
+
+MAX_PLAY_SECONDS = 36_000_000
+
+
+def play_seconds(value):
+    """Unknown for corrupt/outlier durations; never invent a replacement time."""
+    if type(value) in (int, float) and 0 <= value <= MAX_PLAY_SECONDS:
+        return value
+    return None
 
 
 def read_bytes(path) -> bytes:
@@ -264,6 +315,8 @@ _NUMBER_MARKS = {"ru": ("\u00a0", ","), "uk": ("\u00a0", ","), "de": (".", ","),
 
 def num(v, language: Optional[str] = None, digits: int = 1) -> str:
     """12345 as people write it in the language of the card: 12 345, 12.345 or 12,345. A fraction keeps `digits` places at most."""
+    if isinstance(v, float) and not math.isfinite(v):
+        raise ValueError("invalid number")
     thousands, point = _NUMBER_MARKS.get(language or lang(), (",", "."))
     text = f"{v:,.{digits}f}".rstrip("0").rstrip(".") if isinstance(v, float) else f"{v:,}"
     return text.translate({ord(","): thousands, ord("."): point})
@@ -293,9 +346,9 @@ def calm(name: str) -> str:
 def dur(sec) -> str:
     try:
         s = float(sec)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return ""
-    if s < 60:
+    if play_seconds(s) is None or s < 60:
         return ""
     h, m = int(s // 3600), round((s % 3600) / 60)
     if m == 60:

@@ -5,12 +5,17 @@ where the last checkpoint was reached, Minigame.<id> says that a minigame is unl
 _CodyWinsData count the wins of the two players. Which minigame belongs to which chapter, and what the game calls them,
 comes from its files: games/it_takes_two/tables.py. A profile without a checkpoint holds only settings and shows nothing.
 """
-import json
 import os
 from pathlib import Path
 
+from ddsaves._common import (
+    is_unsafe_path, labels, listing, num, proton_user, ranked_saves, read_candidates, read_text,
+    save_candidates, select, table,
+)
+
 from ddsaves._card import Facts, empty, finish
-from ddsaves._common import is_unsafe_path, labels, listing, newest, num, proton_user, read_text, select, table
+
+from ddsaves._engines import parse_json_safe
 
 APPID = 1426210
 SAVE = "SaveData.Nuts"
@@ -18,21 +23,36 @@ PLAYERS = ("may", "cody")
 _ONE_CHAPTER = {"here_minigames": "belongs to one chapter", "here_left": "belongs to one chapter"}
 
 
-def find(path_or_dir=None):
+def _candidates(path_or_dir=None):
     if path_or_dir is None:
         roots = [Path(os.environ["LOCALAPPDATA"])] if os.environ.get("LOCALAPPDATA") else []
         roots += [user / "AppData/Local" for user in proton_user(APPID)]
-        return newest(root / "ItTakesTwo" / SAVE for root in roots)
+        return ranked_saves(root / "ItTakesTwo" / SAVE for root in roots)
     path = Path(path_or_dir)
     if is_unsafe_path(path):
         return None
-    return path if path.is_file() else newest(path.rglob(SAVE)) if path.is_dir() else None
+    return path if path.is_file() else ranked_saves(path.rglob(SAVE)) if path.is_dir() else None
+
+
+def find(path_or_dir=None):
+    return next(iter(save_candidates(_candidates(path_or_dir))), None)
 
 
 def _wins(save, player):
     """All minigames together; the save writes every number as text."""
     end = f"_{player.capitalize()}WinsData"
-    return sum(int(value) for key, value in save.items() if key.startswith("MinigameCounter.") and key.endswith(end))
+    total = 0
+    for key, value in save.items():
+        if not key.startswith("MinigameCounter.") or not key.endswith(end):
+            continue
+        if isinstance(value, str) and 1 <= len(value) <= 10 and value.isascii() and value.isdecimal():
+            value = int(value)
+        if type(value) not in (int, float) or not 0 <= value <= 2**31 - 1 or value != int(value):
+            raise ValueError("invalid minigame win counter")
+        total += int(value)
+        if total > 2**31 - 1:
+            raise ValueError("minigame win counter exceeds bound")
+    return total
 
 
 def _card(save, path):
@@ -60,12 +80,16 @@ def _card(save, path):
                    "proven": ["place", "chapter", *progress], "nonmonotonic": _ONE_CHAPTER}, path, extra=("here_left",))
 
 
-def read(path_or_dir=None):
+def _read_one(path_or_dir=None):
     path = find(path_or_dir)
     if path is None or not path.is_file():
         return empty("it_takes_two: no save found")
     try:
-        save = json.loads(read_text(path, encoding="utf-8-sig"))
+        save = parse_json_safe(read_text(path, encoding="utf-8-sig"))
         return _card(save, path)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError):
         return empty("it_takes_two: unreadable save")
+
+
+def read(path_or_dir=None):
+    return read_candidates(_candidates, _read_one, path_or_dir)

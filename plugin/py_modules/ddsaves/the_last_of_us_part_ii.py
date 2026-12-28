@@ -94,7 +94,7 @@ def _slot(path: Path) -> Optional[dict]:
     try:
         document = json.loads(read_text(params, encoding="utf-8"))
         raw = read_bytes(data_file)
-    except (OSError, UnicodeError, ValueError):
+    except (OSError, UnicodeError, ValueError, RecursionError):
         return None
     if not isinstance(document, dict) or len(raw) < DESC_END:
         return None

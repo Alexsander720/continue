@@ -136,7 +136,7 @@ def _written(path, version: int):
     return struct.unpack_from("<Q", head, 12)[0]
 
 
-def find(path_or_dir, appid: int, folder: str, version: int):
+def candidates(path_or_dir, appid: int, folder: str, version: int):
     """The save written last, of every profile and of both kinds."""
     if path_or_dir is not None:
         path = Path(path_or_dir)
@@ -164,7 +164,13 @@ def find(path_or_dir, appid: int, folder: str, version: int):
                     continue
                 if written is not None:
                     found.append((written, changed, path.stem.endswith("_Temp"), path))
-    return max(found)[-1] if found else None
+    found.sort(reverse=True)
+    return list(dict.fromkeys(row[-1] for row in found))
+
+
+def find(path_or_dir, appid: int, folder: str, version: int):
+    from ddsaves._common import save_candidates
+    return next(iter(save_candidates(candidates(path_or_dir, appid, folder, version))), None)
 
 
 def reach(state, path: str):
@@ -180,8 +186,13 @@ def part(state, path: str) -> dict:
     return found if isinstance(found, dict) else {}
 
 
+def valid_number(value):
+    # The comparison rejects NaN/infinity before ceil(), int() or formatting.
+    return type(value) in (int, float) and 0 <= value <= 2**53 - 1
+
+
 def number(value):
-    return value if isinstance(value, (int, float)) and not isinstance(value, bool) else 0
+    return value if valid_number(value) else 0
 
 
 def minutes(seconds) -> str:

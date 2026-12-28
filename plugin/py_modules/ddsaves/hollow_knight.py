@@ -11,11 +11,12 @@ from pathlib import Path
 import re
 
 from ddsaves import _aes
-from ddsaves._card import Facts
 from ddsaves._common import (
-    deck_home, dotnet_b64_string, dur, empty, finish, is_unsafe_path as _unsafe, newest, num, percent, proton_user, read_bytes,
-    select, table,
+    deck_home, dotnet_b64_string, dur, empty, finish, is_unsafe_path as _unsafe, num, percent, proton_user,
+    ranked_saves, read_bytes, read_candidates, save_candidates, select, table,
 )
+
+from ddsaves._card import Facts
 from ddsaves._engines import SaveFormatError
 
 APPID = 367520
@@ -29,7 +30,7 @@ POWERS = ("abilities", "spells", "nail_arts", "essence")
 _BROKEN = (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError, RecursionError)
 
 
-def find(path_or_dir=None):
+def _candidates(path_or_dir=None):
     if path_or_dir is not None:
         path = Path(path_or_dir)
         if _unsafe(path):
@@ -49,7 +50,11 @@ def find(path_or_dir=None):
                 raise SaveFormatError("directory entry bound")
             if SLOT.fullmatch(path.name) and not _unsafe(path) and path.is_file():
                 saves.append(path)
-    return newest(saves)
+    return ranked_saves(saves)
+
+
+def find(path_or_dir=None):
+    return next(iter(save_candidates(_candidates(path_or_dir))), None)
 
 
 def decrypt(raw):
@@ -138,7 +143,7 @@ def _card(player, path):
                   extra=("masks", "soul_vessels", "powers"))
 
 
-def read(path_or_dir=None):
+def _read_one(path_or_dir=None):
     try:
         path = find(path_or_dir)
         if path is None:
@@ -146,3 +151,7 @@ def read(path_or_dir=None):
         return _card(decrypt(read_bytes(path))["playerData"], path)
     except _BROKEN:
         return empty("user*.dat could not be read")
+
+
+def read(path_or_dir=None):
+    return read_candidates(_candidates, _read_one, path_or_dir)

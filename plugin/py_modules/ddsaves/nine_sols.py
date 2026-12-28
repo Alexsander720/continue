@@ -8,17 +8,19 @@ from __future__ import annotations
 
 import base64
 import json
+import math
 import os
 from pathlib import Path
 import re
 import zlib
 
 from ddsaves import _aes
-from ddsaves._card import Facts
 from ddsaves._common import (
-    dur, empty, finish, is_unsafe_path as _unsafe, lang, listing, msgpack_unpack, newest, num, proton_user, read_bytes, select,
-    table, ui,
+    dur, empty, finish, is_unsafe_path as _unsafe, lang, listing, msgpack_unpack, num, play_seconds,
+    proton_user, ranked_saves, read_bytes, read_candidates, save_candidates, select, table, ui,
 )
+
+from ddsaves._card import Facts
 from ddsaves._engines import SaveFormatError
 
 APPID = 1809540
@@ -37,7 +39,7 @@ _NONMONOTONIC = {"jin": "money: it is found and spent", "free_points": "points w
 _BROKEN = (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError, RecursionError, zlib.error)
 
 
-def find(path_or_dir=None):
+def _candidates(path_or_dir=None):
     if path_or_dir is not None:
         path = Path(path_or_dir)
         if _unsafe(path):
@@ -61,7 +63,11 @@ def find(path_or_dir=None):
         for slot in slots:
             files = [slot / name for name in ("flags.sav", "flags.txt")]
             saves += [path for path in files if not _unsafe(path) and path.is_file()][:1]
-    return newest(saves)
+    return ranked_saves(saves)
+
+
+def find(path_or_dir=None):
+    return next(iter(save_candidates(_candidates(path_or_dir))), None)
 
 
 def _decompress_save(data):
@@ -95,7 +101,7 @@ def unpack(path):
 
 def _number(record, field):
     value = record.get(field, 0)
-    if type(value) not in (int, float) or not 0 <= value < 10 ** 9:     # NaN fails too
+    if type(value) not in (int, float) or not 0 <= value < 10 ** 9 or value != int(value):     # NaN fails too
         raise SaveFormatError(field)
     return value
 
@@ -153,7 +159,11 @@ def _card(meta, flags, path):
     ended = any(meta.get(flag) is True for flag in ("finishedCreditRoll", "secondTimePlay", "trueEndTriggered", "badEndTriggered"))
     chapter = select(word["battle_memories"]) if memories else ui("story_completed") if ended else None
     objective = None if memories else _goal(flags, zone, names)
-    play = round(_number(meta, "playTime"), 1)
+    raw_play = meta.get("playTime", 0)
+    if type(raw_play) not in (int, float) or raw_play < 0 or (isinstance(raw_play, float) and not math.isfinite(raw_play)):
+        raise SaveFormatError("playTime")
+    play = play_seconds(raw_play)
+    play = round(play, 1) if play is not None else None
     facts, progress = Facts(), {}
 
     def show(field, icon, label, value, text, shown=True):
@@ -166,7 +176,8 @@ def _card(meta, flags, path):
         show("free_points", "star", select(word["skill_points"]), points, num(points), points > 0)
         show("jin", "coins", select(word["jin"]), jin, num(jin), jin > 0)
         show("deaths", "skull", None, deaths, num(deaths), deaths > 0)
-    show("play_time", "clock", None, play, dur(play), play >= 60)
+    if play is not None:
+        show("play_time", "clock", None, play, dur(play), play >= 60)
     counts = _found(flags, names)
     for id, kinds in (("new_kunlun", () if memories else WORLD), ("status", () if memories else HERO)):
         progress.update({kind: counts[kind][0] for kind in kinds})
@@ -180,7 +191,7 @@ def _card(meta, flags, path):
                    "nonmonotonic": {} if memories else dict(_NONMONOTONIC)}, path, extra=("deaths", "status"))
 
 
-def read(path_or_dir=None):
+def _read_one(path_or_dir=None):
     try:
         path = find(path_or_dir)
         if path is None:
@@ -188,3 +199,7 @@ def read(path_or_dir=None):
         return _card(*unpack(path), path)
     except _BROKEN:
         return empty("flags.sav could not be read")
+
+
+def read(path_or_dir=None):
+    return read_candidates(_candidates, _read_one, path_or_dir)

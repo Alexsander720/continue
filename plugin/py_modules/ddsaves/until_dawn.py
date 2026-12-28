@@ -8,8 +8,12 @@ games/until_dawn/tables.py. A friend is alive in this save only: a later chapter
 from pathlib import Path
 
 from ddsaves import gvas
+from ddsaves._common import (
+    documents_dirs, is_unsafe_path, labels, num, proton_user, ranked_saves, read_bytes, read_candidates,
+    save_candidates, select, table,
+)
+
 from ddsaves._card import Facts, empty, finish
-from ddsaves._common import documents_dirs, is_unsafe_path, labels, newest, num, proton_user, read_bytes, select, table
 
 APPID = 2172010
 FOUND = {"Unseen", "Seen", "UpdatedUnseen", "UpdatedSeen"}
@@ -25,13 +29,17 @@ def default_files():
     return [file for root in roots if root.is_dir() for file in root.glob("*/SaveGame[0-9]*.sav")]
 
 
-def find(path_or_dir=None):
+def _candidates(path_or_dir=None):
     if path_or_dir is None:
-        return newest(default_files())
+        return ranked_saves(default_files())
     path = Path(path_or_dir)
     if is_unsafe_path(path):
         return None
-    return path if path.is_file() else newest(path.rglob("SaveGame[0-9]*.sav")) if path.is_dir() else None
+    return path if path.is_file() else ranked_saves(path.rglob("SaveGame[0-9]*.sav")) if path.is_dir() else None
+
+
+def find(path_or_dir=None):
+    return next(iter(save_candidates(_candidates(path_or_dir))), None)
 
 
 def _found(tracker, known):
@@ -106,7 +114,7 @@ def _card(props, path):
                    "proven": [*(["place", "chapter"] if title else []), *progress]}, path, extra=("clue_lines", "totem_kinds"))
 
 
-def read(path_or_dir=None):
+def _read_one(path_or_dir=None):
     try:
         path = find(path_or_dir)
         if path is None:
@@ -114,3 +122,7 @@ def read(path_or_dir=None):
         return _card(gvas.unwrap(gvas.read(read_bytes(path), only=_ONLY)["props"]), path)
     except Exception as error:
         return empty(f"until_dawn: the save cannot be read ({type(error).__name__})")
+
+
+def read(path_or_dir=None):
+    return read_candidates(_candidates, _read_one, path_or_dir)

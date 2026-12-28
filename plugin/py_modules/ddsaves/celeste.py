@@ -9,8 +9,12 @@ import os
 from pathlib import Path
 import re
 
+from ddsaves._common import (
+    empty, finish, game_dirs, is_unsafe_path as _unsafe, native_save_dir, num, play_seconds, ranked_saves,
+    read_candidates, save_candidates, select, table,
+)
+
 from ddsaves._card import Facts
-from ddsaves._common import empty, finish, game_dirs, is_unsafe_path as _unsafe, native_save_dir, newest, num, select, table
 from ddsaves._engines import SaveFormatError, bounded_read_bytes
 from ddsaves._xml import Node, parse
 
@@ -22,7 +26,7 @@ HEARTS = ("hearts", "hearts_b", "hearts_c")
 _SLOT = re.compile(r"[0-9]+\.celeste\Z")
 
 
-def find(path_or_dir=None):
+def _candidates(path_or_dir=None):
     if path_or_dir is not None:
         original = Path(path_or_dir)
         if ".." in original.parts:
@@ -47,7 +51,11 @@ def find(path_or_dir=None):
                 raise SaveFormatError("directory entry bound")
             if _SLOT.fullmatch(path.name) and not _unsafe(path) and path.is_file():
                 candidates.append(path)
-    return newest(candidates)
+    return ranked_saves(candidates)
+
+
+def find(path_or_dir=None):
+    return next(iter(save_candidates(_candidates(path_or_dir))), None)
 
 
 def _strings(node):
@@ -71,7 +79,7 @@ def _place(save, areas):
     return last.get("ID"), last.get("Mode"), None
 
 
-def read(path_or_dir=None) -> dict:
+def _read_one(path_or_dir=None) -> dict:
     try:
         path = find(path_or_dir)
         if path is None:
@@ -103,7 +111,7 @@ def read(path_or_dir=None) -> dict:
                 parts += [select(name) for name in reached[-1:]]
             chapter = " - ".join(parts)
 
-        progress = {"deaths": save.number("TotalDeaths", True), "play_seconds": save.number("Time", True) // 10_000_000}
+        progress = {"deaths": save.number("TotalDeaths", True), "play_seconds": play_seconds(save.number("Time", True) / 10_000_000)}
         if side == "Normal" and area in areas and names["berries"].get(area):
             here, every = len(berries(area) - set(names["not_red"][area])), names["berries"][area]
             finished = areas[area][0].yes("Completed")   # the game tells how many there are once the chapter is behind
@@ -135,7 +143,9 @@ def read(path_or_dir=None) -> dict:
                 cells.append((key, name, count, total[key]))
         F.counters("totals", select(word["totals"]), cells)
 
-        proven = [key for key in progress if not key.endswith("_total")]
+        if progress["play_seconds"] is not None:
+            progress["play_seconds"] = int(progress["play_seconds"])
+        proven = [key for key in progress if not key.endswith("_total") and progress[key] is not None]
         proven += [key for key, value in (("place", place), ("chapter", chapter)) if value]
         return finish({
             "place": place, "chapter": chapter, "objective": None, "progress": progress, "play_seconds": progress["play_seconds"],
@@ -144,3 +154,7 @@ def read(path_or_dir=None) -> dict:
         }, path)
     except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError, ImportError):
         return empty("celeste: unreadable save")
+
+
+def read(path_or_dir=None):
+    return read_candidates(_candidates, _read_one, path_or_dir)

@@ -14,7 +14,11 @@ import struct
 from datetime import datetime
 from pathlib import Path
 
-from ddsaves._common import empty, fact, finish, newest, proton_user, read_bytes
+from ddsaves._common import (
+    empty, fact, finish, is_unsafe_path, proton_user, ranked_saves, read_bytes, read_candidates,
+)
+
+from ddsaves._engines import parse_json_safe
 
 APPID = 4358690
 SUB = Path("AppData/LocalLow/Lazy Bear Games/Graveyard Keeper 2")
@@ -81,38 +85,76 @@ def _candidate_dirs() -> list[Path]:
     return out
 
 
-def find(path_or_dir=None):
+def _info_paths(folder):
+    """Bound root and nested discovery, including files in both in one ranking."""
+    pending, entries = [(folder, 0)], 0
+    while pending:
+        base, depth = pending.pop()
+        if depth > 32 or is_unsafe_path(base) or not base.is_dir():
+            continue
+        with os.scandir(base) as children:
+            for child in children:
+                entries += 1
+                if entries > 4096:
+                    raise ValueError("too many save directory entries")
+                path = Path(child.path)
+                if is_unsafe_path(path):
+                    continue
+                if child.is_dir(follow_symlinks=False):
+                    pending.append((path, depth + 1))
+                elif child.is_file(follow_symlinks=False) and path.match(INFO_GLOB):
+                    yield path
+
+
+def _candidates(path_or_dir=None):
     if path_or_dir is not None:
-        p = Path(path_or_dir)
-        if p.is_symlink():
-            return None
-        if p.is_file():
-            return p
-        if p.is_dir():
-            return newest(p.glob(INFO_GLOB)) or newest(p.rglob(INFO_GLOB))
-        return None
-    return newest(p for folder in _candidate_dirs() for p in folder.glob(INFO_GLOB))
+        path = Path(path_or_dir)
+        if is_unsafe_path(path):
+            return []
+        if path.is_file():
+            return [path]
+        folders = [path]
+    else:
+        folders = _candidate_dirs()
+    ranked = []
+    for path in ranked_saves(p for folder in folders for p in _info_paths(folder)):
+        try:
+            info = parse_json_safe(read_bytes(path))
+            if not isinstance(info, dict) or type(info.get("day")) is not int or not 0 <= info["day"] <= 2**31 - 1:
+                continue
+            modified = path.stat().st_mtime
+            saved = _parse_time(info.get("saveDateTime"))
+            ranked.append((saved if saved is not None else modified, modified, path))
+        except (OSError, ValueError, TypeError, OverflowError, RecursionError):
+            continue
+    ranked.sort(key=lambda row: row[:2], reverse=True)
+    return [path for _, _, path in ranked]
+
+
+def find(path_or_dir=None):
+    return next(iter(_candidates(path_or_dir)), None)
 
 
 def _parse_time(text):
     try:
-        return datetime.strptime(str(text), TIME_FORMAT).timestamp()
-    except (TypeError, ValueError):
+        parsed = datetime.strptime(str(text), TIME_FORMAT)
+        return parsed.timestamp() if 1970 <= parsed.year <= 2100 else None
+    except (TypeError, ValueError, OSError, OverflowError):
         return None
 
 
-def read(path_or_dir=None) -> dict:
+def _read_one(path_or_dir=None) -> dict:
     path = find(path_or_dir)
     if path is None or path.is_symlink() or not path.is_file():
         return empty("Graveyard Keeper 2: save file not found")
     try:
-        info = json.loads(read_bytes(path).decode("utf-8"))
-    except (OSError, ValueError, UnicodeDecodeError):
+        info = parse_json_safe(read_bytes(path))
+    except (OSError, ValueError, UnicodeDecodeError, OverflowError, RecursionError):
         return empty("Graveyard Keeper 2: unreadable save sidecar")
     if not isinstance(info, dict):
         return empty("Graveyard Keeper 2: unexpected sidecar structure")
     day = info.get("day")
-    if not isinstance(day, int) or isinstance(day, bool):
+    if type(day) is not int or not 0 <= day <= 2**31 - 1:
         return empty("Graveyard Keeper 2: missing integer day")
 
     saved_at = _parse_time(info.get("saveDateTime"))
@@ -159,3 +201,7 @@ def read(path_or_dir=None) -> dict:
     if saved_at is not None:
         out["observed_at"] = saved_at
     return out
+
+
+def read(path_or_dir=None) -> dict:
+    return read_candidates(_candidates, _read_one, path_or_dir)

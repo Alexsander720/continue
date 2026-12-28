@@ -11,8 +11,12 @@ import re
 import struct
 import zlib
 
+from ddsaves._common import (
+    dur, empty, finish, game_dirs, is_unsafe_path as _unsafe, num, ranked_saves, read_candidates,
+    save_candidates, select, steam_userdata, table,
+)
+
 from ddsaves._card import Facts
-from ddsaves._common import dur, empty, finish, game_dirs, is_unsafe_path as _unsafe, newest, num, select, steam_userdata, table
 from ddsaves._engines import SaveFormatError, bounded_read_bytes
 from ddsaves._hxbit import Reader
 
@@ -29,7 +33,7 @@ _BROKEN = (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError,
            zlib.error)
 
 
-def find(path_or_dir=None):
+def _candidates(path_or_dir=None):
     if path_or_dir is None:
         folders = [root / "save" for root in game_dirs("Dead Cells")] + steam_userdata(APPID, "remote")
     else:
@@ -48,7 +52,11 @@ def find(path_or_dir=None):
                 raise SaveFormatError("directory entry bound")
             if SLOT.fullmatch(path.name) and not _unsafe(path) and path.is_file():
                 candidates.append(path)
-    return newest(candidates)
+    return ranked_saves(candidates)
+
+
+def find(path_or_dir=None):
+    return next(iter(save_candidates(_candidates(path_or_dir))), None)
 
 
 def _parts(raw):
@@ -110,7 +118,7 @@ def _collections(user, addons, names):
     return {kind: (len(found & all), len(all)) for kind, all in totals.items()}
 
 
-def read(path_or_dir=None) -> dict:
+def _read_one(path_or_dir=None) -> dict:
     try:
         path = find(path_or_dir)
         if path is None:
@@ -155,3 +163,7 @@ def read(path_or_dir=None) -> dict:
         }, path, extra=("kills_total", "cells_earned"))
     except _BROKEN:
         return empty("dead_cells: the save could not be read")
+
+
+def read(path_or_dir=None):
+    return read_candidates(_candidates, _read_one, path_or_dir)

@@ -10,8 +10,12 @@ import re
 from pathlib import Path
 
 from ddsaves import gvas
+from ddsaves._common import (
+    documents_dirs, empty, finish, is_unsafe_path, num, proton_user, ranked_saves, read_candidates,
+    save_candidates, select, table, ui,
+)
+
 from ddsaves._card import Facts
-from ddsaves._common import documents_dirs, empty, finish, is_unsafe_path, newest, num, proton_user, select, table, ui
 from ddsaves._engines import SaveFormatError, bounded_read_bytes
 
 APPID = 1874000
@@ -34,7 +38,7 @@ def _folders():
         yield root / FOLDER
 
 
-def find(path_or_dir=None):
+def _candidates(path_or_dir=None):
     """The header of a slot. The copies of the slots the game keeps are read only when one of them is asked for."""
     folders = _folders()
     if path_or_dir is not None:
@@ -56,7 +60,11 @@ def find(path_or_dir=None):
             name = HEADER.fullmatch(item.name)
             if name and not name[2] and not is_unsafe_path(item) and item.is_file():
                 found.append(item)
-    return newest(found)
+    return ranked_saves(found)
+
+
+def find(path_or_dir=None):
+    return next(iter(save_candidates(_candidates(path_or_dir))), None)
 
 
 def _open(path):
@@ -166,7 +174,7 @@ def _card(path):
                    "proven": proven, "unproven": [], "fact_sources": F.sources}, path, extra=("chloe", "photos_taken"))
 
 
-def read(path_or_dir=None) -> dict:
+def _read_one(path_or_dir=None) -> dict:
     try:
         path = find(path_or_dir)
         if path is None:
@@ -174,3 +182,7 @@ def read(path_or_dir=None) -> dict:
         return _card(path)
     except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError, SaveFormatError):
         return empty("life_is_strange_double_exposure: the save could not be read")
+
+
+def read(path_or_dir=None):
+    return read_candidates(_candidates, _read_one, path_or_dir)

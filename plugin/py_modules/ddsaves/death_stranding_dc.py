@@ -17,7 +17,7 @@ import re
 import stat
 import urllib.parse
 
-from ddsaves._common import LANGUAGES, _stat_is_link, dur, empty, finish, is_unsafe_path, lang, proton_user, table
+from ddsaves._common import LANGUAGES, _stat_is_link, play_seconds, dur, empty, finish, is_unsafe_path, lang, proton_user, table
 
 APPID = 1850570
 MAX_BYTES = 16 * 1024 * 1024
@@ -28,7 +28,7 @@ _GREGORIAN_EPOCH_DIFF_SEC = 62135596800  # seconds from 0001-01-01 to 1970-01-01
 _MIN_VALID_EPOCH = 1546300800.0  # 2019-01-01T00:00:00Z
 _MAX_VALID_EPOCH = 4102444800.0  # 2100-01-01T00:00:00Z
 
-_PLAYTIME_RE = re.compile(r"\s*[-–—]\s*([0-9]{1,5}):([0-5][0-9]):([0-5][0-9])\s*\Z")
+_PLAYTIME_RE = re.compile(r"\s*[-–—]\s*([0-9]{1,12}):([0-5][0-9]):([0-5][0-9])\s*\Z")
 _ORDER_NUM_RE = re.compile(
     r"(?:(?:Order\s*)?(?:No\.?|№|Nr\.?|N[°º]\.?|#)\s*([0-9]{1,4})|第\s*([0-9]{1,4})\s*(?:号|號))",
     re.IGNORECASE,
@@ -187,7 +187,7 @@ def _parse_title(title: str, status_tokens: dict[str, list[str]]) -> dict:
     m_time = _PLAYTIME_RE.search(raw)
     if m_time:
         h, m, s = int(m_time.group(1)), int(m_time.group(2)), int(m_time.group(3))
-        out["playtime_seconds"] = h * 3600 + m * 60 + s
+        out["playtime_seconds"] = play_seconds(h * 3600 + m * 60 + s)
         core = raw[: m_time.start()].strip()
     else:
         core = raw
@@ -220,7 +220,7 @@ def _detect_slot_type(path: Path, subtitle: str, slot_tokens: dict[str, list[str
 
 
 def _ticks_to_epoch(ticks: int) -> float | None:
-    if ticks <= 0:
+    if type(ticks) is not int or not 0 < ticks <= int((_MAX_VALID_EPOCH + _GREGORIAN_EPOCH_DIFF_SEC) * 1_000_000):
         return None
     sec = ticks / 1_000_000.0 - _GREGORIAN_EPOCH_DIFF_SEC
     if _MIN_VALID_EPOCH <= sec <= _MAX_VALID_EPOCH:
@@ -289,7 +289,7 @@ def _parse_checkpoint(path: Path, cfg: dict, *, ancestor_verified: bool = False)
         return None
 
     parsed_title = _parse_title(title, cfg.get("status_tokens") or {})
-    if parsed_title["order_id"] is None or parsed_title["playtime_seconds"] is None:
+    if parsed_title["order_id"] is None or not _PLAYTIME_RE.search(title):
         return None
 
     slot_type_code = _detect_slot_type(path, subtitle, cfg.get("slot_tokens") or {})
@@ -297,7 +297,7 @@ def _parse_checkpoint(path: Path, cfg: dict, *, ancestor_verified: bool = False)
         return None
 
     mod_ticks = 0
-    if mod_raw.isdigit():
+    if re.fullmatch(r"[0-9]{1,18}", mod_raw):
         mod_ticks = int(mod_raw)
 
     mtime = float(st.st_mtime)
@@ -385,7 +385,10 @@ def read(path_or_dir: str | Path | None = None, *, language: str | None = None) 
     except (OSError, ValueError, KeyError):
         return empty("DEATH STRANDING DIRECTOR'S CUT metadata table unavailable")
 
-    selected = _select_best(path_or_dir, cfg)
+    try:
+        selected = _select_best(path_or_dir, cfg)
+    except (OSError, OverflowError, ValueError, TypeError, RecursionError):
+        selected = None
     if selected is None:
         return empty("DEATH STRANDING DIRECTOR'S CUT checkpoint.dat not found or invalid")
 
@@ -403,7 +406,9 @@ def read(path_or_dir: str | Path | None = None, *, language: str | None = None) 
         },
     ]
     fact_sources: dict[str, str] = {"order_id": "order_id"}
-    proven: list[str] = ["order_id", "playtime_seconds", "modification_time_ticks"]
+    proven: list[str] = ["order_id", "modification_time_ticks"]
+    if selected["playtime_seconds"] is not None:
+        proven.append("playtime_seconds")
 
     if selected["order_name"]:   # the delivery itself is the line under the place, not one more fact
         proven += ["order_name", "chapter"]

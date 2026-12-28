@@ -16,10 +16,12 @@ from pathlib import Path
 import re
 
 from ddsaves import _aes, _lz4
-from ddsaves._card import Facts
 from ddsaves._common import (
-    dur, empty, finish, is_unsafe_path, msgpack_unpack, newest, num, percent, proton_user, read_bytes, select, table,
+    dur, empty, finish, is_unsafe_path, msgpack_unpack, num, percent, proton_user, ranked_saves, read_bytes,
+    read_candidates, save_candidates, select, table,
 )
+
+from ddsaves._card import Facts
 
 APPID = 1313140
 SUB = Path("AppData/LocalLow/Massive Monster/Cult Of The Lamb/saves")
@@ -58,7 +60,7 @@ def decode(raw: bytes, limit: int):
     return value
 
 
-def find(path_or_dir=None):
+def _candidates(path_or_dir=None):
     if path_or_dir is not None:
         path = Path(os.path.abspath(path_or_dir))
         if is_unsafe_path(path):
@@ -86,7 +88,11 @@ def find(path_or_dir=None):
     found = [path for path in found if path.suffix == ".mp" or (path.parent, path.stem) not in packed]
     # Slots from 10 on are the copies the game makes before it adds an expansion to a save.
     slots = [path for path in found if int(_META.fullmatch(path.name)[1]) < 10]
-    return newest(slots or (found if path_or_dir is not None else []))
+    return ranked_saves(slots or (found if path_or_dir is not None else []))
+
+
+def find(path_or_dir=None):
+    return next(iter(save_candidates(_candidates(path_or_dir))), None)
 
 
 def _head(path: Path) -> dict:
@@ -179,6 +185,8 @@ class _Quest:
     @staticmethod
     def _fill(text, parts):
         text = select(text)
+        if any(isinstance(value, float) and not math.isfinite(value) for value in parts.values()):
+            return None
         for key, value in parts.items() if text else ():
             mark = "{%s}" % key
             if mark in text:
@@ -247,7 +255,15 @@ class _Quest:
         if kind == 32:
             return self.say("use_relic")
         if kind == 33:
-            return self.say("wool_bet", npc=self.name("npc", 16), done=at[18], goal=at[17])
+            done, goal = at[18], at[17]
+            if any(type(value) not in (int, float) or not 0 <= value <= 2**31 - 1 or value != int(value)
+                   for value in (done, goal)):
+                return None
+            line = self.say("wool_bet", npc=self.name("npc", 16), done=done, goal=goal)
+            template = select(self.names["quest"]["wool_bet"])
+            if line and "{done}" not in template:
+                line += f" ({num(done)}/{num(goal)})"
+            return line
         if kind == 39:
             return self.say("winter_decorations", done=at[17], goal=at[16])
         return None
@@ -283,7 +299,7 @@ def _quest(world: dict, names: dict) -> tuple:
 
 
 # ---- the card --------------------------------------------------------------------------------------------------
-def read(path_or_dir=None) -> dict:
+def _read_one(path_or_dir=None) -> dict:
     try:
         path = find(path_or_dir)
         if path is None or is_unsafe_path(path) or not path.is_file() or path.stat().st_size > MAX_META:
@@ -322,3 +338,7 @@ def read(path_or_dir=None) -> dict:
         }, path)
     except _BROKEN:
         return empty("cult_of_the_lamb: unreadable save")
+
+
+def read(path_or_dir=None):
+    return read_candidates(_candidates, _read_one, path_or_dir)

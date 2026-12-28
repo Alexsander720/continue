@@ -9,8 +9,12 @@ import math
 import os
 from pathlib import Path
 
+from ddsaves._common import (
+    dur, game_dirs, is_unsafe_path, labels, num, proton_user, ranked_saves, read_bytes, read_candidates,
+    save_candidates, select, table,
+)
+
 from ddsaves._card import Facts, empty, finish
-from ddsaves._common import dur, game_dirs, is_unsafe_path, labels, newest, num, proton_user, read_bytes, select, table
 from ddsaves._nightmares_binary import atlas_meta
 
 APPID = 424840
@@ -19,17 +23,21 @@ SLOTS = "*SaveSlot*_meta.sav"
 _NONMONOTONIC = dict.fromkeys(("here_nomes", "here_statues", "here_flotsam"), "belongs to one chapter")
 
 
-def find(path_or_dir=None):
+def _candidates(path_or_dir=None):
     if path_or_dir is None:
         roots = game_dirs("Little Nightmares") + [user / "AppData/Local" for user in proton_user(APPID)]
         roots += [Path(os.environ["LOCALAPPDATA"])] if os.environ.get("LOCALAPPDATA") else []
-        return newest(slot for root in roots for slot in (root / SUB).glob(SLOTS))
+        return ranked_saves(slot for root in roots for slot in (root / SUB).glob(SLOTS))
     path = Path(path_or_dir)
     if is_unsafe_path(path):
         return None
     if path.is_file():
         return path if path.name.endswith("_meta.sav") else path.with_name(path.stem + "_meta.sav")
-    return newest(path.rglob(SLOTS)) if path.is_dir() else None
+    return ranked_saves(path.rglob(SLOTS)) if path.is_dir() else None
+
+
+def find(path_or_dir=None):
+    return next(iter(save_candidates(_candidates(path_or_dir))), None)
 
 
 def _number(meta, key):
@@ -67,7 +75,7 @@ def _card(meta, path):
                   extra=("save_time",))
 
 
-def read(path_or_dir=None):
+def _read_one(path_or_dir=None):
     return read_slot(find(path_or_dir))
 
 
@@ -78,3 +86,7 @@ def read_slot(path):
         return _card(atlas_meta(read_bytes(path)), path)
     except (OSError, ValueError, UnicodeError, IndexError, KeyError, TypeError, OverflowError):
         return empty("little_nightmares: unreadable save")
+
+
+def read(path_or_dir=None):
+    return read_candidates(_candidates, _read_one, path_or_dir)

@@ -21,19 +21,14 @@ from datetime import datetime
 from pathlib import Path
 
 try:
-    from ddsaves._common import proton_user, newest, read_bytes
-except ImportError:  # pragma: no cover - the proof gate always exposes plugin/py_modules
-    proton_user = None
+    from ddsaves._common import is_unsafe_path, proton_user, ranked_saves, read_bytes, read_candidates
+    from ddsaves._engines import parse_json_safe
+except ModuleNotFoundError:  # direct execution from a repository checkout
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "plugin" / "py_modules"))
+    from ddsaves._common import is_unsafe_path, proton_user, ranked_saves, read_bytes, read_candidates
+    from ddsaves._engines import parse_json_safe
 
-    def newest(paths):
-        best = None
-        for p in paths:
-            if p.is_file() and (best is None or p.stat().st_mtime > best.stat().st_mtime):
-                best = p
-        return best
-
-    def read_bytes(path):
-        return Path(path).read_bytes()
 
 APPID = 4358690
 SUB = "AppData/LocalLow/Lazy Bear Games/Graveyard Keeper 2"
@@ -88,36 +83,76 @@ def _candidate_dirs() -> list:
     return out
 
 
-def find(path_or_dir=None):
+def _info_paths(folder):
+    """Bound root and nested discovery, including files in both in one ranking."""
+    pending, entries = [(folder, 0)], 0
+    while pending:
+        base, depth = pending.pop()
+        if depth > 32 or is_unsafe_path(base) or not base.is_dir():
+            continue
+        with os.scandir(base) as children:
+            for child in children:
+                entries += 1
+                if entries > 4096:
+                    raise ValueError("too many save directory entries")
+                path = Path(child.path)
+                if is_unsafe_path(path):
+                    continue
+                if child.is_dir(follow_symlinks=False):
+                    pending.append((path, depth + 1))
+                elif child.is_file(follow_symlinks=False) and path.match(INFO_GLOB):
+                    yield path
+
+
+def _candidates(path_or_dir=None):
     if path_or_dir is not None:
-        p = Path(path_or_dir)
-        if p.is_file():
-            return p
-        if p.is_dir():
-            return newest(p.glob(INFO_GLOB)) or newest(p.rglob(INFO_GLOB))
-        return None
-    return newest(p for folder in _candidate_dirs() for p in folder.glob(INFO_GLOB))
+        path = Path(path_or_dir)
+        if is_unsafe_path(path):
+            return []
+        if path.is_file():
+            return [path]
+        folders = [path]
+    else:
+        folders = _candidate_dirs()
+    ranked = []
+    for path in ranked_saves(p for folder in folders for p in _info_paths(folder)):
+        try:
+            info = parse_json_safe(read_bytes(path))
+            if not isinstance(info, dict) or type(info.get("day")) is not int or not 0 <= info["day"] <= 2**31 - 1:
+                continue
+            modified = path.stat().st_mtime
+            saved = _parse_time(info.get("saveDateTime"))
+            ranked.append((saved if saved is not None else modified, modified, path))
+        except (OSError, ValueError, TypeError, OverflowError, RecursionError):
+            continue
+    ranked.sort(key=lambda row: row[:2], reverse=True)
+    return [path for _, _, path in ranked]
+
+
+def find(path_or_dir=None):
+    return next(iter(_candidates(path_or_dir)), None)
 
 
 def _parse_time(text):
     try:
-        return datetime.strptime(str(text), TIME_FORMAT).timestamp()
-    except (TypeError, ValueError):
+        parsed = datetime.strptime(str(text), TIME_FORMAT)
+        return parsed.timestamp() if 1970 <= parsed.year <= 2100 else None
+    except (TypeError, ValueError, OSError, OverflowError):
         return None
 
 
-def read(path_or_dir=None) -> dict:
+def _read_one(path_or_dir=None) -> dict:
     path = find(path_or_dir)
     if path is None:
         return _empty()
     try:
-        info = json.loads(read_bytes(path).decode("utf-8"))
-    except (OSError, ValueError, UnicodeDecodeError):
+        info = parse_json_safe(read_bytes(path))
+    except (OSError, ValueError, UnicodeDecodeError, OverflowError, RecursionError):
         return _empty()
     if not isinstance(info, dict):
         return _empty()
     day = info.get("day")
-    if not isinstance(day, int) or isinstance(day, bool):
+    if type(day) is not int or not 0 <= day <= 2**31 - 1:
         return _empty()
     saved_at = _parse_time(info.get("saveDateTime"))
     happiness = _dat_variable(path.with_suffix(".dat"), "happiness")
@@ -162,6 +197,10 @@ def read(path_or_dir=None) -> dict:
         "source_path": str(path),
     })
     return out
+
+
+def read(path_or_dir=None) -> dict:
+    return read_candidates(_candidates, _read_one, path_or_dir)
 
 
 if __name__ == "__main__":

@@ -9,8 +9,12 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from ddsaves._common import (
+    empty, finish, is_unsafe_path as _unsafe, native_save_dir, num, play_seconds, proton_user, ranked_saves,
+    read_candidates, save_candidates, select, table,
+)
+
 from ddsaves._card import Facts
-from ddsaves._common import empty, finish, is_unsafe_path as _unsafe, native_save_dir, newest, num, proton_user, select, table
 from ddsaves._engines import SaveFormatError, bounded_read_bytes
 from ddsaves._xml import parse
 
@@ -34,7 +38,7 @@ def _folders():
     yield native_save_dir(NATIVE_DIRS[0])
 
 
-def find(path_or_dir=None):
+def _candidates(path_or_dir=None):
     folders = _folders()
     if path_or_dir is not None:
         path = Path(path_or_dir)
@@ -55,7 +59,11 @@ def find(path_or_dir=None):
             path = farm / FILE
             if not _unsafe(farm) and not _unsafe(path) and path.is_file():
                 candidates.append(path)
-    return newest(candidates)
+    return ranked_saves(candidates)
+
+
+def find(path_or_dir=None):
+    return next(iter(save_candidates(_candidates(path_or_dir))), None)
 
 
 def _date(farmer, seasons, word):
@@ -126,7 +134,7 @@ def _collections(farmer, lists, letters):
     }
 
 
-def read(path_or_dir=None) -> dict:
+def _read_one(path_or_dir=None) -> dict:
     try:
         path = find(path_or_dir)
         if path is None:
@@ -142,7 +150,7 @@ def read(path_or_dir=None) -> dict:
                               for letter in farmer.child(box).children}
         deepest = farmer.number("deepestMineLevel")
         progress = {
-            "gold": farmer.number("money", True), "play_seconds": farmer.number("millisecondsPlayed", True) // 1000,
+            "gold": farmer.number("money", True), "play_seconds": play_seconds(farmer.number("millisecondsPlayed", True) / 1000),
             "mines": min(deepest, MINE_TOTAL), "mines_total": MINE_TOTAL,
             "skull_cavern": max(deepest - MINE_TOTAL, 0),
             "community_center": len(set(ROOMS) & received), "community_center_total": len(ROOMS),
@@ -164,7 +172,9 @@ def read(path_or_dir=None) -> dict:
         progress.update(skills)
         progress.update(collections)
         progress.update({key + "_total": SKILL_TOTAL for key in skills} | {key + "_total": totals[key] for key in collections})
-        proven = [key for key in progress if not key.endswith("_total")]
+        if progress["play_seconds"] is not None:
+            progress["play_seconds"] = int(progress["play_seconds"])
+        proven = [key for key in progress if not key.endswith("_total") and progress[key] is not None]
         proven += [key for key, value in (("place", place), ("chapter", chapter), ("objective", objective)) if value]
         return finish({
             "place": place, "chapter": chapter, "objective": objective,
@@ -175,3 +185,7 @@ def read(path_or_dir=None) -> dict:
         }, path, extra=("collections",))
     except _BROKEN:
         return empty("stardew_valley: the save could not be read")
+
+
+def read(path_or_dir=None):
+    return read_candidates(_candidates, _read_one, path_or_dir)

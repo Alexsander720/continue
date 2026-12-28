@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -230,7 +231,10 @@ def read(path_or_dir=None) -> dict:
             F.sfact("wins", "trophy", None, num(wins))
         done = _load(prefs / "STSSaveSlots").get(slot + "COMPLETION")
         try:
-            done = min(max(float(done), 0.0), 100.0)
+            done = float(done)
+            if not math.isfinite(done):
+                raise ValueError("nonfinite completion")
+            done = min(max(done, 0.0), 100.0)
         except (TypeError, ValueError, OverflowError):
             done = 0.0
         if done >= 1:
