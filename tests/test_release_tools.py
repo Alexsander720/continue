@@ -253,6 +253,13 @@ card = {"place": result}
                     'class Outer:\n    result = "Garden"\n    class Inner:\n        card = {"place": result}\n'):
                 path.write_text(source, encoding="utf-8")
                 self.assertEqual(tool.static_errors(path), [])
+            # Late-bound globals and enclosing closure names resolve at runtime.
+            path.write_text('def read(p):\n    return {"place": TITLE}\nTITLE = "Garden"\n', encoding="utf-8")
+            self.assertEqual(tool.static_errors(path), ["reader.py:2 display literal for place"])
+            path.write_text('def read(p):\n    return {"place": p["name"], "fact_sources": sources}\nsources = {"place": "scene"}\n', encoding="utf-8")
+            self.assertEqual(tool.static_errors(path), [])
+            path.write_text('def read(p):\n    def card():\n        return {"place": title}\n    title = "Garden"\n    return card()\n', encoding="utf-8")
+            self.assertEqual(tool.static_errors(path), ["reader.py:3 display literal for place"])
 
     def test_gate_allows_optional_objective_only_with_two_present_values(self):
         for field, values, ok in (

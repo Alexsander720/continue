@@ -64,11 +64,28 @@ def static_errors(path: Path) -> list[str]:
 
     class Aliases(ast.NodeVisitor):
         def __init__(self):
-            self.scopes = [({}, set(), "module")]
+            self.scopes = [({}, set(), "module", [])]
+
+        def flush_deferred(self):
+            deferred = self.scopes[-1][3]
+            while deferred:
+                batch = list(deferred)
+                deferred.clear()
+                for body_nodes, local_names in batch:
+                    self.scopes.append(({}, local_names, "function", []))
+                    for child in body_nodes:
+                        self.visit(child)
+                    self.flush_deferred()
+                    self.scopes.pop()
+
+        def visit_Module(self, node):
+            for child in node.body:
+                self.visit(child)
+            self.flush_deferred()
 
         def visit_Name(self, node):
             for scope in reversed(self.scopes):
-                bindings, local, kind = scope
+                bindings, local, kind, _deferred = scope
                 # Class locals are visible only in that class's own body.
                 if kind == "class" and scope is not self.scopes[-1]:
                     continue
@@ -104,7 +121,8 @@ def static_errors(path: Path) -> list[str]:
                     source_maps.add(id(resolve_alias(value)))
 
         def visit_FunctionDef(self, node):
-            # Defaults and decorators execute in the enclosing scope.
+            # Defaults and decorators execute in the enclosing scope; the body
+            # executes after later module/enclosing bindings exist.
             for child in [*node.decorator_list, *node.args.defaults,
                           *(item for item in node.args.kw_defaults if item is not None)]:
                 self.visit(child)
@@ -112,11 +130,8 @@ def static_errors(path: Path) -> list[str]:
             for child in node.body:
                 local.visit(child)
             local.names.update(arg.arg for arg in ast.walk(node.args) if isinstance(arg, ast.arg))
-            self.scopes.append(({}, local.names, "function"))
-            for child in node.body:
-                self.visit(child)
-            self.scopes.pop()
             self.scopes[-1][0][node.name] = node
+            self.scopes[-1][3].append((node.body, local.names))
 
         visit_AsyncFunctionDef = visit_FunctionDef
 
@@ -127,16 +142,15 @@ def static_errors(path: Path) -> list[str]:
             local = LocalNames()
             local.visit(node.body)
             local.names.update(arg.arg for arg in ast.walk(node.args) if isinstance(arg, ast.arg))
-            self.scopes.append(({}, local.names, "function"))
-            self.visit(node.body)
-            self.scopes.pop()
+            self.scopes[-1][3].append(([node.body], local.names))
 
         def visit_ClassDef(self, node):
             for child in [*node.decorator_list, *node.bases, *node.keywords]:
                 self.visit(child)
-            self.scopes.append(({}, set(), "class"))
+            self.scopes.append(({}, set(), "class", []))
             for child in node.body:
                 self.visit(child)
+            self.flush_deferred()
             self.scopes.pop()
             self.scopes[-1][0][node.name] = node
 
