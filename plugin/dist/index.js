@@ -1126,12 +1126,19 @@ Object.assign(I18N["es"], {trophy_alerts_title:"Trofeos en emuladores y juegos a
 Object.assign(I18N["pt-br"], {trophy_alerts_title:"Troféus em emuladores e jogos de fora do Steam",trophy_toast_enabled:"Alertas de troféu no jogo",trophy_sound_enabled:"Som de troféu (som do Steam)",trophy_test_btn:"Testar alerta",trophy_test_sent:"Alerta de teste enviado",trophy_alerts_disabled_msg:"Alertas de troféu estão desativados",ra_toggle_label:"RetroAchievements",ra_user_label:"Usuário do RetroAchievements",ra_key_label:"Chave API Web do RetroAchievements",ra_saved_msg:"Credenciais do RetroAchievements salvas",ra_err_msg:"Verifique usuário e chave API"});
 Object.assign(I18N["zh-cn"], {trophy_alerts_title:"模拟器与非 Steam 游戏的奖杯",trophy_toast_enabled:"游戏内奖杯弹窗提醒",trophy_sound_enabled:"奖杯解锁提示音（Steam 原声）",trophy_test_btn:"测试奖杯提醒",trophy_test_sent:"已发送测试奖杯提醒",trophy_alerts_disabled_msg:"游戏内奖杯提醒已关闭",ra_toggle_label:"RetroAchievements",ra_user_label:"RetroAchievements 用户名",ra_key_label:"RetroAchievements Web API 密钥",ra_saved_msg:"RetroAchievements 凭据已保存",ra_err_msg:"请检查用户名和 API 密钥"});
 Object.assign(I18N["en"], {"scene_auto": "{0}: by time of day", "scene_import": "Import background pack (ZIP)", "scene_import_ok": "Background pack installed.", "scene_not_found": "Put continue-scene-….zip for this game in Downloads first.", "scene_damaged": "This background pack is damaged or not supported.", "scene_no_space": "Not enough free space for this background pack.", "scene_copying": "Still copying. The background will appear when it finishes.", "scene_remove": "Remove pack: {0}", "scene_remove_confirm": "Press again to remove: {0}", "scene_busy": "This pack is in use. Change the background and try again.", "scene_change": "Change background"});
+Object.assign(I18N["en"], {"scene_limit": "Up to 8 background packs per game. Remove a pack before adding another."});
 Object.assign(I18N["ru"], {"scene_auto": "{0}: по времени суток", "scene_import": "Импортировать набор фонов (ZIP)", "scene_import_ok": "Набор фонов установлен.", "scene_not_found": "Сначала положи continue-scene-….zip для этой игры в «Загрузки».", "scene_damaged": "Набор фонов повреждён или не поддерживается.", "scene_no_space": "Не хватает свободного места для набора фонов.", "scene_copying": "Копирование ещё идёт. Фон появится, когда оно закончится.", "scene_remove": "Удалить набор: {0}", "scene_remove_confirm": "Нажми ещё раз, чтобы удалить: {0}", "scene_busy": "Набор сейчас используется. Смени фон и повтори.", "scene_change": "Сменить фон"});
+Object.assign(I18N["ru"], {"scene_limit": "Для игры можно установить до 8 наборов фонов. Удали один, чтобы добавить другой."});
 Object.assign(I18N["uk"], {"scene_auto": "{0}: за часом доби", "scene_import": "Імпортувати набір фонів (ZIP)", "scene_import_ok": "Набір фонів установлено.", "scene_not_found": "Спершу поклади continue-scene-….zip для цієї гри в «Завантаження».", "scene_damaged": "Набір фонів пошкоджений або не підтримується.", "scene_no_space": "Не вистачає вільного місця для набору фонів.", "scene_copying": "Копіювання ще триває. Тло з’явиться, коли воно завершиться.", "scene_remove": "Видалити набір: {0}", "scene_remove_confirm": "Натисни ще раз, щоб видалити: {0}", "scene_busy": "Набір зараз використовується. Зміни тло й повтори.", "scene_change": "Змінити тло"});
+Object.assign(I18N["uk"], {"scene_limit": "Для гри можна встановити до 8 наборів тла. Видали один, щоб додати інший."});
 Object.assign(I18N["de"], {"scene_auto": "{0}: nach Tageszeit", "scene_import": "Hintergrundpaket importieren (ZIP)", "scene_import_ok": "Hintergrundpaket installiert.", "scene_not_found": "Lege zuerst continue-scene-….zip für dieses Spiel in „Downloads“ ab.", "scene_damaged": "Dieses Hintergrundpaket ist beschädigt oder wird nicht unterstützt.", "scene_no_space": "Nicht genug freier Speicher für dieses Hintergrundpaket.", "scene_copying": "Der Kopiervorgang läuft noch. Der Hintergrund erscheint danach.", "scene_remove": "Paket entfernen: {0}", "scene_remove_confirm": "Zum Entfernen erneut drücken: {0}", "scene_busy": "Das Paket wird gerade verwendet. Wechsle den Hintergrund und versuche es erneut.", "scene_change": "Hintergrund wechseln"});
+Object.assign(I18N["de"], {"scene_limit": "Bis zu 8 Hintergrundpakete pro Spiel. Entferne ein Paket, bevor du ein weiteres hinzufügst."});
 Object.assign(I18N["es"], {"scene_auto": "{0}: según la hora del día", "scene_import": "Importar paquete de fondos (ZIP)", "scene_import_ok": "Paquete de fondos instalado.", "scene_not_found": "Primero pon continue-scene-….zip de este juego en Descargas.", "scene_damaged": "Este paquete de fondos está dañado o no es compatible.", "scene_no_space": "No hay espacio libre suficiente para este paquete de fondos.", "scene_copying": "La copia sigue en curso. El fondo aparecerá al terminar.", "scene_remove": "Eliminar paquete: {0}", "scene_remove_confirm": "Pulsa otra vez para eliminar: {0}", "scene_busy": "El paquete está en uso. Cambia el fondo e inténtalo de nuevo.", "scene_change": "Cambiar fondo"});
+Object.assign(I18N["es"], {"scene_limit": "Hasta 8 paquetes de fondos por juego. Elimina uno antes de añadir otro."});
 Object.assign(I18N["pt-br"], {"scene_auto": "{0}: conforme a hora do dia", "scene_import": "Importar pacote de fundos (ZIP)", "scene_import_ok": "Pacote de fundos instalado.", "scene_not_found": "Primeiro coloque continue-scene-….zip deste jogo em Downloads.", "scene_damaged": "Este pacote de fundos está danificado ou não é compatível.", "scene_no_space": "Não há espaço livre suficiente para este pacote de fundos.", "scene_copying": "A cópia ainda está em andamento. O fundo aparecerá ao terminar.", "scene_remove": "Remover pacote: {0}", "scene_remove_confirm": "Pressione de novo para remover: {0}", "scene_busy": "O pacote está em uso. Troque o fundo e tente de novo.", "scene_change": "Trocar fundo"});
+Object.assign(I18N["pt-br"], {"scene_limit": "Até 8 pacotes de fundos por jogo. Remova um antes de adicionar outro."});
 Object.assign(I18N["zh-cn"], {"scene_auto": "{0}：随时间变化", "scene_import": "导入背景包（ZIP）", "scene_import_ok": "背景包已安装。", "scene_not_found": "请先将此游戏的 continue-scene-….zip 放入“下载”文件夹。", "scene_damaged": "此背景包已损坏或不受支持。", "scene_no_space": "可用空间不足，无法安装此背景包。", "scene_copying": "仍在复制，完成后会显示背景。", "scene_remove": "移除背景包：{0}", "scene_remove_confirm": "再按一次以移除：{0}", "scene_busy": "背景包正在使用，请更换背景后重试。", "scene_change": "更换背景"});
+Object.assign(I18N["zh-cn"], {"scene_limit": "每个游戏最多安装 8 个背景包。请先移除一个背景包再添加。"});
 Object.assign(I18N["en"], {non_steam_link_title:"Non-Steam game or emulator",non_steam_emu_label:"Emulator",non_steam_emu_auto:"Automatic",non_steam_emu_custom:"Custom Emulator",non_steam_custom_dirs_label:"Custom save folder (absolute path)",non_steam_custom_add_btn:"Add save folder",non_steam_custom_clear_btn:"Clear custom folders",non_steam_custom_dirs_empty:"No custom save folders configured",non_steam_custom_dirs_err:"Folder must exist and be an absolute path",non_steam_custom_dirs_limit:"Folder limit reached (max 16)",non_steam_custom_added_msg:"Save folder added",non_steam_custom_cleared_msg:"Custom save folders cleared",non_steam_tid_label:"TitleID / Serial (optional)",non_steam_ra_label:"RetroAchievements Game ID (optional)",non_steam_save_btn:"Save link",non_steam_clear_btn:"Clear link",non_steam_saved_msg:"Game link updated",non_steam_err_msg:"Check TitleID or Game ID",community_import_btn:"Add a game description (JSON)",community_import_ok:"The game description is added.",community_import_none:"Place <appid>.json in Downloads first."});
 Object.assign(I18N["ru"], {non_steam_link_title:"Игра не из Steam или эмулятор",non_steam_emu_label:"Эмулятор",non_steam_emu_auto:"Автоматически",non_steam_emu_custom:"Свой эмулятор",non_steam_custom_dirs_label:"Папка сохранений (абсолютный путь)",non_steam_custom_add_btn:"Добавить папку сохранений",non_steam_custom_clear_btn:"Очистить папки",non_steam_custom_dirs_empty:"Папки своего эмулятора не заданы",non_steam_custom_dirs_err:"Укажи абсолютный путь к существующей папке",non_steam_custom_dirs_limit:"Достигнут лимит папок (макс. 16)",non_steam_custom_added_msg:"Папка сохранений добавлена",non_steam_custom_cleared_msg:"Папки своего эмулятора очищены",non_steam_tid_label:"TitleID / код игры (необязательно)",non_steam_ra_label:"RetroAchievements Game ID (необязательно)",non_steam_save_btn:"Сохранить связь",non_steam_clear_btn:"Сбросить связь",non_steam_saved_msg:"Связь игры обновлена",non_steam_err_msg:"Проверь TitleID или Game ID",community_import_btn:"Добавить описание игры (JSON)",community_import_ok:"Описание игры добавлено.",community_import_none:"Сначала положи <appid>.json в «Загрузки»."});
 Object.assign(I18N["uk"], {non_steam_link_title:"Гра не зі Steam або емулятор",non_steam_emu_label:"Емулятор",non_steam_emu_auto:"Автоматично",non_steam_emu_custom:"Власний емулятор",non_steam_custom_dirs_label:"Тека збережень (абсолютний шлях)",non_steam_custom_add_btn:"Додати теку збережень",non_steam_custom_clear_btn:"Очистити теки",non_steam_custom_dirs_empty:"Теки власного емулятора не задані",non_steam_custom_dirs_err:"Вкажи абсолютний шлях до наявної теки",non_steam_custom_dirs_limit:"Досягнуто ліміту тек (макс. 16)",non_steam_custom_added_msg:"Теку збережень додано",non_steam_custom_cleared_msg:"Теки власного емулятора очищено",non_steam_tid_label:"TitleID / код гри (необов'язково)",non_steam_ra_label:"RetroAchievements Game ID (необов'язково)",non_steam_save_btn:"Зберегти зв'язок",non_steam_clear_btn:"Скинути зв'язок",non_steam_saved_msg:"Зв'язок гри оновлено",non_steam_err_msg:"Перевір TitleID або Game ID",community_import_btn:"Додати опис гри (JSON)",community_import_ok:"Опис гри додано.",community_import_none:"Спочатку поклади <appid>.json у «Завантаження»."});
@@ -2205,11 +2212,12 @@ function usePlaybackGate(videoRef, enabled) {
   // no video while a game runs, the Steam window is hidden or the screen is off: it would only cost battery
   useEffect(() => {
     if (!enabled) return;
+    const motion = videoRef.current?.ownerDocument?.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)");
     const tick = () => {
       const v = videoRef.current;
       if (!v) return;
       const doc = v.ownerDocument;
-      const busy = gameRunning() || doc?.visibilityState === "hidden";
+      const busy = motion?.matches || gameRunning() || doc?.visibilityState === "hidden";
       if (busy && !v.paused) v.pause();
       else if (!busy && v.paused) v.play().catch(() => {});
     };
@@ -2217,9 +2225,24 @@ function usePlaybackGate(videoRef, enabled) {
     const v = videoRef.current;
     v?.addEventListener("play", tick);
     v?.addEventListener("loadeddata", tick);
+    motion?.addEventListener("change", tick);
     const stop = watchUIActivity(tick);
-    return () => { stop(); v?.removeEventListener("play", tick); v?.removeEventListener("loadeddata", tick); };
+    return () => { stop(); motion?.removeEventListener("change", tick); v?.removeEventListener("play", tick); v?.removeEventListener("loadeddata", tick); };
   });
+}
+
+function useReducedMotion(videoRef) {
+  const read = () => !!uiDocument()?.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const [reduced, setReduced] = useState(read);
+  useEffect(() => {
+    const motion = uiDocument()?.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (!motion) return;
+    const changed = () => { if (motion.matches) videoRef.current?.pause(); setReduced(motion.matches); };
+    changed();
+    motion.addEventListener("change", changed);
+    return () => motion.removeEventListener("change", changed);
+  }, []);
+  return reduced;
 }
 
 // BEGIN SCENE PACKS
@@ -2255,6 +2278,7 @@ function sceneFile(scene, wide) {
 // Which video to play: what the player chose for this game comes before the general switch.
 function pickVideo(media, mode, liveBg, ac, standalone = false, wide = undefined) {
   const m = media || {};
+  if (uiDocument()?.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return null;
   if (standalone && (liveBg === "off" || (liveBg === "ac" && !ac))) return null;
   if (mode === "image" || mode === "steam") return null;
   const scene = pickScene(m, mode);
@@ -3227,7 +3251,11 @@ function GameHubPanel({ appid }) {
   usePlayBarHltb(rootRef, card && !sfwHidden ? pbItems : []);
 
   const mode = card?.bg_mode || "auto";
-  const videoRel = card && !sfwHidden ? pickVideo(card.media, mode, livePolicy(settings, power), power.ac, !!card.standalone) : null;
+  const reducedMotion = useReducedMotion(videoRef);
+  const selectedVideo = card && !sfwHidden && !reducedMotion ? pickVideo(card.media, mode, livePolicy(settings, power), power.ac, !!card.standalone) : null;
+  const [failedVideo, setFailedVideo] = useState(null);
+  useEffect(() => { setFailedVideo(null); }, [selectedVideo]);
+  const videoRel = selectedVideo && failedVideo !== selectedVideo ? selectedVideo : null;
   const scene = pickScene(card?.media, mode);
   const [, setSceneAt] = useState(null);
   useEffect(() => {  // the pack changes with the local clock while the page stays open
@@ -3329,6 +3357,7 @@ function GameHubPanel({ appid }) {
     logoIsDark(im.src).then(look => { if (look) setLogoTone(old => old.src === logo && old.look === look ? old : { src: logo, look }); }).catch(() => {});
   };
   const bg = videoRel ? h("video", { key: videoRel, ref: videoRef, className: "gh-bg", src: DATA + videoRel, style: scene ? { objectPosition: `center ${scene.focus_y}%` } : undefined, autoPlay: true, muted: true, loop: true, playsInline: true,
+      onError: () => setFailedVideo(videoRel),
       onLoadedMetadata: e => limitVideoWindow(e.currentTarget, card.media, videoRel, !!card.standalone),
       onTimeUpdate: e => limitVideoWindow(e.currentTarget, card.media, videoRel, !!card.standalone) })
     : (mode !== "steam" && card.media?.wall && !(ownHero && mode === "auto") ? h("img", { className: "gh-bg", src: DATA + card.media.wall }) : null);
@@ -3845,6 +3874,8 @@ async function homeLiveInfo(appid, name, alive = () => true) {
 
 function patchHomeLive() {
   let doc = null, alive = true, cur = null, vwrap = null, panel = null, settings = {}, power = { ac: false }, busyTick = 0;
+  let motion = null, motionDoc = null;
+  const motionChanged = () => { if (motion?.matches) vwrap?.querySelector("video")?.pause(); cur = null; };
   let audio = null, audioFor = null, musicTimer = null, musicFiles = null, unContext = null, configGeneration = 0, musicGeneration = 0;
   const HERO = /(?:\/(?:assets|clientassets\/libraryhero)\/(\d+)\/(?:[0-9a-f]+\/)?library_hero|\/hero4k\/(\d+)\.|\/media\/(\d+)_hero\.)/;
   const heroId = im => {
@@ -4001,11 +4032,17 @@ function patchHomeLive() {
       const d2 = window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow?.document;
       if (!d2?.body) { remove(); stopMusic(true); return; }
       if (d2 !== doc) { remove(); stopMusic(true); doc = d2; }
+      if (motionDoc !== doc) {
+        motion?.removeEventListener("change", motionChanged);
+        motionDoc = doc;
+        motion = doc.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)");
+        motion?.addEventListener("change", motionChanged);
+      }
       // Power must refresh even when Balanced has disabled both Home features.
       if (++busyTick % 40 === 0) refreshCfg();
       const busy = typeof pcBusy === "function" ? pcBusy(doc) : uiBusy(doc);
       if (busy) { vwrap?.querySelector("video")?.pause(); stopMusic(true); return; }
-      const live = settings.home_live !== false && livePolicy(settings, power, true) !== "off";
+      const live = !motion?.matches && settings.home_live !== false && livePolicy(settings, power, true) !== "off";
       const music = settings.home_music !== false && (!settings.standalone || settings.theme_music_consent) && continueMusicAllowed(settings);
       if (!live && !music) { if (vwrap) remove(); stopMusic(true); return; }
       const path = window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.m_history?.location?.pathname || "";
@@ -4023,7 +4060,7 @@ function patchHomeLive() {
       if (vwrap) {
         const v = vwrap.querySelector("video");
         if (v.getAttribute("src")) {
-          if (busy && !v.paused) v.pause(); else if (!busy && v.paused) v.play().catch(() => {});
+          if ((busy || motion?.matches) && !v.paused) v.pause(); else if (!busy && !motion?.matches && v.paused) v.play().catch(() => {});
           if (!v.paused) notePos(v.getAttribute("src"), v.currentTime);
         }
       }
@@ -4050,7 +4087,7 @@ function patchHomeLive() {
     return true;
   };
   const t = setInterval(() => { if (start()) clearInterval(t); }, 1000);
-  return () => { alive = false; settingsListeners.delete(deckSettingsChanged); clearInterval(t); stopTick(); unContext?.(); remove(); stopMusic(true); };
+  return () => { alive = false; motion?.removeEventListener("change", motionChanged); settingsListeners.delete(deckSettingsChanged); clearInterval(t); stopTick(); unContext?.(); remove(); stopMusic(true); };
 }
 let unpatchHomeLive = null;
 function applyHomeLiveSetting(on) {
@@ -4133,7 +4170,7 @@ function ScenePacks({ appid, media, Button }) {
     try { r = await call("import_scene_pack", appid); } catch { return done(t("scene_copying")); }   // a big pack outlives the bridge timeout
     if (!r?.ok) {
       if (playing) await setGameBackground(appid, current);
-      return done(t({ not_found: "scene_not_found", no_space: "scene_no_space", busy: "scene_busy" }[r?.error] || "scene_damaged"), true);
+      return done(t({ not_found: "scene_not_found", no_space: "scene_no_space", busy: "scene_busy", limit: "scene_limit" }[r?.error] || "scene_damaged"), true);
     }
     await setGameBackground(appid, r.mode);
     reload(); done(t("scene_import_ok"));

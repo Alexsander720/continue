@@ -283,6 +283,8 @@ def _import_zip(data_dir, archive, appid):
         if total > MAX_TOTAL or shutil.disk_usage(root).free < total + FREE_RESERVE:
             raise ValueError("no_space")
         target, stage = root / pack["id"], root / f".import-{uuid.uuid4().hex}"
+        if not os.path.lexists(target) and sum(1 for p in root.iterdir() if re.fullmatch(_ID, p.name)) >= MAX_PACKS:
+            raise ValueError("limit")
         previous = root / f".previous-pack-{pack['id']}"
         stage.mkdir()
         try:

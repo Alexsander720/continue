@@ -3,6 +3,135 @@ import subprocess
 from pathlib import Path
 import pytest
 
+from test_desktop_page import mount
+
+
+@pytest.fixture
+def art_browser():
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as engine:
+        instance = engine.chromium.launch(headless=True)
+        yield instance
+        instance.close()
+
+
+@pytest.mark.parametrize('scenario', ['reset', 'unmount', 'reset_error', 'apply_write', 'reset_write'])
+def test_artwork_operations_cancel_stale_downloads_and_serialize_writes(art_browser, monkeypatch, scenario):
+    import test_desktop_page
+
+    original = test_desktop_page.bundle
+
+    def bundle():
+        source, version = original()
+        extra = r"""
+DFL.ModalRoot = p => h('div', null, p.children);
+window.__art = {open: () => window.__PW_MOUNT__('bp', ArtPicker, {
+  appid: 2124490, name: 'Fixture', closeModal: () => { window.__closed++; window.__PW_UNMOUNT__(); }
+})};
+"""
+        return source.rsplit('})();', 1)[0] + extra + '})();', version
+
+    monkeypatch.setattr(test_desktop_page, 'bundle', bundle)
+    page = mount(art_browser, desktop=False, gamepad=True)
+    try:
+        page.evaluate(r"""() => {
+          window.__writes = []; window.__closed = 0;
+          const bridge = window.__ghBridge;
+          window.__ghBridge = raw => {
+            const r = JSON.parse(raw), reply = value => window.__ghPC.reply(r.id, true, value, r.generation);
+            if (r.method === 'sgdb_list') return Promise.resolve().then(() => reply({items:[{id:7,thumb:'fixture.png'}]}));
+            if (r.method === 'sgdb_image') { window.__image = () => reply({b64:'fixture',fmt:'png'}); return; }
+            return bridge(raw);
+          };
+          window.SteamClient.Apps = {
+            SetCustomArtworkForApp: () => { window.__writes.push('set'); return new Promise(r => window.__finishWrite = r); },
+            ClearCustomArtworkForApp: () => {
+              window.__writes.push('clear');
+              if (window.__failReset) return Promise.reject(Error('EACCES'));
+              if (window.__deferReset) return new Promise(r => window.__finishWrite = r);
+              return Promise.resolve();
+            }
+          };
+          window.__art.open();
+        }""")
+        tile = page.locator('.gh-art-it')
+        reset = page.locator('.gh-art-reset').last
+        tile.wait_for()
+        if scenario == 'reset_write':
+            page.evaluate('window.__deferReset = true')
+            reset.click()
+        else:
+            tile.click()
+            page.wait_for_function('!!window.__image')
+            if scenario in ('reset', 'reset_error'):
+                page.evaluate('window.__failReset = ' + ('true' if scenario == 'reset_error' else 'false'))
+                reset.click()
+            elif scenario == 'unmount':
+                page.evaluate('window.__PW_UNMOUNT__()')
+            else:
+                page.evaluate('window.__image()')
+                page.wait_for_function('!!window.__finishWrite')
+
+        if scenario.endswith('_write'):
+            # Force raw events even when aria-disabled: handlers must serialize writes as well.
+            reset.dispatch_event('click')
+            tile.dispatch_event('click')
+            assert page.evaluate('window.__writes') == (['set'] if scenario == 'apply_write' else ['clear'])
+            page.evaluate('window.__finishWrite()')
+            page.wait_for_function('window.__closed === 1')
+        else:
+            if scenario == 'reset_error':
+                alert = page.get_by_role('alert')
+                alert.wait_for(state='visible')
+                assert page.evaluate("window.__dt.text('pc_art_failed')") in alert.inner_text()
+                assert 'EACCES' not in alert.inner_text()
+            page.evaluate('window.__image()')
+            page.wait_for_timeout(80)
+            assert page.evaluate('window.__writes') == ([] if scenario == 'unmount' else ['clear'])
+            assert page.evaluate('window.__closed') == (1 if scenario == 'reset' else 0)
+        assert page._desktop_errors == []
+    finally:
+        page.close()
+
+
+def test_deck_and_pc_playback_gates_observe_target_motion_and_cleanup():
+    script = r"""
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const deck=fs.readFileSync('plugin/dist/index.js','utf8'),pc=fs.readFileSync('pc/bp_suffix.js','utf8');
+for(const code of [deck.slice(deck.indexOf('function usePlaybackGate('),deck.indexOf('function useReducedMotion(')),
+                  'let usePlaybackGate;'+pc.slice(pc.indexOf('usePlaybackGate = function'),pc.indexOf('// Reuse the production settings'))]) {
+  const changes=new Set(), events=new Map();let cleanup, intervals=0;
+  const motion={matches:true,addEventListener:(n,f)=>{assert.equal(n,'change');changes.add(f);},
+    removeEventListener:(n,f)=>changes.delete(f)};
+  const video={paused:false,ownerDocument:{defaultView:{matchMedia:q=>{assert.equal(q,'(prefers-reduced-motion: reduce)');return motion;}}},
+    pause(){this.paused=true;},play(){this.paused=false;return Promise.resolve();},
+    addEventListener:(n,f)=>events.set(n,f),removeEventListener:n=>events.delete(n)};
+  const c=vm.createContext({useEffect:fn=>cleanup=fn(),gameRunning:()=>false,pcBusy:()=>false,
+    watchUIActivity:fn=>{fn();return ()=>{};},setInterval:()=>++intervals,clearInterval:()=>--intervals,video});
+  vm.runInContext(code+';usePlaybackGate({current:video},true);',c);
+  assert.equal(video.paused,true);assert.equal(changes.size,1);
+  motion.matches=false;for(const f of changes)f();assert.equal(video.paused,false);
+  motion.matches=true;for(const f of changes)f();assert.equal(video.paused,true);
+  video.paused=false;events.get('play')();assert.equal(video.paused,true);
+  cleanup();assert.equal(changes.size,0);assert.equal(events.size,0);assert.equal(intervals,0);
+}
+{
+  const changes=new Set();let cleanup,state,pauses=0;
+  const motion={matches:false,addEventListener:(n,f)=>changes.add(f),removeEventListener:(n,f)=>changes.delete(f)};
+  const c=vm.createContext({useState:init=>[state=init(),v=>state=v],useEffect:fn=>cleanup=fn(),
+    uiDocument:()=>({defaultView:{matchMedia:()=>motion}}),ref:{current:{pause:()=>pauses++}}});
+  vm.runInContext(deck.slice(deck.indexOf('function useReducedMotion('),deck.indexOf('// BEGIN SCENE PACKS'))+
+    ';useReducedMotion(ref);',c);
+  assert.equal(state,false);assert.equal(changes.size,1);
+  motion.matches=true;for(const f of changes)f();assert.equal(state,true);assert.equal(pauses,1);
+  cleanup();assert.equal(changes.size,0);
+}
+"""
+    result = subprocess.run(['node', '-e', script], cwd=Path(__file__).resolve().parents[2],
+                            capture_output=True, text=True, encoding='utf-8', timeout=15)
+    assert result.returncode == 0, result.stdout + result.stderr
+
 
 def test_saved_fields_feedback_preserves_serial_latest_changes():
     source = r"""

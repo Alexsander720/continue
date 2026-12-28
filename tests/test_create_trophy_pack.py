@@ -2,17 +2,36 @@
 from __future__ import annotations
 
 import json
+import importlib.util
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / "tools" / "create_trophy_pack.py"
 PY_MODS = ROOT / "plugin" / "py_modules"
 if str(PY_MODS) not in sys.path:
     sys.path.insert(0, str(PY_MODS))
+
+
+@pytest.mark.parametrize('flag', ['unlocked', 'hidden'])
+@pytest.mark.parametrize('value', ['false', 'true', 0, 1, None, [], {}])
+def test_validator_rejects_non_boolean_flags(tmp_path, flag, value):
+    spec = importlib.util.spec_from_file_location('tested_create_trophy_pack', CLI)
+    cli = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cli)
+    pack = tmp_path / 'pack.json'
+    pack.write_text(json.dumps({'items': [{'id': 1, 'name': 'First', flag: value}]}), encoding='utf-8')
+    ok, errors = cli.validate_pack_file(pack)
+    assert not ok
+    assert any(flag in error and 'boolean' in error for error in errors)
+    for valid in (True, False):
+        pack.write_text(json.dumps({'items': [{'id': 1, 'name': 'First', flag: valid}]}), encoding='utf-8')
+        assert cli.validate_pack_file(pack) == (True, [])
 
 
 class CreateTrophyPackCliTests(unittest.TestCase):

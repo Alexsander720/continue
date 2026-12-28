@@ -259,11 +259,18 @@ function ArtPicker({ appid, name, closeModal }) {
   const [tab, setTab] = useState(0);
   const [st, setSt] = useState({ items: null, error: null });
   const [busy, setBusy] = useState(null);
+  const operation = useRef(0);
+  const mounted = useRef(true);
+  const writing = useRef(false);
   const artRef = useRef(null);
   const obsRef = useRef(null);
   const [columns, setColumns] = useState(1);
   const [kind, , asset, tw, th, maxColumns] = ART_TABS[tab];
   const per = Math.min(columns, maxColumns);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; ++operation.current; };
+  }, []);
   useEffect(() => () => { obsRef.current?.observer?.disconnect(); obsRef.current = null; }, []);
   useEffect(() => {
     const grid = artRef.current?.querySelector('.gh-art-grid');
@@ -293,18 +300,29 @@ function ArtPicker({ appid, name, closeModal }) {
     catch (error) { log('artwork key', error); setSt(s => ({...s, error: 'sgdb_key_rejected'})); }
   };
   const apply = async it => {
-    if (busy || sfwBlocked() || st.error === "sfw_hidden") return;
+    if (!mounted.current || busy || writing.current || sfwBlocked() || st.error === "sfw_hidden") return;
+    const token = ++operation.current;
+    const current = () => mounted.current && token === operation.current;
     setBusy(it.id);
     try {
       const r = await call("sgdb_image", it.id);
+      if (!current()) return;
       if (sfwBlocked()) { setBusy(null); return; }
+      writing.current = true;
       await SteamClient.Apps.SetCustomArtworkForApp(appid, r.b64, r.fmt, asset);
-      closeModal?.();
-    } catch (e) { setBusy(null); setSt(s => ({ ...s, failed: t("pc_art_failed") + fmtCustomizationErr(e.message || e) })); }
+      if (current()) closeModal?.();
+    } catch (e) { if (current()) { setBusy(null); setSt(s => ({ ...s, failed: t("pc_art_failed") + fmtCustomizationErr(e.message || e) })); } }
+    finally { if (current()) writing.current = false; }
   };
   const reset = async () => {
-    if (sfwBlocked() || st.error === "sfw_hidden") return;
-    try { await SteamClient.Apps.ClearCustomArtworkForApp(appid, asset); closeModal?.(); } catch (e) { log("artwork reset", e); }
+    if (!mounted.current || writing.current || sfwBlocked() || st.error === "sfw_hidden") return;
+    const token = ++operation.current;
+    const current = () => mounted.current && token === operation.current;
+    writing.current = true;
+    setBusy('reset');
+    try { await SteamClient.Apps.ClearCustomArtworkForApp(appid, asset); if (current()) closeModal?.(); }
+    catch (e) { if (current()) { log("artwork reset", e); setSt(s => ({ ...s, failed: t("pc_art_failed") + fmtCustomizationErr(e.message || e) })); } }
+    finally { if (current()) { writing.current = false; setBusy(null); } }
   };
   const F = DFL.Focusable;
   const tabBtn = (t, i) => h(F, { key: t[0], className: "gh-art-tab" + (i === tab ? " on" : ""), onActivate: () => setTab(i), onClick: () => setTab(i) }, I18N[LANGUAGE][t[1]]);
@@ -349,13 +367,13 @@ function ArtPicker({ appid, name, closeModal }) {
       st.setup_required ? h('div', { className: 'gh-art-help' }, t('pc_key_help')) : null,
       h(F, { className: "gh-art-tabs", "flow-children": "row" },
         ...ART_TABS.map(tabBtn),
-        h(F, { key: "reset", className: "gh-art-reset", style: { marginLeft: "auto" }, onActivate: reset, onClick: reset }, t('pc_reset_art'))),
+        h(F, { key: "reset", className: "gh-art-reset", style: { marginLeft: "auto" }, 'aria-disabled': writing.current, onActivate: reset, onClick: reset }, t('pc_reset_art'))),
       h(F, { className: "gh-art-grid", "flow-children": "column" },
         st.items === null ? h("div", { className: "gh-art-msg" }, t('pc_art_loading')) : null,
         problem && quiet ? h("div", { className: "gh-art-msg", role: 'alert' }, problem) : null,
         ...rows.map((row, ri) => h(F, { key: ri, className: "gh-art-row", "flow-children": "row" },
           ...row.map(it => h(F, { key: it.id, className: "gh-art-it " + kind + (busy === it.id ? " busy" : ""),
-            role: 'button', tabIndex: 0, 'aria-label': t(ART_TABS[tab][1]) + ' · ' + (it.author?.name || it.author?.username || (typeof it.author === 'string' ? it.author : it.id)) + ' · ' + it.id, 'aria-busy': busy === it.id,
+            role: 'button', tabIndex: 0, 'aria-label': t(ART_TABS[tab][1]) + ' · ' + (it.author?.name || it.author?.username || (typeof it.author === 'string' ? it.author : it.id)) + ' · ' + it.id, 'aria-busy': busy === it.id, 'aria-disabled': !!busy || writing.current,
             style: { width: tw + "px", height: th + "px" }, onActivate: () => apply(it), onClick: () => apply(it) },
             h("img", { src: DATA + it.thumb, alt: "", loading: "lazy" }))))))));
 }

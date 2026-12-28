@@ -154,6 +154,9 @@ def validate_pack_file(path: Path) -> tuple[bool, list[str]]:
                 seen_ids.add(tid)
         if not entry.get("name"):
             errors.append(f"Item {raw_id if raw_id is not None else idx} missing 'name'")
+        for flag in ("unlocked", "hidden"):
+            if flag in entry and type(entry[flag]) is not bool:
+                errors.append(f"Item #{idx} '{flag}' must be a boolean")
         grade_raw = entry.get("grade")
         if grade_raw is not None:
             if not isinstance(grade_raw, str) or grade_raw.strip().lower() not in lt._GRADE_MAP:

@@ -75,6 +75,24 @@ def _build_bvdf_shortcuts(items: list[dict]) -> bytes:
     return bytes(out)
 
 
+@pytest.mark.parametrize('name', ['A' * 121, ' Test ', '\t Test\n ', '日本語 "Title"'])
+@pytest.mark.parametrize('explicit_id', [None, 3123456789])
+def test_shortcut_crc_uses_raw_name_while_display_is_clean(name, explicit_id):
+    import zlib
+    import non_steam_resolver as resolver
+
+    exe = '"/fixture/Games/Test Game/game.exe"'
+    item = {'AppName': name, 'Exe': exe}
+    if explicit_id is not None:
+        item['appid'] = explicit_id
+    [parsed] = resolver.parse_shortcuts_vdf(_build_bvdf_shortcuts([item]))
+    expected = (zlib.crc32((exe + name).encode('utf-8')) | 0x80000000) & 0xFFFFFFFF
+    assert parsed['appid'] == (explicit_id if explicit_id is not None else expected)
+    assert parsed['computed_appid'] == expected
+    assert parsed['appname'] == resolver.clean_display_name(name)
+    assert len(parsed['appname']) <= 120
+
+
 def _build_param_sfo(fields: dict[str, str | int]) -> bytes:
     """Construct a valid Sony PARAM.SFO binary buffer."""
     items = sorted(fields.items())

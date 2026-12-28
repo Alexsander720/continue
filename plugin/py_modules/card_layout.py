@@ -134,7 +134,7 @@ def _load(path):
         raise ValueError("Layout file too large")
     try:
         raw = json.loads(data)
-    except (ValueError, UnicodeError):
+    except (ValueError, UnicodeError, RecursionError):
         raise ValueError("Invalid layout file") from None
     if not isinstance(raw, dict):
         raise ValueError("Invalid layout file")

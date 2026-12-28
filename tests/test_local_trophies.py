@@ -65,6 +65,43 @@ def test_trophy_directory_enumeration_stops_before_sorting(tmp_path, monkeypatch
         assert len(consumed) == lt._MAX_DIR_SCAN
 
 
+def test_pack_flags_require_true_and_unlock_log_still_works(tmp_path):
+    import local_trophies as lt
+
+    folder = tmp_path / 'trophies'
+    folder.mkdir()
+    values = ['false', 'true', 1, 0, None, [], {}, False, True]
+    (folder / '123.json').write_text(json.dumps({'items': [
+        {'id': i, 'name': f'Trophy {i}', 'unlocked': value, 'hidden': value}
+        for i, value in enumerate(values)]}), encoding='utf-8')
+    result = lt.read_local_trophy_pack(tmp_path, 123)
+    assert result['unlocked'] == 1
+    assert [row['id'] for row in result['items'] if row['unlocked']] == ['8']
+    assert [row['id'] for row in result['items'] if row['hidden']] == ['8']
+    (folder / '123.log').write_text('0 1798410600\n', encoding='utf-8')
+    assert lt.read_local_trophy_pack(tmp_path, 123)['unlocked'] == 2
+
+
+def test_pack_iso_timestamps_preserve_offsets_and_latest_order(tmp_path):
+    import local_trophies as lt
+
+    folder = tmp_path / 'trophies'
+    folder.mkdir()
+    (folder / '123.json').write_text(json.dumps({'items': [
+        {'id': 1, 'name': 'Earlier', 'unlocked': True, 'unlock_time': '2026-12-28T00:30:00+02:00'},
+        {'id': 2, 'name': 'Later', 'unlocked': True, 'unlock_time': '2026-12-27T23:00:00Z'}]}), encoding='utf-8')
+    for language in ('en', 'ru', 'uk', 'de', 'es', 'pt-br', 'zh-cn'):
+        result = lt.read_local_trophy_pack(tmp_path, 123, language=language)
+        assert next(row for row in result['items'] if row['id'] == '1')['unlock_time'] == 1798410600
+        assert result['latest_ts'] == 1798412400
+    for value in ('2026-12-27T22:30:00Z', '2026-12-27T22:30:00z', '2026-12-27 22:30:00',
+                  '2026-12-27T17:30:00-05:00', '2026-12-27T22:30:00.999+00:00'):
+        assert lt._parse_ps_timestamp(value) == 1798410600
+    for value in ('2026-02-30T12:00:00Z', '2026-12-28T00:30:00+99:00',
+                  '2026-12-28T00:30:00garbage', '1900-01-01T00:00:00Z', '2200-01-01T00:00:00Z'):
+        assert lt._parse_ps_timestamp(value) == 0
+
+
 def _build_tropusr(entries: list[tuple[int, bool, int]]) -> bytes:
     """Build a valid Sony PS3 TROPUSR.DAT with Record Type 6 unlock entries."""
     header = bytearray(64)

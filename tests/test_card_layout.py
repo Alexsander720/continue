@@ -270,6 +270,25 @@ class CardLayoutTests(unittest.TestCase):
             cl.set_game_layout(self.root, 1, {})
         self.assertEqual(path.read_text(), '{bad')
 
+    def test_deep_json_renders_defaults_but_refuses_all_writes(self):
+        card = {'facts': [{'id': 'level', 'value': '9'}]}
+        expected = cl.apply_card_layout(card, 1, self.root)
+        path = self.root / 'card_layout.json'
+        damaged = b'{"1":' + b'[' * 100000 + b'0' + b']' * 100000 + b'}'
+        self.assertLess(len(damaged), cl.MAX_BYTES)
+        with self.assertRaises(RecursionError):
+            json.loads(damaged)
+        path.write_bytes(damaged)
+        for appid in (1, 2):
+            self.assertEqual(cl.apply_card_layout(card, appid, self.root), expected)
+            with self.assertRaisesRegex(ValueError, '^Invalid layout file$'):
+                cl.get_game_layout(self.root, appid)
+            with self.assertRaisesRegex(ValueError, '^Invalid layout file$'):
+                cl.set_game_layout(self.root, appid, {})
+            with self.assertRaisesRegex(ValueError, '^Invalid layout file$'):
+                cl.reset_game_layout(self.root, appid)
+            self.assertEqual(path.read_bytes(), damaged)
+
     def test_symlink_paths_rejected(self):
         outside = self.root / 'outside.json'
         outside.write_text('{}')

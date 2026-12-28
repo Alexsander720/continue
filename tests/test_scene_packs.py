@@ -59,6 +59,22 @@ def test_import_card_media_and_replacement(tmp_path):
     assert scene_packs.media(tmp_path, APP)[0]["mode"] is None
 
 
+def test_pack_limit_rejects_ninth_but_allows_replacement(tmp_path):
+    for index in range(8):
+        scene_packs.import_zip(tmp_path, pack(tmp_path / 'pack.zip', spec(id=f'a{index}')))
+    root = tmp_path / f'scenes/{APP}'
+    assert len(scene_packs.media(tmp_path, APP)) == 8
+    ninth = pack(tmp_path / 'continue-scene-ninth.zip', spec(id='z-ninth'))
+    with pytest.raises(ValueError, match='^limit$'):
+        scene_packs.import_zip(tmp_path, ninth)
+    assert scene_packs.import_from_downloads(tmp_path, APP, [tmp_path]) == {'ok': False, 'error': 'limit'}
+    assert sorted(p.name for p in root.iterdir()) == [f'a{i}' for i in range(8)]
+    replacement = pack(tmp_path / 'replacement.zip', spec(id='a7', name={'en': 'Replaced'}))
+    assert scene_packs.import_zip(tmp_path, replacement)['ok']
+    installed = scene_packs.media(tmp_path, APP)
+    assert len(installed) == 8 and installed[-1]['name'] == 'Replaced'
+
+
 def test_missing_video_hides_only_its_scene(tmp_path):
     scene_packs.import_zip(tmp_path, pack(tmp_path / "a.zip"))
     os.remove(tmp_path / f"scenes/{APP}/city/night.mp4")

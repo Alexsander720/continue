@@ -480,11 +480,12 @@ def parse_shortcuts_vdf(data: bytes) -> list[dict[str, Any]]:
     for _idx, item in shortcuts_node.items():
         if not isinstance(item, dict):
             continue
-        app_name = clean_display_name(item.get("appname") or "")
+        raw_app_name = item.get("appname") or ""
+        app_name = clean_display_name(raw_app_name)
         exe = str(item.get("exe") or "")
         launch_options = str(item.get("launchoptions") or "")
         raw_appid = item.get("appid")
-        appid = int(raw_appid) & 0xFFFFFFFF if isinstance(raw_appid, int) and raw_appid != 0 else compute_shortcut_appid(exe, app_name)
+        appid = int(raw_appid) & 0xFFFFFFFF if isinstance(raw_appid, int) and raw_appid != 0 else compute_shortcut_appid(exe, raw_app_name)
         tags_raw = item.get("tags")
         tags: list[str] = []
         if isinstance(tags_raw, dict):
@@ -493,7 +494,7 @@ def parse_shortcuts_vdf(data: bytes) -> list[dict[str, Any]]:
                     tags.append(clean_display_name(tv))
         entries.append({
             "appid": appid,
-            "computed_appid": compute_shortcut_appid(exe, app_name),
+            "computed_appid": compute_shortcut_appid(exe, raw_app_name),
             "appname": app_name,
             "exe": exe,
             "launch_options": launch_options,

@@ -137,17 +137,19 @@ function pcBusy(doc) {
 usePlaybackGate = function (videoRef, enabled) {
   useEffect(() => {
     if (!enabled) return;
+    const motion = videoRef.current?.ownerDocument?.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)");
     const tick = () => {
       const video = videoRef.current;
       if (!video) return;
-      if (pcBusy(video.ownerDocument)) { if (!video.paused) video.pause(); }
+      if (motion?.matches || pcBusy(video.ownerDocument)) { if (!video.paused) video.pause(); }
       else if (video.paused) video.play().catch(() => {});
     };
     // React can swap the keyed <video>, and autoplay does not wait for the timer: gate every start at once.
     const video = videoRef.current, events = ['play', 'loadeddata'];
     events.forEach(name => video?.addEventListener(name, tick));
+    motion?.addEventListener("change", tick);
     const timer = setInterval(tick, 1000); tick();
-    return () => { clearInterval(timer); events.forEach(name => video?.removeEventListener(name, tick)); };
+    return () => { clearInterval(timer); motion?.removeEventListener("change", tick); events.forEach(name => video?.removeEventListener(name, tick)); };
   });
 };
 

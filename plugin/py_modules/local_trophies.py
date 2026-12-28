@@ -17,6 +17,7 @@ Security & privacy contract:
 from __future__ import annotations
 
 import base64
+from datetime import datetime, timezone
 import json
 from itertools import islice
 import os
@@ -175,16 +176,15 @@ def _parse_ps_timestamp(raw: Any) -> int:
             return 0
         if s.isdigit():
             return _parse_ps_timestamp(int(s))
-        # ISO-8601 basic parser (YYYY-MM-DDTHH:MM:SSZ or YYYY-MM-DD HH:MM:SS)
-        m = re.match(r"^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})", s)
-        if m:
-            try:
-                import calendar
-                ts = calendar.timegm(tuple(int(x) for x in m.groups()) + (0, 0, 0))
-                if _MIN_UNIX_TS <= ts <= _MAX_UNIX_TS:
-                    return int(ts)
-            except Exception:
-                return 0
+        try:
+            stamp = datetime.fromisoformat(s[:-1] + "+00:00" if s.endswith(("Z", "z")) else s)
+            if stamp.tzinfo is None:
+                stamp = stamp.replace(tzinfo=timezone.utc)
+            ts = stamp.timestamp()
+            if _MIN_UNIX_TS <= ts <= _MAX_UNIX_TS:
+                return int(ts)
+        except (ValueError, OverflowError, OSError):
+            return 0
     return 0
 
 
@@ -764,8 +764,8 @@ def read_local_trophy_pack(
         seen_ids.add(tid)
         desc = _pick_i18n(entry.get("desc") or entry.get("description"), lg, _MAX_DESC_CHARS)
         grade = _GRADE_MAP.get(str(entry.get("grade") or "achievement").strip().lower(), "achievement")
-        hidden = bool(entry.get("hidden"))
-        unlocked = bool(entry.get("unlocked")) or (tid in log_unlocks)
+        hidden = entry.get("hidden") is True
+        unlocked = entry.get("unlocked") is True or (tid in log_unlocks)
         uts = log_unlocks.get(tid) if tid in log_unlocks else _parse_ps_timestamp(entry.get("unlock_time"))
         row: dict[str, Any] = {
             "id": tid,
