@@ -251,7 +251,7 @@ def observe_and_recap(
             if not _PLAYER_KEY.fullmatch(aid):
                 return ""
         cur_place = _clean_place(place)
-        cur_pt = int(playtime_min) if isinstance(playtime_min, int) and not isinstance(playtime_min, bool) and playtime_min > 0 else None
+        cur_pt = int(playtime_min) if isinstance(playtime_min, int) and not isinstance(playtime_min, bool) and playtime_min >= 0 else None
         cur_ach = int(ach_unlocked) if isinstance(ach_unlocked, int) and not isinstance(ach_unlocked, bool) and ach_unlocked >= 0 else None
         raw_obs = _safe_float(observed_at, 0.0)
         cur_obs = raw_obs if raw_obs > 0 else 0.0
@@ -290,6 +290,15 @@ def observe_and_recap(
                 store[aid] = first
                 _save_store(root, store)
                 return ""
+
+            delta_ts = _safe_float(prev.get("delta_ts"), 0.0)
+            if delta_ts > 0 and not 0 <= ts_now - delta_ts <= 30 * 86400:
+                # A clock correction must not retain a future recap that could reappear later.
+                # Keep the progress baseline so the next real session can still be compared.
+                for key in ("delta_playtime_min", "delta_ach", "delta_ts", "prev_place"):
+                    prev.pop(key, None)
+                prev["updated_at"] = ts_now
+                _save_store(root, store)
 
             prev_pt = _safe_pos_int(prev.get("playtime_min"))
             prev_ach = _safe_pos_int(prev.get("ach_unlocked"))
@@ -379,7 +388,7 @@ def observe_and_recap(
 
             # Reuse last recorded delta for up to 30 days on subsequent views of the same session
             delta_ts = _safe_float(prev.get("delta_ts"), 0.0)
-            if delta_ts > 0 and (ts_now - delta_ts) <= 30 * 86400:
+            if delta_ts > 0 and 0 <= (ts_now - delta_ts) <= 30 * 86400:
                 # An older save or another slot is on the card now: where that session led is not where you are.
                 here = not cur_place or (same and cur_place == _clean_place(prev.get("place")))
                 return format_recap(prev, show_place=show_place and here, show_ach=show_ach)

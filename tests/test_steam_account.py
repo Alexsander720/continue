@@ -49,6 +49,30 @@ def bvdf(node):
     return out + b"\x08"
 
 
+def test_stats_without_login_never_wildcard_shared_accounts(tmp_path, monkeypatch):
+    stats = tmp_path / 'appcache/stats'
+    stats.mkdir(parents=True)
+    userdata = tmp_path / 'userdata'
+    for account in (101, 202):
+        (userdata / str(account)).mkdir(parents=True)
+    (stats / 'UserGameStatsSchema_42.bin').write_bytes(bvdf({'42': {'stats': {'1': {'bits': {
+        '0': {'display': {'name': {'english': 'PRIVATE OTHER PLAYER'}}}}}}}}))
+    (stats / 'UserGameStats_202_42.bin').write_bytes(bvdf({'cache': {'1': {
+        'data': 1, 'AchievementTimes': {'0': 1234}}}}))
+    monkeypatch.setattr(steam_account, '_running_account', lambda: 0)
+    monkeypatch.setattr(steam_local_facts, '_steam_userdata_dirs', lambda: [userdata])
+    assert steam_account.signed_in(tmp_path) is None
+    assert list(steam_account.uid_dirs(userdata)) == []
+    facts = steam_local_facts.get_facts(42)
+    assert 'achievements_unlocked' not in facts
+    assert 'PRIVATE OTHER PLAYER' not in json.dumps(facts)
+    # The sole local account is allowed; a stale stats cache for another account is not.
+    (userdata / '101').rmdir()
+    assert steam_local_facts.get_facts(42)['achievements_unlocked'] == 1
+    (userdata / '202').rename(userdata / '101')
+    assert 'achievements_unlocked' not in steam_local_facts.get_facts(42)
+
+
 class Device(unittest.TestCase):
     """One Steam installation that both have used; `sign_in` says who sits in front of it."""
 
@@ -319,6 +343,9 @@ class SaveTests(Device):
 class FilesTests(Device):
     def test_a_save_request_never_contains_the_other_players_save(self):
         import save_request_bundle
+        # Discovery requires the actual installed title to identify Documents/Game.
+        self.write(self.steam / f'steamapps/appmanifest_{GAME}.acf',
+                   f'"AppState" {{ "appid" "{GAME}" "name" "Game" }}'.encode())
         for account in (ANN, BOB):
             self.write(self.steam / f"userdata/{account}/{GAME}/remote/save.dat", str(account).encode())
             self.write(self.prefix / f"{GAME}/pfx/drive_c/users/steamuser/Documents/Game/{FIRST + account}/slot.dat",
@@ -376,10 +403,11 @@ class SlotTests(Device):
     """"Where from → where to" compares only two moments of one playthrough."""
     HOUR = 3600
 
-    def seen(self, place, hours=None, slot="a" * 12, minutes=None, at=0, **more):
+    def seen(self, place, hours=None, slot="a" * 12, minutes=None, at=0, wall_at=None, **more):
         return session_delta.observe_and_recap(
             self.top / "data", GAME, place=place, slot=slot, save_seconds=None if hours is None else hours * self.HOUR,
-            playtime_min=minutes, observed_at=1000.0 + at * self.HOUR, now=1000.0 + at * self.HOUR, **more)
+            playtime_min=minutes, observed_at=1000.0 + at * self.HOUR,
+            now=1000.0 + (at if wall_at is None else wall_at) * self.HOUR, **more)
 
     def test_one_playthrough_in_a_file_per_save(self):
         self.seen("Caves", 5, "a" * 12, 300, run_id="profile_a")
@@ -418,7 +446,7 @@ class SlotTests(Device):
         self.seen("Caves", 5, minutes=300)
         self.assertIn("Caves → Harbour", self.seen("Harbour", 6, minutes=360, at=30))
         self.assertIn("Caves → Harbour", self.seen("Harbour", 6, minutes=360, at=30), "looking again changes nothing")
-        recap = self.seen("Caves", 5, minutes=360, at=0)   # Steam Cloud brought the old file
+        recap = self.seen("Caves", 5, minutes=360, at=0, wall_at=31)   # Old save, advancing wall clock.
         self.assertIn("+", recap)
         self.assertNotIn("→", recap)
 

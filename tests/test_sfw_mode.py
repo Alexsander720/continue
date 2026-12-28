@@ -85,6 +85,53 @@ def test_card_video_music_suppression(backend, enabled, manual):
         assert files['42'] == 'theme.mp3'
 
 
+@pytest.mark.parametrize('toggle_during', ['save', 'trophies', 'session'])
+@pytest.mark.parametrize('classification', ['unknown', 'adult', 'safe'])
+def test_mid_read_sfw_toggle_rechecks_fail_closed_policy(backend, monkeypatch, toggle_during, classification):
+    _, plugin, path = backend
+    import local_trophies
+    import session_delta
+    import steam_local_facts
+    monkeypatch.setattr(steam_local_facts, 'get_facts', lambda *a, **k: {})
+    plugin._write_settings({'sfw_mode': False, 'universal_steam_facts': False})
+    metadata = {} if classification == 'unknown' else {'42:en': {
+        'content_descriptors': {'ids': [4] if classification == 'adult' else []}}}
+    (path / 'about.json').write_text(json.dumps(metadata), encoding='utf-8')
+
+    def toggle():
+        plugin._write_settings({'sfw_mode': True, 'universal_steam_facts': False})
+
+    async def save(*args):
+        if toggle_during == 'save':
+            toggle()
+        return {'save': {'place': 'SYNTHETIC PRIVATE PLACE', 'observed_at': 1, 'progress': {}},
+                'facts': [{'id': 'level', 'label': 'Level', 'value': '7'}]}
+
+    def trophies(*args, **kwargs):
+        if toggle_during == 'trophies':
+            toggle()
+        return {'total': 1, 'unlocked': 1}
+
+    def session(*args, **kwargs):
+        if toggle_during == 'session':
+            toggle()
+        return 'SYNTHETIC PRIVATE RECAP'
+
+    plugin._read_card_save = save
+    monkeypatch.setattr(local_trophies, 'get_trophies', trophies)
+    monkeypatch.setattr(session_delta, 'observe_and_recap', session)
+    card = asyncio.run(plugin.get_card(42))
+    if classification == 'safe':
+        assert not card.get('sfw_hidden')
+        assert card['facts'] and card['block']['title'] == 'SYNTHETIC PRIVATE PLACE'
+    else:
+        assert card['sfw_hidden'] is True
+        assert card['sfw_pending'] is (classification == 'unknown')
+        assert card['adult_game'] is (classification == 'adult')
+        assert card['facts'] == [] and card['block'] is None and card['media'] == {}
+        assert 'SYNTHETIC PRIVATE' not in json.dumps(card)
+
+
 def test_hidden_card_does_not_read_save_or_prepare_media(backend):
     _, plugin, path = backend
     (path/'settings.json').write_text(json.dumps({'sfw_mode': True, 'sfw_hidden_appids': [42]}))

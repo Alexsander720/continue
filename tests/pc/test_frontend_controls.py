@@ -6,6 +6,94 @@ import pytest
 from test_desktop_page import CARD, mount
 
 
+@pytest.mark.parametrize('platform', ['deck', 'pc'])
+def test_startup_movie_prerequisites_abort_before_native_writes(platform):
+    """Execute each shipped adapter against failed persistence/preparation RPCs, entirely in memory."""
+    script = r'''
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const platform=process.argv[1], deck=platform==='deck';
+const source=fs.readFileSync(deck?'plugin/dist/index.js':'pc/bp_public_controls.js','utf8');
+const start=source.indexOf('function startupMovieOn()');
+const end=source.indexOf(deck?'// ───────────── launch screen':'async function restorePcStartupMovie()',start);
+const adapter=source.slice(start,end);
+const localized='LOCALIZED SAVE ERROR';
+async function run(fault) {
+  const original={id:'42',path:'/previous.webm',shuffle:true}, blank='/blank.webm';
+  const cs={startup_movie_id:original.id,startup_movie_local_path:original.path,startup_movie_shuffle:original.shuffle};
+  let persisted={}, writes=[], calls=[], uiError='';
+  const api={store:{m_ClientSettings:cs},set:async(k,v)=>{writes.push([k,v]);cs[k]=v;}};
+  const ctx={NO_MOVIE:blank,PC_NO_MOVIE:blank,pcMoviePrevious:null,steamSettingsApi:()=>api,
+    t:key=>key==='settings_save_error'?localized:key,log(){},useLanguage(){},DFL:{ToggleField:'toggle'},
+    useState:()=>[true,v=>{uiError=v;}],h:(type,props)=>props,
+    call:async(method,key,value)=>{
+      calls.push(method);
+      if(method==='set_setting') {
+        if(fault==='throw_write')throw Error('ENOSPC');
+        if(fault==='null_write')return null;
+        if(fault==='write_error')return {startup_movie_prev:value,write_error:'ENOSPC'};
+        if(fault==='empty_write_error')return {startup_movie_prev:value,write_error:''};
+        if(fault==='missing_previous')return {};
+        persisted={startup_movie_prev:{...value}};
+        return persisted;
+      }
+      if(method==='get_settings') {
+        if(fault==='throw_read')throw Error('EIO');
+        if(fault==='read_error')return {...persisted,write_error:'EIO'};
+        if(fault==='readback_mismatch')return {startup_movie_prev:{...original,id:'43'}};
+        return persisted;
+      }
+      if(method==='ensure_blank_movie')return fault==='blank_false'?false:fault==='blank_truthy'?'true':true;
+      throw Error(method);
+    }};
+  vm.createContext(ctx);
+  vm.runInContext(adapter+';this.toggle=setStartupMovie;'+(deck?'this.component=StartupMovieToggle;':''),ctx);
+  if(fault) {
+    await assert.rejects(ctx.toggle(false));
+    assert.deepEqual(writes,[],fault+' wrote native settings');
+    assert.deepEqual(cs,{startup_movie_id:'42',startup_movie_local_path:'/previous.webm',startup_movie_shuffle:true});
+    if(fault==='write_error'||fault==='blank_false'||fault==='read_error'||fault==='readback_mismatch')
+      await assert.rejects(ctx.toggle(false),e=>e.message===localized);
+    if(!deck)assert.equal(ctx.pcMoviePrevious,null,'failed prerequisite changed restore cache');
+    if(deck) {
+      await ctx.component().onChange(false);
+      assert.equal(uiError,localized,'Deck toggle did not show localized feedback');
+      assert.deepEqual(writes,[]);
+    }
+    return;
+  }
+  assert.equal(await ctx.toggle(false),false);
+  assert.equal(writes.length,3);
+  assert.equal(cs.startup_movie_local_path,blank);
+  assert(calls.indexOf('set_setting')<calls.indexOf('ensure_blank_movie'));
+  assert(calls.includes('get_settings'),'previous selection was not read back');
+  // Repeated disabling must preserve the original selection.
+  const disabledWrites=writes.length;
+  await ctx.toggle(false);
+  assert.equal(writes.length,disabledWrites,'already disabled should leave native settings alone');
+  assert.deepEqual(persisted.startup_movie_prev,original);
+  writes=[];
+  assert.equal(await ctx.toggle(true),true);
+  assert.equal(writes.length,3);
+  assert.deepEqual(cs,{startup_movie_id:'42',startup_movie_local_path:'/previous.webm',startup_movie_shuffle:true});
+  writes=[];
+  await ctx.toggle(true);
+  assert.deepEqual(writes,[],'already enabled should leave native settings alone');
+  // A lost or unreadable previous selection must not reset Steam to defaults.
+  cs.startup_movie_local_path=blank;persisted={};writes=[];
+  await assert.rejects(ctx.toggle(true),e=>e.message===localized);
+  assert.deepEqual(writes,[]);
+}
+(async()=>{
+  for(const fault of ['write_error','empty_write_error','null_write','missing_previous','read_error','readback_mismatch',
+                       'throw_write','throw_read','blank_false','blank_truthy',null])await run(fault);
+})().catch(e=>{console.error(e);process.exitCode=1;});
+'''
+    root = Path(__file__).resolve().parents[2]
+    result = subprocess.run(['node', '-e', script, platform], cwd=root, capture_output=True,
+                            text=True, encoding='utf-8', timeout=20)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 def wave_bundle(monkeypatch):
     """Expose shipped components and count only bundle-owned resources, offline."""
     import test_desktop_page

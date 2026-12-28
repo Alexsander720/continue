@@ -243,7 +243,8 @@ def _parse_localconfig_app(uid_dir: Path, userdata: Path, appid_str: str) -> Tup
                     values = []
                     for field in ("lastplayed", "playtime"):
                         try:
-                            values.append(int(node.get(field)) or None)
+                            value = int(node.get(field))
+                            values.append(value if value >= (1 if field == "lastplayed" else 0) else None)
                         except (ValueError, TypeError):
                             values.append(None)
                     index[aid] = tuple(values)
@@ -270,7 +271,7 @@ def _parse_localconfig_app(uid_dir: Path, userdata: Path, appid_str: str) -> Tup
 def _read_app_data(appid: int, extra_userdata: Optional[list] = None) -> Tuple[Optional[int], Optional[int]]:
     """
     Return (last_played_ts, playtime_minutes) from localconfig.vdf, or (None, None).
-    With several accounts and none known to be signed in, takes the one with the greatest LastPlayed for this app.
+    Only the signed-in account (or the sole known local account) is eligible.
     Skips oversized files (> 16 MiB) and symlinks.
     """
     appid_str = str(appid)
@@ -279,7 +280,7 @@ def _read_app_data(appid: int, extra_userdata: Optional[list] = None) -> Tuple[O
     for userdata in _resolve_userdata_dirs(extra_userdata):
         for uid_dir in _uid_dirs(userdata):
             last_played, playtime = _parse_localconfig_app(uid_dir, userdata, appid_str)
-            if not (last_played or playtime):
+            if last_played is None and playtime is None:
                 continue
             rank = (last_played or 0, playtime or 0)
             if best_rank is None or rank > best_rank:
@@ -518,7 +519,12 @@ def _read_local_achievements(appid: int, language: Optional[str] = None, extra_u
             continue
 
         account = steam_account.signed_in(steam_root)
-        user_re = re.compile(r"UserGameStats_(?:%s)_%s\.bin" % ("[0-9]{1,12}" if account is None else account, appid_str))
+        if account is None:
+            folder = next(steam_account.uid_dirs(steam_root / "userdata"), None)
+            if folder is None:
+                continue
+            account = int(folder.name)
+        user_re = re.compile(r"UserGameStats_%s_%s\.bin" % (account, appid_str))
         scanned = 0
         try:
             entries = list(stats_dir.iterdir())
@@ -1024,9 +1030,9 @@ def get_facts(appid: int, *, language: Optional[str] = None, extra_userdata: Opt
     result: dict = {}
     try:
         last_played, playtime = _read_app_data(appid, extra_userdata=extra_userdata)
-        if last_played:
+        if last_played is not None:
             result["last_played_ts"] = last_played
-        if playtime:
+        if playtime is not None:
             result["playtime_minutes"] = playtime
     except Exception:
         pass

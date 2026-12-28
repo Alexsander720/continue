@@ -11,6 +11,35 @@ from pathlib import Path
 from unittest import mock
 
 
+def test_zero_playtime_records_first_session_baseline(tmp_path, monkeypatch):
+    import session_delta as sd
+    monkeypatch.setenv('CONTINUE_LANG', 'en')
+    for achievement in (None, 0):
+        root = tmp_path / str(achievement)
+        assert sd.observe_and_recap(root, 42, playtime_min=0, ach_unlocked=achievement, now=100) == ''
+        assert sd._load_store(root)['42']['playtime_min'] == 0
+        assert sd.observe_and_recap(root, 42, playtime_min=10, ach_unlocked=achievement, now=700) == 'Last session: +10 min'
+    for invalid in (-12, True, '0', 0.0, None):
+        root = tmp_path / ('invalid_' + str(invalid))
+        assert sd.observe_and_recap(root, 42, playtime_min=invalid, now=100) == ''
+        assert sd._load_store(root) == {}
+
+
+def test_recap_clock_correction_discards_future_delta_and_keeps_baseline(tmp_path, monkeypatch):
+    import session_delta as sd
+    monkeypatch.setenv('CONTINUE_LANG', 'en')
+    sd.observe_and_recap(tmp_path, 42, playtime_min=10, now=100000000)
+    assert sd.observe_and_recap(tmp_path, 42, playtime_min=20, now=100000100) == 'Last session: +10 min'
+    assert sd.observe_and_recap(tmp_path, 42, playtime_min=20, now=1) == ''
+    row = sd._load_store(tmp_path)['42']
+    assert row['playtime_min'] == 20 and 'delta_ts' not in row
+    # Returning to the old clock cannot resurrect the discarded recap.
+    assert sd.observe_and_recap(tmp_path, 42, playtime_min=20, now=100000101) == ''
+    assert sd.observe_and_recap(tmp_path, 42, playtime_min=30, now=100000102) == 'Last session: +10 min'
+    assert sd.observe_and_recap(tmp_path, 42, playtime_min=30, now=100000102 + 30 * 86400) == 'Last session: +10 min'
+    assert sd.observe_and_recap(tmp_path, 42, playtime_min=30, now=100000103 + 30 * 86400) == ''
+
+
 def test_security_run_identity_checked_with_close_clocks_and_baseline_reset(tmp_path, monkeypatch):
     import session_delta as sd
     monkeypatch.setenv('CONTINUE_LANG', 'en')
@@ -217,7 +246,7 @@ class SmartReturnMemoryTests(unittest.TestCase):
             steam_root = Path(td)
             ud = steam_root / "userdata"
             stats_dir = steam_root / "appcache" / "stats"
-            ud.mkdir(parents=True)
+            (ud / '123456').mkdir(parents=True)
             stats_dir.mkdir(parents=True)
 
             schema = {

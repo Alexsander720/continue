@@ -1221,7 +1221,7 @@ class Plugin:
             if local.get("detail"):  # there is a save, but its place is not known: that is not "Not started yet"
                 card["block"] = {"kicker": ui_i18n.t("has_save"), "title": "", "sub": local.get("sub") or "", "detail": local["detail"], "source": "deck"}
         if local and local.get("error"):
-            card["deck_error"] = local["error"]
+            card["deck_error"] = deck_saves.safe_diagnostic(local["error"])
         if appid == 1778820 and not card["source"] and not card["block"] and not card["facts"]:
             ranked = await self._tekken_card(settings)
             if ranked:
@@ -1259,7 +1259,7 @@ class Plugin:
                 if ufacts.get("last_played_ts"):
                     universal["last_played_ts"] = ufacts["last_played_ts"]
                     universal["last_played_text"] = steam_local_facts.format_relative_time(ufacts["last_played_ts"])
-                if ufacts.get("playtime_minutes"):
+                if ufacts.get("playtime_minutes") is not None:
                     universal["playtime_minutes"] = ufacts["playtime_minutes"]
                     universal["playtime_text"] = steam_local_facts.format_playtime(ufacts["playtime_minutes"])
                 if ufacts.get("achievements_unlocked") and ufacts.get("achievements_total"):
@@ -1314,9 +1314,10 @@ class Plugin:
                 pass
         # A slow save/media/screenshot read can outlive a settings toggle.
         current = await self.get_settings()
-        if current.get('sfw_mode') is True and await self._adult_game_async(appid, current):
+        if current.get('sfw_mode') is True and await self._sfw_hidden_async(appid, current):
+            adult = await self._adult_game_async(appid, current)
             return {"appid": appid, "name": name, "block": None, "facts": [], "media": {},
-                    "sfw_hidden": True, "adult_game": True, "bg_mode": "steam",
+                    "sfw_hidden": True, "adult_game": bool(adult), "sfw_pending": not adult, "bg_mode": "steam",
                     "standalone": self._is_standalone()}
         if current.get('universal_steam_facts') is False:
             card.pop('universal', None)
@@ -1405,6 +1406,13 @@ class Plugin:
                     result['available_facts'] = _avail
                     if not _sh2_hidden:
                         result['sh2_dossier'] = _sh2_strip_icons(_raw_dos)
+        # Trophy/session executor work above can also outlive a settings toggle.
+        current = await self.get_settings()
+        if current.get('sfw_mode') is True and await self._sfw_hidden_async(appid, current):
+            adult = await self._adult_game_async(appid, current)
+            return {"appid": appid, "name": name, "block": None, "facts": [], "media": {},
+                    "sfw_hidden": True, "adult_game": bool(adult), "sfw_pending": not adult, "bg_mode": "steam",
+                    "standalone": self._is_standalone()}
         return result
 
     async def get_card_layout(self, appid):
@@ -1868,7 +1876,7 @@ class Plugin:
             if facts.get("last_played_ts"):
                 result["last_played_ts"] = facts["last_played_ts"]
                 result["last_played_text"] = steam_local_facts.format_relative_time(facts["last_played_ts"])
-            if facts.get("playtime_minutes"):
+            if facts.get("playtime_minutes") is not None:
                 result["playtime_minutes"] = facts["playtime_minutes"]
                 result["playtime_text"] = steam_local_facts.format_playtime(facts["playtime_minutes"])
             if facts.get("achievements_unlocked") and facts.get("achievements_total"):

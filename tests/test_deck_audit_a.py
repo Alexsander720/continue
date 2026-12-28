@@ -88,6 +88,85 @@ def backend(tmp_path, monkeypatch):
     return main, plugin, tmp_path
 
 
+@pytest.mark.parametrize('kind', ['posix', 'windows', 'message'])
+def test_reader_diagnostics_never_expose_personal_data(backend, monkeypatch, caplog, kind):
+    main, plugin, root = backend
+    import reader_sandbox
+    # Build synthetic fixtures at runtime so the public-source privacy scan stays strict.
+    steamid = '76561198' + '0' * 9
+    message = {
+        'posix': '/'.join(('', 'home', 'SYNTHETIC_PERSON', '.steam', 'steam', 'userdata', steamid, 'save.dat')),
+        'windows': '\\'.join(('C:', 'Users', 'SYNTHETIC_PERSON', 'Steam', 'userdata', steamid, 'save.dat')),
+        'message': f'failed for SYNTHETIC_PERSON ({steamid})',
+    }[kind]
+    monkeypatch.setattr(main.deck_saves, '_LAST_REASONS', {})
+    monkeypatch.setitem(main.deck_saves.READERS, 42, main.deck_saves._plain('synthetic'))
+    monkeypatch.setattr(reader_sandbox, 'read_card', lambda *a: {'error': message})
+    with caplog.at_level(logging.INFO, logger='continue.deck_saves'):
+        error = main.deck_saves.read(42, root)
+        assert error['error']
+        main.deck_saves._record_empty_reason('synthetic', 42, message)
+        # Empty-save reasons take the same safe path through the real reader wrapper.
+        monkeypatch.setattr(reader_sandbox, 'read_card', lambda *a: {'reason': message})
+        assert main.deck_saves.read(42, root) is None
+    assert 'reader_empty' in caplog.text
+
+    async def read(*args):
+        return {'error': message}
+    plugin._read_card_save = read
+    plugin._write_settings({'universal_steam_facts': False})
+    card = asyncio.run(plugin.get_card(42))
+    # Direct exceptions, returned error dicts, and invalid appids must also be safe.
+    monkeypatch.setitem(main.deck_saves.READERS, 42, lambda _: {'error': message})
+    returned = main.deck_saves.read(42, root)
+    monkeypatch.setitem(main.deck_saves.READERS, 42, mock.Mock(side_effect=RuntimeError(message)))
+    raised = main.deck_saves.read(42, root)
+    invalid = main.deck_saves.read(message, root)
+    output = json.dumps([error, returned, raised, invalid, card]) + caplog.text
+    for secret in (message, 'SYNTHETIC_PERSON', steamid):
+        assert secret not in output
+    assert card['deck_error'] and card['progress_state'] == 'reader_error'
+
+
+@pytest.mark.parametrize('last,minutes,expected', [
+    ('-1', '-12', (None, None)), ('0', '0', (None, 0)),
+    ('1700000000', '10', (1700000000, 10)), ('invalid', 'invalid', (None, None)),
+])
+def test_localconfig_domains_reach_card_without_negative_values(backend, monkeypatch, last, minutes, expected):
+    main, plugin, root = backend
+    import steam_account
+    import steam_local_facts as slf
+    userdata = root / 'steam/userdata'
+    uid = userdata / '101'
+    (uid / 'config').mkdir(parents=True)
+    (uid / 'config/localconfig.vdf').write_text(
+        '"UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "Apps" { "42" { '
+        f'"LastPlayed" "{last}" "Playtime" "{minutes}"' + ' } } } } } }', encoding='utf-8')
+    monkeypatch.setattr(steam_account, '_running_account', lambda: 0)
+    monkeypatch.setattr(slf, '_steam_userdata_dirs', lambda: [userdata])
+    async def read(*args):
+        return None
+    plugin._read_card_save = read
+    assert slf._parse_localconfig_app(uid, userdata, '42') == expected
+    assert slf._read_app_data(42) == expected
+    facts = slf.get_facts(42)
+    assert facts.get('last_played_ts') == expected[0]
+    assert facts.get('playtime_minutes') == expected[1]
+    card = asyncio.run(plugin.get_card(42))
+    universal = card.get('universal') or {}
+    assert universal.get('last_played_ts') == expected[0]
+    assert universal.get('playtime_minutes') == expected[1]
+    assert asyncio.run(plugin.get_universal_facts(42)).get('playtime_minutes') == expected[1]
+    assert '-12 min' not in json.dumps(card)
+    if expected == (None, 0):
+        import session_delta
+        assert session_delta._load_store(root)['42']['playtime_min'] == 0
+        (uid / 'config/localconfig.vdf').write_text(
+            '"UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "Apps" { '
+            '"42" { "Playtime" "10" } } } } } }', encoding='utf-8')
+        assert asyncio.run(plugin.get_card(42))['session_recap'] == 'Last session: +10 min'
+
+
 @pytest.mark.parametrize('note,controls', [({}, None), (None, None), (7, ''), ('keep', []), ('', False)])
 def test_invalid_resume_note_rpc_preserves_existing_entry(backend, note, controls):
     main, plugin, root = backend

@@ -18,9 +18,22 @@ _LAST_REASONS_LOCK = threading.Lock()
 _LOG = logging.getLogger("continue.deck_saves")
 
 
+def safe_diagnostic(value):
+    """Only stable codes cross the reader boundary; exception messages are untrusted."""
+    if isinstance(value, str) and value in {
+            "PermissionError", "FileNotFoundError", "OSError", "ValueError", "TypeError",
+            "RuntimeError", "TimeoutError", "OverflowError", "reader_error"}:
+        return value
+    for kind in (PermissionError, FileNotFoundError, OSError, ValueError, TypeError,
+                 RuntimeError, TimeoutError, OverflowError):
+        if type(value) is kind:
+            return kind.__name__
+    return "reader_error"
+
+
 def _record_empty_reason(slug, appid, reason):
-    """Writes to the log why a game has no card: once, and again only when the reason changes."""
-    text = str(reason).strip() if reason else ""
+    """Log a safe empty-save code once; never retain or log a reader's raw reason."""
+    text = "reader_empty" if reason else ""
     with _LAST_REASONS_LOCK:
         known = _LAST_REASONS.pop(slug, "")
         if text:
@@ -50,7 +63,7 @@ def _dd(slug, data_dir=None):
     if r is None:
         return None
     if r.get("error"):
-        raise RuntimeError(r["error"])
+        raise RuntimeError(safe_diagnostic(r["error"]))
     if not r.get("source_path"):
         _record_empty_reason(slug, appid, r.get("reason"))
         return None
@@ -174,7 +187,7 @@ def _read(appid, data_dir):
     try:
         appid = int(appid)
     except (TypeError, ValueError, OverflowError) as e:
-        return {"error": f"{type(e).__name__}: {e}"}
+        return {"error": safe_diagnostic(e)}
     fn = READERS.get(appid)
     if not fn:
         import community_readers
@@ -190,8 +203,11 @@ def _read(appid, data_dir):
     previous = getattr(_CURRENT, "appid", None)
     _CURRENT.appid = appid
     try:
-        return fn(data_dir)
+        result = fn(data_dir)
+        if result and result.get("error"):
+            result = dict(result, error=safe_diagnostic(result["error"]))
+        return result
     except Exception as e:  # a broken save must not break the page of the game
-        return {"error": type(e).__name__ if isinstance(e, OSError) else f"{type(e).__name__}: {e}"}
+        return {"error": safe_diagnostic(e)}
     finally:
         _CURRENT.appid = previous

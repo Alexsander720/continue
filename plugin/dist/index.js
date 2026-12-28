@@ -5651,16 +5651,25 @@ async function setStartupMovie(on) {
   if (!api) throw new Error("Steam settings API was not found");
   const cs = api.store.m_ClientSettings;
   if (!cs) throw new Error("Steam settings are not loaded yet");
+  const failed = () => new Error(t("settings_save_error"));
+  const valid = s => s && typeof s === "object" && !("write_error" in s) && !s.error && typeof s.startup_movie_prev?.id === "string" &&
+    typeof s.startup_movie_prev.path === "string" && typeof s.startup_movie_prev.shuffle === "boolean";
   if (!on) {
-    if (cs.startup_movie_local_path !== NO_MOVIE)
-      await call("set_setting", "startup_movie_prev", { id: String(cs.startup_movie_id ?? "0"), path: cs.startup_movie_local_path || "",
-        shuffle: !!cs.startup_movie_shuffle });
-    await call("ensure_blank_movie");
+    if (cs.startup_movie_local_path === NO_MOVIE) return startupMovieOn();
+    if (cs.startup_movie_local_path !== NO_MOVIE) {
+      const prev = { id: String(cs.startup_movie_id ?? "0"), path: cs.startup_movie_local_path || "", shuffle: !!cs.startup_movie_shuffle };
+      const matches = s => valid(s) && Object.keys(prev).every(k => s.startup_movie_prev[k] === prev[k]);
+      const saved = await call("set_setting", "startup_movie_prev", prev);
+      if (!matches(saved) || !matches(await call("get_settings"))) throw failed();
+    }
+    if (await call("ensure_blank_movie") !== true) throw failed();
     await api.set("startup_movie_shuffle", false);
     await api.set("startup_movie_id", "0");
     await api.set("startup_movie_local_path", NO_MOVIE);
-  } else {
-    const prev = (await call("get_settings"))?.startup_movie_prev || {};
+  } else if (cs.startup_movie_local_path === NO_MOVIE) {
+    const saved = await call("get_settings");
+    if (!valid(saved)) throw failed();
+    const prev = saved.startup_movie_prev;
     await api.set("startup_movie_id", prev.id || "0");
     await api.set("startup_movie_local_path", prev.path || "");
     await api.set("startup_movie_shuffle", !!prev.shuffle);
@@ -5670,8 +5679,11 @@ async function setStartupMovie(on) {
 function StartupMovieToggle() {
   useLanguage();
   const [on, setOn] = useState(startupMovieOn());
-  return h(DFL.ToggleField, { label: t("startup_movie"), description: t("startup_movie_desc"),
-    checked: on, onChange: v => setStartupMovie(v).then(setOn).catch(e => log("startup movie", e)) });
+  const [error, setError] = useState("");
+  return h(DFL.ToggleField, { label: t("startup_movie"), description: error || t("startup_movie_desc"),
+    checked: on, onChange: v => { setError(""); return setStartupMovie(v).then(setOn).catch(e => {
+      log("startup movie", e); setError(t("settings_save_error"));
+    }); } });
 }
 
 // ───────────── launch screen without the controller layout and the resolution ─────────────

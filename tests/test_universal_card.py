@@ -1090,7 +1090,7 @@ class LocalAchievementsTests(unittest.TestCase):
     def _build_fixture(self, root: Path, appid: int = 1030300, uid: int = 987654321):
         stats_dir = root / "appcache" / "stats"
         stats_dir.mkdir(parents=True, exist_ok=True)
-        (root / "userdata").mkdir(parents=True, exist_ok=True)
+        (root / "userdata" / str(uid)).mkdir(parents=True, exist_ok=True)
         schema = {
             str(appid): {
                 "stats": {

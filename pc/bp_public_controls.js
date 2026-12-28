@@ -658,17 +658,26 @@ async function setStartupMovie(on) {
   if (!api) throw new Error('Steam settings API was not found');
   const current = api.store.m_ClientSettings;
   if (!current) throw new Error('Steam settings are not loaded yet');
+  const failed = () => new Error(t('settings_save_error'));
+  const valid = s => s && typeof s === 'object' && !('write_error' in s) && !s.error && typeof s.startup_movie_prev?.id === 'string' &&
+    typeof s.startup_movie_prev.path === 'string' && typeof s.startup_movie_prev.shuffle === 'boolean';
   if (!on) {
-    if (!await call('ensure_blank_movie')) throw new Error('Startup movie could not be prepared');
+    if (current.startup_movie_local_path === PC_NO_MOVIE) return startupMovieOn();
     if (current.startup_movie_local_path !== PC_NO_MOVIE) {
-      pcMoviePrevious = {id:String(current.startup_movie_id ?? '0'), path:current.startup_movie_local_path || '', shuffle:!!current.startup_movie_shuffle};
-      await call('set_setting', 'startup_movie_prev', pcMoviePrevious);
+      const prev = {id:String(current.startup_movie_id ?? '0'), path:current.startup_movie_local_path || '', shuffle:!!current.startup_movie_shuffle};
+      const matches = s => valid(s) && Object.keys(prev).every(k => s.startup_movie_prev[k] === prev[k]);
+      const saved = await call('set_setting', 'startup_movie_prev', prev);
+      if (!matches(saved) || !matches(await call('get_settings'))) throw failed();
+      if (await call('ensure_blank_movie') !== true) throw failed();
+      pcMoviePrevious = prev;
     }
     await api.set('startup_movie_shuffle', false);
     await api.set('startup_movie_id', '0');
     await api.set('startup_movie_local_path', PC_NO_MOVIE);
   } else if (current.startup_movie_local_path === PC_NO_MOVIE) {
-    const prev = (await call('get_settings'))?.startup_movie_prev || {};
+    const saved = await call('get_settings');
+    if (!valid(saved)) throw failed();
+    const prev = saved.startup_movie_prev;
     await api.set('startup_movie_id', prev.id || '0');
     await api.set('startup_movie_local_path', prev.path || '');
     await api.set('startup_movie_shuffle', !!prev.shuffle);
