@@ -2,7 +2,7 @@
 
 All notable public changes are recorded here. Continue? follows semantic versioning once the public alpha starts.
 
-## 0.3.0 — not published yet
+## 0.3.0 — 2026-12-29
 
 The first release after 0.1.7. What was prepared as 0.2.0 is part of it.
 
@@ -65,14 +65,15 @@ What each card shows is in the [table of games](docs/supported-games.md).
 
 ### New: beside the card
 
-- **The ordinary Steam window** ([guide](docs/desktop-steam.md)). The card and the background stand on the banner of the game page, with the story time and the size on disk next to Play. Optional: a tidier page and a filter by drive in the library.
+- **The ordinary Steam window** ([guide](docs/desktop-steam.md)). The card and the background stand on the banner of the game page, with bespoke per-game styling for every supported title, plus the story time and the size on disk next to Play. Optional: a tidier page and a filter by drive in the library.
 - **Copies from Epic, GOG, Heroic and Lutris** read their own save, on the Deck and Linux from their own Proton or Wine folder. The progress of a Steam copy never ends up on them ([guide](docs/non-steam-and-trophies.md)).
 - **Emulators**: RPCS3, shadPS4, PPSSPP, PCSX2, Dolphin and RetroArch show the date of the save and, where the game writes it, the chapter. RPCS3, shadPS4 and RetroAchievements add trophies with an alert in the game.
 - **Games added by the community.** A game with a readable save needs one JSON file, and [anyone can share one](community_readers/README.md). The list starts with Mixtape, Split Fiction and Lost and Found Co. Off by default; when switched on, the list comes from the project's GitHub page once a week. The request says nothing about you, and a definition never runs code.
 - **Background scenes** ([guide](docs/scene-packs.md)): your own looping videos as a pack, pinned or changing with the time of day. No footage comes with Continue?.
 - **The same card on the PC and the Deck** ([guide](docs/profile-sync.md)): settings go over in a file or over your Wi-Fi with a PIN.
 - **TEKKEN 8**: your rank from the public Wavu Wank statistics, off by default ([guide](docs/tekken-wavu.md)).
-- **Smooth start of a game** works in both Big Picture and the ordinary Steam window on Windows. It fades the card background into the game and is off by default. Turn it on and choose **Test transition** to preview the effect with the current game artwork.
+- **Smooth start of a game** works in both Big Picture and the ordinary Steam window on Windows. Off by default. With a live menu scene installed, it holds the clean menu frame 1:1 until the game's own title screen fades in; with regular artwork it holds the card art cleanly while the game loads. Turn it on and choose **Test transition** to preview.
+- **Windows GUI setup manager.** Running `Continue\setup.cmd` opens a native Windows setup window (Install/Update, Status, Diagnostics, Uninstall — no admin rights needed; pass `--cli` for terminal mode).
 
 ### Better: settings and speed
 
