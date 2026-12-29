@@ -4,7 +4,11 @@
 
 Open a game in your library, and under its logo you see where you left off. It works right after [installation](install-pc.md).
 
-![The page of a game: the place, facts from the save and the play bar](img/desktop-sh2.jpg)
+![God of War Ragnarök in regular desktop Steam: save card, drive filter, play bar and tidy page](img/desktop-gow-full.jpg)
+
+![Marvel's Spider-Man 2 in regular desktop Steam: custom per-game theme, save counters and tidy page](img/desktop-sm2-full.jpg)
+
+![SILENT HILL 2 banner close-up: place, facts from the save and the play bar](img/desktop-sh2.jpg)
 
 ## What you see
 

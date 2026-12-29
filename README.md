@@ -16,9 +16,17 @@ It runs on **Steam Deck** as a Decky plugin and on **Windows** in Big Picture an
 
 <img src="docs/img/hero-live-steam.webp" alt="Six game pages in Steam Big Picture with Continue?: SILENT HILL 2, God of War Ragnarök, Clair Obscur: Expedition 33, Marvel's Spider-Man 2, Hollow Knight and Until Dawn" width="100%">
 
-<sub>Recorded in Steam Big Picture on Windows with real saves. <a href="docs/img/hero-live-steam.mp4">Watch as MP4</a></sub>
+<sub>Recorded in Steam Big Picture on Windows with real saves. <a href="docs/img/hero-live-steam.mp4">Watch as MP4</a> · <a href="https://www.youtube.com/watch?v=oEFTgzL4z_Y">Real seamless Steam-to-game menu launch (YouTube)</a></sub>
 
 </div>
+
+## In the ordinary Steam window (Windows)
+
+Unedited full-window captures of regular desktop Steam with per-game styling, drive filter (`All / C: / E:`), play bar (story time, 100% time, disk size), and the optional tidy page layout:
+
+<img src="docs/img/desktop-gow-full.jpg" alt="God of War Ragnarök in regular desktop Steam with Continue?: save progress card, drive filter, HLTB and disk size in the play bar, and tidy page layout" width="100%">
+
+<img src="docs/img/desktop-sm2-full.jpg" alt="Marvel's Spider-Man 2 in regular desktop Steam with Continue?: custom per-game red theme and typography, save counters, drive filter, and tidy page layout" width="100%">
 
 ## What it does
 

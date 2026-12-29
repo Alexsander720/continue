@@ -16,9 +16,17 @@ Continue? показує, де ти зупинився у грі, просто �
 
 <img src="docs/img/hero-live-steam.webp" alt="Шість сторінок ігор у Steam Big Picture з Continue?: SILENT HILL 2, God of War Ragnarök, Clair Obscur: Expedition 33, Marvel's Spider-Man 2, Hollow Knight і Until Dawn" width="100%">
 
-<sub>Записано у Steam Big Picture на Windows зі справжніми збереженнями. <a href="docs/img/hero-live-steam.mp4">Дивитися в MP4</a></sub>
+<sub>Записано у Steam Big Picture на Windows зі справжніми збереженнями. <a href="docs/img/hero-live-steam.mp4">Дивитися в MP4</a> · <a href="https://www.youtube.com/watch?v=oEFTgzL4z_Y">Живий запис безшовного переходу в меню гри (YouTube)</a></sub>
 
 </div>
+
+## У звичайному вікні Steam (Windows)
+
+Живі повноекранні знімки звичайного десктопного Steam — зі стилем під кожну гру, фільтром за дисками (`Усі / C: / E:`), рядком запуску (час сюжету, на 100%, розмір на диску) й опціональною компактною сторінкою:
+
+<img src="docs/img/desktop-gow-full.jpg" alt="God of War Ragnarök у звичайному вікні Steam із Continue?: картка збереження, фільтр дисків, HLTB і розмір у рядку запуску, компактна сторінка" width="100%">
+
+<img src="docs/img/desktop-sm2-full.jpg" alt="Marvel's Spider-Man 2 у звичайному вікні Steam із Continue?: власна тема та шрифт гри, лічильники збереження, фільтр дисків і компактна сторінка" width="100%">
 
 ## Що воно робить
 
