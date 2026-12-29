@@ -91,7 +91,7 @@ def test_escape_click_or_alt_tab_releases_even_without_focus(window, keys):
 
 def test_cancel_during_composition_never_shows(window):
     user, clock, event, run = window
-    user.ReleaseDC.side_effect = lambda *_: event.set()
+    user.ReleaseDC.side_effect = lambda *_: event.set() or 1
     run()
     user.ShowWindow.assert_not_called()
 
@@ -103,13 +103,17 @@ def test_failed_layer_setup_never_shows(window):
     user.ShowWindow.assert_not_called()
 
 
-def test_release_failure_does_not_orphan_completed_cache():
+@pytest.mark.parametrize('failure', ['exception', 'zero'])
+def test_release_failure_does_not_orphan_completed_cache(failure):
     user, gdi = Mock(), Mock()
-    user.ReleaseDC.side_effect = OSError('release')
+    if failure == 'exception':
+        user.ReleaseDC.side_effect = OSError('release')
+    else:
+        user.ReleaseDC.return_value = 0
     gdi.CreateCompatibleDC.return_value = 81
     gdi.CreateCompatibleBitmap.return_value = 82
     gdi.SelectObject.return_value = 83
-    with pytest.raises(OSError, match='release'):
+    with pytest.raises(OSError, match='(?i)release'):
         curtain._create_frame_cache(user, gdi, 44, None, '', 1080, 1920)
     assert call(81, 83) in gdi.SelectObject.call_args_list
     gdi.DeleteDC.assert_called_once_with(81)
@@ -140,13 +144,44 @@ def test_dismiss_during_decode_cannot_resurrect_old_frame(monkeypatch):
 
 def test_thread_start_failure_clears_owner(monkeypatch):
     monkeypatch.delenv('CONTINUE_NO_LAUNCH_CURTAIN', raising=False)
-    monkeypatch.setattr(threading.Thread, 'start', Mock(side_effect=RuntimeError('no thread')))
+    workers = curtain._WORKERS.copy()
+    def fail_start(worker):
+        assert curtain._LOCK.locked() and worker in curtain._WORKERS
+        raise RuntimeError('no thread')
+    monkeypatch.setattr(threading.Thread, 'start', fail_start)
     try:
         with pytest.raises(RuntimeError):
             curtain.start_curtain()
         assert curtain._ACTIVE_STOP is curtain._ACTIVE_THREAD is None
+        assert curtain._WORKERS == workers
     finally:
         curtain.dismiss()
+
+
+def test_dismiss_wait_joins_before_worker_enters_target(monkeypatch):
+    monkeypatch.delenv('CONTINUE_NO_LAUNCH_CURTAIN', raising=False)
+    entered, release = threading.Event(), threading.Event()
+    original = curtain._run_curtain_win32
+    def delayed(*args, **kwargs):
+        entered.set()
+        release.wait(3)
+        original(*args, **kwargs)
+    monkeypatch.setattr(curtain, '_run_curtain_win32', delayed)
+    assert curtain.start_curtain()['started']
+    worker = curtain._ACTIVE_THREAD
+    join = worker.join
+    def release_at_join():
+        release.set()
+        join(3)
+    monkeypatch.setattr(worker, 'join', release_at_join)
+    try:
+        assert entered.wait(2)
+        curtain.dismiss(wait=True)
+        assert release.is_set() and not worker.is_alive()
+        assert worker not in curtain._WORKERS
+    finally:
+        release.set()
+        join(3)
 
 
 def test_session_close_joins_all_curtains(monkeypatch):
@@ -246,6 +281,161 @@ def test_composition_matches_display_before_native_cover_crop(browser):
         page.close()
 
 
+@pytest.fixture
+def launch_page(browser):
+    page = desktop.mount(browser, settings={**desktop.SETTINGS, 'launch_curtain': True, 'live_bg': 'off'})
+    try:
+        desktop.hero(page)
+        page.evaluate("""() => {
+          window.__events=[];
+          window.fetch=(url,init)=>{
+            __events.push({action:url.split('/').pop(),...JSON.parse(init.body)});
+            return Promise.resolve({ok:true});
+          };
+          window.__play=()=>document.querySelector('#play').click();
+          window.__actions=()=>__events.map(e=>e.action);
+          SteamClient.GameSessions={RegisterForAppLifetimeNotifications(fn){window.__lifetime=fn;}};
+          __dt.curtainRefresh();
+        }""")
+        yield page
+        assert not page._desktop_errors
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize('old_marker', [False, True])
+def test_unmarked_previous_logo_never_cloned_or_drawn(launch_page, old_marker):
+    page = launch_page
+    desktop._curtain_capture_recorder(page)
+    page.evaluate("""async oldMarker => {
+      const canvas=document.createElement('canvas');
+      const logo=new Image(), hero=new Image();
+      logo.src=canvas.toDataURL();
+      if(oldMarker)logo.dataset.continueHeroOriginal='/apps/2124490/logo.png';
+      hero.id='capture-hero';hero.dataset.appid=__fixture.card.appid;
+      hero.src=canvas.toDataURL();
+      await Promise.all([hero.decode(),logo.decode()]);
+      document.querySelector('#logo').replaceChildren(logo);
+      document.querySelector('.fixture_HeaderBackgroundImage').append(hero);
+      await new Promise(requestAnimationFrame);
+      window.__capturing=true;
+      try { __play(); } finally { window.__capturing=false; }
+    }""", old_marker)
+    assert not page.locator('.continue-desktop-logo').count()
+    assert page.evaluate('__captureSources.map(s=>s.id)') == ['capture-hero']
+    assert page.evaluate('!!__curtainRequests[0].bmp_b64')
+
+
+@pytest.mark.parametrize('flag', ['sfw_hidden', 'sfw_pending', 'sfw_suppressed'])
+def test_same_app_refresh_dismisses_before_metadata_returns(launch_page, flag):
+    page = launch_page
+    page.evaluate("""flag => {
+      __play();
+      const bridge=__ghBridge;
+      window.__ghBridge=raw=>{
+        if(JSON.parse(raw).method==='get_about'){window.__waiting=true;return;}
+        bridge(raw);
+      };
+      __fixture.card={[flag]:true}; // Legacy replies may omit the requested AppID.
+      __dt.source();
+    }""", flag)
+    page.wait_for_function('__continueDesktopPage.launchContext().suppressed')
+    if flag == 'sfw_pending':
+        assert page.evaluate('window.__waiting')
+    assert not page.locator('.continue-desktop-overlay').count()
+    assert page.evaluate('__actions()') == ['launch_curtain', 'dismiss']
+    page.evaluate('__play()')
+    assert page.evaluate('__actions()') == ['launch_curtain', 'dismiss']
+
+
+def test_shared_card_reply_dismisses_only_the_matching_app(launch_page):
+    page = launch_page
+    page.evaluate("""() => {
+      __play();
+      window.__before=__cardReplies;
+      __fixture.card={appid:333,sfw_hidden:true};
+      __dt.source();
+    }""")
+    page.wait_for_function('__cardReplies>__before')
+    assert page.evaluate('__actions()') == ['launch_curtain']
+    # Big Picture can still receive card replies when Desktop is detached.
+    page.evaluate("""() => {
+      __fixture.card={appid:2124490,sfw_pending:true};
+      __dt.bp();
+    }""")
+    page.wait_for_function('__events.length===2')
+    assert page.evaluate('__actions()') == ['launch_curtain', 'dismiss']
+
+
+@pytest.mark.parametrize('path', ['/library/home', '/downloads'])
+def test_route_without_active_game_dismisses_synchronously(launch_page, path):
+    assert launch_page.evaluate("""path => {
+      __play(); __navigate(path); return __actions();
+    }""", path) == ['launch_curtain', 'dismiss']
+
+
+@pytest.mark.parametrize('control', ['Escape', 'click', 'auxclick'])
+def test_delayed_lifetime_cannot_reverse_dismissal(launch_page, control):
+    page = launch_page
+    page.evaluate("""() => {
+      window.__now=Date.now(); Date.now=()=>__now;
+      __play();
+    }""")
+    if control == 'Escape':
+        page.keyboard.press('Escape')
+    elif control == 'click':
+        page.evaluate('document.body.click()')
+    else:
+        page.evaluate("document.body.dispatchEvent(new MouseEvent('auxclick',{button:2}))")
+    assert page.evaluate("""() => {
+      __now+=12000;
+      __lifetime({unAppID:2124490,bRunning:true});
+      __lifetime({unAppID:2124490,bRunning:true});
+      return __actions();
+    }""") == ['launch_curtain', 'dismiss']
+    page.evaluate("""() => {
+      __navigate('/library/app/333');
+      __lifetime({unAppID:333,bRunning:true});
+      __navigate('/library/app/2124490');
+      __lifetime({unAppID:2124490,bRunning:true});
+    }""")
+    assert page.evaluate('__events.filter(e=>e.appid).map(e=>e.appid)') == [2124490, 333]
+    if control == 'Escape':
+        page.evaluate('__play()')
+    else:
+        page.evaluate('__lifetime({unAppID:2124490,bRunning:false});__lifetime({unAppID:2124490,bRunning:true})')
+    assert page.evaluate('__events.filter(e=>e.appid).map(e=>e.appid)') == [2124490, 333, 2124490]
+
+
+def test_mixed_dpi_hint_scaled_once_and_steam_hwnd_wins(launch_page, monkeypatch):
+    hint = launch_page.evaluate("""() => {
+      Object.defineProperties(window,{screenX:{value:-1600},screenY:{value:-100},
+        outerWidth:{value:1200},outerHeight:{value:800},devicePixelRatio:{value:1.5}});
+      __play(); return __events[0].monitor_rect;
+    }""")
+    user = Mock()
+    user.GetForegroundWindow.return_value = 0
+    user.MonitorFromRect.return_value = 17
+    user.MonitorFromWindow.return_value = 18
+    def bounds(handle, ptr):
+        left = -2560 if handle == 17 else 0
+        ptr._obj.rcMonitor = curtain.wt.RECT(left, -180, left + 2560, 1260)
+        return 1
+    user.GetMonitorInfoW.side_effect = bounds
+    # The HTTP handler and start_curtain both validate the hint.
+    normalized = curtain.validate_monitor_rect(curtain.validate_monitor_rect(hint))
+    assert curtain._resolve_monitor_rect(user, normalized) == (-2560, -180, 2560, 1440)
+    rc = user.MonitorFromRect.call_args.args[0]._obj
+    assert (rc.left, rc.top, rc.right, rc.bottom) == (-2400, -150, -600, 1050)
+    user.GetForegroundWindow.return_value = 91
+    monkeypatch.setattr(curtain, '_hwnd_exe_name', lambda _: 'steamwebhelper.exe')
+    assert curtain._resolve_monitor_rect(user, hint) == (0, -180, 2560, 1440)
+    user.MonitorFromWindow.assert_called_once_with(91, 2)
+    assert user.MonitorFromRect.call_count == 1
+    for scale in (True, '2', 0, -1, float('inf'), float('nan'), 10**400):
+        assert curtain.validate_monitor_rect(dict(hint, devicePixelRatio=scale)) is None
+
+
 def test_rapid_launch_switch_then_suppressed_game_dismisses_without_capture(browser):
     page = desktop.mount(browser, settings={**desktop.SETTINGS, 'launch_curtain': True,
                                           'sfw_mode': True, 'sfw_hidden_appids': [444]})
@@ -333,6 +523,60 @@ def test_105_routes_and_repeated_fact_only_refresh_release_listeners(browser, mo
         page.close()
 
 
+@pytest.mark.parametrize('failure', ['reject', 'null'])
+def test_failed_drive_refresh_forgets_shortcuts_but_keeps_steam(browser, failure):
+    page = drives.mount(browser, {'desktop_drive': 'F:'}, driveData={
+        'shortcuts': {'2147483649': 'F:'}, 'drives': {'F:': {'total': 100, 'free': 10}}})
+    try:
+        page.wait_for_selector(".continue-drv-shelf [data-drive='F:']")
+        assert drives.matches(page) == [False, False, False, True, False]
+        page.evaluate("""mode => {
+          const bridge=__ghBridge;
+          window.__ghBridge=raw=>{
+            const r=JSON.parse(raw);
+            if(r.method!=='get_drive_filter')return bridge(raw);
+            __ghPC.reply(r.id,mode==='null',null,r.generation);
+          };
+          __folderChanged();
+        }""", failure)
+        page.locator(".continue-drv-shelf [data-drive='F:']").wait_for(state='detached')
+        assert page.evaluate('__continueDriveFilter.drives()') == ['C:', 'E:']
+        assert drives.matches(page) == [True] * 5
+        page.evaluate("__continueDriveFilter.set('E:')")
+        assert drives.matches(page) == [False, True, True, False, False]
+        assert not page._errors
+    finally:
+        page.close()
+
+
+def test_poll_only_unplug_notifies_filter_observers(browser):
+    page = drives.mount(browser, {'desktop_drive': 'E:'}, driveData={}, pre="""() => {
+      delete SteamClient.InstallFolder.RegisterForInstallFolderChanges;
+      const schedule=window.setInterval;
+      window.setInterval=(fn,ms,...args)=>{
+        if(ms===1500 && fn.name==='tick')window.__pollDrives=fn;
+        return schedule(fn,ms,...args);
+      };
+    }""")
+    try:
+        page.wait_for_selector('.continue-drv-shelf')
+        result = page.evaluate("""() => {
+          const changes=[],filter=__filters.current;
+          window.__reaction=()=>changes.push(filter.Matches(__apps[0]));
+          __reaction(); window.__reaction=null;
+          __pollDrives();
+          installFolderStore.AllInstallFolders.splice(1);
+          __pollDrives();
+          return [...changes];
+        }""")
+        assert result == [False, True]
+        assert drives.matches(page) == [True] * 5
+        assert not page.locator('[data-continue-drive-ui]').count()
+        assert not page._errors
+    finally:
+        page.close()
+
+
 def test_drive_disable_and_unplug_fence_late_folder_results(browser):
     page = drives.mount(browser, {'desktop_drive': 'E:'}, driveData={'shortcuts': {}, 'drives': {}},
         pre="""() => {
@@ -386,6 +630,21 @@ def test_drive_empty_install_set_and_long_changed_label_without_count_change(bro
         assert drives.matches(page) == [True] * 5
         assert page.locator('[data-continue-drive-ui]').count() == 0
         assert not page._errors
+    finally:
+        page.close()
+
+
+def test_tidy_right_section_drift_restores_native_despite_left_sections(browser):
+    page = tidy.mount(browser)
+    try:
+        page.locator('.continue-tidy-ach').wait_for()
+        section = '.fixture-sec-AppDetailsSectionContainer'
+        assert page.locator('#left ' + section).count()
+        page.locator('#right ' + section).evaluate_all("nodes=>nodes.forEach(n=>n.className='renamed')")
+        page.wait_for_function("!document.querySelector('[data-continue-tidy-ui],[data-continue-tidy],[data-continue-tidy-hidden]')")
+        assert page.locator('#native-ach').is_visible()
+        assert page.locator('#dlc').is_visible()
+        assert not page._tidy_errors
     finally:
         page.close()
 

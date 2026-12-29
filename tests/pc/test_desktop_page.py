@@ -490,6 +490,7 @@ def test_desktop_page_trims_transparent_logo_margins(browser):
       const canvas=document.createElement('canvas');canvas.width=400;canvas.height=200;
       const ctx=canvas.getContext('2d');ctx.fillStyle='#f0f0f0';ctx.fillRect(50,80,300,40);
       const image=new Image();image.src=canvas.toDataURL();image.id='native-logo';
+      image.dataset.appid=__fixture.card.appid;
       document.querySelector('#logo').replaceChildren(image);
       window.__dt.settings();
     }""")
@@ -508,6 +509,7 @@ def test_desktop_page_dark_native_logo_and_settings_ui(browser):
       const canvas=document.createElement('canvas');canvas.width=100;canvas.height=30;
       const ctx=canvas.getContext('2d');ctx.fillStyle='#111';ctx.fillRect(0,0,100,30);
       const image=new Image();image.src=canvas.toDataURL();image.id='native-logo';
+      image.dataset.appid=__fixture.card.appid;
       document.querySelector('#logo').replaceChildren(image);
       window.__dt.settings();
     }""")
@@ -620,7 +622,8 @@ def test_harden_logo_inputs(browser, shape):
     page.route(url, lambda route: route.fulfill(status=404 if shape=='broken' else 200,
         content_type='image/png', body=b'broken image' if shape=='broken' else base64.b64decode(encoded),
         headers={'Access-Control-Allow-Origin':'*' if shape=='cors-dark' else 'https://unrelated.invalid'}))
-    page.evaluate("""url => {const img=new Image(); img.src=url; document.querySelector('#logo').replaceChildren(img);}""",
+    page.evaluate("""url => {const img=new Image(); img.dataset.appid=__fixture.card.appid;
+                  img.src=url; document.querySelector('#logo').replaceChildren(img);}""",
                   url if shape in ('no-cors','cors-dark','broken') else 'data:image/png;base64,'+encoded)
     if shape in ('square','tall','broken'):
         page.wait_for_selector('.continue-desktop-logo-text')
@@ -1282,6 +1285,7 @@ def test_desktop_curtain_native_input_lifetime_art_preview_sfw_and_unload(browse
     page.get_by_role('button',name='Test transition',exact=True).click()
     page.wait_for_function('__curtainRequests.length===5')
     preview = page.evaluate('__curtainRequests[4]')
+    assert page.evaluate('__curtainRequests[3].order < __dismissals[0].order && __dismissals[0].order < __curtainRequests[4].order')
     assert preview['title'] == 'Fixture game' and preview['bmp_b64'] == first['bmp_b64']
     assert preview['preview_only'] is True and preview['monitor_rect'] == first['monitor_rect']
     assert page.evaluate('__curtainRPC.length') == 0, 'large frames must bypass the 64 KB RPC bridge'
@@ -1291,7 +1295,7 @@ def test_desktop_curtain_native_input_lifetime_art_preview_sfw_and_unload(browse
       __now+=3500;document.querySelector('#play').click();__lifetime({bRunning:true,unAppID:2124490});
     }""")
     assert page.evaluate('__curtainRequests.length') == 5
-    assert page.evaluate('__dismissals.length') == 1
+    assert page.evaluate('__dismissals.length === 2 && __dismissals[1].order > __curtainRequests[4].order')
     page.get_by_role('button',name='Test transition',exact=True).click()
     page.wait_for_function('__curtainRPC.length===1')
     hidden = page.evaluate('__curtainRPC[0]')
@@ -1316,7 +1320,7 @@ def _curtain_capture_recorder(page):
         headers={'Access-Control-Allow-Origin': '*'}))
     page.evaluate("""() => {
       window.__curtainRequests=[];window.__captureSources=[];window.__capturing=false;
-      window.fetch=(url,args)=>{window.__curtainRequests.push(JSON.parse(args.body));
+      window.fetch=(url,args)=>{if(!url.endsWith('/dismiss'))window.__curtainRequests.push(JSON.parse(args.body));
         return Promise.resolve({ok:true,json:async()=>({ok:true})});};
       const draw=CanvasRenderingContext2D.prototype.drawImage;
       const read=CanvasRenderingContext2D.prototype.getImageData;

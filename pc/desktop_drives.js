@@ -88,6 +88,7 @@ function installDesktopDriveFilter() {
   };
   const rebuildSteamFolders = folders => {
     const apps = new Map(), drives = new Set(), meta = new Map();
+    let changed = false;
     for (const folder of folders || []) {
       const drive = normDrive(folder?.strDriveName) || normDrive(folder?.strFolderPath);
       if (!drive) continue;
@@ -95,19 +96,23 @@ function installDesktopDriveFilter() {
         free:Number(folder.nFreeSpace || 0), total:Number(folder.nCapacity || 0)});
       for (const app of folder.vecApps || []) {
         const aid = Number(app?.nAppID);
-        if (Number.isInteger(aid) && aid > 0) { apps.set(aid, drive); drives.add(drive); }
+        if (Number.isInteger(aid) && aid > 0) {
+          if (steamAppDrive.get(aid) !== drive) changed = true;
+          apps.set(aid, drive); drives.add(drive);
+        }
       }
     }
+    changed ||= apps.size !== steamAppDrive.size;
     steamAppDrive = apps; steamDrives = drives; folderMeta = meta; cachedDrives = null;
+    return changed;
   };
   const applyBackend = data => {
-    if (!data || typeof data !== 'object') return;
     const shortcuts = new Map(), meta = new Map();
-    for (const [key, value] of Object.entries(data.shortcuts || {})) {
+    for (const [key, value] of Object.entries(data?.shortcuts || {})) {
       const drive = normDrive(value), aid = Number(key);
       if (drive && Number.isFinite(aid)) shortcuts.set(aid, drive);
     }
-    for (const [key, value] of Object.entries(data.drives || {})) {
+    for (const [key, value] of Object.entries(data?.drives || {})) {
       const drive = normDrive(key);
       if (drive && value && typeof value === 'object') meta.set(drive, value);
     }
@@ -115,7 +120,7 @@ function installDesktopDriveFilter() {
   };
   const syncFromStore = () => guard(() => {
     const list = window.installFolderStore?.AllInstallFolders;
-    if (Array.isArray(list)) rebuildSteamFolders(list);
+    return Array.isArray(list) && rebuildSteamFolders(list);
   });
 
   function patchFilters() {
@@ -408,23 +413,24 @@ function installDesktopDriveFilter() {
     }));
     observer?.observe(doc.body, {childList:true, subtree:true});
   }
-  async function refresh() {
+  async function refresh(fromStore = false) {
     if (disposed || !patch) return;
     const ticket = ++revision;
     refreshedAt = Date.now();
-    let changed = false;
-    try {
-      const folders = await window.SteamClient?.InstallFolder?.GetInstallFolders?.();
+    if (!fromStore) {
+      try {
+        const folders = await window.SteamClient?.InstallFolder?.GetInstallFolders?.();
+        if (ticket !== revision) return;
+        if (Array.isArray(folders)) rebuildSteamFolders(folders);
+      } catch (_) {}
       if (ticket !== revision) return;
-      if (Array.isArray(folders)) { rebuildSteamFolders(folders); changed = true; }
-    } catch (_) {}
-    if (ticket !== revision) return;
-    try {
-      const data = await call('get_drive_filter');
-      if (ticket !== revision) return;
-      if (data && typeof data === 'object') { applyBackend(data); changed = true; }
-    } catch (_) { /* Older/absent backend: Steam games still filter, shortcuts stay under All. */ }
-    if (ticket === revision && changed && patch) { patch.notify(); scheduleRender(); }
+    }
+    let data;
+    try { data = await call('get_drive_filter'); } catch (_) {}
+    if (ticket !== revision || !patch) return;
+    // A failed request cannot confirm that any shortcut drive is still present.
+    applyBackend(data);
+    patch.notify(); scheduleRender();
   }
   function enable() {
     if (patch || disposed) return;
@@ -465,8 +471,11 @@ function installDesktopDriveFilter() {
     if (disposed) return;
     if (!patch) { if (enabled()) enable(); if (!patch) return; }   // Steam's filter store can appear after our settings (cheap probe)
     if (idle(desktopDoc())) return;
-    syncFromStore();
-    if (Date.now() - refreshedAt > 120000) refresh();
+    if (syncFromStore()) {
+      // Some Steam builds silently update the store without a folder callback.
+      patch.notify();
+      refresh(true); // Invalidate older requests without re-reading a stale folder snapshot.
+    } else if (Date.now() - refreshedAt > 120000) refresh();
     renderUI();
   }
   return {

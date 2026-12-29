@@ -543,7 +543,7 @@ function installDesktopTidy() {
     invalidateRoute();if(!appid)return;
     const next=first(doc,C.ov.Container),columns=first(next,C.ov.ColumnContainer),links=first(next,C.links.LinksSectionBody);
     const left=first(columns,C.ov.LeftColumn),right=first(columns,C.ov.RightColumn);
-    if(!left || !right || left===right || !links || !first(next,C.sec.AppDetailsSectionContainer)){
+    if(!left || !right || left===right || !links || !first(right,C.sec.AppDetailsSectionContainer)){
       clearPage();warn('anchors-unavailable');return;
     }
     if(root && root!==next)clearPage();root=next;

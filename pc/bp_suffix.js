@@ -660,7 +660,7 @@ function _pcEncodeCanvasBmp24(cv) {
   for (let i = 0; i < u8.length; i += 8192) bin += String.fromCharCode(...u8.subarray(i, i + 8192));
   return btoa(bin);
 }
-function _pcArtMatches(src, doc, aid, requireOwner = true) {
+function _pcArtMatches(src, doc, aid) {
   try {
     const owner = src?.closest?.('.gh-root');
     let explicitOwner = false, identified = false;
@@ -677,23 +677,24 @@ function _pcArtMatches(src, doc, aid, requireOwner = true) {
     // Check both the loaded and requested URL: Steam may update src before
     // currentSrc, or replace a hero while keeping its original source marker.
     if (src?.currentSrc && src.src && src.currentSrc !== src.src) return false;
-    for (const raw of new Set([src?.currentSrc, src?.src, src?.getAttribute?.('data-continue-hero-original')])) {
+    const loaded = src?.currentSrc || src?.src;
+    for (const raw of new Set([loaded, src?.getAttribute?.('data-continue-hero-original')])) {
       if (!raw) continue;
       const url = new URL(raw, doc.baseURI || 'https://steamloopback.host/');
       if (url.protocol === 'data:' || url.protocol === 'blob:') continue;
       const path = decodeURIComponent(url.pathname);
       for (const id of path.matchAll(/\/(?:apps|assets|hero4k|media)\/(\d+)(?=[/_.-]|$)/gi)) {
         if (!matches(id[1])) return false;
-        identified = true;
+        if (raw === loaded) identified = true;
       }
       for (const [key, id] of url.searchParams) {
         if (key.toLowerCase() !== 'appid') continue;
         if (!matches(id)) return false;
-        identified = true;
+        if (raw === loaded) identified = true;
       }
     }
     const continued = owner || src?.matches?.('video.continue-desktop-video, .gh-bg, .gh-logo, .gh-root');
-    return !requireOwner || (explicitOwner || identified) && (!continued || explicitOwner);
+    return explicitOwner || (identified && !continued);
   } catch { return false; }
 }
 function _pcCaptureStageBmpB64(doc, aid) {
@@ -773,8 +774,8 @@ let _pcCurtainOrder = 0, _pcCurtainOwner = null;
 function _pcNextCurtainOrder() {
   return _pcCurtainOrder = Math.max(_pcCurtainOrder + 1, Math.floor((performance.timeOrigin + performance.now()) * 1000));
 }
-function _pcReleaseCurtain() {
-  if (!_pcCurtainOwner) return;
+function _pcReleaseCurtain(aid) {
+  if (!_pcCurtainOwner || (aid != null && _pcCurtainOwner.aid !== aid)) return;
   _pcCurtainOwner = null;
   try {
     window.fetch(DATA + 'api/launch_curtain/dismiss', {
@@ -785,10 +786,11 @@ function _pcReleaseCurtain() {
 function _pcCurtainPayload(doc, aid, preview_only = false) {
   const win = doc?.defaultView;
   const candidate = { x: win?.screenX, y: win?.screenY, w: win?.outerWidth, h: win?.outerHeight };
+  if (win?.devicePixelRatio > 0 && win.devicePixelRatio !== 1) candidate.devicePixelRatio = win.devicePixelRatio;
   const monitor_rect = Object.values(candidate).every(Number.isFinite) && candidate.w > 0 && candidate.h > 0 ? candidate : null;
   const desktop = window.__continueDesktopPage?.launchContext?.();
   const safe = Number.isInteger(aid) && aid > 0 && aid <= 0xffffffff &&
-    !(desktop?.doc === doc && desktop?.suppressed) &&
+    !(desktop?.appid === aid && desktop.suppressed) &&
     typeof sfwSuppressed === 'function' && !sfwSuppressed(aid, null, pluginSettings);
   if (!safe || (_pcCurtainOwner && _pcCurtainOwner.aid !== aid)) _pcReleaseCurtain();
   if (safe) _pcCurtainOwner = {doc, aid};
@@ -812,12 +814,20 @@ function _pcTestLaunchCurtain(desktop = false) {
 }
 function patchLaunchCurtain() {
   let lastTrigger = -Infinity, lastApp = 0, disposed = false, lifetimeReg = null, lifetimeRegistered = false;
+  // Lifetime notifications can arrive long after the input debounce expired.
+  // A stop or a fresh Play action starts a new launch for this AppID.
+  const dismissed = new Set();
+  const dismissByInput = () => {
+    if (!_pcCurtainOwner) return;
+    dismissed.add(_pcCurtainOwner.aid);
+    _pcReleaseCurtain();
+  };
   const checkPolicy = () => {
     if (_pcCurtainOwner && (pluginSettings?.launch_curtain !== true || typeof sfwSuppressed !== 'function'
         || sfwSuppressed(_pcCurtainOwner.aid, null, pluginSettings))) _pcReleaseCurtain();
   };
   const route = (doc, aid) => {
-    if (_pcCurtainOwner && _pcCurtainOwner.doc === doc && aid && _pcCurtainOwner.aid !== aid) {
+    if (_pcCurtainOwner && _pcCurtainOwner.doc === doc && _pcCurtainOwner.aid !== aid) {
       lastApp = 0;
       _pcReleaseCurtain();
     }
@@ -839,6 +849,7 @@ function patchLaunchCurtain() {
         return;
       }
       if (lastApp === aid && now - lastTrigger < 3500) return;
+      dismissed.delete(aid);
       lastTrigger = now; lastApp = aid;
       const payload = _pcCurtainPayload(doc, aid);
       if (!payload.appid) return;
@@ -848,26 +859,25 @@ function patchLaunchCurtain() {
       }).catch(() => {});
     } catch {}
   };
+  const isPlayButton = (btn) => {
+    if (!btn || btn.disabled || btn.getAttribute?.('aria-disabled') === 'true') return false;
+    const action = contextFor(btn.ownerDocument).action;
+    if (!action?.PlayButtonContainer || !btn.closest?.('.' + action.PlayButtonContainer)) return false;
+    if (action.Disabled && btn.closest?.('.' + action.Disabled)) return false;
+    const txt = String(btn.textContent || '').trim().toLowerCase();
+    if (!txt || txt.length > 40) return false;
+    return txt === String(t('pc_continue') || '').toLowerCase()
+      || /^(play|играть|грати|spielen|jugar|jogar|开始游戏|continue|продолжить|продовжити)$/i.test(txt);
+  };
   const onClick = (ev) => {
     try {
       const btn = ev.target?.closest?.('button, [role="button"], .Focusable');
-      if (!btn) return;
-      if (btn.disabled || btn.getAttribute?.('aria-disabled') === 'true') return;
-      const action = contextFor(btn.ownerDocument).action;
-      const playCls = action?.PlayButtonContainer;
-      if (!playCls || !btn.closest?.('.' + playCls)) return;
-      const disCls = action?.Disabled;
-      if (disCls && btn.closest?.('.' + disCls)) return;
-      const txt = String(btn.textContent || '').trim().toLowerCase();
-      if (!txt || txt.length > 40) return;
-      const isPlay = txt === String(t('pc_continue') || '').toLowerCase()
-        || /^(play|играть|грати|spielen|jugar|jogar|开始游戏|continue|продолжить|продовжити)$/i.test(txt);
-      if (!isPlay) return;
-      trigger(btn.ownerDocument);
+      if (isPlayButton(btn)) trigger(btn.ownerDocument);
+      else dismissByInput();
     } catch {}
   };
   const onKeyDown = (ev) => {
-    if (ev.key === 'Escape' || (ev.altKey && ev.key === 'Tab')) { _pcReleaseCurtain(); return; }
+    if (ev.key === 'Escape' || (ev.altKey && ev.key === 'Tab')) { dismissByInput(); return; }
     if (ev.repeat || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey
       || (!['Enter', ' ', 'Space', 'Spacebar'].includes(ev.key) && ev.code !== 'Space')) return;
     const doc = ev.target?.ownerDocument || uiDocument();
@@ -877,20 +887,27 @@ function patchLaunchCurtain() {
     onClick({ target: focused });
   };
   const onLifetime = (e) => {
-    if (disposed || e?.bRunning !== true) return;
-    if (_pcCurtainOwner && Number(e.unAppID) !== _pcCurtainOwner.aid &&
-        typeof sfwSuppressed === 'function' && sfwSuppressed(e.unAppID, null, pluginSettings)) _pcReleaseCurtain();
+    if (disposed) return;
+    const aid = Number(e?.unAppID);
+    if (e?.bRunning === false) dismissed.delete(aid);
+    if (e?.bRunning !== true || dismissed.has(aid)) return;
+    if (_pcCurtainOwner && aid !== _pcCurtainOwner.aid &&
+        typeof sfwSuppressed === 'function' && sfwSuppressed(aid, null, pluginSettings)) _pcReleaseCurtain();
     // Desktop selection can differ from Big Picture. Only the focused owning window wins.
     for (const doc of docs) {
       if (doc.hidden || doc.defaultView?.closed || doc.hasFocus?.() === false) continue;
-      if (Number(e.unAppID) === contextFor(doc).appid) { trigger(doc); break; }
+      if (aid === contextFor(doc).appid) { trigger(doc); break; }
     }
   };
   const docs = new Set();
   let bpHistory = null, stopRoute = null;
   const detach = (d) => {
     if (_pcCurtainOwner?.doc === d) _pcReleaseCurtain();
-    try { d.removeEventListener?.('click', onClick, true); d.removeEventListener?.('keydown', onKeyDown, true); } catch {}
+    try {
+      d.removeEventListener?.('click', onClick, true);
+      d.removeEventListener?.('auxclick', dismissByInput, true);
+      d.removeEventListener?.('keydown', onKeyDown, true);
+    } catch {}
     docs.delete(d);
   };
   const attach = () => {
@@ -908,6 +925,7 @@ function patchLaunchCurtain() {
     for (const old of Array.from(docs)) if (!current.has(old)) detach(old);
     for (const d of current) if (d && typeof d.addEventListener === 'function' && !docs.has(d)) {
       d.addEventListener('click', onClick, true);
+      d.addEventListener('auxclick', dismissByInput, true);
       d.addEventListener('keydown', onKeyDown, true);
       docs.add(d);
     }
@@ -965,7 +983,15 @@ call('get_settings').then(settings => {
 applyHomeLiveSetting(true);
 window.__ghPC = {
   ver: null, // The bundle builder publishes the version after all desktop modules.
-  reply(id, ok, value, generation) { if (generation !== __ghGeneration) return; const pending = __ghPending.get(id); if (!pending) return; clearTimeout(pending.timer); __ghPending.delete(id); ok ? pending.resolve(value) : pending.reject(pcBridgeError('failed', value)); },
+  reply(id, ok, value, generation) {
+    if (generation !== __ghGeneration) return;
+    const pending = __ghPending.get(id);
+    if (!pending) return;
+    clearTimeout(pending.timer); __ghPending.delete(id);
+    // Big Picture also refreshes cards outside the desktop page adapter.
+    if (ok && (value?.sfw_hidden || value?.sfw_pending || value?.sfw_suppressed)) _pcReleaseCurtain(Number(value.appid));
+    ok ? pending.resolve(value) : pending.reject(pcBridgeError('failed', value));
+  },
   debug: { FIT, settings: openPcSettings, art: openArtPicker, music: openMusicPicker, themes: openThemes,
     movie: setStartupMovie, movieState: () => { const s = steamSettingsApi()?.store.m_ClientSettings || {}; return {id:String(s.startup_movie_id ?? '0'),path:s.startup_movie_local_path || '',shuffle:!!s.startup_movie_shuffle}; } },
   unload(next) {

@@ -944,7 +944,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
   }
   function render() {
     if (!target?.BrowserWindow) return;
-    if (!doc || !settings || settings.desktop_page === false || !appid || !card || card.sfw_pending || sfwSuppressed(appid,card,settings)) { clearView(); return; }
+    if (!doc || !settings || settings.desktop_page === false || !appid || !card || card.sfw_pending || card.sfw_suppressed || sfwSuppressed(appid,card,settings)) { clearView(); return; }
     const hero = query(doc,header.TopCapsule), logoHost = query(hero,header.TitleImageContainer);
     if (!hero) { clearView(); warn('anchors-unavailable'); return; }
     const display = card.display || {}, block = card.block || {}, state = emptyState(card);
@@ -959,7 +959,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     if (plain && !allowed) { clearView(); return; }
     const videoRel = allowed ? pickVideo(card.media,card.bg_mode,settings.live_bg,power.ac,true,true) : null;
     const candidate = logoHost?.querySelector('img');
-    const nativeLogo = candidate && _pcArtMatches(candidate,doc,appid,false) ? candidate : null;
+    const nativeLogo = candidate && _pcArtMatches(candidate,doc,appid) ? candidate : null;
     const logoSrc = nativeLogo?.currentSrc || nativeLogo?.src || mediaUrl(card.media?.logo) || '';
     const appName = app?.display_name || '';
     const signature = JSON.stringify([appid,card,hltb,facts,LANGUAGE,settings,videoRel,diskInfo(),logoSrc,appName,absent]);
@@ -1112,6 +1112,15 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
       }
     }
   }
+  function acceptCard(next) {
+    card=next;
+    // Clear both surfaces before awaiting any follow-up metadata, even if
+    // Steam kept the same route and the metadata request never completes.
+    if (card?.sfw_pending || card?.sfw_suppressed || sfwSuppressed(appid,card,settings)) {
+      _pcReleaseCurtain(appid);
+      clearView();
+    }
+  }
   async function loadCard() {
     if (!appid || loading || !settings || settings.desktop_page === false) return;
     const id=appid, ticket=generation; loading=true; requestedAt=Date.now();
@@ -1120,7 +1129,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
       const next=await localizedCall('get_card',id,name);
       if (disposed || ticket!==generation || currentId()!==id) return;
       if (next?.appid != null && Number(next.appid)!==id) return;
-      card=next;
+      acceptCard(next);
       if (card?.sfw_pending) {
         const about=await localizedCall('get_about',id);
         if (disposed || ticket!==generation || currentId()!==id) return;
@@ -1129,7 +1138,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
           const verified=await localizedCall('get_card',id,name);
           if (disposed || ticket!==generation || currentId()!==id) return;
           if (verified?.appid != null && Number(verified.appid)!==id) return;
-          card=verified;
+          acceptCard(verified);
         }
       }
       hltb=card?.hltb || hltb; render(); askAchievements();

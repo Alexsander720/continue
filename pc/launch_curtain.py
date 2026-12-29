@@ -22,6 +22,7 @@ import os
 import struct
 import threading
 import time
+import weakref
 from typing import Any, Optional
 
 log = logging.getLogger("continue_pc.curtain")
@@ -44,7 +45,9 @@ _IGNORED_PREFIXES = ("easyanticheat", "r5apex_eac")
 
 _LOCK = threading.Lock()
 _WINDOW_LOCK = threading.Lock()
-_WORKERS: set[threading.Thread] = set()
+# threading retains running threads. Tracking them must not keep a discarded
+# thread alive when its target never runs.
+_WORKERS: weakref.WeakSet[threading.Thread] = weakref.WeakSet()
 _PAINT_LOCK = threading.Lock()
 _ACTIVE_STOP: Optional[threading.Event] = None
 _ACTIVE_THREAD: Optional[threading.Thread] = None
@@ -294,8 +297,11 @@ def decode_bmp_b64(b64_text: Any) -> Optional[bytes]:
 
 
 def validate_monitor_rect(value: Any) -> Optional[dict[str, int]]:
-    """Bound untrusted browser coordinates; Win32 resolves the actual monitor bounds."""
+    """Normalize CSS hints to bounded physical pixels once, dropping the scale."""
     if not isinstance(value, dict):
+        return None
+    scale = value.get("devicePixelRatio", 1)
+    if isinstance(scale, bool) or not isinstance(scale, (int, float)) or not 0 < scale <= 8:
         return None
     result = {}
     for key in ("x", "y", "w", "h"):
@@ -304,7 +310,10 @@ def validate_monitor_rect(value: Any) -> Optional[dict[str, int]]:
             return None
         if abs(n) > 131072 or not math.isfinite(n):
             return None
-        result[key] = int(round(n))
+        pixels = round(n * scale)
+        if abs(pixels) > 131072:
+            return None
+        result[key] = pixels
     if not (16 <= result["w"] <= 32768 and 16 <= result["h"] <= 32768):
         return None
     return result
@@ -442,7 +451,8 @@ def _create_frame_cache(user32, gdi32, hwnd, parsed_bmp, title, width, height):
         return dc, bitmap, old
     finally:
         try:
-            user32.ReleaseDC(hwnd, screen)
+            if not user32.ReleaseDC(hwnd, screen):
+                raise OSError("ReleaseDC failed")
         except BaseException:
             ready = False  # the caller will never receive the completed cache
             raise
@@ -576,10 +586,8 @@ def _run_curtain_win32(
     global _ACTIVE_STOP, _ACTIVE_THREAD
     old_dpi = None
     try:
-        with _LOCK:
-            if os.name != "nt" or stop_ev.is_set():
-                return
-            _WORKERS.add(threading.current_thread())
+        if os.name != "nt" or stop_ev.is_set():
+            return
         user32, _, _ = _get_win32()
         try:
             old_dpi = user32.SetThreadDpiAwarenessContext(wt.HANDLE(-4))  # PER_MONITOR_AWARE_V2
@@ -844,9 +852,13 @@ def start_curtain(
             return {"ok": True, "supported": True, "started": False}
         _ACTIVE_STOP = stop_ev
         _ACTIVE_THREAD = th
+        # Publish before start so dismiss(wait=True) also joins workers that
+        # have not entered their target yet. Both operations hold _LOCK.
+        _WORKERS.add(th)
         try:
             th.start()
-        except Exception:
+        except BaseException:
+            _WORKERS.discard(th)
             stop_ev.set()
             _ACTIVE_STOP = _ACTIVE_THREAD = None
             raise
