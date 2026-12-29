@@ -27,7 +27,7 @@ const context={console,Promise,Map,Set,Math,Number,JSON,Error,Date:{now:()=>now}
  setInterval(fn,ms){timers.set(++seq,{fn,at:now+ms,ms});return seq;},clearInterval:id=>timers.delete(id),
  setTimeout(fn,ms){timers.set(++seq,{fn,at:now+ms,ms:0});return seq;},clearTimeout:id=>timers.delete(id),
  DATA:'http://fixture/',IS_LINUX:platform==='deck',LANGUAGE:'en',useStandaloneMusic:null,
- sourceListeners:new Set(),settingsListeners:new Set(),pluginSettings:clone(store),viewing:{appid:42,name:'Fixture'},
+ sourceListeners:new Set(),settingsListeners:new Set(),pluginSettings:clone(store),viewing:{appid:42,name:'Fixture'},viewingGeneration:0,
  React:{Fragment:'Fragment'},DFL:new Proxy({}, {get:(_,k)=>k}),uiDocument:()=>doc,uiBusy:()=>busy,pcBusy:()=>busy,
  continueMusicAllowed:()=>true,seekResume:noop,notePos:noop,homeLiveRefresh:noop,useLanguage:noop,useViewing:()=>null,sceneOptions:()=>[],ScenePacks:noop,pickScene:()=>null,
  applyLaunchNoticeSetting:noop,applyHomeSetting:noop,applyHomeLiveSetting:noop,

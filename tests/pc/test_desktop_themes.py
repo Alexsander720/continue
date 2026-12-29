@@ -47,6 +47,7 @@ def test_expedition_logo_moves_above_text_on_resize(browser):
         logo = (ROOT / "site/media/1903340/logo.png").read_bytes()
         page.evaluate("""src=>{
             const img = new Image();
+            img.dataset.appid = '1903340';
             img.src=src;
             document.querySelector('#logo').append(img);
         }""", "data:image/png;base64," + base64.b64encode(logo).decode())

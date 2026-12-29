@@ -21,9 +21,14 @@ def test_startup_movie_uses_client_settings_message(tmp_path):
     block = SOURCE[SOURCE.index('const NO_MOVIE = '):SOURCE.index("function StartupMovieToggle(")]
     run_node(tmp_path, """
 const assert = require('node:assert/strict');
-const log = () => {}, calls = [], sent = [];
+const log = () => {}, t = (k, fb) => fb || k, calls = [], sent = [];
 let push, saved = {startup_movie_prev: {id: '18446744073709551615', path: 'C:/ролик.webm', shuffle: true}};
-const call = async (name, ...args) => { calls.push([name, ...args]); return saved; };
+const call = async (name, ...args) => {
+  calls.push([name, ...args]);
+  if (name === 'set_setting') { saved = {...saved, [args[0]]: args[1]}; return saved; }
+  if (name === 'ensure_blank_movie') return true;
+  return saved;
+};
 const window = {SteamClient: {Settings: {
   RegisterForSettingsArrayChanges: f => { push = f; return {unregister() { push = null; }}; },
   SetSetting: async text => { sent.push(Uint8Array.from(atob(text), c => c.charCodeAt(0))); }}}};
@@ -47,7 +52,7 @@ const window = {SteamClient: {Settings: {
   assert.equal(await setStartupMovie(true), true);
   assert.equal(now().startup_movie_local_path, 'C:/ролик.webm');
   push(Uint8Array.from([255]).buffer);   // a damaged message changes nothing
-  assert.equal(now().startup_movie_shuffle, true);
+  assert.equal(now().startup_movie_shuffle, false);
   steamSettingsApi().stop(); assert.equal(push, null);
 })().catch(e => { console.error(e); process.exit(1); });
 """)

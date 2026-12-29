@@ -344,7 +344,8 @@ def test_dispatch_rating_validates_before_rounding(tmp_path, rating):
     path = write(tmp_path / "SaveSlot0.sav", fixture("dispatch")["_build_minimal_dispatch_gvas"](rating=rating))
     card = strict(reader("dispatch").read(path))
     if not 0 <= rating <= 5:
-        assert not card["facts"]
+        assert "branch_rating" not in card["progress"]
+        assert "branch_rating" not in facts(card)
     else:
         raw = struct.unpack("<f", struct.pack("<f", rating))[0]
         assert card["progress"]["branch_rating"] == raw

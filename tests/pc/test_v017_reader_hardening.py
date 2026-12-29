@@ -434,7 +434,7 @@ def test_deck_saves_read_guards_invalid_appid(tmp_path, bad_appid, expected_exc)
     before = getattr(deck_saves._CURRENT, "appid", None)
     result = deck_saves.read(bad_appid, str(tmp_path))
     assert isinstance(result, dict)
-    assert result.get("error", "").startswith(expected_exc + ":")
+    assert result.get("error") == expected_exc
     assert getattr(deck_saves._CURRENT, "appid", None) == before
 
 

@@ -184,9 +184,9 @@ def test_rpc_generation_rejects_old_context_reply_with_reused_request_id():
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const pre=fs.readFileSync('pc/bp_prelude.js','utf8'),suffix=fs.readFileSync('pc/bp_suffix.js','utf8');
 const bridge=pre.slice(pre.indexOf('const __ghPending'),pre.indexOf('const routerHook'));
-const reply=suffix.split('\n').find(s=>s.trim().startsWith('reply(id, ok, value')).trim().replace(/,$/,'');
+const reply=suffix.match(/  reply\(id, ok, value, generation\) \{[\s\S]*?\n  \},/)[0].trim().replace(/,$/,'');
 const messages=[],window={__ghBridge:raw=>messages.push(JSON.parse(raw))};
-function context(){vm.runInNewContext(bridge+';window.__ghPC={'+reply+'};window.request=call;', {window,setTimeout:()=>0,clearTimeout:()=>{}});}
+function context(){vm.runInNewContext(bridge+';const _pcReleaseCurtain=()=>{};window.__ghPC={'+reply+'};window.request=call;', {window,setTimeout:()=>0,clearTimeout:()=>{}});}
 (async()=>{
  context();window.request('get_card',111);
  context();let resolved=false,value;

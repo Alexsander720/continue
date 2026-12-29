@@ -768,9 +768,9 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
 const prelude=fs.readFileSync('pc/bp_prelude.js','utf8');
 const suffix=fs.readFileSync('pc/bp_suffix.js','utf8');
 const c=vm.createContext({console:{warn(){}},window:{},Promise,Map,Error,Date,Math,JSON,setTimeout(){},clearTimeout(){}});
-vm.runInContext('const __ghPending=new Map(); const __ghGeneration="test"; let __ghSeq=0; let LANGUAGE="en";'+
+vm.runInContext('const __ghPending=new Map(); const __ghGeneration="test"; let __ghSeq=0; let LANGUAGE="en"; const _pcReleaseCurtain=()=>{};'+
  prelude.slice(prelude.indexOf('function pcBridgeError('),prelude.indexOf('const routerHook ='))+
- ';this.rpc=call; this.reply={'+suffix.match(/  reply\(id, ok, value, generation\).*\},/)[0]+'};',c);
+ ';this.rpc=call; this.reply={'+suffix.match(/  reply\(id, ok, value, generation\) \{[\s\S]*?\n  \},/)[0]+'};',c);
 (async()=>{
  const messages=new Set();
  for(const language of ['en','ru','uk','de','es','pt-br','zh-cn']) {

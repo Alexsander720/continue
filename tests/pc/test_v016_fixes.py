@@ -119,8 +119,9 @@ def test_dd_records_and_logs_empty_save_reason(caplog):
         with mock.patch("reader_sandbox.read_card", return_value=empty_payload):
             assert deck_saves._dd("undertale") is None
             assert deck_saves._dd("undertale") is None
-    said = [r for r in caplog.records if "Undertale: file0 missing in save folder" in r.message and r.name == "continue.deck_saves"]
+    said = [r for r in caplog.records if "empty save: reader_empty" in r.message and r.name == "continue.deck_saves"]
     assert len(said) == 1, "the same reason is written to the log once"
+    assert all("file0 missing" not in r.message for r in caplog.records), "raw reader reasons must stay scrubbed"
 
     # After a successful read the same reason is news again.
     valid_payload = {
