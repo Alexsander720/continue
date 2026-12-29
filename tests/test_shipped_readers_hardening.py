@@ -290,6 +290,7 @@ def test_gow_all_local_icons_resolve_with_reader_assets_hidden(tmp_path, monkeyp
     shutil.copyfile(assets / "manifest.json", icons / "manifest.json")
     shutil.copytree(assets / str(gow.APPID), icons / str(gow.APPID))
     apply_icons = _apply_icons(icons.parent)
+    monkeypatch.setattr(Pictures, "_copy", staticmethod(lambda src, dst: (dst.parent.mkdir(parents=True, exist_ok=True), shutil.copyfile(src, dst))))
     pictures = Pictures(tmp_path / "media", icons.parent)
     manifest = json.loads((icons / "manifest.json").read_text("utf-8"))[str(gow.APPID)]
     regions = table("god_of_war_ragnarok")["regions"]

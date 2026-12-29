@@ -874,10 +874,11 @@ def test_desktop_facts_fit_narrow_hero_and_reset(browser):
     page.wait_for_function("document.querySelector('.continue-desktop-prev').disabled")
     rail.focus()
     page.keyboard.press("End")
-    page.wait_for_function("document.querySelector('.continue-desktop-next').disabled")
-    assert rail.evaluate("""s => {
-      const last = [...s.children].filter(n => !n.hasAttribute('data-cb-hidden')).at(-1).getBoundingClientRect();
-      return last.width > 0 && last.right <= s.getBoundingClientRect().right + 1;
+    page.wait_for_function("""() => {
+      const next = document.querySelector('.continue-desktop-next');
+      const s = document.querySelector('.continue-desktop-facts');
+      const last = [...s.children].filter(n => !n.hasAttribute('data-cb-hidden')).at(-1)?.getBoundingClientRect();
+      return Boolean(next?.disabled && last && last.width > 0 && last.right <= s.getBoundingClientRect().right + 1);
     }""")
     page.keyboard.press("Home")
     page.wait_for_function("document.querySelector('.continue-desktop-prev').disabled")

@@ -181,7 +181,10 @@ def test_staging_recovery_preserves_unrecorded_or_unsafe_paths(layout, tamper):
         if tamper == 'link':
             stage.joinpath('keep').unlink()
             stage.rmdir()
-            subprocess.run(['cmd', '/c', 'mklink', '/J', str(stage), str(layout['steam'])], check=True, capture_output=True)
+            if os.name == 'nt':
+                subprocess.run(['cmd', '/c', 'mklink', '/J', str(stage), str(layout['steam'])], check=True, capture_output=True)
+            else:
+                os.symlink(layout['steam'], stage, target_is_directory=True)
         journal.write_text(json.dumps({'state': 'staging', 'stage': name, 'backup': 'app.prev',
             'current': '0.1.0', 'next': '0.2.0', 'nonce': 'a' * 32}))
     result = common_snippet(layout, 'Restore-ContinueUpdateStaging')
@@ -189,7 +192,10 @@ def test_staging_recovery_preserves_unrecorded_or_unsafe_paths(layout, tamper):
     assert stage.exists() and (layout['root'] / 'app').exists()
     assert (layout['steam'] / 'steam.exe').read_bytes() == b'fake Steam, never executed'
     if tamper == 'link':
-        os.rmdir(stage)
+        if os.name == 'nt':
+            os.rmdir(stage)
+        else:
+            stage.unlink()
 
 
 @pytest.mark.parametrize('media,injection,expected', [

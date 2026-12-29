@@ -984,7 +984,7 @@ def receive_profile_from_lan(
             except Exception:
                 pass
         return {"ok": False, "error": code}
-    except (OSError, ValueError):
+    except (OSError, ValueError, http.client.HTTPException):
         return {"ok": False, "error": "unreachable"}
 
     if not isinstance(c_data, dict) or c_data.get("protocol") != PROTOCOL or not isinstance(c_data.get("nonce"), str):
@@ -1038,7 +1038,7 @@ def receive_profile_from_lan(
             except Exception:
                 pass
         return {"ok": False, "error": code}
-    except (OSError, ValueError):
+    except (OSError, ValueError, http.client.HTTPException):
         return {"ok": False, "error": "unreachable"}
 
     if not isinstance(p_data, dict) or not p_data.get("ok") or p_data.get("protocol") != PROTOCOL:

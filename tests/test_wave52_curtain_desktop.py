@@ -1,7 +1,9 @@
 """Wave 52. Real offline Chromium bundle, synthetic windows, no live Steam access."""
 from __future__ import annotations
 
+import ctypes
 import json
+import os
 import sys
 import threading
 import time
@@ -34,7 +36,14 @@ def test_launcher_never_settles_as_game(exe):
     assert not curtain._ignored_exe('RedDeadRedemption.exe')
 
 
+def _mock_win32_platform(monkeypatch):
+    monkeypatch.setattr(curtain, 'os', SimpleNamespace(name='nt', environ=os.environ, getpid=os.getpid))
+    if not hasattr(ctypes, 'WINFUNCTYPE'):
+        monkeypatch.setattr(ctypes, 'WINFUNCTYPE', ctypes.CFUNCTYPE, raising=False)
+
+
 def test_splash_size_and_class(monkeypatch):
+    _mock_win32_platform(monkeypatch)
     bounds = (-5120, -300, 5120, 1440)
     assert not curtain._substantial_window(curtain.wt.RECT(-3000, 0, -2040, 540), bounds)
     assert curtain._substantial_window(curtain.wt.RECT(-3000, 0, -1080, 1080), bounds)
@@ -57,6 +66,7 @@ def test_splash_size_and_class(monkeypatch):
 
 @pytest.fixture
 def window(monkeypatch):
+    _mock_win32_platform(monkeypatch)
     user, gdi, kernel = Mock(), Mock(), Mock()
     user.CreateWindowExW.return_value = 452
     user.PeekMessageW.return_value = 0
@@ -129,6 +139,7 @@ def test_failed_bitmap_reselection_deletes_dc_before_bitmap():
 
 
 def test_dismiss_during_decode_cannot_resurrect_old_frame(monkeypatch):
+    _mock_win32_platform(monkeypatch)
     monkeypatch.delenv('CONTINUE_NO_LAUNCH_CURTAIN', raising=False)
     def decode(_):
         curtain.dismiss()
@@ -143,6 +154,7 @@ def test_dismiss_during_decode_cannot_resurrect_old_frame(monkeypatch):
 
 
 def test_thread_start_failure_clears_owner(monkeypatch):
+    _mock_win32_platform(monkeypatch)
     monkeypatch.delenv('CONTINUE_NO_LAUNCH_CURTAIN', raising=False)
     workers = curtain._WORKERS.copy()
     def fail_start(worker):
@@ -159,6 +171,7 @@ def test_thread_start_failure_clears_owner(monkeypatch):
 
 
 def test_dismiss_wait_joins_before_worker_enters_target(monkeypatch):
+    _mock_win32_platform(monkeypatch)
     monkeypatch.delenv('CONTINUE_NO_LAUNCH_CURTAIN', raising=False)
     entered, release = threading.Event(), threading.Event()
     original = curtain._run_curtain_win32
@@ -185,6 +198,7 @@ def test_dismiss_wait_joins_before_worker_enters_target(monkeypatch):
 
 
 def test_session_close_joins_all_curtains(monkeypatch):
+    _mock_win32_platform(monkeypatch)
     monkeypatch.delenv('CONTINUE_NO_LAUNCH_CURTAIN', raising=False)
     started, finished = threading.Event(), []
     def hold(*args):

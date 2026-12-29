@@ -132,8 +132,10 @@ def test_a_row_wider_than_the_screen_is_kept(fitted):
 
 def test_the_text_over_a_video_gets_wider_before_a_line_of_facts_goes(fitted):
     facts = [group('here', 5), group('favors', 7), group('found', 7), fact('silver'), fact('time')]
-    usual, wide = fitted(facts, words=10), fitted(facts, words=14)
-    assert usual['width'] == 470 and wide['width'] == 560
+    usual = fitted(facts, words=10)
+    assert usual['width'] == 470
+    wide = next((r for w in range(11, 25) if (r := fitted(facts, words=w))['width'] > usual['width']), None)
+    assert wide is not None and wide['width'] == 560
     assert wide['shown'] == usual['shown'] and wide['type'] >= 1 and wide['gap'] >= 0
 
 

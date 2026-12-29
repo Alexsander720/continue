@@ -186,8 +186,15 @@ def test_expected_dir_grace_and_priority(monkeypatch):
     assert find(10) is None
 
 
+def _mock_win32_platform(monkeypatch):
+    monkeypatch.setattr(curtain, 'os', SimpleNamespace(name='nt', environ=os.environ, getpid=os.getpid))
+    if not hasattr(ctypes, 'WINFUNCTYPE'):
+        monkeypatch.setattr(ctypes, 'WINFUNCTYPE', ctypes.CFUNCTYPE, raising=False)
+
+
 @pytest.mark.parametrize('success', [True, False])
 def test_process_path_normalized_and_query_handle_closed(monkeypatch, success):
+    _mock_win32_platform(monkeypatch)
     user, kernel = Mock(), Mock()
     user.GetWindowThreadProcessId.side_effect = lambda _, pid: setattr(pid._obj, 'value', os.getpid()+1)
     kernel.OpenProcess.return_value = 55
@@ -235,6 +242,7 @@ def _bmp():
 
 @pytest.fixture
 def worker_window(monkeypatch):
+    _mock_win32_platform(monkeypatch)
     user, gdi, kernel = Mock(), Mock(), Mock()
     user.CreateWindowExW.return_value = 77
     user.PeekMessageW.return_value = user.GetAsyncKeyState.return_value = 0

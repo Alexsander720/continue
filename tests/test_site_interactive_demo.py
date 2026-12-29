@@ -412,7 +412,7 @@ def test_first_render_survives_missing_javascript(demo_browser, failure):
 @pytest.mark.parametrize('width', [320, 390, 768])
 def test_no_javascript_mobile_install_is_clickable(demo_browser, width):
     context, address = demo_browser
-    fallback = context.browser.new_context(java_script_enabled=False, viewport={'width': width, 'height': 844})
+    fallback = context.browser.new_context(java_script_enabled=False, reduced_motion='reduce', viewport={'width': width, 'height': 844})
     fallback.route('https://**/*', lambda route: route.fulfill(status=200, body=''))
     page = fallback.new_page()
     try:

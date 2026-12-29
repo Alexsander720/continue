@@ -33,6 +33,14 @@ import gamehub_bp  # noqa: E402
 import launch_curtain  # noqa: E402
 
 
+def _mock_win32_platform(monkeypatch: pytest.MonkeyPatch) -> None:
+    import ctypes
+    import types
+    monkeypatch.setattr(launch_curtain, "os", types.SimpleNamespace(name="nt", environ=os.environ, getpid=os.getpid))
+    if not hasattr(ctypes, "WINFUNCTYPE"):
+        monkeypatch.setattr(ctypes, "WINFUNCTYPE", ctypes.CFUNCTYPE, raising=False)
+
+
 @pytest.mark.parametrize('phase', ['zero', 'fade-in', 'hold', 'fade-out'])
 def test_cancellation_never_increases_opacity_and_cleans_worker(monkeypatch, phase):
     import types
@@ -250,6 +258,7 @@ def test_dwm_cloak_optional_and_hresult_handled(monkeypatch):
 
 def test_window_snapshot_and_detection_skip_hidden_cloaked_small_and_other_monitor(monkeypatch):
     from unittest.mock import Mock
+    _mock_win32_platform(monkeypatch)
     user = Mock()
     boxes = {1: (1920, 0, 3840, 1080), 2: (1920, 0, 3840, 1080),
              3: (1920, 0, 3840, 1080), 4: (1920, 0, 2600, 400),
@@ -284,6 +293,7 @@ def test_window_snapshot_and_detection_skip_hidden_cloaked_small_and_other_monit
 def test_worker_physical_monitor_placement_dpi_restore_and_bounded_lifetime(monkeypatch, mode, bounds):
     from unittest.mock import Mock
     import types
+    _mock_win32_platform(monkeypatch)
     user, gdi, kernel = Mock(), Mock(), Mock()
     user.CreateWindowExW.return_value = 4242
     user.SetThreadDpiAwarenessContext.return_value = 123
@@ -336,6 +346,7 @@ def test_worker_physical_monitor_placement_dpi_restore_and_bounded_lifetime(monk
 
 def test_wm_paint_reads_locked_state_and_renders_crisp_title_on_bad_bmp(monkeypatch):
     from unittest.mock import Mock
+    _mock_win32_platform(monkeypatch)
     user, gdi, kernel = Mock(), Mock(), Mock()
     user.RegisterClassExW.return_value = 1
     kernel.GetModuleHandleW.return_value = 7
@@ -895,6 +906,7 @@ def test_offscreen_cache_releases_every_resource_even_on_failure(monkeypatch, fa
 
 def test_repeated_wm_paint_uses_cached_blit_and_no_gdi_allocations(monkeypatch):
     from unittest.mock import Mock
+    _mock_win32_platform(monkeypatch)
     user, gdi, kernel = Mock(), Mock(), Mock()
     user.BeginPaint.return_value = 50
     user.RegisterClassExW.return_value = 1
@@ -934,6 +946,7 @@ def test_title_frame_deletes_brush_and_font_after_draw_failure(failure):
 def test_reduced_motion_shortens_both_native_fades(monkeypatch):
     from types import SimpleNamespace
     from unittest.mock import Mock
+    _mock_win32_platform(monkeypatch)
     user = Mock()
     user.CreateWindowExW.return_value = 4242
     user.PeekMessageW.return_value = 0
@@ -952,6 +965,7 @@ def test_reduced_motion_shortens_both_native_fades(monkeypatch):
 
 def test_negative_monitor_game_window_intersection(monkeypatch):
     from unittest.mock import Mock
+    _mock_win32_platform(monkeypatch)
     user = Mock()
     bounds = (-1920, 0, 1920, 1080)
     boxes = {1: (-1920, 0, 0, 1080), 2: (0, 0, 1920, 1080), 3: (-1920, 0, 0, 1080)}

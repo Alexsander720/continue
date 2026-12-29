@@ -24,7 +24,7 @@ try {
         $readyPath = Join-Path $context.Root 'service_ready.json'
         [void](Assert-ContinueSafePath $readyPath $context.Root)
         $ready = try { Read-ContinueJson $readyPath } catch { $null }
-        $controlPort = if ($ready -and $ready.media_port -is [int] -and $ready.media_port -ge 1024 -and $ready.media_port -le 65535) { $ready.media_port } else { 0 }
+        $controlPort = if ($ready -and ($ready.media_port -is [int] -or $ready.media_port -is [long]) -and $ready.media_port -ge 1024 -and $ready.media_port -le 65535) { [int]$ready.media_port } else { 0 }
     }
     $media = if ($controlPort -gt 0) { Get-ContinueMediaState $controlPort } else { 'closed' }
     $processes = @(Get-ContinueService $manifest)
