@@ -12,15 +12,19 @@ If you play any of the games below and have 2–4 saves from different stages of
 |---|---:|---|
 | Alan Wake 2 (Epic Games Store) | none | `research/games/alan_wake_2/` |
 | Black Myth: Wukong | 2358720 | `research/games/black_myth_wukong/` |
+| BLEACH Rebirth of Souls | 1689620 | `research/games/bleach_rebirth_of_souls/` |
 | Darwin's Paradox | 2989180 | `research/games/darwins_paradox/` |
-| Doki Doki Literature Club Plus! | 1388880 | `research/games/ddlc_plus/` |
 | Dead as Disco | 3404260 | `research/games/dead_as_disco/` |
+| Doki Doki Literature Club Plus! | 1388880 | `research/games/ddlc_plus/` |
+| ENSLAVED: Odyssey to the West | 245280 | `research/games/enslaved/` |
 | Hollow Knight: Silksong | 1030300 | `research/games/hollow_knight_silksong/` |
 | Life is Strange: Reunion | 2624870 | `research/games/life_is_strange_reunion/` |
 | OneShot: World Machine Edition | 2915460 | `research/games/oneshot_wme/` |
 | Onimusha: Way of the Sword | 2638890 | `research/games/onimusha_way_of_the_sword/` |
 | Plague Inc: Evolved | 246620 | `research/games/plague_inc/` |
 | Sid Meier's Civilization VI | 289070 | `research/games/civilization_vi/` |
+| Sifu | 2138710 | `research/games/sifu/` |
+| Superliminal | 1049410 | `research/games/superliminal/` |
 | TEKKEN 8 | 1778820 | `research/games/tekken_8/` |
 | The Wolf Among Us Remastered | 3884860 | `research/games/wolf_among_us/` |
 
