@@ -472,19 +472,20 @@ def main(argv=None):
     updater = VerifiedUpdater(args.root)
     waited = False
     try:
-        # Older local launchers only pass a checksum file. Pin it before waiting.
-        expected = args.sha256 if args.sha256 is not None else _verified_digest(args.archive, args.checksum)
-        wait_for_pid(args.wait_pid)
-        waited = True
+        try:
+            # Older local launchers only pass a checksum file. Pin it before waiting.
+            expected = args.sha256 if args.sha256 is not None else _verified_digest(args.archive, args.checksum)
+        finally:
+            # Even a rejected download may already have triggered service shutdown.
+            wait_for_pid(args.wait_pid)
+            waited = True
         result = updater.apply_verified(args.archive, args.checksum, expected_sha256=expected)
     except Exception:
         restarted = False
         # Prevalidation may fail after service exit (for example a removed ZIP).
-        if waited and updater._child is None and not updater.journal.exists():
+        if waited:
             try:
-                version, nonce = _marker(updater.app), uuid.uuid4().hex
-                updater._start(updater.app, nonce, version)
-                restarted = updater._health(nonce, version)
+                restarted = updater._restart_current()
             except Exception:
                 pass
         result = {'ok': False, 'version': None, 'restarted': restarted, 'error': 'PC update failed'}

@@ -475,11 +475,18 @@ function Read-Action {
     }
     # A background helper may inherit a pipe handle. Drain queued lines but
     # don't wait for that helper to quit after the actual script has exited.
+    # ExitTime can still be zero when HasExited first becomes true.
+    if (-not $job.DrainClock) { $job.DrainClock = [Diagnostics.Stopwatch]::StartNew() }
     foreach ($stream in $job.Streams) {
-        if ($stream.Task -and ($stream.Task.IsCompleted -or
-            ([DateTime]::Now - $job.Process.ExitTime).TotalSeconds -lt 2)) { return }
+        if ($stream.Task -and ($stream.Task.IsCompleted -or $job.DrainClock.Elapsed.TotalSeconds -lt 2)) { return }
     }
-    foreach ($stream in $job.Streams) { $stream.Reader.Dispose() }
+    foreach ($stream in $job.Streams) {
+        # Only EOF clears Task. A timed-out stdout prefix is not a complete report.
+        if ($stream.Task -and -not $stream.Error -and $job.Name -in 'Status','Diagnose') {
+            $job.Incomplete = $true
+        }
+        $stream.Reader.Dispose()
+    }
     Complete-Action
 }
 

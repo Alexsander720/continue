@@ -539,6 +539,18 @@ class PublicUpdater:
             options["creationflags"] = subprocess.CREATE_NO_WINDOW
         self._child = subprocess.Popen([self._pythonw(), str(app / "pc" / "gamehub_bp.py"), "run"], **options)
 
+    def _restart_current(self):
+        """Revalidate the installed release after the old service has exited."""
+        with self._lock():
+            if self._child is not None or _is_link(self.journal) or self.journal.exists():
+                return False
+            self._safe(self.app)
+            _check_components(self.app / "pc" / "gamehub_bp.py")
+            version = _marker(self.app)
+            nonce = uuid.uuid4().hex
+            self._start(self.app, nonce, version)
+            return self._health(nonce, version)
+
     def ready(self, nonce, version, *, since=0):
         state = _json(self.root / "service_ready.json")
         return bool(state.get("nonce") == nonce and state.get("version") == version
@@ -727,24 +739,17 @@ def main(argv=None):
             result = updater.apply(args.apply, args.sha256)
         else:
             result = updater.recover()
-            if waited and updater._child is None:
-                version = _marker(updater.app)
-                nonce = uuid.uuid4().hex
-                updater._start(updater.app, nonce, version)
-                if not updater._health(nonce, version):
-                    raise UpdateError("Recovered service did not become ready")
+            if waited and updater._child is None and not updater._restart_current():
+                raise UpdateError("Recovered service did not become ready")
         _write_json(updater.root / "update-result.json", {"at": updater.clock(), **result})
         return 0 if result.get("ok", result.get("recovered", True)) else 1
     except Exception as error:
         previous = False
-        if waited and args.apply and updater._child is None and not updater.journal.exists():
+        if waited and args.apply:
             # The service already exited after prevalidation; if the archive
             # changed meanwhile, restart its unchanged release installation.
             try:
-                version = _marker(updater.app)
-                nonce = uuid.uuid4().hex
-                updater._start(updater.app, nonce, version)
-                previous = updater._health(nonce, version)
+                previous = updater._restart_current()
             except Exception:
                 pass
         _write_json(updater.root / "update-result.json", {"at": updater.clock(), "ok": False,

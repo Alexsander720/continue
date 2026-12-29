@@ -248,6 +248,35 @@ def test_log_bounded_for_long_line_and_burst_and_failed_diagnostic_is_not_copied
 
 
 @windows
+def test_diagnostic_drain_timeout_disables_copy(tmp_path):
+    (tmp_path / "status.ps1").write_text("""
+        @{installed=$true; service_running=$true; steam_running=$false} | ConvertTo-Json
+    """)
+    harness = r"""
+        foreach ($code in 0,2) {
+            $exited = [pscustomobject]@{HasExited=$true; ExitCode=$code; ExitTime=[DateTime]::FromFileTime(0)}
+            $exited | Add-Member ScriptMethod Dispose {}
+            $pending = [Threading.Tasks.TaskCompletionSource[int]]::new()
+            $stdout = @{Task=$pending.Task; Error=$false; Reader=[IO.StringReader]::new('')}
+            $script:diagnosticReport = ''
+            $script:job = @{Name='Diagnose'; Process=$exited; Streams=@($stdout)
+                            Stdout=[Text.StringBuilder]::new('partial report')}
+            Read-Action
+            if ($job.Name -ne 'Diagnose') { throw 'invalid exit timestamp cut short the drain' }
+            $job.DrainClock = @{Elapsed=[TimeSpan]::FromSeconds(3)}
+            Read-Action
+            if ($job.Name -ne 'Status') { throw 'did not release the diagnostic job' }
+            while ($job) { Read-Action; Start-Sleep -Milliseconds 10 }
+            if ($resultKey -ne 'Failed' -or $diagnosticReport -ne '' -or $ui.Copy.Enabled) {
+                throw "partial stdout available for exit code $code"
+            }
+        }
+        Write-Output 'discarded'
+    """
+    assert run_window_probe(tmp_path, harness) == "discarded"
+
+
+@windows
 def test_initial_probe_timeout_releases_ui(tmp_path):
     (tmp_path / "status.ps1").write_text("Start-Sleep -Seconds 45", encoding="ascii")
     harness = r"""

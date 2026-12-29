@@ -150,9 +150,6 @@ try {
         $committed.state = 'committed'
         Write-ContinueJson $transactionPath $committed
         $transaction = $committed
-        Remove-ContinuePath $transactionPath
-        Remove-ContinueOrphanBackups
-        if ($recovery -and -not $recovery.startup_movie) { Remove-ContinuePath $context.Recovery }
     } catch {
         $failure = $_
         if ($transaction.state -eq 'committed') { throw $failure }
@@ -171,6 +168,7 @@ try {
         if ($old -and $swapped) { throw "$($failure.Exception.Message) The previous version was restored." }
         throw $failure
     } finally { if (Test-Path -LiteralPath $stage) { Remove-ContinuePath $stage } }
+    Clear-ContinueCommittedInstall $recovery
     # Recovery/bootstrap can now acquire the lock, even if a prompt stays open.
     Exit-ContinueLifecycleLock $lifecycleLock
     $lifecycleLock = $null

@@ -254,6 +254,32 @@ def test_linked_ancestor_and_subdirectory(tmp_path, package, monkeypatch, capsys
     assert 'symlink' in capsys.readouterr().err
 
 
+@pytest.mark.parametrize('helper', [public, verified])
+@pytest.mark.parametrize('linked', ['app', 'ancestor', None])
+def test_helper_rechecks_restart_path_after_wait(tmp_path, package, monkeypatch, helper, linked):
+    archive, checksum = package()
+    args = ['--root', str(tmp_path), '--wait-pid', '42', '--sha256', checksum.read_text()]
+    args += (['--apply', str(archive)] if helper is public else
+             ['--archive', str(archive), '--checksum', str(checksum)])
+    # Simulate a reparse point appearing after the constructor checked the root.
+    rejected = tmp_path / 'app' if linked == 'app' else tmp_path
+    is_link = public._is_link
+    starts = []
+
+    def replace_path(pid):
+        if linked:
+            monkeypatch.setattr(public, '_is_link', lambda path: path == rejected or is_link(path))
+        archive.unlink()
+
+    monkeypatch.setattr(helper, 'wait_for_pid', replace_path)
+    monkeypatch.setattr(public.PublicUpdater, '_start', lambda self, app, nonce, version: starts.append(version))
+    monkeypatch.setattr(public.PublicUpdater, '_health', lambda *a: True)
+    assert helper.main(args) == 1
+    assert starts == ([] if linked else ['0.1.0'])
+    result = json.loads((tmp_path / 'update-result.json').read_text())
+    assert result['restarted_previous' if helper is public else 'restarted'] is (linked is None)
+
+
 def test_xdg_link_anchor_but_no_links_below(tmp_path, monkeypatch, capsys):
     anchor = tmp_path / 'data'
     anchor.mkdir()
@@ -295,6 +321,24 @@ def test_profiles_preserved_on_invalid_input_and_export_collision(tmp_path, caps
     assert cli.main(['import', str(bad), '--data-dir', str(tmp_path)]) == 1
     assert not json.loads(capsys.readouterr().err)['ok']
     assert live.read_text() == '{}'
+
+
+@pytest.mark.parametrize('operation', ['export', 'import'])
+@pytest.mark.parametrize('directory, name', [
+    ('data', 'resume_notes.json. '),
+    ('DATA. ', 'CARD_LAYOUT.JSON'),
+    ('data ..', '.profile-transaction.json...'),
+])
+def test_windows_live_profile_aliases(tmp_path, monkeypatch, capsys, operation, directory, name):
+    monkeypatch.setattr(cli, 'sys', types.SimpleNamespace(platform='win32', stderr=sys.stderr))
+    data = tmp_path / 'data'
+    data.mkdir()
+    target = tmp_path / directory / name
+    monkeypatch.setattr(cli.profile_sync, operation + '_profile_file',
+                        lambda *a, **kw: pytest.fail('live file reached profile I/O'))
+    args = ['export', '--overwrite', '--out'] if operation == 'export' else ['import']
+    assert cli.main([*args, str(target), '--data-dir', str(data)]) == 1
+    assert 'live profile' in json.loads(capsys.readouterr().err)['error']
 
 
 def test_invalid_pin_before_network(tmp_path, monkeypatch, capsys):
@@ -353,8 +397,10 @@ $ErrorActionPreference = 'Stop'
 
 
 @windows
-@pytest.mark.parametrize('location', ['missing', 'moved', 'current'])
-def test_status_json_steam_drift(tmp_path, location):
+@pytest.mark.parametrize('location, unplugged', [
+    ('missing', False), ('moved', False), ('current', False), ('missing', True), ('moved', True),
+])
+def test_status_json_steam_drift(tmp_path, location, unplugged):
     profile = tmp_path / "Їжак's & (50%)"
     steam, root = profile / 'steam', profile / 'LocalAppData/Continue'
     steam.mkdir(parents=True)
@@ -367,6 +413,11 @@ def test_status_json_steam_drift(tmp_path, location):
         (steam / 'steamapps').mkdir()
         (steam / 'steamapps/libraryfolders.vdf').write_bytes(b'\0broken')
     recorded = profile / 'old' if location == 'moved' else steam
+    if unplugged:
+        import ctypes
+        drives = ctypes.windll.kernel32.GetLogicalDrives()
+        letter = next(chr(65 + i) for i in reversed(range(26)) if not drives & (1 << i))
+        recorded = Path(letter + ':\\Steam')
     (profile / '.continue-fixture-profile').write_text(json.dumps(
         dict(profile=str(profile), steam=str(steam), fixture=True)))
     manifest = dict(root=root, app=root / 'app', data=root / 'data', logs=root / 'logs',
@@ -433,6 +484,55 @@ def test_transaction_errors_preserve_evidence(tmp_path):
         (Read-ContinueJson $receipt).version
     """) == '2'
     assert not list(tmp_path.glob('receipt.json.tmp-*'))
+
+
+@windows
+def test_atomic_journal_backup_cleanup_failure_is_nonfatal(tmp_path):
+    source = (PC / 'windows_common.ps1').read_text(encoding='utf-8-sig')
+    fault = source.replace('[IO.File]::Delete($backup)', "throw 'locked JSON backup'")
+    assert fault != source
+    (tmp_path / 'fault.ps1').write_text(fault, encoding='utf-8-sig')
+    output = run_fixture(tmp_path, r"""
+        . .\fault.ps1
+        $journal = Join-Path $PWD 'install-transaction.json'
+        Write-ContinueJson $journal @{state='started'}
+        $WarningPreference = 'Stop'
+        Write-ContinueJson $journal @{state='committed'}
+        (Read-ContinueJson $journal).state
+    """)
+    assert 'locked JSON backup' in output and output.endswith('committed')
+    backup, = tmp_path.glob('install-transaction.json.tmp-*.previous')
+    assert json.loads(backup.read_text())['state'] == 'started'
+
+
+@windows
+@pytest.mark.parametrize('recover', [False, True])
+def test_install_backup_cleanup_is_outside_rollback(tmp_path, recover):
+    # Exercise just the post-commit cleanup with a synthetic profile and a locked backup.
+    source = (PC / 'install.ps1').read_text(encoding='utf-8-sig')
+    cleanup = source.index('Clear-ContinueCommittedInstall $recovery')
+    assert source.index('Remove-ContinuePath $stage') < cleanup < source.index('Exit-ContinueLifecycleLock')
+    backup = tmp_path / ('app-backup-' + 'a' * 32)
+    backup.mkdir()
+    entry = tmp_path / 'app/pc/gamehub_bp.py'
+    entry.parent.mkdir(parents=True)
+    entry.write_text('committed')
+    (tmp_path / 'fixture_state.json').write_text(json.dumps({'fail_remove': str(backup)}))
+    journal = dict(schema=1, state='committed', stage='app-stage-' + 'b' * 32,
+                   backup=backup.name, old={'version': 'previous'}, next={'version': 'current'})
+    (tmp_path / 'install-transaction.json').write_text(json.dumps(journal))
+    action = 'Restore-ContinueInstallTransaction -FromBootstrap' if recover else 'Clear-ContinueCommittedInstall $null'
+    output = run_fixture(tmp_path, r"""
+        $script:ContinueContext = @{Root=$PWD.Path; Fixture=$true
+            App=(Join-Path $PWD 'app'); Manifest=(Join-Path $PWD 'install.json')
+            StatePath=(Join-Path $PWD 'fixture_state.json')}
+        function Assert-ContinueManifest($Manifest,[switch]$ProfileOnly) {}
+        function Get-ContinueTask { return $null }
+        function Stop-ContinueService { throw 'tried to roll back' }
+    """ + action + "\n'installed'")
+    assert 'Fixture cleanup failure' in output and output.endswith('installed')
+    assert entry.read_text() == 'committed'
+    assert backup.is_dir() and not (tmp_path / 'install-transaction.json').exists()
 
 
 @windows
@@ -598,6 +698,34 @@ def test_old_helper_invocation_pins_before_wait(tmp_path, package, monkeypatch):
     assert observed == [expected] and checksum.read_text() != expected
 
 
+@pytest.mark.parametrize('outcome', ['exited', 'still_running', 'linked_app'])
+def test_legacy_checksum_failure_waits_before_restart(tmp_path, package, monkeypatch, outcome):
+    archive, checksum = package()
+    checksum.write_text('0' * 64)
+    events = []
+
+    def wait(pid):
+        events.append(('wait', pid))
+        if outcome == 'still_running':
+            raise public.UpdateError('timeout')
+        package()  # A later valid checksum cannot revive the rejected download.
+
+    if outcome == 'linked_app':
+        real = public._is_link
+        monkeypatch.setattr(public, '_is_link', lambda path: path == tmp_path / 'app' or real(path))
+    monkeypatch.setattr(verified, 'wait_for_pid', wait)
+    monkeypatch.setattr(verified.VerifiedUpdater, 'apply_verified', lambda *a, **kw: pytest.fail('applied'))
+    monkeypatch.setattr(verified.VerifiedUpdater, '_start',
+                        lambda self, app, nonce, version: events.append(('start', app, version)))
+    monkeypatch.setattr(verified.VerifiedUpdater, '_health', lambda *a: True)
+    assert verified.main(['--archive', str(archive), '--root', str(tmp_path), '--checksum', str(checksum),
+                          '--wait-pid', '42']) == 1
+    restarted = outcome == 'exited'
+    assert events == [('wait', 42)] + ([('start', tmp_path / 'app', '0.1.0')] if restarted else [])
+    result = json.loads((tmp_path / 'update-result.json').read_text())
+    assert not result['ok'] and result['restarted'] is restarted
+
+
 @windows
 def test_started_trial_missing_task_before_restore(tmp_path):
     # Use the shared recovery function with synthetic ownership and no OS adapters.
@@ -639,4 +767,3 @@ def test_linked_journal_blocks_restart(tmp_path, package, monkeypatch):
                           '--sha256', checksum.read_text(), '--wait-pid', '42']) == 1
     assert journal.read_text() == '{}'
     assert not json.loads((tmp_path / 'update-result.json').read_text())['restarted']
-

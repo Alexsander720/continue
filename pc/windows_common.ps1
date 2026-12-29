@@ -25,12 +25,15 @@ function Write-ContinueJson([string]$Path, $Value) {
         # path. A real temporary backup keeps File.Replace atomic on that host.
         if ([IO.File]::Exists($Path)) {
             [IO.File]::Replace($temp, $Path, $backup)
-            # On a failed Replace, the backup may be the only remaining copy.
-            if ([IO.File]::Exists($backup)) { [IO.File]::Delete($backup) }
+            # Replace committed the new journal. Cleanup must never signal a failed write.
+            try { [IO.File]::Delete($backup) }
+            catch { Write-Warning "Could not remove the previous JSON file: $($_.Exception.Message)" -WarningAction Continue }
         }
         else { [IO.File]::Move($temp, $Path) }
-    } finally {
+    } catch {
+        # A successful Move or Replace already consumed our temporary file.
         if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) }
+        throw
     }
 }
 
@@ -164,7 +167,8 @@ function Restore-ContinueInstallTransaction([switch]$FromBootstrap, [switch]$Pas
     if ((Test-Path -LiteralPath $backup) -and -not $journal.old) { throw 'Install backup has no previous owner; recovery files preserved.' }
     if ($journal.state -eq 'committed') {
         if (-not (Test-Path -LiteralPath (Join-Path $ctx.App 'pc\gamehub_bp.py') -PathType Leaf)) { throw 'Committed app is missing; recovery files preserved.' }
-        Remove-ContinuePath $backup
+        try { Remove-ContinuePath $backup }
+        catch { Write-Warning "Could not remove the previous app backup: $($_.Exception.Message)" -WarningAction Continue }
     } elseif (Test-Path -LiteralPath $backup) {
         # A prepared transaction never started its replacement service. When
         # invoked by the stable task, stopping that task would kill the very
@@ -221,6 +225,18 @@ function Remove-ContinueOrphanBackups {
     foreach ($item in @(Get-ChildItem -LiteralPath $ctx.Root -Directory -Force | Where-Object { $_.Name -cmatch '^app-backup-[a-f0-9]{32}$' })) {
         [void](Assert-ContinueSafePath $item.FullName $ctx.Root)
         Remove-ContinuePath $item.FullName
+    }
+}
+
+function Clear-ContinueCommittedInstall($Recovery) {
+    # A later setup can retry cleanup under the lifecycle lock.
+    $ctx = $script:ContinueContext
+    try {
+        Remove-ContinuePath (Join-Path $ctx.Root 'install-transaction.json')
+        if ($Recovery -and -not $Recovery.startup_movie) { Remove-ContinuePath $ctx.Recovery }
+        Remove-ContinueOrphanBackups
+    } catch {
+        Write-Warning "Continue? was installed, but cleanup is pending: $($_.Exception.Message)" -WarningAction Continue
     }
 }
 
@@ -319,7 +335,8 @@ function Assert-ContinueManifest($Manifest, [switch]$ProfileOnly) {
     }
     $steam = if ($ProfileOnly) { $Manifest.steam } else { Get-ContinueSteamPath }
     if (-not $steam -or -not [IO.Path]::IsPathRooted($steam)) { throw 'Invalid recorded Steam location.' }
-    if ($Manifest.steam -ne $steam -or $Manifest.debug_flag -ne (Join-Path $steam '.cef-enable-remote-debugging')) {
+    # Compare the receipt lexically. Join-Path requires even a disconnected drive to exist.
+    if ($Manifest.steam -ne $steam -or $Manifest.debug_flag -ne [IO.Path]::Combine($steam, '.cef-enable-remote-debugging')) {
         throw 'Steam location differs from the recorded installation. Restore the manifest before repairing or removing.'
     }
     if ([IO.Path]::GetFileName($Manifest.pythonw) -ne 'pythonw.exe' -or

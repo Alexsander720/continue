@@ -54,6 +54,14 @@ def _check_components(path: Path) -> None:
             raise ValueError("Unsafe symlink or reparse point in path")
 
 
+def _comparison_path(path: Path) -> Path:
+    absolute = Path(os.path.abspath(path))
+    if sys.platform == "win32":
+        # Win32 aliases trailing dots and spaces in directory names as well.
+        return Path(*(part.rstrip(" .").casefold() for part in absolute.parts))
+    return absolute
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -88,14 +96,17 @@ def main(argv=None) -> int:
         if args.command != "lan-discover":
             data_dir = args.data_dir or _default_data_dir()
             _check_components(data_dir)
+        if args.command in ("export", "import"):
+            path = args.out if args.command == "export" else args.profile
+            _check_components(path)
+            target = _comparison_path(path)
+            live = _comparison_path(data_dir)
+            if target == live or (target.parent == live and target.name.casefold() in {
+                    "resume_notes.json", "card_layout.json", ".profile-transaction.json"}):
+                raise ValueError("Choose a file separate from the live profile")
         if args.command == "export":
-            _check_components(args.out)
-            if (Path(os.path.abspath(args.out)).parent == Path(os.path.abspath(data_dir)) and
-                    args.out.name.casefold() in {"resume_notes.json", "card_layout.json", ".profile-transaction.json"}):
-                raise ValueError("Choose an output file separate from the live profile")
             result = profile_sync.export_profile_file(data_dir, args.out, overwrite=args.overwrite)
         elif args.command == "import":
-            _check_components(args.profile)
             result = profile_sync.import_profile_file(data_dir, args.profile, mode=args.mode, dry_run=args.dry_run)
         elif args.command == "lan-discover":
             result = {"ok": True, "peers": lan_sync.discover_lan_peers(timeout=args.timeout)}
