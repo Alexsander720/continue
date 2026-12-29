@@ -452,6 +452,26 @@ function installDesktopPage() {
   // Only the active game's rules are added to the disposable desktop stylesheet.
   // Keep the same data, native controls and reading order as the default banner.
   function gameTypography(id) {
+    const serif = '"Constantia",Georgia,"Times New Roman",serif';
+    const sans = '"Bahnschrift","Segoe UI",sans-serif';
+    const mono = '"Consolas","Liberation Mono",monospace';
+    // The shade is a sibling of the overlay. Keep the dark stops behind the
+    // 680px text column and the full-width rail, even over bright artwork.
+    function theme(accent, ink, rules, atmosphere = '') {
+      const rgb = accent.slice(1).match(/../g).map(pair => parseInt(pair,16)).join(',');
+      return `
+.continue-desktop-overlay{--cd-accent:${accent};--cd-accent-rgb:${rgb};--cd-bg-rgb:${ink}}
+.continue-desktop-shade{background:${atmosphere && atmosphere + ','}linear-gradient(0deg,rgba(${ink},.96),rgba(${ink},.82) 80px,transparent 52%),linear-gradient(90deg,rgba(${ink},.87),rgba(${ink},.78) min(712px,95%),transparent min(1040px,140%))}
+.continue-desktop-where{padding-left:21px;gap:3px}
+.continue-desktop-where:before{left:6px;width:1px;border-radius:0;background:linear-gradient(transparent,var(--cd-accent) 16% 84%,transparent);box-shadow:none}
+.continue-desktop-where:after{content:"";position:absolute;left:6.5px;top:50%;translate:-50% -50%;box-sizing:border-box}
+.continue-desktop-kicker,.continue-desktop-fact-label{color:color-mix(in srgb,var(--cd-accent) 40%,white);letter-spacing:.14em}
+.continue-desktop-title{font:400 clamp(26px,2.8cqw,39px)/1.12 ${serif}}
+.continue-desktop-subtitle{font:400 clamp(15px,1.3cqw,19px)/1.22 ${sans};color:#edf1f4}
+.continue-desktop-fact-value,.continue-desktop-ic{font-variant-numeric:lining-nums tabular-nums}
+.continue-desktop-paging button:enabled:hover{background:color-mix(in srgb,var(--cd-accent) 55%,white)}
+${rules}`;
+    }
     switch (id) {
       case 2322010: // Ragnarök — cool silver, an engraved axis and a gilded completed counter.
         return `
@@ -514,6 +534,165 @@ function installDesktopPage() {
   .continue-desktop-logo+.continue-desktop-where{margin-left:clamp(174px,16cqw,234px);max-width:min(53cqw,760px);min-height:132px;justify-content:center}
 }
 `;
+      case 2124490: // SILENT HILL 2 — the save square cuts through the fog.
+        return theme('#b0120e','20,22,21',`
+.continue-desktop-where:before{background:linear-gradient(transparent,#a48b71 30% 70%,transparent)}
+.continue-desktop-where:after{width:13px;height:13px;background:var(--cd-accent);border:1px solid #eb5548;box-shadow:0 0 13px #b0120e,inset 0 0 4px #590700}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:Georgia,serif;color:#ddd4bd;letter-spacing:.18em}
+.continue-desktop-title{font-family:Georgia,serif;color:#eee6ce;letter-spacing:.025em;text-shadow:1px 1px #634a37,0 3px 9px #000}
+.continue-desktop-subtitle{font-family:Georgia,serif;font-style:italic;color:#d8d5cc}
+.continue-desktop-fact+.continue-desktop-fact:before{background:linear-gradient(transparent,#a16b4e 18% 82%,transparent)}
+`, 'radial-gradient(ellipse at 56% 22%,#c5c6b91c,transparent 64%)');
+      case 2531310: // The Last of Us Part II — stark, narrow white type.
+        return theme('#ffffff','11,15,13',`
+.continue-desktop-where{padding-left:15px}
+.continue-desktop-where:before{left:0;width:2px;background:#fff}
+.continue-desktop-title{font:800 clamp(28px,3.2cqw,42px)/1.03 "Bahnschrift Condensed","Arial Narrow",${sans};text-transform:uppercase;letter-spacing:-.025em;color:#fff}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:${sans};letter-spacing:.2em;color:#dce4d9}
+.continue-desktop-subtitle{font-weight:600;letter-spacing:.015em}
+.continue-desktop-fact+.continue-desktop-fact:before{height:26px;background:#fff9}
+.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:#cde6bb}
+`);
+      case 1091500: // Cyberpunk 2077 — clipped warning tab and cyan telemetry.
+        return theme('#f3e600','8,12,22',`
+.continue-desktop-where{padding-left:0}
+.continue-desktop-where:before{display:none}
+.continue-desktop-kicker,.continue-desktop-fact-label,.continue-desktop-fact-value,.continue-desktop-ic{font-family:${mono}}
+.continue-desktop-kicker{align-self:flex-start;max-width:100%;box-sizing:border-box;padding:4px 22px 4px 10px;color:#0a1018;background:var(--cd-accent);text-shadow:none;clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,5px 100%,0 calc(100% - 5px))}
+.continue-desktop-title{font:900 clamp(27px,3cqw,40px)/1.06 "Segoe UI Black","Arial Black",sans-serif;letter-spacing:-.03em;color:var(--cd-accent)}
+.continue-desktop-fact-label,.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:#00f0ff}
+.continue-desktop-rail:before{content:"";position:absolute;inset:-3px 0 auto;height:2px;background:linear-gradient(90deg,#00f0ff 44px,transparent 44px 49px,#00f0ff 49px 54px,transparent 54px 59px,#00f0ff70 59px,transparent min(760px,100%))}
+.continue-desktop-fact+.continue-desktop-fact:before{height:23px;background:#00f0ff9e;transform:translateY(-50%) skew(-18deg)}
+`);
+      case 2215430: // Ghost of Tsushima — a vermilion seal on a dry ink stroke.
+        return theme('#d93829','12,14,14',`
+.continue-desktop-where:before{width:2px;background:#ded7c0;clip-path:polygon(44% 0,100% 16%,61% 100%,0 72%,30% 45%)}
+.continue-desktop-where:after{width:14px;height:16px;background:var(--cd-accent);border:1px solid #f27960;box-shadow:inset 0 0 0 2px #981e18;transform:rotate(-5deg)}
+.continue-desktop-title{font-family:"Yu Mincho",${serif};letter-spacing:.045em;color:#fffaf0}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:${serif};color:#e6dbc9;letter-spacing:.19em}
+.continue-desktop-subtitle{font-family:${serif};font-style:italic}
+.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:#f1cb79}
+.continue-desktop-fact+.continue-desktop-fact:before{background:#ddd5c19c;height:22px;transform:translateY(-50%) rotate(12deg)}
+`, 'linear-gradient(115deg,#03040370,transparent 51%)');
+      case 1850570: // Death Stranding Director's Cut — BRIDGES locator and distance ticks.
+        return theme('#6fd3f5','7,20,30',`
+.continue-desktop-where:before{background:repeating-linear-gradient(var(--cd-accent) 0 5px,transparent 5px 8px)}
+.continue-desktop-where:after{width:11px;height:11px;border:1px solid var(--cd-accent);border-radius:50%;background:radial-gradient(#f0c05a 2px,#0b1a24 2px)}
+.continue-desktop-title{font-family:"Segoe UI Light",${sans};letter-spacing:.045em}
+.continue-desktop-kicker,.continue-desktop-fact-label,.continue-desktop-fact-value,.continue-desktop-ic{font-family:${mono};color:var(--cd-accent)}
+.continue-desktop-fact-value,.continue-desktop-ic{letter-spacing:.03em;color:#edfaff}
+.continue-desktop-fact+.continue-desktop-fact:before{background:#6fd3f584;height:31px}
+.continue-desktop-rail:before{content:"";position:absolute;inset:-2px 0 auto;height:1px;background:linear-gradient(90deg,#f0c05a 21px,#6fd3f587 21px,transparent min(100%,940px))}
+.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:#f0c05a}
+`);
+      case 2420110: // Horizon Forbidden West — nested Focus diamonds.
+        return theme('#6fe6e0','8,24,29',`
+.continue-desktop-where:after{width:11px;height:11px;transform:rotate(45deg);border:1px solid var(--cd-accent);background:#f0a458;box-shadow:inset 0 0 0 2px #123138,0 0 10px #6fe6e077}
+.continue-desktop-title{font-family:${sans};font-weight:600;letter-spacing:.025em;color:#f0fffd}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:${sans};color:var(--cd-accent);letter-spacing:.18em}
+.continue-desktop-fact+.continue-desktop-fact:before{width:5px;height:5px;border:1px solid #6fe6e0;background:none;transform:translate(-3px,-50%) rotate(45deg)}
+.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:#f0a458}
+`, 'radial-gradient(ellipse at 5% 0,#267a851f,transparent 53%)');
+      case 990080: // Hogwarts Legacy — a pinprick of starlight on a gold rule.
+        return theme('#dcbc76','20,19,24',`
+.continue-desktop-where:after{width:15px;height:25px;background:#ffdf95;clip-path:polygon(50% 0,62% 40%,100% 50%,62% 60%,50% 100%,38% 60%,0 50%,38% 40%)}
+.continue-desktop-where:before{box-shadow:0 0 7px #dcbc766b}
+.continue-desktop-title{letter-spacing:.035em;color:#fff3d8}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:${serif};letter-spacing:.18em;color:var(--cd-accent)}
+.continue-desktop-subtitle{font-family:${serif};font-style:italic;color:#f3e8d4}
+.continue-desktop-fact-value,.continue-desktop-ic{font-family:${serif}}
+.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:#ffda80;text-shadow:0 0 8px #e5af4240}
+.continue-desktop-fact+.continue-desktop-fact:before{height:24px;background:#dcbc7699;box-shadow:3px 0 #dcbc7644}
+`);
+      case 524220: // NieR:Automata — YoRHa terminal cursor and double rule.
+        return theme('#dad4bb','31,30,27',`
+.continue-desktop-where:before{left:5px;background:var(--cd-accent);box-shadow:3px 0 #dad4bb61}
+.continue-desktop-where:after{width:11px;height:11px;background:var(--cd-accent);box-shadow:0 0 0 2px #292821}
+.continue-desktop-title{font-family:"Segoe UI",sans-serif;letter-spacing:.07em;color:#f3efdd}
+.continue-desktop-kicker,.continue-desktop-fact-label,.continue-desktop-fact-value,.continue-desktop-ic{font-family:${mono};color:var(--cd-accent)}
+.continue-desktop-kicker{align-self:flex-start;box-sizing:border-box;max-width:100%;padding:3px 9px;background:var(--cd-accent);color:#272620;text-shadow:none}
+.continue-desktop-rail:before{content:"";position:absolute;top:-3px;width:min(630px,100%);height:2px;background:repeating-linear-gradient(90deg,#dad4bb8c 0 2px,transparent 2px 5px)}
+.continue-desktop-fact+.continue-desktop-fact:before{width:5px;height:5px;background:var(--cd-accent)}
+`);
+      case 367520: // Hollow Knight — a silver nail with a pale diamond at the hilt.
+        return theme('#d5e4ed','9,15,28',`
+.continue-desktop-where:before{left:5px;width:3px;background:linear-gradient(#788da2,#fff 25%,#aecfe5);clip-path:polygon(50% 0,100% 28%,50% 100%,0 28%)}
+.continue-desktop-where:after{top:28%;width:8px;height:8px;transform:rotate(45deg);background:#f2fbff;box-shadow:0 0 9px #c1eeff}
+.continue-desktop-title{font-family:Georgia,serif;letter-spacing:.04em;color:#f5fbff;text-shadow:0 0 13px #a6dfff55,0 2px 7px #000}
+.continue-desktop-kicker,.continue-desktop-fact-label,.continue-desktop-fact-value{font-family:${serif};color:var(--cd-accent)}
+.continue-desktop-subtitle{font-family:Georgia,serif;color:#cfdfee}
+.continue-desktop-fact+.continue-desktop-fact:before{height:6px;width:6px;border-radius:50%;background:#d5e4edbb;box-shadow:0 -8px 0 -2px #d5e4ed88,0 8px 0 -2px #d5e4ed88}
+`, 'radial-gradient(ellipse at 20% 0,#598ac82b,transparent 61%)');
+      case 1145360: // Hades — bronze spear, stepped type and Olympian gold.
+        return theme('#f06449','25,12,14',`
+.continue-desktop-where:before{left:5px;width:3px;background:linear-gradient(#f4c76b,var(--cd-accent) 34%,#7c281e)}
+.continue-desktop-where:after{width:15px;height:23px;background:#f4c76b;clip-path:polygon(50% 0,100% 68%,65% 52%,50% 100%,35% 52%,0 68%)}
+.continue-desktop-title{font:700 clamp(26px,2.85cqw,40px)/1.1 Georgia,serif;text-transform:uppercase;letter-spacing:.015em;color:#fff1cc;text-shadow:0 2px #973c30,0 4px #39110c}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:Georgia,serif;font-weight:700;color:#ffaf91}
+.continue-desktop-fact-value,.continue-desktop-ic{font-family:Georgia,serif}
+.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:#f4c76b}
+.continue-desktop-fact+.continue-desktop-fact:before{height:15px;width:8px;background:var(--cd-accent);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+`);
+      case 1145350: // Hades II — a silver crescent between two moonlit threads.
+        return theme('#58e0b0','13,14,32',`
+.continue-desktop-where:before{background:linear-gradient(transparent,#e8faff 15%,#e8faff calc(50% - 12px),transparent calc(50% - 12px) calc(50% + 12px),#b598f5 calc(50% + 12px),transparent)}
+.continue-desktop-where:after{width:16px;height:16px;border-radius:50%;box-shadow:inset 5px -2px #e8faff;transform:rotate(-26deg)}
+.continue-desktop-title{letter-spacing:.05em;color:#edfff8;text-shadow:0 0 11px #58e0b048,0 2px 7px #000}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:${serif};color:var(--cd-accent);letter-spacing:.2em}
+.continue-desktop-subtitle{font-family:${serif};color:#e0d3ff;font-style:italic}
+.continue-desktop-fact+.continue-desktop-fact:before{width:7px;height:7px;border-radius:50%;background:#b598f5;box-shadow:0 0 8px #b598f57a}
+.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:var(--cd-accent)}
+`, 'radial-gradient(ellipse at left top,#6243ae36,transparent 62%)');
+      case 2379780: // Balatro — inset poker chip rim and blocky score readouts.
+        return theme('#ff4d5a','9,26,30',`
+.continue-desktop-where{padding-left:0}
+.continue-desktop-where:before{display:none}
+.continue-desktop-kicker{align-self:flex-start;max-width:calc(100% - 4px);box-sizing:border-box;background:#921728;border:2px dashed #ffddd8;border-radius:20px;box-shadow:0 0 0 2px var(--cd-accent);padding:2px 13px;margin:2px;color:#fff;letter-spacing:.11em;text-shadow:none}
+.continue-desktop-title{font:900 clamp(26px,2.85cqw,39px)/1.1 "Arial Black","Segoe UI",sans-serif;letter-spacing:-.02em;color:#fffaf1;text-shadow:0 2px #a7273c,0 4px #091418}
+.continue-desktop-fact-label{color:#5ec8ff;font-weight:800}
+.continue-desktop-fact-value,.continue-desktop-ic{font-family:${mono};font-weight:900;letter-spacing:.025em}
+.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:#5ec8ff}
+.continue-desktop-fact+.continue-desktop-fact:before{width:8px;height:8px;border-radius:50%;background:var(--cd-accent);border:1px dashed #fff;transform:translate(-4px,-50%)}
+`);
+      case 413150: // Stardew Valley — warm timber, tiny sprout and brass pegs.
+        return theme('#f2c56d','40,24,14',`
+.continue-desktop-where:before{left:5px;width:3px;border-radius:2px;background:linear-gradient(#855127,#f2c56d 50%,#855127)}
+.continue-desktop-where:after{width:10px;height:13px;top:18%;background:#98d88a;border-radius:100% 0;transform:rotate(14deg);box-shadow:0 0 0 2px #433019}
+.continue-desktop-title{font:700 clamp(26px,2.8cqw,39px)/1.13 "Trebuchet MS","Segoe UI",sans-serif;color:#ffedc5;text-shadow:0 2px #723d23,0 3px 6px #1d0e07}
+.continue-desktop-kicker,.continue-desktop-fact-label,.continue-desktop-fact-value{font-family:"Trebuchet MS",sans-serif;color:var(--cd-accent)}
+.continue-desktop-subtitle{font-family:"Trebuchet MS",sans-serif;color:#fff2d9}
+.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:#98d88a}
+.continue-desktop-fact+.continue-desktop-fact:before{width:6px;height:6px;background:#f2c56d;border-radius:2px;box-shadow:0 2px #98522a}
+`, 'linear-gradient(105deg,#6e371c33,transparent 52%)');
+      case 1092790: // Inscryption — candle flame and a notched paper edge.
+        return theme('#e29538','22,14,8',`
+.continue-desktop-where:before{left:4px;width:5px;background:linear-gradient(#e29538,#ffca76 50%,#925024);clip-path:polygon(0 0,100% 0,100% 24%,30% 27%,100% 28%,100% 75%,20% 76%,100% 79%,100% 100%,0 100%)}
+.continue-desktop-where:after{width:10px;height:10px;transform:rotate(-45deg);border-radius:100% 0 100% 100%;background:#ffdc91;box-shadow:0 0 12px #e29538}
+.continue-desktop-title{font-family:Georgia,serif;color:#ffdda4;letter-spacing:.025em;text-shadow:0 1px #5a3115,0 0 13px #e2953859}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:Georgia,serif;color:#ffc57a;letter-spacing:.18em}
+.continue-desktop-subtitle{font-family:Georgia,serif;font-style:italic;color:#ead6b9}
+.continue-desktop-fact-value,.continue-desktop-ic{font-family:Georgia,serif;color:#ffe2b0}
+.continue-desktop-fact+.continue-desktop-fact:before{height:24px;background:#e29538;transform:translateY(-50%) rotate(8deg);box-shadow:3px 0 #e2953870}
+`, 'radial-gradient(ellipse 40% 75% at 7% 54%,#bd5b0e26,transparent)');
+      case 2129530: // REANIMAL — a razor cut through cold ash.
+        return theme('#d63338','10,14,17',`
+.continue-desktop-where{padding-left:16px}
+.continue-desktop-where:before{width:4px;left:0;top:0;bottom:0;background:var(--cd-accent);clip-path:polygon(0 0,100% 3%,60% 71%,100% 70%,25% 100%)}
+.continue-desktop-title{font:800 clamp(27px,3cqw,41px)/1.06 "Bahnschrift Condensed",${sans};color:#ebe6dc;text-transform:uppercase;letter-spacing:.035em}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:${mono};color:#ebe6dc;letter-spacing:.21em}
+.continue-desktop-subtitle{color:#cbd2d5}
+.continue-desktop-fact+.continue-desktop-fact:before{background:var(--cd-accent);height:30px;transform:translateY(-50%) skew(-5deg)}
+.continue-desktop-rail:before{content:"";position:absolute;top:-3px;left:0;height:1px;width:min(100%,590px);background:linear-gradient(90deg,var(--cd-accent),transparent)}
+`);
+      case 2947440: // Silent Hill f — a scarlet lily between fine ivory strokes.
+        return theme('#e03e4d','25,17,21',`
+.continue-desktop-where:before{background:linear-gradient(transparent,#f0e8e4a8 24%,#e03e4d 50%,#f0e8e4a8 76%,transparent)}
+.continue-desktop-where:after{width:16px;height:20px;background:var(--cd-accent);clip-path:polygon(50% 0,62% 42%,100% 18%,74% 57%,98% 70%,60% 65%,50% 100%,40% 65%,2% 70%,26% 57%,0 18%,38% 42%)}
+.continue-desktop-title{font-family:"Yu Mincho","Hiragino Mincho ProN",${serif};letter-spacing:.065em;color:#f0e8e4}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:${serif};letter-spacing:.19em;color:#f2cfcd}
+.continue-desktop-subtitle,.continue-desktop-fact-value{font-family:${serif};color:#f0e8e4}
+.continue-desktop-fact+.continue-desktop-fact:before{width:5px;height:9px;background:var(--cd-accent);border-radius:100% 0;transform:translate(-2px,-50%) rotate(22deg)}
+`, 'radial-gradient(ellipse at 42% 10%,#f0e8e41c,transparent 59%)');
       default: return '';
     }
   }
