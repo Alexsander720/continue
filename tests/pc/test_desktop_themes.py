@@ -28,7 +28,7 @@ def test_theme_switch_and_long_text(browser, appid, accent):
                     return r.left>=box.left && r.right<=box.right && r.top>=box.top && r.bottom<=box.bottom;
                 });
             }"""), width
-        page.evaluate("window.__navigate('/library/app/999')")
+        page.evaluate("window.__fixture.card.appid=999; window.__navigate('/library/app/999')")
         page.wait_for_selector('.continue-desktop-overlay[data-appid="999"]')
         assert "NEW GAME" in hero(page).inner_text()
         styles = page.locator(".continue-desktop-style")

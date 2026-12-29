@@ -35,11 +35,16 @@ _IGNORED_EXES = frozenset({
     "python.exe", "pythonw.exe", "conhost.exe", "cmd.exe", "powershell.exe",
     "beservice.exe", "crashpad_handler.exe", "epicwebhelper.exe", "upc.exe",
     "eadesktop.exe", "ealauncher.exe", "easteamproxy.exe", "ubisoftconnect.exe",
-    "battle.net.exe", "launcher.exe",
+    "battle.net.exe", "launcher.exe", "redlauncher.exe", "redprelauncher.exe",
+    "eaapp.exe", "ubisoftgamelauncher.exe", "ubisoftgamelauncher64.exe", "uplay.exe",
+    "rockstargameslauncher.exe", "socialclubhelper.exe", "2klauncher.exe",
+    "launcherpatcher.exe", "launcherpatcher64.exe",
 })
 _IGNORED_PREFIXES = ("easyanticheat", "r5apex_eac")
 
 _LOCK = threading.Lock()
+_WINDOW_LOCK = threading.Lock()
+_WORKERS: set[threading.Thread] = set()
 _PAINT_LOCK = threading.Lock()
 _ACTIVE_STOP: Optional[threading.Event] = None
 _ACTIVE_THREAD: Optional[threading.Thread] = None
@@ -109,6 +114,12 @@ def _get_win32() -> tuple[Any, Any, Any]:
     user32.IsIconic.restype = wt.BOOL
     user32.GetForegroundWindow.argtypes = []
     user32.GetForegroundWindow.restype = wt.HWND
+    user32.GetAsyncKeyState.argtypes = [ctypes.c_int]
+    user32.GetAsyncKeyState.restype = ctypes.c_short
+    user32.GetClassNameW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
+    user32.GetClassNameW.restype = ctypes.c_int
+    user32.IsWindow.argtypes = [wt.HWND]
+    user32.IsWindow.restype = wt.BOOL
     user32.MonitorFromWindow.argtypes = [wt.HWND, wt.DWORD]
     user32.MonitorFromWindow.restype = wt.HANDLE
     user32.MonitorFromRect.argtypes = [ctypes.POINTER(wt.RECT), wt.DWORD]
@@ -155,6 +166,10 @@ def _get_win32() -> tuple[Any, Any, Any]:
     gdi32.CreateFontW.restype = wt.HFONT
     gdi32.SelectObject.argtypes = [wt.HDC, wt.HGDIOBJ]
     gdi32.SelectObject.restype = wt.HGDIOBJ
+    gdi32.SaveDC.argtypes = [wt.HDC]
+    gdi32.SaveDC.restype = ctypes.c_int
+    gdi32.RestoreDC.argtypes = [wt.HDC, ctypes.c_int]
+    gdi32.RestoreDC.restype = wt.BOOL
     gdi32.DeleteObject.argtypes = [wt.HGDIOBJ]
     gdi32.DeleteObject.restype = wt.BOOL
     gdi32.SetBkMode.argtypes = [wt.HDC, ctypes.c_int]
@@ -200,6 +215,8 @@ def _ensure_wnd_class():
                     parsed_bmp, title, mon_w, mon_h = state if state else (None, "", 1920, 1080)
                     if not cache or not gdi32.BitBlt(hdc, 0, 0, mon_w, mon_h, cache[0], 0, 0, 0x00CC0020):
                         _draw_frame(user32, gdi32, hdc, parsed_bmp, title, mon_w, mon_h)
+                except Exception as exc:
+                    log.debug("curtain paint failed: %s", type(exc).__name__)
                 finally:
                     user32.EndPaint(hwnd, ctypes.byref(ps))
             return 0
@@ -359,23 +376,29 @@ def _draw_frame(user32, gdi32, hdc, parsed_bmp, title, width, height):
     rc = wt.RECT(0, 0, width, height)
     brush = gdi32.CreateSolidBrush(0x001B140E)
     try:
-        user32.FillRect(hdc, ctypes.byref(rc), brush)
+        if not brush or not user32.FillRect(hdc, ctypes.byref(rc), brush):
+            raise OSError("curtain background unavailable")
     finally:
         if brush:
             gdi32.DeleteObject(brush)
     if title:
         gdi32.SetBkMode(hdc, 1)
         gdi32.SetTextColor(hdc, 0x00F2ECE4)
-        font = gdi32.CreateFontW(-max(28, height // 24), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI")
-        old = None
+        saved = gdi32.SaveDC(hdc)
+        old = font = None
         try:
+            font = gdi32.CreateFontW(-max(28, min(height // 24, width // 18)), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI")
             if font:
                 old = gdi32.SelectObject(hdc, font)
             user32.DrawTextW(hdc, title[:80], -1, ctypes.byref(rc), 0x0825)
         finally:
             try:
-                if old and old != wt.HGDIOBJ(-1).value:
-                    gdi32.SelectObject(hdc, old)
+                try:
+                    if old and old != wt.HGDIOBJ(-1).value:
+                        gdi32.SelectObject(hdc, old)
+                finally:
+                    if saved:
+                        gdi32.RestoreDC(hdc, saved)
             finally:
                 if font:
                     gdi32.DeleteObject(font)
@@ -389,10 +412,11 @@ def _delete_frame_cache(gdi32, cache):
                 gdi32.SelectObject(dc, old)
         finally:
             try:
+                # A failed re-selection leaves the bitmap selected until DC deletion.
+                gdi32.DeleteDC(dc)
+            finally:
                 if bitmap:
                     gdi32.DeleteObject(bitmap)
-            finally:
-                gdi32.DeleteDC(dc)
 
 
 def _create_frame_cache(user32, gdi32, hwnd, parsed_bmp, title, width, height):
@@ -419,6 +443,9 @@ def _create_frame_cache(user32, gdi32, hwnd, parsed_bmp, title, width, height):
     finally:
         try:
             user32.ReleaseDC(hwnd, screen)
+        except BaseException:
+            ready = False  # the caller will never receive the completed cache
+            raise
         finally:
             if dc and not ready:
                 _delete_frame_cache(gdi32, (dc, bitmap, old))
@@ -465,7 +492,9 @@ def _substantial_window(rc, monitor_rect) -> bool:
     # Measure only the portion on the curtain's monitor, not a neighbouring TV.
     w = max(0, min(rc.right, mx + mw) - max(rc.left, mx))
     h = max(0, min(rc.bottom, my + mh) - max(rc.top, my))
-    return w * h >= mw * mh * 0.45 or (w >= 960 and h >= 540)
+    area = w * h / (mw * mh)
+    return (w >= min(640, mw) and h >= min(360, mh) and
+            (area >= 0.45 or (area >= 0.15 and w >= 960 and h >= 540)))
 
 
 def _snapshot_large_windows(min_w: int = 640, min_h: int = 360, *, monitor_rect=None) -> set[int]:
@@ -478,6 +507,11 @@ def _snapshot_large_windows(min_w: int = 640, min_h: int = 360, *, monitor_rect=
 
     def _cb(hwnd, _lp):
         if not user32.IsWindowVisible(hwnd) or user32.IsIconic(hwnd) or _is_cloaked(hwnd):
+            return 1
+        # Unreal's splash can have the game's executable and a substantial size.
+        name = ctypes.create_unicode_buffer(128)
+        if user32.GetClassNameW(hwnd, name, len(name)) and name.value.lower() in {
+                "splashscreenclass", "unrealsplashwindow", "splashscreenwindow", "#32770"}:
             return 1
         rc = wt.RECT()
         if user32.GetWindowRect(hwnd, ctypes.byref(rc)):
@@ -540,26 +574,34 @@ def _run_curtain_win32(
     monitor_rect=None,
 ) -> None:
     global _ACTIVE_STOP, _ACTIVE_THREAD
-    if os.name != "nt" or stop_ev.is_set():
-        return
     old_dpi = None
     try:
+        with _LOCK:
+            if os.name != "nt" or stop_ev.is_set():
+                return
+            _WORKERS.add(threading.current_thread())
         user32, _, _ = _get_win32()
         try:
             old_dpi = user32.SetThreadDpiAwarenessContext(wt.HANDLE(-4))  # PER_MONITOR_AWARE_V2
+            if not old_dpi:
+                old_dpi = user32.SetThreadDpiAwarenessContext(wt.HANDLE(-3))  # PER_MONITOR_AWARE
         except (AttributeError, OSError):
             pass
-        _run_curtain_window(bmp_bytes, title, max_wait_s, settle_s, fade_s,
-                            preview_only, stop_ev, monitor_rect)
+        # An old topmost window must be gone before the next frame can appear.
+        with _WINDOW_LOCK:
+            if not stop_ev.is_set():
+                _run_curtain_window(bmp_bytes, title, max_wait_s, settle_s, fade_s,
+                                    preview_only, stop_ev, monitor_rect)
     except Exception as exc:
         log.debug("curtain worker failed: %s", type(exc).__name__)
     finally:
         if old_dpi:
             try:
                 user32.SetThreadDpiAwarenessContext(old_dpi)
-            except (AttributeError, OSError):
+            except Exception:
                 pass
         with _LOCK:
+            _WORKERS.discard(threading.current_thread())
             if _ACTIVE_STOP is stop_ev:
                 _ACTIVE_STOP = None
                 _ACTIVE_THREAD = None
@@ -589,6 +631,12 @@ def _run_curtain_window(
     parsed_bmp = parse_bmp24(bmp_bytes) if bmp_bytes else None
     bounds = _resolve_monitor_rect(user32, monitor_rect)
     mon_x, mon_y, mon_w, mon_h = bounds
+    if parsed_bmp:
+        # The logo and vignette are already baked into the display-sized frame.
+        # If Steam moved displays in transit, a second crop could cut the logo off.
+        bw, bh = parsed_bmp[:2]
+        if abs(bw * mon_h - bh * mon_w) > .02 * bh * mon_w:
+            parsed_bmp = None
     baseline = set() if preview_only else _snapshot_large_windows(monitor_rect=bounds)
 
     hinst = kernel32.GetModuleHandleW(None)
@@ -599,32 +647,64 @@ def _run_curtain_window(
     )
     if not hwnd:
         return
-    with _PAINT_LOCK:
-        _PAINT_STATE[int(hwnd)] = (parsed_bmp, title, mon_w, mon_h)
+    cache = None
     try:
+        with _PAINT_LOCK:
+            _PAINT_STATE[int(hwnd)] = (parsed_bmp, title, mon_w, mon_h)
         cache = _create_frame_cache(user32, _gdi32, hwnd, parsed_bmp, title, mon_w, mon_h)
         if cache:
             with _PAINT_LOCK:
                 _PAINT_CACHE[int(hwnd)] = cache
-        user32.SetLayeredWindowAttributes(hwnd, 0, 0, 2)  # LWA_ALPHA
+        if stop_ev.is_set() or user32.SetLayeredWindowAttributes(hwnd, 0, 0, 2) == 0:
+            return
+        # NOACTIVATE | TRANSPARENT never receives clicks or keyboard messages.
+        # Sample only dismissal controls, ignoring the already-held launch click.
+        first_poll = True
+
+        def pressed(vk):
+            state = user32.GetAsyncKeyState(vk)
+            # Always use the down bit. After discarding pre-launch history,
+            # also accept a short tap if Win32 still has its transition bit.
+            return isinstance(state, int) and bool(state & (0x8000 if first_poll else 0x8001))
+
+        held = {key for key in (1, 2, 4) if pressed(key)}
         user32.ShowWindow(hwnd, 4)  # SW_SHOWNOACTIVATE
         user32.UpdateWindow(hwnd)
 
         def _pump():
+            nonlocal first_poll
             msg = wt.MSG()
-            while user32.PeekMessageW(ctypes.byref(msg), hwnd, 0, 0, 1):
+            # A busy queue must not starve cancellation or the safety deadline.
+            for _ in range(32):
+                if not user32.PeekMessageW(ctypes.byref(msg), hwnd, 0, 0, 1):
+                    break
+                if msg.message in (0x0010, 0x0012):  # WM_CLOSE / WM_QUIT
+                    stop_ev.set()
+                    break
                 user32.TranslateMessage(ctypes.byref(msg))
                 user32.DispatchMessageW(ctypes.byref(msg))
+            alt, tab = pressed(18), pressed(9)
+            if not user32.IsWindow(hwnd) or pressed(27) or (alt and tab):
+                stop_ev.set()
+            for key in (1, 2, 4):
+                if not pressed(key):
+                    held.discard(key)
+                elif key not in held:
+                    stop_ev.set()
+            first_poll = False
 
         # Reduced-motion requests shorten both edges of the transition.
         fade_in_s = min(0.28, fade_s)
         a = 0
         t_in = time.monotonic()
         while not stop_ev.is_set():
+            _pump()
+            if stop_ev.is_set():
+                break
             el = time.monotonic() - t_in
             a = int(round(255.0 * _ease_out_cubic(el / fade_in_s)))
-            user32.SetLayeredWindowAttributes(hwnd, 0, a, 2)
-            _pump()
+            if user32.SetLayeredWindowAttributes(hwnd, 0, a, 2) == 0:
+                return
             if el >= fade_in_s:
                 break
             time.sleep(0.014)
@@ -635,6 +715,8 @@ def _run_curtain_window(
         game_hwnd = None
         while not stop_ev.is_set():
             _pump()
+            if stop_ev.is_set():
+                break
             now_m = time.monotonic()
             if preview_only:
                 if (now_m - t_hold) >= max_wait_s:
@@ -651,24 +733,31 @@ def _run_curtain_window(
                         break
             time.sleep(0.05)
 
-        # A cancellation during fade-in must continue from the visible opacity.
+        # Explicit cancellation skips the decorative fade, including during handoff.
         if a == 0:
             return
         start_alpha = a
         t_out = time.monotonic()
         dur = max(0.15, float(fade_s))
-        while True:
+        while not stop_ev.is_set():
+            _pump()
+            if stop_ev.is_set():
+                break
             el = time.monotonic() - t_out
             frac = 1.0 - _ease_in_out_cubic(el / dur)
-            user32.SetLayeredWindowAttributes(hwnd, 0, int(round(start_alpha * frac)), 2)
-            _pump()
+            if user32.SetLayeredWindowAttributes(hwnd, 0, int(round(start_alpha * frac)), 2) == 0:
+                break
             if el >= dur:
                 break
             time.sleep(0.014)
     finally:
+        try:
+            user32.SetLayeredWindowAttributes(hwnd, 0, 0, 2)
+        except Exception:
+            pass
         with _PAINT_LOCK:
             _PAINT_STATE.pop(int(hwnd), None)
-            cache = _PAINT_CACHE.pop(int(hwnd), None)
+            _PAINT_CACHE.pop(int(hwnd), None)
         try:
             _delete_frame_cache(_gdi32, cache)
         finally:
@@ -679,16 +768,43 @@ def _run_curtain_window(
 
 
 _GENERATION = 0
+_LAST_ORDER = 0
 
 
-def dismiss() -> None:
+def _cancel_locked() -> int:
     global _ACTIVE_STOP, _ACTIVE_THREAD, _GENERATION
+    _GENERATION += 1
+    if _ACTIVE_STOP is not None:
+        _ACTIVE_STOP.set()
+    _ACTIVE_STOP = _ACTIVE_THREAD = None
+    return _GENERATION
+
+
+def reserve(order: Optional[int] = None) -> Optional[int]:
+    """Cancel the previous frame before policy checks or expensive BMP decoding."""
+    global _LAST_ORDER
     with _LOCK:
-        _GENERATION += 1
-        if _ACTIVE_STOP is not None:
-            _ACTIVE_STOP.set()
-        _ACTIVE_STOP = None
-        _ACTIVE_THREAD = None
+        if order is not None:
+            # A tiny dismiss POST can overtake a multi-MB frame on another connection.
+            now = time.time_ns() // 1000
+            if type(order) is not int or not now - 10_000_000 <= order <= now + 1_000_000:
+                return None
+            if order <= _LAST_ORDER <= now + 1_000_000:
+                return None
+            _LAST_ORDER = order
+        return _cancel_locked()
+
+
+def dismiss(*, wait: bool = False) -> None:
+    global _LAST_ORDER
+    with _LOCK:
+        workers = tuple(_WORKERS) if wait else ()
+        if wait:  # Discard late deliveries from the disconnected Steam session.
+            _LAST_ORDER = time.time_ns() // 1000
+        _cancel_locked()
+    for worker in workers:
+        if worker is not threading.current_thread():
+            worker.join()
 
 
 def start_curtain(
@@ -700,10 +816,14 @@ def start_curtain(
     fade_s: float = 0.55,
     preview_only: bool = False,
     monitor_rect: Any = None,
+    generation: Optional[int] = None,
+    shutdown: Optional[threading.Event] = None,
 ) -> dict[str, Any]:
     """Start a non-blocking Win32 launch transition curtain. Pure no-op on non-Windows."""
     if os.name != "nt" or os.environ.get("CONTINUE_NO_LAUNCH_CURTAIN") == "1":
         return {"ok": True, "supported": False, "started": False}
+    if generation is None:
+        generation = reserve()
     bmp = decode_bmp_b64(bmp_b64) if bmp_b64 else None
     clean_title = "".join(ch for ch in str(title or "") if ord(ch) >= 32).strip()[:80]
     mw = max(0.8, min(14.0, float(max_wait_s)))
@@ -718,16 +838,16 @@ def start_curtain(
         daemon=True,
     )
     with _LOCK:
-        global _ACTIVE_STOP, _ACTIVE_THREAD, _GENERATION
-        _GENERATION += 1
-        generation = _GENERATION
-        if _ACTIVE_STOP is not None:
-            _ACTIVE_STOP.set()
+        global _ACTIVE_STOP, _ACTIVE_THREAD
+        if generation != _GENERATION or (shutdown is not None and shutdown.is_set()):
+            stop_ev.set()
+            return {"ok": True, "supported": True, "started": False}
         _ACTIVE_STOP = stop_ev
         _ACTIVE_THREAD = th
-    # A delayed start from an older generation must remain cancelled.
-    with _LOCK:
-        if generation != _GENERATION:
+        try:
+            th.start()
+        except Exception:
             stop_ev.set()
-    th.start()
+            _ACTIVE_STOP = _ACTIVE_THREAD = None
+            raise
     return {"ok": True, "supported": True, "started": True, "has_frame": bmp is not None}

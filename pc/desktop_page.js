@@ -47,7 +47,7 @@ function installDesktopPage() {
   function clearView() {
     rendered = '';
     if (view) {
-      for (const stop of view.cleanup) stop();
+      for (const stop of view.cleanup) guard(stop);
       view.overlay.remove(); view.stats.forEach(n => n.remove()); view.style.remove(); view.palette.remove();
       view.hero.classList.remove('continue-desktop-hero', 'continue-desktop-own-logo');
       for (const bar of view.playbars) bar.classList.remove('continue-desktop-playbar');
@@ -68,6 +68,7 @@ function installDesktopPage() {
   function resetRoute() {
     const next = currentId();
     if (next !== appid) {
+      if (typeof __stopLaunchCurtain !== 'undefined') __stopLaunchCurtain.route?.(doc,next);
       // Route callbacks and observer microtasks clear stale content before the next paint.
       ++generation; appid = next; card = hltb = null; loading = false; requestedAt = 0; forgetAchievements();
       clearView(); menu = null;
@@ -306,18 +307,16 @@ function installDesktopPage() {
     });
     strip.addEventListener('scroll',update,{passive:true});
     const resize = guard(()=>new target.BrowserWindow.ResizeObserver(update));
+    const win = target.BrowserWindow;
     if (resize) {
       resize.observe(rail);
       for (const fact of strip.children) resize.observe(fact);
-      view.cleanup.push(()=>resize.disconnect());
     } else {
-      const win = target.BrowserWindow;
       win.addEventListener('resize',update);
-      view.cleanup.push(()=>win.removeEventListener('resize',update));
     }
     controls.hidden = true;
     strip.addEventListener('load',update,true);
-    return {rail,update};
+    return {rail,update,dispose:()=>resize ? resize.disconnect() : win.removeEventListener('resize',update)};
   }
   const binarySize = bytes => {
     const b = Number(bytes);
@@ -959,7 +958,8 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
       && power.ac === true && card.bg_mode !== 'image' && card.bg_mode !== 'steam' && !!target.BrowserWindow.IntersectionObserver;
     if (plain && !allowed) { clearView(); return; }
     const videoRel = allowed ? pickVideo(card.media,card.bg_mode,settings.live_bg,power.ac,true,true) : null;
-    const nativeLogo = logoHost?.querySelector('img');
+    const candidate = logoHost?.querySelector('img');
+    const nativeLogo = candidate && _pcArtMatches(candidate,doc,appid,false) ? candidate : null;
     const logoSrc = nativeLogo?.currentSrc || nativeLogo?.src || mediaUrl(card.media?.logo) || '';
     const appName = app?.display_name || '';
     const signature = JSON.stringify([appid,card,hltb,facts,LANGUAGE,settings,videoRel,diskInfo(),logoSrc,appName,absent]);
@@ -985,6 +985,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     const palette = element('style','continue-desktop-palette');
     view = {hero,overlay,style,palette,stats:[],statsHosts:[],playbars:[],cleanup:[],video:null,ownLogo:null,base};
     view.cleanup.push(()=>view.controls?.());
+    view.cleanup.push(()=>view.paging?.dispose());
     if (plain) {
       // No reader: let Steam keep the logo, header dimensions, play label and stats.
       overlay.className = 'continue-desktop-motion-marker';
@@ -1042,9 +1043,10 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     const shade = element('div','continue-desktop-shade'); hero.insertBefore(shade,hero.firstChild); view.cleanup.push(()=>shade.remove());
     const motion = startMotion(hero,videoRel,allowed,false);
     view.fill = facts => {
-      view.controls?.(); view.foot?.remove();
+      view.controls?.(); view.paging?.dispose(); view.foot?.remove();
       const find = suffix => overlay.querySelector('.continue-desktop-' + suffix), line = cardLineNames(), fields = [];
       const paging = facts.length ? factsRail(facts) : null, shot = shotNode();
+      view.paging = paging;
       view.foot = paging?.rail;
       if (shot) {
         // Above the facts, at the right edge: a hidden facts row lets it slide down, the text column never moves.
@@ -1073,7 +1075,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     const stopVideo = () => {
       view.intersection?.disconnect();
       if (!view.video) return;
-      view.video.pause(); view.video.removeAttribute('src'); view.video.load();
+      guard(()=>view.video.pause()); view.video.removeAttribute('src'); guard(()=>view.video.load());
       view.video.remove(); view.video = null;
     };
     view.cleanup.push(stopVideo);
@@ -1117,6 +1119,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     try {
       const next=await localizedCall('get_card',id,name);
       if (disposed || ticket!==generation || currentId()!==id) return;
+      if (next?.appid != null && Number(next.appid)!==id) return;
       card=next;
       if (card?.sfw_pending) {
         const about=await localizedCall('get_about',id);
@@ -1125,6 +1128,7 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
         if (about?.is_adult === false && !sfwSuppressed(id,about,settings)) {
           const verified=await localizedCall('get_card',id,name);
           if (disposed || ticket!==generation || currentId()!==id) return;
+          if (verified?.appid != null && Number(verified.appid)!==id) return;
           card=verified;
         }
       }
@@ -1147,14 +1151,14 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     guard(()=>routeStop?.()); routeStop=null;
     removers.splice(0).forEach(stop=>guard(stop));
     if (frame != null) guard(()=>target.BrowserWindow.cancelAnimationFrame(frame)); frame=null;
-    target=doc=null; appid=0; card=hltb=null; loading=false; forgetAchievements();
+    target=doc=null; appid=0; card=hltb=null; loading=false; requestedAt=0; forgetAchievements();
     if (typeof __stopLaunchCurtain !== 'undefined') __stopLaunchCurtain.refresh?.();
   }
   function tick() {
     if (disposed) return;
     // A running game adds its overlay to this list, before the library: only the main window is ours.
     const next=guard(()=>[...(window.SteamUIStore?.WindowStore?.SteamUIWindows || [])].find(w=>(w?.IsMainDesktopWindow ? w.IsMainDesktopWindow() : w?.IsDesktopUIWindow?.() && !w?.IsGamepadUIWindow?.()) && w.BrowserWindow?.document));
-    if (next!==target) {
+    if (next!==target || (next && next.BrowserWindow.document!==doc)) {
       detach();
       if (!next) return;
       target=next; doc=next.BrowserWindow.document; focused=guard(()=>doc.hasFocus(),true);
@@ -1194,10 +1198,12 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
   timer=setInterval(tick,750); tick();
   return {launchContext() {
     if (disposed || !doc) return null;
+    const id = currentId();
     const hero = query(doc,header.TopCapsule);
     const background = query(hero,header.HeaderBackgroundImage);
-    return {doc, appid:currentId(), action, hero,
-      video:view?.video,
+    const suppressed = id===appid && (card?.sfw_pending || card?.sfw_hidden || card?.sfw_suppressed);
+    return {doc, appid:id, action, hero, suppressed,
+      video:id===appid && view?.hero===hero ? view?.video : null,
       background:background?.tagName === 'IMG' ? background : background?.querySelector('img'),
       logo:hero?.querySelector('.continue-desktop-logo, .gh-logo') || query(hero,header.TitleImageContainer)?.querySelector('img')};
   }, dispose() {

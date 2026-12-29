@@ -42,7 +42,7 @@ const CONTINUE_DRIVE_CSS = `
 function installDesktopDriveFilter() {
   const UI = 'data-continue-drive-ui';
   let disposed = false, active = null, saved = '', patch = null, timer = null, renderTimer = 0;
-  let observedDoc = null, observer = null, folderReg = null, refreshing = false, refreshedAt = 0;
+  let observedDoc = null, observer = null, folderReg = null, revision = 0, refreshedAt = 0;
   let steamAppDrive = new Map(), steamDrives = new Set(), folderMeta = new Map();
   let shortcutDrives = new Map(), backendMeta = new Map();
   let cachedDrives = null, cachedDriveSet = new Set();
@@ -91,10 +91,12 @@ function installDesktopDriveFilter() {
     for (const folder of folders || []) {
       const drive = normDrive(folder?.strDriveName) || normDrive(folder?.strFolderPath);
       if (!drive) continue;
-      drives.add(drive);
       if (!meta.has(drive)) meta.set(drive, {path:String(folder.strFolderPath || ''), label:String(folder.strUserLabel || ''),
         free:Number(folder.nFreeSpace || 0), total:Number(folder.nCapacity || 0)});
-      for (const app of folder.vecApps || []) { const aid = Number(app?.nAppID); if (Number.isFinite(aid)) apps.set(aid, drive); }
+      for (const app of folder.vecApps || []) {
+        const aid = Number(app?.nAppID);
+        if (Number.isInteger(aid) && aid > 0) { apps.set(aid, drive); drives.add(drive); }
+      }
     }
     steamAppDrive = apps; steamDrives = drives; folderMeta = meta; cachedDrives = null;
   };
@@ -167,11 +169,11 @@ function installDesktopDriveFilter() {
     const hash = originals.hash?.get, empty = originals.bIsEmpty?.get;
     if (typeof matches === 'function') define('MatchesImpl', {writable:true, value(app) {
       if (applies(this)) { observed(); const drive = effective(); if (drive && getAppDrive(app) !== drive) return false; }
-      return matches.call(this, app);
+      return matches.apply(this, arguments);
     }});
     if (typeof scored === 'function') define('MatchesScoredImpl', {writable:true, value(app) {
       if (applies(this)) { observed(); const drive = effective(); if (drive && getAppDrive(app) !== drive) return 0; }
-      return scored.call(this, app);
+      return scored.apply(this, arguments);
     }});
     if (typeof hash === 'function') define('hash', {get() {
       const value = hash.call(this);
@@ -242,6 +244,7 @@ function installDesktopDriveFilter() {
   }
 
   function choose(drive, quiet) {
+    if (disposed || !patch) return;
     const next = drive ? normDrive(drive) : null;
     if (next === active) return;
     active = next; saved = next || '';
@@ -262,7 +265,7 @@ function installDesktopDriveFilter() {
   const tooltip = (drive, count) => {
     if (!drive) return t('drive_tip_all');
     const fm = folderMeta.get(drive), bm = backendMeta.get(drive);
-    const label = String(bm?.label || fm?.label || '').trim();
+    const label = String(bm?.label || fm?.label || '').trim().slice(0,160);
     const free = fmtBytes(bm?.free || fm?.free), total = fmtBytes(bm?.total || fm?.total);
     const parts = [t('drive_tip', drive) + (label ? ` (${label})` : '')];
     if (fm?.path) parts.push(fm.path);
@@ -325,7 +328,8 @@ function installDesktopDriveFilter() {
   };
   const fill = (container, drives, counts) => {
     const current = effective();
-    const sig = [LANGUAGE, current || '*', saveFailed, saveFailed && saving, ...drives.map(d => `${d}${counts[d] || 0}`)].join('|');
+    const sig = JSON.stringify([LANGUAGE, current, saveFailed, saveFailed && saving,
+      ...drives.map(d => [d, counts[d] || 0, folderMeta.get(d), backendMeta.get(d)])]);
     if (container.dataset.sig === sig) return;
     const doc = container.ownerDocument;
     const focused = container.contains(doc.activeElement) ? (doc.activeElement?.dataset.retry ? 'retry' : doc.activeElement?.dataset.drive) : undefined;
@@ -391,7 +395,7 @@ function installDesktopDriveFilter() {
       fill(bar, drives, patch.counts(sidebarApps()));
     }
   }
-  function scheduleRender() { if (!disposed && !renderTimer) renderTimer = setTimeout(renderUI, 24); }
+  function scheduleRender() { if (!disposed && patch && !renderTimer) renderTimer = setTimeout(renderUI, 24); }
   function attachObserver(doc) {
     guard(() => observer?.disconnect()); observer = null; observedDoc = doc;
     if (!doc?.body) return;
@@ -405,53 +409,66 @@ function installDesktopDriveFilter() {
     observer?.observe(doc.body, {childList:true, subtree:true});
   }
   async function refresh() {
-    if (disposed || refreshing) return;
-    refreshing = true; refreshedAt = Date.now();
+    if (disposed || !patch) return;
+    const ticket = ++revision;
+    refreshedAt = Date.now();
     let changed = false;
     try {
       const folders = await window.SteamClient?.InstallFolder?.GetInstallFolders?.();
+      if (ticket !== revision) return;
       if (Array.isArray(folders)) { rebuildSteamFolders(folders); changed = true; }
     } catch (_) {}
+    if (ticket !== revision) return;
     try {
       const data = await call('get_drive_filter');
+      if (ticket !== revision) return;
       if (data && typeof data === 'object') { applyBackend(data); changed = true; }
     } catch (_) { /* Older/absent backend: Steam games still filter, shortcuts stay under All. */ }
-    refreshing = false;
-    if (!disposed && changed && patch) { patch.notify(); scheduleRender(); }
+    if (ticket === revision && changed && patch) { patch.notify(); scheduleRender(); }
   }
   function enable() {
     if (patch || disposed) return;
     patch = guard(patchFilters);
     if (!patch) return; // Steam changed its filter internals: stay native.
     syncFromStore();
-    folderReg = guard(() => window.SteamClient?.InstallFolder?.RegisterForInstallFolderChanges?.(() => { syncFromStore(); refresh(); }));
+    const installed = patch;
+    folderReg = guard(() => window.SteamClient?.InstallFolder?.RegisterForInstallFolderChanges?.(() => {
+      if (patch !== installed) return;
+      syncFromStore(); patch.notify(); scheduleRender(); refresh();
+    }));
     if (effective()) patch.notify();
     refresh(); renderUI();
   }
   function disable() {
+    ++revision;
+    clearInterval(timer); timer = null;
     if (renderTimer) { clearTimeout(renderTimer); renderTimer = 0; }
     guard(() => observer?.disconnect()); observer = null;
     removeUI(observedDoc); removeUI(desktopDoc()); observedDoc = null;
-    guard(() => folderReg?.unregister?.()); folderReg = null;
-    const p = patch; patch = null; p?.restore();
+    const p = patch; patch = null;
+    guard(() => typeof folderReg === 'function' ? folderReg() : folderReg?.unregister?.()); folderReg = null;
+    rebuildSteamFolders([]); applyBackend({});
+    p?.restore();
   }
   const onSettings = value => {
     const s = value || {};
     const next = normDrive(s.desktop_drive) || null;
     if (next !== active) { active = next; saved = next || ''; patch?.notify(); }
-    if (enabled()) { enable(); renderUI(); } else disable();
+    if (!enabled()) { disable(); return; }
+    if (!timer) timer = setInterval(tick, 1500);
+    enable(); renderUI();
   };
   const onLanguage = () => { if (patch) renderUI(); };
   settingsListeners.add(onSettings); languageListeners.add(onLanguage);
   if (Object.keys(pluginSettings || {}).length) onSettings(pluginSettings);
-  timer = setInterval(() => {
+  function tick() {
     if (disposed) return;
     if (!patch) { if (enabled()) enable(); if (!patch) return; }   // Steam's filter store can appear after our settings (cheap probe)
     if (idle(desktopDoc())) return;
     syncFromStore();
     if (Date.now() - refreshedAt > 120000) refresh();
     renderUI();
-  }, 1500);
+  }
   return {
     get active() { return effective(); },
     set: drive => choose(drive),
@@ -459,7 +476,7 @@ function installDesktopDriveFilter() {
     counts: () => patch ? {shelf: patch.counts(shelfApps()), sidebar: patch.counts(sidebarApps())} : null,
     dispose() {
       if (disposed) return;
-      disposed = true; clearInterval(timer); disable();
+      disposed = true; disable();
       settingsListeners.delete(onSettings); languageListeners.delete(onLanguage);
     },
   };

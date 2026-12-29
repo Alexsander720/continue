@@ -660,6 +660,42 @@ function _pcEncodeCanvasBmp24(cv) {
   for (let i = 0; i < u8.length; i += 8192) bin += String.fromCharCode(...u8.subarray(i, i + 8192));
   return btoa(bin);
 }
+function _pcArtMatches(src, doc, aid, requireOwner = true) {
+  try {
+    const owner = src?.closest?.('.gh-root');
+    let explicitOwner = false, identified = false;
+    const matches = id => /^\d+$/.test(id) && Number(id) === Number(aid);
+    // Route/context alone cannot prove which pixels a cached node contains.
+    for (const node of new Set([src, owner])) {
+      for (const attr of ['data-appid', 'data-continue-appid']) {
+        const id = node?.getAttribute?.(attr);
+        if (id == null) continue;
+        if (!matches(id)) return false;
+        explicitOwner = true;
+      }
+    }
+    // Check both the loaded and requested URL: Steam may update src before
+    // currentSrc, or replace a hero while keeping its original source marker.
+    if (src?.currentSrc && src.src && src.currentSrc !== src.src) return false;
+    for (const raw of new Set([src?.currentSrc, src?.src, src?.getAttribute?.('data-continue-hero-original')])) {
+      if (!raw) continue;
+      const url = new URL(raw, doc.baseURI || 'https://steamloopback.host/');
+      if (url.protocol === 'data:' || url.protocol === 'blob:') continue;
+      const path = decodeURIComponent(url.pathname);
+      for (const id of path.matchAll(/\/(?:apps|assets|hero4k|media)\/(\d+)(?=[/_.-]|$)/gi)) {
+        if (!matches(id[1])) return false;
+        identified = true;
+      }
+      for (const [key, id] of url.searchParams) {
+        if (key.toLowerCase() !== 'appid') continue;
+        if (!matches(id)) return false;
+        identified = true;
+      }
+    }
+    const continued = owner || src?.matches?.('video.continue-desktop-video, .gh-bg, .gh-logo, .gh-root');
+    return !requireOwner || (explicitOwner || identified) && (!continued || explicitOwner);
+  } catch { return false; }
+}
 function _pcCaptureStageBmpB64(doc, aid) {
   try {
     if (!Number.isInteger(Number(aid)) || Number(aid) <= 0) return null;
@@ -672,41 +708,7 @@ function _pcCaptureStageBmpB64(doc, aid) {
     const hero = ownDesktop?.background || ownDesktop?.hero?.querySelector('img.gh-bg, .gh-d-hero img, img[src*="library_hero"]')
       || doc?.querySelector?.(`img[src*="/${Number(aid)}/"][src*="library_hero"]`);
     const nativeLogo = doc?.querySelector?.(`img[src*="/${Number(aid)}/"][src*="logo"]`);
-    const belongsToApp = src => {
-      try {
-        const owner = src?.closest?.('.gh-root');
-        let explicitOwner = false, identified = false;
-        const matches = id => /^\d+$/.test(id) && Number(id) === Number(aid);
-        // Route/context alone cannot prove which pixels a cached node contains.
-        for (const node of new Set([src, owner])) {
-          for (const attr of ['data-appid', 'data-continue-appid']) {
-            const id = node?.getAttribute?.(attr);
-            if (id == null) continue;
-            if (!matches(id)) return false;
-            explicitOwner = true;
-          }
-        }
-        // Check both the loaded and requested URL: Steam may update src before
-        // currentSrc, or replace a hero while keeping its original source marker.
-        for (const raw of new Set([src?.currentSrc, src?.src, src?.getAttribute?.('data-continue-hero-original')])) {
-          if (!raw) continue;
-          const url = new URL(raw, doc.baseURI || 'https://steamloopback.host/');
-          if (url.protocol === 'data:' || url.protocol === 'blob:') continue;
-          const path = decodeURIComponent(url.pathname);
-          for (const id of path.matchAll(/\/(?:apps|assets|hero4k|media)\/(\d+)(?=[/_.-]|$)/gi)) {
-            if (!matches(id[1])) return false;
-            identified = true;
-          }
-          for (const [key, id] of url.searchParams) {
-            if (key.toLowerCase() !== 'appid') continue;
-            if (!matches(id)) return false;
-            identified = true;
-          }
-        }
-        const continued = owner || src?.matches?.('video.continue-desktop-video, .gh-bg, .gh-logo, .gh-root');
-        return (explicitOwner || identified) && (!continued || explicitOwner);
-      } catch { return false; }
-    };
+    const belongsToApp = src => _pcArtMatches(src, doc, aid);
     const visibleLogo = (logo) => {
       if (!logo?.complete || !logo.naturalWidth || !logo.naturalHeight || !belongsToApp(logo)) return false;
       const rect = logo.getBoundingClientRect?.();
@@ -715,12 +717,18 @@ function _pcCaptureStageBmpB64(doc, aid) {
         && style?.visibility !== 'hidden' && Number(style?.opacity ?? 1) > 0;
     };
     for (const src of [...videos.filter(video => video?.readyState >= 2), img, hero]) {
-      if (!src || !belongsToApp(src)) continue;
+      if (!src || src.complete === false || !belongsToApp(src)) continue;
       const sw = src.videoWidth || src.naturalWidth || 0, sh = src.videoHeight || src.naturalHeight || 0;
       if (sw < 32 || sh < 32) continue;
       try {
         const cv = doc.createElement('canvas');
-        cv.width = 1280; cv.height = 720;
+        // Compose for the display, not the Steam window. CSS pixels preserve
+        // aspect across DPI scales. Bound the encoded frame below the POST cap.
+        const screen = doc.defaultView?.screen;
+        const ratio = screen?.width / screen?.height;
+        const aspect = ratio >= .2 && ratio <= 6 ? ratio : 16 / 9;
+        const w = cv.width = Math.round(Math.min(1280, 1280 * aspect, Math.sqrt(1440000 * aspect)));
+        const h = cv.height = Math.round(w / aspect);
         const ctx = cv.getContext('2d');
         if (!ctx) continue;
         ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
@@ -731,18 +739,18 @@ function _pcCaptureStageBmpB64(doc, aid) {
         ctx.drawImage(src, sx, sy, cw, ch, 0, 0, cv.width, cv.height);
         // Check origin cleanliness before doing any more work on this background.
         ctx.getImageData(0, 0, 1, 1);
-        const edge = ctx.createRadialGradient(640, 290, 180, 640, 360, 760);
+        const edge = ctx.createRadialGradient(w/2, h*.4, Math.min(w,h)/4, w/2, h/2, Math.hypot(w,h)*.52);
         edge.addColorStop(0, 'rgba(0,0,0,0)'); edge.addColorStop(1, 'rgba(0,0,0,0.38)');
-        ctx.fillStyle = edge; ctx.fillRect(0, 0, 1280, 720);
-        const bottom = ctx.createLinearGradient(0, 240, 0, 720);
+        ctx.fillStyle = edge; ctx.fillRect(0, 0, w, h);
+        const bottom = ctx.createLinearGradient(0, h/3, 0, h);
         bottom.addColorStop(0, 'rgba(0,0,0,0)'); bottom.addColorStop(1, 'rgba(0,0,0,0.58)');
-        ctx.fillStyle = bottom; ctx.fillRect(0, 0, 1280, 720);
+        ctx.fillStyle = bottom; ctx.fillRect(0, 0, w, h);
         for (const logo of [root?.querySelector('img.gh-logo'), ownDesktop?.logo, nativeLogo]) {
           if (!visibleLogo(logo)) continue;
           try {
             // A foreign logo may taint its own scratch canvas, never the hero frame.
             const layer = doc.createElement('canvas');
-            const scale = Math.min(448 / logo.naturalWidth, 180 / logo.naturalHeight);
+            const scale = Math.min(w * (w < h ? .7 : .35) / logo.naturalWidth, h / 4 / logo.naturalHeight);
             layer.width = Math.max(1, Math.round(logo.naturalWidth * scale));
             layer.height = Math.max(1, Math.round(logo.naturalHeight * scale));
             const lc = layer.getContext('2d');
@@ -751,8 +759,7 @@ function _pcCaptureStageBmpB64(doc, aid) {
             if (filter && filter !== 'none') lc.filter = filter;
             lc.drawImage(logo, 0, 0, layer.width, layer.height);
             lc.getImageData(0, 0, 1, 1);
-            // Keep the mark inside the shared 4:3 / 21:9 center-crop safe area.
-            ctx.drawImage(layer, 192, 600 - layer.height);
+            ctx.drawImage(layer, Math.round(w*.15), Math.round(h*5/6) - layer.height);
             break;
           } catch { /* Skip unavailable/CORS-tainted logo while retaining clean art. */ }
         }
@@ -762,12 +769,30 @@ function _pcCaptureStageBmpB64(doc, aid) {
     return null;
   } catch { return null; }
 }
+let _pcCurtainOrder = 0, _pcCurtainOwner = null;
+function _pcNextCurtainOrder() {
+  return _pcCurtainOrder = Math.max(_pcCurtainOrder + 1, Math.floor((performance.timeOrigin + performance.now()) * 1000));
+}
+function _pcReleaseCurtain() {
+  if (!_pcCurtainOwner) return;
+  _pcCurtainOwner = null;
+  try {
+    window.fetch(DATA + 'api/launch_curtain/dismiss', {
+      method:'POST', keepalive:true, body:JSON.stringify({order:_pcNextCurtainOrder()}),
+    }).catch(()=>{});
+  } catch {}
+}
 function _pcCurtainPayload(doc, aid, preview_only = false) {
   const win = doc?.defaultView;
   const candidate = { x: win?.screenX, y: win?.screenY, w: win?.outerWidth, h: win?.outerHeight };
   const monitor_rect = Object.values(candidate).every(Number.isFinite) && candidate.w > 0 && candidate.h > 0 ? candidate : null;
-  const safe = aid > 0 && typeof sfwSuppressed === 'function' && !sfwSuppressed(aid, null, pluginSettings);
-  return { appid: safe ? aid : null, preview_only, monitor_rect,
+  const desktop = window.__continueDesktopPage?.launchContext?.();
+  const safe = Number.isInteger(aid) && aid > 0 && aid <= 0xffffffff &&
+    !(desktop?.doc === doc && desktop?.suppressed) &&
+    typeof sfwSuppressed === 'function' && !sfwSuppressed(aid, null, pluginSettings);
+  if (!safe || (_pcCurtainOwner && _pcCurtainOwner.aid !== aid)) _pcReleaseCurtain();
+  if (safe) _pcCurtainOwner = {doc, aid};
+  return { appid: safe ? aid : null, order:_pcNextCurtainOrder(), preview_only, monitor_rect,
     title: safe ? window.appStore?.GetAppOverviewByAppID?.(aid)?.display_name || '' : 'Continue?',
     bmp_b64: safe ? _pcCaptureStageBmpB64(doc, aid) : null,
     fade_s: win?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 0.2 : 0.55 };
@@ -786,7 +811,18 @@ function _pcTestLaunchCurtain(desktop = false) {
   return call('test_launch_curtain', payload.title, payload);
 }
 function patchLaunchCurtain() {
-  let lastTrigger = -Infinity, disposed = false, lifetimeReg = null, lifetimeRegistered = false;
+  let lastTrigger = -Infinity, lastApp = 0, disposed = false, lifetimeReg = null, lifetimeRegistered = false;
+  const checkPolicy = () => {
+    if (_pcCurtainOwner && (pluginSettings?.launch_curtain !== true || typeof sfwSuppressed !== 'function'
+        || sfwSuppressed(_pcCurtainOwner.aid, null, pluginSettings))) _pcReleaseCurtain();
+  };
+  const route = (doc, aid) => {
+    if (_pcCurtainOwner && _pcCurtainOwner.doc === doc && aid && _pcCurtainOwner.aid !== aid) {
+      lastApp = 0;
+      _pcReleaseCurtain();
+    }
+  };
+  if (typeof settingsListeners !== 'undefined') settingsListeners.add(checkPolicy);
   const contextFor = doc => {
     const desktop = window.__continueDesktopPage?.launchContext?.();
     return desktop?.doc === doc ? desktop : {doc, appid: currentAppId(), action: DFL?.appActionButtonClasses};
@@ -795,13 +831,17 @@ function patchLaunchCurtain() {
     try {
       if (disposed || pluginSettings?.launch_curtain !== true) return;
       const now = Date.now();
-      if (now - lastTrigger < 3500) return;
       doc = doc || uiDocument();
-      const aid = contextFor(doc).appid;
-      if (!aid) return;
-      if (typeof sfwSuppressed !== 'function' || sfwSuppressed(aid, null, pluginSettings)) return;
-      lastTrigger = now;
+      const {appid:aid, suppressed} = contextFor(doc);
+      if (suppressed || !Number.isInteger(aid) || aid <= 0 || aid > 0xffffffff ||
+          typeof sfwSuppressed !== 'function' || sfwSuppressed(aid, null, pluginSettings)) {
+        _pcReleaseCurtain();
+        return;
+      }
+      if (lastApp === aid && now - lastTrigger < 3500) return;
+      lastTrigger = now; lastApp = aid;
       const payload = _pcCurtainPayload(doc, aid);
+      if (!payload.appid) return;
       fetch(DATA + 'api/launch_curtain', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -827,6 +867,7 @@ function patchLaunchCurtain() {
     } catch {}
   };
   const onKeyDown = (ev) => {
+    if (ev.key === 'Escape' || (ev.altKey && ev.key === 'Tab')) { _pcReleaseCurtain(); return; }
     if (ev.repeat || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey
       || (!['Enter', ' ', 'Space', 'Spacebar'].includes(ev.key) && ev.code !== 'Space')) return;
     const doc = ev.target?.ownerDocument || uiDocument();
@@ -836,7 +877,9 @@ function patchLaunchCurtain() {
     onClick({ target: focused });
   };
   const onLifetime = (e) => {
-    if (e?.bRunning !== true) return;
+    if (disposed || e?.bRunning !== true) return;
+    if (_pcCurtainOwner && Number(e.unAppID) !== _pcCurtainOwner.aid &&
+        typeof sfwSuppressed === 'function' && sfwSuppressed(e.unAppID, null, pluginSettings)) _pcReleaseCurtain();
     // Desktop selection can differ from Big Picture. Only the focused owning window wins.
     for (const doc of docs) {
       if (doc.hidden || doc.defaultView?.closed || doc.hasFocus?.() === false) continue;
@@ -844,12 +887,20 @@ function patchLaunchCurtain() {
     }
   };
   const docs = new Set();
+  let bpHistory = null, stopRoute = null;
   const detach = (d) => {
+    if (_pcCurtainOwner?.doc === d) _pcReleaseCurtain();
     try { d.removeEventListener?.('click', onClick, true); d.removeEventListener?.('keydown', onKeyDown, true); } catch {}
     docs.delete(d);
   };
   const attach = () => {
     if (disposed) return;
+    const history = window.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.m_history;
+    if (bpHistory !== history) {
+      try { stopRoute?.(); } catch {}
+      bpHistory = history; stopRoute = null;
+      try { stopRoute = history?.listen?.(()=>route(uiDocument(), currentAppId())); } catch {}
+    }
     const current = new Set();
     for (const d of [uiDocument(), window.__continueDesktopPage?.launchContext?.()?.doc]) {
       try { if (d?.defaultView && !d.defaultView.closed) current.add(d); } catch {}
@@ -872,6 +923,10 @@ function patchLaunchCurtain() {
   const timer = setInterval(attach, 2500);
   const dispose = () => {
     disposed = true;
+    if (typeof settingsListeners !== 'undefined') settingsListeners.delete(checkPolicy);
+    try { stopRoute?.(); } catch {}
+    stopRoute = bpHistory = null;
+    _pcReleaseCurtain();
     clearInterval(timer);
     for (const d of Array.from(docs)) detach(d);
     docs.clear();
@@ -879,6 +934,7 @@ function patchLaunchCurtain() {
     lifetimeReg = null;
   };
   dispose.refresh = attach;
+  dispose.route = route;
   return dispose;
 }
 try { window.__ghPC?.unload?.(PcPage); } catch (error) { log('unload', error); }

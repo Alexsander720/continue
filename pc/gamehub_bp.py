@@ -520,23 +520,30 @@ class MediaHandler(BaseHTTPRequestHandler):
                 if not isinstance(data, dict):
                     raise ValueError('Expected JSON object')
                 import launch_curtain
-                # Dismiss is always safe, including after opt-out/SFW changes.
-                # The same cross-site POST guard above still applies.
-                if self.path.split('?', 1)[0] == '/api/launch_curtain/dismiss':
+                dismiss = self.path.split('?', 1)[0] == '/api/launch_curtain/dismiss'
+                aid_raw = data.get('appid')
+                from sfw import valid_appid
+                if not dismiss and not valid_appid(aid_raw):
+                    self.send_error(400)
+                    return
+                # Invalidate old art even if this launch is suppressed. Dismiss
+                # remains available without an AppID after opt-out.
+                res = None
+                if dismiss and 'order' not in data:
                     launch_curtain.dismiss()
                     res = {'ok': True, 'started': False, 'dismissed': True}
                 else:
-                    res = None
-                aid_raw = data.get('appid')
-                from sfw import valid_appid
-                if res is None and not valid_appid(aid_raw):
-                    self.send_error(400)
-                    return
+                    ticket = launch_curtain.reserve(data.get('order'))
+                    if ticket is None or self.server.stop_event.is_set():
+                        res = {'ok': True, 'started': False}
+                    elif dismiss:
+                        res = {'ok': True, 'started': False, 'dismissed': True}
+                backend_obj = getattr(self.server, 'backend', None)
+                settings_obj = backend_obj.call('get_settings', []) if res is None and backend_obj is not None else {}
+                # The settings bridge can block while an SFW change is committed.
                 if res is None and MediaHandler._is_sfw_hidden(self, int(aid_raw)):
                     self.send_error(404)
                     return
-                backend_obj = getattr(self.server, 'backend', None)
-                settings_obj = backend_obj.call('get_settings', []) if res is None and backend_obj is not None else {}
                 if res is None and (not isinstance(settings_obj, dict) or settings_obj.get('launch_curtain') is not True):
                     raw = json.dumps({'ok': True, 'started': False, 'disabled': True}).encode('utf-8')
                     self.send_response(200)
@@ -548,6 +555,7 @@ class MediaHandler(BaseHTTPRequestHandler):
                     return
                 if res is None:
                     res = launch_curtain.start_curtain(
+                        generation=ticket, shutdown=self.server.stop_event,
                         bmp_b64=data.get('bmp_b64'),
                         title=str(data.get('title') or ''),
                         max_wait_s=1.4 if data.get('preview_only') is True else 9.0,
@@ -1170,10 +1178,13 @@ class Backend:
             async def test_launch_curtain(self, name='', payload=None):
                 import launch_curtain
                 from sfw import valid_appid
+                data = payload if isinstance(payload, dict) else {}
+                ticket = launch_curtain.reserve(data.get('order'))
+                if ticket is None:
+                    return {'ok': True, 'started': False}
                 settings = await self.get_settings()
                 if settings.get('launch_curtain') is not True:
                     return {'ok': True, 'started': False, 'disabled': True}
-                data = payload if isinstance(payload, dict) else {}
                 def preview():
                     aid = data.get('appid')
                     safe = valid_appid(aid) and not self._pc_backend.is_sfw_hidden(int(aid))
@@ -1181,6 +1192,7 @@ class Backend:
                     # an unidentified title/art is never trusted.
                     legacy = payload is None and settings.get('sfw_mode') is not True
                     return launch_curtain.start_curtain(
+                        generation=ticket, shutdown=getattr(self._pc_backend, 'stop_event', None),
                         title=str(name or 'Continue?') if safe or legacy else 'Continue?',
                         bmp_b64=data.get('bmp_b64') if safe else None,
                         monitor_rect=launch_curtain.validate_monitor_rect(data.get('monitor_rect')),
@@ -1593,6 +1605,8 @@ class Session:
 
     def close(self):
         self.alive = False
+        import launch_curtain
+        launch_curtain.dismiss(wait=True)
         self.ws.close()
         if threading.current_thread() is not self.reader:
             self.reader.join(2)
@@ -1796,6 +1810,9 @@ def _serve_locked(config, stop_event=None):
             stop_event.wait(3)
         return 0
     finally:
+        stop_event.set()
+        import launch_curtain
+        launch_curtain.dismiss(wait=True)
         movie_restored = False
         if session:
             try:

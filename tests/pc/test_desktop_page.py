@@ -294,7 +294,7 @@ def test_desktop_page_video_lifecycle_and_navigation(browser):
     page.evaluate("window.__intersection(true)")
     page.wait_for_function("!document.querySelector('video').paused")
     assert page.locator("video").evaluate("v=>v.currentTime") == 2
-    assert page.evaluate("() => { window.__oldVideo=document.querySelector('video'); window.__navigate('/library/app/999'); return !document.querySelector('.continue-desktop-overlay'); }")
+    assert page.evaluate("() => { window.__oldVideo=document.querySelector('video'); window.__fixture.card.appid=999; window.__navigate('/library/app/999'); return !document.querySelector('.continue-desktop-overlay'); }")
     assert page.evaluate("window.__oldVideo.getAttribute('src')") is None
     page.wait_for_function("document.querySelector('.continue-desktop-title')?.textContent==='NEW GAME'")
     page.evaluate("window.__navigate('/library/home')")
@@ -530,7 +530,7 @@ def hold_cards(page):
       window.__ghBridge=raw=>{const rpc=JSON.parse(raw);
         if(rpc.method==='get_card') window.__held.push(rpc); else bridge(raw);};
       window.__answer=(index,title)=>{const rpc=window.__held[index];
-        reply(rpc.id,true,{...window.__fixture.card,block:{title},
+        reply(rpc.id,true,{...window.__fixture.card,appid:rpc.args[0],block:{title},
           hltb:{main:rpc.args[0],complete:rpc.args[0]+1},
           media:{rec:`media/${title}.webm`}},rpc.generation);};
     }""")
@@ -657,7 +657,7 @@ def test_harden_runtime_settings_resume_and_edge_cards(browser):
     page.wait_for_function("document.querySelector('#play-label').textContent==='Fortsetzen'")
     page.evaluate("""() => {window.__fixture.card={...window.__fixture.card,block:null,facts:[{label:'Item',value:'1'}]};
       window.installFolderStore.AllInstallFolders=[];
-      window.__navigate('/library/app/2147483649');}""")
+      window.__fixture.card.appid=2147483649; window.__navigate('/library/app/2147483649');}""")
     hero(page)
     assert page.locator('.continue-desktop-overlay').get_attribute('data-appid') == '2147483649'
     assert page.locator('#play-label').inner_text() == 'Play'
@@ -895,7 +895,7 @@ def test_desktop_facts_groups_and_long_values(browser):
     rail.focus()
     page.keyboard.press("ArrowRight")
     page.wait_for_function("document.querySelector('.continue-desktop-facts').scrollLeft > 0")
-    page.evaluate("window.__navigate('/library/app/999')")
+    page.evaluate("window.__fixture.card.appid=999; window.__navigate('/library/app/999')")
     page.wait_for_function("document.querySelector('.continue-desktop-overlay')?.dataset.appid === '999'")
     assert rail.evaluate("s=>s.scrollLeft") == 0
     assert not page._desktop_errors
@@ -926,7 +926,7 @@ def test_desktop_group_icon_labels_on_focus_and_load_failure(browser):
         content_type="image/png", headers={"Access-Control-Allow-Origin": "*"},
         body=(ROOT / "plugin/assets/game_icons/2322010/odin-raven.png").read_bytes()))
     # Force a new view after the local fixture route is registered.
-    page.evaluate("window.__navigate('/library/app/999')")
+    page.evaluate("window.__fixture.card.appid=999; window.__navigate('/library/app/999')")
     page.wait_for_function("document.querySelector('.continue-desktop-overlay')?.dataset.appid === '999'")
     counters = page.locator(".continue-desktop-ic")
     page.wait_for_function("document.querySelector('.continue-desktop-ic img')?.naturalWidth > 0")
@@ -996,7 +996,7 @@ def test_desktop_banner_menu_switches_the_fields_of_the_save(browser):
     assert not page.locator("video").count()
     page.keyboard.press("Escape")
     assert toggle.evaluate("e => document.activeElement === e")
-    page.evaluate("window.__navigate('/library/app/999')")
+    page.evaluate("window.__fixture.card.appid=999; window.__navigate('/library/app/999')")
     page.wait_for_selector('.continue-desktop-overlay[data-appid="999"]')
     assert not menu.locator(":scope > div").is_visible()
     assert not page._desktop_errors
@@ -1238,8 +1238,8 @@ def test_desktop_curtain_native_input_lifetime_art_preview_sfw_and_unload(browse
     page = mount(browser, settings={**SETTINGS, 'launch_curtain': True})
     hero(page)
     page.evaluate("""() => {
-      window.__curtainRequests=[];window.__curtainRPC=[];window.__unregistered=0;
-      window.fetch=(url,args)=>{window.__curtainRequests.push(JSON.parse(args.body));return Promise.resolve({ok:true,json:async()=>({ok:true})});};
+      window.__curtainRequests=[];window.__dismissals=[];window.__curtainRPC=[];window.__unregistered=0;
+      window.fetch=(url,args)=>{(url.endsWith('/dismiss')?__dismissals:__curtainRequests).push(JSON.parse(args.body));return Promise.resolve({ok:true,json:async()=>({ok:true})});};
       const bridge=window.__ghBridge;
       window.__ghBridge=raw=>{const r=JSON.parse(raw);if(r.method!=='test_launch_curtain')return bridge(raw);
         window.__curtainRPC.push(r.args);window.__ghPC.reply(r.id,true,{ok:true},r.generation);};
@@ -1247,6 +1247,7 @@ def test_desktop_curtain_native_input_lifetime_art_preview_sfw_and_unload(browse
         window.__lifetime=fn;return {unregister:()=>window.__unregistered++};}};
       window.__dt.curtainRefresh();
       window.__now=10000;Date.now=()=>window.__now;
+      Object.defineProperties(screen,{width:{value:1920},height:{value:1080}});
       Object.defineProperties(window,{screenX:{value:-1920},screenY:{value:0},outerWidth:{value:1920},outerHeight:{value:1080}});
       const image=(w,h,color)=>{const c=document.createElement('canvas');c.width=w;c.height=h;
         const ctx=c.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,w,h);
@@ -1290,6 +1291,7 @@ def test_desktop_curtain_native_input_lifetime_art_preview_sfw_and_unload(browse
       __now+=3500;document.querySelector('#play').click();__lifetime({bRunning:true,unAppID:2124490});
     }""")
     assert page.evaluate('__curtainRequests.length') == 5
+    assert page.evaluate('__dismissals.length') == 1
     page.get_by_role('button',name='Test transition',exact=True).click()
     page.wait_for_function('__curtainRPC.length===1')
     hidden = page.evaluate('__curtainRPC[0]')
@@ -1362,7 +1364,7 @@ def test_desktop_curtain_never_captures_stale_sfw_art_after_navigation(browser):
         assert page.locator('.continue-desktop-overlay, video.continue-desktop-video').count() == 0
         page.evaluate("window.__navigate('/library/app/2124490')")
         hero(page)
-        page.wait_for_function("document.querySelector('.continue-desktop-logo')?.naturalWidth>0")
+        assert page.locator('.continue-desktop-logo').count() == 0, 'stale hidden logo must not be cloned'
         page.evaluate('window.__dt.settings(true)')
         _click_curtain_preview(page)
         page.wait_for_function('__curtainRequests.length===1')
@@ -1431,10 +1433,10 @@ def test_desktop_motion_without_reader(browser):
     assert page.locator('video').evaluate('v=>v.style.objectPosition') == 'center 72%'
     page.locator('[data-field="live"]').uncheck()
     assert not page.locator('video').count()
-    page.evaluate("window.__navigate('/library/app/999')")
+    page.evaluate("window.__fixture.card.appid=999; window.__navigate('/library/app/999')")
     page.wait_for_selector('.continue-desktop-motion-marker[data-appid="999"]',state="attached")
     assert page.locator('video').count() == 1
-    page.evaluate("window.__navigate('/library/app/2124490')")
+    page.evaluate("window.__fixture.card.appid=2124490; window.__navigate('/library/app/2124490')")
     page.wait_for_selector('.continue-desktop-motion-marker[data-appid="2124490"]',state="attached")
     assert not page.locator('video').count()
     assert not page._desktop_errors

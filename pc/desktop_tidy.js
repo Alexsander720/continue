@@ -40,7 +40,9 @@ function installDesktopTidy() {
     head:cls('head',m=>m.SectionHeader && m.LabelText),
   };
   // Settings show the switch as unavailable when this Steam build does not give up the names the layout stands on.
-  const available = !!(C.ov.Container && C.ov.RightColumn && C.sec.AppDetailsSection && C.sec.AppDetailsSectionContainer && C.links.LinksSectionBody);
+  const available = [C.ov.Container,C.ov.ColumnContainer,C.ov.LeftColumn,C.ov.RightColumn,
+    C.sec.AppDetailsSection,C.sec.AppDetailsSectionContainer,C.links.LinksSectionBody]
+    .every(name=>typeof name==='string' && name.trim());
   // Some right-column cards have no class of their own; Steam's own localized section titles identify them in any language.
   const TITLES={AppDetails_SectionTitle_GameNotes:'notes',AppDetails_Review_YourReview:'review',
     AppDetails_SectionTitle_AdditionalContent:'dlc',AppDetails_SectionTitle_DLC:'dlc',AppDetails_SectionTitle_Controller:'ctrl'};
@@ -539,8 +541,11 @@ function installDesktopTidy() {
   function sync() {
     if(disposed || !enabled() || !doc || idle())return;
     invalidateRoute();if(!appid)return;
-    const next=first(doc,C.ov.Container),right=first(next,C.ov.RightColumn),links=first(next,C.links.LinksSectionBody);
-    if(!next || !right || !links){clearPage();warn('anchors-unavailable');return;}
+    const next=first(doc,C.ov.Container),columns=first(next,C.ov.ColumnContainer),links=first(next,C.links.LinksSectionBody);
+    const left=first(columns,C.ov.LeftColumn),right=first(columns,C.ov.RightColumn);
+    if(!left || !right || left===right || !links || !first(next,C.sec.AppDetailsSectionContainer)){
+      clearPage();warn('anchors-unavailable');return;
+    }
     if(root && root!==next)clearPage();root=next;
     // Recompute from current class modules: React can reuse a section for another content type.
     restore();tag(root,ROOT,'1');
@@ -582,7 +587,7 @@ function installDesktopTidy() {
       counts.review++;tag(wrapper,'data-continue-tidy-section','review');
       tag(wrapper,'data-continue-tidy-hidden',settings.desktop_show_review===true?'0':'1');
     }
-    const left=first(root,C.ov.LeftColumn),me=selfName(),filter=me?activityFilter():'all';
+    const me=selfName(),filter=me?activityFilter():'all';
     const feeds=all(left,C.act.ActivityFeedContainer),info={me,news:0,total:0,visible:0};
     const eventSelector=selector(C.ev.Event);
     for(const feed of feeds){
@@ -590,7 +595,8 @@ function installDesktopTidy() {
         // Nested events belong to their outer event; count and hide only the outermost one.
         if(eventSelector && event.parentElement?.closest(eventSelector))continue;
         const news=partner.some(key=>has(event,C.ev[key]));
-        const out=!news && filter!=='all' && (filter==='mine')!==(actorName(event)===me);
+        const actor=!news && filter!=='all' && actorName(event);
+        const out=!!actor && (filter==='mine')!==(actor===me);
         const hidden=(news && settings.desktop_show_news!==true) || out;
         if(news){counts.news++;tag(event,'data-continue-tidy-news','1');}
         if(news || out)tag(event,'data-continue-tidy-hidden',hidden?'1':'0');
@@ -620,7 +626,10 @@ function installDesktopTidy() {
       // Steam's own heading and "latest news" link duplicate the toolbar.
       const heading=[...feed.querySelectorAll('h2')].find(h=>!h.closest(`[${UI}]`) && !(C.ev.AppActivityDay && h.closest(selector(C.ev.AppActivityDay))));
       if(heading)tag(heading,'data-continue-tidy-hidden','1');
-      for(const link of all(feed,C.act.ViewLastNews))if(!has(link,C.ev.AppActivityDay))tag(link,'data-continue-tidy-hidden','1');
+      // This class also occurs on a wrapper containing the entire feed.
+      for(const link of all(feed,C.act.ViewLastNews))
+        if(link.matches('a,button,[role="button"]') && !has(link,C.ev.AppActivityDay) && !has(link,C.ev.Event))
+          tag(link,'data-continue-tidy-hidden','1');
     }
     renderEmpty(feed && first(feed,C.ev.AppActivityDay),info);
     let firstCommunity=null;
@@ -666,7 +675,7 @@ function installDesktopTidy() {
     if(disposed || !enabled())return;
     // A running game adds its overlay to this list, before the library: only the main window is ours.
     const next=guard(()=>[...(window.SteamUIStore?.WindowStore?.SteamUIWindows||[])].find(w=>(w?.IsMainDesktopWindow?w.IsMainDesktopWindow():w?.IsDesktopUIWindow?.()&&!w?.IsGamepadUIWindow?.())&&w.BrowserWindow?.document));
-    if(next!==target){
+    if(next!==target || (next && next.BrowserWindow.document!==doc)){
       detach();if(!next)return;target=next;doc=next.BrowserWindow.document;
       // A single throttled observer; our data attributes and style changes cannot trigger it.
       observer=guard(()=>new doc.defaultView.MutationObserver(mutations=>{
