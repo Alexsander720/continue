@@ -87,7 +87,8 @@ class Device(unittest.TestCase):
         self.prefix = self.steam / "steamapps/compatdata"
         env = {k: v for k, v in os.environ.items()
                if k not in ("CONTINUE_STEAM_USERDATA_DIR", "ProgramFiles(x86)", "ProgramFiles", "ProgramW6432",
-                            "USERPROFILE", "LOCALAPPDATA", "APPDATA", "OneDrive", "OneDriveConsumer")}
+                            "USERPROFILE", "LOCALAPPDATA", "APPDATA", "OneDrive", "OneDriveConsumer",
+                            "XDG_CONFIG_HOME", "XDG_DATA_HOME")}
         env.update(CONTINUE_HOME=str(self.home), HOME=str(self.home), USERPROFILE=str(self.home))
         for patch in (mock.patch.dict(os.environ, env, clear=True),
                       mock.patch.object(steam_account, "_running_account", lambda: 0),
