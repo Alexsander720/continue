@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Save-Field Inspector & Community JSON Reader generator for Continue?.
 
-Compares two save files from different stages of a playthrough (before vs after)
+Compares two to four save copies in play order (oldest first)
 for JSON, INI, XML, SQLite, or Unreal Engine GVAS saves. Comparison is bounded.
 Generates selected JSON/INI/XML drafts for ``tools/validate_community_reader.py``;
 automatic guessing requires --auto-draft and is never proof.
@@ -16,7 +16,7 @@ import json
 import math
 import os
 import re
-import sqlite3
+import stat
 import sys
 import tempfile
 from pathlib import Path
@@ -28,7 +28,6 @@ if str(PY_MODULES) not in sys.path:
     sys.path.insert(0, str(PY_MODULES))
 
 import community_readers
-from ddsaves._engines import bounded_read_bytes
 from non_steam_resolver import _is_unsafe_path
 
 _MAX_INSPECT_BYTES = 16 * 1024 * 1024
@@ -43,14 +42,15 @@ class FieldMap(dict):
     def __init__(self):
         super().__init__()
         self.warnings: set[str] = set()
-        self.list_lengths: dict[str, int] = {}
+        self.document = None
 
 
 class SaveDiff(dict):
     """Keep local lookup context out of the JSON diagnostics."""
-    def __init__(self, before, after, **values):
+    def __init__(self, stages, **values):
         super().__init__(values)
-        self.before, self.after = before, after
+        self.stages = stages
+        self.before, self.after = stages[0], stages[-1]
 
 
 def _warn(out, message):
@@ -78,81 +78,105 @@ def detect_format(path: Path, data: bytes) -> str:
         return "gvas"
     if data.startswith(b"SQLite format 3\x00"):
         return "sqlite"
+    try:
+        # A short prefix can split a multibyte character. Ignore only for
+        # detection. The actual decoder below is strict.
+        head = data[:4096]
+        if head.startswith((b'\xff\xfe\x00\x00', b'\x00\x00\xfe\xff')):
+            text = head.decode("utf-32", "ignore")
+        elif head.startswith((b'\xff\xfe', b'\xfe\xff')):
+            text = head.decode("utf-16", "ignore")
+        else:
+            text = head.decode("utf-8-sig", "ignore")
+    except UnicodeError:
+        return "unknown"
+    stripped = text.lstrip()
     ext = path.suffix.lower()
-    if ext in (".ini", ".cfg", ".conf"):
-        return "ini"
-    stripped = data.lstrip(b"\xef\xbb\xbf \t\r\n")
-    if re.match(rb"^\[[^\]\r\n]{1,120}\]\r?\n", stripped):
-        return "ini"
-    if stripped.startswith((b"{", b"[")):
-        return "json"
-    if stripped.startswith(b"<"):
+    if stripped.startswith("<"):
         return "xml"
-    if ext == ".json":
+    if stripped.startswith("{") or stripped.startswith(("eyJ", "W3s", "eyB")):
         return "json"
-    if ext == ".xml":
-        return "xml"
-    if b"=" in stripped[:2048] and b"[" in stripped[:2048]:
+    if stripped.startswith("["):
+        # An array such as [1,2] followed by a newline isn't an INI section.
+        header = re.match(r"^\[[^\]\r\n]+\][ \t]*(?:[;#][^\n]*)?[\r\n]", stripped)
+        if header and re.search(r"(?m)^[^;#\s][^=\r\n]*[=:]", stripped[header.end():]):
+            return "ini"
+        if ext not in (".ini", ".cfg", ".conf"):
+            return "json"
+    if ext in (".ini", ".cfg", ".conf") or re.match(r"(?m)^[^=\r\n]{1,128}=", stripped):
         return "ini"
+    if ext in (".json", ".xml"):
+        return ext[1:]
+    if "{" in stripped[:128] and data.rstrip(b"\0 \t\r\n").endswith(b"}"):
+        return "json"
     return "unknown"
 
 
 def _flatten_mapping(obj: Any, prefix: str = "", out: Optional[dict[str, Any]] = None, depth: int = 0) -> dict[str, Any]:
     if out is None:
         out = FieldMap()
+        out.document = obj
     if depth > 12 or len(out) >= _MAX_FLAT_KEYS:
         _warn(out, "flattening_truncated: depth or field limit reached")
         return out
     if isinstance(obj, dict):
-        for k, v in obj.items():
-            ks = str(k)
-            key = f"{prefix}.{ks}" if prefix else ks
-            if isinstance(v, (dict, list)):
-                _flatten_mapping(v, key, out, depth + 1)
-            elif isinstance(v, (str, int, float, bool)):
-                out[key] = v
-                if len(out) >= _MAX_FLAT_KEYS:
-                    _warn(out, "flattening_truncated: field limit reached")
-                    return out
+        entries = obj.items()
     elif isinstance(obj, list):
-        if isinstance(out, FieldMap):
-            if len(out.list_lengths) < _MAX_FLAT_KEYS:
-                out.list_lengths[prefix] = len(obj)
-            else:
-                _warn(out, "flattening_truncated: list metadata limit reached")
         if len(obj) > 64:
             _warn(out, "flattening_truncated: only the first 64 list entries compared")
-        for i, v in enumerate(obj[:64]):
-            key = f"{prefix}.{i}" if prefix else str(i)
-            if isinstance(v, (dict, list)):
-                _flatten_mapping(v, key, out, depth + 1)
-            elif isinstance(v, (str, int, float, bool)):
-                out[key] = v
-                if len(out) >= _MAX_FLAT_KEYS:
-                    _warn(out, "flattening_truncated: field limit reached")
-                    return out
+        entries = enumerate(obj[:64])
+    else:
+        return out
+    for name, value in entries:
+        if len(out) >= _MAX_FLAT_KEYS:
+            _warn(out, "flattening_truncated: field limit reached")
+            break
+        part = str(name)
+        key = f"{prefix}.{part}" if prefix else part
+        if not part or len(key) > 1024:
+            _warn(out, "skipped empty or oversized field path")
+            continue
+        if isinstance(value, (dict, list)):
+            _flatten_mapping(value, key, out, depth + 1)
+        elif isinstance(value, (str, int, float, bool)):
+            if key in out:
+                _warn(out, "ambiguous dotted paths: using the runtime's nested-key priority")
+            out[key] = value
+    if depth == 0 and not prefix and isinstance(out, FieldMap):
+        # Literal dotted keys can shadow a nested field (including an object
+        # that isn't itself a displayable scalar). Respect runtime precedence.
+        for key in list(out):
+            if "." in key and _is_valid_community_path("json", key):
+                value = community_readers._walk(obj, key.split("."))
+                if isinstance(value, (str, int, float, bool)):
+                    out[key] = value
+                else:
+                    _warn(out, "ambiguous dotted paths: runtime sees a non-scalar value")
+                    del out[key]
     return out
 
 
+def _text_value(text):
+    # Preserve identifiers like 0012. Don't pass unbounded digit runs to int().
+    return int(text) if re.fullmatch(r"0|-?[1-9][0-9]{0,17}", text) else text
+
+
 def _flatten_ini(data: bytes) -> dict[str, Any]:
-    text = data.decode("utf-8", errors="replace").lstrip("\ufeff")
-    cp = configparser.RawConfigParser(interpolation=None, strict=True)
-    cp.optionxform = str  # preserve exact key casing
     try:
-        cp.read_string(text)
-    except configparser.Error as exc:
-        raise ValueError(f"Invalid INI save: {exc}") from exc
+        cp = community_readers._ini(data)
+    except (configparser.Error, ValueError) as exc:
+        raise ValueError(f"Invalid INI save: {type(exc).__name__}. Check encoding, duplicate keys and line length.") from exc
     out = FieldMap()
-    for sec in cp.sections():
-        for k, v in cp.items(sec):
+    # Enumerate explicit settings once. items(section) expands every DEFAULT
+    # into every section, multiplying both memory and candidate counts.
+    for sec, options in [(cp.default_section, cp.defaults()), *cp._sections.items()]:
+        for k, v in options.items():
             if len(out) >= _MAX_FLAT_KEYS:
                 _warn(out, "flattening_truncated: field limit reached")
                 return out
-            val_s = v.strip().strip('"')
-            if re.fullmatch(r"-?\d+", val_s):
-                out[f"{sec}.{k}"] = int(val_s)
-            else:
-                out[f"{sec}.{k}"] = val_s
+            text = community_readers._ini_value(v)
+            if text is not None:
+                out[f"{sec}.{k}"] = _text_value(text)
     return out
 
 
@@ -170,116 +194,118 @@ def _flatten_xml(data: bytes) -> dict[str, Any]:
             break
         if "/@" in path:
             _warn(out, "skipped_xml_attribute_candidates: draft generation uses plain element paths only; review attributes manually in the schema")
-        out[path] = int(text) if re.fullmatch(r"-?\d+", text) else text
+        out[path] = _text_value(text)
     if duplicates:
         _warn(out, "duplicate_xml_paths: using first nonempty value, matching runtime preview; review: " +
               ", ".join(path[:256] for path in sorted(duplicates)[:12]))
     return out
 
 
-def _flatten_sqlite(data: bytes) -> dict[str, Any]:
+def _flatten_sqlite(data: bytes, source_path=None) -> dict[str, Any]:
     out = FieldMap()
-    with tempfile.NamedTemporaryFile(prefix="inspect_sql_", suffix=".db", delete=False) as tf:
-        tf.write(data)
-        tmp = Path(tf.name)
     try:
-        try:
-            con = sqlite3.connect(f"file:{tmp.as_posix()}?mode=ro", uri=True)
-        except sqlite3.Error as exc:
-            raise ValueError(f"Invalid SQLite save: {exc}") from exc
-        try:
-            tables = [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
+        with community_readers._sqlite_snapshot(data, source_path) as con:
+            tables = con.execute(community_readers._SQLITE_TABLES + " LIMIT 33").fetchall()
             if len(tables) > 32:
                 _warn(out, "flattening_truncated: only the first 32 SQLite tables compared")
-            for tbl in tables[:32]:
-                if not re.fullmatch(r"[A-Za-z0-9_]+", tbl):
+            for (tbl,) in tables[:32]:
+                if not re.fullmatch(r"[A-Za-z0-9_]{1,256}", tbl):
+                    _warn(out, "skipped unsupported SQLite table name")
                     continue
                 cur = con.execute(f'SELECT * FROM "{tbl}" LIMIT 33')
-                cols = [d[0] for d in (cur.description or [])]
-                rows = cur.fetchall()
-                if len(rows) > 32:
-                    _warn(out, "flattening_truncated: only the first 32 SQLite rows compared")
-                for idx, row in enumerate(rows[:32]):
+                cols = [d[0] for d in cur.description]
+                for idx, row in enumerate(cur):
+                    if idx == 32:
+                        _warn(out, "flattening_truncated: only the first 32 SQLite rows compared")
+                        break
                     for c, v in zip(cols, row):
                         if isinstance(v, (str, int, float)):
-                            out[f"{tbl}[{idx}].{c}"] = v
                             if len(out) >= _MAX_FLAT_KEYS:
                                 _warn(out, "flattening_truncated: field limit reached")
                                 return out
-        except sqlite3.Error as exc:
-            raise ValueError(f"Invalid SQLite save: {exc}") from exc
-        finally:
-            con.close()
-    finally:
-        tmp.unlink(missing_ok=True)
+                            out[f"{tbl}[{idx}].{c}"] = v
+    except ValueError as exc:
+        raise ValueError(f"Invalid SQLite save: {exc}") from exc
     return out
-
-
-def _reject_constant(value):
-    raise ValueError(f"Nonfinite JSON value: {value}")
-
-
-def _finite_float(value):
-    number = float(value)
-    if not math.isfinite(number):
-        raise ValueError("Nonfinite JSON number")
-    return number
 
 
 def extract_fields(path: Path, fmt: str = "auto") -> tuple[str, dict[str, Any]]:
     if _is_unsafe_path(path) or not path.is_file():
         raise ValueError("Save file missing or unsafe path")
-    data = bounded_read_bytes(path, max_bytes=_MAX_INSPECT_BYTES)
+    raw, _ = community_readers._read_file(path.absolute(), _MAX_INSPECT_BYTES)
+    data = community_readers._decompress_bounded(raw, _MAX_INSPECT_BYTES)
+    if not data.strip():
+        raise ValueError("Empty save. Choose a completed save copy.")
+    if data.startswith((b'PK\x03\x04', b'7z\xbc\xaf', b'\x28\xb5\x2f\xfd', b'\x04\x22\x4d\x18', b'BZh', b'\xfd7zXZ')):
+        raise ValueError("Unsupported compressed save. Compare uncompressed copies exported by the game.")
     resolved_fmt = detect_format(path, data) if fmt == "auto" else fmt
     if resolved_fmt == "json":
         try:
-            doc = json.loads(data.decode("utf-8-sig"), parse_constant=_reject_constant, parse_float=_finite_float)
-        except (UnicodeDecodeError, ValueError) as exc:
-            raise ValueError(f"Invalid JSON save: {exc}") from exc
+            doc = community_readers._decode_json_bytes(data)
+        except ValueError as exc:
+            raise ValueError(f"Invalid JSON save: {exc}. Check the format and use a complete, uncompressed copy.") from exc
         return "json", _flatten_mapping(doc)
     if resolved_fmt == "ini":
         return "ini", _flatten_ini(data)
     if resolved_fmt == "xml":
         return "xml", _flatten_xml(data)
     if resolved_fmt == "gvas":
-        from ddsaves import gvas
         try:
-            props = gvas.read(data).get("props")
-            if not isinstance(props, dict):
-                raise ValueError("missing or invalid properties mapping")
-            parsed = gvas.unwrap(props or {})
-        except Exception as exc:
+            parsed = community_readers._gvas(data)
+        except (TypeError, ValueError, RecursionError) as exc:
             raise ValueError(f"Invalid GVAS save: {exc}") from exc
         return "gvas", _flatten_mapping(parsed)
     if resolved_fmt == "sqlite":
-        return "sqlite", _flatten_sqlite(data)
-    raise ValueError(f"Unsupported or unrecognized save format: {resolved_fmt}")
+        return "sqlite", _flatten_sqlite(data, path if data is raw else None)
+    raise ValueError("Unrecognized or opaque save. Try --format for a known layout, or use a plain export. "
+                     "Only gzip and zlib compression are supported. Encrypted saves are blocked.")
+
+
+def _equal(first, second):
+    return first == second and isinstance(first, bool) == isinstance(second, bool)
+
+
+def _change(path, values):
+    first, last = values[0], values[-1]
+    if all(_equal(first, item) for item in values[1:]):
+        return None
+    kind = "changed"
+    if _equal(first, last):
+        kind = "returned_to_start"
+    elif type(first) in (int, float) and type(last) in (int, float):
+        kind = "increased" if last > first else "decreased"
+    elif isinstance(first, str) and isinstance(last, str):
+        kind = "string_changed"
+    change = {"path": path, "before": first, "after": last, "kind": kind}
+    if len(values) > 2:
+        change["values"] = values
+    return change
 
 
 def diff_saves(before_path: Path, after_path: Path, fmt: str = "auto") -> dict[str, Any]:
-    fmt1, fields1 = extract_fields(before_path, fmt=fmt)
-    fmt2, fields2 = extract_fields(after_path, fmt=fmt if fmt != "auto" else fmt1)
-    if any(isinstance(value, float) and not math.isfinite(value)
-           for fields in (fields1, fields2) for value in fields.values()):
-        raise ValueError("Nonfinite save value")
-    if fmt1 != fmt2:
-        raise ValueError(f"Format mismatch between saves: {fmt1} vs {fmt2}")
+    return diff_stages([before_path, after_path], fmt)
 
-    changes: list[dict[str, Any]] = []
-    all_keys = sorted(set(fields1) | set(fields2))
+
+def diff_stages(paths, fmt="auto"):
+    if not 2 <= len(paths) <= 4:
+        raise ValueError("Choose two to four saves in play order.")
+    stages = []
+    fmt1 = None
+    for index, path in enumerate(paths, 1):
+        actual, fields = extract_fields(path, fmt=fmt)
+        if stages and actual != fmt1:
+            raise ValueError(f"Format mismatch at stage {index}: {fmt1} vs {actual}")
+        fmt1 = actual
+        if any(isinstance(value, float) and not math.isfinite(value) for value in fields.values()):
+            raise ValueError(f"Nonfinite save value at stage {index}")
+        stages.append(fields)
+    all_keys = sorted(set().union(*stages))
+    changes = []
     for key in all_keys:
-        v1 = fields1.get(key)
-        v2 = fields2.get(key)
-        if v1 == v2:
-            continue
-        kind = "changed"
-        if isinstance(v1, (int, float)) and isinstance(v2, (int, float)) and not isinstance(v1, bool) and not isinstance(v2, bool):
-            kind = "increased" if v2 > v1 else "decreased"
-        elif isinstance(v1, str) and isinstance(v2, str):
-            kind = "string_changed"
-        changes.append({"path": key, "before": v1, "after": v2, "kind": kind})
-
-    warnings = sorted(getattr(fields1, "warnings", set()) | getattr(fields2, "warnings", set()))
+        change = _change(key, [fields.get(key) for fields in stages])
+        if change:
+            changes.append(change)
+    warnings = sorted(set().union(*(fields.warnings for fields in stages)))
     if fmt1 in ("json", "ini", "xml"):
         skipped = [ch["path"] for ch in changes if not _is_valid_community_path(fmt1, ch["path"])]
         if skipped:
@@ -288,7 +314,7 @@ def diff_saves(before_path: Path, after_path: Path, fmt: str = "auto") -> dict[s
         warnings.append("Draft generation supports JSON/INI/XML only. Runtime also reads GVAS/SQLite; use manual templates and docs/community-readers.md schema.")
     if fmt1 == "sqlite":
         warnings.append("SQLite table[0].column is a diagnostic row position; runtime extraction uses table.column.")
-    return SaveDiff(fields1, fields2, format=fmt1, total_fields=len(all_keys),
+    return SaveDiff(stages, format=fmt1, stage_count=len(stages), total_fields=len(all_keys),
                     changed_count=len(changes), changes=changes, warnings=warnings)
 
 
@@ -312,16 +338,40 @@ def _is_valid_community_path(fmt: str, path: str) -> bool:
     return all(re.fullmatch(r"[A-Za-z0-9_:-]+", part) is not None for part in parts)
 
 
-def _indexed_path(fields: FieldMap, path: str) -> str:
-    parts = path.split(".")
-    for index, part in enumerate(parts):
-        parent = ".".join(parts[:index])
-        if re.fullmatch(r"-\d+", part) and parent in fields.list_lengths:
-            resolved = fields.list_lengths[parent] + int(part)
-            if resolved < 0:
-                return ""  # Out of bounds, never wrap a second time.
-            parts[index] = str(resolved)
-    return ".".join(parts)
+def _selection(stages, path):
+    """Resolve each list index against that save, even beyond the 64-row preview."""
+    identities, values = [], []
+    for fields in stages:
+        resolved = []
+        try:
+            value = community_readers._walk(fields.document, path.split("."), resolved)
+        except (KeyError, IndexError):
+            value = None
+        identities.append(".".join(resolved))
+        values.append(value if type(value) in (bool, int, float, str) else None)
+    return tuple(identities), _change(path, values)
+
+
+_UUID = re.compile(r"(?i)[0-9a-f]{8}(?:-?[0-9a-f]{4}){3}-?[0-9a-f]{12}")
+_TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?")
+_NOISE = {"timestamp", "time", "datetime", "lastsave", "lastsaved", "lastmodified", "savedat", "updatedat",
+          "createdat", "savetime", "session", "sessionid", "uuid", "guid", "resolution", "screenwidth",
+          "screenheight", "windowwidth", "windowheight", "fullscreen", "volume", "muted"}
+
+
+def _noisy(change):
+    parts = re.split(r"[./]", change["path"].lower())
+    tokens = [re.sub("[^a-z0-9]", "", part) for part in parts]
+    if any(t in _NOISE or "timestamp" in t or t.startswith(("screenresolution", "volume"))
+           or t.endswith(("uuid", "guid", "volume", "resolution", "sessionid", "savetime"))
+           for t in tokens):
+        return True
+    if len(tokens) > 1 and tokens[-2] in ("screen", "display", "window") and tokens[-1] in ("width", "height"):
+        return True
+    values = change.get("values", [change["before"], change["after"]])
+    return any(v is None or isinstance(v, bool) or (isinstance(v, str) and (
+        not v.strip() or len(v) > 512 or _UUID.fullmatch(v) or _TIMESTAMP.fullmatch(v)))
+        or (isinstance(v, float) and abs(v) >= 1e18) for v in values)
 
 
 def build_community_reader_spec(
@@ -351,21 +401,23 @@ def build_community_reader_spec(
         raise ValueError("Select at most 32 facts")
     available = {ch["path"] for ch in changes}
     selections = [*selected, *([place] if place else []), *([objective] if objective else [])]
+    if len(selected) != len(include or []):
+        raise ValueError("Choose each path once")
     identities = set()
     selected_positive = set()
     for path in selections:
+        if not _is_valid_community_path(fmt, path):
+            raise ValueError("Selected path is not a supported changed candidate: " + path[:256])
         if fmt == "json" and isinstance(diff_result, SaveDiff):
-            before, after = diff_result.before, diff_result.after
-            first, last = _indexed_path(before, path), _indexed_path(after, path)
-            identity = (first, last)
+            identity, change = _selection(diff_result.stages, path)
             if identity in identities:
                 raise ValueError("Choose each path once: aliases select the same field")
             identities.add(identity)
-            selected_positive.update((first, last))
-            if path not in available and first in before and last in after and before[first] != after[last]:
-                changes.append({"path": path, "before": before[first], "after": after[last], "kind": "changed"})
+            selected_positive.update(identity)
+            if path not in available and change and all(identity):
+                changes.append(change)
                 available.add(path)
-        if path not in available or not _is_valid_community_path(fmt, path):
+        if path not in available:
             raise ValueError("Selected path is not a supported changed candidate: " + path[:256])
     if (place and place == objective) or selected.intersection(filter(None, [place, objective])):
         raise ValueError("Choose each path once: place, objective or fact")
@@ -384,7 +436,7 @@ def build_community_reader_spec(
             continue
         if not auto_draft:
             continue
-        if p in selected_positive:
+        if p in selected_positive or _noisy(ch):
             continue
         leaf = p.split(".")[-1].split("/")[-1].lower()
         if ch["kind"] == "string_changed" and place_path is None and any(h in leaf for h in _PLACE_HINTS):
@@ -407,6 +459,8 @@ def build_community_reader_spec(
         "root": root_kind,
         "path": rel_path,
     }
+    if "YOUR_STEAM_ID" in rel_path.split("/"):
+        spec["account_dir_wildcard"] = True
     if place_path:
         spec["place"] = {"path": place_path}
     if objective_path:
@@ -440,10 +494,29 @@ def build_community_reader_spec(
     return spec
 
 
+def _check_destination(destination, sources):
+    target = destination.absolute()
+    if _is_unsafe_path(target) or (os.name == "nt" and ":" in str(target)[len(target.anchor):]):
+        raise ValueError("Unsafe output path. Choose a separate ordinary draft file.")
+    try:
+        info = target.lstat()
+    except FileNotFoundError:
+        info = None
+    if info is not None and (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1):
+        raise ValueError("Draft output cannot be a link or special file")
+    resolved = target.resolve()
+    for source in sources:
+        save = source.resolve()
+        if (resolved == save or (info and os.path.samefile(target, source))
+                or any(resolved == Path(str(save) + suffix) for suffix in ("-wal", "-shm", "-journal"))):
+            raise ValueError("Draft output must be separate from every save and SQLite sidecar")
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("before", type=Path, help="Earlier save file (stage 1)")
     parser.add_argument("after", type=Path, help="Later save file (stage 2)")
+    parser.add_argument("later", nargs="*", type=Path, help="Optional stages 3 and 4 in play order")
     parser.add_argument("--format", default="auto", choices=("auto", "json", "ini", "xml", "gvas", "sqlite"))
     parser.add_argument("--root", default="documents", choices=sorted(community_readers.ROOTS), help="Save root registry key")
     parser.add_argument("--path", dest="rel_path", default=None, help="Relative save path inside --root (e.g. Game/save.json)")
@@ -452,23 +525,20 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--place", help="Changed path explicitly selected as the place")
     parser.add_argument("--objective", help="Changed path explicitly selected as the objective")
     parser.add_argument("--auto-draft", action="store_true", help="Opt in to unproven automatic field suggestions")
-    args = parser.parse_args(argv)
+    args = parser.parse_intermixed_args(argv)
 
     try:
-        diff_res = diff_saves(args.before, args.after, fmt=args.format)
+        paths = [args.before, args.after, *args.later]
+        diff_res = diff_stages(paths, fmt=args.format)
     except (OSError, ValueError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, allow_nan=False), file=sys.stderr)
         return 1
 
     output: dict[str, Any] = {"ok": True, **diff_res}
     if args.out is not None:
-        rel = args.rel_path or f"MyGame/{args.after.name}"
+        rel = args.rel_path or f"MyGame/{paths[-1].name}"
         try:
-            if (_is_unsafe_path(args.out) or any(
-                    args.out.resolve() == source.resolve() or
-                    (args.out.exists() and os.path.samefile(args.out, source))
-                    for source in (args.before, args.after))):
-                raise ValueError("Draft output must be a separate ordinary file; saves are read-only")
+            _check_destination(args.out, paths)
             spec = build_community_reader_spec(diff_res, root_kind=args.root, rel_path=rel,
                                                include=args.include, place=args.place,
                                                objective=args.objective, auto_draft=args.auto_draft,
@@ -483,6 +553,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                                                  prefix=".reader-draft-", delete=False) as stream:
                     draft = Path(stream.name)
                     stream.write(json.dumps(spec, ensure_ascii=False, indent=2, allow_nan=False) + "\n")
+                _check_destination(args.out, paths)
                 os.replace(draft, args.out)
             finally:
                 if draft is not None:
@@ -497,7 +568,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     if output["changes_shown"] < output["changed_count"]:
         output["warnings"].append("candidate_output_truncated: showing first 100 changes")
     try:
-        print(json.dumps(output, ensure_ascii=False, indent=2, allow_nan=False))
+        print(json.dumps(output, indent=2, allow_nan=False))
     except (TypeError, ValueError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, allow_nan=False), file=sys.stderr)
         return 1

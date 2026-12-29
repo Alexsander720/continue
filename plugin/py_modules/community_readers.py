@@ -5,7 +5,9 @@ Community values are observations, never automatically marked as proven fields.
 """
 import base64
 import configparser
+from contextlib import contextmanager
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -33,9 +35,26 @@ class _WorkLimit(ValueError):
     """The entire observation must stop, including its remaining facts and candidate files."""
 
 
-def _json_loads(text):
+def _unique_object(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError('duplicate JSON key')
+        obj[key] = value
+    return obj
+
+
+def _finite_number(token):
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError('Nonfinite JSON number')
+    return value
+
+
+def _json_loads(text, *, max_nodes=None):
     # Constant-space preflight before json.loads builds a tree. Keys count too;
     # escaped quotes and brackets inside strings never change the nesting depth.
+    limit = MAX_JSON_NODES if max_nodes is None else max_nodes
     depth = nodes = 0
     quoted = escaped = atom = False
     for char in text:
@@ -62,9 +81,25 @@ def _json_loads(text):
         elif not atom:
             nodes += 1
             atom = True
-        if nodes > MAX_JSON_NODES or depth > MAX_JSON_DEPTH:
+        if nodes > limit or depth > MAX_JSON_DEPTH:
             raise _WorkLimit('JSON node/depth limit')
-    return json.loads(text)
+    result = json.loads(text, parse_constant=_finite_number, parse_float=_finite_number,
+                        object_pairs_hook=_unique_object)
+    # The JSON decoder accepts lone escaped surrogates which cannot be
+    # written to a UTF-8 card, catalog or terminal.
+    if '\\u' in text:
+        def check_strings(item):
+            if isinstance(item, str):
+                item.encode('utf-8')
+            elif isinstance(item, list):
+                for value in item:
+                    check_strings(value)
+            elif isinstance(item, dict):
+                for key, value in item.items():
+                    key.encode('utf-8')
+                    check_strings(value)
+        check_strings(result)
+    return result
 
 
 def app_id(value):
@@ -81,12 +116,12 @@ def _parts(value):
         raise ValueError('invalid relative path')
     parts = value.split('/')
     if len(parts) > 32 or any(
-        not p or p in ('.', '..') or p.endswith((' ', '.'))
+        not p or len(p) > 255 or p in ('.', '..') or p.endswith((' ', '.'))
         or re.search(r'[\\:*?"<>|\x00-\x1f\x7f]', p)
-        or re.fullmatch(r'(?i:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?', p)
+        or re.fullmatch(r'(?i:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[0-9¹²³]) *', p.split('.')[0])
         for p in parts
     ):
-        raise ValueError('unsafe relative path')
+        raise ValueError('unsafe relative path: use forward slashes and ordinary file names inside the selected root')
     return parts
 
 
@@ -275,15 +310,18 @@ def _roots(appid, kind):
     return result
 
 
-def _text(value):
+def _text(value, *, required=False, language=None):
     if isinstance(value, str):
         if len(value) > 512:
             raise ValueError('text too long')
+        if required and not value.strip():
+            raise ValueError('empty text')
         return value
     if (not isinstance(value, dict) or not value or 'en' not in value
-            or set(value) - LANGS or not all(isinstance(x, str) and len(x) <= 512 for x in value.values())):
-        raise ValueError('invalid language dictionary')
-    return value.get(os.environ.get('CONTINUE_LANG', 'en').lower(), value['en'])
+            or set(value) - LANGS or not all(isinstance(x, str) and len(x) <= 512 and
+                                             (not required or x.strip()) for x in value.values())):
+        raise ValueError('use text or a language dictionary with en and optional ru, uk, de, es, pt-br, zh-cn')
+    return value.get(language or _common.lang(), value['en'])
 
 
 def _validate_slot_pattern(value):
@@ -333,12 +371,13 @@ def _count_rule(rule, fmt):
         _path_parts(rule['field'])
         if 'is' not in rule:
             raise ValueError('count field needs is')
-    if 'is' in rule and (type(rule['is']) not in (str, int, float, bool) or len(str(rule['is'])) > 128):
+    if 'is' in rule and (type(rule['is']) not in (str, int, float, bool) or len(str(rule['is'])) > 128
+                         or (type(rule['is']) is float and not math.isfinite(rule['is']))):
         raise ValueError('invalid count is')
 
 
 def _credit(value, limit):
-    if not isinstance(value, str) or not 1 <= len(value.strip()) <= limit or not value.isprintable():
+    if not isinstance(value, str) or not value.strip() or len(value) > limit or not value.isprintable():
         raise ValueError('invalid name or author')
 
 
@@ -364,52 +403,68 @@ def _schema(spec):
         _validate_slot_pattern(spec['slot_pattern'])
     if 'account_dir_wildcard' in spec and type(spec['account_dir_wildcard']) is not bool:
         raise ValueError('invalid account_dir_wildcard')
-    if spec.get('account_dir_wildcard') and parts.count('YOUR_STEAM_ID') > 1:
-        raise ValueError('too many account wildcards')
+    if (parts.count('YOUR_STEAM_ID') != int(spec.get('account_dir_wildcard', False))
+            or parts[-1] == 'YOUR_STEAM_ID'):
+        raise ValueError('use exactly one YOUR_STEAM_ID folder with account_dir_wildcard set to true')
     facts = spec.get('facts', [])
     if not isinstance(facts, list) or len(facts) > 32:
         raise ValueError('too many facts')
     ids = set()
-    for field, fact in [(spec.get('place'), False), (spec.get('objective'), False)] + [(f, True) for f in facts]:
-        if field is None and not fact:
-            continue
-        allowed = {'path', 'pattern', 'map', 'prefix', 'suffix'} | ({'id', 'label', 'count', 'extra'} if fact else set())
-        if not isinstance(field, dict) or set(field) - allowed:
-            raise ValueError('invalid field')
-        if fact:
-            ident = field.get('id')
-            if not isinstance(ident, str) or not re.fullmatch(r'[a-z][a-z0-9_]{0,63}', ident) or ident in ids:
-                raise ValueError('invalid fact id')
-            ids.add(ident)
-            _text(field.get('label'))
-            if type(field.get('extra', False)) is not bool:
-                raise ValueError('invalid extra')
-        for key in ('prefix', 'suffix'):
-            _text(field.get(key, ''))
-        mapping = field.get('map', {})
-        if not isinstance(mapping, dict) or len(mapping) > 256:
-            raise ValueError('invalid map')
-        for key, value in mapping.items():
-            if not isinstance(key, str) or len(key) > 512:
-                raise ValueError('invalid map key')
-            _text(value)
-        if spec['format'] == 'regex':
-            if 'path' in field or 'count' in field:
-                raise ValueError('regex uses pattern')
-            _regex_graph(field.get('pattern'))
-        else:
-            path = field.get('path')
-            if 'pattern' in field:
-                raise ValueError('only regex uses pattern')
-            if 'count' in field:
-                _count_rule(field['count'], spec['format'])
-            if not ('count' in field and path == '$'):   # the whole document can only be counted
-                _path_parts(path, spec['format'])
-            if spec['format'] in ('ini', 'sqlite') and len(path.split('.')) != 2:
-                raise ValueError('ini/sqlite needs section.key or table.column')
-            if spec['format'] == 'sqlite' and any(not re.fullmatch(r'[A-Za-z0-9_]+', p) for p in path.split('.')):
-                raise ValueError('invalid sqlite identifier')
+    fields = [(k, spec[k], False) for k in ('place', 'objective') if spec.get(k) is not None]
+    fields.extend((f'facts[{i}]', f, True) for i, f in enumerate(facts))
+    if not fields:
+        raise ValueError('define a place, objective or at least one fact')
+    for location, field, fact in fields:
+        try:
+            _validate_field(field, fact, spec['format'], ids)
+        except ValueError as exc:
+            raise ValueError(f'{location}: {exc}') from exc
     return parts
+
+
+def _validate_field(field, fact, fmt, ids):
+    allowed = {'path', 'pattern', 'map', 'prefix', 'suffix'} | ({'id', 'label', 'count', 'extra'} if fact else set())
+    if not isinstance(field, dict) or set(field) - allowed:
+        raise ValueError('invalid field')
+    if fact:
+        ident = field.get('id')
+        if not isinstance(ident, str) or not re.fullmatch(r'[a-z][a-z0-9_]{0,63}', ident) or ident in ids:
+            raise ValueError('use a unique fact id starting with a lowercase letter, followed by lowercase letters, digits or _')
+        ids.add(ident)
+        try:
+            _text(field.get('label'), required=True)
+        except ValueError as exc:
+            raise ValueError(f'label: {exc}') from exc
+        if type(field.get('extra', False)) is not bool:
+            raise ValueError('invalid extra')
+    for key in ('prefix', 'suffix'):
+        _text(field.get(key, ''))
+    mapping = field.get('map', {})
+    if not isinstance(mapping, dict) or len(mapping) > 256 or ('map' in field and not mapping):
+        raise ValueError('invalid map')
+    for key, value in mapping.items():
+        if not isinstance(key, str) or len(key) > 512:
+            raise ValueError('invalid map key')
+        _text(value, required=True)
+    if fmt == 'regex':
+        if 'path' in field or 'count' in field:
+            raise ValueError('regex uses pattern')
+        try:
+            _regex_graph(field.get('pattern'))
+        except (re.error, ValueError) as exc:
+            raise ValueError(f'invalid regex pattern: {exc}') from exc
+    else:
+        path = field.get('path')
+        if 'pattern' in field:
+            raise ValueError('only regex uses pattern')
+        if 'count' in field:
+            _count_rule(field['count'], fmt)
+        if not ('count' in field and path == '$'):   # the whole document can only be counted
+            _path_parts(path, fmt)
+        if fmt in ('ini', 'sqlite') and len(path.split('.')) != 2:
+            raise ValueError('ini/sqlite needs section.key or table.column')
+        if fmt == 'sqlite' and any(not re.fullmatch(r'[A-Za-z0-9_]+', p) for p in path.split('.')):
+            raise ValueError('invalid sqlite identifier')
 
 
 def check_shared(spec):
@@ -429,7 +484,7 @@ def _regex_graph(pattern):
     counted repetition and lazy/possessive modifiers. Runtime O(text * pattern).
     """
     if not isinstance(pattern, str) or not 1 <= len(pattern) <= 128:
-        raise ValueError('invalid pattern')
+        raise ValueError('use 1 to 128 characters and one capture')
     edges = [[]]
     current = 0
     group = 0
@@ -451,6 +506,8 @@ def _regex_graph(pattern):
             if c == ')':
                 if not inside:
                     raise ValueError('unmatched group')
+                if pattern[i - 1] == '(':
+                    raise ValueError('empty capture')
                 inside = False
             nxt = node()
             edges[current].append((c, None, nxt))
@@ -545,6 +602,7 @@ def _xml(data, *, duplicate_paths=None):
     def _run_parse(payload):
         parser = expat.ParserCreate()
         values, stack, chunks = {}, [], []
+        nodes = path_size = 0
 
         def keep_first(path, value):
             if path in values and duplicate_paths is not None:
@@ -555,20 +613,25 @@ def _xml(data, *, duplicate_paths=None):
             raise ValueError('XML declarations/entities forbidden')
 
         def start(tag, attrs):
-            if len(stack) >= 64 or len(values) >= 65536:
+            nonlocal nodes, path_size
+            nodes += 1 + len(attrs)
+            path_size += len(tag) + 1
+            if len(stack) >= 64 or nodes > 65536 or path_size > 1024:
                 raise ValueError('XML bounds')
             stack.append(tag)
             chunks.append([])
             if attrs:
                 prefix = '/'.join(stack)
                 for ak, av in attrs.items():
-                    if len(values) >= 65536:
+                    if len(ak) > 1024:
                         raise ValueError('XML bounds')
                     av_s = av.strip()
                     if av_s:
                         keep_first(f'{prefix}/@{ak}', av_s)
 
         def end(tag):
+            nonlocal path_size
+            path_size -= len(tag) + 1
             txt = ''.join(chunks.pop()).strip()
             if txt:
                 keep_first('/'.join(stack), txt)
@@ -601,41 +664,43 @@ def _xml(data, *, duplicate_paths=None):
                     pass
             return _run_parse(_decode_text(raw))
         return _run_parse(data)
-    except (expat.ExpatError, UnicodeDecodeError) as error:
+    except (expat.ExpatError, UnicodeDecodeError, LookupError) as error:
         raise ValueError('malformed XML') from error
 
 
 def _decompress_bounded(content, limit):
+    if len(content) > limit:
+        raise ValueError('save too large')
     if content.startswith(b'\x1f\x8b'):
-        try:
-            dc = zlib.decompressobj(16 + zlib.MAX_WBITS)
-            out = dc.decompress(content, limit + 1)
-        except zlib.error as exc:
-            raise ValueError('corrupt gzip save') from exc
-        if len(out) > limit or dc.unconsumed_tail:
-            raise ValueError('decompressed save too large')
-        if not dc.eof:
-            raise ValueError('truncated gzip save')
-        return out
-    if len(content) >= 6 and content[0] == 0x78 and content[1] in (0x01, 0x5E, 0x9C, 0xDA):
-        try:
-            dc = zlib.decompressobj()
-            out = dc.decompress(content, limit + 1)
-            if dc.eof and len(out) <= limit and not dc.unconsumed_tail and out:
-                return out
-        except zlib.error:
-            pass
-    return content
+        kind, bits = 'gzip', 16 + zlib.MAX_WBITS
+    elif len(content) >= 2 and content[0] == 0x78 and content[1] in (0x01, 0x5E, 0x9C, 0xDA):
+        kind, bits = 'zlib', zlib.MAX_WBITS
+    else:
+        return content
+    try:
+        dc = zlib.decompressobj(bits)
+        out = dc.decompress(content, limit + 1)
+    except zlib.error as exc:
+        if content.startswith(b'x^'):  # Also a valid prefix of plain text.
+            return content
+        raise ValueError(f'corrupt {kind} save') from exc
+    if len(out) > limit or dc.unconsumed_tail:
+        raise ValueError('decompressed save too large')
+    if not dc.eof or dc.unused_data:
+        raise ValueError(f'truncated or trailing data in {kind} save')
+    return out
 
 
 def _decode_text(content):
+    if content.startswith((b'\xff\xfe\x00\x00', b'\x00\x00\xfe\xff')):
+        return content.decode('utf-32', 'strict')
     if content.startswith((b'\xff\xfe', b'\xfe\xff')):
         return content.decode('utf-16', 'strict').lstrip('\ufeff')
     return content.decode('utf-8-sig', 'strict')
 
 
 def _decode_json_bytes(content):
-    stripped = content.strip()
+    stripped = content.removeprefix(b'\xef\xbb\xbf').strip()
     if 12 <= len(stripped) <= 2 * 1024 * 1024 and stripped.startswith((b'eyJ', b'W3s', b'eyB')):
         try:
             dec = base64.b64decode(stripped, validate=True)
@@ -650,7 +715,7 @@ def _decode_json_bytes(content):
     except _WorkLimit:
         raise
     except (ValueError, UnicodeDecodeError):
-        if 16 <= len(content) <= 4 * 1024 * 1024:
+        if 16 <= len(content) <= 4 * 1024 * 1024 and not stripped.startswith((b'[', b'{', b'"')):
             idx = content[:128].find(b'{')
             if idx > 0:
                 tail = content[idx:].rstrip(b'\x00 \t\r\n')
@@ -659,70 +724,140 @@ def _decode_json_bytes(content):
         raise
 
 
-def _read_sqlite_fields(content, paths, source_path=None):
-    values = {}
-    if not content.startswith(b'SQLite format 3\x00'):
-        raise ValueError('not a sqlite database')
-    tmp_dir = tempfile.mkdtemp(prefix='continue-cr-')
-    tmp_db = Path(tmp_dir) / 'save.sqlite'
-    try:
-        tmp_db.write_bytes(content)
-        has_wal = False
-        if source_path is not None:
-            sp = Path(source_path)
-            wal_sidecar = sp.with_name(sp.name + '-wal')
-            try:
-                if _unlinked(wal_sidecar) and wal_sidecar.is_file():
-                    sc_bytes, _ = _read_file(wal_sidecar, MAX_SAVE)
-                    if sc_bytes:
-                        (Path(tmp_dir) / 'save.sqlite-wal').write_bytes(sc_bytes)
-                        has_wal = True
-            except OSError:
-                pass
-        uri = f'{tmp_db.as_uri()}?mode=ro' if not has_wal else tmp_db.as_posix()
-        conn = sqlite3.connect(uri, uri=(not has_wal), timeout=0.5)
+@contextmanager
+def _sqlite_snapshot(content, source_path=None):
+    """Only SQLite's private copy may ever have a journal or shared memory."""
+    if not content.startswith(b'SQLite format 3\x00') or len(content) > MAX_SAVE:
+        raise ValueError('invalid SQLite database')
+    wal = b''
+    if source_path is not None:
+        source = Path(source_path).absolute()
         try:
-            if hasattr(conn, 'setlimit'):
-                conn.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 65536)
-                conn.setlimit(sqlite3.SQLITE_LIMIT_SQL_LENGTH, 65536)
-            deadline = time.monotonic() + 0.5
-            conn.set_progress_handler(lambda: 1 if time.monotonic() > deadline else 0, 1000)
+            wal, _ = _read_file(source.with_name(source.name + '-wal'), MAX_SAVE)
+        except FileNotFoundError:
+            pass
+    with tempfile.TemporaryDirectory(prefix='continue-cr-') as folder:
+        db = Path(folder) / 'save.sqlite'
+        db.write_bytes(content)
+        if wal:
+            db.with_name('save.sqlite-wal').write_bytes(wal)
+        # immutable ignores WAL, so use ordinary read-only mode on that copy.
+        uri = db.as_uri() + ('?mode=ro' if wal else '?mode=ro&immutable=1')
+        try:
+            conn = sqlite3.connect(uri, uri=True, timeout=0.5)
             try:
+                if hasattr(conn, 'setlimit'):
+                    conn.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 65536)
+                    conn.setlimit(sqlite3.SQLITE_LIMIT_SQL_LENGTH, 65536)
+                deadline = time.monotonic() + 0.5
+                conn.set_progress_handler(lambda: int(time.monotonic() > deadline), 1000)
                 conn.execute('PRAGMA trusted_schema = OFF')
                 conn.execute('PRAGMA query_only = ON')
-            except sqlite3.Error:
-                pass
-            cur = conn.cursor()
-            for p in paths:
-                if time.monotonic() > deadline:
-                    break
-                if '.' not in p:
-                    continue
-                tbl, col = p.split('.', 1)
-                if not (re.fullmatch(r'[A-Za-z0-9_]+', tbl) and re.fullmatch(r'[A-Za-z0-9_]+', col)):
-                    continue
-                try:
-                    row = cur.execute(f'SELECT "{tbl}"."{col}" FROM "{tbl}" LIMIT 1').fetchone()
-                except sqlite3.Error:
-                    continue
-                if row and row[0] is not None and not isinstance(row[0], bytes):
-                    values[p] = row[0]
-        finally:
-            conn.close()
-    finally:
-        for fn in ('save.sqlite-wal', 'save.sqlite-shm', 'save.sqlite-journal', 'save.sqlite'):
+                yield conn
+            finally:
+                conn.close()
+        except sqlite3.Error as exc:
+            raise ValueError('invalid or over-budget SQLite snapshot') from exc
+
+
+# Only ordinary stored tables. Views and virtual tables have no root page.
+_SQLITE_TABLES = "SELECT name FROM sqlite_master WHERE type='table' AND rootpage > 0"
+
+
+def _read_sqlite_fields(content, paths, source_path=None):
+    values = {}
+    with _sqlite_snapshot(content, source_path) as conn:
+        for p in paths:
+            if not re.fullmatch(r'[A-Za-z0-9_]+\.[A-Za-z0-9_]+', p):
+                continue
+            tbl, col = p.split('.')
+            if not conn.execute(_SQLITE_TABLES + ' AND name = ? COLLATE NOCASE', (tbl,)).fetchone():
+                continue
             try:
-                (Path(tmp_dir) / fn).unlink(missing_ok=True)
-            except OSError:
-                pass
-        try:
-            os.rmdir(tmp_dir)
-        except OSError:
-            pass
+                row = conn.execute(f'SELECT "{tbl}"."{col}" FROM "{tbl}" LIMIT 1').fetchone()
+            except sqlite3.OperationalError as exc:
+                if 'no such column' in str(exc):
+                    continue
+                raise
+            if row and row[0] is not None and not isinstance(row[0], bytes):
+                values[p] = row[0]
     return values
 
 
-def _walk(node, parts):
+def _msgpack(content):
+    """Preflight one complete document before the shared streaming decoder allocates lists.
+
+    Its per-container ceilings alone don't limit the sum of all nested arrays.
+    Container map keys also trigger recursive JSON conversions in that decoder.
+    """
+    pos, remaining = 0, MAX_JSON_NODES
+
+    def take(size):
+        nonlocal pos
+        start, pos = pos, pos + size
+        if pos > len(content):
+            raise ValueError('truncated MessagePack save')
+        return content[start:pos]
+
+    def scan(count, depth, mapping=False):
+        nonlocal remaining
+        remaining -= count
+        if remaining < 0 or depth > MAX_JSON_DEPTH:
+            raise _WorkLimit('MessagePack node/depth limit')
+        for index in range(count):
+            tag = take(1)[0]
+            key = mapping and index % 2 == 0
+            if tag <= 0x7f or tag >= 0xe0:
+                continue
+            if tag in _common._MP_NUMBERS:
+                unpack, size = _common._MP_NUMBERS[tag]
+                raw = take(size)
+                if tag in (0xca, 0xcb) and (key or not math.isfinite(unpack(raw, 0)[0])):
+                    raise ValueError('invalid MessagePack number')
+                continue
+            if tag in _common._MP_SIZES:
+                size = int.from_bytes(take(_common._MP_SIZES[tag]), 'big')
+            elif 0xa0 <= tag <= 0xbf:
+                size = tag & 31
+            elif 0x80 <= tag <= 0x9f:
+                size = tag & 15
+            elif 0xd4 <= tag <= 0xd8:
+                size = 1 << (tag - 0xd4)
+            elif tag in (0xc0, 0xc2, 0xc3) and not key:
+                continue
+            else:
+                raise ValueError('invalid MessagePack type or key')
+            if 0xa0 <= tag <= 0xbf or 0xd9 <= tag <= 0xdb:
+                take(size).decode('utf-8')
+            elif 0xc4 <= tag <= 0xc6:
+                take(size)
+            elif key:
+                raise ValueError('unsupported MessagePack map key')
+            elif 0x80 <= tag <= 0x8f or tag in (0xde, 0xdf):
+                scan(2 * size, depth + 1, True)
+            elif 0x90 <= tag <= 0x9f or tag in (0xdc, 0xdd):
+                scan(size, depth + 1)
+            else:
+                take(size + 1)  # extension type and payload
+
+    scan(1, 0)
+    if pos != len(content):
+        raise ValueError('trailing MessagePack data')
+    parsed = _common.msgpack_unpack(content)
+    if not isinstance(parsed, (dict, list)):
+        raise ValueError('invalid msgpack root')
+    return parsed
+
+
+def _gvas(content):
+    from ddsaves import gvas
+    doc = gvas.read(content)
+    if not isinstance(doc, dict) or not isinstance(doc.get('props'), dict):
+        raise ValueError('missing or invalid properties mapping')
+    return gvas.unwrap(doc['props'])
+
+
+def _walk(node, parts, resolved=None):
     """Follow a dotted path; -1 is the last entry of a list.
 
     A key that has dots of its own is tried after the plain reading of the path.
@@ -732,7 +867,10 @@ def _walk(node, parts):
     head = parts[0]
     index = int(head) if re.fullmatch(r'-?[0-9]{1,9}', head) else None
     if isinstance(node, list) and index is not None:
-        return _walk(node[index], parts[1:])
+        result = _walk(node[index], parts[1:], resolved)
+        if resolved is not None:
+            resolved.insert(0, str(index if index >= 0 else len(node) + index))
+        return result
     if not isinstance(node, dict):
         raise KeyError(head)
     for size in range(1, len(parts) + 1):
@@ -742,7 +880,10 @@ def _walk(node, parts):
                 continue
             key = index
         try:
-            return _walk(node[key], parts[size:])
+            result = _walk(node[key], parts[size:], resolved)
+            if resolved is not None:
+                resolved.insert(0, str(key))
+            return result
         except (KeyError, IndexError):
             continue
     raise KeyError(head)
@@ -758,7 +899,7 @@ def _plain(value):
     return str(value).lower() if type(value) is bool else str(value)
 
 
-def _count(node, rule):
+def _count(node, rule, *, warnings=None, ident=None):
     """How many entries of a list or an object match; None when there is nothing to count in."""
     if isinstance(node, dict):
         entries = node.items()
@@ -770,16 +911,23 @@ def _count(node, rule):
         return len(node)
     prefix, field = rule.get('key_prefix'), rule.get('field')
     total = 0
+    checked = found = False
+    parts = field.split('.') if field else None
     for key, item in entries:
         if prefix is not None and not (isinstance(key, str) and key.startswith(prefix)):
             continue
         if 'is' in rule:
+            checked = True
             try:
-                if not _same(_walk(item, field.split('.')) if field else item, rule['is']):
+                value = _walk(item, parts) if parts else item
+                found = True
+                if not _same(value, rule['is']):
                     continue
             except (KeyError, IndexError):
                 continue
         total += 1
+    if warnings is not None and field and checked and not found:
+        warnings.append(f'facts.{ident}.count.field did not resolve {field} in any candidate entry. Check the path.')
     return total
 
 
@@ -789,54 +937,53 @@ class _LinearConfigParser(configparser.RawConfigParser):
     OPTCRE = re.compile(r'(?P<option>[^=:]*)(?P<vi>[=:])(?P<value>.*)$')
 
 
-def _card(spec, content, source, observed, budget=None):
+def _ini(content):
+    text = _decode_text(content)
+    if text.count('\n') + text.count('\r') - text.count('\r\n') > 65536:
+        raise _WorkLimit('INI line limit')
+    text = text.replace('\r\n', '\n').replace('\r', '\n')
+    if '\0' in text or any(len(line) > 4096 for line in text.split('\n')):
+        raise ValueError('invalid or oversized INI line')
+    parsed = _LinearConfigParser(interpolation=None, strict=True)
+    parsed.optionxform = str
+    try:
+        parsed.read_string(text)
+    except configparser.MissingSectionHeaderError:
+        parsed.read_string('[root]\n' + text)
+    return parsed
+
+
+def _ini_value(raw):
+    if raw is not None:
+        raw = raw.strip()
+        if len(raw) >= 2 and raw[0] == '"' and raw[-1] == '"':
+            raw = raw[1:-1].strip()
+    return raw or None
+
+
+def _card(spec, content, source, observed, budget=None, *, language=None, warnings=None):
     if budget is None:
         budget = [MAX_REGEX_STEPS]
     fmt = spec['format']
-    was_compressed = content.startswith(b'\x1f\x8b') or (
-        len(content) >= 6 and content[0] == 0x78 and content[1] in (0x01, 0x5E, 0x9C, 0xDA)
-    )
-    content = _decompress_bounded(content, MAX_SAVE)
+    payload = _decompress_bounded(content, MAX_REGEX_TEXT if fmt == 'regex' else MAX_SAVE)
     if fmt == 'gvas':
-        from ddsaves import gvas
-        parsed = gvas.unwrap((gvas.read(content) or {}).get('props') or {})
-        text = ''
+        parsed = _gvas(payload)
     elif fmt == 'msgpack':
-        parsed = _common.msgpack_unpack(content)
-        if not isinstance(parsed, (dict, list)):
-            raise ValueError('invalid msgpack root')
-        text = ''
+        parsed = _msgpack(payload)
     elif fmt == 'sqlite':
         req_paths = [
             f.get('path') for f in ([spec.get('place'), spec.get('objective')] + list(spec.get('facts', [])))
             if isinstance(f, dict) and isinstance(f.get('path'), str)
         ]
-        parsed = _read_sqlite_fields(content, req_paths, source_path=(None if was_compressed else source))
-        text = ''
+        parsed = _read_sqlite_fields(payload, req_paths, source_path=source if payload is content else None)
     elif fmt == 'json':
-        parsed = _decode_json_bytes(content)
-        text = ''
+        parsed = _decode_json_bytes(payload)
     elif fmt == 'xml':
-        parsed = _xml(content)
-        text = ''
+        parsed = _xml(payload)
+    elif fmt == 'ini':
+        parsed = _ini(payload)
     else:
-        if fmt == 'ini':
-            if content.startswith((b'\xff\xfe', b'\xfe\xff')):
-                text = content.decode('utf-16', 'replace').lstrip('\ufeff')
-            else:
-                text = content.decode('utf-8-sig', 'replace').lstrip('\ufeff')
-            if any(len(line) > 4096 for line in text.splitlines()):
-                raise ValueError('INI line too long')
-            parsed = _LinearConfigParser(interpolation=None, strict=True)
-            parsed.optionxform = str
-            try:
-                parsed.read_string(text)
-            except configparser.MissingSectionHeaderError:
-                parsed.read_string('[root]\n' + text)
-        else:
-            text = _decode_text(content)
-            if fmt == 'regex' and len(content) > MAX_REGEX_TEXT:
-                raise ValueError('regex text too large')
+        text = _decode_text(payload)
 
     def value(field):
         if field is None:
@@ -854,18 +1001,13 @@ def _card(spec, content, source, observed, budget=None):
                         if opt.lower() == key_l:
                             raw = parsed.get(section, opt, fallback=None)
                             break
-                if isinstance(raw, str):
-                    raw = raw.strip()
-                    if len(raw) >= 2 and raw[0] == '"' and raw[-1] == '"':
-                        raw = raw[1:-1].strip()
-                    if not raw:
-                        raw = None
+                raw = _ini_value(raw)
             elif fmt in ('xml', 'sqlite'):
                 raw = parsed.get(path)
             else:
                 raw = parsed if path == '$' else _walk(parsed, path.split('.'))
                 if 'count' in field:
-                    raw = _count(raw, field['count'])
+                    raw = _count(raw, field['count'], warnings=warnings, ident=field.get('id'))
         except _WorkLimit:
             raise
         except (KeyError, IndexError, TypeError, ValueError):
@@ -881,16 +1023,19 @@ def _card(spec, content, source, observed, budget=None):
             key = raw if raw in field['map'] else plain   # JSON true is "true" in a map, as in the save itself
             if key not in field['map']:
                 return None  # unmapped enums are unknown, not invented labels
-            raw = _text(field['map'][key])
-        elif re.fullmatch(r'[1-9]\d{4,17}', raw):   # shorter ones stay: 2077 may be a year
-            raw = _common.num(int(raw))
-        return _text(field.get('prefix', '')) + raw + _text(field.get('suffix', ''))
+            raw = _text(field['map'][key], language=language)
+        elif re.fullmatch(r'-?[1-9][0-9]{4,17}', raw):   # shorter ones stay: 2077 may be a year
+            raw = _common.num(int(raw), language=language)
+        if not raw.strip():
+            return None
+        return _text(field.get('prefix', ''), language=language) + raw + _text(field.get('suffix', ''), language=language)
 
     facts = []
     for field in spec.get('facts', []):
         result = value(field)
         if result is not None:
-            facts.append({'id': field['id'], 'label': _text(field['label']), 'value': result, **({'extra': True} if field.get('extra') else {})})
+            facts.append({'id': field['id'], 'label': _text(field['label'], language=language), 'value': result,
+                          **({'extra': True} if field.get('extra') else {})})
     place, objective = value(spec.get('place')), value(spec.get('objective'))
     if not facts and not place and not objective:
         return None
@@ -1098,7 +1243,7 @@ def import_reader_from_downloads(data_dir, appid, *, search_dirs=None):
     for _mtime, cand in candidates[:8]:
         try:
             content, _obs = _read_file(cand, MAX_SPEC)
-            spec = json.loads(content.decode('utf-8-sig'))
+            spec = _json_loads(content.decode('utf-8-sig'))
             return import_reader_spec(data_dir, aid, spec)
         except (OSError, ValueError, TypeError, UnicodeDecodeError):
             continue
