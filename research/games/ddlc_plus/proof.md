@@ -1,10 +1,8 @@
 # DDLC+ evidence ledger
 
-Status: blocked.
+Status: BLOCKED (awaiting 3+ sequential playthrough saves).
 
-BLOCKED (awaiting 3+ sequential playthrough saves).
-
-Inspected 2026-12-02, installed Windows Steam AppID 1388880. No game was launched,
+Static inspection covered the installed Windows build for Steam AppID 1388880. No game was launched,
 no Steam/game/save files were written, and no encrypted data was decoded. No
 real save stages were available. Facts and proven fields remain empty.
 
@@ -85,7 +83,7 @@ compiler wrappers, so their body length does not include their state machines.
 * `SavePersistent` writes version 1 followed by the execution context's
   `persistent` DataValue object. `RenpyExecutionContext.SavePersistent` serializes
   that object; `LoadPersistent` restores it and reads `persistent.playername`.
-  No persistent data was read locally, and player names are never displayed.
+  Player names are never displayed.
 * `RenpyExecutionContext.Save` serializes fork state, local scopes, execution
   variables, and callstack. Persistent/audio variables are excluded from the
   execution-variable sequence. A future semantic reader must parse typed NRBF
@@ -104,46 +102,66 @@ compiler wrappers, so their body length does not include their state machines.
   `SaveData.cy`, `firstrun`, bare `persistent`, or `.sav` files. The inspected
   save-manager code names `.sav` files instead. This bounded absence does not
   establish that every platform/version uses the same layout.
-* The current user's DDLC+ LocalLow directory and original RenPy save directory
-  were absent. No real snapshots, playthrough stages, downloaded saves, or
-  independent golden gameplay values were available.
 
-## Contribution behavior and unresolved work
+## Verification on one staged snapshot
 
-The reader copies before inspecting, limits stored and total expanded bytes to
-64 MiB (at most 128 GZip members), rejects symlinks/reparse points at every ancestor, and recognizes only
-NRBF container headers with an optional GZip envelope. It does not validate the
-remaining NRBF graph. Envelope recognition can succeed on malformed payloads
-that retain a plausible header; it is explicitly unproven diagnostics, never a
-valid-save or progress claim. Unknown/corrupt containers produce no diagnostics
-and no display. Multiple files are selected by modification time solely for
-inspection; they are not treated as stage evidence.
+The original header-only reader accepted both nonempty files as raw NRBF
+and classified the empty text file as unsupported. Neither nonempty sample
+had a GZip wrapper. The updated reader walks each sequence through EOF.
 
-Blocked on two independent prerequisites: at least three same-playthrough
-sequential private snapshots with independent observations, and an authorized
-unencrypted official source for displayed names. Until then `stages`, `facts`,
-`proven`, `fact_sources`, and `icons.json` remain empty. No factual card labels
-were added because no facts are exposed. No generated game data is tracked.
+| File | Stored and expanded bytes | Entropy (bits/byte) | NRBF messages |
+| --- | ---: | ---: | ---: |
+| save_launcher.sav | 75985 | 5.360616 | 27 |
+| save_persistent.sav | 5779 | 5.183052 | 2 |
+| save_text.sav | 0 | n/a | 0 |
 
-The 42 synthetic tests cover raw/GZip envelopes, corrupt trailers/deflate,
-compressed size and combined member expansion bounds, invalid headers, linked
-ancestors/reparse points, missing files, snapshot isolation/source preservation,
-portable discovery/environment overrides, entropy, and the fail-closed language
-source generator. They are parser safety tests, not gameplay proof. Junction
-and symlink rejection are exercised using mocked filesystem metadata on Windows.
+Each nonempty file begins with a 54-byte boxed System.Int32 version.
+Message boundaries below were checked by consuming the records, including
+MessageEnd. They are observations for these copies, not fixed lookup offsets.
 
-## Validation output
+### Launcher
 
-```
-python tools/run_game_tests.py ddlc_plus
-Ran 42 tests
-OK
+* Version 3 and a boxed application count of 13 precede 13 distinct
+  `RenpyLauncher.LauncherAppId` enum messages. Each enum uses an Int32
+  `value__` member. The application count describes the layout, not progress.
+* App 6 is followed at offset 1074 by a seven-bit length-prefixed UTF-8 JSON
+  object with an `Entries` list. App 10 has a similar `Mails` list at 56920
+  and eight zero bytes after the JSON. Their meaning is unknown. These
+  sections interrupt the NRBF sequence. App 7 carries an Int64 and a
+  string, and apps 8 and 12 each carry an Int64.
+* At 65971 a boxed Int32 precedes a dictionary message at 66025 keyed by
+  UInt32 with `UnlockSystem+UnlockProgress` values. Its class metadata
+  describes `Completed` (Boolean), `CompletionTime` (Int64), `Progress`
+  (Boolean array) and `LastProgress` (Single). The reader checks metadata
+  without exposing individual unlocks or calculating a total.
+* Two boxed Int32 messages, a UInt32 array and three string messages
+  follow from offset 75777 to EOF. The reader makes no semantic assignment
+  to these values.
 
-python tools/gate/check_cards.py ddlc_plus
-FAIL ddlc_plus: at least two ordered save stages are required
-Cards gate: FAILED (1 failures)
-```
+### Persistent and text
 
-Gate failure is expected and retained. No synthetic stages, missing-stage
-bypass, or invented progress fields were added to make it pass. This game is
-not ready for maintainer review under the contribution rules.
+Version 1 is followed at offset 54 by a `SimpleExpressionEngine.DataValue`
+root with `type` (DataType) and `value` (a dictionary keyed by String with
+DataValue values). Nested metadata includes strings, Single values and
+arrays. The walker handles reuse of class metadata, forward references and
+arrays without constructing .NET objects. No keys or player values are
+returned. The zero-byte text file has no inspectable structure. Direct
+inspection labels it empty and directory selection skips it.
+
+## Limits and proof status
+
+Only the observed raw version layouts receive schema diagnostics. Unsupported
+record types, malformed lengths, dangling references, duplicate object IDs
+and trailing bytes in those layouts fail closed. The walker caps recursion
+at 32, strings at 1 MiB, array lengths at 65536 and the combined record and
+field budget at 100000. It checks framing and selected metadata without
+validating every object relationship or JSON member. Other header hints,
+including GZip slots, are not proof of valid graphs. Stored and expanded
+data are limited to 64 MiB and 128 GZip members.
+
+The synthetic tests include mixed launcher records, variable-length JSON,
+persistent metadata, empty text, corruption, bounds and link checks.
+Run `python -I tools/run_game_tests.py --root research ddlc_plus`.
+The cards gate rejects the empty stage list. One set of sibling files
+provides zero ordered stages and zero proven gameplay fields. Official
+localization remains blocked at the encrypted bundle boundary.

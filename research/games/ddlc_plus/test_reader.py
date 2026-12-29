@@ -169,6 +169,24 @@ class ReaderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             reader.bounded_bytes(self.root)
 
+    def test_hardlink_rejected_before_open_and_during_copy(self):
+        path = self.save()
+        info = path.stat()
+        linked = SimpleNamespace(st_mode=info.st_mode, st_dev=info.st_dev, st_ino=info.st_ino,
+                                 st_size=info.st_size, st_mtime_ns=info.st_mtime_ns, st_nlink=2)
+        original = Path.stat
+
+        def mocked(item, **kwargs):
+            return linked if item == path else original(item, **kwargs)
+
+        with patch.object(Path, "stat", mocked), patch.object(Path, "open") as opened:
+            with self.assertRaises(ValueError):
+                reader.bounded_bytes(path)
+            opened.assert_not_called()
+        for observations in ([linked], [info, linked]):
+            with patch.object(reader.os, "fstat", side_effect=observations), self.assertRaises(ValueError):
+                reader.bounded_bytes(path)
+
     def test_parent_traversal_is_rejected(self):
         path = self.root / "child" / ".." / "save_0.sav"
         with self.assertRaises(OSError):
@@ -212,6 +230,17 @@ class ReaderTests(unittest.TestCase):
         os.utime(earlier, (10, 10))
         os.utime(later, (20, 20))
         self.assertEqual(reader.discover(self.root), later)
+
+    def test_truncated_version_cannot_shadow_complete_launcher(self):
+        old = self.save(launcher(), name="save_launcher.sav")
+        os.utime(old, (10, 10))
+        version = boxed(1)
+        for length in range(18, 35):
+            with self.subTest(length=length):
+                new = self.save(version[:length], name="save_persistent.sav")
+                os.utime(new, (20, 20))
+                self.assertEqual(reader.discover(self.root), old)
+        self.assertEqual(reader.read(self.root)["diagnostics"]["schema"], "launcher")
 
     def test_unrelated_newer_file_is_ignored(self):
         path = self.save()
@@ -306,6 +335,232 @@ class ReaderTests(unittest.TestCase):
     def test_generator_invalid_language_is_rejected(self):
         with self.assertRaises(ValueError):
             tables.source_inventory(self.root, "../../outside")
+
+
+def integer(value):
+    return struct.pack("<i", value)
+
+
+def text(value):
+    raw = value.encode("utf-8")
+    n = len(raw)
+    prefix = bytearray()
+    while n >= 128:
+        prefix.append(128 | (n & 127))
+        n >>= 7
+    prefix.append(n)
+    return bytes(prefix) + raw
+
+
+def message(root):
+    return ENVELOPE[:-1] + root + bytes([11])
+
+
+def typed(name, fields, values, *, system=False, index=1):
+    header = (bytes([4 if system else 5]) + integer(index) + text(name)
+              + integer(len(fields)) + b"".join(text(key) for key, _, _ in fields)
+              + bytes(k for _, k, _ in fields))
+    for _, k, info in fields:
+        if k in (0, 7):
+            header += bytes([info])
+        if k in (3, 4):
+            header += text(info)
+            if k == 4:
+                header += integer(2)
+    return header + (b"" if system else integer(2)) + values
+
+
+def boxed(n):
+    return message(typed("System.Int32", [("m_value", 0, 8)], integer(n), system=True))
+
+
+def persistent(key="type", kind="System.String", extra=b""):
+    name = "SimpleExpressionEngine.DataValue"
+    dictionary = "System.Collections.Generic.Dictionary" + chr(96) + "2[[" + kind + ", T],[" + name + ", T]]"
+    fields = [(key, 4, "SimpleExpressionEngine.DataType"), ("value", 3, dictionary)]
+    library = bytes([12]) + integer(2) + text("Synthetic")
+    root = typed(name, fields, bytes([10, 9]) + integer(3))
+    child = typed(dictionary, [], b"", system=True, index=3)
+    return boxed(1) + message(library + root + child + extra)
+
+
+def launcher(entries='{"Entries":[]}', mails='{"Mails":[]}', suffix=bytes(8),
+             app_count=13, final_app=13, unlock_key="Progress", array_kind=15):
+    result = boxed(3) + boxed(app_count)
+    long_value = message(typed("System.Int64", [("m_value", 0, 9)], bytes(8), system=True))
+    string = message(bytes([6]) + integer(1) + text("private"))
+    for app in [*range(1, 13), final_app]:
+        result += message(typed("RenpyLauncher.LauncherAppId",
+                                [("value__", 0, 8)], integer(app)))
+        if app == 6:
+            result += text(entries)
+        if app in (7, 8, 12):
+            result += long_value
+            if app == 7:
+                result += string
+        if app == 10:
+            result += text(mails) + suffix
+    kind = "UnlockSystem+UnlockProgress"
+    dictionary = "System.Collections.Generic.Dictionary" + chr(96) + "2[[System.UInt32, T],[" + kind + ", T]]"
+    fields = [("Completed", 0, 1), ("CompletionTime", 0, 9),
+              (unlock_key, 7, 1), ("LastProgress", 0, 11)]
+    record = typed(kind, fields, bytes(9) + bytes([10]) + bytes(4), index=3)
+    result += boxed(1) + message(typed(dictionary, [], b"", system=True) + record)
+    result += boxed(0) * 2 + message(bytes([15]) + integer(1) + integer(0) + bytes([array_kind]))
+    return result + string * 3
+
+
+class SchemaTests(unittest.TestCase):
+    def test_persistent_schema(self):
+        info = reader.inspect_container(persistent())
+        self.assertEqual((info["schema"], info["version"]), ("persistent", 1))
+        self.assertEqual(info["root_type"], "SimpleExpressionEngine.DataValue")
+        self.assertEqual(info["value_type"], "dictionary")
+
+    def test_persistent_wrong_fields(self):
+        for raw in (persistent(key="other"), persistent(kind="System.Int32")):
+            with self.assertRaises(ValueError):
+                reader.inspect_container(raw)
+
+    def test_object_array_and_metadata_reference(self):
+        extra = bytes([16]) + integer(4) + integer(1) + bytes([1]) + integer(5) + integer(3)
+        self.assertEqual(reader.inspect_container(persistent(extra=extra))["schema"], "persistent")
+
+    def test_unknown_reference_and_oversized_array(self):
+        for extra in (bytes([1]) + integer(3) + integer(99),
+                      bytes([16]) + integer(4) + integer(65537)):
+            with self.assertRaises(ValueError):
+                reader.inspect_container(persistent(extra=extra))
+
+    def test_dangling_reference_and_duplicate_id(self):
+        for extra in (bytes([9]) + integer(42), bytes([6]) + integer(3) + text("duplicate")):
+            with self.assertRaises(ValueError):
+                reader.inspect_container(persistent(extra=extra))
+
+    def test_record_budget(self):
+        stream = reader._Records(boxed(1))
+        stream.budget = 1
+        with self.assertRaises(ValueError):
+            stream.message()
+
+    def test_binary_array_of_typed_objects(self):
+        extra = (bytes([7]) + integer(4) + bytes([0]) + integer(1) + integer(1)
+                 + bytes([3]) + text("Synthetic") + bytes([9]) + integer(3))
+        self.assertEqual(reader.inspect_container(persistent(extra=extra))["schema"], "persistent")
+
+    def test_truncated_streams(self):
+        for data in (boxed(1), persistent()[:-1], launcher()[:-1], launcher()[:200]):
+            with self.assertRaises(ValueError):
+                reader.inspect_container(data)
+
+    def test_incomplete_boxed_version_never_falls_back_to_header(self):
+        version = boxed(3)
+        for length in range(18, len(version)):
+            prefix = version[:length]
+            for raw in (prefix, gzip.compress(prefix)):
+                with self.subTest(length=length, gzip=raw != prefix), self.assertRaises(ValueError):
+                    reader.inspect_container(raw)
+
+    def test_other_boxed_class_keeps_header_only_diagnostics(self):
+        raw = message(typed("System.Int64", [("m_value", 0, 9)], bytes(8), system=True))
+        self.assertNotIn("schema", reader.inspect_container(raw))
+
+    def test_packed_elements_count_toward_record_budget(self):
+        binary = bytes([7]) + integer(1) + bytes([0]) + integer(1) + integer(2)
+        stream = reader._Records(message(binary + bytes([0, 8]) + integer(1) + integer(2)))
+        stream.budget = 2  # one array record and only one of its two elements
+        with self.assertRaisesRegex(ValueError, "primitive array limit"):
+            stream.message()
+
+    def test_primitive_arrays_use_packed_values(self):
+        binary = bytes([7]) + integer(4) + bytes([0]) + integer(1)
+        single = bytes([15]) + integer(4)
+        for header, kind_prefix in ((binary, b"\x00"), (single, b"")):
+            for count, kind, data in ((0, 8, b""), (1, 8, integer(10)), (2, 7, bytes(4))):
+                extra = header + integer(count) + kind_prefix + bytes([kind]) + data
+                with self.subTest(tag=header[0], count=count):
+                    self.assertEqual(reader.inspect_container(persistent(extra=extra))["schema"],
+                                     "persistent")
+
+    def test_malformed_primitive_arrays_rejected(self):
+        binary = bytes([7]) + integer(4) + bytes([0]) + integer(1)
+        single = bytes([15]) + integer(4)
+        for extra in (binary + integer(1) + bytes([0, 8, 10]),  # Null tag, not an Int32
+                      binary + integer(0) + bytes([0, 255]),
+                      binary + integer(0) + bytes([7, 255]),
+                      single + integer(0) + bytes([255]),
+                      single + integer(1) + bytes([8, 10])):
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                reader.inspect_container(persistent(extra=extra))
+
+    def test_launcher_schema(self):
+        info = reader.inspect_container(launcher())
+        self.assertEqual((info["schema"], info["version"]), ("launcher", 3))
+        self.assertEqual(info["application_count"], 13)
+        self.assertEqual(info["json_sections"], ["Entries", "Mails"])
+        self.assertTrue(info["unlock_schema"])
+        self.assertNotIn("private", str(info))
+
+    def test_multibyte_json_sizes_and_no_disclosure(self):
+        entries = '{"Entries":[{"Path":"' + "x" * 20000 + '"}]}'
+        mails = '{"Mails":[{"Body":"' + "z" * 240 + '"}]}'
+        info = reader.inspect_container(launcher(entries=entries, mails=mails))
+        self.assertEqual(info["schema"], "launcher")
+        for label in ("Path", "Body", "xxx", "zzz"):
+            self.assertNotIn(label, str(info))
+
+    def test_json_schema(self):
+        for raw in (launcher(entries="{"), launcher(mails='{"Mails":false}'),
+                    launcher(entries='{"Entries":[2]}'), launcher(mails='{"Entries":[]}')):
+            with self.assertRaises(ValueError):
+                reader.inspect_container(raw)
+
+    def test_unexpected_mail_suffix(self):
+        with self.assertRaises(ValueError):
+            reader.inspect_container(launcher(suffix=bytes([1]) * 8))
+
+    def test_unknown_unlock_fields(self):
+        with self.assertRaises(ValueError):
+            reader.inspect_container(launcher(unlock_key="different"))
+
+    def test_bad_array_kind(self):
+        with self.assertRaises(ValueError):
+            reader.inspect_container(launcher(array_kind=8))
+
+    def test_app_identity_and_count(self):
+        for data in (launcher(app_count=-1), launcher(final_app=1), launcher(final_app=14)):
+            with self.assertRaises(ValueError):
+                reader.inspect_container(data)
+
+    def test_invalid_lengths(self):
+        for prefix in (b"\xff" * 5, b"\x80\x00", b"\x7f", b"\x01\xff"):
+            with self.assertRaises(ValueError):
+                reader._Records(prefix).string()
+
+    def test_overdeep_graph(self):
+        nested = b"".join(bytes([16]) + integer(i) + integer(1) for i in range(4, 44)) + bytes([10])
+        with self.assertRaises(ValueError):
+            reader.inspect_container(persistent(extra=nested))
+
+    def test_unknown_version_and_trailing_bytes(self):
+        for data in (boxed(7), persistent() + b"more", launcher() + b"more"):
+            with self.assertRaises(ValueError):
+                reader.inspect_container(data)
+
+    def test_compressed_slot_version_does_not_imply_persistent(self):
+        info = reader.inspect_container(gzip.compress(boxed(1) + ENVELOPE))
+        self.assertNotIn("schema", info)
+
+    def test_empty_text_sibling(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "save_text.sav"
+            path.write_bytes(b"")
+            self.assertEqual(reader.read(path)["reason"], "empty_text_file")
+            (Path(tmp) / "save_persistent.sav").write_bytes(persistent())
+            card = reader.read(tmp)
+            self.assertEqual(card["diagnostics"]["schema"], "persistent")
+            self.assertFalse(card["progress"])
+            self.assertFalse(card["facts"])
 
 
 if __name__ == "__main__":

@@ -220,6 +220,20 @@ class FileTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             reader.checked_path(self.root / "sub/../ProfileSaveData.sav")
 
+    def test_hardlink_excluded_from_discovery_and_snapshot(self):
+        info = self.save.stat()
+        linked = changed_stat(info, st_nlink=2)
+        original = Path.lstat
+        with patch.object(Path, "lstat", lambda p: linked if p == self.save else original(p)), \
+                patch.object(Path, "open") as opened:
+            self.assertEqual(reader.candidate_files(self.root), [])
+            with self.assertRaises(ValueError):
+                reader.snapshot_bytes(self.save)
+            opened.assert_not_called()
+        for observations in ([linked], [info, linked]):
+            with patch.object(reader.os, "fstat", side_effect=observations), self.assertRaises(ValueError):
+                reader.snapshot_bytes(self.save)
+
     def test_ancestor_symlink_rejected(self):
         original = Path.lstat
         def fake(path):
@@ -405,6 +419,86 @@ class IoStoreTests(unittest.TestCase):
             package.write_bytes(utoc_header(11))
             with self.assertRaisesRegex(ValueError, "encrypted"):
                 tables.generate(package)
+
+
+class LocalLayoutTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.account = self.root / "7"
+        self.account.mkdir()
+
+    def test_all_observed_families(self):
+        for name, family in (("global1", "global"), ("avatar_customize_save_data1", "avatar_customize_save_data"),
+                             ("customize_save_data_2_3", "customize_save_data"),
+                             ("ghost_1_2", "ghost"), ("replay_game_no3", "replay_game"),
+                             ("replay_sys1", "replay_sys"), ("storage1", "storage")):
+            path = self.account / (name + ".sav")
+            path.write_bytes(b"opaque")
+            self.assertEqual(reader.save_family(path), family)
+        self.assertEqual(set(reader.candidate_files(self.root)), set(self.account.iterdir()))
+
+    def test_windows_real_folder(self):
+        with patch.dict(os.environ, {"LOCALAPPDATA": str(self.root)}, clear=True), \
+                patch.object(reader, "proton_user", return_value=[]):
+            self.assertEqual(reader.save_directories()[0], self.root / "TEKKEN 8/Saved/SaveGames")
+
+    def test_both_proton_roots(self):
+        with patch.dict(os.environ, {}, clear=True), \
+                patch.object(reader, "proton_user", return_value=[self.root]) as helper:
+            self.assertEqual(reader.save_directories(), [
+                self.root / "AppData/Local" / folder / "Saved/SaveGames"
+                for folder in ("TEKKEN 8", "Polaris")])
+            helper.assert_called_once_with(1778820)
+
+    def test_global_precedes_newer_replay(self):
+        save = self.account / "global1.sav"
+        save.write_bytes(bytes(range(256)) * 32)
+        os.utime(save, (5, 5))
+        (self.account / "replay_game_no1.sav").write_bytes(b"GVAS")
+        with patch.object(reader, "save_directories", return_value=[self.root]):
+            card = reader.read()
+        self.assertEqual(card["diagnostics"]["family"], "global")
+        self.assertEqual(card["diagnostics"]["container_hint"], "opaque_aligned")
+        self.assertNotIn(str(self.root), str(card))
+        self.assertFalse(card["facts"])
+
+    def test_depth_limit(self):
+        for folder in (self.account / "1", self.root / "backup"):
+            folder.mkdir()
+            (folder / "global1.sav").write_bytes(b"x")
+        self.assertFalse(reader.candidate_files(self.root))
+
+    def test_account_budget_shared(self):
+        (self.account / "global1.sav").write_bytes(b"x")
+        with patch.object(reader, "MAX_FILES", 1), self.assertRaises(ValueError):
+            reader.candidate_files(self.root)
+
+    def test_account_junction_ignored(self):
+        (self.account / "global1.sav").write_bytes(b"x")
+        original = Path.lstat
+        info = SimpleNamespace(st_mode=stat.S_IFDIR, st_file_attributes=0x400)
+        with patch.object(Path, "lstat", lambda p: info if p == self.account else original(p)):
+            self.assertFalse(reader.candidate_files(self.root))
+
+    def test_opaque_hint_never_proves_encryption(self):
+        got = reader.inspect_bytes(bytes(range(256)) * 16)
+        self.assertTrue(got["aligned_16"])
+        self.assertEqual(got["container_hint"], "opaque_aligned")
+        self.assertFalse(got["encryption_verified"])
+        self.assertFalse(got["serialization_verified"])
+
+    def test_alignment_alone_insufficient(self):
+        for raw in (bytes(4096), bytes(range(256)) * 15, bytes(range(256)) * 16 + b"x"):
+            self.assertEqual(reader.inspect_bytes(raw)["container_hint"], "unknown")
+
+    def test_known_magic_precedes_entropy(self):
+        data = bytes(range(256)) * 32
+        for header, label in ((b"GVAS", "GVAS"), (b"\x78\x9c", "zlib"),
+                              (b"\x1f\x8b", "gzip"), (b"\x28\xb5\x2f\xfd", "zstd"),
+                              (b"\x04\x22\x4d\x18", "lz4")):
+            self.assertEqual(reader.inspect_bytes(header + data[len(header):])["container_hint"], label)
 
 
 if __name__ == "__main__":

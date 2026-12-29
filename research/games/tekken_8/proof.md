@@ -1,8 +1,8 @@
 # TEKKEN 8 evidence ledger
 
-Status: **BLOCKED (awaiting 3+ sequential playthrough saves)**.
-Inspected 2026-12-02. `appmanifest_1778820.acf`: AppID 1778820,
-install directory `TEKKEN 8`, buildid 26651490; manifest LastPlayed non-zero.
+Status: BLOCKED (awaiting 3+ sequential playthrough saves).
+`appmanifest_1778820.acf`: AppID 1778820,
+install directory `TEKKEN 8`, buildid 26651490.
 
 ## Install directory
 
@@ -43,42 +43,48 @@ Header SHA-256:
 The IoStore version for this install is **5**, not 6 (which was observed in
 Darwin's Paradox).  `tables.py` enforces version 5 and rejects version 6.
 The flags interpretation follows Epic's EIoContainerFlags definition.
-No encryption is present in the inspected packages; Oodle-compressed payload
+The inspected encryption flags are clear. Oodle-compressed payload
 support and official localization layout remain unresolved.
 
-## Save file search
+## Save discovery and sample evidence
 
-The expected Windows save path
-`%USERPROFILE%\AppData\Local\Polaris\Saved\SaveGames\` did not exist on this
-machine.  No `.sav` files were found under any probed profile path, Steam
-userdata directory, or Proton compatdata prefix.  The Steam userdata directory
-for AppID 1778820 contained only `remotecache.vdf`.
+The earlier search checked the UE project folder and missed the actual
+Windows folder under `%LOCALAPPDATA%`
+`TEKKEN 8/Saved/SaveGames/<steamid>/`.
+The supplied inventory lists 50 saves. All 50 listed sizes were divisible
+by 16. The inventory has one global, one avatar customization, five other
+customizations, 16 ghosts, 24 game replays, one replay system file and
+two storage files. Only the following three files were available as bytes.
 
-## Format knowledge (GVAS, unverified without local saves)
+| File | Bytes | Complete 16-byte blocks | Prefix entropy (bits/byte) |
+| --- | ---: | ---: | ---: |
+| global1.sav | 1262288 | 78893 | 7.999092 |
+| avatar_customize_save_data1.sav | 416448 | 26028 | 7.999107 |
+| customize_save_data_4_1.sav | 80256 | 5016 | 7.997549 |
 
-TEKKEN 8 uses UE5; save files are UE SaveGame objects in the GVAS format.
-The GVAS magic is four bytes: `47 56 41 53` (ASCII `GVAS`).  Known community
-save file names include `ProfileSaveData.sav`, `OnlineSettingSaveData.sav`,
-and `OfflineSettingSaveData.sav`, but none were confirmed from local samples.
-The GVAS property tree structure (save version, engine version, custom format
-data, property array) is not decoded; `serialization_verified` is always false.
+Entropy covers the first min(size, 200000) bytes. Within each file all
+aligned 16-byte blocks were distinct. No byte position in the first 128
+bytes matched across all three files. No file contained the ASCII GVAS
+marker anywhere. None began with a recognized gzip, zlib, Zstandard or
+LZ4 frame header. No common plain header or length field was established.
+
+These measurements support an opaque container hint. Compression, encryption
+or another transformation remain possible. Alignment and entropy cannot
+identify a cipher, IV, authentication tag, HMAC, padding, payload offset
+or inner serialization. No bytes are designated as IV or HMAC. Inspection
+stopped at this boundary. The package observations above concern a separate
+format and give no evidence for plaintext saves.
 
 ## Acceptance status
 
-| evidence | available | decision |
-|---|---|---|
-| install directory | full (Polaris project) | packages inspected, no saves found |
-| save files | 0 | no .sav found on this machine |
-| ordered stages of one playthrough | 0 | awaiting 3+; none collected |
-| independent UI values | 0 | no semantic golden values claimed |
-| readable save schema | GVAS magic only | property tree not decoded |
-| official localization source | PAK unencrypted | layout unverified; extraction blocked |
-| proven fields / display facts | 0 / 0 | empty card |
-| synthetic tests | 54 | safety/bounds/discovery/PAK/UTOC checks |
+The directory search covers direct files and one numeric subdirectory level
+under both TEKKEN 8 and Polaris, including Proton candidates. Proton paths
+were tested synthetically. Discovery shares a 512-entry budget per root.
+The hint `opaque_aligned` requires at least 4096 bytes, exact 16-byte alignment,
+prefix entropy above 7.8 and no recognized leading signature. These thresholds
+are heuristics. `GVAS` remains a synthetic signature case only.
 
-No game was launched, no file was downloaded or written, and no Steam process
-was restarted.  No personal identifier, drive letter, account path, or SteamID
-is included.  No semantic field is guessed from engine documentation or
-community saves.  The LastOwner field from the app manifest is not reproduced.
-Only the package footer and UTOC header (bounded, fixed-size sections) were
-read; Oodle payload support and full PAK index extraction remain unimplemented.
+Three sibling samples and the filename inventory yield zero ordered stages,
+zero independently observed UI values and zero proven fields. The card stays
+empty. Further work requires sequential snapshots from one playthrough, an
+authorized readable format and official names. No decryption was attempted.

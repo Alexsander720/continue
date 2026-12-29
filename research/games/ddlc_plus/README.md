@@ -27,30 +27,36 @@ Steam Deck / Proton, in each Steam library discovered by `ddsaves._common`:
 steamapps/compatdata/1388880/pfx/drive_c/users/steamuser/AppData/LocalLow/Team Salvato/Doki Doki Literature Club Plus/
 ```
 
-No real save directory was present locally. These paths are code-derived
-candidates, not locations verified by a live playthrough. A native Linux Unity
+The samples were inspected as staged copies. The original folder paths
+remain code-derived candidates. A native Linux Unity
 `~/.config/unity3d/Team Salvato/Doki Doki Literature Club Plus/` path is a
 conventional fallback only; this research did not establish a native build.
 An explicit file/directory passed to `read()` or the
 `CONTINUE_DDLC_PLUS_SAVE_DIR` environment variable supports private copies.
-The newest recognized file supplies envelope diagnostics only; modification
+The newest recognized file supplies structural diagnostics only. modification
 order is never treated as sequential proof or story chronology.
 
 ## Supported inspection and limits
 
 The stdlib reader copies a bounded source into a temporary private snapshot,
-then recognizes raw NRBF headers or GZip-wrapped NRBF headers. `progress` stays empty. A separate `diagnostics` object
-contains only container kind, stored/expanded byte lengths, and Shannon entropy
-of the first 200 KiB. These diagnostics make no gameplay claim. It never deserializes objects,
-scans strings for counters, evaluates pickle, executes game code, or loads
-assemblies. Header recognition does not validate the remaining NRBF object
-graph. No act, chapter, completion, unlock count, percentage, or total is decoded.
+then recognizes raw and GZip-wrapped NRBF headers. One real snapshot
+confirmed raw launcher v3 and persistent v1 message sequences. The reader
+checks the launcher application count, length-prefixed JSON sections,
+unlock class metadata and persistent dictionary shape. The empty text
+file is skipped during discovery. See [proof.md](proof.md) for details.
 
-Inputs and total GZip expansion are capped at 64 MiB (at most 128 GZip members). All input ancestors are
-checked for symlinks and Windows reparse points (including junctions). Parent
-traversal paths are rejected. Missing, corrupt, unsupported, oversized, and
-linked inputs produce an empty card safely. Guards are best-effort checks;
-they do not claim atomic protection from another process replacing paths
+Diagnostics expose sizes, entropy and structural information only.
+No player names, messages, timestamps, dictionary keys or unlocks are
+returned. The reader never instantiates serialized objects. It verifies
+that a leading boxed version is complete before falling back to header
+diagnostics for compressed slots. Other envelopes also receive header
+diagnostics only. No story stage, count, percentage or total has been proven.
+
+Inputs and total GZip expansion are capped at 64 MiB (at most 128 GZip members).
+The reader checks paths and ancestors for symlinks and Windows name surrogates
+including junctions. It rejects hardlinked files and parent traversal.
+Missing, corrupt, unsupported, oversized and linked inputs produce an empty
+card. These checks cannot prevent another process from replacing paths
 between checks and opens.
 
 ## Official name tables
@@ -61,7 +67,7 @@ repository forbids bypassing encryption. Generation stops with exit 2 and
 writes no output:
 
 ```
-python games/ddlc_plus/tables.py "<installed game directory>" --language en
+python research/games/ddlc_plus/tables.py "<installed game directory>" --language en
 ```
 
 Only English is accepted: `SupportedLanguages.LoadLinesForEnglishLookup`
@@ -81,14 +87,5 @@ Raw saves can include a player name and are not committed. Populate
 `stages.json` only after those snapshots exist; synthetic safety fixtures are
 never proof stages. `icons.json` is empty because the card has no fact IDs.
 
-Validation:
-
-```
-python tools/run_game_tests.py ddlc_plus
-python tools/gate/check_cards.py ddlc_plus
-```
-
-42 synthetic tests pass. The strict proof gate correctly fails with
-`ddlc_plus: at least two ordered save stages are required` and
-`Cards gate: FAILED (1 failures)`. See `proof.md` for the static evidence ledger,
-source identities, limitations, and exact output.
+Run `python -I tools/run_game_tests.py --root research ddlc_plus` for
+synthetic coverage. The strict cards gate fails while stages are empty.

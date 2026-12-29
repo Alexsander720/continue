@@ -1,25 +1,7 @@
-"""TEKKEN 8 (AppID 1778820): fail-closed GVAS save inspector.
-
-Internal UE5 project name: Polaris.
-
-Save location (Windows):
-  %USERPROFILE%\\AppData\\Local\\Polaris\\Saved\\SaveGames\\
-
-Save location (Proton):
-  compatdata/1778820/pfx/drive_c/users/steamuser/AppData/Local/
-    Polaris/Saved/SaveGames/
-
-TEKKEN 8 uses Unreal Engine 5; save files are UE SaveGame objects serialised
-in the GVAS format.  The GVAS magic is the four-byte ASCII string ``GVAS``
-(0x47 0x56 0x41 0x53).  No .sav files were found on this machine; the
-SaveGames directory did not exist under any probed profile path.
-
-The reader detects the GVAS magic as a container hint but does NOT parse
-any GVAS property tree, claim any gameplay field, or report any value as
-proven.  Serialization is explicitly marked unverified.
+"""TEKKEN 8 (1778820). Read-only container hints for opaque saves.
 
 Status: BLOCKED (awaiting 3+ sequential playthrough saves).
-See proof.md for complete evidence requirements.
+No cipher, authentication scheme, or inner serialization is assumed.
 """
 from __future__ import annotations
 
@@ -29,7 +11,15 @@ import math
 import os
 from pathlib import Path
 import stat
-import tempfile
+import re
+import sys
+
+try:
+    from ddsaves._common import proton_user
+except ModuleNotFoundError:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "plugin/py_modules"))
+    from ddsaves._common import proton_user
+
 
 def _is_reparse_link(info):
     tag = getattr(info, "st_reparse_tag", 0)
@@ -49,7 +39,7 @@ def checked_path(path) -> Path:
     if ".." in raw.parts:
         raise ValueError("parent traversal")
     candidate = Path(os.path.abspath(raw))
-    for part in (candidate, *candidate.parents):
+    for part in (*reversed(candidate.parents), candidate):
         info = part.lstat()
         if (stat.S_ISLNK(info.st_mode)
                 or _is_reparse_link(info)):
@@ -58,70 +48,98 @@ def checked_path(path) -> Path:
 
 
 def save_directories() -> list[Path]:
-    """Candidate save directories; none have been verified on this machine."""
+    """Probe both the observed folder and the engine project fallback."""
     paths = []
     override = os.environ.get("CONTINUE_TEKKEN8_SAVES")
     if override:
         paths.append(Path(override))
     local = os.environ.get("LOCALAPPDATA")
-    if local:
-        paths.append(Path(local) / "Polaris/Saved/SaveGames")
+    bases = [Path(local)] if local else []
     try:
-        from ddsaves._common import proton_user
-        for pfx in proton_user(APPID):
-            paths.append(pfx / "AppData/Local/Polaris/Saved/SaveGames")
-    except (ImportError, OSError, ValueError):
+        bases.extend(pfx / "AppData/Local" for pfx in proton_user(APPID))
+    except (OSError, ValueError):
         pass
+    for base in bases:
+        for folder in ("TEKKEN 8", "Polaris"):
+            paths.append(base / folder / "Saved/SaveGames")
     return list(dict.fromkeys(paths))
 
 
+def save_family(path):
+    name = Path(path).name.casefold().removesuffix(".bak")
+    for family in ("global", "avatar_customize_save_data", "customize_save_data_",
+                   "ghost_", "replay_game_", "replay_sys", "storage"):
+        if re.fullmatch(family + r"[a-z0-9_]+\.sav", name):
+            return family.rstrip("_")
+    return "other"
+
+
+def _single_file(info):
+    return stat.S_ISREG(info.st_mode) and getattr(info, "st_nlink", 1) <= 1
+
+
 def candidate_files(directory: Path) -> list[Path]:
+    """Scan files and one level of numeric account directories under one budget."""
     directory = checked_path(directory)
     if not directory.is_dir():
         return []
     count = 0
     candidates = []
-    with os.scandir(directory) as entries:
-        for entry in entries:
-            count += 1
-            if count > MAX_FILES:
-                raise ValueError("directory entry bound")
-            if Path(entry.name).suffix.casefold() not in (".sav", ".bak"):
-                continue
-            p = checked_path(entry.path)
-            info = p.stat()
-            if stat.S_ISREG(info.st_mode) and 0 < info.st_size <= MAX_BYTES:
-                candidates.append(p)
+    pending = [directory]
+    while pending:
+        folder = pending.pop()
+        with os.scandir(checked_path(folder)) as entries:
+            for entry in entries:
+                count += 1
+                if count > MAX_FILES:
+                    raise ValueError("directory entry bound")
+                account = folder == directory and re.fullmatch(r"[0-9]{1,20}", entry.name)
+                if not account and Path(entry.name).suffix.casefold() not in (".sav", ".bak"):
+                    continue
+                try:
+                    p = checked_path(entry.path)
+                    info = p.lstat()
+                except (ValueError, OSError):
+                    continue
+                if account and stat.S_ISDIR(info.st_mode):
+                    pending.append(p)
+                elif not account and _single_file(info) and 0 < info.st_size <= MAX_BYTES:
+                    candidates.append(p)
     return candidates
 
 
 def snapshot_bytes(path) -> bytes:
-    """Copy a regular bounded source before inspecting any payload bytes."""
+    """Take one bounded, in-memory copy."""
     source = checked_path(path)
-    info = source.stat()
-    if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
-        raise ValueError("nonregular or oversized save")
-    with tempfile.TemporaryDirectory(prefix="continue-tekken8-") as temporary:
-        snapshot = Path(temporary) / "snapshot.bin"
-        with source.open("rb") as src, snapshot.open("xb") as dest:
-            opened = os.fstat(src.fileno())
-            if (not stat.S_ISREG(opened.st_mode)
-                    or (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns)
-                    != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)):
-                raise ValueError("source changed before copy")
-            copied = 0
-            while copied < info.st_size:
-                block = src.read(min(1024 * 1024, info.st_size - copied))
-                if not block:
-                    raise ValueError("save truncated during copy")
-                copied += len(block)
-                dest.write(block)
-            after = os.fstat(src.fileno())
-            if (copied != info.st_size or after.st_size != info.st_size
-                    or after.st_mtime_ns != info.st_mtime_ns):
-                raise ValueError("save changed during copy")
-        with snapshot.open("rb") as snap:
-            return snap.read(info.st_size)
+    info = source.lstat()
+    if not _single_file(info) or info.st_size > MAX_BYTES:
+        raise ValueError("nonregular, linked or oversized save")
+
+    def unchanged(current):
+        return (_single_file(current) and
+                (current.st_dev, current.st_ino, current.st_size, current.st_mtime_ns)
+                == (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns))
+
+    with source.open("rb") as stream:
+        if not unchanged(os.fstat(stream.fileno())):
+            raise ValueError("source changed before copy")
+        data = stream.read(info.st_size)
+        if len(data) != info.st_size or not unchanged(os.fstat(stream.fileno())):
+            raise ValueError("save changed during copy")
+    return data
+
+
+def _hint(data, entropy):
+    for prefix, label in ((GVAS_MAGIC, "GVAS"), (b"\x1f\x8b", "gzip"),
+                          (b"\x28\xb5\x2f\xfd", "zstd"), (b"\x04\x22\x4d\x18", "lz4")):
+        if data.startswith(prefix):
+            return label
+    if (len(data) >= 2 and data[0] & 15 == 8 and data[0] <= 120
+            and int.from_bytes(data[:2], "big") % 31 == 0):
+        return "zlib"
+    if len(data) >= 4096 and len(data) % 16 == 0 and entropy > 7.8:
+        return "opaque_aligned"
+    return "unknown"
 
 
 def inspect_bytes(data: bytes) -> dict:
@@ -139,7 +157,9 @@ def inspect_bytes(data: bytes) -> dict:
         "sample_byte_count": size,
         "sample_entropy": round(entropy, 6),
         "serialization_verified": False,
-        "container_hint": "GVAS" if data[:4] == GVAS_MAGIC else "unknown",
+        "container_hint": _hint(data, entropy),
+        "aligned_16": bool(data) and len(data) % 16 == 0,
+        "encryption_verified": False,
     }
 
 
@@ -166,8 +186,9 @@ def read(path_or_dir=None) -> dict:
             else:
                 paths = []
         if paths:
-            newest = max(paths, key=lambda p: p.stat().st_mtime_ns)
+            newest = max(paths, key=lambda p: (save_family(p) == "global", p.stat().st_mtime_ns))
             card["diagnostics"] = inspect_bytes(snapshot_bytes(newest))
+            card["diagnostics"]["family"] = save_family(newest)
     except (OSError, ValueError, TypeError):
         pass
     return card
