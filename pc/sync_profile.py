@@ -12,21 +12,28 @@ import profile_sync
 
 
 def _default_data_dir() -> Path:
-    if sys.platform == "win32":
-        local_app = os.environ.get("LOCALAPPDATA")
-        if local_app:
-            base = Path(local_app) / "Continue"
-            if (base / "data").is_dir():
-                return base / "data"
-            return base
     home = Path.home()
+    if sys.platform == "win32":
+        local_app = os.environ.get("LOCALAPPDATA", "")
+        base = (Path(local_app) if os.path.isabs(local_app) else home / "AppData/Local") / "Continue"
+        # On first import data/ may not exist yet. Use the old flat layout
+        # only when an actual legacy profile is present.
+        if not (base / "data").exists() and any((base / name).is_file() for name in
+                ("resume_notes.json", "card_layout.json", ".profile-transaction.json")):
+            return base
+        return base / "data"
     if sys.platform.startswith('linux'):
         # Match gamehub_bp.default_root and install_linux.sh, including the XDG
         # requirement that an override be absolute. An installed PC profile wins
         # over legacy/Deck locations, even when it currently contains no notes.
         data_home = os.environ.get('XDG_DATA_HOME', '')
         anchor = Path(data_home) if os.path.isabs(data_home) else home / '.local/share'
-        runtime_data = anchor / 'continue-bp' / 'data'
+        if any(ord(c) < 32 for c in str(anchor)):
+            raise ValueError("Invalid data home")
+        # Match install_linux.sh: only the configured anchor is trusted.
+        # Check links below it before considering fallback profiles.
+        runtime_data = anchor.resolve() / 'continue-bp' / 'data'
+        _check_components(runtime_data)
         if runtime_data.parent.is_dir():
             return runtime_data
     for candidate in (
@@ -37,6 +44,14 @@ def _default_data_dir() -> Path:
         if candidate.is_dir():
             return candidate
     return runtime_data if sys.platform.startswith('linux') else Path.cwd()
+
+
+def _check_components(path: Path) -> None:
+    # Check before abspath can erase a linked component followed by "..".
+    path = Path.cwd() / path
+    for part in (*reversed(path.parents), path):
+        if profile_sync._is_link_or_junction(part):
+            raise ValueError("Unsafe symlink or reparse point in path")
 
 
 def main(argv=None) -> int:
@@ -69,36 +84,50 @@ def main(argv=None) -> int:
     p_ldisc.add_argument("--timeout", type=float, default=1.5, help="Scan duration in seconds (default: 1.5)")
 
     args = parser.parse_args(argv)
-    data_dir = getattr(args, 'data_dir', None) or _default_data_dir()
-
     try:
+        if args.command != "lan-discover":
+            data_dir = args.data_dir or _default_data_dir()
+            _check_components(data_dir)
         if args.command == "export":
+            _check_components(args.out)
+            if (Path(os.path.abspath(args.out)).parent == Path(os.path.abspath(data_dir)) and
+                    args.out.name.casefold() in {"resume_notes.json", "card_layout.json", ".profile-transaction.json"}):
+                raise ValueError("Choose an output file separate from the live profile")
             result = profile_sync.export_profile_file(data_dir, args.out, overwrite=args.overwrite)
         elif args.command == "import":
+            _check_components(args.profile)
             result = profile_sync.import_profile_file(data_dir, args.profile, mode=args.mode, dry_run=args.dry_run)
         elif args.command == "lan-discover":
             result = {"ok": True, "peers": lan_sync.discover_lan_peers(timeout=args.timeout)}
         elif args.command == "lan-share":
             import time as _time
-            sess = lan_sync.LanShareSession(data_dir, ttl_seconds=args.ttl)
+            sess = lan_sync.LanShareSession(data_dir, ttl_seconds=max(15, min(args.ttl, 600)))
             try:
                 print(json.dumps(sess.status(), indent=2, ensure_ascii=False), flush=True)
                 while sess.status()["active"]:
                     _time.sleep(0.5)
-                result = sess.status()
             except KeyboardInterrupt:
-                result = sess.status()
+                pass
             finally:
                 sess.close()
+            # Never print an active session or repeat the PIN on Ctrl+C.
+            result = sess.status()
         else:
+            pin = lan_sync.normalize_pin(args.pin)
+            if not pin.isascii():
+                raise ValueError("invalid_pin")
             result = lan_sync.receive_profile_from_lan(
-                data_dir, args.address, args.pin, mode=args.mode, dry_run=args.dry_run
+                data_dir, args.address, pin, mode=args.mode, dry_run=args.dry_run
             )
             if not result.get("ok"):
                 print(json.dumps(result, indent=2, ensure_ascii=False), file=sys.stderr)
                 return 1
-    except (OSError, ValueError) as error:
-        if isinstance(error, ValueError):
+    except (OSError, ValueError, RuntimeError) as error:
+        if isinstance(error, RecursionError):
+            message = "Profile JSON is too deeply nested"
+        elif isinstance(error, RuntimeError):
+            message = "Cannot initialize profile sync"
+        elif isinstance(error, ValueError):
             message = str(error)
         elif isinstance(error, FileExistsError):
             message = "Output file already exists; pass --overwrite or choose another --out path"
@@ -109,7 +138,7 @@ def main(argv=None) -> int:
         print(json.dumps({"ok": False, "error": message}), file=sys.stderr)
         return 1
 
-    print(json.dumps(result, indent=2, ensure_ascii=False))
+    print(json.dumps(result, indent=2))
     return 0
 
 

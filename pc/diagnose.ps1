@@ -195,13 +195,22 @@ function Invoke-ContinueLoopbackGet([string]$Url, [int]$TimeoutMs = 2000) {
         $req = [Net.HttpWebRequest]::Create($Url)
         $req.Method = 'GET'
         $req.Proxy = $null
+        $req.AllowAutoRedirect = $false
         $req.Timeout = $TimeoutMs
         $req.ReadWriteTimeout = $TimeoutMs
         $resp = $req.GetResponse()
         try {
             $reader = New-Object IO.StreamReader($resp.GetResponseStream(), [Text.Encoding]::UTF8)
             try {
-                return [pscustomobject]@{ Ok = $true; StatusCode = [int]$resp.StatusCode; Body = $reader.ReadToEnd() }
+                if ([int]$resp.StatusCode -ne 200) { throw 'Unexpected loopback status.' }
+                $buffer = [char[]]::new(8192)
+                $body = [Text.StringBuilder]::new()
+                $elapsed = [Diagnostics.Stopwatch]::StartNew()
+                while (($count = $reader.Read($buffer, 0, $buffer.Length)) -gt 0) {
+                    if ($body.Length + $count -gt 2MB -or $elapsed.ElapsedMilliseconds -gt $TimeoutMs) { throw 'Loopback response limit exceeded.' }
+                    [void]$body.Append($buffer, 0, $count)
+                }
+                return [pscustomobject]@{ Ok = $true; StatusCode = [int]$resp.StatusCode; Body = $body.ToString() }
             } finally { $reader.Dispose() }
         } finally { $resp.Close() }
     } catch {
@@ -285,13 +294,11 @@ function Invoke-ContinuePythonVersionProbe([string]$PythonExe, [string]$ExtraPre
         if (-not $proc.WaitForExit(5000)) {
             # Only the probe we started belongs to this diagnostic. Reap it
             # before disposing redirected streams and the process handle.
-            try {
-                if (-not $proc.HasExited) { $proc.Kill() }
-            } finally {
-                $proc.WaitForExit()
-            }
+            if (-not $proc.HasExited) { $proc.Kill() }
+            if ($proc.WaitForExit(2000)) { $proc.WaitForExit() }
             return $null
         }
+        if (-not [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($outTask,$errTask), 2000)) { return $null }
         $ver = $outTask.Result.Trim()
         if ($proc.ExitCode -eq 0 -and $ver -match '^3\.\d+\.\d+$') {
             return $ver

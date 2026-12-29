@@ -19,15 +19,18 @@ function Write-ContinueJson([string]$Path, $Value) {
     $encoded = ($Value | ConvertTo-Json -Depth 12) + "`n"
     $bytes = (New-Object Text.UTF8Encoding $false).GetBytes($encoded)
     $stream = [IO.File]::Open($temp,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
-    try { $stream.Write($bytes,0,$bytes.Length); $stream.Flush($true) } finally { $stream.Dispose() }
     try {
+        try { $stream.Write($bytes,0,$bytes.Length); $stream.Flush($true) } finally { $stream.Dispose() }
         # Windows PowerShell 5 marshals a bare $null string argument as an empty
         # path. A real temporary backup keeps File.Replace atomic on that host.
-        if ([IO.File]::Exists($Path)) { [IO.File]::Replace($temp, $Path, $backup) }
+        if ([IO.File]::Exists($Path)) {
+            [IO.File]::Replace($temp, $Path, $backup)
+            # On a failed Replace, the backup may be the only remaining copy.
+            if ([IO.File]::Exists($backup)) { [IO.File]::Delete($backup) }
+        }
         else { [IO.File]::Move($temp, $Path) }
     } finally {
         if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) }
-        if ([IO.File]::Exists($backup)) { [IO.File]::Delete($backup) }
     }
 }
 
@@ -119,7 +122,7 @@ function Remove-ContinueOwnedDebugFlag($Manifest) {
 }
 
 function Remove-ContinueInstallFlagStage($Journal) {
-    if (-not $Journal.flag_stage) { return }
+    if (-not $Journal.flag_stage -or -not (Test-ContinueRecordedSteam $Journal.next)) { return }
     $candidate = Join-Path $Journal.next.steam $Journal.flag_stage
     [void](Assert-ContinueSafePath $candidate $Journal.next.steam)
     if (Test-Path -LiteralPath $candidate -PathType Leaf) {
@@ -155,7 +158,9 @@ function Restore-ContinueInstallTransaction([switch]$FromBootstrap, [switch]$Pas
     $stage = Join-Path $ctx.Root $journal.stage
     $backup = Join-Path $ctx.Root $journal.backup
     foreach ($item in @($stage,$backup,$ctx.App)) { [void](Assert-ContinueSafePath $item $ctx.Root) }
-    if ($journal.flag_stage) { [void](Assert-ContinueSafePath (Join-Path $journal.next.steam $journal.flag_stage) $journal.next.steam) }
+    if ($journal.flag_stage -and (Test-ContinueRecordedSteam $journal.next)) {
+        [void](Assert-ContinueSafePath (Join-Path $journal.next.steam $journal.flag_stage) $journal.next.steam)
+    }
     if ((Test-Path -LiteralPath $backup) -and -not $journal.old) { throw 'Install backup has no previous owner; recovery files preserved.' }
     if ($journal.state -eq 'committed') {
         if (-not (Test-Path -LiteralPath (Join-Path $ctx.App 'pc\gamehub_bp.py') -PathType Leaf)) { throw 'Committed app is missing; recovery files preserved.' }
@@ -164,8 +169,12 @@ function Restore-ContinueInstallTransaction([switch]$FromBootstrap, [switch]$Pas
         # A prepared transaction never started its replacement service. When
         # invoked by the stable task, stopping that task would kill the very
         # recovery process holding this lock before it can restore the app.
+        if ($journal.next -and $journal.state -eq 'started') {
+            # The trial starts directly, even if registration has since disappeared.
+            Stop-ContinueService $journal.next -DirectOnly:$FromBootstrap
+        }
         if ($journal.next -and (Test-ContinueOwnedTask $task $journal.next)) {
-            if ($journal.state -eq 'started' -or -not $FromBootstrap) { Stop-ContinueService $journal.next -DirectOnly:$FromBootstrap }
+            if ($journal.state -ne 'started' -and -not $FromBootstrap) { Stop-ContinueService $journal.next }
             if (-not $FromBootstrap) { Stop-ContinueTask $journal.next }
         } elseif ($journal.old -and -not $FromBootstrap) {
             Stop-ContinueService $journal.old; Stop-ContinueTask $journal.old
@@ -252,7 +261,10 @@ function Get-ContinueSteamPath {
         try { $path = (Get-ItemProperty -LiteralPath 'HKCU:\Software\Valve\Steam' -Name SteamPath).SteamPath }
         catch { throw 'Steam was not found. Install and open Steam in this Windows account first.' }
     }
-    if (-not $path -or -not (Test-Path -LiteralPath (Join-Path $path 'steam.exe') -PathType Leaf)) {
+    # SteamPath is an installation root, never a cwd-relative path or a game
+    # library inferred from libraryfolders.vdf (which can be missing or stale).
+    if ($path -isnot [string] -or (-not $script:ContinueContext.Fixture -and $path -notmatch '^[A-Za-z]:[\\/]') -or
+        -not (Test-Path -LiteralPath (Join-Path $path 'steam.exe') -PathType Leaf)) {
         throw 'Steam was not found. Install and open Steam in this Windows account first.'
     }
     $absolute = [IO.Path]::GetFullPath($path).TrimEnd('\', '/')
@@ -338,8 +350,13 @@ function Invoke-ContinueCaptured([string]$Executable, [string]$Arguments, [int]$
         $output = $process.StandardOutput.ReadToEndAsync()
         $errorOutput = $process.StandardError.ReadToEndAsync()
         if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
-            $process.Kill()
+            if (-not $process.HasExited) { $process.Kill() }
+            if (-not $process.WaitForExit(2000)) { throw "Command did not exit after timeout: $Executable" }
             throw "Command timed out: $Executable"
+        }
+        # A launcher can exit while its descendants still hold the write ends.
+        if (-not [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($output,$errorOutput), 2000)) {
+            throw "Command output timed out: $Executable"
         }
         return [pscustomobject]@{ Code = $process.ExitCode; Out = $output.Result; Error = $errorOutput.Result }
     } finally { $process.Dispose() }
@@ -410,7 +427,9 @@ function Expand-ContinueRuntime([string]$Archive, [string]$Destination) {
         if ($zip.Entries.Count -gt 250) { throw 'Python archive has too many entries.' }
         foreach ($entry in $zip.Entries) {
             $total += $entry.Length
-            if ($total -gt 100MB -or $entry.FullName -match '(^[\\/]|^[A-Za-z]:|(^|[\\/])\.\.([\\/]|$))') { throw 'Unsafe Python archive entry.' }
+            if ($total -gt 100MB -or $entry.FullName -match '(^[\\/]|[:<>"|?*\x00-\x1f]|[. ]([\\/]|$)|[\\/]{2}|(^|[\\/])(CON(IN\$|OUT\$)?|PRN|AUX|NUL|COM[0-9\u00b9\u00b2\u00b3]|LPT[0-9\u00b9\u00b2\u00b3]) *(?:[.\\/]|$))') {
+                throw 'Unsafe Python archive entry.'
+            }
             $target = Join-Path $Destination $entry.FullName
             [void](Assert-ContinueSafePath $target $Destination)
             if ($entry.Name) {
@@ -583,6 +602,19 @@ function Stop-ContinueService($Manifest, [switch]$DirectOnly) {
         while (@(Get-ContinueService $Manifest -DirectOnly:$DirectOnly).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
     }
     if (@(Get-ContinueService $Manifest -DirectOnly:$DirectOnly).Count -gt 0) { throw 'Continue is still running. Installation was left unchanged.' }
+}
+
+function Stop-ContinueInstallTrial($Next, $Old) {
+    # Never remove a live trial's files after a failed stop. Preserve the
+    # transaction so bootstrap or a later setup can retry from the backup.
+    Stop-ContinueService $Next
+    $task = Get-ContinueTask
+    if (Test-ContinueOwnedTask $task $Next) {
+        Stop-ContinueTask $Next
+        Unregister-ContinueTask $Next
+    } elseif ($task -and -not (Test-ContinueOwnedTask $task $Old)) {
+        throw 'Installation rollback found an unrelated task. Recovery files were preserved.'
+    }
 }
 
 function Stop-ContinueTask($Manifest) {
@@ -850,7 +882,16 @@ function Invoke-ContinueLoopbackJson([string]$Uri) {
     $response = $request.GetResponse()
     try {
         $reader = New-Object IO.StreamReader($response.GetResponseStream())
-        try { return ($reader.ReadToEnd() | ConvertFrom-Json) } finally { $reader.Dispose() }
+        try {
+            $buffer = [char[]]::new(8192)
+            $body = [Text.StringBuilder]::new()
+            $elapsed = [Diagnostics.Stopwatch]::StartNew()
+            while (($count = $reader.Read($buffer, 0, $buffer.Length)) -gt 0) {
+                if ($body.Length + $count -gt 2MB -or $elapsed.ElapsedMilliseconds -gt 2000) { throw 'Loopback response limit exceeded.' }
+                [void]$body.Append($buffer, 0, $count)
+            }
+            return ($body.ToString() | ConvertFrom-Json)
+        } finally { $reader.Dispose() }
     } finally { $response.Dispose() }
 }
 

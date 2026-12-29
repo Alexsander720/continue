@@ -32,6 +32,8 @@ $strings = @{
         Other = 'Other listener'
         Unknown = 'Unavailable'
         Checking = 'Checking status…'
+        MissingSteam = 'Open Steam in this Windows account, then check status again.'
+        MovedSteam = 'The Steam folder has changed. Check the installation before running setup again.'
         NeedInstall = 'Continue? is not installed. Choose Install / Update to get started.'
         StartSteam = 'Start Steam and open a game page.'
         MediaBusy = 'Another program is using port 8793. Close it and run setup again.'
@@ -77,6 +79,8 @@ $strings = @{
         Other = 'Інший процес'
         Unknown = 'Немає даних'
         Checking = 'Перевіряємо стан…'
+        MissingSteam = 'Відкрий Steam у цьому обліковому записі Windows і перевір стан ще раз.'
+        MovedSteam = 'Папка Steam змінилася. Перевір встановлення перед повторним запуском інсталятора.'
         NeedInstall = 'Continue? не встановлено. Натисни «Встановити / Оновити».'
         StartSteam = 'Запусти Steam і відкрий сторінку гри.'
         MediaBusy = 'Порт 8793 зайнятий іншою програмою. Закрий її й повтори встановлення.'
@@ -122,6 +126,8 @@ $strings = @{
         Other = 'Другой процесс'
         Unknown = 'Нет данных'
         Checking = 'Проверяем статус…'
+        MissingSteam = 'Открой Steam в этой учётной записи Windows и проверь статус ещё раз.'
+        MovedSteam = 'Папка Steam изменилась. Проверь установку перед повторным запуском установщика.'
         NeedInstall = 'Continue? не установлено. Нажми «Установить / Обновить».'
         StartSteam = 'Запусти Steam и открой страницу игры.'
         MediaBusy = 'Порт 8793 занят другой программой. Закрой её и повтори установку.'
@@ -159,7 +165,7 @@ if (-not $strings.ContainsKey($Lang)) { $Lang = 'en' }
 
 function Get-Guide {
     $suffix = if ($Lang -eq 'en') { '' } else { ".$Lang" }
-    $root = Split-Path -Parent $PSScriptRoot
+    $root = [IO.Path]::GetDirectoryName($PSScriptRoot)
     foreach ($page in @("install-pc$suffix", "pc-first-start$suffix", 'install-pc', 'pc-first-start')) {
         $path = Join-Path $root "docs\$page.md"
         if ([IO.File]::Exists($path)) { return $path }
@@ -181,7 +187,10 @@ function New-SetupControl($name, $kind, $size, $background, $foreground, $bold =
             $box = [TextBox]::new()
             $box.Multiline = $true
             $box.ReadOnly = $true
-            $box.ScrollBars = 'Vertical'
+            # Reflowing a long unbroken child line on every append can take
+            # seconds per tick in the native Windows edit control.
+            $box.WordWrap = $false
+            $box.ScrollBars = 'Both'
             $box.BorderStyle = 'None'
             $box.MaxLength = 0
             $box
@@ -261,6 +270,8 @@ function Get-StatusHintKey {
         if ($resultKey -eq 'Failed' -and -not $job) { return 'Unknown' }
         return 'Checking'
     }
+    if ($snapshot.steam_location -eq 'missing') { return 'MissingSteam' }
+    if ($snapshot.steam_location -eq 'moved') { return 'MovedSteam' }
     if (-not $snapshot.installed) { return 'NeedInstall' }
     if (-not $snapshot.steam_running) { return 'StartSteam' }
     if ($snapshot.media -eq 'other' -and $snapshot.mode -eq 'full') { return 'MediaBusy' }
@@ -290,9 +301,9 @@ function Update-Text {
         $ui[$code].ForeColor = if ($code -eq $Lang) { $base } else { $ink }
     }
     if ($feedback.Enabled) { $ui.Copy.Text = $t.Copied }
-    $ui.Copy.Enabled = ($job.Name -ne 'Diagnose')
+    $ui.Copy.Enabled = ($job.Name -ne 'Diagnose' -and $diagnosticReport -ne '')
     $ui.Hint.Text = $t[(Get-StatusHintKey)]
-    foreach ($key in $actions.Keys) { $ui[$key].Enabled = ($null -eq $job) }
+    foreach ($key in $actions.Keys) { $ui[$key].Enabled = (-not $job -or ($job.Initial -and -not $job.Pending)) }
     $ui.Indicator.Text = if ($job) { $t.Working } elseif ($resultKey) { $t[$resultKey] } else { '' }
     $ui.Indicator.ForeColor = if ($job -or $resultKey -eq 'Done') { $accent } else { $amber }
     if (-not $snapshot) {
@@ -311,19 +322,39 @@ function Update-Text {
     }
 }
 
-function Write-Log([string]$line) {
-    $ui.Output.AppendText($line + [Environment]::NewLine)
-    $ui.Output.SelectionStart = $ui.Output.TextLength
-    $ui.Output.ScrollToCaret()
+function Write-Log([string]$line, [switch]$Raw) {
+    if (-not $Raw) { $line += [Environment]::NewLine }
+    $box = $ui.Output
+    # Trim in blocks so continuous output doesn't copy the full text every tick.
+    if ($box.TextLength + $line.Length -gt 32768) {
+        $text = if ($line.Length -ge 24576) { $line } else { $box.Text + $line }
+        $box.Text = $text.Substring($text.Length - 24576)
+    } else { $box.AppendText($line) }
+    $box.SelectionStart = $box.TextLength
+    $box.ScrollToCaret()
 }
 
-function Start-Action([string]$name, [switch]$Refresh) {
-    if ($job -or $SelfTest) { return }
+function New-SetupStream($reader, [bool]$isError) {
+    $buffer = [char[]]::new(4096)
+    return @{ Reader = $reader; Buffer = $buffer; Error = $isError
+        Task = $reader.ReadAsync($buffer, 0, $buffer.Length) }
+}
+
+function Start-Action([string]$name, [switch]$Refresh, [switch]$Initial) {
+    if ($SelfTest) { return }
+    if ($job) {
+        if ($job.Initial -and -not $Refresh -and -not $job.Pending) {
+            $job.Pending = $name
+            Update-Text
+        }
+        return
+    }
     $action = $actions[$name]
     if (-not $Refresh) {
         $feedback.Stop()
         $script:resultKey = ''
-        $script:diagnosticReport = $null
+        # An empty string disables Copy until a complete report is available.
+        $script:diagnosticReport = if ($name -eq 'Diagnose') { '' } else { $null }
         $ui.Output.Clear()
         if ($name -ne 'Diagnose') { Write-Log ("--- " + $strings[$Lang][$name] + " ---") }
     }
@@ -349,11 +380,13 @@ function Start-Action([string]$name, [switch]$Refresh) {
         $script:job = @{
             Name = $name
             Refresh = [bool]$Refresh
+            Initial = [bool]$Initial
+            Clock = [Diagnostics.Stopwatch]::StartNew()
             Process = $process
             Stdout = [Text.StringBuilder]::new()
             Streams = @(
-                @{ Reader = $process.StandardOutput; Task = $process.StandardOutput.ReadLineAsync(); Error = $false }
-                @{ Reader = $process.StandardError; Task = $process.StandardError.ReadLineAsync(); Error = $true }
+                New-SetupStream $process.StandardOutput $false
+                New-SetupStream $process.StandardError $true
             )
         }
         $timer.Start()
@@ -362,7 +395,7 @@ function Start-Action([string]$name, [switch]$Refresh) {
         $script:job = $null
         try { $timer.Stop() } catch { Write-Log $_.Exception.Message }
         try {
-            if ($started -and -not $process.HasExited) { $process.Kill() }
+            if ($started -and -not $process.HasExited) { $process.Kill(); [void]$process.WaitForExit(2000) }
         } catch { Write-Log $_.Exception.Message }
         finally { $process.Dispose() }
         Write-Log $message
@@ -375,7 +408,7 @@ function Start-Action([string]$name, [switch]$Refresh) {
 function Complete-Action {
     $timer.Stop()
     $name = $job.Name
-    $code = $job.Process.ExitCode
+    $code = if ($job.Incomplete) { 1 } else { $job.Process.ExitCode }
     $job.Process.Dispose()
     if ($name -eq 'Status') { $script:snapshot = $null }
     if ($name -eq 'Diagnose' -and $code -in 0,2) {
@@ -392,7 +425,7 @@ function Complete-Action {
                 }
                 $script:snapshot = $data
                 if (-not $job.Refresh) {
-                    Write-Log ($data | Select-Object version, service_running, task_owned, injection, steam_running, debug_flag, cdp, cdp_port, media, media_port, mode | ConvertTo-Json)
+                    Write-Log ($data | Select-Object version, service_running, task_owned, injection, steam_running, steam_location, debug_flag, cdp, cdp_port, media, media_port, mode | ConvertTo-Json)
                 }
             }
             if (-not $job.Refresh) { $script:resultKey = 'Done' }
@@ -406,8 +439,10 @@ function Complete-Action {
         Write-Log $_.Exception.Message
         $script:resultKey = 'Failed'
     }
+    $pending = $job.Pending
     $script:job = $null
-    if ($name -ne 'Status') { Start-Action Status -Refresh }
+    if ($pending) { Start-Action $pending }
+    elseif ($name -ne 'Status') { Start-Action Status -Refresh }
     else { Update-Text }
 }
 
@@ -415,19 +450,29 @@ function Complete-Action {
 # language changes responsive without running PowerShell callbacks on pool threads.
 function Read-Action {
     if (-not $job) { return }
+    $batch = [Text.StringBuilder]::new()
     foreach ($stream in $job.Streams) {
-        for ($i = 0; $i -lt 64 -and $stream.Task -and $stream.Task.IsCompleted; $i++) {
-            try { $line = $stream.Task.GetAwaiter().GetResult() }
-            catch { Write-Log $_.Exception.Message; $line = $null }
-            if ($null -eq $line) { $stream.Task = $null; break }
-            if (-not $stream.Error -and $job.Name -in 'Status','Diagnose') {
-                [void]$job.Stdout.AppendLine($line)
+        for ($i = 0; $i -lt 16 -and $stream.Task -and $stream.Task.IsCompleted; $i++) {
+            try { $count = $stream.Task.GetAwaiter().GetResult() }
+            catch { Write-Log $_.Exception.Message; $job.Incomplete = $true; $count = 0 }
+            if (-not $count) { $stream.Task = $null; break }
+            if (-not $stream.Error -and $job.Name -in 'Status','Diagnose' -and -not $job.Incomplete) {
+                if ($job.Stdout.Length + $count -gt 1MB) { $job.Incomplete = $true }
+                else { [void]$job.Stdout.Append($stream.Buffer, 0, $count) }
             }
-            if ($stream.Error -or $job.Name -ne 'Status') { Write-Log $line }
-            $stream.Task = $stream.Reader.ReadLineAsync()
+            if ($stream.Error -or $job.Name -ne 'Status') { [void]$batch.Append($stream.Buffer, 0, $count) }
+            $stream.Task = $stream.Reader.ReadAsync($stream.Buffer, 0, $stream.Buffer.Length)
         }
     }
-    if (-not $job.Process.HasExited) { return }
+    if ($batch.Length) { Write-Log ($batch.ToString()) -Raw }
+    if (-not $job.Process.HasExited) {
+        # Only the read-only probe can time out. Never interrupt a transaction.
+        if ($job.Name -eq 'Status' -and $job.Clock.Elapsed.TotalSeconds -ge 30) {
+            $job.Incomplete = $true
+            try { $job.Process.Kill() } catch { if (-not $job.Process.HasExited) { Write-Log $_.Exception.Message } }
+        }
+        return
+    }
     # A background helper may inherit a pipe handle. Drain queued lines but
     # don't wait for that helper to quit after the actual script has exited.
     foreach ($stream in $job.Streams) {
@@ -495,7 +540,11 @@ function Initialize-Window {
         try {
             $target = Get-Guide
             if ($target -like 'https://*') { [void][Diagnostics.Process]::Start($target) }
-            else { [void][Diagnostics.Process]::Start((Join-Path $env:SystemRoot 'System32\notepad.exe'), ('"' + $target + '"')) }
+            else {
+                $info = [Diagnostics.ProcessStartInfo]::new((Join-Path $env:SystemRoot 'System32\notepad.exe'), ('"' + $target + '"'))
+                $info.UseShellExecute = $false
+                [void][Diagnostics.Process]::Start($info)
+            }
         } catch { Write-Log $_.Exception.Message }
     })
     $ui.Copy.Add_Click({
@@ -559,6 +608,10 @@ function Test-Window {
         Update-Text
         $ui.Copy.Text = $strings[$code].Copied
         Test-Layout
+        foreach ($hint in 'MovedSteam','MissingSteam') {
+            $ui.Hint.Text = $strings[$code][$hint]
+            Test-Layout
+        }
         $script:snapshot.cdp = 'closed'
         $script:job = @{ Name = 'Status' }
         Update-Text
@@ -622,7 +675,7 @@ public static extern bool SetProcessDPIAware();
                 $previous = [Console]::OutputEncoding
                 try {
                     [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-                    $form.Add_Shown({ Start-Action Status -Refresh })
+                    $form.Add_Shown({ Start-Action Status -Refresh -Initial })
                     [Application]::Run($form)
                 } finally { [Console]::OutputEncoding = $previous }
             }

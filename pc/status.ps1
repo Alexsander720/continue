@@ -7,16 +7,24 @@ param(
     [string]$FixturePython
 )
 . (Join-Path $PSScriptRoot 'windows_common.ps1')
+if ($Json) { $WarningPreference = 'SilentlyContinue'; $InformationPreference = 'SilentlyContinue' }
 try {
     $context = Initialize-ContinueContext $FixtureProfile $FixtureSteam $FixturePython
+    [void](Assert-ContinueSafePath $context.Manifest $context.Root)
     $manifest = Read-ContinueJson $context.Manifest
-    if ($manifest) { Assert-ContinueManifest $manifest; $steam = $manifest.steam } else { $steam = Get-ContinueSteamPath }
+    Assert-ContinueManifest $manifest -ProfileOnly
+    # Status remains useful if Steam was moved or removed. Never probe a stale
+    # receipt's flag or relax the installer's ownership check.
+    $steam = try { Get-ContinueSteamPath } catch { $null }
+    $steamLocation = if (-not $steam) { 'missing' } elseif ($manifest -and $manifest.steam -ne $steam) { 'moved' } else { 'current' }
     $cdp = Get-ContinueCdpState
     $mode = if ($manifest -and $manifest.mode -eq 'owner-theme') { 'owner-theme' } else { 'full' }
     $controlPort = 8793
     if ($mode -eq 'owner-theme') {
-        $ready = Read-ContinueJson (Join-Path $context.Root 'service_ready.json')
-        $controlPort = if ($ready -and $ready.media_port -ge 1024 -and $ready.media_port -le 65535) { [int]$ready.media_port } else { 0 }
+        $readyPath = Join-Path $context.Root 'service_ready.json'
+        [void](Assert-ContinueSafePath $readyPath $context.Root)
+        $ready = try { Read-ContinueJson $readyPath } catch { $null }
+        $controlPort = if ($ready -and $ready.media_port -is [int] -and $ready.media_port -ge 1024 -and $ready.media_port -le 65535) { $ready.media_port } else { 0 }
     }
     $media = if ($controlPort -gt 0) { Get-ContinueMediaState $controlPort } else { 'closed' }
     $processes = @(Get-ContinueService $manifest)
@@ -24,8 +32,8 @@ try {
     $health = if ($media -eq 'continue') { Get-ContinueHealth $controlPort } else { $null }
     $healthOwned = $health -and $health.service -eq 'ContinueBigPicture' -and $health.pid -in @($processes | ForEach-Object { $_.ProcessId }) -and $health.version -eq $manifest.version
     $injection = if ($healthOwned -and $health.injection) { $health.injection } else { 'unavailable' }
-    $steamRunning = Test-ContinueSteamRunning $steam
-    $flag = Test-Path -LiteralPath (Join-Path $steam '.cef-enable-remote-debugging') -PathType Leaf
+    $steamRunning = $steam -and (Test-ContinueSteamRunning $steam)
+    $flag = $steam -and (Test-Path -LiteralPath (Join-Path $steam '.cef-enable-remote-debugging') -PathType Leaf)
     $task = Get-ContinueTask
     $ownedTask = Test-ContinueOwnedTask $task $manifest
     $latest = $null; $lastLine = $null
@@ -34,7 +42,9 @@ try {
         $latest = Get-ChildItem -LiteralPath $context.Logs -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1
         if ($latest) { [void](Assert-ContinueSafePath $latest.FullName $context.Root); $lastLine = Get-Content -LiteralPath $latest.FullName -Tail 1 -Encoding UTF8 }
     }
-    $hint = if (-not $manifest) { 'Continue? is not installed. Unpack the PC ZIP and double-click setup.cmd.' }
+    $hint = if ($steamLocation -eq 'missing') { 'Steam was not found. Open it in this Windows account and check again.' }
+        elseif ($steamLocation -eq 'moved') { 'The Steam folder has changed. Check the recorded installation before repairing Continue?.' }
+        elseif (-not $manifest) { 'Continue? is not installed. Unpack the PC ZIP and double-click setup.cmd.' }
         elseif (-not $steamRunning) { 'Steam is not running. Start it and open the page of a game.' }
         elseif ($media -eq 'other' -and $mode -eq 'full') { 'Port 8793 is taken by another program. Close that program, then run setup.cmd.' }
         elseif ($cdp -eq 'other') { 'Port 8080 is taken by another program, or Steam answers in a way Continue? does not know. Close that program and restart Steam.' }
@@ -51,7 +61,7 @@ try {
         injection = $injection; health = $health; health_owned = [bool]$healthOwned
         installed = [bool]$manifest; version = $(if ($manifest) { $manifest.version } else { $null })
         app = $context.App; service_running = [bool]$running; task_owned = [bool]$ownedTask
-        steam_running = [bool]$steamRunning; debug_flag = [bool]$flag; cdp = $cdp
+        steam_running = [bool]$steamRunning; steam_location = $steamLocation; debug_flag = [bool]$flag; cdp = $cdp
         cdp_port = 8080; media_port = $(if ($mode -eq 'full') { 8793 } else { $null }); media = $media; mode = $mode; control_port = $controlPort; cache_bytes = (Get-ContinueCacheBytes)
         last_log = $(if ($latest) { $latest.FullName } else { $null }); last_log_line = $lastLine
         hint = $hint

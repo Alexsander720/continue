@@ -145,13 +145,11 @@ try {
         # Start the owned entry directly: bootstrap recovery requires our lifecycle
         # lock. Keep the journal and previous app durable until fresh health passes.
         Start-ContinueTask ([pscustomobject]$manifest) -InstallTrial
-        try { Wait-ContinueServiceReady ([pscustomobject]$manifest) $startedAt }
-        catch {
-            if ($old) { throw "$($_.Exception.Message) The previous version was restored." }
-            throw
-        }
-        $transaction.state = 'committed'
-        Write-ContinueJson $transactionPath $transaction
+        Wait-ContinueServiceReady ([pscustomobject]$manifest) $startedAt
+        $committed = [ordered]@{} + $transaction
+        $committed.state = 'committed'
+        Write-ContinueJson $transactionPath $committed
+        $transaction = $committed
         Remove-ContinuePath $transactionPath
         Remove-ContinueOrphanBackups
         if ($recovery -and -not $recovery.startup_movie) { Remove-ContinuePath $context.Recovery }
@@ -159,7 +157,7 @@ try {
         $failure = $_
         if ($transaction.state -eq 'committed') { throw $failure }
         if ($manifestWritten) {
-            try { Stop-ContinueService ([pscustomobject]$manifest); Stop-ContinueTask ([pscustomobject]$manifest); Unregister-ContinueTask ([pscustomobject]$manifest) } catch { }
+            Stop-ContinueInstallTrial ([pscustomobject]$manifest) $old
         }
         if ($swapped -and (Test-Path -LiteralPath $context.App)) { Remove-ContinuePath $context.App }
         if (Test-Path -LiteralPath $backup) { [void](Assert-ContinueSafePath $backup $context.Root); [void](Assert-ContinueSafePath $context.App $context.Root); Move-Item -LiteralPath $backup -Destination $context.App }
@@ -170,6 +168,7 @@ try {
         if ($flagCreatedNow) { Remove-ContinueOwnedDebugFlag ([pscustomobject]$manifest) }
         Remove-ContinueInstallFlagStage ([pscustomobject]$transaction)
         Remove-ContinuePath $transactionPath
+        if ($old -and $swapped) { throw "$($failure.Exception.Message) The previous version was restored." }
         throw $failure
     } finally { if (Test-Path -LiteralPath $stage) { Remove-ContinuePath $stage } }
     # Recovery/bootstrap can now acquire the lock, even if a prompt stays open.

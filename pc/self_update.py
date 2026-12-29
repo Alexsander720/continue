@@ -23,28 +23,44 @@ import time
 import urllib.parse
 import urllib.request
 import uuid
-import zipfile
 
-from public_update import (PublicUpdater, UpdateError, MAX_DOWNLOAD, _is_link,
+from public_update import (PublicUpdater, UpdateError, MAX_DOWNLOAD, _is_link, _ReleaseArchive,
                            _marker, _write_json, wait_for_pid)
 
 
 def verify_sha256_file(zip_path, sha256_path):
     """Return True or raise; accept a digest alone or sha256sum's named form."""
+    _verified_digest(zip_path, sha256_path)
+    return True
+
+
+def _verified_digest(zip_path, sha256_path, expected=None):
     zip_path, sha256_path = Path(zip_path), Path(sha256_path)
+    for path in (zip_path, sha256_path):
+        path = path.absolute()
+        if any(_is_link(part) for part in (path, *path.parents)) or not path.is_file():
+            raise ValueError('Unsafe or missing update asset')
+    if zip_path.stat().st_size > MAX_DOWNLOAD:
+        raise ValueError('Update archive exceeds size limit')
     if sha256_path.stat().st_size > 4096:
         raise ValueError('Checksum file exceeds size limit')
-    text = sha256_path.read_text(encoding='ascii')
+    with sha256_path.open('r', encoding='ascii') as stream:
+        text = stream.read(4097)
     match = re.fullmatch(r'([0-9a-fA-F]{64})(?:[ \t]+\*?([^\r\n]+))?\r?\n?', text)
     if not match or (match[2] is not None and match[2] != zip_path.name):
         raise ValueError('Missing or malformed SHA-256 checksum')
     digest = hashlib.sha256()
+    total = 0
     with zip_path.open('rb') as stream:
         for chunk in iter(lambda: stream.read(65536), b''):
+            total += len(chunk)
+            if total > MAX_DOWNLOAD:
+                raise ValueError('Update archive exceeds size limit')
             digest.update(chunk)
-    if not hmac.compare_digest(digest.hexdigest(), match[1].lower()):
+    if not hmac.compare_digest(digest.hexdigest(), match[1].lower()) or (
+            expected is not None and digest.hexdigest() != expected):
         raise ValueError('SHA-256 checksum mismatch')
-    return True
+    return digest.hexdigest()
 
 
 def _safe_tree(path):
@@ -109,7 +125,12 @@ def _artifact_owner(root):
     manifest = root / 'install.json'
     if _is_link(manifest):
         raise ValueError('Unsafe installation ownership')
-    return json.loads(manifest.read_text(encoding='utf-8-sig')).get('install_id') if manifest.exists() else None
+    if not manifest.exists():
+        return None
+    value = json.loads(manifest.read_text(encoding='utf-8-sig'))
+    if not isinstance(value, dict) or not isinstance(value.get('install_id'), str) or not value['install_id']:
+        raise ValueError('Invalid installation ownership')
+    return value['install_id']
 
 
 def _owned_artifact(path, kind):
@@ -120,7 +141,7 @@ def _owned_artifact(path, kind):
         if _is_link(receipt) or receipt.stat().st_size > 4096:
             return False
         value = json.loads(receipt.read_text(encoding='utf-8'))
-        return (value.get('schema') == 1 and value.get('root') == str(path.parent)
+        return (isinstance(value, dict) and value.get('schema') == 1 and value.get('root') == str(path.parent)
                 and value.get('install_id') == _artifact_owner(path.parent)
                 and value.get('kind') == kind and re.fullmatch(r'[a-f0-9]{32}', value.get('token', '')) is not None)
     except (OSError, ValueError, TypeError):
@@ -162,20 +183,16 @@ def _preserve_user_data(source, destination):
 def _inspect(zip_path, target):
     validator = PublicUpdater.__new__(PublicUpdater)
     validator.app = target
-    digest = hashlib.sha256()
-    with Path(zip_path).open('rb') as stream:
-        for block in iter(lambda: stream.read(65536), b''):
-            digest.update(block)
     try:
         # Includes Windows path aliases, symlinks, duplicates, size limits,
         # required files and public/newer RELEASE.json validation.
         name = re.fullmatch(r'continue-pc-(\d+\.\d+\.\d+)\.zip', Path(zip_path).name)
-        return validator._inspect(Path(zip_path), digest.hexdigest(), expected_version=name[1] if name else None)
+        return validator._inspect_archive(_ReleaseArchive(Path(zip_path)), name[1] if name else None)
     except UpdateError as error:
         raise ValueError(str(error)) from error
 
 
-def stage_update_zip(zip_path, sha256_path, target_dir, *, _journal=None):
+def stage_update_zip(zip_path, sha256_path, target_dir, *, _journal=None, _expected=None):
     """Verify, prepare a clean tree, preserve data, and swap; retain target.prev.
 
     No installation files change until extraction and data copies succeed.
@@ -183,7 +200,7 @@ def stage_update_zip(zip_path, sha256_path, target_dir, *, _journal=None):
     Direct calls clear their journal after the swap; the lifecycle helper keeps
     its journal until the new service passes the health check.
     """
-    verify_sha256_file(zip_path, sha256_path)
+    expected = _verified_digest(zip_path, sha256_path, _expected)
     target = _safe_tree(target_dir)
     if not target.is_dir() or target == target.parent:
         raise ValueError('Existing installation directory required')
@@ -194,7 +211,9 @@ def stage_update_zip(zip_path, sha256_path, target_dir, *, _journal=None):
     backup = _safe_tree(target.with_name(target.name + '.prev'))
     if backup.exists() and not _owned_artifact(backup, 'backup'):
         raise ValueError('Previous backup ownership is unknown; directory preserved')
-    version, files = _inspect(zip_path, target)
+    version, release = _inspect(zip_path, target)
+    if release.sha256 != expected:
+        raise ValueError('Update archive changed after verification')
     stage = _safe_tree(target.with_name(target.name + '.next-' + uuid.uuid4().hex))
     if stage.exists():
         raise ValueError('Selected update stage already exists; directory preserved')
@@ -202,17 +221,14 @@ def stage_update_zip(zip_path, sha256_path, target_dir, *, _journal=None):
                'current': _marker(target), 'next': version, 'nonce': uuid.uuid4().hex,
                'retain_backup': True}
     _write_json(_journal, journal)
-    moved = False
+    created = moved = swapped = False
     try:
         stage.mkdir()
-        with zipfile.ZipFile(zip_path) as archive:
-            for relative, archived in files:
-                path = stage.joinpath(*relative.split('/'))
-                path.parent.mkdir(parents=True, exist_ok=True)
-                with archive.open(archived) as source, path.open('xb') as output:
-                    shutil.copyfileobj(source, output, 65536)
+        created = True
+        release.extract(stage)
+        del release
         # Refuse a replaced/changed download before selecting any extracted code.
-        verify_sha256_file(zip_path, sha256_path)
+        _verified_digest(zip_path, sha256_path, expected)
         _preserve_user_data(target, stage)
         _remove_tree(backup)
         journal['state'] = 'prepared'
@@ -223,6 +239,7 @@ def stage_update_zip(zip_path, sha256_path, target_dir, *, _journal=None):
         journal['state'] = 'backed_up'
         _write_json(_journal, journal)
         os.replace(stage, target)
+        swapped = True
         journal['state'] = 'swapped'
         _write_json(_journal, journal)
         if own_journal:
@@ -231,10 +248,13 @@ def stage_update_zip(zip_path, sha256_path, target_dir, *, _journal=None):
     except BaseException:
         if moved:
             # The second rename either succeeded atomically or left no target.
-            if target.exists():
-                _remove_tree(target)
+            if swapped:
+                os.replace(target, stage)
+            elif target.exists():
+                raise ValueError('Unexpected application during rollback; backup preserved')
             os.replace(backup, target)
-        _remove_tree(stage)
+        if created:
+            _remove_tree(stage)
         _journal.unlink(missing_ok=True)
         raise
 
@@ -245,6 +265,8 @@ def rollback_update(target_dir):
     backup = _safe_tree(target.with_name(target.name + '.prev'))
     if not backup.is_dir():
         raise ValueError('Previous installation is unavailable')
+    if not _owned_artifact(backup, 'backup'):
+        raise ValueError('Previous backup ownership is unknown; directory preserved')
     _marker(backup)
     if target.is_dir():
         _preserve_user_data(target, backup)
@@ -363,17 +385,18 @@ class VerifiedUpdater(PublicUpdater):
     def __init__(self, root, *, fetch=None, clock=None):
         super().__init__(root, fetch=fetch or _fetch_release, clock=clock)
 
-    def apply_verified(self, archive, checksum, *, start=None, health=None, stop=None):
+    def apply_verified(self, archive, checksum, *, start=None, health=None, stop=None, expected_sha256=None):
         start, health, stop = start or self._start, health or self._health, stop or self._stop
         with self._lock():
             self._recover(stop, start, health)
+            self._safe(self.app)
             current = _marker(self.app)
-            verify_sha256_file(archive, checksum)
+            expected = _verified_digest(archive, checksum, expected_sha256)
             _inspect(archive, self.app)
             nonce = uuid.uuid4().hex
             try:
                 stop()
-                result = stage_update_zip(archive, checksum, self.app, _journal=self.journal)
+                result = stage_update_zip(archive, checksum, self.app, _journal=self.journal, _expected=expected)
                 start(self.app, nonce, result['version'])
                 if not health(nonce, result['version']):
                     raise UpdateError('Updated service did not become ready')
@@ -381,13 +404,19 @@ class VerifiedUpdater(PublicUpdater):
                 journal = json.loads(self.journal.read_text(encoding='utf-8'))
                 journal['state'] = 'confirmed'
                 _write_json(self.journal, journal)
-                self.journal.unlink()
+                try:
+                    self.journal.unlink()
+                except OSError:
+                    return {**result, 'restarted': True, 'error': None, 'cleanup_pending': True}
                 return {**result, 'restarted': True, 'error': None}
             except Exception:
                 if self.journal.exists():
                     restored = self._recover(stop, start, health)
-                    return {'ok': False, 'version': restored['version'], 'restarted': True,
-                            'error': 'Update failed; previous installation restored'}
+                    if restored.get('rolled_back'):
+                        return {'ok': False, 'version': restored['version'], 'restarted': True,
+                                'error': 'Update failed; previous installation restored'}
+                    # Staging recovery only cleans up. This helper already
+                    # stopped the service, so it must also restart it below.
                 stop()
                 if _marker(self.app) != current:
                     rollback_update(self.app)
@@ -398,24 +427,38 @@ class VerifiedUpdater(PublicUpdater):
                         'error': 'Update failed; previous installation restored'}
 
     def spawn_verified_helper(self, archive, checksum, *, wait_pid):
-        verify_sha256_file(archive, checksum)
+        self._safe(self.app)
+        expected = _verified_digest(archive, checksum)
         _inspect(archive, self.app)
         recovery = self.root / 'update-helper.py'
-        if _is_link(recovery) or self.journal.exists():
+        if _is_link(recovery) or _is_link(self.journal) or self.journal.exists():
             raise ValueError('Update recovery is pending or unsafe')
-        shutil.copyfile(Path(__file__).with_name('public_update.py'), recovery)
+        temporary = recovery.with_name(recovery.name + '.tmp-' + uuid.uuid4().hex)
+        output = temporary.open('xb')
+        try:
+            with output, Path(__file__).with_name('public_update.py').open('rb') as source:
+                shutil.copyfileobj(source, output)
+                output.flush()
+                os.fsync(output.fileno())
+            os.replace(temporary, recovery)
+        finally:
+            temporary.unlink(missing_ok=True)
         # Both trusted local modules live outside app/ while it is renamed.
         helper = Path(tempfile.mkdtemp(prefix='self-update-', dir=self.root))
-        _claim_artifact(helper, 'helper')
-        for name in ('self_update.py', 'public_update.py'):
-            shutil.copyfile(Path(__file__).with_name(name), helper / name)
-        options = {'cwd': str(self.root), 'stdin': subprocess.DEVNULL,
-                   'stdout': subprocess.DEVNULL, 'stderr': subprocess.DEVNULL}
-        if os.name == 'nt':
-            options['creationflags'] = subprocess.CREATE_NO_WINDOW
-        return subprocess.Popen([self._pythonw(), str(helper / 'self_update.py'),
-            '--root', str(self.root), '--archive', str(archive), '--checksum', str(checksum),
-            '--wait-pid', str(wait_pid)], **options)
+        try:
+            _claim_artifact(helper, 'helper')
+            for name in ('self_update.py', 'public_update.py'):
+                shutil.copyfile(Path(__file__).with_name(name), helper / name)
+            options = {'cwd': str(self.root), 'stdin': subprocess.DEVNULL,
+                       'stdout': subprocess.DEVNULL, 'stderr': subprocess.DEVNULL}
+            if os.name == 'nt':
+                options['creationflags'] = subprocess.CREATE_NO_WINDOW
+            return subprocess.Popen([self._pythonw(), str(helper / 'self_update.py'),
+                '--root', str(self.root), '--archive', str(archive), '--checksum', str(checksum),
+                '--sha256', expected, '--wait-pid', str(wait_pid)], **options)
+        except BaseException:
+            _remove_tree(helper)
+            raise
 
 
 def main(argv=None):
@@ -423,18 +466,21 @@ def main(argv=None):
     parser.add_argument('--root', required=True, type=Path)
     parser.add_argument('--archive', required=True, type=Path)
     parser.add_argument('--checksum', required=True, type=Path)
+    parser.add_argument('--sha256')
     parser.add_argument('--wait-pid', required=True, type=int)
     args = parser.parse_args(argv)
     updater = VerifiedUpdater(args.root)
     waited = False
     try:
+        # Older local launchers only pass a checksum file. Pin it before waiting.
+        expected = args.sha256 if args.sha256 is not None else _verified_digest(args.archive, args.checksum)
         wait_for_pid(args.wait_pid)
         waited = True
-        result = updater.apply_verified(args.archive, args.checksum)
+        result = updater.apply_verified(args.archive, args.checksum, expected_sha256=expected)
     except Exception:
         restarted = False
         # Prevalidation may fail after service exit (for example a removed ZIP).
-        if waited and updater._child is None:
+        if waited and updater._child is None and not updater.journal.exists():
             try:
                 version, nonce = _marker(updater.app), uuid.uuid4().hex
                 updater._start(updater.app, nonce, version)

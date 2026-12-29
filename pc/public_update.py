@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import hashlib
+import io
 import json
 import math
 import os
@@ -22,6 +23,7 @@ import urllib.parse
 import urllib.request
 import uuid
 import zipfile
+import zlib
 from pathlib import Path
 
 UPDATE_REPO = "Alexsander720/continue"
@@ -89,11 +91,13 @@ def fetch_https(url, limit):
 
 def _json(path):
     try:
+        if _is_link(path):
+            raise UpdateError("Unsafe local update metadata")
         if path.stat().st_size > 65536:
             raise UpdateError("Local update metadata exceeds size limit")
         value = json.loads(path.read_text(encoding="utf-8"))
         return value if isinstance(value, dict) else {}
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return {}
 
 
@@ -112,8 +116,9 @@ def _replace_with_retry(src, dst, attempts: int = 8):
 
 def _write_json(path, value):
     tmp = path.with_name(path.name + ".tmp-" + uuid.uuid4().hex)
+    output = tmp.open("x", encoding="utf-8", newline="\n")
     try:
-        with tmp.open("w", encoding="utf-8", newline="\n") as stream:
+        with output as stream:
             json.dump(value, stream, ensure_ascii=False, indent=2)
             stream.write("\n")
             stream.flush()
@@ -171,6 +176,43 @@ def _is_link(path):
     return bool(getattr(info, "st_file_attributes", 0) & 0x400)
 
 
+def _check_components(path):
+    if any(_is_link(part) for part in (path, *path.parents)):
+        raise UpdateError("Update path contains a link or junction")
+
+
+class _ReleaseArchive:
+    """Keep the bounded, hashed bytes immutable through validation and extraction."""
+
+    def __init__(self, path):
+        _check_components(path.absolute())
+        with path.open("rb") as stream:
+            size = os.fstat(stream.fileno()).st_size
+            if size > MAX_DOWNLOAD:
+                raise UpdateError("Update archive exceeds size limit")
+            self.data = stream.read(size + 1)
+        if len(self.data) != size:
+            raise UpdateError("Update archive changed during read")
+        self.sha256 = hashlib.sha256(self.data).hexdigest()
+        self.files = []
+
+    def extract(self, stage):
+        with zipfile.ZipFile(io.BytesIO(self.data)) as archive:
+            for relative, archived in self.files:
+                destination = stage.joinpath(*relative.split("/"))
+                # Check each component before creating anything below it.
+                parent = stage
+                if _is_link(parent):
+                    raise UpdateError("Unsafe update stage")
+                for component in relative.split("/")[:-1]:
+                    parent = parent / component
+                    if _is_link(parent):
+                        raise UpdateError("Unsafe update archive directory")
+                    parent.mkdir(exist_ok=True)
+                with archive.open(archived) as source, destination.open("xb") as target:
+                    shutil.copyfileobj(source, target, 65536)
+
+
 def pid_alive(pid):
     if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
         return False
@@ -213,8 +255,7 @@ def wait_for_pid(pid, timeout=60):
 class PublicUpdater:
     def __init__(self, root, *, fetch=None, clock=None):
         given = Path(root).absolute()
-        if _is_link(given):
-            raise UpdateError("Installation root must not be a symlink")
+        _check_components(given)
         self.root = given.resolve()
         self.app = self.root / "app"
         self.fetch = fetch or fetch_https
@@ -339,16 +380,14 @@ class PublicUpdater:
     def _inspect(self, path, sha, expected_version=None):
         if not re.fullmatch(r"[0-9a-fA-F]{64}", str(sha)):
             raise UpdateError("Invalid update checksum")
-        if path.stat().st_size > MAX_DOWNLOAD:
-            raise UpdateError("Update archive exceeds size limit")
-        digest = hashlib.sha256()
-        with path.open("rb") as stream:
-            for chunk in iter(lambda: stream.read(65536), b""):
-                digest.update(chunk)
-        if digest.hexdigest() != sha.lower():
+        release = _ReleaseArchive(path)
+        if release.sha256 != sha.lower():
             raise UpdateError("Update checksum mismatch")
+        return self._inspect_archive(release, expected_version)
+
+    def _inspect_archive(self, release, expected_version):
         try:
-            with zipfile.ZipFile(path) as archive:
+            with zipfile.ZipFile(io.BytesIO(release.data)) as archive:
                 entries = archive.infolist()
                 if len(entries) > MAX_ENTRIES or sum(item.file_size for item in entries) > MAX_UNPACKED:
                     raise UpdateError("Update archive exceeds unpacked size limit")
@@ -356,12 +395,13 @@ class PublicUpdater:
                 for item in entries:
                     # ZipInfo normalizes backslashes on Windows; validate the
                     # actual central-directory name before that normalization.
-                    name = item.orig_filename.rstrip("/")
+                    name = item.orig_filename.removesuffix("/")
                     parts = name.split("/")
                     if (not name or "\\" in name or name.startswith("/") or any(
-                            part in ("", ".", "..") or part.endswith((".", " ")) or ":" in part
+                            part in ("", ".", "..") or part.endswith((".", " ")) or any(c in '<>:"|?*' for c in part)
                             or any(ord(char) < 32 for char in part)
-                            or re.fullmatch(r"(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?", part, re.I)
+                            or re.fullmatch(r"(?:CON(?:IN\$|OUT\$)?|PRN|AUX|NUL|(?:COM|LPT)[0-9¹²³])",
+                                            part.split(".", 1)[0].rstrip(" "), re.I)
                             for part in parts)):
                         raise UpdateError("Unsafe update archive path")
                     key = name.casefold()
@@ -370,7 +410,10 @@ class PublicUpdater:
                     seen.add(key)
                     mode = item.external_attr >> 16
                     kind = stat.S_IFMT(mode)
-                    if kind not in (0, stat.S_IFREG, stat.S_IFDIR) or (item.external_attr & 0x400):
+                    if (kind not in (0, stat.S_IFREG, stat.S_IFDIR) or (item.external_attr & 0x400)
+                            or (kind == stat.S_IFDIR and not item.is_dir())
+                            or (item.is_dir() and item.file_size)
+                            or item.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)):
                         raise UpdateError("Unsupported update archive file type")
                     if item.flag_bits & 1 or item.file_size > MAX_FILE or (item.file_size > 1048576 and item.file_size > max(1, item.compress_size) * 1000):
                         raise UpdateError("Update archive entry exceeds size limit")
@@ -394,13 +437,16 @@ class PublicUpdater:
                     raise UpdateError("Release marker version or channel mismatch")
                 if _version(version) <= _version(_marker(self.app)):
                     raise UpdateError("Update version must be newer")
-                for name in files:
-                    ancestors = Path(name).parents
-                    if any(str(parent).replace("\\", "/").casefold() in {n.casefold() for n in files} for parent in ancestors if str(parent) != "."):
+                file_keys = {n.casefold() for n, item in names.items() if not item.is_dir()}
+                for name in names:
+                    if any(parent.as_posix().casefold() in file_keys for parent in Path(name).parents):
                         raise UpdateError("Update archive path conflicts with file")
-                return version, [(name, item.filename) for name, item in files.items()]
-        except (zipfile.BadZipFile, ValueError, KeyError, AttributeError) as error:
-            raise UpdateError("Invalid update archive: " + str(error)[:120]) from error
+                if archive.testzip() is not None:
+                    raise UpdateError("Invalid update archive CRC")
+                release.files = [(name, item.filename) for name, item in files.items()]
+                return version, release
+        except (zipfile.BadZipFile, ValueError, KeyError, AttributeError, EOFError, RuntimeError, zlib.error) as error:
+            raise UpdateError("Invalid update archive") from error
 
     def _remove(self, path):
         self._safe(path)
@@ -513,8 +559,8 @@ class PublicUpdater:
         paths = []
         for key, prefix in (("stage", "app.next-"), ("backup", "app.previous-")):
             name = journal.get(key)
-            if not isinstance(name, str) or not (re.fullmatch(re.escape(prefix) + r"[a-zA-Z0-9_]+", name)
-                    or (key == "backup" and name == "app.prev")):
+            if not isinstance(name, str) or not (re.fullmatch(re.escape(prefix) + r"[a-f0-9]{32}", name)
+                    or (key == "backup" and name == "app.prev" and journal.get("retain_backup") is True)):
                 raise UpdateError("Unsafe update journal path")
             path = self.root / name
             self._safe(path)
@@ -541,6 +587,8 @@ class PublicUpdater:
             return self._recover(stop or self._stop, start or self._start, health or self._health)
 
     def _recover(self, stop, start, health):
+        if _is_link(self.journal):
+            raise UpdateError("Unsafe update journal")
         if not self.journal.exists():
             return {"recovered": False}
         journal = _json(self.journal)
@@ -549,6 +597,8 @@ class PublicUpdater:
         state = journal.get("state")
         if state not in ("staging", "prepared", "backed_up", "swapped", "confirmed", "rolled_back"):
             raise UpdateError("Invalid update journal state")
+        if _version(journal.get("next")) <= _version(journal.get("current")):
+            raise UpdateError("Invalid update journal versions")
         if state == "staging":
             # Extraction never selected a new app. In particular, app.prev may
             # belong to an older successful update and must not be rolled back.
@@ -560,28 +610,33 @@ class PublicUpdater:
             return {"recovered": True, "rolled_back": False, "version": current}
         if state == "confirmed":
             confirmed_version = _marker(self.app)
+            if confirmed_version != journal["next"] or stage.exists():
+                raise UpdateError("Confirmed update does not match the selected release")
+            if (not journal.get("retain_backup") and (backup / "RELEASE.json").exists()
+                    and _marker(backup) != journal["current"]):
+                raise UpdateError("Confirmed update has an unrelated backup")
             self._set_installed_version(confirmed_version)
             if not journal.get("retain_backup"):
                 self._remove(backup)
-            self._remove(stage)
             self.journal.unlink()
-            return {"recovered": True, "rolled_back": False}
+            return {"recovered": True, "rolled_back": False, "version": confirmed_version}
         if backup.exists():
             old_version = _marker(backup)
+            if old_version != journal["current"] or state == "rolled_back":
+                raise UpdateError("Update backup does not match previous release")
+            if self.app.exists() and (stage.exists() or state == "prepared" or _marker(self.app) != journal["next"]):
+                raise UpdateError("Update recovery found a different application")
             stop()
             if self.app.exists():
-                _marker(self.app)
-                self._remove(self.app)
+                # Park the entire failed release. A crash during recursive
+                # cleanup can no longer leave a markerless app blocking retry.
+                os.replace(self.app, stage)
             os.replace(backup, self.app)
             journal["state"] = "rolled_back"
             _write_json(self.journal, journal)
-        elif state == "rolled_back":
-            old_version = _marker(self.app)
-        elif self.app.exists() and _marker(self.app) == journal.get("current") and state in ("backed_up", "swapped"):
+        elif self.app.exists() and _marker(self.app) == journal["current"]:
             # A crash between restoring app and recording rolled_back leaves
             # no backup; its public marker proves the original tree is back.
-            old_version = _marker(self.app)
-        elif state == "prepared" and self.app.exists():
             old_version = _marker(self.app)
         else:
             raise UpdateError("Update recovery needs the previous application")
@@ -604,23 +659,21 @@ class PublicUpdater:
             self._safe(self.app)
             current = _marker(self.app)
             path = Path(zip_path)
-            version, files = self._inspect(path, sha256, expected_version)
+            version, release = self._inspect(path, sha256, expected_version)
             ident = uuid.uuid4().hex
             stage, backup = self.root / ("app.next-" + ident), self.root / ("app.previous-" + ident)
             journal = {"state": "staging", "stage": stage.name, "backup": backup.name,
                 "current": current, "next": version, "nonce": uuid.uuid4().hex}
             self._journal_paths(journal)
-            if stage.exists():
-                raise UpdateError("Selected update stage already exists; directory preserved")
+            if stage.exists() or backup.exists():
+                raise UpdateError("Selected update stage or backup already exists; directory preserved")
             _write_json(self.journal, journal)
+            created = False
             try:
                 stage.mkdir()
-                with zipfile.ZipFile(path) as archive:
-                    for relative, archived in files:
-                        destination = stage.joinpath(*relative.split("/"))
-                        destination.parent.mkdir(parents=True, exist_ok=True)
-                        with archive.open(archived) as source, destination.open("xb") as target:
-                            shutil.copyfileobj(source, target, 65536)
+                created = True
+                release.extract(stage)
+                del release
                 journal["state"] = "prepared"
                 _write_json(self.journal, journal)
                 try:
@@ -635,21 +688,23 @@ class PublicUpdater:
                     if not health(journal["nonce"], version):
                         raise UpdateError("New service did not become ready")
                     self._set_installed_version(version)
+                    _write_json(self.journal, {**journal, "state": "confirmed"})
                 except Exception as error:
                     recovery = self._recover(stop, start, health)
                     return {"ok": False, "version": current, "rolled_back": recovery.get("rolled_back", False),
                         "error": _safe_error_text(error, 300)}
-                journal["state"] = "confirmed"
-                _write_json(self.journal, journal)
-                self._remove(backup)
-                self.journal.unlink()
+                try:
+                    self._remove(backup)
+                    self.journal.unlink()
+                except OSError:
+                    # Confirmation is durable. Retry cleanup on next recovery.
+                    return {"ok": True, "version": version, "rolled_back": False, "cleanup_pending": True}
                 return {"ok": True, "version": version, "rolled_back": False}
             finally:
                 if journal["state"] == "staging":
-                    self._remove(stage)
+                    if created:
+                        self._remove(stage)
                     self.journal.unlink()
-                if stage.exists() and not self.journal.exists():
-                    self._remove(stage)
 
 
 def main(argv=None):

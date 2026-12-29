@@ -114,6 +114,24 @@ def test_cmd_routes_arguments_to_recorders(tmp_path, args):
 
 
 @windows
+def test_cmd_literal_package_name_and_percent_argument(tmp_path):
+    # Launch by relative name as in a double click. An outer CALL would parse
+    # percent variables itself before the launcher gets control.
+    package = tmp_path / "Пакет's & (100%) %TEMP%!"
+    package.mkdir()
+    batch = CMD.read_text(encoding="ascii").replace("install.ps1", "record.ps1")
+    (package / CMD.name).write_text(batch, encoding="ascii")
+    (package / "record.ps1").write_text("""
+        [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+        @{path=$PSScriptRoot; args=@($args)} | ConvertTo-Json -Compress
+    """, encoding="ascii")
+    folder = "Київ's & (50%)!"
+    proc = subprocess.run(["cmd.exe", "/d", "/v:off", "/c", CMD.name, "--cli", "-SourceRoot", folder],
+                          cwd=package, stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
+    assert json.loads(proc.stdout) == {"path": str(package), "args": ["-SourceRoot", folder]}
+
+
+@windows
 @pytest.mark.parametrize("prefix", [[], ["--cli"]])
 def test_cmd_literal_trailing_backslash(tmp_path, prefix):
     # An interactive cmd user types one final backslash. Passing an argv list
@@ -160,9 +178,90 @@ def run_window_probe(tmp_path, harness, lang="uk"):
     assert source.count("[Application]::Run($form)") == 1
     assert source.count("[Clipboard]::SetText(") == 1
     source = source.replace("[Clipboard]::SetText(", "$script:copied = (")
+    source = source.replace("[void][Diagnostics.Process]::Start($info)", "$script:guideStart = $info")
+    source = source.replace("'install.ps1'", "'add-recorder.ps1'").replace("'uninstall.ps1'", "'remove-recorder.ps1'")
     probe = tmp_path / GUI.name
     probe.write_text(source.replace("[Application]::Run($form)", harness), encoding="utf-8-sig")
     return run_ps("-File", str(probe), "-Lang", lang)
+
+
+@windows
+def test_startup_click_queues_once_and_paths_are_literal(tmp_path):
+    package = tmp_path / "Їжак's & (100%) %TEMP%!"
+    folder = package / "pc"
+    folder.mkdir(parents=True)
+    (package / "docs").mkdir()
+    (package / "docs/install-pc.uk.md").write_text("fixture")
+    (folder / "status.ps1").write_text("""
+        Start-Sleep -Milliseconds 150
+        @{installed=$false; service_running=$false; steam_running=$false} | ConvertTo-Json
+    """)
+    for action in ("add", "remove"):
+        (folder / f"{action}-recorder.ps1").write_text("""
+            [IO.File]::AppendAllText((Join-Path $PSScriptRoot 'calls'), ($args -join ' ') + '|')
+        """)
+    harness = r"""
+        $click = [Button].GetMethod('OnClick', [Reflection.BindingFlags]'Instance,NonPublic')
+        $click.Invoke($ui.Guide, @([EventArgs]::Empty))
+        $doc = Join-Path ([IO.Path]::GetDirectoryName($PSScriptRoot)) 'docs\install-pc.uk.md'
+        if ($guideStart.UseShellExecute -or $guideStart.Arguments -ne ('"' + $doc + '"')) { throw 'guide path' }
+        Start-Action Status -Refresh -Initial
+        $first = $job.Process
+        if (-not $ui.Install.Enabled) { throw 'first click disabled' }
+        Start-Action Install
+        Start-Action Uninstall
+        if ($job.Process -ne $first -or $job.Pending -ne 'Install' -or $ui.Install.Enabled) { throw 'startup race' }
+        while ($job) { Read-Action; Start-Sleep -Milliseconds 10 }
+        if ($resultKey -ne 'Done' -or -not $snapshot) { throw $ui.Output.Text }
+        Start-Action Uninstall
+        while ($job) { Read-Action; Start-Sleep -Milliseconds 10 }
+        if ($resultKey -ne 'Done') { throw $ui.Output.Text }
+        Write-Output 'queued'
+    """
+    assert run_window_probe(folder, harness) == "queued"
+    assert (folder / "calls").read_text() == "-AcceptDebugPort -NonInteractive|-KeepData -NonInteractive|"
+
+
+@windows
+def test_log_bounded_for_long_line_and_burst_and_failed_diagnostic_is_not_copied(tmp_path):
+    (tmp_path / "diagnose.ps1").write_text("""
+        [Console]::Write('x' * 1100000)
+        [Console]::Write(("row" + [Environment]::NewLine) * 24000)
+        [Console]::WriteLine('last line')
+        [Console]::Error.WriteLine('private stderr')
+    """)
+    (tmp_path / "status.ps1").write_text("""
+        @{installed=$false; service_running=$false; steam_running=$false} | ConvertTo-Json
+    """)
+    harness = r"""
+        Start-Action Diagnose
+        while ($job) {
+            Read-Action
+            if ($ui.Output.TextLength -gt 32768 -or $job.Stdout.Length -gt 1MB) { throw 'unbounded' }
+            Start-Sleep -Milliseconds 1
+        }
+        if ($ui.Copy.Enabled -or $diagnosticReport -ne '' -or $resultKey -ne 'Failed' -or
+            -not $ui.Output.Text.Contains('last line')) { throw 'partial report' }
+        Write-Output 'bounded'
+    """
+    assert run_window_probe(tmp_path, harness) == "bounded"
+
+
+@windows
+def test_initial_probe_timeout_releases_ui(tmp_path):
+    (tmp_path / "status.ps1").write_text("Start-Sleep -Seconds 45", encoding="ascii")
+    harness = r"""
+        Start-Action Status -Initial -Refresh
+        $job.Clock = @{Elapsed=[TimeSpan]::FromSeconds(31)}
+        while ($job) { Read-Action; Start-Sleep -Milliseconds 20 }
+        if ($resultKey -ne 'Failed' -or -not $ui.Install.Enabled) { throw 'probe still busy' }
+        foreach ($location in 'moved','missing') {
+            $script:snapshot = @{steam_location=$location}
+            if ((Get-StatusHintKey) -ne ($location + 'Steam')) { throw 'stale status' }
+        }
+        Write-Output 'released'
+    """
+    assert run_window_probe(tmp_path, harness) == "released"
 
 
 @windows
