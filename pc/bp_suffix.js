@@ -697,14 +697,84 @@ function _pcArtMatches(src, doc, aid) {
     return explicitOwner || (identified && !continued);
   } catch { return false; }
 }
-function _pcCaptureStageBmpB64(doc, aid) {
+function _pcCurtainProtected(card) {
+  const ids = card?.content_descriptors?.ids;
+  return !!(card?.sfw_pending || card?.sfw_hidden || card?.sfw_suppressed || card?.adult_game
+    || card?.is_adult || (Array.isArray(ids) && ids.some(id => String(id) === '3' || String(id) === '4')));
+}
+// A BP root can disappear on suppression while Steam's native art stays mounted.
+// Keep only IDs and request numbers, never the card or its save text.
+const _pcCurtainBlocked = new Map();
+const _pcCurtainConfirmed = new Set();
+let _pcCurtainSfwStart = null;
+function _pcCurtainReply(value, pending, sequence) {
+  const requestedAppid = pending.curtainAppid;
+  const aid = Number(value?.appid ?? requestedAppid);
+  if (!Number.isInteger(aid) || aid <= 0) return;
+  // An older card may arrive after a newer suppression on the other surface.
+  if (sequence < _pcCurtainBlocked.get(aid)) return;
+  if (_pcCurtainProtected(value)) {
+    _pcCurtainConfirmed.delete(aid);
+    _pcCurtainBlocked.set(aid, sequence);
+    _pcReleaseCurtain(aid);
+  } else if (pending.curtainCard && requestedAppid === aid && value?.progress_state) {
+    if (pluginSettings?.sfw_mode === true) {
+      if (_pcCurtainSfwStart === null || sequence <= _pcCurtainSfwStart ||
+          sfwSuppressed(aid, value, pluginSettings)) return;
+      _pcCurtainConfirmed.add(aid);
+    }
+    _pcCurtainBlocked.delete(aid);
+  }
+}
+function _pcCurtainStyle(doc, aid) {
+  if (typeof pluginSettings !== 'undefined' && pluginSettings?.sfw_mode === true &&
+      !_pcCurtainConfirmed.has(aid)) return null;
+  const desktop = typeof window === 'undefined' ? null : window.__continueDesktopPage?.launchContext?.();
+  if ((desktop?.appid === aid && desktop.suppressed) || _pcCurtainBlocked.has(aid)
+      || (typeof sfwKnownAdult !== 'undefined' && sfwKnownAdult.has(String(aid)))
+      || (typeof sfwSuppressed === 'function' && sfwSuppressed(aid, null, pluginSettings))) return null;
+  const ownDesktop = desktop?.doc === doc && desktop.appid === aid ? desktop : null;
+  const root = doc?.querySelector?.('.gh-root[data-appid="' + aid + '"]');
+  const node = ownDesktop ? ownDesktop.overlay || ownDesktop.hero : root;
+  const css = node && doc.defaultView?.getComputedStyle?.(node)?.getPropertyValue?.('--cd-accent')?.trim();
+  const theme = typeof PC_GAME_STYLES !== 'undefined' && PC_GAME_STYLES[aid]?.accent;
+  const accent = [css, theme].find(c => typeof c === 'string' && /^#[a-f0-9]{6}$/i.test(c)) || '#7ec0ff';
+  const text = ownDesktop ? ownDesktop.subtitle : root?.dataset?.progressState === 'ready'
+    ? root.querySelector('.gh-panel .gh-title')?.textContent : null;
+  const line = typeof text === 'string' ? text.replace(/[\s\x00-\x1f\x7f]+/g, ' ').trim() : '';
+  const chars = Array.from(line);
+  const subtitle = chars.length > 72 ? chars.slice(0, 71).join('').trimEnd() + '…' : line;
+  return {ownDesktop, root, accent, subtitle, clean_scene:false};
+}
+function _pcDrawCurtainSubtitle(ctx, w, h, subtitle, accent) {
+  const size = Math.max(13, Math.round(Math.min(h * .034, w * .044)));
+  ctx.font = '500 ' + size + 'px "Segoe UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const chars = Array.from(subtitle);
+  while (chars.length && ctx.measureText(subtitle).width > w * .84) {
+    chars.pop();
+    subtitle = chars.join('').trimEnd() + '…';
+  }
+  const half = Math.round(Math.min(w, h) * .065);
+  ctx.fillStyle = accent;
+  ctx.fillRect(Math.round(w/2) - half, Math.round(h*.76), half*2, 1);
+  ctx.fillStyle = '#f5f8ff';
+  ctx.shadowColor = 'rgba(0,0,0,.9)';
+  ctx.shadowBlur = 5;
+  ctx.shadowOffsetY = 1;
+  ctx.fillText(subtitle, Math.round(w/2), Math.round(h*.82));
+}
+function _pcCaptureStageBmpB64(doc, aid, style) {
   try {
     if (!Number.isInteger(Number(aid)) || Number(aid) <= 0) return null;
     // Never borrow a cached root/logo from a different app (including SFW-hidden art).
-    const desktop = typeof window === 'undefined' ? null : window.__continueDesktopPage?.launchContext?.();
-    const ownDesktop = desktop?.doc === doc && desktop.appid === Number(aid) ? desktop : null;
-    const root = doc?.querySelector?.(`.gh-root[data-appid="${Number(aid)}"]`);
-    const videos = [ownDesktop?.video, root?.querySelector('video.gh-bg')];
+    if (style === undefined) style = _pcCurtainStyle(doc, Number(aid));
+    if (!style) return null;
+    const {ownDesktop, root, accent, subtitle} = style;
+    const videos = [ownDesktop?.video, root?.querySelector('video.gh-bg')].filter(video =>
+      video?.tagName === 'VIDEO' && video.readyState >= 2 && !video.error && !video.ended
+      && video.videoWidth > 0 && video.videoHeight > 0);
     const img = root?.querySelector('img.gh-bg');
     const hero = ownDesktop?.background || ownDesktop?.hero?.querySelector('img.gh-bg, .gh-d-hero img, img[src*="library_hero"]')
       || doc?.querySelector?.(`img[src*="/${Number(aid)}/"][src*="library_hero"]`);
@@ -717,10 +787,11 @@ function _pcCaptureStageBmpB64(doc, aid) {
       return rect?.width > 0 && rect?.height > 0 && style?.display !== 'none'
         && style?.visibility !== 'hidden' && Number(style?.opacity ?? 1) > 0;
     };
-    for (const src of [...videos.filter(video => video?.readyState >= 2), img, hero]) {
+    for (const src of [...videos, img, hero]) {
       if (!src || src.complete === false || !belongsToApp(src)) continue;
-      const sw = src.videoWidth || src.naturalWidth || 0, sh = src.videoHeight || src.naturalHeight || 0;
-      if (sw < 32 || sh < 32) continue;
+      const scene = videos.includes(src);
+      const sw = scene ? src.videoWidth : src.naturalWidth, sh = scene ? src.videoHeight : src.naturalHeight;
+      if (!scene && !(sw >= 32 && sh >= 32)) continue;
       try {
         const cv = doc.createElement('canvas');
         // Compose for the display, not the Steam window. CSS pixels preserve
@@ -728,8 +799,13 @@ function _pcCaptureStageBmpB64(doc, aid) {
         const screen = doc.defaultView?.screen;
         const ratio = screen?.width / screen?.height;
         const aspect = ratio >= .2 && ratio <= 6 ? ratio : 16 / 9;
-        const w = cv.width = Math.round(Math.min(1280, 1280 * aspect, Math.sqrt(1440000 * aspect)));
-        const h = cv.height = Math.round(w / aspect);
+        // Avoid a second resize for live scenes whenever the physical display
+        // fits the existing BMP dimension and 6 MiB JSON request limits.
+        const dpi = doc.defaultView?.devicePixelRatio || 1;
+        const dw = Math.round(screen?.width * dpi), dh = Math.round(screen?.height * dpi);
+        const native = scene && dw >= 16 && dh >= 16 && dw <= 1920 && dh <= 1920 && dw * dh <= 1440000;
+        const w = cv.width = native ? dw : Math.round(Math.min(1280, 1280 * aspect, Math.sqrt(1440000 * aspect)));
+        const h = cv.height = native ? dh : Math.round(w / aspect);
         const ctx = cv.getContext('2d');
         if (!ctx) continue;
         ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
@@ -738,13 +814,23 @@ function _pcCaptureStageBmpB64(doc, aid) {
         if (sw / sh > tr) { cw = sh * tr; sx = (sw - cw) * 0.5; }
         else { ch = sw / tr; sy = (sh - ch) * 0.5; }
         ctx.drawImage(src, sx, sy, cw, ch, 0, 0, cv.width, cv.height);
+        if (scene) {
+          // Only a successfully encoded video owns the clean handoff. A tainted
+          // video must leave the still-image fallback fully composed.
+          const bmp = _pcEncodeCanvasBmp24(cv);
+          if (!bmp) continue;
+          style.clean_scene = true;
+          return bmp;
+        }
         // Check origin cleanliness before doing any more work on this background.
         ctx.getImageData(0, 0, 1, 1);
         const edge = ctx.createRadialGradient(w/2, h*.4, Math.min(w,h)/4, w/2, h/2, Math.hypot(w,h)*.52);
         edge.addColorStop(0, 'rgba(0,0,0,0)'); edge.addColorStop(1, 'rgba(0,0,0,0.38)');
         ctx.fillStyle = edge; ctx.fillRect(0, 0, w, h);
         const bottom = ctx.createLinearGradient(0, h/3, 0, h);
-        bottom.addColorStop(0, 'rgba(0,0,0,0)'); bottom.addColorStop(1, 'rgba(0,0,0,0.58)');
+        bottom.addColorStop(0, 'rgba(0,0,0,0)');
+        bottom.addColorStop(.72, 'rgba(0,0,0,0.44)');
+        bottom.addColorStop(1, 'rgba(0,0,0,0.65)');
         ctx.fillStyle = bottom; ctx.fillRect(0, 0, w, h);
         for (const logo of [root?.querySelector('img.gh-logo'), ownDesktop?.logo, nativeLogo]) {
           if (!visibleLogo(logo)) continue;
@@ -760,10 +846,12 @@ function _pcCaptureStageBmpB64(doc, aid) {
             if (filter && filter !== 'none') lc.filter = filter;
             lc.drawImage(logo, 0, 0, layer.width, layer.height);
             lc.getImageData(0, 0, 1, 1);
-            ctx.drawImage(layer, Math.round(w*.15), Math.round(h*5/6) - layer.height);
+            const top = subtitle ? Math.round(h*.71) - layer.height : Math.round((h-layer.height)/2);
+            ctx.drawImage(layer, Math.round((w-layer.width)/2), top);
             break;
           } catch { /* Skip unavailable/CORS-tainted logo while retaining clean art. */ }
         }
+        if (subtitle) _pcDrawCurtainSubtitle(ctx, w, h, subtitle, accent);
         return _pcEncodeCanvasBmp24(cv);
       } catch { /* A tainted video can still fall back to clean hero art. */ }
     }
@@ -788,16 +876,17 @@ function _pcCurtainPayload(doc, aid, preview_only = false) {
   const candidate = { x: win?.screenX, y: win?.screenY, w: win?.outerWidth, h: win?.outerHeight };
   if (win?.devicePixelRatio > 0 && win.devicePixelRatio !== 1) candidate.devicePixelRatio = win.devicePixelRatio;
   const monitor_rect = Object.values(candidate).every(Number.isFinite) && candidate.w > 0 && candidate.h > 0 ? candidate : null;
-  const desktop = window.__continueDesktopPage?.launchContext?.();
-  const safe = Number.isInteger(aid) && aid > 0 && aid <= 0xffffffff &&
-    !(desktop?.appid === aid && desktop.suppressed) &&
-    typeof sfwSuppressed === 'function' && !sfwSuppressed(aid, null, pluginSettings);
+  const reduced_motion = !!win?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  const style = Number.isInteger(aid) && aid > 0 && aid <= 0xffffffff &&
+    typeof sfwSuppressed === 'function' && _pcCurtainStyle(doc, aid);
+  const safe = !!style;
   if (!safe || (_pcCurtainOwner && _pcCurtainOwner.aid !== aid)) _pcReleaseCurtain();
   if (safe) _pcCurtainOwner = {doc, aid};
+  const bmp_b64 = safe ? _pcCaptureStageBmpB64(doc, aid, style) : null;
   return { appid: safe ? aid : null, order:_pcNextCurtainOrder(), preview_only, monitor_rect,
     title: safe ? window.appStore?.GetAppOverviewByAppID?.(aid)?.display_name || '' : 'Continue?',
-    bmp_b64: safe ? _pcCaptureStageBmpB64(doc, aid) : null,
-    fade_s: win?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 0.2 : 0.55 };
+    bmp_b64, clean_scene: safe && style.clean_scene,
+    accent_hex: safe ? style.accent : null, reduced_motion, fade_s: reduced_motion ? 0.2 : 0.55 };
 }
 function _pcTestLaunchCurtain(desktop = false) {
   if (pluginSettings?.launch_curtain !== true) return Promise.resolve({ok:true, started:false, disabled:true});
@@ -823,7 +912,15 @@ function patchLaunchCurtain() {
     _pcReleaseCurtain();
   };
   const checkPolicy = () => {
-    if (_pcCurtainOwner && (pluginSettings?.launch_curtain !== true || typeof sfwSuppressed !== 'function'
+    // Invalidate every surface before the refresh. In-flight pre-toggle cards
+    // cannot authorize the old video, native art or save line.
+    const sfw = pluginSettings?.sfw_mode === true;
+    if (sfw !== (_pcCurtainSfwStart !== null)) {
+      _pcCurtainSfwStart = sfw ? __ghSeq : null;
+      _pcCurtainConfirmed.clear();
+    }
+    if (_pcCurtainOwner && ((sfw && !_pcCurtainConfirmed.has(_pcCurtainOwner.aid))
+        || pluginSettings?.launch_curtain !== true || typeof sfwSuppressed !== 'function'
         || sfwSuppressed(_pcCurtainOwner.aid, null, pluginSettings))) _pcReleaseCurtain();
   };
   const route = (doc, aid) => {
@@ -849,10 +946,10 @@ function patchLaunchCurtain() {
         return;
       }
       if (lastApp === aid && now - lastTrigger < 3500) return;
-      dismissed.delete(aid);
-      lastTrigger = now; lastApp = aid;
       const payload = _pcCurtainPayload(doc, aid);
       if (!payload.appid) return;
+      dismissed.delete(aid);
+      lastTrigger = now; lastApp = aid;
       fetch(DATA + 'api/launch_curtain', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -989,7 +1086,7 @@ window.__ghPC = {
     if (!pending) return;
     clearTimeout(pending.timer); __ghPending.delete(id);
     // Big Picture also refreshes cards outside the desktop page adapter.
-    if (ok && (value?.sfw_hidden || value?.sfw_pending || value?.sfw_suppressed)) _pcReleaseCurtain(Number(value.appid));
+    if (ok && (pending.curtainAppid || value?.appid)) _pcCurtainReply(value, pending, id);
     ok ? pending.resolve(value) : pending.reject(pcBridgeError('failed', value));
   },
   debug: { FIT, settings: openPcSettings, art: openArtPicker, music: openMusicPicker, themes: openThemes,

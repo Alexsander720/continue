@@ -688,10 +688,10 @@ def test_js_capture_crisp_bmp_vignette_logo_taint_and_correct_app():
     _run_curtain_js(r"""
 const assert = require('node:assert/strict');
 const btoa = s => Buffer.from(s,'binary').toString('base64');
-let taintLogo=false, taintVideo=false, wrongApp=false, hideLogo=false, fallbackImage=false;
+let taintLogo=false, taintVideo=false, wrongApp=false, hideLogo=false, fallbackImage=true;
 const window={};
 let canvases=[], gradients=[];
-const video={videoWidth:1920,videoHeight:1080,readyState:2,kind:'video'};
+const video={tagName:'VIDEO',videoWidth:1920,videoHeight:1080,readyState:1,kind:'video'};
 const cleanImage={naturalWidth:1920,naturalHeight:1080,kind:'image'};
 const logo={complete:true,naturalWidth:900,naturalHeight:300,kind:'logo',
   getBoundingClientRect:()=>({width:hideLogo?0:200,height:70})};
@@ -715,12 +715,15 @@ assert.equal(bytes.toString('ascii',0,2),'BM');assert.equal(bytes.length,54+1280
 assert.equal(bytes.readInt32LE(18),1280);assert.equal(bytes.readInt32LE(22),720);
 assert.equal(bytes.readUInt16LE(28),24);assert.equal(gradients.length,2);
 assert.equal(canvases[0].draws.length,2);assert.equal(canvases[1].width,448);
-assert.equal(canvases[0].draws[1][1],192);
+assert.equal(canvases[0].draws[1][1],416);
 taintLogo=true;canvases=[];
 assert.ok(_pcCaptureStageBmpB64(doc,12345));assert.equal(canvases[0].draws.length,1);
 taintLogo=false;hideLogo=true;canvases=[];
 assert.ok(_pcCaptureStageBmpB64(doc,12345));assert.equal(canvases.length,1);
-hideLogo=false;taintVideo=true;
+hideLogo=false;fallbackImage=false;video.readyState=2;canvases=[];gradients=[];
+assert.ok(_pcCaptureStageBmpB64(doc,12345));
+assert.equal(canvases[0].draws.length,1);assert.equal(gradients.length,0);
+taintVideo=true;
 assert.equal(_pcCaptureStageBmpB64(doc,12345),null);
 fallbackImage=true;assert.ok(_pcCaptureStageBmpB64(doc,12345));fallbackImage=false;
 taintVideo=false;wrongApp=true;
@@ -843,13 +846,14 @@ def test_preview_rpc_art_policy_legacy_and_monitor(monkeypatch, sfw, appid, lega
     start = Mock(return_value={'ok': True, 'started': True})
     monkeypatch.setattr(launch_curtain, 'start_curtain', start)
     rect = {'x': -1920, 'y': 0, 'w': 1920, 'h': 1080}
-    payload = {'appid': appid, 'bmp_b64': 'FRAME', 'monitor_rect': rect, 'fade_s': .2}
+    payload = {'appid': appid, 'bmp_b64': 'FRAME', 'monitor_rect': rect, 'fade_s': .2, 'clean_scene': True}
     async def run():
         args = [] if legacy else [payload]
         await namespace['test_launch_curtain'](plugin, 'Private title', *args)
         options = start.call_args.kwargs
         assert options['title'] == ('Private title' if allowed else 'Continue?')
         assert options['bmp_b64'] == ('FRAME' if allowed and not legacy else None)
+        assert options['clean_scene'] is (not legacy)
         assert options['monitor_rect'] == (None if legacy else rect)
         assert options['preview_only'] is True and options['max_wait_s'] == 1.4
         assert options['fade_s'] == (.55 if legacy else .2)

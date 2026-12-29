@@ -19,6 +19,7 @@ import logging
 import math
 import ntpath
 import os
+import re
 import struct
 import threading
 import time
@@ -40,8 +41,17 @@ _IGNORED_EXES = frozenset({
     "eaapp.exe", "ubisoftgamelauncher.exe", "ubisoftgamelauncher64.exe", "uplay.exe",
     "rockstargameslauncher.exe", "socialclubhelper.exe", "2klauncher.exe",
     "launcherpatcher.exe", "launcherpatcher64.exe",
+    "chrome.exe", "msedge.exe", "firefox.exe", "opera.exe", "brave.exe",
+    "telegram.exe", "discord.exe", "obs64.exe", "spotify.exe", "code.exe",
+    "windowsterminal.exe", "wt.exe", "notepad.exe", "steamtours.exe",
+    "larianlauncher.exe", "paradoxlauncher.exe", "bethesdanetlauncher.exe",
+    "hoyolauncher.exe", "hyp.exe", "capcomlauncher.exe", "eaanticheat.gameservice.exe",
+    "eaanticheat.gameservicelauncher.exe", "easyanticheat_eos.exe", "beservice_x64.exe",
+    "pspc_sdk_runtime.exe", "unrealcefsubprocess.exe", "crashreportclient.exe",
+    "shadercompileworker.exe", "wgc.exe", "gog_galaxy_client.exe",
 })
-_IGNORED_PREFIXES = ("easyanticheat", "r5apex_eac")
+_IGNORED_PREFIXES = ("easyanticheat", "r5apex_eac", "battleye", "vanguard",
+                     "eaanticheat", "crashreport", "pspc_sdk")
 
 _LOCK = threading.Lock()
 _WINDOW_LOCK = threading.Lock()
@@ -103,6 +113,8 @@ def _get_win32() -> tuple[Any, Any, Any]:
     user32.ShowWindow.restype = wt.BOOL
     user32.UpdateWindow.argtypes = [wt.HWND]
     user32.UpdateWindow.restype = wt.BOOL
+    user32.InvalidateRect.argtypes = [wt.HWND, ctypes.POINTER(wt.RECT), wt.BOOL]
+    user32.InvalidateRect.restype = wt.BOOL
     user32.PeekMessageW.argtypes = [ctypes.POINTER(wt.MSG), wt.HWND, wt.UINT, wt.UINT, wt.UINT]
     user32.PeekMessageW.restype = wt.BOOL
     user32.TranslateMessage.argtypes = [ctypes.POINTER(wt.MSG)]
@@ -162,6 +174,10 @@ def _get_win32() -> tuple[Any, Any, Any]:
     gdi32.StretchDIBits.restype = ctypes.c_int
     gdi32.CreateSolidBrush.argtypes = [wt.COLORREF]
     gdi32.CreateSolidBrush.restype = wt.HBRUSH
+    gdi32.GetStockObject.argtypes = [ctypes.c_int]
+    gdi32.GetStockObject.restype = wt.HGDIOBJ
+    gdi32.SetDCBrushColor.argtypes = [wt.HDC, wt.COLORREF]
+    gdi32.SetDCBrushColor.restype = wt.COLORREF
     gdi32.CreateFontW.argtypes = [
         ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
         wt.DWORD, wt.DWORD, wt.DWORD, wt.DWORD, wt.DWORD, wt.DWORD, wt.DWORD, wt.DWORD, wt.LPCWSTR,
@@ -364,12 +380,26 @@ def _cover_crop(sw: int, sh: int, dw: int, dh: int) -> tuple[int, int, int, int]
     return (sw - cw) // 2, (sh - ch) // 2, cw, ch
 
 
-def _blit_cover(gdi32, hdc, parsed_bmp, mon_w, mon_h) -> bool:
+def validate_accent_hex(value: Any) -> Optional[str]:
+    if isinstance(value, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+        return value.lower()
+    return None
+
+
+def _zoom_crop(sw, sh, dw, dh, elapsed_s):
+    x, y, w, h = _cover_crop(sw, sh, dw, dh)
+    zoom = 1.0 + 0.03 * _ease_in_out_cubic(elapsed_s / 6.0)
+    # Move opposite edges together so rounding never shifts the logo off centre.
+    dx, dy = round((w - w / zoom) / 2), round((h - h / zoom) / 2)
+    return x + dx, y + dy, w - 2 * dx, h - 2 * dy
+
+
+def _blit_cover(gdi32, hdc, parsed_bmp, mon_w, mon_h, crop=None) -> bool:
     if parsed_bmp is None:
         return False
     try:
         bw, bh, bmi_hdr, pixels = parsed_bmp
-        sx, sy, cw, ch = _cover_crop(bw, bh, mon_w, mon_h)
+        sx, sy, cw, ch = crop or _cover_crop(bw, bh, mon_w, mon_h)
         gdi32.SetStretchBltMode(hdc, 4)  # HALFTONE requires resetting brush origin.
         gdi32.SetBrushOrgEx(hdc, 0, 0, None)
         result = gdi32.StretchDIBits(hdc, 0, 0, mon_w, mon_h, sx, sy, cw, ch,
@@ -377,6 +407,23 @@ def _blit_cover(gdi32, hdc, parsed_bmp, mon_w, mon_h) -> bool:
         return result not in (0, -1, 0xFFFFFFFF)
     except (ValueError, TypeError, OSError):
         return False
+
+
+def _animate_frame(user32, gdi32, hwnd, dc, parsed_bmp, width, height, elapsed_s, rgb, previous):
+    """Update the existing cache on its owner thread. Only repaint changed pixels."""
+    crop = _zoom_crop(*parsed_bmp[:2], width, height, elapsed_s)
+    changed = crop != previous
+    if changed and not _blit_cover(gdi32, dc, parsed_bmp, width, height, crop):
+        return previous
+    # DC_BRUSH is owned by Windows. No per-tick GDI allocations or selections.
+    pulse = .85 - .15 * math.cos(elapsed_s * math.tau / 2.4)
+    color = sum(round(channel * pulse) << (8 * i) for i, channel in enumerate(rgb))
+    bar = wt.RECT(0, height - 2, width, height)
+    gdi32.SetDCBrushColor(dc, color)
+    user32.FillRect(dc, ctypes.byref(bar), gdi32.GetStockObject(18))
+    user32.InvalidateRect(hwnd, None if changed else ctypes.byref(bar), False)
+    user32.UpdateWindow(hwnd)
+    return crop
 
 
 def _draw_frame(user32, gdi32, hdc, parsed_bmp, title, width, height):
@@ -429,7 +476,7 @@ def _delete_frame_cache(gdi32, cache):
 
 
 def _create_frame_cache(user32, gdi32, hwnd, parsed_bmp, title, width, height):
-    """Scale and compose once while hidden; WM_PAINT only copies the finished frame."""
+    """Compose while hidden; WM_PAINT only copies the latest finished frame."""
     screen = user32.GetDC(hwnd)
     if not screen:
         return None
@@ -537,7 +584,7 @@ def _snapshot_large_windows(min_w: int = 640, min_h: int = 360, *, monitor_rect=
     return found
 
 
-def _hwnd_exe_name(hwnd: int) -> str:
+def _hwnd_exe_path(hwnd: int) -> str:
     if os.name != "nt":
         return ""
     user32, _gdi32, kernel32 = _get_win32()
@@ -549,13 +596,25 @@ def _hwnd_exe_name(hwnd: int) -> str:
     if not hproc:
         return ""
     try:
-        buf = ctypes.create_unicode_buffer(520)
-        sz = ctypes.c_ulong(520)
+        buf = ctypes.create_unicode_buffer(32768)
+        sz = wt.DWORD(len(buf))
         if kernel32.QueryFullProcessImageNameW(hproc, 0, buf, ctypes.byref(sz)):
-            return os.path.basename(buf.value).lower()
+            return ntpath.normcase(ntpath.normpath(buf.value)) if buf.value else ""
     finally:
         kernel32.CloseHandle(hproc)
     return ""
+
+
+def _hwnd_exe_name(hwnd: int) -> str:
+    return ntpath.basename(_hwnd_exe_path(hwnd))
+
+
+def _matches_install_dir(exe_path: str, expected_dir: str) -> bool:
+    folder = ntpath.basename(ntpath.normpath(expected_dir)).lower()
+    if folder in ("", ".", ".."):
+        return False
+    parts = ntpath.normcase(ntpath.normpath(exe_path)).split("\\")[:-1]
+    return any(parts[i:i+3] == ["steamapps", "common", folder] for i in range(len(parts) - 2))
 
 
 def _ignored_exe(exe: str) -> bool:
@@ -563,14 +622,20 @@ def _ignored_exe(exe: str) -> bool:
     return name in _IGNORED_EXES or name == "self" or name.startswith(_IGNORED_PREFIXES)
 
 
-def _find_new_game_window(baseline: set[int], own_hwnd: int, monitor_rect=None) -> Optional[int]:
+def _find_new_game_window(baseline: set[int], own_hwnd: int, monitor_rect=None,
+                          expected_dir=None, elapsed_s=0.0) -> Optional[int]:
+    fallback = None
     for hwnd in sorted(_snapshot_large_windows(min_w=960, min_h=540, monitor_rect=monitor_rect)):
         if hwnd == own_hwnd or hwnd in baseline:
             continue
-        exe = _hwnd_exe_name(hwnd)
-        if exe and not _ignored_exe(exe):
+        exe = _hwnd_exe_path(hwnd) if expected_dir else _hwnd_exe_name(hwnd)
+        if not exe or _ignored_exe(exe):
+            continue
+        if not expected_dir or _matches_install_dir(exe, expected_dir):
             return hwnd
-    return None
+        if elapsed_s >= 2.5 and fallback is None:
+            fallback = hwnd  # Keep looking for a stronger match even after grace.
+    return fallback
 
 
 def _run_curtain_win32(
@@ -582,6 +647,10 @@ def _run_curtain_win32(
     preview_only: bool,
     stop_ev: threading.Event,
     monitor_rect=None,
+    reduced_motion=False,
+    expected_dir=None,
+    accent_hex=None,
+    clean_scene: bool = False,
 ) -> None:
     global _ACTIVE_STOP, _ACTIVE_THREAD
     old_dpi = None
@@ -599,7 +668,8 @@ def _run_curtain_win32(
         with _WINDOW_LOCK:
             if not stop_ev.is_set():
                 _run_curtain_window(bmp_bytes, title, max_wait_s, settle_s, fade_s,
-                                    preview_only, stop_ev, monitor_rect)
+                                    preview_only, stop_ev, monitor_rect, reduced_motion,
+                                    expected_dir, accent_hex, clean_scene)
     except Exception as exc:
         log.debug("curtain worker failed: %s", type(exc).__name__)
     finally:
@@ -624,6 +694,10 @@ def _run_curtain_window(
     preview_only: bool,
     stop_ev: threading.Event,
     monitor_rect=None,
+    reduced_motion=False,
+    expected_dir=None,
+    accent_hex=None,
+    clean_scene: bool = False,
 ) -> None:
     if os.name != "nt" or stop_ev.is_set():
         return
@@ -639,7 +713,11 @@ def _run_curtain_window(
     parsed_bmp = parse_bmp24(bmp_bytes) if bmp_bytes else None
     bounds = _resolve_monitor_rect(user32, monitor_rect)
     mon_x, mon_y, mon_w, mon_h = bounds
-    if parsed_bmp:
+    if clean_scene:
+        # A raw scene can safely be cover-cropped if Steam changed monitors.
+        # Never replace it with title text, even if the blit fails.
+        title = ""
+    elif parsed_bmp:
         # The logo and vignette are already baked into the display-sized frame.
         # If Steam moved displays in transit, a second crop could cut the logo off.
         bw, bh = parsed_bmp[:2]
@@ -719,6 +797,11 @@ def _run_curtain_window(
 
         # Hold until new game window appears & settles, or max_wait_s expires
         t_hold = time.monotonic()
+        # The scene cache stays untouched through the hold and alpha handoff.
+        animate = bool(cache and parsed_bmp and not clean_scene and not reduced_motion)
+        rgb = bytes.fromhex((validate_accent_hex(accent_hex) or "#7ec0ff")[1:])
+        previous = None
+        next_check = t_hold if expected_dir else t_hold + 0.8
         game_seen_at: Optional[float] = None
         game_hwnd = None
         while not stop_ev.is_set():
@@ -726,20 +809,26 @@ def _run_curtain_window(
             if stop_ev.is_set():
                 break
             now_m = time.monotonic()
-            if preview_only:
-                if (now_m - t_hold) >= max_wait_s:
-                    break
-            else:
-                if (now_m - t_hold) >= max_wait_s:
-                    break
-                if (now_m - t_hold) >= 0.8:
+            elapsed = now_m - t_hold
+            if elapsed >= max_wait_s:
+                break
+            if not preview_only and now_m >= next_check:
+                next_check = now_m + 0.05
+                if expected_dir:
+                    candidate = _find_new_game_window(baseline, int(hwnd), bounds, expected_dir, now_m - t_in)
+                else:
                     candidate = _find_new_game_window(baseline, int(hwnd), bounds)
-                    if candidate != game_hwnd:
-                        game_hwnd = candidate
-                        game_seen_at = now_m if candidate is not None else None
-                    if game_seen_at is not None and (now_m - game_seen_at) >= settle_s:
-                        break
-            time.sleep(0.05)
+                if candidate != game_hwnd:
+                    game_hwnd = candidate
+                    game_seen_at = now_m if candidate is not None else None
+                if game_seen_at is not None and (now_m - game_seen_at) >= settle_s:
+                    break
+            if animate:
+                previous = _animate_frame(user32, _gdi32, hwnd, cache[0], parsed_bmp,
+                                          mon_w, mon_h, elapsed, rgb, previous)
+                time.sleep(max(0.0, 1 / 30 - (time.monotonic() - now_m)))
+            else:
+                time.sleep(0.05)
 
         # Explicit cancellation skips the decorative fade, including during handoff.
         if a == 0:
@@ -826,6 +915,10 @@ def start_curtain(
     monitor_rect: Any = None,
     generation: Optional[int] = None,
     shutdown: Optional[threading.Event] = None,
+    reduced_motion: bool = False,
+    expected_dir: Optional[str] = None,
+    accent_hex: Optional[str] = None,
+    clean_scene: bool = False,
 ) -> dict[str, Any]:
     """Start a non-blocking Win32 launch transition curtain. Pure no-op on non-Windows."""
     if os.name != "nt" or os.environ.get("CONTINUE_NO_LAUNCH_CURTAIN") == "1":
@@ -841,7 +934,11 @@ def start_curtain(
     th = threading.Thread(
         target=_run_curtain_win32,
         args=(bmp, clean_title, mw, st, fd, bool(preview_only), stop_ev),
-        kwargs={"monitor_rect": validate_monitor_rect(monitor_rect)},
+        kwargs={"monitor_rect": validate_monitor_rect(monitor_rect),
+                "clean_scene": bool(clean_scene),
+                "reduced_motion": bool(reduced_motion),
+                "expected_dir": expected_dir.strip() if isinstance(expected_dir, str) else None,
+                "accent_hex": validate_accent_hex(accent_hex)},
         name="continue-launch-curtain",
         daemon=True,
     )

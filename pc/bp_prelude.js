@@ -140,6 +140,11 @@ const call = (method, ...args) => new Promise((resolve, reject) => {
   if (typeof window.__ghBridge !== "function") return reject(pcBridgeError('connection', method));
   const id = ++__ghSeq;
   const pending = { resolve, reject, timer: null };
+  // Privacy replies can omit the AppID. Only a card can grant capture permission.
+  if (method === 'get_card' || method === 'get_about') {
+    pending.curtainAppid = Number(args[0]);
+    pending.curtainCard = method === 'get_card';
+  }
   __ghPending.set(id, pending);
   pending.timer = setTimeout(() => { if (__ghPending.delete(id)) reject(pcBridgeError('timeout', method)); }, 60000);
   try { window.__ghBridge(JSON.stringify({ id, generation: __ghGeneration, method, args })); }

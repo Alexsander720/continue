@@ -40,6 +40,67 @@ _LOCAL_PATH_LOCKS = {}
 _LOCAL_PATH_LOCKS_GUARD = threading.Lock()
 
 
+_CURTAIN_STEAM_FILE_LIMIT = 512 * 1024
+_CURTAIN_LIBRARY_LIMIT = 64
+
+
+def _curtain_libraries(common):
+    # steam_libraries() probes every VDF path before returning. Count candidates
+    # here, including missing directories, without resolving or probing them.
+    libraries = dict.fromkeys(common.steam_roots()[:_CURTAIN_LIBRARY_LIMIT])
+    for root in tuple(libraries):
+        for directory in ('steamapps', 'config'):
+            if len(libraries) >= _CURTAIN_LIBRARY_LIMIT:
+                return libraries
+            try:
+                vdf = root / directory / 'libraryfolders.vdf'
+                raw = common.read_prefix(vdf, _CURTAIN_STEAM_FILE_LIMIT + 1)
+                if len(raw) > _CURTAIN_STEAM_FILE_LIMIT:
+                    continue
+                text = raw.decode('utf-8-sig')
+            except (OSError, ValueError):
+                continue
+            for match in re.finditer(r'"path"\s+"([^"\r\n\x00]+)"', text):
+                library = Path(match[1].replace('\\\\', '\\'))
+                if not library.is_absolute() or '..' in library.parts:
+                    continue
+                libraries[library] = None
+                if len(libraries) >= _CURTAIN_LIBRARY_LIMIT:
+                    return libraries
+    return libraries
+
+
+def _curtain_install_dir(appid):
+    """Best-effort Steam folder hint. Never use a client-supplied path."""
+    if type(appid) is not int or not 0 < appid <= 0xffffffff:
+        return None
+    try:
+        from ddsaves import _common
+        libraries = _curtain_libraries(_common)
+    except (ImportError, OSError, TypeError, ValueError):
+        return None
+    limit = _CURTAIN_STEAM_FILE_LIMIT
+    for library in libraries:
+        try:
+            manifest = Path(library) / 'steamapps' / f'appmanifest_{appid}.acf'
+            # read_prefix rejects linked ancestors, junctions and non-regular files.
+            raw = _common.read_prefix(manifest, limit + 1)
+            if len(raw) > limit:
+                continue
+            text = raw.decode('utf-8-sig')
+            ids = re.findall(r'(?im)^[ \t]*"appid"[ \t]+"([^"\r\n]*)"[ \t]*\r?$', text)
+            folders = re.findall(r'(?im)^[ \t]*"installdir"[ \t]+"([^"\r\n]*)"[ \t]*\r?$', text)
+            if ids != [str(appid)] or len(folders) != 1:
+                continue
+            folder = folders[0]
+            if (re.fullmatch(r'[^\\/:*?"<>|\x00-\x1f]{1,255}', folder)
+                    and folder == folder.strip() and not folder.endswith('.')):
+                return folder
+        except (ImportError, OSError, TypeError, ValueError):
+            continue
+    return None
+
+
 def _path_lock(path):
     try:
         import public_preferences as _pp
@@ -540,6 +601,9 @@ class MediaHandler(BaseHTTPRequestHandler):
                         res = {'ok': True, 'started': False, 'dismissed': True}
                 backend_obj = getattr(self.server, 'backend', None)
                 settings_obj = backend_obj.call('get_settings', []) if res is None and backend_obj is not None else {}
+                expected_dir = None
+                if res is None and isinstance(settings_obj, dict) and settings_obj.get('launch_curtain') is True:
+                    expected_dir = _curtain_install_dir(aid_raw)
                 # The settings bridge can block while an SFW change is committed.
                 if res is None and MediaHandler._is_sfw_hidden(self, int(aid_raw)):
                     self.send_error(404)
@@ -557,6 +621,10 @@ class MediaHandler(BaseHTTPRequestHandler):
                     res = launch_curtain.start_curtain(
                         generation=ticket, shutdown=self.server.stop_event,
                         bmp_b64=data.get('bmp_b64'),
+                        clean_scene=bool(data.get('clean_scene')),
+                        expected_dir=expected_dir,
+                        reduced_motion=data.get('reduced_motion') is True,
+                        accent_hex=launch_curtain.validate_accent_hex(data.get('accent_hex')),
                         title=str(data.get('title') or ''),
                         max_wait_s=1.4 if data.get('preview_only') is True else 9.0,
                         preview_only=data.get('preview_only') is True,
@@ -1195,6 +1263,9 @@ class Backend:
                         generation=ticket, shutdown=getattr(self._pc_backend, 'stop_event', None),
                         title=str(name or 'Continue?') if safe or legacy else 'Continue?',
                         bmp_b64=data.get('bmp_b64') if safe else None,
+                        clean_scene=bool(data.get('clean_scene')),
+                        reduced_motion=data.get('reduced_motion') is True,
+                        accent_hex=launch_curtain.validate_accent_hex(data.get('accent_hex')) if safe else None,
                         monitor_rect=launch_curtain.validate_monitor_rect(data.get('monitor_rect')),
                         fade_s=0.2 if data.get('fade_s') == 0.2 else 0.55,
                         max_wait_s=1.4,

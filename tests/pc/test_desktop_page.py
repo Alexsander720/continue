@@ -35,7 +35,7 @@ def bundle():
     # Count actual adapter renders without adding a production debug API.
     source = source.replace('  function render() {', '  function render() { window.__desktopRenders=(window.__desktopRenders||0)+1;')
     instrumentation = """
-window.__dt = {publish: publishPcSettings, text: t, i18n: I18N,
+window.__dt = {publish: publishPcSettings, text: t, i18n: I18N, call,
   listeners: () => [settingsListeners.size, languageListeners.size, sourceListeners.size],
   language(code) { LANGUAGE=code; languageListeners.forEach(f=>f(code)); },
   settings(desktop) { window.__PW_MOUNT__('bp', PcSettings, {initialSection:'backgrounds',desktop}); },
@@ -416,7 +416,7 @@ def test_desktop_page_pending_sfw_safe_metadata_recovers(browser):
     page.close()
 
 
-def test_desktop_page_real_video_decode_and_pause(browser):
+def synthetic_webm(browser):
     generator = browser.new_page()
     encoded = generator.evaluate("""async () => {
       const canvas=document.createElement('canvas');canvas.width=160;canvas.height=90;
@@ -424,14 +424,21 @@ def test_desktop_page_real_video_decode_and_pause(browser):
       const recorder=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp8'});
       const done=new Promise(resolve=>recorder.onstop=resolve);
       recorder.ondataavailable=e=>parts.push(e.data);recorder.start();
-      const timer=setInterval(()=>{ctx.fillStyle='#314b60';ctx.fillRect(0,0,160,90);},40);
+      const timer=setInterval(()=>{
+        ctx.fillStyle='#314b60';ctx.fillRect(0,0,160,90);
+        ctx.fillStyle='#95cc88';ctx.fillRect(10,12,30,35);
+      },40);
       await new Promise(resolve=>setTimeout(resolve,400));recorder.stop();await done;
       clearInterval(timer);stream.getTracks().forEach(track=>track.stop());
       return await new Promise(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.readAsDataURL(new Blob(parts,{type:'video/webm'}));});
     }""")
     generator.close()
+    return base64.b64decode(encoded)
+
+
+def test_desktop_page_real_video_decode_and_pause(browser):
     card = {**CARD, 'media': {'rec':'media/fixture.webm'}}
-    page = mount(browser, card, real_media=base64.b64decode(encoded))
+    page = mount(browser, card, real_media=synthetic_webm(browser))
     hero(page)
     page.wait_for_function("document.querySelector('video')?.readyState>=2 && !document.querySelector('video').paused")
     assert page.locator('video').evaluate("v=>v.videoWidth===160 && v.muted && v.volume===0 && v.classList.contains('is-playing')")
@@ -1269,7 +1276,7 @@ def test_desktop_curtain_native_input_lifetime_art_preview_sfw_and_unload(browse
     bmp = base64.b64decode(first['bmp_b64'])
     assert bmp[:2] == b'BM' and struct.unpack_from('<ii',bmp,18) == (1280,720)
     assert len(bmp) == 54+1280*720*3
-    pixel = 54+((719-500)*1280+220)*3
+    pixel = 54+((719-450)*1280+640)*3  # centered above the save subtitle
     assert bmp[pixel:pixel+3] == b'\xff\xff\xff', 'the visible logo is composed over the hero'
     assert bmp[54:57] != b'\0\0\0', 'real background pixels, not a dark title frame'
     page.evaluate('__lifetime({bRunning:true,unAppID:2124490})')
@@ -1400,7 +1407,9 @@ def test_desktop_curtain_captures_owned_live_video_before_still(browser, tainted
           still.src='https://steamloopback.host/assets/2124490/library_hero.jpg';
           document.querySelector('.fixture_HeaderBackgroundImage').append(still);
           const video=document.querySelector('video.continue-desktop-video');
-          Object.defineProperties(video,{readyState:{value:4},videoWidth:{value:1280},videoHeight:{value:720}});
+          // This fixture serves HTML for media URLs. Override its decode error too.
+          Object.defineProperties(video,{readyState:{value:4},error:{value:null},
+                                         videoWidth:{value:1280},videoHeight:{value:720}});
         }""", tainted)
         page.wait_for_function("document.querySelector('#capture-hero').naturalWidth>0")
         context = page.evaluate("""() => {
@@ -1413,12 +1422,14 @@ def test_desktop_curtain_captures_owned_live_video_before_still(browser, tainted
         page.wait_for_function('__curtainRequests.length===1')
         request = page.evaluate('__curtainRequests[0]')
         assert request['appid'] == 2124490 and request['preview_only'] is True
+        assert request['clean_scene'] is (not tainted)
         assert base64.b64decode(request['bmp_b64'])[:2] == b'BM'
         assert [src['tag'] for src in page.evaluate('__captureSources')] == (['VIDEO', 'IMG'] if tainted else ['VIDEO'])
         # Normal launches use the same video-first capture path as the preview.
         page.locator('#play').click()
         page.wait_for_function('__curtainRequests.length===2')
         assert page.evaluate('__curtainRequests[1].bmp_b64===__curtainRequests[0].bmp_b64')
+        assert page.evaluate('__curtainRequests[1].clean_scene') is (not tainted)
         assert not page._desktop_errors
     finally:
         page.close()

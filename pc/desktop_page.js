@@ -1586,9 +1586,15 @@ ${bar} ${P('PlayBarCloudStatusContainer')} > *{grid-area:1/1!important;margin:0!
     const id = currentId();
     const hero = query(doc,header.TopCapsule);
     const background = query(hero,header.HeaderBackgroundImage);
-    const suppressed = id===appid && (card?.sfw_pending || card?.sfw_hidden || card?.sfw_suppressed);
+    const active = id===appid && card;
+    const suppressed = active && (_pcCurtainProtected(active) || sfwSuppressed(id, null, settings));
+    const currentView = active && !suppressed && view?.hero===hero ? view : null;
+    const resume = active && !suppressed && !emptyState(active) && active.display?.story !== false
+      && active.layout_sections?.place !== false;
     return {doc, appid:id, action, hero, suppressed,
-      video:id===appid && view?.hero===hero ? view?.video : null,
+      subtitle:resume ? active.place || active.chapter || active.block?.title : null,
+      overlay:currentView?.overlay || null,
+      video:currentView?.video?.isConnected ? currentView.video : null,
       background:background?.tagName === 'IMG' ? background : background?.querySelector('img'),
       logo:hero?.querySelector('.continue-desktop-logo, .gh-logo') || query(hero,header.TitleImageContainer)?.querySelector('img')};
   }, dispose() {

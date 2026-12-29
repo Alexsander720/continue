@@ -441,7 +441,10 @@ def test_rapid_launch_switch_then_suppressed_game_dismisses_without_capture(brow
                                           'sfw_mode': True, 'sfw_hidden_appids': [444]})
     try:
         desktop.hero(page)
-        events = page.evaluate("""() => {
+        events = page.evaluate("""async () => {
+          // Both rapid launches must already have a safe card under the current SFW policy.
+          __fixture.card = {...__fixture.card, appid:333};
+          await __dt.call('get_card',333);
           const events=[];
           window.fetch=(url,init)=>{events.push({url,...JSON.parse(init.body)});return Promise.resolve({ok:true})};
           const play=()=>document.querySelector('#play').click();
