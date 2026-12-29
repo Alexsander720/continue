@@ -1,0 +1,4 @@
+stages/
+data/
+__pycache__/
+*.sav
