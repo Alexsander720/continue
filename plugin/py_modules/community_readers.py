@@ -4,6 +4,7 @@ All paths originate in a fixed root registry. Invalid definitions/saves fail clo
 Community values are observations, never automatically marked as proven fields.
 """
 import base64
+import codecs
 import configparser
 from contextlib import contextmanager
 import json
@@ -487,7 +488,7 @@ def _regex_graph(pattern):
         raise ValueError('use 1 to 128 characters and one capture')
     edges = [[]]
     current = 0
-    group = 0
+    capture_start = None
     inside = False
     i = 0
 
@@ -499,14 +500,14 @@ def _regex_graph(pattern):
         c = pattern[i]
         if c in '()^$':
             if c == '(':
-                if group or inside:
+                if capture_start is not None:
                     raise ValueError('one unnested capture required')
                 inside = True
-                group += 1
+                capture_start = i + 1
             if c == ')':
                 if not inside:
                     raise ValueError('unmatched group')
-                if pattern[i - 1] == '(':
+                if i == capture_start:
                     raise ValueError('empty capture')
                 inside = False
             nxt = node()
@@ -545,7 +546,7 @@ def _regex_graph(pattern):
         if quantifier in ('*', '+'):
             edges[nxt].append(('char', matcher, nxt))
         current = nxt
-    if inside or group != 1:
+    if inside or capture_start is None:
         raise ValueError('one complete capture required')
     return edges, current
 
@@ -593,6 +594,46 @@ def _regex(pattern, text, budget=None):
         if best is not None and not active:
             break
     return text[best[1]:best[2]] if best is not None else None
+
+
+def _decode_xml(raw):
+    # Expat treats str input as already decoded. Choose the codec once,
+    # even when a legacy document also happens to be valid UTF-8.
+    signature = None
+    for prefix, codec in (
+        (codecs.BOM_UTF32_LE, 'utf-32-le'), (codecs.BOM_UTF32_BE, 'utf-32-be'),
+        (codecs.BOM_UTF16_LE, 'utf-16-le'), (codecs.BOM_UTF16_BE, 'utf-16-be'),
+        (codecs.BOM_UTF8, 'utf-8'),
+    ):
+        if raw.startswith(prefix):
+            signature = codec
+            raw = raw[len(prefix):]
+            break
+    if signature is None and raw.startswith((b'<\x00', b'\x00<')):
+        signature = 'utf-16-le' if raw[0] else 'utf-16-be'
+
+    if signature:
+        text = raw.decode(signature)
+        header = text
+    else:
+        # Without a Unicode signature the declaration itself is ASCII.
+        end = raw.find(b'?>') if raw.startswith(b'<?xml') and raw[5:6].isspace() else -1
+        header = raw[:end].decode('ascii') if end >= 0 else ''
+    match = re.match(r"""<\?xml\s[^?]*?\bencoding\s*=\s*['"]([A-Za-z][\w.-]*)['"]""", header)
+    if match and len(match[1]) > 64:
+        raise ValueError('unsupported XML encoding')
+    declared = codecs.lookup(match[1]).name if match else None
+    if signature:
+        family = signature.removesuffix('-le').removesuffix('-be')
+        if declared and declared not in (signature, family):
+            raise ValueError('contradictory XML encoding')
+        return text
+    codec = declared or 'utf-8'
+    # Exclude Python transformation codecs such as unicode_escape.
+    if not re.fullmatch(r'utf-8|ascii|iso8859-[0-9]+|cp125[0-8]|shift_jis|gbk|gb18030|'
+                        r'big5|euc_jp|euc_kr|koi8-[ru]', codec):
+        raise ValueError('unsupported XML encoding')
+    return raw.decode(codec)
 
 
 def _xml(data, *, duplicate_paths=None):
@@ -647,23 +688,7 @@ def _xml(data, *, duplicate_paths=None):
         return values
 
     try:
-        if isinstance(data, (bytes, bytearray)):
-            raw = bytes(data)
-            is_utf16_like = raw.startswith((b'\xff\xfe', b'\xfe\xff', b'<\x00', b'\x00<'))
-            strict_utf8 = False
-            if not is_utf16_like:
-                try:
-                    raw.decode('utf-8-sig')
-                    strict_utf8 = True
-                except UnicodeDecodeError:
-                    strict_utf8 = False
-            if is_utf16_like or not strict_utf8:
-                try:
-                    return _run_parse(raw)
-                except expat.ExpatError:
-                    pass
-            return _run_parse(_decode_text(raw))
-        return _run_parse(data)
+        return _run_parse(_decode_xml(data) if isinstance(data, (bytes, bytearray)) else data)
     except (expat.ExpatError, UnicodeDecodeError, LookupError) as error:
         raise ValueError('malformed XML') from error
 
@@ -724,25 +749,70 @@ def _decode_json_bytes(content):
         raise
 
 
+def _sqlite_fingerprint(paths):
+    result = {}
+    for suffix, path in paths.items():
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            result[suffix] = None
+            continue
+        if _stat_is_link(info) or not stat.S_ISREG(info.st_mode):
+            raise ValueError('unsafe SQLite file')
+        result[suffix] = (info.st_mtime_ns, info.st_size, info.st_ino)
+    return result
+
+
+def _copy_sqlite(source, db):
+    # The caller's format probe predates these stats. Read the main file
+    # again in the same window as both sidecars, including on a retry.
+    paths = {suffix: source.with_name(source.name + suffix) for suffix in ('', '-wal', '-journal')}
+    for _ in range(2):
+        before = _sqlite_fingerprint(paths)
+        try:
+            for suffix, path in paths.items():
+                target = db.with_name(db.name + suffix)
+                if suffix and (not before[suffix] or not before[suffix][1]):
+                    target.unlink(missing_ok=True)  # discard a previous attempt's sidecar
+                    continue
+                data, _mtime = _read_file(path, MAX_SAVE)
+                if before[suffix] is None or len(data) != before[suffix][1]:
+                    raise ValueError('incomplete SQLite snapshot')
+                if not suffix and not data.startswith(b'SQLite format 3\x00'):
+                    raise ValueError('invalid SQLite database')
+                # Multi-database rollback can reference a super-journal by
+                # absolute path. Never let recovery follow it outside the copy.
+                if suffix == '-journal' and data.endswith(b'\xd9\xd5\x05\xf9\x20\xa1\x63\xd7'):
+                    raise ValueError('unsupported SQLite super-journal')
+                target.write_bytes(data)
+        except (OSError, ValueError):
+            if before == _sqlite_fingerprint(paths):
+                raise
+            continue
+        if before == _sqlite_fingerprint(paths):
+            return
+    raise ValueError('unstable SQLite snapshot')
+
+
 @contextmanager
 def _sqlite_snapshot(content, source_path=None):
     """Only SQLite's private copy may ever have a journal or shared memory."""
     if not content.startswith(b'SQLite format 3\x00') or len(content) > MAX_SAVE:
         raise ValueError('invalid SQLite database')
-    wal = b''
-    if source_path is not None:
-        source = Path(source_path).absolute()
-        try:
-            wal, _ = _read_file(source.with_name(source.name + '-wal'), MAX_SAVE)
-        except FileNotFoundError:
-            pass
     with tempfile.TemporaryDirectory(prefix='continue-cr-') as folder:
         db = Path(folder) / 'save.sqlite'
-        db.write_bytes(content)
-        if wal:
-            db.with_name('save.sqlite-wal').write_bytes(wal)
-        # immutable ignores WAL, so use ordinary read-only mode on that copy.
-        uri = db.as_uri() + ('?mode=ro' if wal else '?mode=ro&immutable=1')
+        if source_path is None:
+            db.write_bytes(content)
+        else:
+            _copy_sqlite(Path(source_path).absolute(), db)
+        # Hot rollback requires write access to the private database. WAL
+        # needs shared memory, but can keep the database itself read-only.
+        mode = 'ro&immutable=1'
+        if db.with_name('save.sqlite-journal').exists():
+            mode = 'rw'
+        elif db.with_name('save.sqlite-wal').exists():
+            mode = 'ro'
+        uri = db.as_uri() + '?mode=' + mode
         try:
             conn = sqlite3.connect(uri, uri=True, timeout=0.5)
             try:
@@ -804,16 +874,29 @@ def _msgpack(content):
         remaining -= count
         if remaining < 0 or depth > MAX_JSON_DEPTH:
             raise _WorkLimit('MessagePack node/depth limit')
+        # Compare decoded keys locally to each map. The same integer or
+        # string can have several wire representations.
+        seen = set() if mapping else None
+
+        def remember(value):
+            if value in seen:
+                raise ValueError('duplicate MessagePack map key')
+            seen.add(value)
+
         for index in range(count):
             tag = take(1)[0]
             key = mapping and index % 2 == 0
             if tag <= 0x7f or tag >= 0xe0:
+                if key:
+                    remember(tag if tag <= 0x7f else tag - 256)
                 continue
             if tag in _common._MP_NUMBERS:
                 unpack, size = _common._MP_NUMBERS[tag]
                 raw = take(size)
                 if tag in (0xca, 0xcb) and (key or not math.isfinite(unpack(raw, 0)[0])):
                     raise ValueError('invalid MessagePack number')
+                if key:
+                    remember(unpack(raw, 0)[0])
                 continue
             if tag in _common._MP_SIZES:
                 size = int.from_bytes(take(_common._MP_SIZES[tag]), 'big')
@@ -828,9 +911,13 @@ def _msgpack(content):
             else:
                 raise ValueError('invalid MessagePack type or key')
             if 0xa0 <= tag <= 0xbf or 0xd9 <= tag <= 0xdb:
-                take(size).decode('utf-8')
+                text = take(size).decode('utf-8')
+                if key:
+                    remember(text)
             elif 0xc4 <= tag <= 0xc6:
-                take(size)
+                binary = take(size)
+                if key:
+                    remember(bytes(binary))
             elif key:
                 raise ValueError('unsupported MessagePack map key')
             elif 0x80 <= tag <= 0x8f or tag in (0xde, 0xdf):

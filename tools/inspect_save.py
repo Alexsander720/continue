@@ -286,7 +286,7 @@ def diff_saves(before_path: Path, after_path: Path, fmt: str = "auto") -> dict[s
     return diff_stages([before_path, after_path], fmt)
 
 
-def diff_stages(paths, fmt="auto"):
+def diff_stages(paths, fmt="auto", *, selectors=()):
     if not 2 <= len(paths) <= 4:
         raise ValueError("Choose two to four saves in play order.")
     stages = []
@@ -305,6 +305,19 @@ def diff_stages(paths, fmt="auto"):
         change = _change(key, [fields.get(key) for fields in stages])
         if change:
             changes.append(change)
+    # A moving index is a comparison of its own. A fixed alias already
+    # represented by its positive path in the preview counts only once.
+    if fmt1 == "json" and selectors:
+        reported = {ch["path"] for ch in changes}
+        for path in dict.fromkeys(selectors):
+            if path in reported or not _is_valid_community_path(fmt1, path):
+                continue
+            identity, change = _selection(stages, path)
+            if len(set(identity)) == 1 and identity[0] in reported:
+                continue
+            if change and all(identity):
+                changes.append(change)
+                all_keys.append(path)
     warnings = sorted(set().union(*(fields.warnings for fields in stages)))
     if fmt1 in ("json", "ini", "xml"):
         skipped = [ch["path"] for ch in changes if not _is_valid_community_path(fmt1, ch["path"])]
@@ -355,18 +368,31 @@ def _selection(stages, path):
 _UUID = re.compile(r"(?i)[0-9a-f]{8}(?:-?[0-9a-f]{4}){3}-?[0-9a-f]{12}")
 _TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?")
 _NOISE = {"timestamp", "time", "datetime", "lastsave", "lastsaved", "lastmodified", "savedat", "updatedat",
-          "createdat", "savetime", "session", "sessionid", "uuid", "guid", "resolution", "screenwidth",
-          "screenheight", "windowwidth", "windowheight", "fullscreen", "volume", "muted"}
+          "createdat", "savetime", "lastsavetime", "session", "sessionid", "sessiontime", "uuid", "guid",
+          "resolution", "fullscreen", "volume", "muted"}
+_DISPLAY = {"screen", "display", "window"}
+_DIMENSIONS = {"width", "height", "resolution"}
+_NOISE.update(prefix + dimension for prefix in _DISPLAY for dimension in _DIMENSIONS)
+_WORD_BREAK = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|[^A-Za-z0-9]+")
+
+
+def _volatile_name(part):
+    words = [word.lower() for word in _WORD_BREAK.split(part) if word]
+    if words and words[-1] == "utc":
+        words.pop()
+    if "".join(words) in _NOISE:
+        return True
+    if any(w in {"timestamp", "uuid", "guid", "volume"} for w in words):
+        return True
+    return any(a + b in {"sessionid", "sessiontime", "savetime", "timestamp"}
+               or (a in _DISPLAY and b in _DIMENSIONS) for a, b in zip(words, words[1:]))
 
 
 def _noisy(change):
-    parts = re.split(r"[./]", change["path"].lower())
-    tokens = [re.sub("[^a-z0-9]", "", part) for part in parts]
-    if any(t in _NOISE or "timestamp" in t or t.startswith(("screenresolution", "volume"))
-           or t.endswith(("uuid", "guid", "volume", "resolution", "sessionid", "savetime"))
-           for t in tokens):
+    parts = re.split(r"[./]", change["path"])
+    if any(_volatile_name(part) for part in parts):
         return True
-    if len(tokens) > 1 and tokens[-2] in ("screen", "display", "window") and tokens[-1] in ("width", "height"):
+    if len(parts) > 1 and parts[-2].lower() in _DISPLAY and parts[-1].lower() in _DIMENSIONS:
         return True
     values = change.get("values", [change["before"], change["after"]])
     return any(v is None or isinstance(v, bool) or (isinstance(v, str) and (
@@ -529,7 +555,10 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     try:
         paths = [args.before, args.after, *args.later]
-        diff_res = diff_stages(paths, fmt=args.format)
+        if args.out and len(args.include) > 32:
+            raise ValueError("Select at most 32 facts")
+        selectors = [p for p in (*args.include, args.place, args.objective) if p] if args.out else []
+        diff_res = diff_stages(paths, fmt=args.format, selectors=selectors)
     except (OSError, ValueError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, allow_nan=False), file=sys.stderr)
         return 1

@@ -140,14 +140,13 @@ def _read(data_dir):
         raw, _ = community_readers._read_file(path, MAX_BYTES + 1024)
         state = _validated(raw, stored=True)
         from non_steam_resolver import normalize_title
-        titles, ambiguous = {}, set()
+        titles = {}
         for appid, spec in state["readers"].items():
             title = normalize_title(spec["name"])
-            if not title or title in titles:
-                ambiguous.add(title)
-            titles[title] = int(appid)
-        for title in ambiguous:
-            del titles[title]
+            if title:
+                # match_title checks membership before stripping edition tags.
+                # Keep a collision as an exact match with no usable AppID.
+                titles[title] = None if title in titles else int(appid)
     except (OSError, ValueError, RecursionError):
         return {}, {}
     with _lock:

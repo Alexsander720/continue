@@ -131,6 +131,43 @@ def test_xml_limits_and_unknown_codec(payload):
         cr._xml(payload)
 
 
+@pytest.mark.parametrize("declared, codec, value", [
+    ("latin-1", "latin-1", "Ã©"),  # C3 A9 is also valid UTF-8, with a different meaning
+    ("ISO-8859-1", "latin-1", "café"), ("windows-1252", "cp1252", "€"),
+    ("cp1252", "cp1252", "Ã©"), ("US-ASCII", "ascii", "camp"),
+    ("UTF-8", "utf-8-sig", "Ліс"), ("UTF-16", "utf-16", "雪"),
+    ("UTF-16BE", "utf-16-be", "雪"), ("utf-32", "utf-32", "雪"),
+])
+def test_xml_uses_declared_encoding(declared, codec, value):
+    raw = f"<?xml version='1.0'\n encoding = '{declared}'?><s>{value}</s>".encode(codec)
+    assert cr._xml(raw) == inspector._flatten_xml(raw) == {"s": value}
+
+
+@pytest.mark.parametrize("declared, codec, value", [
+    ("bogus", "utf-8", "plain"), ("bogus", "utf-16", "plain"),
+    ("latin-1", "utf-8-sig", "plain"), ("UTF-8", "utf-16", "plain"),
+    ("UTF-16BE", "utf-16-le", "plain"), ("UTF-16", "utf-8", "plain"),
+    ("ascii", "utf-8", "café"), ("utf-8", "latin-1", "café"),
+    ("unicode_escape", "ascii", "plain"),
+])
+def test_xml_rejects_unknown_incompatible_and_invalid_encodings(declared, codec, value):
+    raw = f'<?xml version="1.0" encoding="{declared}"?><s>{value}</s>'.encode(codec)
+    with pytest.raises(ValueError):
+        cr._xml(raw)
+    with pytest.raises(ValueError, match="Invalid XML"):
+        inspector._flatten_xml(raw)
+
+
+@pytest.mark.parametrize("first, second", [
+    (b"\xa1x", b"\xa1x"), (b"\xa1x", b"\xd9\x01x"), (b"\x01", b"\xcd\x00\x01"),
+    (b"\xff", b"\xd0\xff"), (b"\xc4\x01x", b"\xc5\x00\x01x"),
+])
+def test_messagepack_rejects_duplicate_decoded_keys_per_map(first, second):
+    with pytest.raises(ValueError, match="duplicate"):
+        cr._msgpack(b"\x91\x82" + first + b"\x01" + second + b"\x02")
+    assert len(cr._msgpack(b"\x92\x81" + first + b"\x01\x81" + second + b"\x02")) == 2
+
+
 def test_messagepack_scalar_types_and_selectors():
     # {"a.b": [false, -2, {"n": 3}], 5: 8, "x": 2.5, "e": ext, "b": binary}
     data = (b"\x85\xa3a.b\x93\xc2\xfe\x81\xa1n\x03\x05\x08\xa1x\xca" + struct.pack(">f", 2.5)
@@ -213,6 +250,123 @@ def test_sqlite_snapshot_includes_wal_without_writing_to_source(tmp_path, monkey
         con.close()
 
 
+def test_sqlite_hot_journal_rolls_back_only_in_private_copy(tmp_path):
+    writer = tmp_path / "writer.db"
+    frozen = tmp_path / "frozen.db"
+    con = sqlite3.connect(writer)
+    try:
+        con.execute("PRAGMA journal_mode=DELETE")
+        con.execute("PRAGMA page_size=4096")
+        con.execute("PRAGMA cache_size=3")
+        con.execute("CREATE TABLE player(level INTEGER, pad BLOB)")
+        con.executemany("INSERT INTO player VALUES (?, zeroblob(3000))", [(42,)] * 32)
+        con.commit()
+        # Force dirty pages out of the small cache, then freeze the pair
+        # before the writer rolls back. Never open the frozen source in SQLite.
+        con.execute("UPDATE player SET level=77")
+        for suffix in ("", "-journal"):
+            write(Path(str(frozen) + suffix), Path(str(writer) + suffix).read_bytes())
+    finally:
+        con.close()
+
+    def snapshot():
+        return {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in tmp_path.iterdir()}
+
+    before = snapshot()
+    raw = frozen.read_bytes()
+    assert cr._read_sqlite_fields(raw, ["player.level"]) == {"player.level": 77}
+    with cr._sqlite_snapshot(raw, frozen) as private:
+        assert Path(private.execute("PRAGMA database_list").fetchone()[2]).parent != tmp_path
+        assert private.execute("PRAGMA query_only").fetchone() == (1,)
+        assert private.execute("SELECT DISTINCT level FROM player").fetchall() == [(42,)]
+    assert snapshot() == before
+
+
+def test_sqlite_retries_replaced_database_and_discards_old_journal(tmp_path, monkeypatch):
+    source, replacement = tmp_path / "save.db", tmp_path / "next.db"
+    for path, level in [(source, 1), (replacement, 2)]:
+        con = sqlite3.connect(path)
+        try:
+            con.execute("CREATE TABLE player(level INTEGER)")
+            con.execute("INSERT INTO player VALUES (?)", (level,))
+            con.commit()
+        finally:
+            con.close()
+    journal = write(tmp_path / "save.db-journal", bytes(512))
+    old = source.read_bytes()
+    read_file = cr._read_file
+    reads = []
+
+    def replace_during_copy(path, limit):
+        result = read_file(path, limit)
+        reads.append(path)
+        if path == journal:
+            replacement.replace(source)
+            journal.unlink()
+        return result
+
+    monkeypatch.setattr(cr, "_read_file", replace_during_copy)
+    with cr._sqlite_snapshot(old, source) as private:
+        db = Path(private.execute("PRAGMA database_list").fetchone()[2])
+        assert not Path(str(db) + "-journal").exists()
+        assert private.execute("SELECT level FROM player").fetchone() == (2,)
+    assert reads == [source, journal, source]
+
+
+def test_sqlite_declines_external_super_journal_before_recovery(tmp_path, monkeypatch):
+    source = write(tmp_path / "save.db", b"SQLite format 3\0" + bytes(4096))
+    write(tmp_path / "save.db-journal", bytes(512) + b"\xd9\xd5\x05\xf9\x20\xa1\x63\xd7")
+    monkeypatch.setattr(sqlite3, "connect", lambda *a, **kw: pytest.fail("opened multi-database journal"))
+    with pytest.raises(ValueError, match="super-journal"):
+        cr._read_sqlite_fields(source.read_bytes(), ["player.level"], source)
+
+
+@pytest.mark.parametrize("field", ["st_mtime_ns", "st_size", "st_ino"])
+def test_sqlite_detects_single_metadata_change(tmp_path, monkeypatch, field):
+    source = write(tmp_path / "save.db", b"SQLite format 3\0" + bytes(4096))
+    read_file = cr._read_file
+    reads = []
+
+    def change_once(path, limit):
+        result = read_file(path, limit)
+        if not reads:
+            info = path.stat()
+            if field == "st_ino":
+                write(tmp_path / "swap.db", result[0]).replace(path)
+            elif field == "st_size":
+                write(path, result[0] + b"x")
+            delta = 2_000_000_000 if field == "st_mtime_ns" else 0
+            os.utime(path, ns=(info.st_atime_ns, info.st_mtime_ns + delta))
+        reads.append(path)
+        return result
+
+    monkeypatch.setattr(cr, "_read_file", change_once)
+    cr._copy_sqlite(source, tmp_path / "private.db")
+    assert reads == [source, source]
+
+
+@pytest.mark.parametrize("suffix", ["", "-wal", "-journal"])
+def test_sqlite_rejects_repeated_changes_before_opening(tmp_path, monkeypatch, suffix):
+    source = write(tmp_path / "save.db", b"SQLite format 3\0" + bytes(4096))
+    changed = Path(str(source) + suffix)
+    read_file = cr._read_file
+    attempts = []
+
+    def churn(path, limit):
+        result = read_file(path, limit)
+        if path == source:
+            attempts.append(path)
+            with changed.open("ab") as stream:
+                stream.write(b"x")
+        return result
+
+    monkeypatch.setattr(cr, "_read_file", churn)
+    monkeypatch.setattr(sqlite3, "connect", lambda *a, **kw: pytest.fail("opened unstable copy"))
+    with pytest.raises(ValueError, match="unstable SQLite"):
+        cr._read_sqlite_fields(source.read_bytes(), ["player.level"], source)
+    assert len(attempts) == 2
+
+
 def test_sqlite_multi_stage_and_corruption(tmp_path):
     paths = [tmp_path / f"stage{i}.db" for i in range(3)]
     for i, path in enumerate(paths):
@@ -263,6 +417,41 @@ def test_four_stage_cli_noise_bool_changes_and_selector_roundtrip(tmp_path, caps
         inspector.build_community_reader_spec(diff, include=[last, last])
     with pytest.raises(ValueError, match="four"):
         inspector.diff_stages(paths + paths[:1])
+
+
+@pytest.mark.parametrize("option", ["--include", "--place", "--objective"])
+def test_cli_counts_explicit_tail_outside_preview(tmp_path, capsys, option):
+    paths = [write(tmp_path / f"{i}.json", {"items": [0] * (65 + i) + [v]})
+             for i, v in enumerate([2, 7, 2])]
+    out = tmp_path / "draft.json"
+    assert inspector.main([*map(str, paths), option, "items.-1", "--out", str(out)]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["changed_count"] == result["changes_shown"] == 1
+    assert result["total_fields"] == 65
+    assert result["changes"] == [{"path": "items.-1", "before": 2, "after": 2,
+                                   "kind": "returned_to_start", "values": [2, 7, 2]}]
+    spec = json.loads(out.read_bytes())
+    selected = spec["facts"][0] if option == "--include" else spec[option[2:]]
+    assert selected["path"] == "items.-1"
+
+
+def test_cli_counts_visible_tail_alias_once(tmp_path, capsys):
+    paths = [write(tmp_path / f"{i}.json", {"items": [i]}) for i in range(2)]
+    assert inspector.main([*map(str, paths), "--include", "items.-1", "--out", str(tmp_path / "out")]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["changed_count"] == result["total_fields"] == 1
+
+
+def test_auto_draft_noise_uses_whole_words_and_setting_context(tmp_path):
+    noise = ["lastSaveTimeUtc", "last_save_time_UTC", "sessionTime", "displayWidth",
+             "DisplayHeight", "display_resolution", "musicVolume", "profileTimestampUtc", "sessionGUID"]
+    progress = ["volumesCollected", "questResolution", "quest_resolution", "questsCompleted"]
+    paths = [write(tmp_path / f"{i}.json", {key: i for key in noise + progress}) for i in range(2)]
+    diff = inspector.diff_stages(paths)
+    assert diff["changed_count"] == len(noise + progress)
+    spec = inspector.build_community_reader_spec(diff, auto_draft=True, max_facts=32)
+    assert {f["path"] for f in spec["facts"]} == set(progress)
+    assert inspector.build_community_reader_spec(diff, include=noise)["facts"][0]["path"] == noise[0]
 
 
 def test_dotted_collision_and_alias_identity(tmp_path):
@@ -405,6 +594,14 @@ def test_explicit_account_path_enables_wildcard(tmp_path):
     assert spec["account_dir_wildcard"] is True
 
 
+def test_regex_escaped_open_parenthesis_is_a_capture_atom():
+    cr._schema(definition(format="regex", facts=[], place={"pattern": r"(\()"}))
+    assert cr._regex(r"(\()", "A(B") == "("
+    assert cr._regex(r"^(a\()$", "a(") == "a("
+    with pytest.raises(ValueError, match="empty capture"):
+        cr._regex(r"\(()", "(")
+
+
 def test_regex_preview_nonmatch_and_work_budget(tmp_path, monkeypatch):
     spec = write(tmp_path / "999999.json", definition(format="regex", facts=[], place={"pattern": r"gold=(\d+)"}))
     sample = write(tmp_path / "example", b"silver=3")
@@ -468,6 +665,15 @@ def test_catalog_ambiguous_title_is_never_guessed(tmp_path):
     assert catalog.refresh(tmp_path, download=lambda _: (raw, "tag"))["games"] == 2
     assert catalog.match("Example Quest", tmp_path) is None
     assert catalog.entry(2, tmp_path)["name"] == "Example Quest™"
+
+
+def test_exact_ambiguous_edition_blocks_base_title_fallback(tmp_path):
+    readers = {"1": definition(name="Quest"), "2": definition(name="Quest Remastered"),
+               "3": definition(name="Quest™ Remastered"), "4": definition(name="QUEST REMASTERED")}
+    write(tmp_path / catalog.FILE, document(readers))
+    assert catalog.match("Quest Remastered®", tmp_path) is None
+    assert catalog.match("Quest", tmp_path) == catalog.match("Quest (GOG)", tmp_path) == 1
+    assert catalog.entry(2, tmp_path)["name"] == "Quest Remastered"
 
 
 @pytest.mark.parametrize("status, length", [(206, 3), (200, 1000), (200, -1)])
