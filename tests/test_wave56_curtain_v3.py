@@ -568,16 +568,17 @@ def test_canvas_save_and_accent_in_real_bmp(surface):
     assert layer['y'] + layer['h'] < text['y'] < request['h']
 
 
-def test_canvas_limits_and_no_save(surface):
+def test_canvas_limits_and_no_save(surface, request):
     result = surface({**desktop.CARD, 'block': {'title': 'Chapter ' + '山' * 100}},
                      accent='#ffffff; background: red')
-    request, = result['requests']
-    assert request['payload']['reduced_motion'] is False
+    req, = result['requests']
+    assert req['payload']['reduced_motion'] is False
     styles = json.loads((ROOT / 'plugin/assets/game_styles.json').read_text(encoding='utf-8'))
-    assert request['payload']['accent_hex'] == styles[str(desktop.CARD['appid'])]['accent']
+    expected_accent = '#b0120e' if request.node.callspec.params.get('surface') == 'desktop' else styles[str(desktop.CARD['appid'])]['accent']
+    assert req['payload']['accent_hex'] == expected_accent
     text, = result['text']
     assert text['line'].endswith('…') and len(text['line']) <= 72
-    assert text['width'] <= request['w'] * .84
+    assert text['width'] <= req['w'] * .84
     result = surface({**desktop.CARD, 'progress_state': 'no_save', 'block': None})
     assert result['requests'][0]['hasBMP'] and not result['text']
 

@@ -128,8 +128,9 @@ def _checked(path):
     absolute = Path(os.path.abspath(raw))
     for part in (*reversed(absolute.parents), absolute):
         info = part.lstat()
-        if (stat.S_ISLNK(info.st_mode) or getattr(info, "st_reparse_tag", 0)
-                or getattr(info, "st_file_attributes", 0) & 0x400):
+        tag = getattr(info, "st_reparse_tag", 0)
+        if (stat.S_ISLNK(info.st_mode)
+                or (bool(tag & 0x20000000) if tag else bool(getattr(info, "st_file_attributes", 0) & 0x400))):
             raise ValueError("linked input")
     return absolute, info
 
