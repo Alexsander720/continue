@@ -693,6 +693,203 @@ ${rules}`;
 .continue-desktop-subtitle,.continue-desktop-fact-value{font-family:${serif};color:#f0e8e4}
 .continue-desktop-fact+.continue-desktop-fact:before{width:5px;height:9px;background:var(--cd-accent);border-radius:100% 0;transform:translate(-2px,-50%) rotate(22deg)}
 `, 'radial-gradient(ellipse at 42% 10%,#f0e8e41c,transparent 59%)');
+      case 108710: // Alan Wake — a flashlight cuts through the pines in Bright Falls.
+        return theme('#eee0b9','7,18,17',`
+.continue-desktop-logo-text{font:700 clamp(25px,2.6cqw,34px)/1.1 Georgia,serif;letter-spacing:.07em;text-transform:uppercase}
+.continue-desktop-where:before{background:linear-gradient(transparent,var(--cd-accent) 35%,white 50%,var(--cd-accent) 65%,transparent);box-shadow:0 0 8px #eee0b98a}
+.continue-desktop-where:after{left:6px;translate:0 -50%;width:12px;height:38px;background:linear-gradient(90deg,#fffbe6,transparent);clip-path:polygon(0 45%,100% 0,100% 100%,0 55%)}
+.continue-desktop-title{font-family:Georgia,serif;color:#fff9e7;letter-spacing:.015em}
+.continue-desktop-subtitle{font-family:Georgia,serif;font-style:italic;color:#e1ebe3}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:${sans};color:var(--cd-accent);letter-spacing:.2em}
+.continue-desktop-fact+.continue-desktop-fact:before{background:linear-gradient(transparent,var(--cd-accent),transparent)}
+`, 'radial-gradient(ellipse 440px 120px at 0 54%,#eee0b912,transparent)');
+      case 362680: // Fran Bow — a garnet set in the spine of a violet storybook.
+        return theme('#d96c84','25,12,30',`
+.continue-desktop-logo-text{font:italic 700 clamp(26px,2.8cqw,34px)/1.12 Georgia,serif;color:#ffd1d8}
+.continue-desktop-where:before{background:linear-gradient(transparent,#f0dcd4 28% 72%,transparent)}
+.continue-desktop-where:after{width:10px;height:10px;transform:rotate(45deg);border:1px solid var(--cd-accent);background:radial-gradient(#f0dcd4 2px,#32162d 2px);box-shadow:0 0 0 2px #241027}
+.continue-desktop-title{font-family:"Palatino Linotype",${serif};letter-spacing:.035em;color:#f0dcd4;text-shadow:1px 2px #693048,0 2px 9px #130920}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:Georgia,serif;color:#ffc1cd;letter-spacing:.18em}
+.continue-desktop-subtitle{font-family:${serif};font-style:italic;color:#ebdafa}
+.continue-desktop-fact-value{font-family:Georgia,serif}
+.continue-desktop-fact+.continue-desktop-fact:before{width:5px;height:5px;border-radius:50%;background:var(--cd-accent);box-shadow:0 -7px 0 -2px #f0dcd4,0 7px 0 -2px #f0dcd4}
+`, 'radial-gradient(ellipse at 16% 2%,#69247330,transparent 58%)');
+      case 391540: // UNDERTALE — a stepped heart cursor inside the dialogue box.
+        return theme('#ffffff','0,0,0',`
+.continue-desktop-logo-text{font:900 clamp(25px,2.7cqw,32px)/1 ${mono};letter-spacing:.08em;text-transform:uppercase}
+.continue-desktop-where{border:3px solid white;background:#000;padding:5px 12px 5px 34px;gap:2px}
+.continue-desktop-where:before{display:none}
+.continue-desktop-where:after{left:16px;top:14px;width:16px;height:14px;background:#ff3b3b;clip-path:polygon(0 14%,12.5% 14%,12.5% 0,37.5% 0,37.5% 14%,62.5% 14%,62.5% 0,87.5% 0,87.5% 14%,100% 14%,100% 43%,87.5% 43%,87.5% 57%,75% 57%,75% 71%,62.5% 71%,62.5% 86%,50% 100%,37.5% 86%,37.5% 71%,25% 71%,25% 57%,12.5% 57%,12.5% 43%,0 43%)}
+.continue-desktop-where>*,.continue-desktop-fact-label,.continue-desktop-fact-value,.continue-desktop-ic{font-family:${mono};font-weight:700;color:white;letter-spacing:0;text-shadow:none}
+.continue-desktop-title{font-size:clamp(25px,2.8cqw,34px);line-height:1.06}
+.continue-desktop-kicker,.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:#ffe84a}
+.continue-desktop-fact+.continue-desktop-fact:before{width:14px;height:16px;transform:translate(-6px,-50%);background:#ffe84a;clip-path:polygon(50% 0,64% 37%,100% 50%,64% 63%,50% 100%,36% 63%,0 50%,36% 37%)}
+`);
+      case 424840: // Little Nightmares
+      case 2149010: // Enhanced Edition — the same narrow shaft of raincoat yellow.
+        return theme('#f0c43c','7,14,22',`
+.continue-desktop-logo-text{font:700 clamp(24px,2.6cqw,34px)/1.1 "Bahnschrift Condensed",${sans};text-transform:uppercase;letter-spacing:.1em}
+.continue-desktop-where{padding-left:18px}
+.continue-desktop-where:before{width:2px;left:5px;background:linear-gradient(transparent,var(--cd-accent) 22% 78%,transparent);box-shadow:0 0 10px #f0c43c66}
+.continue-desktop-where:after{left:6px;top:76%;width:10px;height:16px;background:var(--cd-accent);clip-path:polygon(50% 0,85% 30%,72% 37%,100% 100%,0 100%,28% 37%,15% 30%)}
+.continue-desktop-title{font:600 clamp(28px,3.1cqw,40px)/1.06 "Bahnschrift Condensed","Arial Narrow",${sans};letter-spacing:.055em;text-transform:uppercase;color:#f1f0df}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:${sans};letter-spacing:.21em;color:var(--cd-accent)}
+.continue-desktop-subtitle{color:#cedbe2;letter-spacing:.025em}
+.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:var(--cd-accent)}
+`, 'linear-gradient(104deg,#02070c64,transparent 48%)');
+      case 504230: // Celeste — snow on a double summit above the berry trail.
+        return theme('#ff6b8b','15,15,40',`
+.continue-desktop-logo-text{font:900 clamp(26px,2.8cqw,34px)/1.1 "Segoe UI",sans-serif;letter-spacing:.06em;color:#fff3f7;text-shadow:0 2px #a53366,0 4px #331c57}
+.continue-desktop-where:before{left:5px;width:3px;background:linear-gradient(transparent,#7be3ff 22% 38%,var(--cd-accent) 76%,transparent)}
+.continue-desktop-where:after{left:8px;top:36%;width:16px;height:13px;background:linear-gradient(white 38%,#7be3ff 38%);clip-path:polygon(0 100%,38% 0,60% 48%,76% 24%,100% 100%)}
+.continue-desktop-title{font:800 clamp(26px,2.9cqw,38px)/1.12 "Segoe UI",sans-serif;letter-spacing:-.02em;color:#fff7fc;text-shadow:0 2px #613671,0 3px 8px #090721}
+.continue-desktop-kicker,.continue-desktop-fact-label,.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:#7be3ff}
+.continue-desktop-subtitle{font-family:"Segoe UI",sans-serif;font-weight:600;color:#ffd3e0}
+.continue-desktop-fact+.continue-desktop-fact:before{width:6px;height:6px;border-radius:50%;background:var(--cd-accent);box-shadow:0 -9px 0 -1px #7be3ff}
+`, 'radial-gradient(ellipse at 32% 0,#584ec130,transparent 62%)');
+      case 532210: // Life is Strange 2 — a dashed road and a campfire in the travel journal.
+        return theme('#e8a85c','12,23,21',`
+.continue-desktop-logo-text{font:700 clamp(24px,2.6cqw,33px)/1.1 "Trebuchet MS",sans-serif;letter-spacing:.035em;color:#fff1d5}
+.continue-desktop-where:before{background:repeating-linear-gradient(#8cc4b8 0 6px,transparent 6px 10px)}
+.continue-desktop-where:after{width:12px;height:19px;background:linear-gradient(var(--cd-accent) 45%,#ffe3a6);clip-path:polygon(0 72%,20% 35%,32% 54%,57% 0,100% 68%,83% 92%,50% 100%,16% 92%)}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:"Trebuchet MS",sans-serif;color:#8cc4b8;letter-spacing:.16em}
+.continue-desktop-title{font-family:Georgia,serif;font-style:italic;color:#fff0d8}
+.continue-desktop-subtitle{font-family:"Trebuchet MS",sans-serif;color:#fae0bd}
+.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:var(--cd-accent)}
+.continue-desktop-fact+.continue-desktop-fact:before{height:19px;transform:translateY(-50%) rotate(14deg);background:#8cc4b8;box-shadow:3px 0 #8cc4b877}
+`, 'linear-gradient(105deg,#27191159 0 700px,transparent 1020px)');
+      case 541570: // Sally Face — tracking errors, a record light and offset VHS ink.
+        return theme('#79c8f0','10,15,27',`
+.continue-desktop-logo-text{font:900 clamp(25px,2.8cqw,34px)/1.08 "Arial Black",sans-serif;color:var(--cd-accent);text-shadow:2px 1px #8b293e}
+.continue-desktop-where:before{left:5px;width:3px;background:repeating-linear-gradient(var(--cd-accent) 0 2px,transparent 2px 4px)}
+.continue-desktop-where:after{top:8px;width:10px;height:10px;border-radius:50%;background:#d94f5c;box-shadow:0 0 0 3px #111421}
+.continue-desktop-kicker,.continue-desktop-fact-label,.continue-desktop-fact-value,.continue-desktop-ic{font-family:${mono};letter-spacing:.06em;color:#ddf1ff}
+.continue-desktop-title{font:900 clamp(27px,3cqw,39px)/1.08 "Arial Black",${sans};letter-spacing:-.025em;color:#f1f9ff;text-transform:uppercase;text-shadow:-2px 0 #256a91,2px 1px #95283b,0 2px 7px #000}
+.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:var(--cd-accent)}
+.continue-desktop-fact+.continue-desktop-fact:before{height:22px;width:4px;background:repeating-linear-gradient(#d94f5c 0 2px,transparent 2px 5px)}
+`, 'repeating-linear-gradient(#0000 0 3px,#03070e12 3px 4px)');
+      case 588650: // Dead Cells — a slashed cell counter and the Prisoner's flame.
+        return theme('#58f0e8','10,13,29',`
+.continue-desktop-logo-text{font:900 clamp(25px,2.6cqw,31px)/1.1 "Arial Black",sans-serif;color:#fff3dd;text-transform:uppercase;text-shadow:0 2px #ba4129}
+.continue-desktop-where{padding-left:0}
+.continue-desktop-where:before{display:none}
+.continue-desktop-kicker{align-self:flex-start;max-width:100%;box-sizing:border-box;padding:4px 19px 4px 12px;clip-path:polygon(8px 0,100% 0,calc(100% - 10px) 100%,0 100%);background:linear-gradient(115deg,#ff7847 0 8px,var(--cd-accent) 8px);color:#101226;text-shadow:none;font:800 12px/1.1 ${sans};letter-spacing:.12em}
+.continue-desktop-title{font:900 clamp(27px,3cqw,38px)/1.06 "Segoe UI Black","Arial Black",sans-serif;letter-spacing:-.02em;text-transform:uppercase;color:#fff6e3;text-shadow:0 2px #94301e,0 4px #351225}
+.continue-desktop-fact-label{color:var(--cd-accent);font-weight:800}
+.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:#ff7847}
+.continue-desktop-fact+.continue-desktop-fact:before{width:3px;height:24px;background:#ff7847;transform:translateY(-50%) skew(-16deg);box-shadow:5px 0 #58f0e875}
+`);
+      case 646570: // Slay the Spire — a relic orb in an etched golden spire.
+        return theme('#e8c26b','17,17,27',`
+.continue-desktop-logo-text{font:700 clamp(24px,2.6cqw,33px)/1.12 ${serif};color:var(--cd-accent);text-shadow:0 2px #61341a}
+.continue-desktop-where:before{left:3px;width:7px;background:linear-gradient(var(--cd-accent),#fff2be 50%,#98612a);clip-path:polygon(50% 0,100% 53%,50% 100%,0 53%)}
+.continue-desktop-where:after{width:13px;height:13px;border-radius:50%;border:2px solid var(--cd-accent);background:radial-gradient(circle at 32% 28%,#e6faff,#6bb6f5 30%,#27336c 78%);box-shadow:0 0 0 1px #2c160e}
+.continue-desktop-title{font:700 clamp(26px,2.8cqw,37px)/1.14 "Palatino Linotype",${serif};color:#ffebbb;letter-spacing:.02em;text-shadow:0 1px #865029,0 3px #241310}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:${serif};letter-spacing:.16em;color:var(--cd-accent)}
+.continue-desktop-subtitle,.continue-desktop-fact-value,.continue-desktop-ic{font-family:${serif}}
+.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:#6bb6f5}
+.continue-desktop-fact+.continue-desktop-fact:before{height:20px;background:#e8c26bad;box-shadow:3px 0 #e8c26b66}
+`);
+      case 731490: // Crash Bandicoot N. Sane Trilogy — Wumpa fruit and layered arcade lettering.
+        return theme('#ff9636','12,23,24',`
+.continue-desktop-logo-text{font:900 clamp(24px,2.7cqw,33px)/1.1 "Arial Black",sans-serif;color:var(--cd-accent);letter-spacing:-.035em;text-transform:uppercase;text-shadow:0 2px #933014,0 4px #240f15}
+.continue-desktop-where:before{left:6px;width:3px;background:linear-gradient(transparent,#ffe066 20%,var(--cd-accent) 80%,transparent);transform:skew(-3deg)}
+.continue-desktop-where:after{left:8px;width:15px;height:17px;border-radius:45% 55% 50% 50% / 36% 36% 64% 64%;background:radial-gradient(circle at 34% 30%,#ffe066 15%,var(--cd-accent) 48%,#d53c18 80%);box-shadow:4px -9px 0 -4px #96d15a,0 2px #5c2311}
+.continue-desktop-title{font:900 clamp(26px,2.9cqw,38px)/1.12 "Arial Black","Segoe UI Black",sans-serif;text-transform:uppercase;letter-spacing:-.025em;color:#ffe066;text-shadow:0 2px #a73a13,0 4px #321424,0 5px 8px #000}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:"Trebuchet MS",sans-serif;font-weight:900;color:var(--cd-accent);letter-spacing:.12em}
+.continue-desktop-subtitle{font-family:"Trebuchet MS",sans-serif;font-weight:700;color:#fff4d6}
+.continue-desktop-fact-value,.continue-desktop-ic{font-family:"Arial Black",sans-serif}
+.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:#ffe066}
+`, 'linear-gradient(105deg,#04191566 0 700px,transparent 1020px)');
+      case 860510: // Little Nightmares II — a flickering signal frozen on a cold CRT.
+        return theme('#86b4c8','6,16,26',`
+.continue-desktop-logo-text{font:600 clamp(25px,2.8cqw,34px)/1.08 "Bahnschrift Condensed",${sans};letter-spacing:.1em;text-transform:uppercase;color:#d6e5ea}
+.continue-desktop-where:before{left:4px;width:5px;background:repeating-linear-gradient(var(--cd-accent) 0 1px,transparent 1px 4px,#86b4c878 4px 6px,transparent 6px 8px)}
+.continue-desktop-where:after{left:7px;width:14px;height:11px;border:1px solid #d6c4a0;border-radius:25%;background:linear-gradient(#0b1823 40%,#bfe8ff 48% 52%,#0b1823 60%);box-shadow:0 0 8px #86b4c86b}
+.continue-desktop-title{font:500 clamp(28px,3.2cqw,40px)/1.06 "Bahnschrift Condensed","Arial Narrow",${sans};letter-spacing:.08em;text-transform:uppercase;color:#e1f2fa;text-shadow:1px 0 #507d92,-1px 0 #091721,0 0 9px #86b4c848}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:${mono};color:#d6c4a0;letter-spacing:.15em}
+.continue-desktop-subtitle{color:#ccdae5}
+.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:var(--cd-accent)}
+`, 'repeating-linear-gradient(#020b1461 0 1px,transparent 1px 4px)');
+      case 1313140: // Cult of the Lamb — the eye of the Red Crown in a ritual diamond.
+        return theme('#e63946','23,10,18',`
+.continue-desktop-logo-text{font:900 clamp(25px,2.6cqw,33px)/1.1 Georgia,serif;color:#f2e5cf;text-shadow:0 2px #a51d32}
+.continue-desktop-where:before{left:6px;width:2px;background:var(--cd-accent);clip-path:polygon(50% 0,100% 22%,100% 78%,50% 100%,0 78%,0 22%)}
+.continue-desktop-where:after{left:7px;width:14px;height:14px;background:radial-gradient(ellipse 2px 4px,#200914 85%,transparent),radial-gradient(ellipse 5px 3px,#f2e5cf 90%,var(--cd-accent));box-shadow:0 0 0 2px #190a11;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.continue-desktop-title{font:700 clamp(26px,2.75cqw,37px)/1.14 Georgia,${serif};letter-spacing:.025em;color:#f2e5cf;text-transform:uppercase;text-shadow:0 2px #7b162c,0 4px #15080c}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:${serif};font-weight:700;color:#ffb8b1;letter-spacing:.19em}
+.continue-desktop-subtitle,.continue-desktop-fact-value,.continue-desktop-ic{font-family:Georgia,serif;color:#f2e5cf}
+.continue-desktop-fact+.continue-desktop-fact:before{width:7px;height:7px;transform:translate(-3px,-50%) rotate(45deg);background:var(--cd-accent)}
+.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:#ffbc8e}
+`);
+      case 1426210: // It Takes Two — two threads stitched through a storybook page.
+        return theme('#edb969','22,18,25',`
+.continue-desktop-logo-text{font:700 clamp(25px,2.8cqw,33px)/1.12 "Trebuchet MS",sans-serif;color:#fff2dd;text-shadow:-1px 1px #277498,1px 2px #aa433b}
+.continue-desktop-where:before{left:4px;width:2px;border-radius:2px;background:repeating-linear-gradient(#7ac8f5 0 7px,transparent 7px 11px);box-shadow:5px 0 #ff907e}
+.continue-desktop-where:after{left:5px;width:10px;height:10px;top:43%;border-radius:50%;background:#7ac8f5;box-shadow:5px 10px #ff907e}
+.continue-desktop-title{font:700 clamp(26px,2.8cqw,37px)/1.13 "Trebuchet MS","Segoe UI",sans-serif;color:#fff5dd;letter-spacing:-.015em}
+.continue-desktop-subtitle{font-family:Georgia,serif;font-style:italic;color:#ffe0bc}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:"Trebuchet MS",sans-serif;color:var(--cd-accent)}
+.continue-desktop-fact+.continue-desktop-fact:before{width:6px;height:6px;background:#7ac8f5;border-radius:50%;box-shadow:0 8px #ff907e;transform:translate(-3px,-7px)}
+.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:#7ac8f5}
+`, 'linear-gradient(105deg,#24182238 0 700px,transparent 1020px)');
+      case 1659420: // UNCHARTED: Legacy of Thieves Collection — a brass compass on a chart line.
+        return theme('#e2b96c','10,20,23',`
+.continue-desktop-logo-text{font:700 clamp(24px,2.6cqw,33px)/1.12 Georgia,serif;color:#ffedcb;letter-spacing:.035em;text-transform:uppercase}
+.continue-desktop-where:before{left:7px;background:repeating-linear-gradient(#e2b96cb3 0 10px,transparent 10px 13px)}
+.continue-desktop-where:after{left:8px;width:16px;height:26px;background:linear-gradient(90deg,#fff0bc 50%,var(--cd-accent) 50%);clip-path:polygon(50% 0,65% 40%,100% 50%,65% 60%,50% 100%,35% 60%,0 50%,35% 40%);transform:rotate(18deg)}
+.continue-desktop-title{font:400 clamp(26px,2.9cqw,38px)/1.13 Georgia,serif;letter-spacing:.03em;color:#fff1d4;text-shadow:0 1px #725231,0 3px 7px #000}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:${serif};color:var(--cd-accent);letter-spacing:.2em}
+.continue-desktop-subtitle{font-family:${serif};font-style:italic;color:#cfe7e2}
+.continue-desktop-fact-value,.continue-desktop-ic{font-family:${serif};color:#fff2d6}
+.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:#7ec4cc}
+.continue-desktop-fact+.continue-desktop-fact:before{height:25px;background:repeating-linear-gradient(#7ec4cc 0 4px,transparent 4px 7px)}
+`, 'linear-gradient(105deg,#0d191f38 0 700px,transparent 1020px)');
+      case 1809540: // Nine Sols — a cinnabar stamp interrupts a jade brushstroke.
+        return theme('#5de0b8','8,21,23',`
+.continue-desktop-logo-text{font:600 clamp(24px,2.7cqw,34px)/1.1 "Yu Mincho",${serif};color:var(--cd-accent);letter-spacing:.13em}
+.continue-desktop-where:before{left:4px;width:5px;background:linear-gradient(#efffeb,var(--cd-accent) 42%,#288c78);clip-path:polygon(75% 0,100% 21%,55% 73%,65% 96%,20% 100%,0 75%,42% 28%)}
+.continue-desktop-where:after{left:7px;top:62%;width:14px;height:14px;border:2px solid #e8524a;background:linear-gradient(90deg,#e8524a 30%,#601e20 30% 45%,#e8524a 45%);box-shadow:inset 0 0 0 1px #601e20,0 0 0 2px #0b1c1e}
+.continue-desktop-title{font-family:"Yu Mincho","Hiragino Mincho ProN",${serif};letter-spacing:.075em;color:#f3ffeb}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:${sans};color:var(--cd-accent);letter-spacing:.2em}
+.continue-desktop-subtitle{font-family:${serif};color:#c5e9dd}
+.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:var(--cd-accent)}
+.continue-desktop-fact+.continue-desktop-fact:before{width:5px;height:5px;background:#e8524a;box-shadow:0 8px #5de0b897,0 -8px #5de0b897}
+`, 'radial-gradient(ellipse at 8% 0,#1c79552b,transparent 54%)');
+      case 2172010: // Until Dawn — an hourglass with butterfly wings in glacial light.
+        return theme('#9cd8f5','7,13,25',`
+.continue-desktop-logo-text{font:400 clamp(24px,2.7cqw,33px)/1.12 "Times New Roman",serif;text-transform:uppercase;color:#edf7ff;letter-spacing:.16em}
+.continue-desktop-where:before{left:7px;background:linear-gradient(transparent,var(--cd-accent) 30%,#e8c574 50%,var(--cd-accent) 70%,transparent)}
+.continue-desktop-where:after{left:8px;width:16px;height:22px;background:linear-gradient(#e8c574 0 10%,var(--cd-accent) 10% 42%,#e8c574 58%);clip-path:polygon(0 0,100% 0,77% 30%,56% 50%,85% 64%,100% 100%,0 100%,15% 64%,44% 50%,23% 30%)}
+.continue-desktop-title{font:400 clamp(27px,3cqw,39px)/1.1 "Times New Roman",${serif};letter-spacing:.08em;text-transform:uppercase;color:#eff9ff;text-shadow:0 0 11px #9cd8f547,0 2px 8px #050912}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:${serif};color:var(--cd-accent);letter-spacing:.22em}
+.continue-desktop-subtitle{font-family:Georgia,serif;color:#d5e7f7}
+.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:#e8c574}
+.continue-desktop-fact+.continue-desktop-fact:before{width:12px;height:11px;background:#e8c574;transform:translate(-5px,-50%);clip-path:polygon(0 0,50% 36%,100% 0,85% 56%,96% 100%,50% 73%,4% 100%,15% 56%)}
+`, 'radial-gradient(ellipse at 28% 2%,#5086ad22,transparent 56%)');
+      case 2592160: // Dispatch — SDN console readout with an amber priority beacon.
+        return theme('#6ec6ff','7,17,38',`
+.continue-desktop-logo-text{font:italic 900 clamp(25px,2.8cqw,34px)/1.1 "Segoe UI Black",${sans};color:#f2faff;letter-spacing:-.025em;text-transform:uppercase;text-shadow:0 3px #1556a1}
+.continue-desktop-where:before{left:5px;width:3px;background:linear-gradient(#ffb84d 16px,transparent 16px 21px,var(--cd-accent) 21px)}
+.continue-desktop-where:after{top:8px;width:13px;height:13px;border-radius:50%;background:#ffb84d;border:2px solid #101a35;box-shadow:0 0 0 1px #ffb84d}
+.continue-desktop-kicker,.continue-desktop-fact-label,.continue-desktop-fact-value,.continue-desktop-ic{font-family:${mono};letter-spacing:.08em;color:var(--cd-accent)}
+.continue-desktop-kicker,.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:#ffb84d}
+.continue-desktop-title{font:900 clamp(27px,3cqw,39px)/1.08 "Segoe UI Black","Arial Black",sans-serif;text-transform:uppercase;letter-spacing:-.03em;color:#f5faff;text-shadow:0 2px #164e97,0 4px #06122b}
+.continue-desktop-fact-value,.continue-desktop-ic{letter-spacing:.015em;color:#f4faff}
+.continue-desktop-rail:before{content:"";position:absolute;inset:-3px 0 auto;height:2px;background:linear-gradient(90deg,#ffb84d 24px,transparent 24px 28px,#ffb84d 28px 34px,transparent 34px 38px,#6ec6ff99 38px,transparent min(100%,760px))}
+`);
+      case 4358690: // Graveyard Keeper 2 — a lantern suspended from a mossy post.
+        return theme('#e5cfa0','13,21,21',`
+.continue-desktop-logo-text{font:700 clamp(24px,2.7cqw,33px)/1.12 "Palatino Linotype",${serif};color:var(--cd-accent);text-shadow:0 2px #654326}
+.continue-desktop-where:before{left:6px;width:2px;background:linear-gradient(#7ec9a8 33%,#e5cfa0 48%,#7ec9a8 62%,transparent)}
+.continue-desktop-where:after{left:7px;top:42%;width:14px;height:21px;background:radial-gradient(ellipse,#fff1bd 15%,#f1b35a 39%,#81532e 46%,#e5cfa0 70%);clip-path:polygon(50% 0,100% 26%,85% 32%,76% 83%,93% 94%,93% 100%,7% 100%,7% 94%,24% 83%,15% 32%,0 26%)}
+.continue-desktop-title{font:700 clamp(26px,2.8cqw,37px)/1.13 "Palatino Linotype",${serif};color:#f8e8bf;letter-spacing:.02em;text-shadow:0 2px #503019,0 0 12px #efab4838}
+.continue-desktop-subtitle{font-family:Georgia,serif;font-style:italic;color:#dedcc3}
+.continue-desktop-kicker,.continue-desktop-fact-label{font-family:${serif};letter-spacing:.15em;color:var(--cd-accent)}
+.continue-desktop-fact-value,.continue-desktop-ic{font-family:${serif}}
+.continue-desktop-ic.is-full,.continue-desktop-fact-value.is-full{color:#7ec9a8}
+.continue-desktop-fact+.continue-desktop-fact:before{height:8px;width:6px;background:#7ec9a8;border-radius:100% 0;box-shadow:3px -6px #7ec9a866}
+`, 'radial-gradient(ellipse 380px 160px at 0 48%,#a86a2921,transparent)');
       default: return '';
     }
   }
